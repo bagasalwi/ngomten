@@ -2,6 +2,7 @@
   import Icon from "$lib/components/Icon.svelte";
   export let data;
   let { socialAccounts, envConfig, aiConfig } = data;
+  const defaultMetaGraphApiVersion = envConfig?.metaGraphApiVersion || "v26.0";
 
   // AI Configuration state
   let aiFormData = {
@@ -144,7 +145,7 @@
     formData = {
       displayName: acc.displayName,
       externalAccountId: acc.externalAccountId,
-      apiBaseUrl: meta.apiBaseUrl || (acc.platform === "instagram" ? "https://graph.instagram.com/v20.0" : "https://graph.facebook.com/v20.0"),
+      apiBaseUrl: meta.apiBaseUrl || (acc.platform === "instagram" ? `https://graph.instagram.com/${defaultMetaGraphApiVersion}` : `https://graph.facebook.com/${defaultMetaGraphApiVersion}`),
       defaultCollaborators: (meta.defaultCollaborators || []).join(", "),
       token: "", // left blank unless changing
       isActive: acc.isActive,
@@ -572,7 +573,7 @@
               {#if acc.platform === 'instagram'}
                 <div>
                   <span class="text-neutral-500 dark:text-slate-500 block text-[10px]">API Endpoint:</span>
-                  <span class="text-neutral-900 dark:text-white font-medium truncate block">{meta.apiBaseUrl || 'https://graph.instagram.com/v20.0'}</span>
+                  <span class="text-neutral-900 dark:text-white font-medium truncate block">{meta.apiBaseUrl || `https://graph.instagram.com/${defaultMetaGraphApiVersion}`}</span>
                 </div>
                 <div>
                   <span class="text-neutral-500 dark:text-slate-500 block text-[10px]">Default Collab Account:</span>
@@ -637,8 +638,8 @@
                       bind:value={formData.apiBaseUrl}
                       class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-[#12151C] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
                     >
-                      <option value="https://graph.instagram.com/v20.0">https://graph.instagram.com/v20.0 (Instagram Platform API)</option>
-                      <option value="https://graph.facebook.com/v20.0">https://graph.facebook.com/v20.0 (Meta Graph API)</option>
+                      <option value={`https://graph.instagram.com/${defaultMetaGraphApiVersion}`}>https://graph.instagram.com/{defaultMetaGraphApiVersion} (Instagram Platform API)</option>
+                      <option value={`https://graph.facebook.com/${defaultMetaGraphApiVersion}`}>https://graph.facebook.com/{defaultMetaGraphApiVersion} (Meta Graph API)</option>
                     </select>
                     <p class="text-[10px] text-neutral-500 dark:text-slate-400 mt-1">
                       Mendukung token Instagram Login for Business maupun Facebook Page Token.

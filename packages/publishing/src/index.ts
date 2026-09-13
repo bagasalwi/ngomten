@@ -101,7 +101,7 @@ export class InstagramPublisher implements Publisher {
       pubSettings.apiBaseUrl ||
       accountMeta.apiBaseUrl ||
       process.env.INSTAGRAM_API_BASE_URL ||
-      "https://graph.instagram.com/v20.0";
+      `https://graph.instagram.com/${process.env.META_GRAPH_API_VERSION || "v26.0"}`;
 
     // Extract collaborators (e.g. ["ngobrolinkultur"])
     // Clean leading @ if user typed @ngobrolinkultur
@@ -349,7 +349,7 @@ export class FacebookPublisher implements Publisher {
 
     try {
       const publicVideoUrl = resolvePublicMediaUrl(renderedMediaUrls[0] || "", options?.publicBaseUrl);
-      const res = await fetch(`https://graph.facebook.com/v20.0/${pageId}/videos`, {
+      const res = await fetch(`https://graph.facebook.com/${process.env.META_GRAPH_API_VERSION || "v26.0"}/${pageId}/videos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

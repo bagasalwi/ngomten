@@ -64,6 +64,9 @@ AI_API_BASE=https://ai.sumopod.com/v1
 AI_API_KEY=<production-api-key>
 AI_MODEL=MiniMax-M2.7-highspeed
 
+# Meta Graph API (Instagram/Facebook)
+META_GRAPH_API_VERSION=v26.0
+
 STORAGE_DRIVER=local
 STORAGE_LOCAL_DIR=/var/lib/mokusocial/uploads
 WORKER_POLL_INTERVAL_MS=2000

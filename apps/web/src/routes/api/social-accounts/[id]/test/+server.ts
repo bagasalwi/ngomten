@@ -37,8 +37,9 @@ export const POST: RequestHandler = async ({ params }) => {
   }
 
   try {
+    const graphApiVersion = process.env.META_GRAPH_API_VERSION || "v26.0";
     if (account.platform === "instagram") {
-      const apiBaseUrl = meta.apiBaseUrl || "https://graph.instagram.com/v20.0";
+      const apiBaseUrl = meta.apiBaseUrl || `https://graph.instagram.com/${graphApiVersion}`;
       const targetId = account.externalAccountId;
       const res = await fetch(`${apiBaseUrl}/${targetId}?fields=id,username&access_token=${token}`);
       const data = await res.json();
@@ -61,7 +62,7 @@ export const POST: RequestHandler = async ({ params }) => {
 
     if (account.platform === "facebook") {
       const pageId = account.externalAccountId || meta.pageId;
-      const res = await fetch(`https://graph.facebook.com/v20.0/${pageId}?fields=id,name&access_token=${token}`);
+      const res = await fetch(`https://graph.facebook.com/${graphApiVersion}/${pageId}?fields=id,name&access_token=${token}`);
       const data = await res.json();
       if (!res.ok || data.error) {
         return json({
