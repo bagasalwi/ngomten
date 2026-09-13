@@ -1,0 +1,36 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mokusocial/shared": "workspace:*",
+    "@mokusocial/database": "workspace:*",
+    "@mokusocial/storage": "workspace:*",
+    "@mokusocial/source-adapters": "workspace:*",
+    "@mokusocial/template-engine": "workspace:*",
+    "@mokusocial/caption-engine": "workspace:*",
+    "@mokusocial/publishing": "workspace:*",
+    "@mokusocial/content-engine": "workspace:*",
+    "@mokusocial/image-renderer": "workspace:*",
+    "@mokusocial/video-renderer": "workspace:*",
+    "drizzle-orm": "^0.38.3",
+    "mysql2": "^3.11.5",
+    "playwright": "^1.49.1"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^5.2.11",
+    "@sveltejs/kit": "^2.16.0",
+    "@sveltejs/vite-plugin-svelte": "^4.0.4",
+    "@tailwindcss/vite": "^4.3.3",
+    "svelte": "^5.16.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7"
+  }
+}

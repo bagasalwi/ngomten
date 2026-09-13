@@ -1,0 +1,248 @@
+import {
+  mysqlTable,
+  varchar,
+  text,
+  timestamp,
+  int,
+  boolean,
+  json,
+  float,
+} from "drizzle-orm/mysql-core";
+
+// 1. users
+export const users = mysqlTable("users", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  username: varchar("username", { length: 128 }).unique(),
+  passwordHash: varchar("password_hash", { length: 255 }),
+  name: varchar("name", { length: 255 }).notNull(),
+  role: varchar("role", { length: 64 }).default("editor").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 2. contents — one row per canonical source
+export const contents = mysqlTable("contents", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  sourceKey: varchar("source_key", { length: 320 }).notNull().unique(),
+  title: varchar("title", { length: 512 }).notNull(),
+  sourceType: varchar("source_type", { length: 64 }).notNull(),
+  sourceUrl: text("source_url"),
+  sourceExternalId: varchar("source_external_id", { length: 255 }),
+  sourceText: text("source_text"),
+  context: text("context"),
+  contentStatus: varchar("content_status", { length: 64 }).default("draft").notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 3. templates (must be declared before content_outputs if referenced)
+export const templates = mysqlTable("templates", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  type: varchar("type", { length: 64 }).notNull(), // 'carousel' | 'video'
+  version: int("version").default(1).notNull(),
+  renderer: varchar("renderer", { length: 64 }).notNull(), // 'html' | 'remotion'
+  defaultConfig: json("default_config").$type<Record<string, any>>().notNull(),
+  schema: json("schema").$type<Record<string, any>>().notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 4. content_outputs
+export const contentOutputs = mysqlTable("content_outputs", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  type: varchar("type", { length: 64 }).notNull(), // 'video' | 'carousel'
+  name: varchar("name", { length: 255 }).notNull(),
+  status: varchar("status", { length: 64 }).default("draft").notNull(),
+  templateId: varchar("template_id", { length: 128 }).references(() => templates.id),
+  templateVersion: int("template_version"),
+  config: json("config").$type<Record<string, any>>().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 5. media_assets
+export const mediaAssets = mysqlTable("media_assets", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  outputId: varchar("output_id", { length: 128 }),
+  role: varchar("role", { length: 64 }).notNull(),
+  type: varchar("type", { length: 64 }).notNull(),
+  mimeType: varchar("mime_type", { length: 128 }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  originalFilename: varchar("original_filename", { length: 255 }),
+  width: int("width"),
+  height: int("height"),
+  duration: float("duration"),
+  metadata: json("metadata").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 6. carousel_slides
+export const carouselSlides = mysqlTable("carousel_slides", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  outputId: varchar("output_id", { length: 128 })
+    .references(() => contentOutputs.id, { onDelete: "cascade" })
+    .notNull(),
+  position: int("position").notNull(),
+  templateSlideType: varchar("template_slide_type", { length: 64 }).notNull(),
+  content: json("content").$type<Record<string, any>>().notNull(),
+  styleOverrides: json("style_overrides").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 7. renders
+export const renders = mysqlTable("renders", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  outputId: varchar("output_id", { length: 128 })
+    .references(() => contentOutputs.id, { onDelete: "cascade" })
+    .notNull(),
+  type: varchar("type", { length: 64 }).notNull(),
+  templateId: varchar("template_id", { length: 128 }),
+  templateVersion: int("template_version"),
+  input: json("input").$type<Record<string, any>>().notNull(),
+  status: varchar("status", { length: 64 }).default("pending").notNull(),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 8. caption_profiles
+export const captionProfiles = mysqlTable("caption_profiles", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  trigger: varchar("trigger", { length: 255 }).notNull(),
+  description: text("description"),
+  language: varchar("language", { length: 32 }).default("id").notNull(),
+  systemPrompt: text("system_prompt").notNull(),
+  formatInstruction: text("format_instruction").notNull(),
+  styleInstruction: text("style_instruction").notNull(),
+  footerInstruction: text("footer_instruction").notNull(),
+  version: int("version").default(1).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 9. captions
+export const captions = mysqlTable("captions", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  profileId: varchar("profile_id", { length: 128 }).references(() => captionProfiles.id),
+  profileVersion: int("profile_version"),
+  inputContext: text("input_context"),
+  structuredContent: json("structured_content").$type<Record<string, any>>().notNull(),
+  renderedContent: text("rendered_content").notNull(),
+  generationMetadata: json("generation_metadata").$type<Record<string, any>>(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 10. content_metadata
+export const contentMetadata = mysqlTable("content_metadata", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  category: varchar("category", { length: 64 }).notNull(),
+  key: varchar("key", { length: 128 }).notNull(),
+  value: text("value").notNull(),
+  sourceName: varchar("source_name", { length: 255 }),
+  sourceUrl: text("source_url"),
+  confidence: float("confidence"),
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 11. social_accounts
+export const socialAccounts = mysqlTable("social_accounts", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  platform: varchar("platform", { length: 64 }).notNull(),
+  displayName: varchar("display_name", { length: 255 }).notNull(),
+  externalAccountId: varchar("external_account_id", { length: 255 }).notNull(),
+  credentialData: text("credential_data").notNull(),
+  credentialExpiresAt: timestamp("credential_expires_at"),
+  metadata: json("metadata").$type<Record<string, any>>(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 12. publications
+export const publications = mysqlTable("publications", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  outputId: varchar("output_id", { length: 128 })
+    .references(() => contentOutputs.id, { onDelete: "cascade" })
+    .notNull(),
+  captionId: varchar("caption_id", { length: 128 }).references(() => captions.id),
+  socialAccountId: varchar("social_account_id", { length: 128 })
+    .references(() => socialAccounts.id, { onDelete: "cascade" })
+    .notNull(),
+  platform: varchar("platform", { length: 64 }).notNull(),
+  status: varchar("status", { length: 64 }).default("pending").notNull(),
+  scheduledAt: timestamp("scheduled_at"),
+  publishedAt: timestamp("published_at"),
+  externalPostId: varchar("external_post_id", { length: 255 }),
+  settings: json("settings").$type<Record<string, any>>(),
+  responseMetadata: json("response_metadata").$type<Record<string, any>>(),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 13. approvals
+export const approvals = mysqlTable("approvals", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  outputId: varchar("output_id", { length: 128 }),
+  captionId: varchar("caption_id", { length: 128 }),
+  approvedBy: varchar("approved_by", { length: 128 }).notNull(),
+  approvedAt: timestamp("approved_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 14. jobs
+export const jobs = mysqlTable("jobs", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  type: varchar("type", { length: 128 }).notNull(),
+  status: varchar("status", { length: 64 }).default("pending").notNull(),
+  payload: json("payload").$type<Record<string, any>>().notNull(),
+  attempt: int("attempt").default(0).notNull(),
+  maxAttempt: int("max_attempt").default(3).notNull(),
+  scheduledAt: timestamp("scheduled_at").defaultNow().notNull(),
+  lockedAt: timestamp("locked_at"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 15. audit_logs
+export const auditLogs = mysqlTable("audit_logs", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  eventType: varchar("event_type", { length: 128 }).notNull(),
+  entityType: varchar("entity_type", { length: 64 }).notNull(),
+  entityId: varchar("entity_id", { length: 128 }).notNull(),
+  actorId: varchar("actor_id", { length: 128 }),
+  details: json("details").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

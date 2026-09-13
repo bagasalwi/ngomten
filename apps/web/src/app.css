@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
+:root {
+  --bg-main: #FAFAFA;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #F4F4F5;
+  --border-subtle: #E4E4E7;
+  --border-strong: #D4D4D8;
+  --primary-accent: #000000;
+  --primary-accent-hover: #27272A;
+  --text-main: #09090B;
+  --text-muted: #52525B;
+  --text-dim: #71717A;
+  --header-bg: rgba(255, 255, 255, 0.96);
+  --card-bg: #FFFFFF;
+  --input-bg: #FFFFFF;
+  --input-border: #E4E4E7;
+  --input-text: #09090B;
+}
+
+html.light, :root.light, [data-theme="light"] {
+  --bg-main: #FAFAFA;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #F4F4F5;
+  --border-subtle: #E4E4E7;
+  --border-strong: #D4D4D8;
+  --primary-accent: #000000;
+  --primary-accent-hover: #27272A;
+  --text-main: #09090B;
+  --text-muted: #52525B;
+  --text-dim: #71717A;
+  --header-bg: rgba(255, 255, 255, 0.96);
+  --card-bg: #FFFFFF;
+  --input-bg: #FFFFFF;
+  --input-border: #E4E4E7;
+  --input-text: #09090B;
+}
+
+html.dark, :root.dark, [data-theme="dark"] {
+  --bg-main: #09090B;
+  --bg-surface: #121214;
+  --bg-surface-elevated: #18181B;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --primary-accent: #FFFFFF;
+  --primary-accent-hover: #E4E4E7;
+  --text-main: #FAFAFA;
+  --text-muted: #A1A1AA;
+  --text-dim: #71717A;
+  --header-bg: rgba(18, 18, 20, 0.95);
+  --card-bg: #121214;
+  --input-bg: #18181B;
+  --input-border: rgba(255, 255, 255, 0.15);
+  --input-text: #FAFAFA;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+code, pre {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Modern scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+::-webkit-scrollbar-thumb {
+  background: #D4D4D8;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A1A1AA;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #27272A;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3F3F46;
+}
+
+/* Badges */
+.badge-draft { background: rgba(113, 113, 122, 0.1); color: #71717A; border: 1px solid rgba(113, 113, 122, 0.25); }
+.badge-ingested { background: rgba(37, 99, 235, 0.1); color: #2563EB; border: 1px solid rgba(37, 99, 235, 0.25); }
+.badge-rendered { background: rgba(0, 0, 0, 0.08); color: #000000; border: 1px solid rgba(0, 0, 0, 0.2); }
+.badge-approved { background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25); }
+.badge-published { background: #000000; color: #FFFFFF; border: 1px solid #000000; }
+.badge-failed { background: rgba(239, 68, 68, 0.1); color: #DC2626; border: 1px solid rgba(239, 68, 68, 0.25); }
+
+html.dark .badge-rendered { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; border-color: rgba(255, 255, 255, 0.25); }
+html.dark .badge-published { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }
+
+/* Primary button - pure Black & White */
+.btn-primary {
+  background-color: var(--primary-accent);
+  color: var(--bg-surface) !important;
+  font-weight: 700;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-accent-hover);
+  transform: translateY(-1px);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   LIGHT MODE OVERRIDES FOR EXISTING TAILWIND HARDCODED DARK CLASSES
+   (Excludes .canva-preview-canvas so video overlays keep real post aesthetics)
+   ========================================================================== */
+
+html.light {
+  color-scheme: light;
+}
+
+html.light .bg-\[\#0B0D11\]:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #FAFAFA !important;
+}
+
+html.light .bg-\[\#12151C\]:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #FFFFFF !important;
+  border-color: #E4E4E7 !important;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.04);
+}
+
+html.light .bg-\[\#12151C\]\/90:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: #E4E4E7 !important;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+}
+
+html.light .bg-\[\#1A1E27\]:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #F4F4F5 !important;
+}
+
+html.light .bg-\[\#1E293B\]:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #F4F4F5 !important;
+}
+
+html.light .border-white\/10:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  border-color: #E4E4E7 !important;
+}
+
+html.light .border-white\/5:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  border-color: #F4F4F5 !important;
+}
+
+html.light .border-white\/20:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  border-color: #D4D4D8 !important;
+}
+
+/* Active & Primary dark backgrounds MUST always have pure white text in Light Mode */
+html.light .bg-black,
+html.light .bg-black *,
+html.light .bg-black span,
+html.light .bg-black svg,
+html.light .bg-neutral-900,
+html.light .bg-neutral-900 *,
+html.light .bg-neutral-950,
+html.light .bg-neutral-950 * {
+  color: #FFFFFF !important;
+}
+
+/* In Dark Mode, active white backgrounds MUST always have pure black text */
+html.dark .dark\:bg-white,
+html.dark .dark\:bg-white *,
+html.dark .dark\:bg-white span,
+html.dark .dark\:bg-white svg,
+html.dark .dark\:text-black {
+  color: #09090B !important;
+}
+
+html.light .text-slate-400:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  color: #71717A !important;
+}
+
+html.light .text-slate-300:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  color: #52525B !important;
+}
+
+html.light .text-slate-200:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  color: #27272A !important;
+}
+
+html.light .text-slate-500:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  color: #A1A1AA !important;
+}
+
+html.light .text-slate-600:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  color: #71717A !important;
+}
+
+html.light .bg-white\/10:not(.canva-preview-canvas *):not(.canva-preview-canvas):not(.btn-primary *) {
+  background-color: #F4F4F5 !important;
+}
+
+html.light .bg-white\/5:not(.canva-preview-canvas *):not(.canva-preview-canvas):not(.btn-primary *) {
+  background-color: #FAFAFA !important;
+}
+
+html.light .bg-white\/\[0\.02\]:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #FAFAFA !important;
+}
+
+html.light .hover\:bg-white\/5:hover:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #F4F4F5 !important;
+}
+
+html.light .hover\:bg-white\/10:hover:not(.canva-preview-canvas *):not(.canva-preview-canvas) {
+  background-color: #E4E4E7 !important;
+}
+
+html.light input:not(.canva-preview-canvas *),
+html.light textarea:not(.canva-preview-canvas *),
+html.light select:not(.canva-preview-canvas *) {
+  background-color: #FFFFFF !important;
+  border-color: #E4E4E7 !important;
+  color: #09090B !important;
+}
+
+html.light input:focus:not(.canva-preview-canvas *),
+html.light textarea:focus:not(.canva-preview-canvas *),
+html.light select:focus:not(.canva-preview-canvas *) {
+  border-color: #000000 !important;
+  outline: none;
+  box-shadow: 0 0 0 1px #000000 !important;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #A1A1AA !important;
+}

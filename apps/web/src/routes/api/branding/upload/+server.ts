@@ -1,0 +1,40 @@
+import { json, error } from "@sveltejs/kit";
+import type { RequestHandler } from "./$types";
+import { getStorageProvider } from "@mokusocial/storage";
+import path from "node:path";
+
+export const POST: RequestHandler = async ({ request }) => {
+  const formData = await request.formData();
+  const file = formData.get("file") as File | null;
+  const category = (formData.get("category") as string) || "logo";
+
+  if (!file) {
+    throw error(400, "File gambar diperlukan");
+  }
+
+  const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+  if (!allowedTypes.includes(file.type)) {
+    throw error(400, "Format file harus PNG, JPG, WebP, atau SVG");
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  const cleanName = path.basename(file.name).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const ext = path.extname(cleanName) || ".png";
+  const filename = `${category}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}${ext}`;
+  const storageKey = `branding/${filename}`;
+
+  const storage = getStorageProvider();
+  await storage.put(storageKey, buffer, file.type);
+
+  const url = storage.getUrl(storageKey);
+
+  return json({
+    success: true,
+    url,
+    storageKey,
+    filename,
+    contentType: file.type,
+  });
+};

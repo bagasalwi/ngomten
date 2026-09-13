@@ -1,0 +1,503 @@
+import { db, schema } from "@mokusocial/database";
+import { eq, and, lte, sql } from "drizzle-orm";
+import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
+import { sourceAdapters } from "@mokusocial/source-adapters";
+import { mediaProcessingService } from "@mokusocial/media-processing";
+import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+import { renderCarousel } from "@mokusocial/image-renderer";
+import { renderVideo } from "@mokusocial/video-renderer";
+import { captionEngine, renderMokulturCaption, metadataResolver } from "@mokusocial/caption-engine";
+import { publishingCoordinator } from "@mokusocial/publishing";
+import { getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
+
+export class JobWorker {
+  private isRunning: boolean = false;
+  private pollIntervalMs: number;
+
+  constructor(pollIntervalMs: number = 2000) {
+    this.pollIntervalMs = pollIntervalMs;
+  }
+
+  async start(): Promise<void> {
+    this.isRunning = true;
+    console.log(`[JobWorker] Background worker started. Polling every ${this.pollIntervalMs}ms...`);
+
+    while (this.isRunning) {
+      try {
+        await this.processNextJob();
+      } catch (err) {
+        console.error("[JobWorker] Error in job processing loop:", err);
+      }
+      await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
+    }
+  }
+
+  stop(): void {
+    this.isRunning = false;
+    console.log("[JobWorker] Background worker stopping...");
+  }
+
+  async processNextJob(): Promise<boolean> {
+    // 1. Atomically pick and lock one pending job using FOR UPDATE SKIP LOCKED
+    const result = await db.transaction(async (tx) => {
+      const pending = await tx
+        .select()
+        .from(schema.jobs)
+        .where(
+          and(
+            eq(schema.jobs.status, JobStatus.PENDING),
+            lte(schema.jobs.scheduledAt, new Date())
+          )
+        )
+        .orderBy(schema.jobs.scheduledAt)
+        .limit(1)
+        .for("update", { skipLocked: true });
+
+      if (pending.length === 0) return null;
+
+      const job = pending[0];
+      await tx
+        .update(schema.jobs)
+        .set({
+          status: JobStatus.RUNNING,
+          lockedAt: new Date(),
+          startedAt: new Date(),
+          attempt: job.attempt + 1,
+        })
+        .where(eq(schema.jobs.id, job.id));
+
+      return job;
+    });
+
+    if (!result) return false;
+
+    const job = result;
+    console.log(`[JobWorker] Processing job ${job.id} of type "${job.type}" (attempt ${job.attempt})...`);
+
+    try {
+      await this.dispatch(job.type, job.payload as Record<string, any>);
+
+      await db
+        .update(schema.jobs)
+        .set({
+          status: JobStatus.COMPLETED,
+          completedAt: new Date(),
+        })
+        .where(eq(schema.jobs.id, job.id));
+
+      console.log(`[JobWorker] Job ${job.id} completed successfully.`);
+      return true;
+    } catch (err: any) {
+      console.error(`[JobWorker] Job ${job.id} failed:`, err);
+      const isSafetyError =
+        err.name === "PublishingSafetyError" ||
+        (err.message && err.message.includes("safety rule"));
+
+      const isExhausted = isSafetyError || job.attempt >= job.maxAttempt;
+
+      await db
+        .update(schema.jobs)
+        .set({
+          status: isExhausted ? JobStatus.FAILED : JobStatus.PENDING,
+          error: err.message || String(err),
+          // Backoff retry: 5s * attempt if not exhausted
+          scheduledAt: isExhausted
+            ? job.scheduledAt
+            : new Date(Date.now() + job.attempt * 5000),
+        })
+        .where(eq(schema.jobs.id, job.id));
+
+      return true;
+    }
+  }
+
+  private async dispatch(jobType: string, payload: Record<string, any>): Promise<void> {
+    const storage = getStorageProvider();
+
+    switch (jobType) {
+      case JobType.CONTENT_PROCESS: {
+        const { contentId } = payload;
+        const [content] = await db
+          .select()
+          .from(schema.contents)
+          .where(eq(schema.contents.id, contentId))
+          .limit(1);
+        if (!content) throw new Error(`Content ${contentId} not found`);
+
+        await db
+          .update(schema.contents)
+          .set({ contentStatus: ContentStatus.PREPARING, updatedAt: new Date() })
+          .where(eq(schema.contents.id, contentId));
+
+        let sourceResult: any = {
+          platform: content.sourceType,
+          externalId: content.sourceExternalId || undefined,
+          url: content.sourceUrl || undefined,
+          text: content.sourceText || undefined,
+          media: [],
+        };
+        let assets = await db
+          .select()
+          .from(schema.mediaAssets)
+          .where(eq(schema.mediaAssets.contentId, contentId))
+          .orderBy(schema.mediaAssets.createdAt);
+
+        if (content.sourceUrl) {
+          const adapter = sourceAdapters.resolve(content.sourceUrl);
+          sourceResult = await adapter.fetch(content.sourceUrl);
+          await db
+            .update(schema.contents)
+            .set({
+              sourceExternalId: sourceResult.externalId || null,
+              sourceText: sourceResult.text || content.sourceText,
+              contentStatus: ContentStatus.INGESTED,
+              updatedAt: new Date(),
+            })
+            .where(eq(schema.contents.id, contentId));
+
+          if (assets.length === 0) {
+            let downloaded: Array<any> = [];
+            if (/twitter\.com|x\.com/i.test(content.sourceUrl)) {
+              try {
+                downloaded = (await mediaProcessingService.downloadMediaFromX(content.sourceUrl)).media || [];
+              } catch (error) {
+                console.warn("[JobWorker] Direct X download failed; using adapter media fallback", error);
+              }
+            }
+
+            if (downloaded.length > 0) {
+              for (let index = 0; index < downloaded.length; index++) {
+                const media = downloaded[index];
+                const storageKey = StoragePath.sourceMedia(contentId, media.filename);
+                await storage.put(storageKey, media.buffer, media.contentType);
+                await db.insert(schema.mediaAssets).values({
+                  id: `ast_${Date.now()}_x_${index}`,
+                  contentId,
+                  role: "source",
+                  type: media.type,
+                  mimeType: media.contentType,
+                  storageKey,
+                  originalFilename: media.filename,
+                  width: media.width || null,
+                  height: media.height || null,
+                  duration: media.duration || null,
+                });
+              }
+            } else {
+              for (let index = 0; index < (sourceResult.media || []).length; index++) {
+                const media = sourceResult.media[index];
+                const downloadedMedia = await mediaProcessingService.downloadRemoteMedia(media.url);
+                const storageKey = StoragePath.sourceMedia(contentId, downloadedMedia.filename);
+                await storage.put(storageKey, downloadedMedia.buffer, downloadedMedia.contentType);
+                await db.insert(schema.mediaAssets).values({
+                  id: `ast_${Date.now()}_src_${index}`,
+                  contentId,
+                  role: "source",
+                  type: media.type,
+                  mimeType: downloadedMedia.contentType,
+                  storageKey,
+                  originalFilename: downloadedMedia.filename,
+                  width: media.width || null,
+                  height: media.height || null,
+                  duration: media.duration || null,
+                });
+              }
+            }
+          }
+        }
+
+        assets = await db
+          .select()
+          .from(schema.mediaAssets)
+          .where(eq(schema.mediaAssets.contentId, contentId))
+          .orderBy(schema.mediaAssets.createdAt);
+
+        const existingCaptions = await db
+          .select()
+          .from(schema.captions)
+          .where(eq(schema.captions.contentId, contentId));
+        let generatedCaption: any = existingCaptions[0]?.structuredContent || null;
+        let captionSucceeded = Boolean(generatedCaption);
+        let captionError: string | null = null;
+        const editorialContext =
+          content.context || sourceResult.text || content.sourceText || content.title;
+
+        if (!generatedCaption) {
+          try {
+            generatedCaption = await captionEngine.generate({
+              context: editorialContext,
+              sourceText: sourceResult.text || content.sourceText || undefined,
+              useAI: true,
+            });
+            await db.insert(schema.captions).values({
+              id: `cap_${Date.now()}_auto`,
+              contentId,
+              profileId: "cap_prof_mokultur",
+              profileVersion: 1,
+              inputContext: editorialContext,
+              structuredContent: generatedCaption,
+              renderedContent: generatedCaption.renderedCaption,
+              generationMetadata: { autoGenerated: true },
+              createdBy: "usr_auto",
+              createdAt: new Date(),
+            });
+            captionSucceeded = true;
+          } catch (error: any) {
+            captionError = error?.message || String(error);
+            console.warn("[JobWorker] Auto caption generation failed", error);
+          }
+        }
+
+        const primaryVideo = selectPrimaryVideo(assets);
+        const existingOutputs = await db
+          .select()
+          .from(schema.contentOutputs)
+          .where(eq(schema.contentOutputs.contentId, contentId));
+        let videoOutput = existingOutputs.find((output) => output.type === "video");
+        const fallbackHeadline =
+          (sourceResult.text || content.sourceText || content.title || "BERITA KULTUR TERBARU")
+            .split("\n")[0]
+            .replace(/https?:\/\/\S+/g, "")
+            .trim()
+            .slice(0, 90) || "BERITA KULTUR TERBARU";
+
+        if (primaryVideo && !videoOutput) {
+          const existingTemplate = await db
+            .select()
+            .from(schema.templates)
+            .where(eq(schema.templates.id, "tmpl_mokultur_white_reels"))
+            .limit(1);
+          if (existingTemplate.length === 0) {
+            await db.insert(schema.templates).values({
+              id: "tmpl_mokultur_white_reels",
+              name: "Mokultur Classic White Reels (1080x1920)",
+              slug: "mokultur-white",
+              type: "video",
+              version: 1,
+              renderer: "remotion",
+              defaultConfig: { width: 1080, height: 1920 },
+              schema: {},
+              isActive: true,
+            }).catch(() => {});
+          }
+
+          videoOutput = {
+            id: `out_news_${Date.now()}`,
+            contentId,
+            type: "video",
+            name: "Mokultur Classic White Reel",
+            status: "draft",
+            templateId: "tmpl_mokultur_white_reels",
+            templateVersion: 1,
+            config: {
+              autoGenerated: true,
+              aiSynced: captionSucceeded,
+              aspectRatio: "9:16",
+              layoutStyle: "mokultur-white",
+              category: generatedCaption?.metadata?.genreStatus
+                ? `Know Your Culture, ${generatedCaption.metadata.genreStatus.split("/")[0].trim()}`
+                : "Know Your Culture, Anime",
+              categoryBg: "#F1FF32",
+              categoryColor: "#000000",
+              headline: generatedCaption?.headline || fallbackHeadline,
+              headlineBg: "transparent",
+              headlineColor: "#000000",
+              headlineSize: 64,
+              subtitle: "",
+              subtitleColor: "#475569",
+              source: generatedCaption?.copyright?.[0] || "© SOURCE / OFFICIAL PRODUCTION COMMITTEE",
+              watermark: "MOKULTUR",
+              watermarkScale: 1,
+              mediaAssetId: primaryVideo.id,
+              mediaFit: "contain",
+              mediaScale: 1,
+              mediaOffsetY: 0,
+              logoScale: 0.8,
+              badgeScale: 1.0,
+              headlineLetterSpacing: -0.8,
+              blurIntensity: 0,
+              logoType: "dual",
+              logoPosition: "center",
+              taglineCopy: "MOKULTUR NEWS",
+              showSubtitle: false,
+              footerType: "official-socials",
+            },
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          await db.insert(schema.contentOutputs).values(videoOutput as any);
+        } else if (videoOutput && generatedCaption) {
+          const config = (videoOutput.config || {}) as Record<string, any>;
+          if (config.autoGenerated && !config.aiSynced) {
+            await db
+              .update(schema.contentOutputs)
+              .set({
+                config: {
+                  ...config,
+                  headline: generatedCaption.headline || config.headline,
+                  source: generatedCaption.copyright?.[0] || config.source,
+                  aiSynced: true,
+                },
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.contentOutputs.id, videoOutput.id));
+          }
+        }
+
+        await db
+          .update(schema.contents)
+          .set({
+            title: generatedCaption?.headline || content.title,
+            contentStatus: getContentCompletionStatus({
+              hasVideo: Boolean(primaryVideo),
+              captionSucceeded,
+            }),
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.contents.id, contentId));
+
+        await db.insert(schema.auditLogs).values({
+          id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          eventType: captionSucceeded ? "content.prepared" : "content.caption_failed",
+          entityType: "content",
+          entityId: contentId,
+          actorId: "system",
+          details: { hasVideo: Boolean(primaryVideo), captionError },
+        });
+        break;
+      }
+
+      case JobType.CAROUSEL_RENDER: {
+        const { outputId } = payload;
+        await renderCarousel(outputId);
+        break;
+      }
+
+      case JobType.VIDEO_RENDER: {
+        const { outputId } = payload;
+        await renderVideo(outputId);
+        break;
+      }
+
+      case JobType.METADATA_RESOLVE: {
+        const { contentId, query } = payload;
+        const meta = await metadataResolver.resolve(query);
+
+        await db.insert(schema.contentMetadata).values([
+          {
+            id: `cmd_${Date.now()}_studio`,
+            contentId,
+            category: "production",
+            key: "studio",
+            value: meta.studio,
+            confidence: meta.confidence,
+          },
+          {
+            id: `cmd_${Date.now()}_release`,
+            contentId,
+            category: "production",
+            key: "release_date",
+            value: meta.release,
+            confidence: meta.confidence,
+          },
+          {
+            id: `cmd_${Date.now()}_copyright`,
+            contentId,
+            category: "legal",
+            key: "copyright",
+            value: meta.copyright.join(" | "),
+            confidence: meta.confidence,
+          },
+        ]);
+        break;
+      }
+
+      case JobType.CAPTION_GENERATE: {
+        const { contentId, context, trigger, customNotes, additionalInstruction } = payload;
+        const captionResult = await captionEngine.generate({
+          context,
+          trigger,
+          customNotes: customNotes || additionalInstruction,
+        });
+
+        await db.insert(schema.captions).values({
+          id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          contentId,
+          profileId: "cap_prof_mokultur",
+          profileVersion: 1,
+          inputContext: context,
+          structuredContent: captionResult,
+          renderedContent: captionResult.renderedCaption,
+          generationMetadata: {
+            confidence: 0.95,
+            hashtagsCount: captionResult.hashtags.length,
+          },
+        });
+        const outputs = await db
+          .select()
+          .from(schema.contentOutputs)
+          .where(eq(schema.contentOutputs.contentId, contentId));
+
+        // Auto-sync AI headline and copyright to any draft outputs
+        if (captionResult.headline) {
+          for (const out of outputs) {
+            const cfg = (out.config || {}) as Record<string, any>;
+            const isRawTweet =
+              !cfg.headline ||
+              cfg.headline.includes("🗣") ||
+              cfg.headline.includes("he said the word") ||
+              cfg.headline === "JUDUL BERITA UTAMA";
+
+            await db
+              .update(schema.contentOutputs)
+              .set({
+                config: {
+                  ...cfg,
+                  headline: isRawTweet ? captionResult.headline : cfg.headline,
+                  source: captionResult.copyright?.[0] || cfg.source,
+                },
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.contentOutputs.id, out.id))
+              .catch(() => {});
+          }
+        }
+
+        await db
+          .update(schema.contents)
+          .set({
+            title: captionResult.headline,
+            contentStatus: outputs.some((output) => output.type === "video")
+              ? ContentStatus.EDITING
+              : ContentStatus.CAPTION_READY,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.contents.id, contentId));
+        break;
+      }
+
+      case JobType.PUBLICATION_INSTAGRAM:
+      case JobType.PUBLICATION_FACEBOOK:
+      case JobType.PUBLICATION_TIKTOK: {
+        const { publicationId } = payload;
+        await publishingCoordinator.executePublish(publicationId);
+        break;
+      }
+
+      default:
+        console.warn(`[JobWorker] Unrecognized job type: ${jobType}`);
+    }
+  }
+}
+
+export const jobWorker = new JobWorker(
+  parseInt(process.env.WORKER_POLL_INTERVAL_MS || "2000", 10)
+);
+
+// If executed directly as script, start polling
+if (import.meta.main) {
+  jobWorker.start().catch((err) => {
+    console.error("Worker fatal error:", err);
+    process.exit(1);
+  });
+}

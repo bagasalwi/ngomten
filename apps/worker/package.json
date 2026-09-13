@@ -1,0 +1,20 @@
+{
+  "name": "@mokusocial/worker",
+  "version": "1.0.0",
+  "main": "./src/index.ts",
+  "scripts": {
+    "start": "bun run ./src/index.ts"
+  },
+  "dependencies": {
+    "@mokusocial/shared": "workspace:*",
+    "@mokusocial/database": "workspace:*",
+    "@mokusocial/storage": "workspace:*",
+    "@mokusocial/source-adapters": "workspace:*",
+    "@mokusocial/media-processing": "workspace:*",
+    "@mokusocial/image-renderer": "workspace:*",
+    "@mokusocial/video-renderer": "workspace:*",
+    "@mokusocial/caption-engine": "workspace:*",
+    "@mokusocial/content-engine": "workspace:*",
+    "@mokusocial/publishing": "workspace:*"
+  }
+}

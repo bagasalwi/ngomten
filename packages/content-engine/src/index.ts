@@ -1,0 +1,412 @@
+import { db, schema } from "@mokusocial/database";
+import { eq, and, asc } from "drizzle-orm";
+import {
+  ContentType,
+  ContentStatus,
+  OutputStatus,
+  JobType,
+  JobStatus,
+  type ContentTypeValue,
+} from "@mokusocial/shared";
+import { templateRegistry } from "@mokusocial/template-engine";
+import { createHash } from "node:crypto";
+
+export interface ContentSourceInput {
+  sourceType: "x" | "upload" | "text" | string;
+  sourceUrl?: string;
+  sourceText?: string;
+  context?: string;
+  uploadBytes?: Uint8Array;
+  originalFilename?: string;
+}
+
+function sha256(value: string | Uint8Array): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function normalizedText(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function xStatusId(sourceUrl?: string): string | undefined {
+  return sourceUrl?.match(/(?:x\.com|twitter\.com)\/[^/]+\/status\/(\d+)/i)?.[1];
+}
+
+export function buildSourceKey(input: ContentSourceInput): string {
+  if (input.sourceType === "x") {
+    const statusId = xStatusId(input.sourceUrl);
+    if (!statusId) throw new Error("A valid X status URL is required");
+    return `x:${statusId}`;
+  }
+
+  if (input.sourceType === "upload") {
+    if (!input.uploadBytes?.byteLength) throw new Error("A source file is required");
+    return `upload:sha256:${sha256(input.uploadBytes)}`;
+  }
+
+  const text = normalizedText(input.sourceText || "");
+  if (!text) throw new Error("Source text is required");
+  return `text:sha256:${sha256(text)}`;
+}
+
+export function deriveInitialTitle(input: ContentSourceInput): string {
+  if (input.sourceType === "x") {
+    return `X Post ${xStatusId(input.sourceUrl) || "Import"}`;
+  }
+  if (input.sourceType === "upload") {
+    const filename = input.originalFilename?.trim() || "Uploaded Content";
+    return filename.replace(/\.[^.]+$/, "");
+  }
+  return input.sourceText?.trim().split(/\r?\n/)[0]?.slice(0, 512) || "Manual Content";
+}
+
+export function requireUploadContext(input: ContentSourceInput): void {
+  if (
+    input.sourceType === "upload" &&
+    !input.sourceText?.trim() &&
+    !input.context?.trim()
+  ) {
+    throw new Error("Editorial Context is required for uploaded media without source text");
+  }
+}
+
+export function selectPrimaryVideo<T extends { type: string }>(assets: T[]): T | undefined {
+  return assets.find((asset) => asset.type === "video");
+}
+
+export function inferMediaType(mimeType: string, filename: string): "video" | "image" | "document" {
+  if (mimeType.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(filename)) {
+    return "video";
+  }
+  if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename)) {
+    return "image";
+  }
+  return "document";
+}
+
+export function getContentCompletionStatus(input: {
+  hasVideo: boolean;
+  captionSucceeded: boolean;
+}): string {
+  if (!input.captionSucceeded) return ContentStatus.CAPTION_FAILED;
+  return input.hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY;
+}
+
+export class ContentEngine {
+  // 1. Audit Logging helper (Section 75)
+  async logAudit(
+    eventType: string,
+    entityType: string,
+    entityId: string,
+    actorId: string = "system",
+    details: Record<string, unknown> = {}
+  ) {
+    await db.insert(schema.auditLogs).values({
+      id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      eventType,
+      entityType,
+      entityId,
+      actorId,
+      details,
+    });
+  }
+
+  // 2. Job Enqueuing helper (Section 42-43)
+  async enqueueJob(
+    type: string,
+    payload: Record<string, unknown>,
+    scheduledAt: Date = new Date()
+  ) {
+    const id = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const job = {
+      id,
+      type,
+      status: JobStatus.PENDING,
+      payload,
+      attempt: 0,
+      maxAttempt: 3,
+      scheduledAt,
+      createdAt: new Date(),
+    };
+
+    await db.insert(schema.jobs).values(job);
+    return job;
+  }
+
+  // 3. Content Operations — one canonical source per content
+  async createContent(input: ContentSourceInput & {
+    sourceKey?: string;
+    title?: string;
+    sourceType: string;
+    createdBy?: string;
+    enqueueProcessing?: boolean;
+  }) {
+    requireUploadContext(input);
+    const sourceKey = input.sourceKey || buildSourceKey(input);
+
+    const [existing] = await db
+      .select()
+      .from(schema.contents)
+      .where(eq(schema.contents.sourceKey, sourceKey))
+      .limit(1);
+    if (existing) return { content: existing, created: false };
+
+    const id = `cnt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const content = {
+      id,
+      sourceKey,
+      title: input.title?.trim() || deriveInitialTitle(input),
+      sourceType: input.sourceType,
+      sourceUrl: input.sourceUrl || null,
+      sourceExternalId: null,
+      sourceText: input.sourceText || null,
+      context: input.context || null,
+      contentStatus: ContentStatus.DRAFT,
+      createdBy: input.createdBy || "usr_admin",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    try {
+      await db.insert(schema.contents).values(content);
+    } catch (error: any) {
+      if (error?.code !== "ER_DUP_ENTRY" && error?.cause?.code !== "ER_DUP_ENTRY") throw error;
+      const [duplicate] = await db
+        .select()
+        .from(schema.contents)
+        .where(eq(schema.contents.sourceKey, sourceKey))
+        .limit(1);
+      if (duplicate) return { content: duplicate, created: false };
+      throw error;
+    }
+
+    await this.logAudit("content.created", "content", id, input.createdBy, {
+      title: content.title,
+      sourceType: input.sourceType,
+      sourceKey,
+    });
+
+    if (input.enqueueProcessing !== false) {
+      await this.enqueueJob(JobType.CONTENT_PROCESS, {
+        contentId: id,
+      });
+    }
+
+    return { content, created: true };
+  }
+
+  // 4. Output Operations (Section 7, 13)
+  async createOutput(input: {
+    contentId: string;
+    type: ContentTypeValue;
+    name: string;
+    templateId?: string;
+    config?: Record<string, unknown>;
+  }) {
+    const id = `out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const template = input.templateId
+      ? templateRegistry.get(input.templateId)
+      : input.type === ContentType.CAROUSEL
+      ? templateRegistry.get("mokultur-editorial-v1")
+      : templateRegistry.get("mokultur-reel-v1");
+
+    const output = {
+      id,
+      contentId: input.contentId,
+      type: input.type,
+      name: input.name,
+      status: OutputStatus.DRAFT,
+      templateId: template?.id || null,
+      templateVersion: 1,
+      config: input.config || template?.dimensions || {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await db.insert(schema.contentOutputs).values(output);
+
+    await this.logAudit("output.created", "content_output", id, "system", {
+      type: input.type,
+      name: input.name,
+    });
+
+    // If it's a carousel, automatically create the 4 standard starter slides
+    if (input.type === ContentType.CAROUSEL) {
+      await this.initDefaultCarouselSlides(id, template?.slug || "mokultur-editorial-v1");
+    }
+
+    return output;
+  }
+
+  // 5. Carousel Slide Operations (Section 21)
+  async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = [
+      "cover",
+      "textImage",
+      "quote",
+      "closing",
+    ];
+
+    for (let i = 0; i < slideTypes.length; i++) {
+      const type = slideTypes[i];
+      const partial = templateRegistry.createDefaultSlide(templateSlug, type, i + 1);
+      const slideId = `sld_${Date.now()}_${i + 1}_${Math.random().toString(36).slice(2, 5)}`;
+
+      await db.insert(schema.carouselSlides).values({
+        id: slideId,
+        outputId,
+        position: partial.position || i + 1,
+        templateSlideType: partial.templateSlideType || type,
+        content: partial.content || {},
+        styleOverrides: partial.styleOverrides || {},
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    }
+  }
+
+  async addSlide(
+    outputId: string,
+    slideType: "cover" | "textImage" | "quote" | "closing",
+    content: Record<string, unknown> = {}
+  ) {
+    const existing = await db
+      .select()
+      .from(schema.carouselSlides)
+      .where(eq(schema.carouselSlides.outputId, outputId))
+      .orderBy(asc(schema.carouselSlides.position));
+
+    const nextPosition = existing.length + 1;
+    const defaultData = templateRegistry.createDefaultSlide("mokultur-editorial-v1", slideType, nextPosition);
+
+    const slideId = `sld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const slide = {
+      id: slideId,
+      outputId,
+      position: nextPosition,
+      templateSlideType: slideType,
+      content: { ...defaultData.content, ...content },
+      styleOverrides: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await db.insert(schema.carouselSlides).values(slide);
+
+    await this.logAudit("carousel.slide.created", "carousel_slide", slideId, "system", {
+      outputId,
+      position: nextPosition,
+      slideType,
+    });
+
+    return slide;
+  }
+
+  async duplicateSlide(slideId: string) {
+    const [source] = await db
+      .select()
+      .from(schema.carouselSlides)
+      .where(eq(schema.carouselSlides.id, slideId))
+      .limit(1);
+
+    if (!source) throw new Error(`Slide ${slideId} not found`);
+
+    const existing = await db
+      .select()
+      .from(schema.carouselSlides)
+      .where(eq(schema.carouselSlides.outputId, source.outputId));
+
+    const newSlideId = `sld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const duplicated = {
+      id: newSlideId,
+      outputId: source.outputId,
+      position: existing.length + 1,
+      templateSlideType: source.templateSlideType,
+      content: source.content,
+      styleOverrides: source.styleOverrides,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await db.insert(schema.carouselSlides).values(duplicated);
+
+    return duplicated;
+  }
+
+  async deleteSlide(slideId: string) {
+    const [slide] = await db
+      .select()
+      .from(schema.carouselSlides)
+      .where(eq(schema.carouselSlides.id, slideId))
+      .limit(1);
+
+    if (!slide) return;
+
+    await db.delete(schema.carouselSlides).where(eq(schema.carouselSlides.id, slideId));
+
+    // Reorder remaining slides
+    const remaining = await db
+      .select()
+      .from(schema.carouselSlides)
+      .where(eq(schema.carouselSlides.outputId, slide.outputId))
+      .orderBy(asc(schema.carouselSlides.position));
+
+    for (let i = 0; i < remaining.length; i++) {
+      await db
+        .update(schema.carouselSlides)
+        .set({ position: i + 1, updatedAt: new Date() })
+        .where(eq(schema.carouselSlides.id, remaining[i].id));
+    }
+  }
+
+  async reorderSlides(outputId: string, orderedSlideIds: string[]) {
+    for (let i = 0; i < orderedSlideIds.length; i++) {
+      await db
+        .update(schema.carouselSlides)
+        .set({ position: i + 1, updatedAt: new Date() })
+        .where(
+          and(
+            eq(schema.carouselSlides.id, orderedSlideIds[i]),
+            eq(schema.carouselSlides.outputId, outputId)
+          )
+        );
+    }
+  }
+
+  // 6. Approval Operation (Section 57)
+  async approveContent(input: {
+    contentId: string;
+    outputId?: string;
+    captionId?: string;
+    approvedBy: string;
+  }) {
+    const id = `appr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const approval = {
+      id,
+      contentId: input.contentId,
+      outputId: input.outputId || null,
+      captionId: input.captionId || null,
+      approvedBy: input.approvedBy,
+      approvedAt: new Date(),
+      createdAt: new Date(),
+    };
+
+    await db.insert(schema.approvals).values(approval);
+
+    // Update content status to APPROVED
+    await db
+      .update(schema.contents)
+      .set({ contentStatus: ContentStatus.APPROVED, updatedAt: new Date() })
+      .where(eq(schema.contents.id, input.contentId));
+
+    await this.logAudit("content.approved", "approval", id, input.approvedBy, {
+      contentId: input.contentId,
+      outputId: input.outputId,
+      captionId: input.captionId,
+    });
+
+    return approval;
+  }
+}
+
+export const contentEngine = new ContentEngine();

@@ -1,0 +1,15 @@
+import type { PageServerLoad } from "./$types";
+import { db, schema } from "@mokusocial/database";
+
+export const load: PageServerLoad = async () => {
+  const socialAccounts = await db.select().from(schema.socialAccounts);
+  return {
+    socialAccounts,
+    envConfig: {
+      storageDriver: process.env.STORAGE_DRIVER || "local",
+      databaseUrl: "postgresql://affine:affine@localhost:5433/mokusocial",
+      minioEndpoint: process.env.MINIO_ENDPOINT || "http://localhost:9002",
+      publicAppUrl: process.env.PUBLIC_APP_URL || process.env.APP_URL || "http://192.168.1.8:3000",
+    },
+  };
+};

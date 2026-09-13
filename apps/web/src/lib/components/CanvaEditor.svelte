@@ -1,0 +1,1918 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import Icon from "$lib/components/Icon.svelte";
+
+  export let content: any;
+  export let output: any;
+  export let assets: any[] = [];
+  export let captions: any[] = [];
+  export let caption: any = null;
+  export let onSave: (config: any) => Promise<void>;
+  export let onRender: () => Promise<void>;
+  export let isRendering: boolean = false;
+  export let renderMessage: string = "";
+
+  // Presets
+  const presets = [
+    {
+      id: "mokultur-white",
+      name: "Mokultur Classic White",
+      icon: "film",
+      desc: "Template resmi Mokultur: Dual logo atas, 16:9 reels tengah, badge #F1FF32, judul Inter bold.",
+      category: "Know Your Culture, Anime",
+      categoryBg: "#F1FF32",
+      categoryColor: "#000000",
+      headlineBg: "transparent",
+      headlineColor: "#000000",
+      headlineSize: 64,
+      headlineLineHeight: 1.14,
+      headlineLetterSpacing: -0.8,
+      subtitleColor: "#475569",
+      layoutStyle: "mokultur-white",
+      mediaFit: "contain",
+      mediaScale: 1.0,
+      mediaOffsetY: 0,
+      logoType: "dual",
+      logoScale: 0.8,
+      logoPosition: "center",
+      badgeScale: 1.0,
+      taglineCopy: "",
+      showSubtitle: false,
+      footerType: "official-socials",
+      watermarkScale: 1.0,
+      blurIntensity: 0,
+    },
+    {
+      id: "berita-headline-atas",
+      name: "Headline Atas (Klasik)",
+      icon: "newspaper",
+      desc: "Kategori & judul tebal di atas, video di tengah dengan background blur, rangkuman di bawah.",
+      category: "BERITA KULTUR",
+      categoryBg: "#F1FF32",
+      categoryColor: "#000000",
+      headlineBg: "transparent",
+      headlineColor: "#FFFFFF",
+      headlineSize: 48,
+      headlineLineHeight: 1.15,
+      headlineLetterSpacing: -0.8,
+      subtitleColor: "#E2E8F0",
+      layoutStyle: "headline-top",
+      mediaFit: "blur-backdrop",
+      mediaScale: 1.0,
+      mediaOffsetY: 0,
+      logoType: "mokultur",
+      logoScale: 0.8,
+      logoPosition: "right",
+      badgeScale: 1.0,
+      taglineCopy: "MOKULTUR NEWS",
+      showSubtitle: true,
+      footerType: "text",
+      watermarkScale: 1.0,
+      blurIntensity: 25,
+    },
+    {
+      id: "breaking-news-bar",
+      name: "Breaking News Bar (TV)",
+      icon: "siren",
+      desc: "Video di area atas, bar merah dengan teks breaking news dan ticker di bawah.",
+      category: "BREAKING NEWS",
+      categoryBg: "#DC2626",
+      categoryColor: "#FFFFFF",
+      headlineBg: "#111827",
+      headlineColor: "#F8FAFC",
+      headlineSize: 42,
+      headlineLineHeight: 1.18,
+      headlineLetterSpacing: -0.8,
+      subtitleColor: "#CBD5E1",
+      layoutStyle: "breaking-bottom",
+      mediaFit: "contain",
+      mediaScale: 1.0,
+      mediaOffsetY: -100,
+      logoType: "mokultur",
+      logoScale: 0.8,
+      logoPosition: "right",
+      badgeScale: 1.0,
+      taglineCopy: "● LIVE UPDATE",
+      showSubtitle: true,
+      footerType: "text",
+      watermarkScale: 1.0,
+      blurIntensity: 30,
+    },
+    {
+      id: "split-editorial",
+      name: "Split Editorial",
+      icon: "columns",
+      desc: "Framing media rapi di setengah atas, kartu editorial gelap berisi ulasan di bawah.",
+      category: "ANALISIS & TAFSIR",
+      categoryBg: "#2563EB",
+      categoryColor: "#FFFFFF",
+      headlineBg: "transparent",
+      headlineColor: "#FFFFFF",
+      headlineSize: 40,
+      headlineLineHeight: 1.18,
+      headlineLetterSpacing: -0.8,
+      subtitleColor: "#94A3B8",
+      layoutStyle: "split",
+      mediaFit: "contain",
+      mediaScale: 0.95,
+      mediaOffsetY: -180,
+      logoType: "mokultur",
+      logoScale: 0.8,
+      logoPosition: "right",
+      badgeScale: 1.0,
+      taglineCopy: "MOKULTUR PERSPEKTIF",
+      showSubtitle: true,
+      footerType: "text",
+      watermarkScale: 1.0,
+      blurIntensity: 20,
+    },
+    {
+      id: "fullscreen-cinematic",
+      name: "Cinematic Fullscreen",
+      icon: "film",
+      desc: "Video memenuhi seluruh layar 9:16 dengan gradien gelap halus dan teks mengambang di bawah.",
+      category: "HIGHLIGHT",
+      categoryBg: "#D97706",
+      categoryColor: "#FFFFFF",
+      headlineBg: "transparent",
+      headlineColor: "#FFFFFF",
+      headlineSize: 46,
+      headlineLineHeight: 1.15,
+      headlineLetterSpacing: -0.8,
+      subtitleColor: "#F1F5F9",
+      layoutStyle: "cinematic",
+      mediaFit: "cover",
+      mediaScale: 1.0,
+      mediaOffsetY: 0,
+      logoType: "mokultur",
+      logoScale: 0.8,
+      logoPosition: "right",
+      badgeScale: 1.0,
+      taglineCopy: "MOKULTUR",
+      showSubtitle: true,
+      footerType: "official-socials",
+      watermarkScale: 1.0,
+      blurIntensity: 0,
+    },
+  ];
+
+  $: aiHeadline =
+    caption?.structuredContent?.headline ||
+    captions?.[0]?.structuredContent?.headline ||
+    "";
+
+  $: aiCopyright =
+    caption?.structuredContent?.copyright?.[0] ||
+    captions?.[0]?.structuredContent?.copyright?.[0] ||
+    "";
+
+  // Editor State
+  let config = {
+    aspectRatio: output?.config?.aspectRatio || "9:16",
+    layoutStyle: output?.config?.layoutStyle || "mokultur-white",
+    category: output?.config?.category || "Know Your Culture, Anime",
+    categoryBg: output?.config?.categoryBg || (output?.config?.layoutStyle === "mokultur-white" ? "#F1FF32" : "#F1FF32"),
+    categoryColor: output?.config?.categoryColor || "#000000",
+    headline:
+      output?.config?.headline &&
+      !output?.config?.headline.includes("he said the word") &&
+      !output?.config?.headline.includes("🗣") &&
+      output?.config?.headline !== "JUDUL BERITA UTAMA"
+        ? output.config.headline
+        : (caption?.structuredContent?.headline ||
+           captions?.[0]?.structuredContent?.headline ||
+           output?.config?.headline ||
+           output?.name ||
+           content?.title ||
+           "JUDUL BERITA UTAMA"),
+    headlineBg: output?.config?.headlineBg || "transparent",
+    headlineColor: output?.config?.headlineColor || (output?.config?.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF"),
+    headlineSize: output?.config?.headlineSize || (output?.config?.layoutStyle === "mokultur-white" ? 64 : 48),
+    headlineLineHeight: output?.config?.headlineLineHeight !== undefined ? Number(output?.config?.headlineLineHeight) : (output?.config?.layoutStyle === "mokultur-white" ? 1.14 : 1.15),
+    headlineLetterSpacing: output?.config?.headlineLetterSpacing !== undefined ? Number(output?.config?.headlineLetterSpacing) : -0.8,
+    subtitle: output?.config?.subtitle || content?.context || content?.sourceText || "",
+    subtitleColor: output?.config?.subtitleColor || (output?.config?.layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0"),
+    source:
+      output?.config?.source && !output?.config?.source.includes("Sumber: @")
+        ? output.config.source
+        : (caption?.structuredContent?.copyright?.[0] ||
+           captions?.[0]?.structuredContent?.copyright?.[0] ||
+           output?.config?.source ||
+           (content?.sourceUrl ? `@${content.sourceExternalId || "sumber_x"}` : "Sumber: X / Twitter")),
+    watermark: output?.config?.watermark || "@mokultur",
+    mediaAssetId: output?.config?.mediaAssetId || "",
+    mediaFit: output?.config?.mediaFit || (output?.config?.layoutStyle === "mokultur-white" ? "contain" : "blur-backdrop"),
+    mediaScale: output?.config?.mediaScale !== undefined ? output?.config?.mediaScale : 1.0,
+    mediaOffsetY: output?.config?.mediaOffsetY !== undefined ? output?.config?.mediaOffsetY : 0,
+    logoScale: output?.config?.logoScale !== undefined ? output?.config?.logoScale : 0.8,
+    badgeScale: output?.config?.badgeScale !== undefined ? output?.config?.badgeScale : 1.0,
+    watermarkScale: output?.config?.watermarkScale !== undefined ? output?.config?.watermarkScale : 1.0,
+    blurIntensity: output?.config?.blurIntensity !== undefined ? output?.config?.blurIntensity : 0,
+
+    // Universal Logo, Copy & Footer State
+    logoType: output?.config?.logoType || (output?.config?.layoutStyle === "mokultur-white" ? "dual" : "mokultur"),
+    customLogoUrl: output?.config?.customLogoUrl || "",
+    logoPosition: output?.config?.logoPosition || (output?.config?.layoutStyle === "mokultur-white" ? "center" : "right"),
+    taglineCopy: output?.config?.taglineCopy !== undefined ? output?.config?.taglineCopy : (output?.config?.layoutStyle === "breaking-bottom" ? "● LIVE UPDATE" : output?.config?.layoutStyle === "split" ? "MOKULTUR PERSPEKTIF" : output?.config?.layoutStyle === "headline-top" ? "MOKULTUR NEWS" : ""),
+    showSubtitle: output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "mokultur-white"),
+    footerType: output?.config?.footerType || (output?.config?.layoutStyle === "mokultur-white" ? "official-socials" : "text"),
+    customFooterUrl: output?.config?.customFooterUrl || "",
+  };
+
+  $: sourceAssets = (assets || []).filter((a) => a.role !== "render");
+  $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (a.type === "video" || a.mimeType?.includes("video")));
+
+  // Select first media asset if not selected
+  $: if (!config.mediaAssetId && sourceAssets.length > 0) {
+    const defaultAsset = sourceAssets.find((a) => a.type === "video") || sourceAssets[0];
+    if (defaultAsset) config.mediaAssetId = defaultAsset.id;
+  }
+
+  $: currentAsset = sourceAssets.find((a) => a.id === config.mediaAssetId) || sourceAssets[0] || null;
+  $: isVideo = currentAsset ? currentAsset.type === "video" || currentAsset.mimeType?.includes("video") || currentAsset.originalFilename?.endsWith(".mp4") : false;
+
+  // Active Tool Panel Tab
+  let activeToolTab: "presets" | "content" | "media" | "style" = "presets";
+  let showSafeZone = false;
+  let isPlaying = false;
+  let videoEl: HTMLVideoElement | null = null;
+  let headlineInputEl: HTMLTextAreaElement | null = null;
+  let isSaving = false;
+  let saveSuccess = false;
+  let isUploadingBranding = false;
+  let brandingUploadError = "";
+
+  async function handleBrandingUpload(event: Event, type: "logo" | "footer") {
+    const input = event.target as HTMLInputElement;
+    if (!input.files || input.files.length === 0) return;
+    const file = input.files[0];
+    isUploadingBranding = true;
+    brandingUploadError = "";
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("category", type);
+      const res = await fetch("/api/branding/upload", {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Gagal mengunggah file gambar");
+      }
+      const data = await res.json();
+      if (type === "logo") {
+        config.customLogoUrl = data.url;
+        config.logoType = "custom";
+      } else {
+        config.customFooterUrl = data.url;
+        config.footerType = "custom";
+      }
+      triggerAutoSave();
+    } catch (err: any) {
+      brandingUploadError = err.message || "Gagal upload";
+    } finally {
+      isUploadingBranding = false;
+      input.value = "";
+    }
+  }
+
+  function renderHeadlineHtml(text: string, color?: string): string {
+    if (!text) return "";
+    const escaped = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    const clr = color || (config.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
+    return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-black" style="color: ${clr}; font-family: 'Inter', sans-serif;">$1</strong>`);
+  }
+
+  function toggleBoldSelection() {
+    if (!headlineInputEl) return;
+    const start = headlineInputEl.selectionStart || 0;
+    const end = headlineInputEl.selectionEnd || 0;
+    const val = config.headline || "";
+    if (start !== end) {
+      const selected = val.slice(start, end);
+      config.headline = val.slice(0, start) + `**${selected}**` + val.slice(end);
+    } else {
+      config.headline = val + " **teks tebal**";
+    }
+    triggerAutoSave();
+  }
+
+  function applyPreset(preset: typeof presets[0]) {
+    config.layoutStyle = preset.layoutStyle;
+    config.category = preset.category;
+    config.categoryBg = preset.categoryBg;
+    config.categoryColor = preset.categoryColor;
+    config.headlineBg = preset.headlineBg;
+    config.headlineColor = preset.headlineColor;
+    config.headlineSize = preset.headlineSize;
+    if ((preset as any).headlineLineHeight !== undefined) {
+      config.headlineLineHeight = (preset as any).headlineLineHeight;
+    }
+    if ((preset as any).headlineLetterSpacing !== undefined) {
+      config.headlineLetterSpacing = (preset as any).headlineLetterSpacing;
+    }
+    config.subtitleColor = preset.subtitleColor;
+    config.mediaFit = preset.mediaFit;
+    config.mediaScale = preset.mediaScale;
+    config.mediaOffsetY = preset.mediaOffsetY;
+    if ((preset as any).logoType !== undefined) {
+      config.logoType = (preset as any).logoType;
+    }
+    if ((preset as any).logoScale !== undefined) {
+      config.logoScale = (preset as any).logoScale;
+    }
+    if ((preset as any).logoPosition !== undefined) {
+      config.logoPosition = (preset as any).logoPosition;
+    }
+    if ((preset as any).badgeScale !== undefined) {
+      config.badgeScale = (preset as any).badgeScale;
+    }
+    if ((preset as any).taglineCopy !== undefined) {
+      config.taglineCopy = (preset as any).taglineCopy;
+    }
+    if ((preset as any).showSubtitle !== undefined) {
+      config.showSubtitle = (preset as any).showSubtitle;
+    }
+    if ((preset as any).footerType !== undefined) {
+      config.footerType = (preset as any).footerType;
+    }
+    if ((preset as any).watermarkScale !== undefined) {
+      config.watermarkScale = (preset as any).watermarkScale;
+    }
+    config.blurIntensity = preset.blurIntensity;
+    if (preset.layoutStyle === "mokultur-white" && aiCopyright && (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@"))) {
+      config.source = aiCopyright;
+    }
+    if (aiHeadline && (!config.headline || config.headline === "JUDUL BERITA UTAMA" || config.headline.includes("he said the word") || config.headline.includes("🗣"))) {
+      config.headline = aiHeadline;
+    }
+    triggerAutoSave();
+  }
+
+  onMount(() => {
+    let changed = false;
+    if (
+      config.layoutStyle === "mokultur-white" &&
+      aiCopyright &&
+      (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@") || config.source === "MOKULTUR")
+    ) {
+      config.source = aiCopyright;
+      changed = true;
+    }
+    if (
+      aiHeadline &&
+      (!config.headline ||
+       config.headline === "JUDUL BERITA UTAMA" ||
+       config.headline === content?.title ||
+       config.headline === content?.context ||
+       config.headline.includes("he said the word") ||
+       config.headline.includes("🗣"))
+    ) {
+      config.headline = aiHeadline;
+      changed = true;
+    }
+    if (changed) {
+      triggerAutoSave();
+    }
+  });
+
+  function togglePlayVideo() {
+    if (!videoEl) return;
+    if (videoEl.paused) {
+      videoEl.play();
+      isPlaying = true;
+    } else {
+      videoEl.pause();
+      isPlaying = false;
+    }
+  }
+
+  let saveTimeout: any = null;
+  function triggerAutoSave() {
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(async () => {
+      isSaving = true;
+      try {
+        await onSave(config);
+        saveSuccess = true;
+        setTimeout(() => (saveSuccess = false), 2000);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        isSaving = false;
+      }
+    }, 500);
+  }
+
+  // Pre-defined color palette
+  const colorPalette = [
+    { name: "Mokultur Neon Lime", hex: "#F1FF32" },
+    { name: "Hitam Pekat", hex: "#000000" },
+    { name: "Putih Bersih", hex: "#FFFFFF" },
+    { name: "Abu Slate", hex: "#334155" },
+    { name: "Biru Analisis", hex: "#2563EB" },
+    { name: "Kuning Sorotan", hex: "#D97706" },
+    { name: "Hijau Update", hex: "#059669" },
+    { name: "Ungu Sinema", hex: "#7C3AED" },
+    { name: "Charcoal Gelap", hex: "#1E293B" },
+    { name: "Hitam Solid", hex: "#000000" },
+  ];
+</script>
+
+<div class="space-y-6">
+  <!-- Top Editor Bar -->
+  <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-black text-white dark:bg-white dark:text-black flex items-center justify-center text-lg font-bold shadow-md">
+        <Icon name="templates" size={20} />
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-black text-neutral-900 dark:text-white tracking-tight">Canva-Style News Video Editor</h2>
+          <span class="bg-neutral-100 dark:bg-white/10 border border-neutral-200 dark:border-white/20 text-neutral-800 dark:text-neutral-200 text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase">
+            WYSIWYG Studio
+          </span>
+          {#if isSaving}
+            <span class="text-[10px] text-neutral-500 dark:text-slate-400 animate-pulse">Menyimpan...</span>
+          {:else if saveSuccess}
+            <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+              <Icon name="check" size={11} />
+              <span>Tersimpan</span>
+            </span>
+          {/if}
+        </div>
+        <p class="text-xs text-neutral-600 dark:text-slate-400 mt-0.5">Edit template video berita, judul, kategori, dan framing video sebelum di-publish.</p>
+      </div>
+    </div>
+
+    <!-- Aspect Ratio & Actions -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <!-- Aspect Ratio Switcher -->
+      <div class="bg-neutral-100 dark:bg-[#0B0D11] p-1 rounded-xl border border-neutral-200 dark:border-white/10 flex items-center gap-1">
+        <button
+          type="button"
+          on:click={() => { config.aspectRatio = "9:16"; triggerAutoSave(); }}
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '9:16' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+        >
+          9:16 (Reel)
+        </button>
+        <button
+          type="button"
+          on:click={() => { config.aspectRatio = "4:5"; triggerAutoSave(); }}
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '4:5' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+        >
+          4:5 (Post)
+        </button>
+        <button
+          type="button"
+          on:click={() => { config.aspectRatio = "1:1"; triggerAutoSave(); }}
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '1:1' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+        >
+          1:1 (Square)
+        </button>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <button
+        type="button"
+        on:click={triggerAutoSave}
+        disabled={isSaving}
+        class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50"
+      >
+        <Icon name="save" size={13} />
+        <span>Simpan Desain</span>
+      </button>
+
+      <button
+        type="button"
+        on:click={onRender}
+        disabled={isRendering}
+        class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-xs disabled:opacity-50"
+      >
+        {#if isRendering}
+          <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white dark:border-t-black rounded-full animate-spin"></div>
+          <span>Rendering MP4...</span>
+        {:else}
+          <Icon name="film" size={14} />
+          <span>Render Video 1080x1920</span>
+        {/if}
+      </button>
+    </div>
+  </div>
+
+  {#if renderMessage}
+    <div class="bg-neutral-100 dark:bg-white/5 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white p-3 rounded-xl text-xs flex items-center gap-2">
+      <div class="w-2 h-2 rounded-full bg-black dark:bg-white animate-ping"></div>
+      <span>{renderMessage}</span>
+    </div>
+  {/if}
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- LEFT 5 COLS: Controls & Styling Toolset -->
+    <div class="lg:col-span-5 space-y-4">
+      <!-- Toolset Navigation Tabs -->
+      <div class="flex items-center gap-1 bg-neutral-100 dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 p-1.5 rounded-xl text-xs font-bold">
+        <button
+          type="button"
+          on:click={() => (activeToolTab = "presets")}
+          class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'presets' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+        >
+          <Icon name="columns" size={13} />
+          <span>Template</span>
+        </button>
+        <button
+          type="button"
+          on:click={() => (activeToolTab = "content")}
+          class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'content' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+        >
+          <Icon name="captions" size={13} />
+          <span>Teks & Copy</span>
+        </button>
+        <button
+          type="button"
+          on:click={() => (activeToolTab = "media")}
+          class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'media' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+        >
+          <Icon name="film" size={13} />
+          <span>Media & Blur</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: PRESETS -->
+      {#if activeToolTab === "presets"}
+        <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">Template Berita Cepat (1-Click)</span>
+            <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Pilih tata letak</span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            {#each presets as p}
+              <button
+                type="button"
+                on:click={() => applyPreset(p)}
+                class="w-full p-4 rounded-xl border text-left transition-all relative group flex items-center gap-4 {
+                  config.layoutStyle === p.layoutStyle
+                    ? 'border-black dark:border-white bg-neutral-100/90 dark:bg-white/[0.08] ring-1.5 ring-black dark:ring-white shadow-sm'
+                    : 'border-neutral-200 dark:border-white/10 bg-white dark:bg-[#0B0D11] hover:border-neutral-400 dark:hover:border-white/20 hover:bg-neutral-50/70 dark:hover:bg-white/[0.02]'
+                }"
+              >
+                <div class="p-3 rounded-xl flex items-center justify-center shrink-0 transition-colors {
+                  config.layoutStyle === p.layoutStyle
+                    ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
+                    : 'bg-neutral-100 dark:bg-white/5 text-neutral-700 dark:text-slate-300 group-hover:text-black dark:group-hover:text-white'
+                }">
+                  <Icon name={p.icon} size={22} />
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-neutral-900 dark:text-white truncate">{p.name}</span>
+                    {#if config.layoutStyle === p.layoutStyle}
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black text-white dark:bg-white dark:text-black uppercase font-mono shrink-0 shadow-xs">
+                        <span class="w-1.5 h-1.5 rounded-full bg-white dark:bg-black inline-block"></span>
+                        <span>Aktif</span>
+                      </span>
+                    {/if}
+                  </div>
+                  <p class="text-[11px] text-neutral-600 dark:text-slate-400 mt-1 leading-relaxed">{p.desc}</p>
+                </div>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+      <!-- TAB 2: CONTENT & TEXTS -->
+      {:else if activeToolTab === "content"}
+        <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-5 shadow-sm">
+          <!-- 1. Brand & Logo -->
+          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Icon name="film" size={14} />
+                <span>Brand & Logo</span>
+              </span>
+              <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Header Branding</span>
+            </div>
+
+            <!-- Logo Preset Selector -->
+            <div>
+              <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Pilihan Logo</label>
+              <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "dual"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'dual' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Dual Logo
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "mokultur"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'mokultur' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Mokultur
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "ngobrolin"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'ngobrolin' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Ngobrolin
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "custom"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'custom' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Upload Kustom
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "none"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'none' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Sembunyikan
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Logo Upload Box (when custom is active) -->
+            {#if config.logoType === "custom"}
+              <div class="p-3 rounded-xl bg-neutral-50 dark:bg-white/5 border border-neutral-200 dark:border-white/20 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-neutral-900 dark:text-white">Unggah Logo Sendiri (PNG Transparan / WebP)</span>
+                  {#if config.customLogoUrl}
+                    <button
+                      type="button"
+                      on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}
+                      class="text-[10px] text-red-500 hover:underline font-bold"
+                    >
+                      Hapus
+                    </button>
+                  {/if}
+                </div>
+                {#if config.customLogoUrl}
+                  <div class="flex items-center gap-3 p-2 bg-white dark:bg-[#0B0D11] rounded-lg border border-neutral-200 dark:border-white/10">
+                    <img src={config.customLogoUrl} alt="Custom Logo" class="h-8 max-w-[120px] object-contain" />
+                    <span class="text-[10px] text-neutral-600 dark:text-slate-400 truncate flex-1">Logo Kustom Terpasang</span>
+                  </div>
+                {/if}
+
+                <label class="block w-full cursor-pointer">
+                  <div class="w-full py-2 px-3 rounded-lg border border-dashed border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-center text-neutral-600 dark:text-slate-300 text-xs flex items-center justify-center gap-2 bg-neutral-50 dark:bg-[#0B0D11]/60">
+                    {#if isUploadingBranding}
+                      <div class="w-3.5 h-3.5 border-2 border-neutral-400 dark:border-white/30 border-t-black dark:border-t-white rounded-full animate-spin"></div>
+                      <span>Mengunggah Logo...</span>
+                    {:else}
+                      <Icon name="upload" size={13} />
+                      <span>{config.customLogoUrl ? "Ganti File Logo" : "Pilih File Logo dari Perangkat"}</span>
+                    {/if}
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/png,image/webp,image/jpeg,image/svg+xml"
+                    on:change={(e) => handleBrandingUpload(e, "logo")}
+                    class="hidden"
+                  />
+                </label>
+                {#if brandingUploadError}
+                  <p class="text-[10px] text-red-400">{brandingUploadError}</p>
+                {/if}
+              </div>
+            {/if}
+
+            {#if config.logoType !== "none"}
+              <!-- Logo Scale & Position -->
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Ukuran Logo</label>
+                    <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.logoScale || 0.8) * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.4"
+                    max="1.6"
+                    step="0.05"
+                    bind:value={config.logoScale}
+                    on:input={triggerAutoSave}
+                    class="w-full accent-black dark:accent-white"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Posisi Logo</label>
+                  <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      on:click={() => { config.logoPosition = "left"; triggerAutoSave(); }}
+                      class="py-1 rounded border {config.logoPosition === 'left' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
+                    >
+                      Kiri
+                    </button>
+                    <button
+                      type="button"
+                      on:click={() => { config.logoPosition = "center"; triggerAutoSave(); }}
+                      class="py-1 rounded border {config.logoPosition === 'center' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
+                    >
+                      Tengah
+                    </button>
+                    <button
+                      type="button"
+                      on:click={() => { config.logoPosition = "right"; triggerAutoSave(); }}
+                      class="py-1 rounded border {config.logoPosition === 'right' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
+                    >
+                      Kanan
+                    </button>
+                  </div>
+                </div>
+              </div>
+            {/if}
+          </div>
+
+          <!-- 2. Kategori & Badge -->
+          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Icon name="columns" size={14} />
+                <span>Kategori & Badge Pill</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <!-- Live Mini Preview Pill -->
+                <span
+                  class="px-2 py-0.5 rounded-full font-bold text-[9px] transition-colors border border-black/10 shadow-sm"
+                  style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};"
+                >
+                  Preview Badge
+                </span>
+                <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Pisah koma</span>
+              </div>
+            </div>
+
+            <div>
+              <input
+                type="text"
+                bind:value={config.category}
+                on:input={triggerAutoSave}
+                placeholder="e.g. Know Your Culture, Anime"
+                class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-white font-bold text-xs focus:outline-none focus:border-black dark:focus:border-white"
+              />
+            </div>
+
+            <!-- Color Controls: Background & Text & Size -->
+            <div class="space-y-3 bg-neutral-50/80 dark:bg-[#0B0D11]/60 p-3 rounded-xl border border-neutral-200 dark:border-white/5">
+              <!-- Warna Latar Badge -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Warna Latar Badge</label>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-mono text-slate-400">{config.categoryBg}</span>
+                    <input
+                      type="color"
+                      bind:value={config.categoryBg}
+                      on:input={triggerAutoSave}
+                      class="w-5 h-5 rounded border border-white/20 cursor-pointer bg-transparent p-0"
+                      title="Pilih warna latar kustom"
+                    />
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  {#each colorPalette as col}
+                    <button
+                      type="button"
+                      on:click={() => { config.categoryBg = col.hex; triggerAutoSave(); }}
+                      class="w-5 h-5 rounded-full border border-white/20 transition-transform {config.categoryBg === col.hex ? 'scale-125 ring-2 ring-white' : 'hover:scale-110'}"
+                      style="background-color: {col.hex};"
+                      title={col.name}
+                    ></button>
+                  {/each}
+                </div>
+              </div>
+
+              <!-- Warna Teks Badge -->
+              <div class="pt-2 border-t border-neutral-200/60 dark:border-white/5">
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Warna Teks Badge</label>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-mono text-neutral-500 dark:text-slate-400">{config.categoryColor || '#000000'}</span>
+                    <input
+                      type="color"
+                      bind:value={config.categoryColor}
+                      on:input={triggerAutoSave}
+                      class="w-5 h-5 rounded border border-neutral-300 dark:border-white/20 cursor-pointer bg-transparent p-0"
+                      title="Pilih warna teks kustom"
+                    />
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    on:click={() => { config.categoryColor = '#000000'; triggerAutoSave(); }}
+                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#000000' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-black dark:text-white dark:border-white/20'}"
+                  >
+                    <span class="w-2 h-2 rounded-full bg-black border border-white/30"></span>
+                    <span>Hitam</span>
+                  </button>
+                  <button
+                    type="button"
+                    on:click={() => { config.categoryColor = '#FFFFFF'; triggerAutoSave(); }}
+                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#FFFFFF' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-white/10 dark:text-white dark:border-white/20'}"
+                  >
+                    <span class="w-2 h-2 rounded-full bg-white border border-neutral-300"></span>
+                    <span>Putih</span>
+                  </button>
+                  <button
+                    type="button"
+                    on:click={() => { config.categoryColor = '#F1FF32'; triggerAutoSave(); }}
+                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#F1FF32' ? 'bg-[#F1FF32] text-black border-[#F1FF32]' : 'bg-[#F1FF32]/20 text-neutral-800 dark:text-[#F1FF32] border-[#F1FF32]/30'}"
+                  >
+                    <span class="w-2 h-2 rounded-full bg-[#F1FF32]"></span>
+                    <span>Neon</span>
+                  </button>
+                  <button
+                    type="button"
+                    on:click={() => { config.categoryColor = '#334155'; triggerAutoSave(); }}
+                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#334155' ? 'bg-slate-700 text-white border-slate-500' : 'bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-slate-800 dark:text-slate-300 dark:border-white/10'}"
+                  >
+                    <span class="w-2 h-2 rounded-full bg-[#334155]"></span>
+                    <span>Slate</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ukuran Badge Slider -->
+              <div class="pt-2 border-t border-neutral-200/60 dark:border-white/5">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Ukuran Badge</label>
+                  <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.badgeScale || 1.0) * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.35"
+                  max="1.5"
+                  step="0.05"
+                  bind:value={config.badgeScale}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Judul Berita Utama (Headline) -->
+          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Icon name="newspaper" size={14} />
+                <span>Judul Berita Utama (Inter Font)</span>
+              </span>
+              <button
+                type="button"
+                on:click={toggleBoldSelection}
+                class="px-2 py-0.5 rounded bg-neutral-100 hover:bg-black hover:text-white dark:bg-white/10 dark:hover:bg-white dark:hover:text-black text-[10px] font-black text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 transition-colors"
+                title="Beri tanda tebal pada kata terpilih (**kata**)"
+              >
+                B Tebalkan Teks
+              </button>
+            </div>
+
+            <textarea
+              bind:this={headlineInputEl}
+              rows="3"
+              bind:value={config.headline}
+              on:input={triggerAutoSave}
+              placeholder="Gunakan **kata** untuk teks tebal. Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
+              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-white font-bold leading-snug font-['Inter'] text-xs focus:outline-none focus:border-black dark:focus:border-white"
+            ></textarea>
+
+            {#if aiHeadline}
+              <button
+                type="button"
+                on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}
+                class="w-full text-left p-2 rounded-lg bg-black/5 dark:bg-white/5 border border-neutral-300 dark:border-white/20 text-neutral-800 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/10 text-[11px] font-mono flex items-center justify-between transition-colors group cursor-pointer"
+                title="Terapkan judul hasil generate AI"
+              >
+                <div class="truncate mr-2">
+                  <span class="text-[9px] uppercase font-bold block text-neutral-500 dark:text-neutral-400">Judul Terdeteksi dari AI:</span>
+                  <span class="truncate block text-black dark:text-white font-bold">{aiHeadline}</span>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-black text-white dark:bg-white dark:text-black text-[10px] font-bold shrink-0 transition-colors">
+                  Terapkan Judul
+                </span>
+              </button>
+            {/if}
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Ukuran Font</span>
+                  <span class="text-xs font-mono text-black dark:text-white font-bold">{config.headlineSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="36"
+                  max="90"
+                  step="2"
+                  bind:value={config.headlineSize}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Line Height</span>
+                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.85"
+                  max="1.60"
+                  step="0.02"
+                  bind:value={config.headlineLineHeight}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Letter Spacing</span>
+                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="-3.0"
+                  max="4.0"
+                  step="0.1"
+                  bind:value={config.headlineLetterSpacing}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <label class="block text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Warna Judul</label>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  on:click={() => { config.headlineColor = '#000000'; triggerAutoSave(); }}
+                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#000000' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-white text-black border-neutral-300 dark:border-white/20'}"
+                >
+                  Hitam
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.headlineColor = '#FFFFFF'; triggerAutoSave(); }}
+                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#FFFFFF' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-white/10 dark:text-white dark:border-white/20'}"
+                >
+                  Putih
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.headlineColor = '#F1FF32'; triggerAutoSave(); }}
+                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#F1FF32' ? 'bg-[#F1FF32] text-black border-[#F1FF32]' : 'bg-[#F1FF32]/20 text-neutral-800 dark:text-[#F1FF32] border-[#F1FF32]/30'}"
+                >
+                  Neon
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Rangkuman / Subtitle (Opsional) -->
+          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  bind:checked={config.showSubtitle}
+                  on:change={triggerAutoSave}
+                  class="rounded accent-black dark:accent-white"
+                />
+                <span class="text-xs font-bold text-neutral-900 dark:text-white">Tampilkan Rangkuman / Subtitle</span>
+              </label>
+              <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Opsional</span>
+            </div>
+
+            {#if config.showSubtitle}
+              <textarea
+                rows="2"
+                bind:value={config.subtitle}
+                on:input={triggerAutoSave}
+                placeholder="Rangkuman narasi atau kutipan penting..."
+                class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-slate-200 text-xs leading-relaxed focus:outline-none focus:border-black dark:focus:border-white"
+              ></textarea>
+            {/if}
+          </div>
+
+          <!-- 5. Sumber & Tagline Redaksi -->
+          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Icon name="check" size={14} />
+                <span>Hak Cipta & Tagline Redaksi</span>
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Sumber Post / Copyright</label>
+                <input
+                  type="text"
+                  bind:value={config.source}
+                  on:input={triggerAutoSave}
+                  placeholder="e.g. © Tite Kubo / Shueisha / Pierrot"
+                  class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2 text-neutral-900 dark:text-white font-mono text-[11px] focus:outline-none focus:border-black dark:focus:border-white"
+                />
+                {#if aiCopyright}
+                  <button
+                    type="button"
+                    on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}
+                    class="mt-1 w-full text-left px-2 py-1 rounded bg-black/5 dark:bg-white/5 border border-neutral-300 dark:border-white/20 text-neutral-800 dark:text-neutral-200 text-[10px] font-mono flex items-center justify-between"
+                  >
+                    <span class="truncate">Gunakan AI: {aiCopyright}</span>
+                    <span class="font-bold underline ml-1 shrink-0">Terapkan</span>
+                  </button>
+                {/if}
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Tagline / Ticker Redaksi</label>
+                <input
+                  type="text"
+                  bind:value={config.taglineCopy}
+                  on:input={triggerAutoSave}
+                  placeholder="e.g. ● LIVE UPDATE, MOKULTUR NEWS"
+                  class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2 text-neutral-900 dark:text-white font-bold text-[11px] focus:outline-none focus:border-black dark:focus:border-white"
+                />
+                <span class="text-[9px] text-neutral-500 dark:text-slate-400 mt-1 block">Teks bar berita/ticker pada template</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Footer Branding -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Icon name="sparkles" size={14} />
+                <span>Footer Branding & Media Sosial</span>
+              </span>
+              <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.watermarkScale || 1.0) * 100)}%</span>
+            </div>
+
+            <!-- Footer Mode Selector -->
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-[10px] font-bold">
+              <button
+                type="button"
+                on:click={() => { config.footerType = "official-socials"; triggerAutoSave(); }}
+                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'official-socials' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
+              >
+                Gambar Resmi
+              </button>
+              <button
+                type="button"
+                on:click={() => { config.footerType = "logo-single"; triggerAutoSave(); }}
+                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'logo-single' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
+              >
+                Logo Mokultur
+              </button>
+              <button
+                type="button"
+                on:click={() => { config.footerType = "text"; triggerAutoSave(); }}
+                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'text' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
+              >
+                Teks Watermark
+              </button>
+              <button
+                type="button"
+                on:click={() => { config.footerType = "custom"; triggerAutoSave(); }}
+                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'custom' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
+              >
+                Upload Kustom
+              </button>
+              <button
+                type="button"
+                on:click={() => { config.footerType = "none"; triggerAutoSave(); }}
+                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'none' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
+              >
+                Sembunyikan
+              </button>
+            </div>
+
+            {#if config.footerType === "text"}
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Teks Watermark</label>
+                <input
+                  type="text"
+                  bind:value={config.watermark}
+                  on:input={triggerAutoSave}
+                  placeholder="@mokultur"
+                  class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2 text-neutral-900 dark:text-white font-mono text-[11px] focus:outline-none focus:border-black dark:focus:border-white"
+                />
+              </div>
+            {/if}
+
+            {#if config.footerType === "custom"}
+              <div class="p-3 rounded-xl bg-neutral-50 dark:bg-white/5 border border-neutral-200 dark:border-white/20 space-y-2">
+                <label class="block w-full cursor-pointer">
+                  <div class="w-full py-2 px-3 rounded-lg border border-dashed border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-center text-neutral-600 dark:text-slate-300 text-xs flex items-center justify-center gap-2 bg-neutral-50 dark:bg-[#0B0D11]/60">
+                    <Icon name="upload" size={13} />
+                    <span>{config.customFooterUrl ? "Ganti File Footer" : "Pilih File Gambar Footer"}</span>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/png,image/webp,image/jpeg,image/svg+xml"
+                    on:change={(e) => handleBrandingUpload(e, "footer")}
+                    class="hidden"
+                  />
+                </label>
+              </div>
+            {/if}
+
+            {#if config.footerType !== "none"}
+              <div>
+                <input
+                  type="range"
+                  min="0.4"
+                  max="1.8"
+                  step="0.05"
+                  bind:value={config.watermarkScale}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+                <div class="flex justify-between text-[10px] text-neutral-500 dark:text-slate-400">
+                  <span>Kecil (40%)</span>
+                  <span>Standar (100%)</span>
+                  <span>Besar (180%)</span>
+                </div>
+              </div>
+            {/if}
+          </div>
+        </div>
+
+      <!-- TAB 3: MEDIA & BLUR -->
+      {:else if activeToolTab === "media"}
+        <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
+          <div class="space-y-4 text-xs">
+            <!-- Asset Selector -->
+            <div>
+              <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Pilih Media dari Postingan X</label>
+              {#if assets.length === 0}
+                <p class="text-xs text-neutral-500 dark:text-slate-400">Belum ada media terdownload. Masukkan link X di tab Source.</p>
+              {:else}
+                <div class="grid grid-cols-2 gap-2">
+                  {#each assets as a}
+                    <button
+                      type="button"
+                      on:click={() => { config.mediaAssetId = a.id; triggerAutoSave(); }}
+                      class="p-2 rounded-lg border text-left flex items-center gap-2 transition-all {config.mediaAssetId === a.id ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 ring-1 ring-black dark:ring-white' : 'border-neutral-200 dark:border-white/10 bg-white dark:bg-[#0B0D11] hover:border-neutral-400 dark:hover:border-white/20'}"
+                    >
+                      <div class="p-1 rounded bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-slate-400">
+                        <Icon name={a.type === 'video' ? 'film' : 'assets'} size={14} />
+                      </div>
+                      <div class="truncate">
+                        <div class="text-[11px] font-bold text-neutral-900 dark:text-white truncate">{a.originalFilename || a.id}</div>
+                        <div class="text-[9px] text-neutral-500 dark:text-slate-400 uppercase">{a.type} {a.width ? `• ${a.width}x${a.height}` : ''}</div>
+                      </div>
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+
+            <!-- Framing Mode -->
+            <div>
+              <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Mode Tampilan Background</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  on:click={() => { config.mediaFit = "blur-backdrop"; triggerAutoSave(); }}
+                  class="p-2.5 rounded-lg border text-center font-bold text-xs {config.mediaFit === 'blur-backdrop' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-slate-400 hover:border-neutral-400'}"
+                >
+                  Blurred Mirror
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.mediaFit = "contain"; triggerAutoSave(); }}
+                  class="p-2.5 rounded-lg border text-center font-bold text-xs {config.mediaFit === 'contain' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-slate-400 hover:border-neutral-400'}"
+                >
+                  Solid Canvas
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.mediaFit = "cover"; triggerAutoSave(); }}
+                  class="p-2.5 rounded-lg border text-center font-bold text-xs {config.mediaFit === 'cover' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-slate-400 hover:border-neutral-400'}"
+                >
+                  Full Screen
+                </button>
+              </div>
+            </div>
+
+            <!-- Sliders: Zoom & Position -->
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="font-semibold text-neutral-700 dark:text-slate-300">Posisi Vertikal Video (Y-Offset)</span>
+                <span class="text-black dark:text-white font-mono font-bold">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span>
+              </div>
+              <input
+                type="range"
+                min="-250"
+                max="250"
+                step="5"
+                bind:value={config.mediaOffsetY}
+                on:input={triggerAutoSave}
+                class="w-full accent-black dark:accent-white"
+              />
+              <div class="flex justify-between text-[10px] text-neutral-500 dark:text-slate-400 mt-0.5">
+                <span>Lebih Atas (-250px)</span>
+                <span>Tengah (0px)</span>
+                <span>Lebih Bawah (+250px)</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="font-semibold text-neutral-700 dark:text-slate-300">Ukuran / Skala Video</span>
+                <span class="text-black dark:text-white font-mono font-bold">{Math.round((config.mediaScale || 1.0) * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0.5"
+                max="1.5"
+                step="0.05"
+                bind:value={config.mediaScale}
+                on:input={triggerAutoSave}
+                class="w-full accent-black dark:accent-white"
+              />
+              <div class="flex justify-between text-[10px] text-neutral-500 dark:text-slate-400 mt-0.5">
+                <span>Kecil (50%)</span>
+                <span>Normal (100%)</span>
+                <span>Besar (150%)</span>
+              </div>
+            </div>
+
+            {#if config.layoutStyle === "mokultur-white"}
+              <div class="pt-2 border-t border-neutral-100 dark:border-white/10">
+                <div class="flex justify-between mb-1">
+                  <span class="font-semibold text-neutral-700 dark:text-slate-300">Ukuran Logo Atas</span>
+                  <span class="text-black dark:text-white font-mono font-bold">{Math.round((config.logoScale || 0.8) * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.4"
+                  max="1.5"
+                  step="0.05"
+                  bind:value={config.logoScale}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+            {/if}
+
+            {#if config.mediaFit === "blur-backdrop"}
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-semibold text-neutral-700 dark:text-slate-300">Intensitas Blur Background</span>
+                  <span class="text-neutral-500 dark:text-slate-400 font-mono">{config.blurIntensity}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="40"
+                  step="5"
+                  bind:value={config.blurIntensity}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+            {/if}
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <!-- CENTER & RIGHT 7 COLS: Live Interactive Canvas Preview Card -->
+    <div class="lg:col-span-7">
+      <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-4 flex flex-col items-center">
+        <!-- Live Render Preview Card Header -->
+        <div class="w-full flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 uppercase font-mono">WYSIWYG</span>
+          </div>
+          <span class="font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{config.aspectRatio === '9:16' ? '1080 × 1920 (9:16)' : config.aspectRatio === '4:5' ? '1080 × 1350 (4:5)' : '1080 × 1080 (1:1)'}</span>
+        </div>
+
+        <!-- Media Player & Play Control -->
+        {#if isVideo && currentAsset}
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              on:click={togglePlayVideo}
+              class="px-4 py-1.5 rounded-full text-xs font-extrabold bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            >
+              <Icon name={isPlaying ? "pause" : "play"} size={13} class="text-white dark:text-black" />
+              <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
+            </button>
+            <span class="text-xs text-neutral-500 dark:text-slate-400 font-mono">
+              {currentAsset.duration ? `${Math.round(currentAsset.duration)}s` : ''} • {currentAsset.width}x{currentAsset.height}
+            </span>
+          </div>
+        {/if}
+
+        <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
+        <div
+          class="canva-preview-canvas relative overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none transition-all duration-300"
+          style="width: 360px; height: {config.aspectRatio === '9:16' ? '640px' : config.aspectRatio === '4:5' ? '450px' : '360px'};"
+        >
+        <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
+        {#if currentAsset}
+          {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
+            <div class="absolute inset-0 overflow-hidden pointer-events-none">
+              {#if isVideo}
+                <video
+                  src="/api/storage/{currentAsset.storageKey}"
+                  class="w-full h-full object-cover scale-125 opacity-70"
+                  style="filter: blur({config.blurIntensity * 0.4}px);"
+                  muted
+                  playsinline
+                  loop
+                  autoplay
+                ></video>
+              {:else}
+                <img
+                  src="/api/storage/{currentAsset.storageKey}"
+                  alt="bg"
+                  class="w-full h-full object-cover scale-125 opacity-70"
+                  style="filter: blur({config.blurIntensity * 0.4}px);"
+                />
+              {/if}
+              <div class="absolute inset-0 bg-black/30"></div>
+            </div>
+          {:else if config.mediaFit === "cover" && config.layoutStyle !== "mokultur-white"}
+            <div class="absolute inset-0 overflow-hidden pointer-events-none">
+              {#if isVideo}
+                <video
+                  src="/api/storage/{currentAsset.storageKey}"
+                  class="w-full h-full object-cover"
+                  muted
+                  playsinline
+                  loop
+                  autoplay
+                ></video>
+              {:else}
+                <img
+                  src="/api/storage/{currentAsset.storageKey}"
+                  alt="bg"
+                  class="w-full h-full object-cover"
+                />
+              {/if}
+            </div>
+          {:else}
+            <!-- Solid Canvas Background -->
+            <div class="absolute inset-0 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-[#0D0F14]'}"></div>
+          {/if}
+
+          <!-- 2. Foreground Media Layer (Positioned and Scaled) -->
+          {#if config.layoutStyle === "mokultur-white"}
+            {@const vTop = Math.round(120 + (config.mediaOffsetY || 0) * 0.33)}
+            {@const vWidth = Math.min(350, Math.round(336 * (config.mediaScale || 1.0)))}
+            {@const vHeight = Math.min(235, Math.round(190 * (config.mediaScale || 1.0)))}
+            <div
+              class="absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-auto rounded-2xl overflow-hidden shadow-md border border-black/5 bg-black transition-all duration-150"
+              style="top: {vTop}px; width: {vWidth}px; height: {vHeight}px;"
+            >
+              {#if isVideo}
+                <video
+                  bind:this={videoEl}
+                  src="/api/storage/{currentAsset.storageKey}"
+                  class="w-full h-full object-cover"
+                  playsinline
+                  controls={false}
+                  loop
+                  on:play={() => (isPlaying = true)}
+                  on:pause={() => (isPlaying = false)}
+                ></video>
+              {:else}
+                <img
+                  src="/api/storage/{currentAsset.storageKey}"
+                  alt="media"
+                  class="w-full h-full object-cover"
+                />
+              {/if}
+              <!-- Play overlay trigger -->
+              {#if isVideo}
+                <button
+                  type="button"
+                  on:click={togglePlayVideo}
+                  class="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/10 transition-colors group cursor-pointer"
+                >
+                  <div class="w-10 h-10 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Icon name={isPlaying ? "pause" : "play"} size={16} />
+                  </div>
+                </button>
+              {/if}
+            </div>
+          {:else if config.mediaFit !== "cover"}
+            <div
+              class="absolute inset-0 flex items-center justify-center pointer-events-auto"
+              style="transform: translateY({config.mediaOffsetY * 0.33}px);"
+            >
+              {#if isVideo}
+                <video
+                  bind:this={videoEl}
+                  src="/api/storage/{currentAsset.storageKey}"
+                  class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform"
+                  style="transform: scale({config.mediaScale});"
+                  playsinline
+                  controls={false}
+                  loop
+                  on:play={() => (isPlaying = true)}
+                  on:pause={() => (isPlaying = false)}
+                ></video>
+              {:else}
+                <img
+                  src="/api/storage/{currentAsset.storageKey}"
+                  alt="media"
+                  class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform"
+                  style="transform: scale({config.mediaScale});"
+                />
+              {/if}
+            </div>
+          {/if}
+        {:else}
+          <!-- Empty Canvas Placeholder -->
+          <div class="absolute inset-0 bg-[#0D0F14] flex flex-col items-center justify-center text-slate-500 p-6 text-center">
+            <div class="mb-3 text-slate-500">
+              <Icon name="assets" size={36} />
+            </div>
+            <span class="text-xs">Pilih media dari aset atau unggah video/foto</span>
+          </div>
+        {/if}
+
+        <!-- 3. Dynamic News Overlay Layer -->
+        {#if config.layoutStyle === "mokultur-white"}
+          {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const bScale = config.badgeScale || 1.0}
+          {@const vTop = Math.round(120 + (config.mediaOffsetY || 0) * 0.33)}
+          {@const vHeight = Math.min(235, Math.round(190 * (config.mediaScale || 1.0)))}
+          {@const textTop = vTop + vHeight + 8}
+          {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
+
+          <!-- Top Logo (Dual / Single / Custom / None) -->
+          {#if config.logoType !== "none"}
+            <div class="absolute top-[23px] inset-x-3 z-20 flex items-center {config.logoPosition === 'left' ? 'justify-start' : config.logoPosition === 'right' ? 'justify-end' : 'justify-center'} pointer-events-none transition-all">
+              {#if config.logoType === "dual"}
+                <div class="flex items-center gap-2">
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain transition-all" style="height: {logoH}px;" />
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain transition-all" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "mokultur"}
+                <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain transition-all" style="height: {logoH}px;" />
+              {:else if config.logoType === "ngobrolin"}
+                <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain transition-all" style="height: {logoH}px;" />
+              {:else if config.logoType === "custom" && config.customLogoUrl}
+                <img src={config.customLogoUrl} alt="Custom Logo" class="object-contain transition-all" style="height: {logoH}px;" />
+              {/if}
+            </div>
+          {/if}
+
+          <!-- Below Video Section: Category Badges + Inter Headline + Source (Rapat & Rapi) -->
+          <div
+            class="absolute inset-x-3 z-20 flex flex-col items-center text-center gap-1.5 pointer-events-none transition-all duration-150"
+            style="top: {textTop}px;"
+          >
+            <!-- Category Pills in #F1FF32 (Pill Standar, Bersih Tanpa Shadow / Bukan Italic) -->
+            <div class="flex items-center justify-center gap-1 flex-wrap">
+              {#each (config.category || "Know Your Culture, Anime").split(/[,/]/) as cat}
+                {#if cat.trim()}
+                  <span
+                    class="rounded-full font-bold inline-block leading-none transition-all"
+                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.max(6.5, Math.round(8.5 * bScale))}px; padding: {Math.max(2, Math.round(2.5 * bScale))}px {Math.max(5, Math.round(8 * bScale))}px;"
+                  >
+                    {cat.trim()}
+                  </span>
+                {/if}
+              {/each}
+            </div>
+
+            <!-- Inter Headline: Besar Proporsional dengan Line-height Rapat -->
+            <div class="px-1 text-center">
+              <h1
+                class="font-['Inter'] text-center tracking-tight"
+                style="color: {config.headlineColor || '#000000'}; font-size: {Math.max(14, Math.round((config.headlineSize || 64) * 0.35))}px; line-height: {config.headlineLineHeight || 1.14}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+              >
+                {@html renderHeadlineHtml(config.headline, config.headlineColor)}
+              </h1>
+            </div>
+
+            {#if config.showSubtitle && config.subtitle}
+              <p class="text-[8.5px] font-medium leading-snug max-w-[320px] text-center" style="color: {config.subtitleColor || '#475569'};">
+                {config.subtitle}
+              </p>
+            {/if}
+
+            <!-- Source / Legal line (Based on AI Copyright) -->
+            {#if config.source}
+              <div class="font-['Inter'] text-[8px] font-extrabold uppercase text-slate-900 tracking-wider text-center mt-0.5 max-w-[320px] leading-tight">
+                {config.source}
+              </div>
+            {/if}
+          </div>
+
+          <!-- Bottom Footer Branding (Gambar Footer Mokultur Scalable / Logo / Text) -->
+          {#if config.footerType !== "none"}
+            <div class="absolute bottom-4 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
+              {#if config.footerType === "official-socials"}
+                <img src="/logos/footer-mokultur.png" alt="Mokultur Footer" class="object-contain transition-all" style="height: {wmH}px;" />
+              {:else if config.footerType === "logo-single"}
+                <img src="/logos/logo-mokultur.png" alt="Mokultur Logo" class="object-contain transition-all" style="height: {wmH}px;" />
+              {:else if config.footerType === "custom" && config.customFooterUrl}
+                <img src={config.customFooterUrl} alt="Custom Footer" class="object-contain transition-all" style="height: {wmH}px;" />
+              {:else if config.footerType === "text"}
+                <span class="font-mono font-black text-slate-500 tracking-widest text-[8px] uppercase">{config.watermark || '@mokultur'}</span>
+              {/if}
+            </div>
+          {/if}
+
+        {:else if config.layoutStyle === "breaking-bottom"}
+          {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const bScale = config.badgeScale || 1.0}
+
+          <!-- Top Right Logo or Watermark -->
+          {#if config.logoType !== "none"}
+            <div class="absolute top-4 right-4 z-20 flex items-center justify-end pointer-events-none transition-all">
+              {#if config.logoType === "dual"}
+                <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "mokultur"}
+                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "ngobrolin"}
+                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "custom" && config.customLogoUrl}
+                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.watermark}
+                <div class="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest border border-white/10">
+                  {config.watermark}
+                </div>
+              {/if}
+            </div>
+          {:else if config.watermark}
+            <div class="absolute top-4 right-4 z-20 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest border border-white/10">
+              {config.watermark}
+            </div>
+          {/if}
+
+          <!-- Bottom Breaking News Bar -->
+          <div class="absolute bottom-4 left-3 right-3 z-20 flex flex-col">
+            <div class="self-start flex items-center gap-1 flex-wrap z-10 -mb-[1px]">
+              {#each (config.category || "BREAKING NEWS").split(/[,/]/) as cat}
+                {#if cat.trim()}
+                  <span
+                    class="rounded-t-lg font-black uppercase tracking-wider inline-block leading-none transition-all"
+                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.max(7, Math.round(9 * bScale))}px; padding: {Math.max(3, Math.round(4 * bScale))}px {Math.max(6, Math.round(10 * bScale))}px;"
+                  >
+                    {cat.trim()}
+                  </span>
+                {/if}
+              {/each}
+            </div>
+            <div class="bg-[#0B0D11]/95 backdrop-blur-md p-3.5 border-t-2 rounded-tr-xl border-l border-r border-white/10 shadow-2xl" style="border-top-color: {config.categoryBg || '#F1FF32'};">
+              <h1
+                class="font-['Inter'] font-black uppercase line-clamp-3"
+                style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 52) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+              >
+                {@html renderHeadlineHtml(config.headline, config.headlineColor)}
+              </h1>
+              {#if config.showSubtitle && config.subtitle}
+                <p class="text-[10px] mt-1.5 leading-snug line-clamp-2" style="color: {config.subtitleColor || '#CBD5E1'};">
+                  {config.subtitle}
+                </p>
+              {/if}
+            </div>
+            <div class="bg-[#1E293B] px-3 py-1.5 rounded-b-xl flex items-center justify-between text-[9px] font-mono text-slate-300">
+              <span class="truncate">{config.source}</span>
+              <span class="text-red-400 font-bold flex items-center gap-1.5 font-mono">
+                <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                <span>{config.taglineCopy || "LIVE UPDATE"}</span>
+              </span>
+            </div>
+          </div>
+
+        {:else if config.layoutStyle === "split"}
+          {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const bScale = config.badgeScale || 1.0}
+
+          <!-- Split View Top Bar -->
+          <div class="absolute top-4 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+            <div class="flex items-center gap-1 flex-wrap">
+              {#each (config.category || "PERSPEKTIF").split(/[,/]/) as cat}
+                {#if cat.trim()}
+                  <span
+                    class="rounded-full font-black uppercase tracking-wider inline-block leading-none transition-all"
+                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.max(6.5, Math.round(8.5 * bScale))}px; padding: {Math.max(2, Math.round(3 * bScale))}px {Math.max(5, Math.round(8 * bScale))}px;"
+                  >
+                    {cat.trim()}
+                  </span>
+                {/if}
+              {/each}
+            </div>
+
+            <!-- Logo or Watermark -->
+            {#if config.logoType !== "none"}
+              {#if config.logoType === "dual"}
+                <div class="flex items-center gap-1.5">
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "mokultur"}
+                <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+              {:else if config.logoType === "ngobrolin"}
+                <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+              {:else if config.logoType === "custom" && config.customLogoUrl}
+                <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
+              {:else if config.watermark}
+                <span class="text-[10px] font-black tracking-widest text-slate-400">{config.watermark}</span>
+              {/if}
+            {:else if config.watermark}
+              <span class="text-[10px] font-black tracking-widest text-slate-400">{config.watermark}</span>
+            {/if}
+          </div>
+
+          <div
+            class="absolute left-3 right-3 z-20 bg-[#0F172A]/95 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-2xl space-y-2 transition-all"
+            style="bottom: {config.footerType !== 'none' && config.footerType !== 'text' ? '38px' : '16px'};"
+          >
+            <h1
+              class="font-['Inter'] font-black uppercase"
+              style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 48) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+            >
+              {@html renderHeadlineHtml(config.headline, config.headlineColor)}
+            </h1>
+            {#if config.showSubtitle && config.subtitle}
+              <p class="text-[10px] leading-relaxed line-clamp-3" style="color: {config.subtitleColor || '#94A3B8'};">
+                {config.subtitle}
+              </p>
+            {/if}
+            <div class="flex items-center justify-between pt-2 border-t border-white/10 text-[9px] text-slate-400 font-mono">
+              <span class="truncate">{config.source}</span>
+              <span class="font-bold text-slate-300">{config.taglineCopy || "MOKULTUR PERSPEKTIF"}</span>
+            </div>
+          </div>
+
+          <!-- Optional Bottom Footer Branding for Split -->
+          {#if config.footerType !== "none" && config.footerType !== "text"}
+            {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
+            <div class="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
+              {#if config.footerType === "official-socials"}
+                <img src="/logos/footer-mokultur.png" alt="Footer" class="object-contain invert opacity-90" style="height: {wmH}px;" />
+              {:else if config.footerType === "logo-single"}
+                <img src="/logos/logo-mokultur.png" alt="Logo" class="object-contain" style="height: {wmH}px;" />
+              {:else if config.footerType === "custom" && config.customFooterUrl}
+                <img src={config.customFooterUrl} alt="Footer" class="object-contain" style="height: {wmH}px;" />
+              {/if}
+            </div>
+          {/if}
+
+        {:else if config.layoutStyle === "cinematic"}
+          {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const bScale = config.badgeScale || 1.0}
+          {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
+
+          <!-- Cinematic Logo or Watermark -->
+          {#if config.logoType !== "none"}
+            <div class="absolute top-4 right-4 z-20 pointer-events-none">
+              {#if config.logoType === "dual"}
+                <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "mokultur"}
+                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "ngobrolin"}
+                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.logoType === "custom" && config.customLogoUrl}
+                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                  <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
+                </div>
+              {:else if config.watermark}
+                <div class="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest">
+                  {config.watermark}
+                </div>
+              {/if}
+            </div>
+          {:else if config.watermark}
+            <div class="absolute top-4 right-4 z-20 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest">
+              {config.watermark}
+            </div>
+          {/if}
+
+          <div class="absolute bottom-0 inset-x-0 h-48 bg-gradient-to-t from-black via-black/70 to-transparent pointer-events-none z-10"></div>
+          <div
+            class="absolute left-4 right-4 z-20 space-y-1.5 transition-all"
+            style="bottom: {config.footerType !== 'none' ? '36px' : '16px'};"
+          >
+            <div class="flex items-center gap-1 flex-wrap">
+              {#each (config.category || "CINEMATIC").split(/[,/]/) as cat}
+                {#if cat.trim()}
+                  <span
+                    class="rounded-full font-black uppercase tracking-wider shadow-lg inline-block leading-none transition-all"
+                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.max(6.5, Math.round(8.5 * bScale))}px; padding: {Math.max(2, Math.round(3 * bScale))}px {Math.max(5, Math.round(8 * bScale))}px;"
+                  >
+                    {cat.trim()}
+                  </span>
+                {/if}
+              {/each}
+            </div>
+            <h1
+              class="font-['Inter'] font-black uppercase drop-shadow-md"
+              style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 56) * 0.33))}px; line-height: {config.headlineLineHeight || 1.15}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+            >
+              {@html renderHeadlineHtml(config.headline, config.headlineColor)}
+            </h1>
+            {#if config.showSubtitle && config.subtitle}
+              <p class="text-[10px] leading-snug drop-shadow line-clamp-2" style="color: {config.subtitleColor || '#E2E8F0'};">
+                {config.subtitle}
+              </p>
+            {/if}
+            <div class="text-[9px] font-mono drop-shadow pt-1 truncate" style="color: #94A3B8;">
+              {config.source}
+            </div>
+          </div>
+
+          <!-- Bottom Footer Branding for Cinematic -->
+          {#if config.footerType !== "none"}
+            <div class="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
+              {#if config.footerType === "official-socials"}
+                <img src="/logos/footer-mokultur.png" alt="Footer" class="object-contain invert opacity-90" style="height: {wmH}px;" />
+              {:else if config.footerType === "logo-single"}
+                <img src="/logos/logo-mokultur.png" alt="Logo" class="object-contain" style="height: {wmH}px;" />
+              {:else if config.footerType === "custom" && config.customFooterUrl}
+                <img src={config.customFooterUrl} alt="Footer" class="object-contain" style="height: {wmH}px;" />
+              {:else if config.footerType === "text"}
+                <span class="font-mono font-black text-slate-400 tracking-widest text-[8px] uppercase">{config.watermark || '@mokultur'}</span>
+              {/if}
+            </div>
+          {/if}
+
+        {:else}
+          {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const bScale = config.badgeScale || 1.0}
+          {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
+
+          <!-- Top Section -->
+          <div class="absolute top-4 left-3 right-3 z-20 space-y-2 pointer-events-none">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1 flex-wrap">
+                {#each (config.category || "HEADLINE").split(/[,/]/) as cat}
+                  {#if cat.trim()}
+                    <span
+                      class="rounded-full font-black uppercase tracking-wider shadow-md inline-block leading-none transition-all"
+                      style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.max(6.5, Math.round(8.5 * bScale))}px; padding: {Math.max(2, Math.round(3 * bScale))}px {Math.max(5, Math.round(8 * bScale))}px;"
+                    >
+                      {cat.trim()}
+                    </span>
+                  {/if}
+                {/each}
+              </div>
+
+              <!-- Logo or Watermark -->
+              {#if config.logoType !== "none"}
+                {#if config.logoType === "dual"}
+                  <div class="flex items-center gap-1.5">
+                    <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                    <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                  </div>
+                {:else if config.logoType === "mokultur"}
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                {:else if config.logoType === "ngobrolin"}
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
+                {:else if config.logoType === "custom" && config.customLogoUrl}
+                  <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
+                {:else if config.watermark}
+                  <span class="text-[10px] font-black tracking-widest text-slate-300 drop-shadow">{config.watermark}</span>
+                {/if}
+              {:else if config.watermark}
+                <span class="text-[10px] font-black tracking-widest text-slate-300 drop-shadow">{config.watermark}</span>
+              {/if}
+            </div>
+
+            <div class="rounded-lg {config.headlineBg && config.headlineBg !== 'transparent' ? 'p-2 bg-black/80' : ''}">
+              <h1
+                class="font-['Inter'] font-black uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+                style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 54) * 0.33))}px; line-height: {config.headlineLineHeight || 1.15}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+              >
+                {@html renderHeadlineHtml(config.headline, config.headlineColor)}
+              </h1>
+            </div>
+          </div>
+
+          <!-- Bottom Section -->
+          <div
+            class="absolute left-3 right-3 z-20 bg-[#0B0D11]/90 backdrop-blur-md p-3 rounded-xl border border-white/10 shadow-2xl space-y-1.5"
+            style="bottom: {config.footerType !== 'none' && config.footerType !== 'text' ? '38px' : '16px'};"
+          >
+            {#if config.showSubtitle && config.subtitle}
+              <p class="text-[10px] leading-snug line-clamp-2" style="color: {config.subtitleColor || '#E2E8F0'};">
+                {config.subtitle}
+              </p>
+            {/if}
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400 {config.showSubtitle && config.subtitle ? 'pt-1.5 border-t border-white/10' : ''}">
+              <span class="truncate">{config.source}</span>
+              <span class="font-bold text-slate-200">{config.taglineCopy || "MOKULTUR NEWS"}</span>
+            </div>
+          </div>
+
+          <!-- Optional Bottom Footer Branding -->
+          {#if config.footerType !== "none" && config.footerType !== "text"}
+            <div class="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
+              {#if config.footerType === "official-socials"}
+                <img src="/logos/footer-mokultur.png" alt="Footer" class="object-contain invert opacity-90" style="height: {wmH}px;" />
+              {:else if config.footerType === "logo-single"}
+                <img src="/logos/logo-mokultur.png" alt="Logo" class="object-contain" style="height: {wmH}px;" />
+              {:else if config.footerType === "custom" && config.customFooterUrl}
+                <img src={config.customFooterUrl} alt="Footer" class="object-contain" style="height: {wmH}px;" />
+              {/if}
+            </div>
+          {/if}
+        {/if}
+
+        <!-- 4. Safe Zone Guide Overlay (Visualizing Instagram Reels Native Icons) -->
+        {#if showSafeZone && config.aspectRatio === "9:16"}
+          <div class="absolute inset-0 pointer-events-none z-30 border-2 border-dashed border-amber-400/50 flex flex-col justify-between p-2">
+            <!-- Top App Bar Danger Zone -->
+            <div class="h-14 border-b border-amber-400/40 bg-amber-500/10 flex items-center justify-center">
+              <span class="text-[9px] font-bold text-amber-300 uppercase tracking-wider">IG Top Bar / Status Area</span>
+            </div>
+
+            <div class="flex-1 flex justify-end items-center pr-1">
+              <!-- Right Side Native Buttons Danger Zone -->
+              <div class="w-12 h-44 border border-amber-400/40 bg-amber-500/10 rounded flex flex-col items-center justify-around text-[8px] font-bold text-amber-300 text-center p-1">
+                <span class="flex flex-col items-center gap-0.5"><Icon name="heart" size={11} /> Like</span>
+                <span class="flex flex-col items-center gap-0.5"><Icon name="comment" size={11} /> Komen</span>
+                <span class="flex flex-col items-center gap-0.5"><Icon name="send" size={11} /> Share</span>
+                <span class="flex flex-col items-center gap-0.5"><Icon name="music" size={11} /> Audio</span>
+              </div>
+            </div>
+
+            <!-- Bottom Caption & Audio Danger Zone -->
+            <div class="h-20 border-t border-amber-400/40 bg-amber-500/10 flex items-center justify-center">
+              <span class="text-[9px] font-bold text-amber-300 uppercase tracking-wider">IG Caption & Audio Title Area</span>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      <!-- Render Status & Output Player -->
+      {#if output?.status === "rendered" || renderedVideoAsset}
+        <div class="w-full mt-4 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+              <Icon name="check-circle" size={16} />
+              <span class="font-bold text-neutral-900 dark:text-white text-xs">Video Berhasil Dirender (1080x1920 MP4)</span>
+            </div>
+            {#if renderedVideoAsset}
+              <a
+                href="/api/storage/{renderedVideoAsset.storageKey}"
+                download={renderedVideoAsset.originalFilename || "news-reel.mp4"}
+                class="px-2.5 py-1 rounded bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-colors"
+              >
+                <Icon name="download" size={13} />
+                <span>Unduh MP4</span>
+              </a>
+            {/if}
+          </div>
+
+          {#if renderedVideoAsset}
+            <div class="rounded-xl overflow-hidden border border-neutral-200 dark:border-white/10 bg-black">
+              <video
+                src="/api/storage/{renderedVideoAsset.storageKey}"
+                controls
+                playsinline
+                class="w-full max-h-64 object-contain"
+              ></video>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      </div>
+    </div>
+  </div>
+</div>

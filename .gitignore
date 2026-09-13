@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build and runtime outputs
+.svelte-kit/
+build/
+dist/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local media storage (keep structure, exclude binary assets)
+storage/uploads/*
+!storage/uploads/.gitkeep
+apps/worker/storage/
+**/storage/uploads/*
+!**/storage/uploads/.gitkeep
+
+# IDE and tool caches
+.DS_Store
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.gemini/
+.tempmediaStorage/

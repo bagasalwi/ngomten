@@ -1,0 +1,23 @@
+{
+  "name": "mokusocial",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun --filter web dev",
+    "worker": "bun --filter @mokusocial/worker start",
+    "db:push": "bun --filter @mokusocial/database db:push",
+    "db:seed": "bun --filter @mokusocial/database db:seed",
+    "build": "bun --filter '*' build",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "drizzle-orm": "^0.38.3",
+    "typescript": "^5.7.3"
+  }
+}

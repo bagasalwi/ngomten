@@ -1,0 +1,203 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+
+export interface StorageProvider {
+  put(storageKey: string, data: Buffer | Uint8Array | string, contentType?: string): Promise<{ storageKey: string; size: number }>;
+  get(storageKey: string): Promise<Buffer>;
+  delete(storageKey: string): Promise<void>;
+  getUrl(storageKey: string): string;
+  exists(storageKey: string): Promise<boolean>;
+}
+
+export class LocalStorageProvider implements StorageProvider {
+  private baseDir: string;
+  private publicUrlPrefix: string;
+
+  constructor(baseDir: string = "./storage/uploads", publicUrlPrefix: string = "/api/storage") {
+    this.baseDir = path.resolve(baseDir);
+    this.publicUrlPrefix = publicUrlPrefix;
+  }
+
+  private getFilePath(storageKey: string): string {
+    const safeKey = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, "");
+    return path.join(this.baseDir, safeKey);
+  }
+
+  async put(storageKey: string, data: Buffer | Uint8Array | string, contentType?: string): Promise<{ storageKey: string; size: number }> {
+    const filePath = this.getFilePath(storageKey);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
+    await fs.writeFile(filePath, buffer);
+    return { storageKey, size: buffer.length };
+  }
+
+  async get(storageKey: string): Promise<Buffer> {
+    const filePath = this.getFilePath(storageKey);
+    return await fs.readFile(filePath);
+  }
+
+  async delete(storageKey: string): Promise<void> {
+    const filePath = this.getFilePath(storageKey);
+    try {
+      await fs.unlink(filePath);
+    } catch (err) {
+      // ignore if file doesn't exist
+    }
+  }
+
+  getUrl(storageKey: string): string {
+    return `${this.publicUrlPrefix}/${storageKey}`;
+  }
+
+  async exists(storageKey: string): Promise<boolean> {
+    try {
+      const filePath = this.getFilePath(storageKey);
+      await fs.access(filePath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getBaseDir(): string {
+    return this.baseDir;
+  }
+
+  getAbsoluteFilePath(storageKey: string): string {
+    return this.getFilePath(storageKey);
+  }
+}
+
+export class S3StorageProvider implements StorageProvider {
+  private client: S3Client;
+  private bucket: string;
+  private publicUrlBase?: string;
+
+  constructor(options: {
+    endpoint?: string;
+    region?: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    bucket: string;
+    publicUrlBase?: string;
+    forcePathStyle?: boolean;
+  }) {
+    this.bucket = options.bucket;
+    this.publicUrlBase = options.publicUrlBase;
+    this.client = new S3Client({
+      endpoint: options.endpoint,
+      region: options.region || "auto",
+      credentials: {
+        accessKeyId: options.accessKeyId,
+        secretAccessKey: options.secretAccessKey,
+      },
+      forcePathStyle: options.forcePathStyle ?? true,
+    });
+  }
+
+  async put(storageKey: string, data: Buffer | Uint8Array | string, contentType?: string): Promise<{ storageKey: string; size: number }> {
+    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+        Body: buffer,
+        ContentType: contentType || "application/octet-stream",
+      })
+    );
+    return { storageKey, size: buffer.length };
+  }
+
+  async get(storageKey: string): Promise<Buffer> {
+    const response = await this.client.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+      })
+    );
+    const stream = response.Body as NodeJS.ReadableStream;
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  async delete(storageKey: string): Promise<void> {
+    await this.client.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+      })
+    );
+  }
+
+  getUrl(storageKey: string): string {
+    if (this.publicUrlBase) {
+      return `${this.publicUrlBase.replace(/\/$/, "")}/${storageKey}`;
+    }
+    return `/api/storage/${storageKey}`;
+  }
+
+  async exists(storageKey: string): Promise<boolean> {
+    try {
+      await this.client.send(
+        new HeadObjectCommand({
+          Bucket: this.bucket,
+          Key: storageKey,
+        })
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+// Storage Path Helpers (Section 11)
+export const StoragePath = {
+  sourceMedia(contentId: string, filename: string): string {
+    return `content/${contentId}/source/${filename}`;
+  },
+  asset(contentId: string, filename: string): string {
+    return `content/${contentId}/assets/${filename}`;
+  },
+  normalizedMedia(contentId: string, filename: string): string {
+    return `content/${contentId}/normalized/${filename}`;
+  },
+  carouselSlide(contentId: string, outputId: string, slideNumber: number, ext: string = "png"): string {
+    const pad = String(slideNumber).padStart(2, "0");
+    return `content/${contentId}/outputs/${outputId}/carousel/slide-${pad}.${ext}`;
+  },
+  videoOutput(contentId: string, outputId: string, version: number = 1, ext: string = "mp4"): string {
+    return `content/${contentId}/outputs/${outputId}/video/render-v${version}.${ext}`;
+  },
+  thumbnail(contentId: string, filename: string): string {
+    return `content/${contentId}/thumbnails/${filename}`;
+  },
+};
+
+// Singleton factory
+let defaultStorageProvider: StorageProvider | null = null;
+
+export function getStorageProvider(): StorageProvider {
+  if (defaultStorageProvider) return defaultStorageProvider;
+
+  const driver = process.env.STORAGE_DRIVER || "local";
+  if (driver === "s3" || driver === "minio" || driver === "r2") {
+    defaultStorageProvider = new S3StorageProvider({
+      endpoint: process.env.MINIO_ENDPOINT || process.env.S3_ENDPOINT,
+      region: process.env.S3_REGION || "auto",
+      accessKeyId: process.env.MINIO_ACCESS_KEY || process.env.AWS_ACCESS_KEY_ID || "",
+      secretAccessKey: process.env.MINIO_SECRET_KEY || process.env.AWS_SECRET_ACCESS_KEY || "",
+      bucket: process.env.MINIO_BUCKET || process.env.S3_BUCKET || "mokusocial",
+      publicUrlBase: process.env.STORAGE_PUBLIC_URL_BASE,
+      forcePathStyle: true,
+    });
+  } else {
+    defaultStorageProvider = new LocalStorageProvider(process.env.STORAGE_LOCAL_DIR || "/home/bagas/www/mokusocial/storage/uploads");
+  }
+
+  return defaultStorageProvider;
+}
