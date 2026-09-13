@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
+import { contentEngine } from "@mokusocial/content-engine";
 import { eq, desc } from "drizzle-orm";
 
 export const GET: RequestHandler = async ({ params }) => {
@@ -88,6 +89,6 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
 };
 
 export const DELETE: RequestHandler = async ({ params }) => {
-  await db.delete(schema.contents).where(eq(schema.contents.id, params.id));
-  return json({ success: true });
+  await contentEngine.deleteContent(params.id);
+  return json({ success: true, message: "Konten berhasil dihapus." });
 };

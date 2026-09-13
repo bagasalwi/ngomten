@@ -10,6 +10,8 @@ import {
 } from "@mokusocial/shared";
 import { templateRegistry } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 export interface ContentSourceInput {
   sourceType: "x" | "upload" | "text" | string;
@@ -406,6 +408,82 @@ export class ContentEngine {
     });
 
     return approval;
+  }
+
+  // 7. Delete Single Content & All Related Data and Media Files
+  async deleteContent(contentId: string) {
+    // 1. Find outputs to clean up carousel slides
+    const outputs = await db
+      .select({ id: schema.contentOutputs.id })
+      .from(schema.contentOutputs)
+      .where(eq(schema.contentOutputs.contentId, contentId));
+
+    for (const output of outputs) {
+      await db
+        .delete(schema.carouselSlides)
+        .where(eq(schema.carouselSlides.outputId, output.id));
+    }
+
+    // 2. Delete related tables
+    await db.delete(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId));
+    await db.delete(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, contentId));
+    await db.delete(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, contentId));
+    await db.delete(schema.captions).where(eq(schema.captions.contentId, contentId));
+    await db.delete(schema.publications).where(eq(schema.publications.contentId, contentId));
+    await db.delete(schema.approvals).where(eq(schema.approvals.contentId, contentId));
+    await db.delete(schema.auditLogs).where(eq(schema.auditLogs.entityId, contentId));
+
+    // 3. Delete content itself
+    await db.delete(schema.contents).where(eq(schema.contents.id, contentId));
+
+    // 4. Remove physical files in storage
+    try {
+      const storageDir = path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "content", contentId);
+      await fs.rm(storageDir, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+
+    return { success: true };
+  }
+
+  // 8. Delete All Content & All Related Data and Media Files
+  async deleteAllContent() {
+    // 1. Get all content IDs
+    const allContents = await db.select({ id: schema.contents.id }).from(schema.contents);
+    const count = allContents.length;
+
+    // 2. Cascade delete all tables
+    await db.delete(schema.carouselSlides);
+    await db.delete(schema.contentOutputs);
+    await db.delete(schema.contentMetadata);
+    await db.delete(schema.mediaAssets);
+    await db.delete(schema.captions);
+    await db.delete(schema.publications);
+    await db.delete(schema.approvals);
+    await db.delete(schema.contents);
+
+    // 3. Remove physical files in storage/uploads/content
+    try {
+      const contentBaseDir = path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "content");
+      await fs.rm(contentBaseDir, { recursive: true, force: true });
+      await fs.mkdir(contentBaseDir, { recursive: true });
+    } catch {
+      // ignore
+    }
+
+    // 4. Clean up pending content jobs
+    try {
+      await db.delete(schema.jobs);
+    } catch {
+      // ignore
+    }
+
+    await this.logAudit("content.deleted_all", "content", "all", "admin", {
+      count,
+    });
+
+    return { count };
   }
 }
 

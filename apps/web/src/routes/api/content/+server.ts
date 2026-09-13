@@ -107,3 +107,12 @@ export const POST: RequestHandler = async ({ request }) => {
 
   return json(result, { status: result.created ? 201 : 200 });
 };
+
+export const DELETE: RequestHandler = async () => {
+  const result = await contentEngine.deleteAllContent();
+  return json({
+    success: true,
+    count: result.count,
+    message: `Berhasil menghapus seluruh konten (${result.count} item).`,
+  });
+};

@@ -666,5 +666,29 @@ Sesuai permintaan:
    - Template konfigurasi `.env.example` disediakan.
    - Seluruh source code monorepo berhasil di-commit dan di-push ke branch `main`.
 
+---
+
+## 20. Fitur Hapus Semua Konten (Bulk & Single Content Deletion with Storage Cleanup)
+
+Sesuai permintaan pembuatan fitur untuk menghapus semua konten:
+1. **Engine Deletion (`packages/content-engine/src/index.ts`)**:
+   - `deleteAllContent()`:
+     - Menghapus seluruh rekaman database yang berelasi: `contents`, `content_outputs`, `carousel_slides`, `content_metadata`, `media_assets`, `captions`, `publications`, `approvals`, dan antrean `jobs`.
+     - Membersihkan seluruh direktori dan file biner media fisik di penyimpanan lokal (`storage/uploads/content/*`).
+     - Mencatat audit log `content.deleted_all`.
+   - `deleteContent(contentId)`:
+     - Menghapus satu konten spesifik beserta seluruh slide, output, aset media, caption, approval, dan direktori file lokalnya (`storage/uploads/content/${contentId}`).
+2. **Endpoint API (`DELETE /api/content` & `DELETE /api/content/[id]`)**:
+   - `DELETE /api/content`: Menjalankan `contentEngine.deleteAllContent()` dan mengembalikan jumlah konten yang terhapus beserta pesan status.
+   - `DELETE /api/content/[id]`: Menjalankan `contentEngine.deleteContent(id)` untuk menghapus satu konten secara terisolasi.
+3. **Antarmuka Pengguna & Dialog Konfirmasi Monokrom**:
+   - **Halaman Content List (`/content`)**:
+     - Tombol **"Hapus Semua Konten"** dengan ikon tong sampah di bagian header atas.
+     - Modal konfirmasi keamanan monokrom yang menampilkan jumlah total konten yang akan dihapus beserta peringatan permanen.
+     - Tombol hapus cepat pada setiap kartu konten individual.
+   - **Halaman Settings (`/settings`)**:
+     - Kartu **Data Management & Storage (Danger Zone)** yang menyediakan opsi reset dan pembersihan seluruh perpustakaan konten.
+
+
 
 
