@@ -638,4 +638,33 @@ Sesuai permintaan implementasi auto publish ke Instagram, Facebook, dan TikTok, 
 - **Simulasi & Mocking Aman**: Pengujian automated test suite berjalan mulus tanpa error koneksi saat token belum diisi atau berupa token simulasi `mock_*`.
 - **Pengujian Browser Live**: Berhasil melakukan publikasi langsung di halaman Studio dan menghasilkan riwayat `INSTAGRAM PUBLISHED 🤝 Collab: @ngobrolinkultur`.
 
+---
+
+## 19. Sistem Autentikasi Login (Username & Password) dan Sinkronisasi GitHub
+
+Sesuai permintaan:
+1. **Implementasi Sistem Autentikasi & Password Login**:
+   - **Kredensial Resmi**:
+     - **Username**: `bagasalwi`
+     - **Password**: `Bagas1998@@`
+   - **Keamanan & Hashing**:
+     - Menggunakan standar enkripsi modern `argon2id` melalui runtime Bun (`Bun.password`).
+     - Token sesi dienkripsi dengan HMAC-SHA256 yang ditandatangani (`signed session payload`) dengan masa berlaku 7 hari dan disimpan dalam cookie `httpOnly`, `sameSite: "lax"`.
+   - **Proteksi Rute Melalui Server Hook (`apps/web/src/hooks.server.ts`)**:
+     - Seluruh rute aplikasi (`/dashboard`, `/content/*`, `/publishing`, `/settings`, dll.) otomatis terproteksi dan mengarahkan pengguna yang belum login ke `/login?redirect=...`.
+     - Permintaan API yang tidak sah ditolak dengan status HTTP `401 Unauthorized`.
+     - Rute esensial publik di-whitelist secara eksplisit: `/login`, `/api/auth/*`, dan `/api/storage/*` (agar video rendering Playwright/FFmpeg serta crawler jejaring sosial Meta/TikTok tetap dapat mengambil aset tanpa halangan).
+   - **Halaman Login Monokrom (`/login`)**:
+     - Mengikuti standar desain murni hitam-putih Mokusocial dengan ikon interaktif, pesan kesalahan validasi instan, dan tombol toggle tampil/sembunyikan password.
+   - **Antarmuka Pengguna & Navigasi**:
+     - Menampilkan badge profil pengguna `[BA] @bagasalwi` di sudut kanan atas navbar.
+     - Tombol 1-klik Logout (`/api/auth/logout`) yang membersihkan sesi dan mengarahkan kembali ke halaman login.
+
+2. **Inisialisasi Git & Push ke GitHub**:
+   - Repository diinisialisasi dan dihubungkan ke remote resmi: `git@github.com:bagasalwi/mokusocial.git`.
+   - File konfigurasi `.gitignore` komprehensif dibuat untuk memastikan `.env`, direktori media biner lokal (`storage/uploads`), `node_modules`, dan file temporary tidak terunggah.
+   - Template konfigurasi `.env.example` disediakan.
+   - Seluruh source code monorepo berhasil di-commit dan di-push ke branch `main`.
+
+
 
