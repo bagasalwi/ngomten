@@ -1,0 +1,255 @@
+# Mokusocial — Production Runbook
+
+Dokumen ini menjelaskan deployment production untuk Mokusocial: web app SvelteKit, background worker, MariaDB, dan media storage.
+
+## 1. Arsitektur
+
+Production menjalankan dua proses aplikasi yang berbagi environment dan database yang sama:
+
+| Komponen | Tugas | Port |
+| --- | --- | --- |
+| Web | UI dan API SvelteKit | `3000` (internal) |
+| Worker | Memproses source, AI Caption, Studio/Reels, dan job queue | — |
+| MariaDB/MySQL | Data content, job, caption, output, dan audit | `3306` |
+| Storage | Source media dan hasil render | local atau S3-compatible |
+
+Gunakan reverse proxy (Nginx, Caddy, atau load balancer) untuk TLS dan domain publik. Jangan expose port database ke internet.
+
+## 2. Prasyarat server
+
+- Linux server dengan Bun versi yang kompatibel dengan lockfile repository.
+- MariaDB/MySQL yang dapat diakses oleh aplikasi.
+- `ffmpeg` untuk probing dan rendering video.
+- `yt-dlp` untuk fallback download media X.
+- Chromium yang dapat dijalankan Playwright. Jika browser tidak berada di lokasi default, set `CHROME_PATH`.
+- Direktori storage persisten, atau bucket S3-compatible.
+
+Contoh instalasi dependency OS (Ubuntu/Debian):
+
+```bash
+sudo apt update
+sudo apt install -y ffmpeg yt-dlp nginx
+```
+
+## 3. Checkout dan dependency
+
+```bash
+git clone <repository-url> /srv/mokusocial
+cd /srv/mokusocial
+bun install --frozen-lockfile
+bunx playwright install chromium
+```
+
+Simpan source code di direktori yang tidak dihapus saat deployment. Storage local harus berada di luar direktori release jika deployment menggunakan symlink atau directory swap.
+
+## 4. Environment production
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Minimal ubah nilai berikut:
+
+```dotenv
+NODE_ENV=production
+HOST=127.0.0.1
+PORT=3000
+PUBLIC_APP_URL=https://app.example.com
+SESSION_SECRET=<random-secret-minimal-32-karakter>
+
+DATABASE_URL=mysql://mokusocial:<password>@127.0.0.1:3306/mokusocial
+
+AI_API_BASE=https://ai.sumopod.com/v1
+AI_API_KEY=<production-api-key>
+AI_MODEL=MiniMax-M2.7-highspeed
+
+STORAGE_DRIVER=local
+STORAGE_LOCAL_DIR=/var/lib/mokusocial/uploads
+WORKER_POLL_INTERVAL_MS=2000
+```
+
+`SESSION_SECRET`, `DATABASE_URL`, dan `AI_API_KEY` wajib diganti dari contoh. Jangan commit `.env` atau API key ke repository.
+
+### S3/MinIO (opsional)
+
+Untuk storage object, gunakan konfigurasi berikut dan siapkan bucket terlebih dahulu:
+
+```dotenv
+STORAGE_DRIVER=s3
+S3_ENDPOINT=https://s3.example.com
+S3_REGION=auto
+S3_BUCKET=mokusocial
+AWS_ACCESS_KEY_ID=<access-key>
+AWS_SECRET_ACCESS_KEY=<secret-key>
+STORAGE_PUBLIC_URL_BASE=https://cdn.example.com
+```
+
+Alternatif variable `MINIO_ENDPOINT`, `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` juga didukung.
+
+## 5. Database dan migration
+
+Buat database dan user dengan privilege minimum yang diperlukan, lalu backup database sebelum migration:
+
+```bash
+mysqldump --single-transaction --routines --triggers \
+  -h 127.0.0.1 -u root -p mokusocial > /var/backups/mokusocial-$(date +%F-%H%M).sql
+```
+
+Jalankan migration data content satu kali pada database production:
+
+```bash
+mysql -h 127.0.0.1 -u root -p mokusocial \
+  < packages/database/drizzle/0001_create_contents.sql
+```
+
+Migration ini mengubah `content_projects` menjadi `contents`, memindahkan foreign key ke `content_id`, dan memperbarui payload job. Jangan menjalankannya ulang pada database yang sudah berhasil dimigrasikan.
+
+Setelah migration, sinkronkan schema Drizzle bila diperlukan:
+
+```bash
+bun run db:push
+```
+
+Validasi koneksi tanpa mengubah data:
+
+```bash
+bun --env-file=.env -e 'import { poolConnection } from "./packages/database/src/client.ts"; await poolConnection.query("SELECT 1"); console.log("database ok"); await poolConnection.end();'
+```
+
+`bun run db:seed` hanya ditujukan untuk database baru/non-production dan tidak boleh dijalankan pada database production yang sudah berisi data.
+
+## 6. Build dan start
+
+Build semua workspace:
+
+```bash
+bun run build
+```
+
+Start web app hasil adapter-node:
+
+```bash
+NODE_ENV=production HOST=127.0.0.1 PORT=3000 bun build/index.js
+```
+
+Start worker pada proses/host terpisah:
+
+```bash
+NODE_ENV=production bun run worker
+```
+
+Web dan worker harus berjalan bersamaan. Web hanya membuat/enqueue job; worker yang mengeksekusi download source, AI Caption, dan pembuatan output video.
+
+## 7. Contoh systemd
+
+Simpan environment production di `/etc/mokusocial/mokusocial.env`, lalu batasi permission:
+
+```bash
+sudo install -m 600 .env /etc/mokusocial/mokusocial.env
+```
+
+`/etc/systemd/system/mokusocial-web.service`:
+
+```ini
+[Unit]
+Description=Mokusocial Web
+After=network.target mariadb.service
+Requires=mariadb.service
+
+[Service]
+Type=simple
+User=mokusocial
+Group=mokusocial
+WorkingDirectory=/srv/mokusocial
+EnvironmentFile=/etc/mokusocial/mokusocial.env
+ExecStart=/usr/local/bin/bun build/index.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/systemd/system/mokusocial-worker.service`:
+
+```ini
+[Unit]
+Description=Mokusocial Worker
+After=network.target mariadb.service
+Requires=mariadb.service
+
+[Service]
+Type=simple
+User=mokusocial
+Group=mokusocial
+WorkingDirectory=/srv/mokusocial
+EnvironmentFile=/etc/mokusocial/mokusocial.env
+ExecStart=/usr/local/bin/bun run worker
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Aktifkan dan cek log:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now mokusocial-web mokusocial-worker
+sudo systemctl status mokusocial-web mokusocial-worker
+sudo journalctl -u mokusocial-web -u mokusocial-worker -f
+```
+
+## 8. Reverse proxy Nginx
+
+```nginx
+server {
+    listen 80;
+    server_name app.example.com;
+
+    client_max_body_size 500M;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+```
+
+Pasang TLS menggunakan Certbot atau certificate manager yang dipakai platform hosting.
+
+## 9. Smoke test setelah deploy
+
+```bash
+curl -fsS https://app.example.com/ > /dev/null
+curl -fsS https://app.example.com/api/content
+systemctl is-active --quiet mokusocial-web
+systemctl is-active --quiet mokusocial-worker
+```
+
+Uji alur end-to-end dengan satu source kecil:
+
+1. Buat content dari URL X, upload, atau text.
+2. Pastikan job `content.process` muncul dan worker mengambilnya.
+3. Pastikan status berubah dari `preparing` ke `caption_ready`/`editing`.
+4. Untuk video, pastikan caption dan draft Studio & Reels dibuat otomatis.
+5. Render output sebelum publish. Output berstatus `draft` tidak boleh dipublish.
+
+## 10. Operasional dan rollback
+
+- Pantau `mokusocial-web` dan `mokusocial-worker` melalui systemd/log aggregation.
+- Backup MariaDB dan storage secara terjadwal; keduanya diperlukan untuk recovery content.
+- Gunakan satu worker aktif per database kecuali memang sudah menguji concurrency/locking job.
+- Saat deploy: backup → pull release → `bun install --frozen-lockfile` → migration (jika ada) → `bun run build` → restart web dan worker.
+- Jika build gagal, jangan restart service yang sedang sehat. Jika runtime gagal, kembalikan release code dan restore backup database hanya bila migration sudah mengubah data secara tidak kompatibel.
+- Set `MOCK_PUBLISHING` hanya untuk staging/test; jangan mengaktifkannya di production.

@@ -18,7 +18,7 @@
 
 <div class="space-y-6">
   <div>
-    <h1 class="text-2xl font-black text-white tracking-tight">Background Jobs</h1>
+    <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Background Jobs</h1>
     <p class="text-xs text-slate-400 mt-1">
       Section 42-45: PostgreSQL queue monitoring for ingest, media processing, rendering, and publishing.
     </p>
@@ -44,7 +44,7 @@
             {#each jobs as job}
               <tr>
                 <td class="py-3 font-mono text-slate-400">{job.id}</td>
-                <td class="py-3 font-mono text-white font-bold">{job.type}</td>
+                <td class="py-3 font-mono text-neutral-900 dark:text-white font-bold">{job.type}</td>
                 <td class="py-3">
                   <span class="inline-flex px-2 py-0.5 rounded uppercase font-bold text-[10px] {
                     job.status === 'completed' ? 'bg-emerald-500/15 text-emerald-400' :

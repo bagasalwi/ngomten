@@ -5,7 +5,7 @@
 
 <div class="space-y-6">
   <div>
-    <h1 class="text-2xl font-black text-white tracking-tight">Publishing Hub</h1>
+    <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Publishing Hub</h1>
     <p class="text-xs text-slate-400 mt-1">Multi-destination dispatch status for Instagram, Facebook, and TikTok.</p>
   </div>
 
@@ -29,7 +29,7 @@
           <tbody class="divide-y divide-white/5">
             {#each publications as pub}
               <tr>
-                <td class="py-3 font-bold text-white uppercase">{pub.platform}</td>
+                <td class="py-3 font-bold text-neutral-900 dark:text-white uppercase">{pub.platform}</td>
                 <td class="py-3 font-mono text-slate-300">
                   <a href="/content/{pub.contentId}" class="hover:underline text-blue-400">
                     {pub.contentId}

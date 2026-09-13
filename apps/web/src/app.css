@@ -168,22 +168,18 @@ html.light .border-white\/20:not(.canva-preview-canvas *):not(.canva-preview-can
 }
 
 /* Active & Primary dark backgrounds MUST always have pure white text in Light Mode */
-html.light .bg-black,
-html.light .bg-black *,
-html.light .bg-black span,
-html.light .bg-black svg,
-html.light .bg-neutral-900,
-html.light .bg-neutral-900 *,
-html.light .bg-neutral-950,
-html.light .bg-neutral-950 * {
+html.light .bg-black:not(.canva-preview-canvas *),
+html.light .bg-black:not(.canva-preview-canvas *) > *,
+html.light .bg-black:not(.canva-preview-canvas *) span,
+html.light .bg-black:not(.canva-preview-canvas *) svg {
   color: #FFFFFF !important;
 }
 
 /* In Dark Mode, active white backgrounds MUST always have pure black text */
-html.dark .dark\:bg-white,
-html.dark .dark\:bg-white *,
-html.dark .dark\:bg-white span,
-html.dark .dark\:bg-white svg,
+html.dark .dark\:bg-white:not(.canva-preview-canvas *),
+html.dark .dark\:bg-white:not(.canva-preview-canvas *) > *,
+html.dark .dark\:bg-white:not(.canva-preview-canvas *) span,
+html.dark .dark\:bg-white:not(.canva-preview-canvas *) svg,
 html.dark .dark\:text-black {
   color: #09090B !important;
 }

@@ -6,7 +6,7 @@
 
 <div class="space-y-6">
   <div>
-    <h1 class="text-2xl font-black text-white tracking-tight">Asset Library</h1>
+    <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Asset Library</h1>
     <p class="text-xs text-slate-400 mt-1">
       Section 50: Media repository for source assets, rendered slides, thumbnails, and logos.
     </p>
@@ -27,7 +27,7 @@
               {/if}
             </div>
             <div class="p-2 space-y-1">
-              <div class="text-[10px] font-mono text-white truncate">{ast.originalFilename || ast.id}</div>
+              <div class="text-[10px] font-mono text-neutral-900 dark:text-white truncate">{ast.originalFilename || ast.id}</div>
               <div class="flex items-center justify-between text-[9px] text-slate-500 uppercase">
                 <span class="font-bold">{ast.role}</span>
                 <span>{ast.type}</span>

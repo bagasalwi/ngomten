@@ -20,7 +20,7 @@
   <!-- Header with welcome & action -->
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div>
-      <h1 class="text-3xl font-extrabold text-white tracking-tight">Production Dashboard</h1>
+      <h1 class="text-3xl font-extrabold text-neutral-900 dark:text-white tracking-tight">Production Dashboard</h1>
       <p class="text-sm text-slate-400 mt-1">Instant multi-format editorial pipeline for Instagram, TikTok, and Facebook with MiniMax AI.</p>
     </div>
     <div class="flex items-center gap-3">
@@ -35,28 +35,28 @@
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
     <div class="bg-[#12151C] border border-white/10 rounded-xl p-5 relative overflow-hidden">
       <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Content</div>
-      <div class="text-3xl font-black text-white mt-2">{stats.totalContents}</div>
+      <div class="text-3xl font-black text-neutral-900 dark:text-white mt-2">{stats.totalContents}</div>
       <div class="text-xs text-slate-500 mt-1">Active editorial items</div>
-      <Icon name="content" size={32} class="absolute top-4 right-4 text-white opacity-10" />
+      <Icon name="content" size={32} class="absolute top-4 right-4 text-black dark:text-white opacity-10" />
     </div>
 
     <div class="bg-[#12151C] border border-white/10 rounded-xl p-5 relative overflow-hidden">
       <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Rendered Outputs</div>
-      <div class="text-3xl font-black text-black dark:text-white mt-2">{stats.renderedOutputs}</div>
+      <div class="text-3xl font-black text-neutral-900 dark:text-white mt-2">{stats.renderedOutputs}</div>
       <div class="text-xs text-slate-500 mt-1">Mokultur Reels & Carousels</div>
       <Icon name="templates" size={32} class="absolute top-4 right-4 text-black dark:text-white opacity-20" />
     </div>
 
     <div class="bg-[#12151C] border border-white/10 rounded-xl p-5 relative overflow-hidden">
       <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Published Posts</div>
-      <div class="text-3xl font-black text-white mt-2">{stats.publishedPosts}</div>
+      <div class="text-3xl font-black text-neutral-900 dark:text-white mt-2">{stats.publishedPosts}</div>
       <div class="text-xs text-slate-500 mt-1">Live on Social Media</div>
-      <Icon name="publishing" size={32} class="absolute top-4 right-4 text-white opacity-10" />
+      <Icon name="publishing" size={32} class="absolute top-4 right-4 text-black dark:text-white opacity-10" />
     </div>
 
     <div class="bg-[#12151C] border border-white/10 rounded-xl p-5 relative overflow-hidden">
       <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Queue Jobs</div>
-      <div class="text-3xl font-black text-slate-300 mt-2">{stats.pendingJobs}</div>
+      <div class="text-3xl font-black text-neutral-900 dark:text-slate-300 mt-2">{stats.pendingJobs}</div>
       <div class="text-xs text-slate-500 mt-1">Active worker queue</div>
       <Icon name="jobs" size={32} class="absolute top-4 right-4 text-slate-400 opacity-10" />
     </div>
@@ -68,7 +68,7 @@
     <div class="lg:col-span-2 bg-[#12151C] border border-white/10 rounded-xl p-6">
       <div class="flex items-center justify-between mb-4">
         <div>
-          <h2 class="text-lg font-bold text-white">Recent Content</h2>
+          <h2 class="text-lg font-bold text-neutral-900 dark:text-white">Recent Content</h2>
           <p class="text-xs text-slate-400">One source per content, with automatic AI captions</p>
         </div>
         <a href="/content" class="text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white transition-colors">View all &rarr;</a>
@@ -93,14 +93,14 @@
             <tbody class="divide-y divide-white/5">
               {#each contents as p}
                 <tr class="hover:bg-white/[0.02] transition-colors group">
-                  <td class="py-3 font-semibold text-white">
+                  <td class="py-3 font-semibold text-neutral-900 dark:text-white">
                     <a href="/content/{p.id}" class="hover:underline transition-colors flex flex-col">
                       <span>{p.title}</span>
                       <span class="text-[11px] text-slate-500 font-normal font-mono">ID: {p.id}</span>
                     </a>
                   </td>
                   <td class="py-3">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-white/5 text-slate-300 uppercase">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-neutral-100 dark:bg-white/5 text-neutral-800 dark:text-slate-300 uppercase">
                       {p.sourceType}
                     </span>
                   </td>
@@ -110,7 +110,7 @@
                     </span>
                   </td>
                   <td class="py-3 text-right">
-                    <a href="/content/{p.id}" class="text-xs font-semibold text-slate-300 hover:text-white bg-white/5 px-2.5 py-1 rounded hover:bg-white/10 transition-colors">
+                    <a href="/content/{p.id}" class="text-xs font-semibold text-neutral-700 dark:text-slate-300 hover:text-black dark:hover:text-white bg-neutral-100 dark:bg-white/5 px-2.5 py-1 rounded hover:bg-neutral-200 dark:hover:bg-white/10 transition-colors">
                       Open Studio &rarr;
                     </a>
                   </td>
@@ -126,14 +126,14 @@
     <div class="space-y-6">
       <!-- Quick Workflow Reference -->
       <div class="bg-[#12151C] border border-white/10 rounded-xl p-6">
-        <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">Automated Pipeline</h3>
+        <h3 class="text-sm font-bold text-neutral-900 dark:text-white uppercase tracking-wider mb-3">Automated Pipeline</h3>
         <div class="space-y-2.5 text-xs text-slate-400 font-mono">
           <div class="flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-white/10 text-white flex items-center justify-center font-bold text-[10px]">1</span>
+            <span class="w-5 h-5 rounded-full bg-black/10 text-black dark:bg-white/20 dark:text-white flex items-center justify-center font-bold text-[10px]">1</span>
             <span>Add X, Upload, or Text Source</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-white/10 text-white flex items-center justify-center font-bold text-[10px]">2</span>
+            <span class="w-5 h-5 rounded-full bg-black/10 text-black dark:bg-white/20 dark:text-white flex items-center justify-center font-bold text-[10px]">2</span>
             <span>Ingest Source & Detect Video</span>
           </div>
           <div class="flex items-center gap-2">
@@ -154,7 +154,7 @@
       <!-- Recent Jobs -->
       <div class="bg-[#12151C] border border-white/10 rounded-xl p-6">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-bold text-white uppercase tracking-wider">Queue Worker</h3>
+          <h3 class="text-sm font-bold text-neutral-900 dark:text-white uppercase tracking-wider">Queue Worker</h3>
           <a href="/jobs" class="text-xs text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white transition-colors">View queue &rarr;</a>
         </div>
         {#if recentJobs.length === 0}

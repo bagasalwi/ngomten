@@ -5,7 +5,7 @@
 
 <div class="space-y-6">
   <div>
-    <h1 class="text-2xl font-black text-white tracking-tight">Coded Templates</h1>
+    <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Coded Templates</h1>
     <p class="text-xs text-slate-400 mt-1">
       Section 85 Principle: Coded templates configured with exact editorial layouts (replacing Canva).
     </p>
@@ -19,7 +19,7 @@
             <span class="text-[10px] font-mono uppercase bg-white/5 px-2 py-0.5 rounded text-slate-300">
               {t.type} &bull; {t.renderer}
             </span>
-            <h3 class="text-base font-bold text-white mt-2">{t.name}</h3>
+            <h3 class="text-base font-bold text-neutral-900 dark:text-white mt-2">{t.name}</h3>
           </div>
           <span class="text-xs font-mono text-slate-500">v{t.version}</span>
         </div>
