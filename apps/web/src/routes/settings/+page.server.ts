@@ -1,10 +1,13 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema, getAiConfig } from "@mokusocial/database";
 
 export const load: PageServerLoad = async () => {
   const socialAccounts = await db.select().from(schema.socialAccounts);
+  const aiConfig = await getAiConfig();
+
   return {
     socialAccounts,
+    aiConfig,
     envConfig: {
       storageDriver: process.env.STORAGE_DRIVER || "local",
       databaseUrl: "postgresql://affine:affine@localhost:5433/mokusocial",
@@ -13,3 +16,4 @@ export const load: PageServerLoad = async () => {
     },
   };
 };
+

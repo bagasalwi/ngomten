@@ -255,6 +255,16 @@ export interface MokulturCaptionResult {
   renderedCaption: string;
 }
 
+export interface CaptionAiConfig {
+  provider?: string;
+  apiBase?: string;
+  apiKey?: string;
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  systemPrompt?: string;
+}
+
 export interface CaptionGenerationInput {
   trigger?: string;
   sourceText?: string;
@@ -265,6 +275,7 @@ export interface CaptionGenerationInput {
   customNotes?: string;
   systemPrompt?: string;
   useAI?: boolean;
+  aiConfig?: CaptionAiConfig;
 }
 
 export interface ValidationResult {

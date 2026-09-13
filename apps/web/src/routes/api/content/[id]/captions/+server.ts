@@ -1,6 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema, getAiConfig } from "@mokusocial/database";
 import { captionEngine, renderMokulturCaption, validateMokulturCaption } from "@mokusocial/caption-engine";
 import { ContentStatus } from "@mokusocial/shared";
 import { eq, desc } from "drizzle-orm";
@@ -28,6 +28,9 @@ export const POST: RequestHandler = async ({ params, request }) => {
   const context = body.context || content.context || content.sourceText || content.title;
   const trigger = body.trigger || "MOKULTUR CAPTION";
 
+  // Load configured AI settings
+  const aiConfig = await getAiConfig();
+
   // Generate structured caption using MOKULTUR CAPTION engine
   const captionResult = await captionEngine.generate({
     context,
@@ -35,6 +38,15 @@ export const POST: RequestHandler = async ({ params, request }) => {
     sourceText: content.sourceText || undefined,
     additionalInstruction: body.additionalInstruction,
     customNotes: body.customNotes || body.additionalInstruction,
+    useAI: true,
+    aiConfig: {
+      apiBase: aiConfig.apiBaseUrl,
+      apiKey: aiConfig.apiKey,
+      model: aiConfig.model,
+      temperature: aiConfig.temperature,
+      maxTokens: aiConfig.maxTokens,
+      systemPrompt: aiConfig.systemPrompt,
+    },
   });
 
   const id = `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

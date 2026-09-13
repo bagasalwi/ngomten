@@ -1,0 +1,92 @@
+import { db } from "./client";
+import { appSettings } from "./schema";
+import { eq } from "drizzle-orm";
+
+export interface StoredAiConfig {
+  provider: string; // "minimax" | "openai" | "groq" | "custom"
+  apiBaseUrl: string;
+  apiKey: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  systemPrompt?: string;
+}
+
+export const DEFAULT_AI_CONFIG: StoredAiConfig = {
+  provider: "minimax",
+  apiBaseUrl: "https://ai.sumopod.com/v1",
+  apiKey: "sk-zGx0dCf9WlvrUt0CGcdRow",
+  model: "MiniMax-M2.7-highspeed",
+  temperature: 0.7,
+  maxTokens: 1000,
+};
+
+export async function getAiConfig(): Promise<StoredAiConfig> {
+  try {
+    const [row] = await db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.key, "ai_config"))
+      .limit(1);
+
+    if (row && row.value) {
+      const val = row.value as any;
+      return {
+        provider: val.provider || DEFAULT_AI_CONFIG.provider,
+        apiBaseUrl: val.apiBaseUrl || process.env.AI_API_BASE || DEFAULT_AI_CONFIG.apiBaseUrl,
+        apiKey: val.apiKey || process.env.AI_API_KEY || DEFAULT_AI_CONFIG.apiKey,
+        model: val.model || process.env.AI_MODEL || DEFAULT_AI_CONFIG.model,
+        temperature: typeof val.temperature === "number" ? val.temperature : DEFAULT_AI_CONFIG.temperature,
+        maxTokens: typeof val.maxTokens === "number" ? val.maxTokens : DEFAULT_AI_CONFIG.maxTokens,
+        systemPrompt: val.systemPrompt || undefined,
+      };
+    }
+  } catch (err) {
+    console.warn("[getAiConfig] Failed to query app_settings, falling back:", err);
+  }
+
+  return {
+    provider: "minimax",
+    apiBaseUrl: process.env.AI_API_BASE || DEFAULT_AI_CONFIG.apiBaseUrl,
+    apiKey: process.env.AI_API_KEY || DEFAULT_AI_CONFIG.apiKey,
+    model: process.env.AI_MODEL || DEFAULT_AI_CONFIG.model,
+    temperature: DEFAULT_AI_CONFIG.temperature,
+    maxTokens: DEFAULT_AI_CONFIG.maxTokens,
+  };
+}
+
+export async function saveAiConfig(config: Partial<StoredAiConfig>): Promise<StoredAiConfig> {
+  const current = await getAiConfig();
+  const updated: StoredAiConfig = {
+    ...current,
+    ...config,
+    temperature: typeof config.temperature === "number" ? config.temperature : current.temperature,
+    maxTokens: typeof config.maxTokens === "number" ? config.maxTokens : current.maxTokens,
+  };
+
+  const [existing] = await db
+    .select()
+    .from(appSettings)
+    .where(eq(appSettings.key, "ai_config"))
+    .limit(1);
+
+  if (existing) {
+    await db
+      .update(appSettings)
+      .set({
+        value: updated,
+        description: "AI Model & Generation Configuration",
+        updatedAt: new Date(),
+      })
+      .where(eq(appSettings.key, "ai_config"));
+  } else {
+    await db.insert(appSettings).values({
+      key: "ai_config",
+      value: updated,
+      description: "AI Model & Generation Configuration",
+      updatedAt: new Date(),
+    });
+  }
+
+  return updated;
+}

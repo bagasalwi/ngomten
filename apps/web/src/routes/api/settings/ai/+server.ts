@@ -1,0 +1,41 @@
+import { json, error } from "@sveltejs/kit";
+import type { RequestHandler } from "./$types";
+import { getAiConfig, saveAiConfig } from "@mokusocial/database";
+
+export const GET: RequestHandler = async () => {
+  const cfg = await getAiConfig();
+  return json({
+    success: true,
+    config: cfg,
+  });
+};
+
+export const POST: RequestHandler = async ({ request }) => {
+  try {
+    const body = await request.json();
+    const updates: Record<string, any> = {};
+
+    if (body.provider !== undefined) updates.provider = String(body.provider).trim();
+    if (body.apiBaseUrl !== undefined) updates.apiBaseUrl = String(body.apiBaseUrl).trim();
+    if (body.apiKey !== undefined && body.apiKey.trim()) updates.apiKey = String(body.apiKey).trim();
+    if (body.model !== undefined) updates.model = String(body.model).trim();
+    if (body.temperature !== undefined) updates.temperature = parseFloat(body.temperature);
+    if (body.maxTokens !== undefined) updates.maxTokens = parseInt(body.maxTokens, 10);
+    if (body.systemPrompt !== undefined) updates.systemPrompt = String(body.systemPrompt);
+
+    const saved = await saveAiConfig(updates);
+    return json({
+      success: true,
+      message: "Konfigurasi AI berhasil disimpan.",
+      config: saved,
+    });
+  } catch (err: any) {
+    return json(
+      {
+        success: false,
+        error: err.message || "Gagal menyimpan konfigurasi AI",
+      },
+      { status: 400 }
+    );
+  }
+};

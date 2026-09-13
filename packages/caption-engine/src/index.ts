@@ -1,8 +1,11 @@
 import type {
   MokulturCaptionResult,
   CaptionGenerationInput,
+  CaptionAiConfig,
   ValidationResult,
 } from "@mokusocial/shared";
+
+export type { CaptionAiConfig };
 
 export const EXACT_MOKULTUR_DISCLAIMER =
   "This content is for informational and entertainment purposes only.";
@@ -329,9 +332,13 @@ export class CaptionEngine {
   }
 
   async generateWithAI(input: CaptionGenerationInput): Promise<MokulturCaptionResult | null> {
-    const apiKey = process.env.AI_API_KEY || "sk-zGx0dCf9WlvrUt0CGcdRow";
-    const apiBase = process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
-    const model = process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
+    const cfg = input.aiConfig || {};
+    const apiKey = cfg.apiKey || process.env.AI_API_KEY || "sk-zGx0dCf9WlvrUt0CGcdRow";
+    const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
+    const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
+    const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.7;
+    const maxTokens = typeof cfg.maxTokens === "number" ? cfg.maxTokens : 1000;
+    const systemPrompt = cfg.systemPrompt || input.systemPrompt || DEFAULT_MOKULTUR_SYSTEM_PROMPT;
 
     if (!apiKey) return null;
 
@@ -359,15 +366,15 @@ export class CaptionEngine {
           messages: [
             {
               role: "system",
-              content: input.systemPrompt || DEFAULT_MOKULTUR_SYSTEM_PROMPT,
+              content: systemPrompt,
             },
             {
               role: "user",
               content: userPrompt,
             },
           ],
-          temperature: 0.7,
-          max_tokens: 1000,
+          temperature,
+          max_tokens: maxTokens,
         }),
         signal: controller.signal,
       });

@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema, getAiConfig } from "@mokusocial/database";
 import { eq, and, lte, sql } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
 import { sourceAdapters } from "@mokusocial/source-adapters";
@@ -224,10 +224,19 @@ export class JobWorker {
 
         if (!generatedCaption) {
           try {
+            const aiConfig = await getAiConfig();
             generatedCaption = await captionEngine.generate({
               context: editorialContext,
               sourceText: sourceResult.text || content.sourceText || undefined,
               useAI: true,
+              aiConfig: {
+                apiBase: aiConfig.apiBaseUrl,
+                apiKey: aiConfig.apiKey,
+                model: aiConfig.model,
+                temperature: aiConfig.temperature,
+                maxTokens: aiConfig.maxTokens,
+                systemPrompt: aiConfig.systemPrompt,
+              },
             });
             await db.insert(schema.captions).values({
               id: `cap_${Date.now()}_auto`,
@@ -414,10 +423,19 @@ export class JobWorker {
 
       case JobType.CAPTION_GENERATE: {
         const { contentId, context, trigger, customNotes, additionalInstruction } = payload;
+        const aiConfig = await getAiConfig();
         const captionResult = await captionEngine.generate({
           context,
           trigger,
           customNotes: customNotes || additionalInstruction,
+          aiConfig: {
+            apiBase: aiConfig.apiBaseUrl,
+            apiKey: aiConfig.apiKey,
+            model: aiConfig.model,
+            temperature: aiConfig.temperature,
+            maxTokens: aiConfig.maxTokens,
+            systemPrompt: aiConfig.systemPrompt,
+          },
         });
 
         await db.insert(schema.captions).values({

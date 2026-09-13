@@ -1,7 +1,135 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
   export let data;
-  let { socialAccounts, envConfig } = data;
+  let { socialAccounts, envConfig, aiConfig } = data;
+
+  // AI Configuration state
+  let aiFormData = {
+    provider: aiConfig?.provider || "minimax",
+    apiBaseUrl: aiConfig?.apiBaseUrl || "https://ai.sumopod.com/v1",
+    apiKey: aiConfig?.apiKey || "",
+    model: aiConfig?.model || "MiniMax-M2.7-highspeed",
+    temperature: typeof aiConfig?.temperature === "number" ? aiConfig.temperature : 0.7,
+    maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 1000,
+    systemPrompt: aiConfig?.systemPrompt || "",
+  };
+
+  let showApiKey = false;
+  let showSystemPrompt = false;
+  let isTestingAi = false;
+  let isSavingAi = false;
+  let aiStatusMessage: { type: "success" | "error"; text: string; latency?: number; preview?: string } | null = null;
+
+  const aiPresets = [
+    {
+      id: "minimax",
+      name: "MiniMax (Highspeed)",
+      desc: "SumoPod endpoint dengan latensi ultra-cepat dan tone editorial khas Mokultur.",
+      apiBaseUrl: "https://ai.sumopod.com/v1",
+      model: "MiniMax-M2.7-highspeed",
+    },
+    {
+      id: "openai",
+      name: "OpenAI GPT",
+      desc: "Model resmi OpenAI GPT-4o-mini / GPT-4o untuk penalaran mendalam.",
+      apiBaseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+    },
+    {
+      id: "groq",
+      name: "Groq (Ultra-Fast)",
+      desc: "Inference ultra-cepat dengan arsitektur LPU (Llama 3.3 70B Versatile).",
+      apiBaseUrl: "https://api.groq.com/openai/v1",
+      model: "llama-3.3-70b-versatile",
+    },
+    {
+      id: "custom",
+      name: "Custom / Local LLM",
+      desc: "Endpoint mandiri OpenAI-compatible (Ollama, DeepSeek, vLLM, proxy internal).",
+      apiBaseUrl: "http://localhost:11434/v1",
+      model: "deepseek-chat",
+    },
+  ];
+
+  function selectAiPreset(preset: (typeof aiPresets)[0]) {
+    aiFormData.provider = preset.id;
+    aiFormData.apiBaseUrl = preset.apiBaseUrl;
+    aiFormData.model = preset.model;
+    aiStatusMessage = null;
+  }
+
+  async function testAiConnection() {
+    isTestingAi = true;
+    aiStatusMessage = null;
+    try {
+      const res = await fetch("/api/settings/ai/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiBaseUrl: aiFormData.apiBaseUrl,
+          apiKey: aiFormData.apiKey,
+          model: aiFormData.model,
+          temperature: aiFormData.temperature,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        aiStatusMessage = {
+          type: "success",
+          text: `Koneksi berhasil! Model "${json.model}" merespons dalam ${json.latencyMs}ms.`,
+          latency: json.latencyMs,
+          preview: json.responseText,
+        };
+      } else {
+        aiStatusMessage = {
+          type: "error",
+          text: json.error || "Uji koneksi AI gagal.",
+          latency: json.latencyMs,
+        };
+      }
+    } catch (err: any) {
+      aiStatusMessage = {
+        type: "error",
+        text: err.message || "Gagal menghubungi server pengujian AI",
+      };
+    } finally {
+      isTestingAi = false;
+    }
+  }
+
+  async function saveAiSettings() {
+    isSavingAi = true;
+    aiStatusMessage = null;
+    try {
+      const res = await fetch("/api/settings/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(aiFormData),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        aiStatusMessage = {
+          type: "success",
+          text: "Konfigurasi AI berhasil disimpan dan aktif digunakan!",
+        };
+        if (json.config) {
+          aiFormData = { ...aiFormData, ...json.config };
+        }
+      } else {
+        aiStatusMessage = {
+          type: "error",
+          text: json.error || "Gagal menyimpan konfigurasi AI",
+        };
+      }
+    } catch (err: any) {
+      aiStatusMessage = {
+        type: "error",
+        text: err.message || "Terjadi kesalahan saat menyimpan",
+      };
+    } finally {
+      isSavingAi = false;
+    }
+  }
 
   // Edit states for each account
   let editingId: string | null = null;
@@ -104,7 +232,7 @@
   <div>
     <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">System & Publishing Settings</h1>
     <p class="text-xs text-neutral-600 dark:text-slate-400 mt-1">
-      Konfigurasi penyimpanan lokal, integrasi API auto publish (Instagram, Facebook, TikTok), dan pengaturan kolaborasi.
+      Konfigurasi model AI, penyimpanan lokal, integrasi API auto publish (Instagram, Facebook, TikTok), dan pengaturan kolaborasi.
     </p>
   </div>
 
@@ -116,6 +244,247 @@
       <button on:click={() => (statusMessage = null)} class="opacity-70 hover:opacity-100 text-base leading-none">&times;</button>
     </div>
   {/if}
+
+  <!-- AI Model & Generation Settings Card -->
+  <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-neutral-200/70 dark:border-white/5 pb-4 gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <Icon name="sparkles" size={18} class="text-neutral-900 dark:text-white" />
+          <h3 class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">AI Generation & Model Configuration</h3>
+        </div>
+        <p class="text-[11px] text-neutral-500 dark:text-slate-400 mt-1">
+          Konfigurasi provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan AI Caption otomatis.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white">
+          ● {aiFormData.provider.toUpperCase()} Active
+        </span>
+      </div>
+    </div>
+
+    {#if aiStatusMessage}
+      <div
+        class="p-4 rounded-xl text-xs space-y-2 {aiStatusMessage.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40' : 'bg-red-50 text-red-800 border border-red-300 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/40'}"
+      >
+        <div class="flex items-center justify-between font-semibold">
+          <div class="flex items-center gap-2">
+            <Icon name={aiStatusMessage.type === 'success' ? 'check-circle' : 'warning'} size={15} />
+            <span>{aiStatusMessage.text}</span>
+          </div>
+          <button on:click={() => (aiStatusMessage = null)} class="opacity-70 hover:opacity-100 text-base leading-none">&times;</button>
+        </div>
+        {#if aiStatusMessage.preview}
+          <div class="p-2.5 rounded-lg bg-black/5 dark:bg-black/30 border border-black/10 dark:border-white/10 font-mono text-[11px] leading-relaxed text-neutral-800 dark:text-neutral-200">
+            <span class="text-[9px] uppercase font-bold text-neutral-500 dark:text-neutral-400 block mb-0.5">Contoh Respon LLM:</span>
+            "{aiStatusMessage.preview}"
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    <!-- Provider Preset Pills -->
+    <div class="space-y-2">
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-slate-400">
+        Pilih Preset Provider LLM
+      </label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {#each aiPresets as preset}
+          {@const isSelected = aiFormData.provider === preset.id}
+          <button
+            type="button"
+            on:click={() => selectAiPreset(preset)}
+            class="p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer {isSelected
+              ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white shadow-xs font-bold'
+              : 'bg-neutral-50 dark:bg-[#0B0D11] text-neutral-800 dark:text-slate-200 border-neutral-200 dark:border-white/10 hover:border-neutral-400 dark:hover:border-white/30'}"
+          >
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold">{preset.name}</span>
+                {#if isSelected}
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#F1FF32] dark:bg-black"></span>
+                {/if}
+              </div>
+              <p class="text-[10px] leading-relaxed opacity-70 {isSelected ? 'text-neutral-200 dark:text-neutral-800' : 'text-neutral-500 dark:text-slate-400'}">
+                {preset.desc}
+              </p>
+            </div>
+            <span class="text-[9px] font-mono mt-2 opacity-60 truncate block">{preset.model}</span>
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Inputs Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+      <div>
+        <label for="ai-base-url" class="block text-xs font-semibold text-neutral-700 dark:text-slate-300 mb-1">
+          API Base URL (OpenAI-Compatible)
+        </label>
+        <input
+          id="ai-base-url"
+          type="text"
+          bind:value={aiFormData.apiBaseUrl}
+          placeholder="https://ai.sumopod.com/v1"
+          class="w-full px-3 py-2 rounded-lg text-xs bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
+        />
+        <p class="text-[10px] text-neutral-500 dark:text-slate-500 mt-1">
+          Mendukung endpoint v1 apa pun (`/chat/completions`).
+        </p>
+      </div>
+
+      <div>
+        <label for="ai-model" class="block text-xs font-semibold text-neutral-700 dark:text-slate-300 mb-1">
+          Model Identifier
+        </label>
+        <input
+          id="ai-model"
+          type="text"
+          bind:value={aiFormData.model}
+          placeholder="MiniMax-M2.7-highspeed"
+          class="w-full px-3 py-2 rounded-lg text-xs bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
+        />
+        <p class="text-[10px] text-neutral-500 dark:text-slate-500 mt-1">
+          Contoh: `MiniMax-M2.7-highspeed`, `gpt-4o-mini`, `llama-3.3-70b-versatile`
+        </p>
+      </div>
+
+      <div class="md:col-span-2">
+        <label for="ai-key" class="block text-xs font-semibold text-neutral-700 dark:text-slate-300 mb-1">
+          API Key / Secret Token
+        </label>
+        <div class="relative">
+          <input
+            id="ai-key"
+            type={showApiKey ? "text" : "password"}
+            bind:value={aiFormData.apiKey}
+            placeholder="sk-..."
+            class="w-full pl-3 pr-20 py-2 rounded-lg text-xs bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
+          />
+          <button
+            type="button"
+            on:click={() => (showApiKey = !showApiKey)}
+            class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded text-[10px] font-bold text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white bg-neutral-200/70 dark:bg-white/10 transition-colors cursor-pointer"
+          >
+            {showApiKey ? "Hide" : "Show"}
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label for="ai-temperature" class="text-xs font-semibold text-neutral-700 dark:text-slate-300">
+            Temperature (Kreativitas)
+          </label>
+          <span class="text-xs font-mono font-bold text-neutral-900 dark:text-white">{aiFormData.temperature}</span>
+        </div>
+        <input
+          id="ai-temperature"
+          type="range"
+          min="0.0"
+          max="1.0"
+          step="0.05"
+          bind:value={aiFormData.temperature}
+          class="w-full accent-black dark:accent-white cursor-pointer"
+        />
+        <div class="flex justify-between text-[10px] text-neutral-400 dark:text-slate-500 mt-0.5">
+          <span>0.0 (Presisi/Kaku)</span>
+          <span>0.7 (Rekomendasi)</span>
+          <span>1.0 (Kreatif)</span>
+        </div>
+      </div>
+
+      <div>
+        <label for="ai-max-tokens" class="block text-xs font-semibold text-neutral-700 dark:text-slate-300 mb-1">
+          Max Tokens
+        </label>
+        <input
+          id="ai-max-tokens"
+          type="number"
+          min="200"
+          max="4000"
+          step="50"
+          bind:value={aiFormData.maxTokens}
+          class="w-full px-3 py-2 rounded-lg text-xs bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
+        />
+        <p class="text-[10px] text-neutral-500 dark:text-slate-500 mt-1">
+          Batas panjang respon maksimum token (default: 1000).
+        </p>
+      </div>
+    </div>
+
+    <!-- Collapsible System Prompt / Editorial Guidelines -->
+    <div class="border-t border-neutral-200/70 dark:border-white/5 pt-4">
+      <button
+        type="button"
+        on:click={() => (showSystemPrompt = !showSystemPrompt)}
+        class="flex items-center justify-between w-full text-left text-xs font-bold text-neutral-700 hover:text-black dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer"
+      >
+        <span class="flex items-center gap-1.5">
+          <Icon name="captions" size={14} />
+          <span>Kustomisasi Master System Prompt (Editorial Tone)</span>
+        </span>
+        <span class="font-mono text-[11px] text-neutral-400">{showSystemPrompt ? "▲ Tutup" : "▼ Buka Editor"}</span>
+      </button>
+
+      {#if showSystemPrompt}
+        <div class="mt-3 space-y-2">
+          <textarea
+            bind:value={aiFormData.systemPrompt}
+            rows="8"
+            placeholder="Kosongkan untuk menggunakan Default Mokultur System Prompt (Headline, Hook, Body, Metadata, Engagement, Disclaimer, 5 Hashtag)..."
+            class="w-full p-3 rounded-xl text-xs bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono leading-relaxed focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
+          ></textarea>
+          <div class="flex items-center justify-between text-[10px] text-neutral-500 dark:text-slate-500">
+            <span>Biarkan kosong untuk mempertahankan format standar 8 bagian Mokultur Caption.</span>
+            {#if aiFormData.systemPrompt}
+              <button
+                type="button"
+                on:click={() => (aiFormData.systemPrompt = "")}
+                class="text-neutral-700 dark:text-neutral-300 hover:underline cursor-pointer"
+              >
+                Reset ke Default
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <!-- Action Bar -->
+    <div class="border-t border-neutral-200/70 dark:border-white/5 pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <button
+        type="button"
+        on:click={testAiConnection}
+        disabled={isTestingAi || isSavingAi}
+        class="px-4 py-2 rounded-xl text-xs font-semibold border border-neutral-300 dark:border-white/20 hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors text-neutral-800 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+      >
+        {#if isTestingAi}
+          <Icon name="refresh" size={13} class="animate-spin" />
+          <span>Menguji Koneksi...</span>
+        {:else}
+          <Icon name="activity" size={14} />
+          <span>Test Koneksi AI</span>
+        {/if}
+      </button>
+
+      <button
+        type="button"
+        on:click={saveAiSettings}
+        disabled={isTestingAi || isSavingAi}
+        class="px-5 py-2 rounded-xl text-xs font-bold bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+      >
+        {#if isSavingAi}
+          <Icon name="refresh" size={13} class="animate-spin" />
+          <span>Menyimpan...</span>
+        {:else}
+          <Icon name="sparkles" size={14} />
+          <span>Simpan Konfigurasi AI</span>
+        {/if}
+      </button>
+    </div>
+  </div>
 
   <!-- Infrastructure & Storage Card -->
   <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">

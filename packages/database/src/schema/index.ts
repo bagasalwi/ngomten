@@ -246,3 +246,11 @@ export const auditLogs = mysqlTable("audit_logs", {
   details: json("details").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+// 16. app_settings
+export const appSettings = mysqlTable("app_settings", {
+  key: varchar("key", { length: 128 }).primaryKey(),
+  value: json("value").$type<Record<string, any>>().notNull(),
+  description: text("description"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
