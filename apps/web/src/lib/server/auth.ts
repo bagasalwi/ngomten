@@ -80,47 +80,6 @@ export async function validateCredentials(
 
   if (!username || !password) return null;
 
-  // 1. Direct fallback check for configured root admin credentials
-  if (
-    (username.toLowerCase() === "bagasalwi" || username.toLowerCase() === "bagasalwi@mokultur.com") &&
-    password === "Bagas1998@@"
-  ) {
-    // Check if user exists in DB to return accurate id
-    try {
-      const [dbUser] = await db
-        .select()
-        .from(schema.users)
-        .where(
-          or(
-            eq(schema.users.username, "bagasalwi"),
-            eq(schema.users.email, "bagasalwi@mokultur.com")
-          )
-        )
-        .limit(1);
-
-      if (dbUser) {
-        return {
-          id: dbUser.id,
-          username: dbUser.username || "bagasalwi",
-          name: dbUser.name,
-          email: dbUser.email,
-          role: dbUser.role,
-        };
-      }
-    } catch {
-      // Continue to fallback
-    }
-
-    return {
-      id: "usr_bagasalwi",
-      username: "bagasalwi",
-      name: "Bagas Alwi",
-      email: "bagasalwi@mokultur.com",
-      role: "admin",
-    };
-  }
-
-  // 2. Check database for any other user
   try {
     const [user] = await db
       .select()

@@ -333,7 +333,7 @@ export class CaptionEngine {
 
   async generateWithAI(input: CaptionGenerationInput): Promise<MokulturCaptionResult | null> {
     const cfg = input.aiConfig || {};
-    const apiKey = cfg.apiKey || process.env.AI_API_KEY || "sk-zGx0dCf9WlvrUt0CGcdRow";
+    const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
     const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
     const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.7;

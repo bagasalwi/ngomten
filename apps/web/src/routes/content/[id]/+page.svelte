@@ -283,9 +283,8 @@
 
       renderStatusMessage = "Sedang memproses video & typography overlay 1080x1920 (FFmpeg)...";
 
-      // Poll until status is rendered or failed (max 45 seconds)
-      const startTime = Date.now();
-      while (Date.now() - startTime < 45000) {
+      // Keep polling until the worker reaches a terminal render status.
+      while (true) {
         await new Promise((r) => setTimeout(r, 1500));
         const checkRes = await fetch(`/api/outputs/${currentOutput.id}`);
         if (checkRes.ok) {

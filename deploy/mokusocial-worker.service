@@ -1,0 +1,20 @@
+[Unit]
+Description=Mokusocial background worker
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/mokusocial
+EnvironmentFile=/var/www/mokusocial/.env
+ExecStart=/root/.bun/bin/bun apps/worker/src/index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mokusocial-worker
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+[Unit]
+Description=mokusocial.mokultur.com SvelteKit web
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/mokusocial
+EnvironmentFile=/var/www/mokusocial/.env
+ExecStart=/root/.bun/bin/bun apps/web/build/index.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mokusocial-web
+
+[Install]
+WantedBy=multi-user.target

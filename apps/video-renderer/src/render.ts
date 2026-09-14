@@ -570,7 +570,7 @@ function generateNewsOverlayHtml(opts: {
   // Helper 1: Dynamic Markdown Bold Parser
   const parsedHeadline = escapeHtml(headline).replace(
     /\*\*([^*]+)\*\*/g,
-    `<strong style="font-weight: 900; color: ${headlineColor || (layoutStyle === 'mokultur-white' ? '#000000' : '#FFFFFF')};">$1</strong>`
+    `<strong style="font-weight: 700; color: ${headlineColor || (layoutStyle === 'mokultur-white' ? '#000000' : '#FFFFFF')};">$1</strong>`
   );
 
   // Helper 2: Category Badges Resolver (Multi-pill)

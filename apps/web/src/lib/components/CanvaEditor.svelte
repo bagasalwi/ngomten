@@ -284,7 +284,7 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
     const clr = color || (config.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
-    return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-black" style="color: ${clr}; font-family: 'Inter', sans-serif;">$1</strong>`);
+    return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-bold" style="color: ${clr}; font-family: 'Inter', sans-serif; font-weight: 700;">$1</strong>`);
   }
 
   function toggleBoldSelection() {
@@ -1505,7 +1505,7 @@
             <div class="px-1 text-center">
               <h1
                 class="font-['Inter'] text-center tracking-tight"
-                style="color: {config.headlineColor || '#000000'}; font-size: {Math.max(14, Math.round((config.headlineSize || 64) * 0.35))}px; line-height: {config.headlineLineHeight || 1.14}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+                style="color: {config.headlineColor || '#000000'}; font-size: {Math.max(14, Math.round((config.headlineSize || 64) * 0.35))}px; line-height: {config.headlineLineHeight || 1.14}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.35}px;"
               >
                 {@html renderHeadlineHtml(config.headline, config.headlineColor)}
               </h1>
@@ -1593,7 +1593,7 @@
             <div class="bg-[#0B0D11]/95 backdrop-blur-md p-3.5 border-t-2 rounded-tr-xl border-l border-r border-white/10 shadow-2xl" style="border-top-color: {config.categoryBg || '#F1FF32'};">
               <h1
                 class="font-['Inter'] font-black uppercase line-clamp-3"
-                style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 52) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+                style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 52) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.33}px;"
               >
                 {@html renderHeadlineHtml(config.headline, config.headlineColor)}
               </h1>
@@ -1658,7 +1658,7 @@
           >
             <h1
               class="font-['Inter'] font-black uppercase"
-              style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 48) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+              style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 48) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.33}px;"
             >
               {@html renderHeadlineHtml(config.headline, config.headlineColor)}
             </h1>
@@ -1743,7 +1743,7 @@
             </div>
             <h1
               class="font-['Inter'] font-black uppercase drop-shadow-md"
-              style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 56) * 0.33))}px; line-height: {config.headlineLineHeight || 1.15}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+              style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 56) * 0.33))}px; line-height: {config.headlineLineHeight || 1.15}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.33}px;"
             >
               {@html renderHeadlineHtml(config.headline, config.headlineColor)}
             </h1>
@@ -1817,7 +1817,7 @@
             <div class="rounded-lg {config.headlineBg && config.headlineBg !== 'transparent' ? 'p-2 bg-black/80' : ''}">
               <h1
                 class="font-['Inter'] font-black uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
-                style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 54) * 0.33))}px; line-height: {config.headlineLineHeight || 1.15}; letter-spacing: {config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8}px;"
+                style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 54) * 0.33))}px; line-height: {config.headlineLineHeight || 1.15}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.33}px;"
               >
                 {@html renderHeadlineHtml(config.headline, config.headlineColor)}
               </h1>

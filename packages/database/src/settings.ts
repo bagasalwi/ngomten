@@ -15,7 +15,7 @@ export interface StoredAiConfig {
 export const DEFAULT_AI_CONFIG: StoredAiConfig = {
   provider: "minimax",
   apiBaseUrl: "https://ai.sumopod.com/v1",
-  apiKey: "sk-zGx0dCf9WlvrUt0CGcdRow",
+  apiKey: "",
   model: "MiniMax-M2.7-highspeed",
   temperature: 0.7,
   maxTokens: 1000,

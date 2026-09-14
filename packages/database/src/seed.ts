@@ -4,6 +4,11 @@ import { eq } from "drizzle-orm";
 async function seed() {
   console.log("Seeding Mokusocial database...");
 
+  const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
+  if (!initialAdminPassword || initialAdminPassword.length < 16) {
+    throw new Error("INITIAL_ADMIN_PASSWORD must contain at least 16 characters");
+  }
+
   // 1. Seed default user
   const existingUser = await db
     .select()
@@ -30,7 +35,7 @@ async function seed() {
     .limit(1);
 
   if (existingBagas.length === 0) {
-    const passwordHash = await Bun.password.hash("Bagas1998@@", { algorithm: "argon2id" });
+    const passwordHash = await Bun.password.hash(initialAdminPassword, { algorithm: "argon2id" });
     await db.insert(schema.users).values({
       id: "usr_bagasalwi",
       email: "bagasalwi@mokultur.com",
@@ -240,38 +245,6 @@ Never use the em dash character "—".`;
     }
   }
   console.log("Seeded News templates.");
-
-  // 4. Seed sample social accounts
-  const existingAccounts = await db.select().from(schema.socialAccounts);
-  if (existingAccounts.length === 0) {
-    await db.insert(schema.socialAccounts).values([
-      {
-        id: "soc_instagram_mokultur",
-        platform: "instagram",
-        displayName: "Mokultur Instagram (@mokultur)",
-        externalAccountId: "ig_mokultur_official",
-        credentialData: JSON.stringify({ token: "mock_ig_token_secured" }),
-        isActive: true,
-      },
-      {
-        id: "soc_facebook_mokultur",
-        platform: "facebook",
-        displayName: "Mokultur Media Facebook Page",
-        externalAccountId: "fb_mokultur_official",
-        credentialData: JSON.stringify({ token: "mock_fb_token_secured" }),
-        isActive: true,
-      },
-      {
-        id: "soc_tiktok_mokultur",
-        platform: "tiktok",
-        displayName: "Mokultur TikTok (@mokultur)",
-        externalAccountId: "tt_mokultur_official",
-        credentialData: JSON.stringify({ token: "mock_tt_token_secured" }),
-        isActive: true,
-      },
-    ]);
-    console.log("Seeded social accounts.");
-  }
 
   console.log("Database seeding completed successfully.");
   await poolConnection.end();
