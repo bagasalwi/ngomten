@@ -1,9 +1,11 @@
 import fs from "node:fs/promises";
 import { chromium, type Browser } from "playwright";
 import { renderSlideHtml } from "./templates/mokultur-editorial";
+import { renderClassicWhiteSlideHtml } from "./templates/mokultur-white";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
+import { imageDesignForTemplate, renderEditorialHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
 
 let browserInstance: Browser | null = null;
 
@@ -79,29 +81,70 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
   });
 
   const storage = getStorageProvider();
-  const browser = await getBrowser();
-  const context = await browser.newContext({
-    viewport: { width: 1080, height: 1350 },
-    deviceScaleFactor: 1,
-  });
-  const page = await context.newPage();
+  const design = imageDesignForTemplate(output.templateId || "");
+  const dimensions = templateRegistry.get(output.templateId || "")?.dimensions;
+  const width = dimensions?.width || 1080;
+  const height = dimensions?.height || 1350;
+  const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
+  const sourceAssetMap = new Map(sourceAssets.map((asset) => [asset.id, storage.getUrl(asset.storageKey)]));
+  let context: Awaited<ReturnType<Browser["newContext"]>> | undefined;
 
   const renderedFiles: RenderCarouselResult["slideFiles"] = [];
 
   try {
+    const browser = await getBrowser();
+    context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    const brand = async (filename: string) => `data:image/png;base64,${(await fs.readFile(new URL(`../../web/static/logos/${filename}`, import.meta.url))).toString("base64")}`;
+    const logoUrl = design ? await brand("logo-mokultur.png") : "";
+    const footerUrl = design ? await brand("footer-mokultur.png") : "";
+    const resolveImage = async (reference?: string) => {
+      const asset = resolveEditorialAsset(reference, sourceAssets);
+      return asset ? `data:${asset.mimeType};base64,${(await storage.get(asset.storageKey)).toString("base64")}` : undefined;
+    };
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i];
-      const html = renderSlideHtml(slide.templateSlideType, {
-        slideNumber: slide.position,
-        totalSlides: slides.length,
-        data: slide.content as Record<string, any>,
-      });
+      const slideData = slide.content as Record<string, any>;
+      const variantId = String(slide.styleOverrides?.variantId || output.config?.variantId || "classic");
+      const newDesign = design && (design === "spotlight" || variantId === "classic");
+      const imageUrl = design ? await resolveImage(slideData.image) : undefined;
+      if (design && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
+      const html = newDesign
+        ? renderEditorialHtml({
+            design, imageUrl, secondaryImageUrl: design === "spotlight" ? await resolveImage(slideData.secondaryImage) : undefined,
+            headline: slideData.title || slideData.heading, category: slideData.badge,
+            source: slideData.source, logoUrl, footerUrl,
+            cropX: slideData.cropX, cropY: slideData.cropY,
+            secondaryCropX: slideData.secondaryCropX, secondaryCropY: slideData.secondaryCropY,
+          })
+        : output.templateId === "tmpl_mokultur_white_images"
+        ? renderClassicWhiteSlideHtml({
+            width,
+            height,
+            variantId: variantId as any,
+            imageUrl,
+            headline: slideData.title || slideData.heading,
+            category: slideData.badge || (output.config as any)?.category,
+            summary: slideData.body,
+            source: slideData.source,
+            slideNumber: slide.position,
+            totalSlides: slides.length,
+          })
+        : renderSlideHtml(slide.templateSlideType, {
+            slideNumber: slide.position,
+            totalSlides: slides.length,
+            data: { ...slideData, image: sourceAssetMap.get(slideData.image) || slideData.image },
+          });
 
       await page.setContent(html, { waitUntil: "networkidle" });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(Array.from(document.images).map(img => img.decode()));
+      });
 
       const buffer = await page.screenshot({
         type: "png",
-        clip: { x: 0, y: 0, width: 1080, height: 1350 },
+        clip: { x: 0, y: 0, width, height },
       });
 
       const storageKey = StoragePath.carouselSlide(
@@ -124,8 +167,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         mimeType: "image/png",
         storageKey,
         originalFilename: `slide-${String(slide.position).padStart(2, "0")}.png`,
-        width: 1080,
-        height: 1350,
+        width,
+        height,
       });
 
       renderedFiles.push({
@@ -175,7 +218,6 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
 
     throw err;
   } finally {
-    await page.close();
-    await context.close();
+    await context?.close();
   }
 }

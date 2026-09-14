@@ -279,13 +279,13 @@ Santai, Nostalgik, Modern, Melankolis, Detail, Tidak terlalu formal.
 Never use the em dash character "—".`;
 
 /**
- * Main Caption Engine implementation with MiniMax AI Integration
+ * Main Caption Engine implementation with provider-neutral AI integration
  */
 export class CaptionEngine {
   async generate(input: CaptionGenerationInput): Promise<MokulturCaptionResult> {
     const context = input.context || input.sourceText || "Karya anime klasik dan eksplorasi identitas diri";
 
-    // 1. Try MiniMax AI Generation first if configured and not in unit test mode
+    // 1. Try configured AI generation first if enabled
     if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
       const aiResult = await this.generateWithAI(input);
       if (aiResult) {
@@ -351,11 +351,13 @@ export class CaptionEngine {
       customNotes ? `Catatan Khusus: ${customNotes}` : "",
     ].filter(Boolean).join("\n\n");
 
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 45000);
+      timeout = setTimeout(() => controller.abort(), 45000);
 
-      const res = await fetch(`${apiBase}/chat/completions`, {
+      const completionUrl = `${apiBase.replace(/\/+$/, "")}/chat/completions`;
+      const res = await fetch(completionUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -379,10 +381,8 @@ export class CaptionEngine {
         signal: controller.signal,
       });
 
-      clearTimeout(timeout);
-
       if (!res.ok) {
-        console.warn(`[CaptionEngine] MiniMax API response ${res.status}: ${res.statusText}`);
+        console.warn(`[CaptionEngine] AI provider response ${res.status}: ${res.statusText}`);
         return null;
       }
 
@@ -394,6 +394,8 @@ export class CaptionEngine {
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
       return null;
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
   }
 

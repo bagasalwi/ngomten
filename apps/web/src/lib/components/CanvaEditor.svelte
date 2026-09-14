@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, isPopCultureReel } from "@mokusocial/template-engine";
+  import EditorialPreview from "./EditorialPreview.svelte";
 
   export let content: any;
   export let output: any;
@@ -16,7 +18,7 @@
   const presets = [
     {
       id: "mokultur-white",
-      name: "Mokultur Classic White",
+      name: CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === "classic")?.name || "Mokultur Classic White",
       icon: "film",
       desc: "Template resmi Mokultur: Dual logo atas, 16:9 reels tengah, badge #F1FF32, judul Inter bold.",
       category: "Know Your Culture, Anime",
@@ -41,7 +43,17 @@
       footerType: "official-socials",
       watermarkScale: 1.0,
       blurIntensity: 0,
+      variantId: "classic",
     },
+    ...POP_CULTURE_REELS.map(p => ({
+      ...p, icon: "film", category: "Pop culture",
+      categoryBg: "#F1FF32", categoryColor: "#000000", headlineBg: "transparent",
+      headlineColor: "#faf4e3", headlineSize: 66, headlineLineHeight: 1.1,
+      headlineLetterSpacing: -0.8, subtitleColor: "#faf4e3", layoutStyle: p.id,
+      mediaFit: "cover", mediaScale: 1, mediaOffsetY: 0, logoType: "mokultur",
+      logoScale: 1, logoPosition: "left", badgeScale: 1, taglineCopy: "",
+      showSubtitle: false, footerType: "none", watermarkScale: 1, blurIntensity: 0, variantId: "classic",
+    })),
     {
       id: "berita-headline-atas",
       name: "Headline Atas (Klasik)",
@@ -217,6 +229,12 @@
     showSubtitle: output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "mokultur-white"),
     footerType: output?.config?.footerType || (output?.config?.layoutStyle === "mokultur-white" ? "official-socials" : "text"),
     customFooterUrl: output?.config?.customFooterUrl || "",
+    variantId: "classic",
+    secondaryImage: output?.config?.secondaryImage || "",
+    cropX: output?.config?.cropX ?? 50,
+    cropY: output?.config?.cropY ?? 50,
+    secondaryCropX: output?.config?.secondaryCropX ?? 50,
+    secondaryCropY: output?.config?.secondaryCropY ?? 50,
   };
 
   $: sourceAssets = (assets || []).filter((a) => a.role !== "render");
@@ -303,7 +321,8 @@
 
   function applyPreset(preset: typeof presets[0]) {
     config.layoutStyle = preset.layoutStyle;
-    config.category = preset.category;
+    config.variantId = (preset as any).variantId || "classic";
+    if (!config.category) config.category = preset.category;
     config.categoryBg = preset.categoryBg;
     config.categoryColor = preset.categoryColor;
     config.headlineBg = preset.headlineBg;
@@ -317,8 +336,7 @@
     }
     config.subtitleColor = preset.subtitleColor;
     config.mediaFit = preset.mediaFit;
-    config.mediaScale = preset.mediaScale;
-    config.mediaOffsetY = preset.mediaOffsetY;
+    // Preserve existing media/crop edits when switching designs.
     if ((preset as any).logoType !== undefined) {
       config.logoType = (preset as any).logoType;
     }
@@ -557,13 +575,13 @@
                 type="button"
                 on:click={() => applyPreset(p)}
                 class="w-full p-4 rounded-xl border text-left transition-all relative group flex items-center gap-4 {
-                  config.layoutStyle === p.layoutStyle
+                  config.layoutStyle === p.layoutStyle && ((p as any).variantId ? config.variantId === (p as any).variantId : !(config as any).variantId || (config as any).variantId === 'classic')
                     ? 'border-black dark:border-white bg-neutral-100/90 dark:bg-white/[0.08] ring-1.5 ring-black dark:ring-white shadow-sm'
                     : 'border-neutral-200 dark:border-white/10 bg-white dark:bg-[#0B0D11] hover:border-neutral-400 dark:hover:border-white/20 hover:bg-neutral-50/70 dark:hover:bg-white/[0.02]'
                 }"
               >
                 <div class="p-3 rounded-xl flex items-center justify-center shrink-0 transition-colors {
-                  config.layoutStyle === p.layoutStyle
+                  config.layoutStyle === p.layoutStyle && ((p as any).variantId ? config.variantId === (p as any).variantId : !(config as any).variantId || (config as any).variantId === 'classic')
                     ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
                     : 'bg-neutral-100 dark:bg-white/5 text-neutral-700 dark:text-slate-300 group-hover:text-black dark:group-hover:text-white'
                 }">
@@ -572,7 +590,7 @@
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-neutral-900 dark:text-white truncate">{p.name}</span>
-                    {#if config.layoutStyle === p.layoutStyle}
+                    {#if config.layoutStyle === p.layoutStyle && ((p as any).variantId ? config.variantId === (p as any).variantId : !(config as any).variantId || (config as any).variantId === 'classic')}
                       <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black text-white dark:bg-white dark:text-black uppercase font-mono shrink-0 shadow-xs">
                         <span class="w-1.5 h-1.5 rounded-full bg-white dark:bg-black inline-block"></span>
                         <span>Aktif</span>
@@ -1325,13 +1343,37 @@
           </div>
         {/if}
 
+        {#if isPopCultureReel(config.layoutStyle)}
+          <div class="w-full max-w-sm space-y-2 rounded-xl border border-neutral-200 p-3 dark:border-white/10">
+            <label class="block text-xs">Foto inset (opsional)
+              <select bind:value={config.secondaryImage} on:change={triggerAutoSave} class="w-full rounded border p-2 bg-white text-black">
+                <option value="">Tanpa inset</option>
+                {#each sourceAssets.filter(a => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
+              </select>
+            </label>
+            {#each ['cropX', 'cropY', ...(config.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
+              <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Media utama'} — posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
+                <input type="range" min="0" max="100" value={(config as any)[key]} on:input={(e) => { (config as any)[key] = Number(e.currentTarget.value); triggerAutoSave(); }} class="w-full" />
+              </label>
+            {/each}
+          </div>
+        {/if}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <div
           class="canva-preview-canvas relative overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none transition-all duration-300"
           style="width: 360px; height: {config.aspectRatio === '9:16' ? '640px' : config.aspectRatio === '4:5' ? '450px' : '360px'};"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
-        {#if currentAsset}
+        {#if isPopCultureReel(config.layoutStyle)}
+          <EditorialPreview input={{
+            design: config.layoutStyle,
+            headline: config.headline, category: config.category, source: config.source,
+            imageUrl: currentAsset && !isVideo ? `/api/storage/${currentAsset.storageKey}` : undefined,
+            videoUrl: currentAsset && isVideo ? `/api/storage/${currentAsset.storageKey}` : undefined,
+            secondaryImageUrl: sourceAssets.find(a => a.id === config.secondaryImage) ? `/api/storage/${sourceAssets.find(a => a.id === config.secondaryImage).storageKey}` : undefined,
+            cropX: config.cropX, cropY: config.cropY, secondaryCropX: config.secondaryCropX, secondaryCropY: config.secondaryCropY,
+          }} />
+        {:else if currentAsset}
           {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
@@ -1456,7 +1498,9 @@
         {/if}
 
         <!-- 3. Dynamic News Overlay Layer -->
-        {#if config.layoutStyle === "mokultur-white"}
+        {#if isPopCultureReel(config.layoutStyle)}
+          <!-- Shared preview includes the editorial overlay. -->
+        {:else if config.layoutStyle === "mokultur-white"}
           {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
           {@const bScale = config.badgeScale || 1.0}
           {@const vTop = Math.round(120 + (config.mediaOffsetY || 0) * 0.33)}

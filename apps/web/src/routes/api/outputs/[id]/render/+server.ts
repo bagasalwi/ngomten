@@ -14,6 +14,11 @@ export const POST: RequestHandler = async ({ params }) => {
 
   if (!output) throw error(404, "Output not found");
 
+  if (output.type === ContentType.CAROUSEL && output.config?.imageMode === "carousel") {
+    const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id));
+    if (slides.length < 2) throw error(400, "Carousel membutuhkan minimal dua slide sebelum render.");
+  }
+
   const jobType =
     output.type === ContentType.CAROUSEL
       ? JobType.CAROUSEL_RENDER
@@ -28,4 +33,3 @@ export const POST: RequestHandler = async ({ params }) => {
   const job = await contentEngine.enqueueJob(jobType, { outputId: output.id });
   return json({ message: "Render queued", jobId: job.id, outputId: output.id });
 };
-

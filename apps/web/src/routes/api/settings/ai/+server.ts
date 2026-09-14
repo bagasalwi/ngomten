@@ -1,12 +1,12 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getAiConfig, saveAiConfig } from "@mokusocial/database";
+import { getAiConfig, saveAiConfig, toPublicAiConfig } from "@mokusocial/database";
 
 export const GET: RequestHandler = async () => {
   const cfg = await getAiConfig();
   return json({
     success: true,
-    config: cfg,
+    config: toPublicAiConfig(cfg),
   });
 };
 
@@ -17,7 +17,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
     if (body.provider !== undefined) updates.provider = String(body.provider).trim();
     if (body.apiBaseUrl !== undefined) updates.apiBaseUrl = String(body.apiBaseUrl).trim();
-    if (body.apiKey !== undefined && body.apiKey.trim()) updates.apiKey = String(body.apiKey).trim();
+    if (body.apiKey !== undefined && String(body.apiKey).trim()) updates.apiKey = String(body.apiKey).trim();
     if (body.model !== undefined) updates.model = String(body.model).trim();
     if (body.temperature !== undefined) updates.temperature = parseFloat(body.temperature);
     if (body.maxTokens !== undefined) updates.maxTokens = parseInt(body.maxTokens, 10);
@@ -27,7 +27,7 @@ export const POST: RequestHandler = async ({ request }) => {
     return json({
       success: true,
       message: "Konfigurasi AI berhasil disimpan.",
-      config: saved,
+      config: toPublicAiConfig(saved),
     });
   } catch (err: any) {
     return json(

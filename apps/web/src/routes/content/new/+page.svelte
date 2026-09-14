@@ -1,12 +1,17 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
 
   let mode: "x" | "upload" | "text" = "x";
   let sourceUrl = "";
   let sourceText = "";
   let context = "";
-  let sourceFile: File | null = null;
+  let sourceFiles: File[] = [];
+  let previewUrls: string[] = [];
+  let imageMode: "single" | "carousel" = "single";
+  let variantId = "classic";
+  let imageTemplateId = "tmpl_mokultur_white_images";
   let isSubmitting = false;
   let errorMessage = "";
 
@@ -16,8 +21,13 @@
   }
 
   function handleFileChange(event: Event) {
-    sourceFile = (event.currentTarget as HTMLInputElement).files?.[0] || null;
+    previewUrls.forEach((url) => URL.revokeObjectURL(url));
+    sourceFiles = Array.from((event.currentTarget as HTMLInputElement).files || []);
+    previewUrls = sourceFiles.filter((file) => file.type.startsWith("image/")).map((file) => URL.createObjectURL(file));
+    if (sourceFiles.length > 1) imageMode = "carousel";
   }
+
+  onMount(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)));
 
   async function handleSubmit() {
     errorMessage = "";
@@ -29,7 +39,7 @@
       errorMessage = "Masukkan source text yang akan dijadikan content.";
       return;
     }
-    if (mode === "upload" && !sourceFile) {
+    if (mode === "upload" && sourceFiles.length === 0) {
       errorMessage = "Pilih file source terlebih dahulu.";
       return;
     }
@@ -44,9 +54,14 @@
       let headers: HeadersInit | undefined;
       if (mode === "upload") {
         const form = new FormData();
-        form.set("sourceFile", sourceFile!);
+        sourceFiles.forEach((file) => form.append("sourceFiles", file));
         form.set("context", context);
         if (sourceText.trim()) form.set("sourceText", sourceText);
+        if (sourceFiles.every((file) => file.type.startsWith("image/"))) {
+          form.set("imageMode", imageMode);
+          form.set("variantId", variantId);
+          form.set("imageTemplateId", imageTemplateId);
+        }
         body = form;
       } else {
         headers = { "Content-Type": "application/json" };
@@ -117,8 +132,34 @@
       {:else if mode === "upload"}
         <div>
           <label for="sourceFile" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">File source</label>
-          <input id="sourceFile" type="file" accept="video/*,image/*,.pdf" on:change={handleFileChange} class="block w-full rounded-lg border border-neutral-300 bg-white p-2.5 text-base text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-black file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white dark:border-white/10 dark:bg-[#0B0D11] dark:text-slate-300 dark:file:bg-white dark:file:text-black" />
-          <p class="mt-1.5 text-xs text-neutral-500 dark:text-slate-400">File yang sama akan membuka content existing, bukan membuat duplikat.</p>
+          <input id="sourceFile" type="file" multiple accept="video/*,image/*,.pdf" on:change={handleFileChange} class="block w-full rounded-lg border border-neutral-300 bg-white p-2.5 text-base text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-black file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white dark:border-white/10 dark:bg-[#0B0D11] dark:text-slate-300 dark:file:bg-white dark:file:text-black" />
+          <p class="mt-1.5 text-xs text-neutral-500 dark:text-slate-400">Pilih satu gambar untuk Gambar Tunggal atau beberapa gambar untuk Carousel. File yang sama akan membuka content existing.</p>
+          {#if sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/"))}
+            <div class="mt-4 space-y-3 rounded-xl border border-neutral-200 p-3 dark:border-white/10">
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {#each previewUrls as url, index}
+                  <div class="overflow-hidden rounded-lg border border-neutral-200 dark:border-white/10">
+                    <img src={url} alt={`Preview gambar ${index + 1}`} class="aspect-square w-full object-cover" />
+                    <div class="px-2 py-1 text-[10px] text-neutral-500">{index + 1}. {sourceFiles[index]?.name}</div>
+                  </div>
+                {/each}
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-semibold text-neutral-700 dark:text-slate-300">Output
+                  <select bind:value={imageMode} disabled={sourceFiles.length > 1} class="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
+                    <option value="single">Gambar Tunggal</option>
+                    <option value="carousel">Carousel</option>
+                  </select>
+                </label>
+                <label class="text-xs font-semibold text-neutral-700 dark:text-slate-300">Template gambar
+                  <select bind:value={imageTemplateId} class="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
+                    <option value="tmpl_mokultur_white_images">Mokultur Classic White</option>
+                    <option value="tmpl_mokultur_spotlight_images">Pop Culture Spotlight</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          {/if}
         </div>
       {:else}
         <div>

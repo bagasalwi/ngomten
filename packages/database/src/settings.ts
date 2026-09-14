@@ -1,9 +1,10 @@
 import { db } from "./client";
 import { appSettings } from "./schema";
 import { eq } from "drizzle-orm";
+import { normalizeAiConfig, validateAiConfig } from "./ai-config";
 
 export interface StoredAiConfig {
-  provider: string; // "minimax" | "openai" | "groq" | "custom"
+  provider: string; // "sumopod" | "openai" | "groq" | "custom"
   apiBaseUrl: string;
   apiKey: string;
   model: string;
@@ -13,7 +14,7 @@ export interface StoredAiConfig {
 }
 
 export const DEFAULT_AI_CONFIG: StoredAiConfig = {
-  provider: "minimax",
+  provider: "sumopod",
   apiBaseUrl: "https://ai.sumopod.com/v1",
   apiKey: "",
   model: "MiniMax-M2.7-highspeed",
@@ -31,7 +32,7 @@ export async function getAiConfig(): Promise<StoredAiConfig> {
 
     if (row && row.value) {
       const val = row.value as any;
-      return {
+      return normalizeAiConfig({
         provider: val.provider || DEFAULT_AI_CONFIG.provider,
         apiBaseUrl: val.apiBaseUrl || process.env.AI_API_BASE || DEFAULT_AI_CONFIG.apiBaseUrl,
         apiKey: val.apiKey || process.env.AI_API_KEY || DEFAULT_AI_CONFIG.apiKey,
@@ -39,20 +40,20 @@ export async function getAiConfig(): Promise<StoredAiConfig> {
         temperature: typeof val.temperature === "number" ? val.temperature : DEFAULT_AI_CONFIG.temperature,
         maxTokens: typeof val.maxTokens === "number" ? val.maxTokens : DEFAULT_AI_CONFIG.maxTokens,
         systemPrompt: val.systemPrompt || undefined,
-      };
+      });
     }
   } catch (err) {
     console.warn("[getAiConfig] Failed to query app_settings, falling back:", err);
   }
 
-  return {
-    provider: "minimax",
+  return normalizeAiConfig({
+    provider: "sumopod",
     apiBaseUrl: process.env.AI_API_BASE || DEFAULT_AI_CONFIG.apiBaseUrl,
     apiKey: process.env.AI_API_KEY || DEFAULT_AI_CONFIG.apiKey,
     model: process.env.AI_MODEL || DEFAULT_AI_CONFIG.model,
     temperature: DEFAULT_AI_CONFIG.temperature,
     maxTokens: DEFAULT_AI_CONFIG.maxTokens,
-  };
+  });
 }
 
 export async function saveAiConfig(config: Partial<StoredAiConfig>): Promise<StoredAiConfig> {
@@ -63,6 +64,9 @@ export async function saveAiConfig(config: Partial<StoredAiConfig>): Promise<Sto
     temperature: typeof config.temperature === "number" ? config.temperature : current.temperature,
     maxTokens: typeof config.maxTokens === "number" ? config.maxTokens : current.maxTokens,
   };
+
+  const validationError = validateAiConfig(updated);
+  if (validationError) throw new Error(validationError);
 
   const [existing] = await db
     .select()

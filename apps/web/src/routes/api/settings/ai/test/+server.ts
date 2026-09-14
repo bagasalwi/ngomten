@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getAiConfig } from "@mokusocial/database";
+import { getAiConfig, validateAiConfig } from "@mokusocial/database";
 
 export const POST: RequestHandler = async ({ request }) => {
   const current = await getAiConfig();
@@ -10,6 +10,11 @@ export const POST: RequestHandler = async ({ request }) => {
   const apiKey = body.apiKey?.trim() || current.apiKey;
   const model = body.model?.trim() || current.model;
   const temperature = typeof body.temperature === "number" ? body.temperature : current.temperature;
+  const validationError = validateAiConfig({ apiBaseUrl: apiBase, model, temperature });
+  if (validationError) return json({ success: false, error: validationError }, { status: 400 });
+  if (apiBase.replace(/\/+$/, "") !== current.apiBaseUrl.replace(/\/+$/, "") && !body.apiKey?.trim()) {
+    return json({ success: false, error: "Masukkan API key untuk endpoint baru sebelum menguji koneksi." }, { status: 400 });
+  }
 
   if (!apiKey) {
     return json(
@@ -22,9 +27,10 @@ export const POST: RequestHandler = async ({ request }) => {
   }
 
   const startTime = Date.now();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    timeout = setTimeout(() => controller.abort(), 20000);
 
     const res = await fetch(`${apiBase.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
@@ -50,7 +56,6 @@ export const POST: RequestHandler = async ({ request }) => {
       signal: controller.signal,
     });
 
-    clearTimeout(timeout);
     const latencyMs = Date.now() - startTime;
 
     if (!res.ok) {
@@ -86,5 +91,7 @@ export const POST: RequestHandler = async ({ request }) => {
       latencyMs,
       error: err.name === "AbortError" ? "Koneksi timeout setelah 20 detik." : err.message || "Gagal menghubungi endpoint AI.",
     });
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 };

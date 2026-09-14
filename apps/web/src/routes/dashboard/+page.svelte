@@ -21,7 +21,7 @@
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-3xl font-extrabold text-neutral-900 dark:text-white tracking-tight">Production Dashboard</h1>
-      <p class="text-sm text-slate-400 mt-1">Instant multi-format editorial pipeline for Instagram, TikTok, and Facebook with MiniMax AI.</p>
+      <p class="text-sm text-slate-400 mt-1">Instant multi-format editorial pipeline for Instagram, TikTok, and Facebook with configurable AI.</p>
     </div>
     <div class="flex items-center gap-3">
       <a href="/content/new" class="btn-primary flex items-center gap-2">
@@ -138,7 +138,7 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="w-5 h-5 rounded-full bg-black/10 text-black dark:bg-white/20 dark:text-white flex items-center justify-center font-bold text-[10px]">3</span>
-            <span>MiniMax AI Generates Caption</span>
+            <span>AI Generates Caption</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="w-5 h-5 rounded-full bg-black/10 text-black dark:bg-white/20 dark:text-white flex items-center justify-center font-bold text-[10px]">4</span>

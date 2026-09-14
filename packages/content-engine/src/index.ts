@@ -8,10 +8,11 @@ import {
   JobStatus,
   type ContentTypeValue,
 } from "@mokusocial/shared";
-import { templateRegistry } from "@mokusocial/template-engine";
+import { templateRegistry, editorialOutputDefaults, imageDesignForTemplate } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+export * from "./image-content";
 
 export interface ContentSourceInput {
   sourceType: "x" | "upload" | "text" | string;
@@ -88,10 +89,11 @@ export function inferMediaType(mimeType: string, filename: string): "video" | "i
 
 export function getContentCompletionStatus(input: {
   hasVideo: boolean;
+  hasImage?: boolean;
   captionSucceeded: boolean;
 }): string {
   if (!input.captionSucceeded) return ContentStatus.CAPTION_FAILED;
-  return input.hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY;
+  return input.hasVideo || input.hasImage ? ContentStatus.EDITING : ContentStatus.CAPTION_READY;
 }
 
 export class ContentEngine {
@@ -204,6 +206,11 @@ export class ContentEngine {
     name: string;
     templateId?: string;
     config?: Record<string, unknown>;
+    initialSlides?: Array<{
+      templateSlideType: "cover" | "textImage" | "quote" | "closing";
+      content: Record<string, unknown>;
+      styleOverrides?: Record<string, unknown>;
+    }>;
   }) {
     const id = `out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const template = input.templateId
@@ -212,6 +219,13 @@ export class ContentEngine {
       ? templateRegistry.get("mokultur-editorial-v1")
       : templateRegistry.get("mokultur-reel-v1");
 
+    if (template && (imageDesignForTemplate(template.id) || Object.keys(editorialOutputDefaults(template.slug)).length > 0)) {
+      await db.insert(schema.templates).values({
+        id: template.id, slug: template.slug, name: template.name, type: template.type,
+        renderer: template.renderer, version: 1, defaultConfig: template.dimensions,
+        schema: { slideTypes: Object.keys(template.slideTypes || {}) }, isActive: true,
+      }).onDuplicateKeyUpdate({ set: { id: template.id } });
+    }
     const output = {
       id,
       contentId: input.contentId,
@@ -220,7 +234,7 @@ export class ContentEngine {
       status: OutputStatus.DRAFT,
       templateId: template?.id || null,
       templateVersion: 1,
-      config: input.config || template?.dimensions || {},
+      config: { ...template?.dimensions, ...editorialOutputDefaults(template?.slug), ...input.config },
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -234,7 +248,23 @@ export class ContentEngine {
 
     // If it's a carousel, automatically create the 4 standard starter slides
     if (input.type === ContentType.CAROUSEL) {
-      await this.initDefaultCarouselSlides(id, template?.slug || "mokultur-editorial-v1");
+      if (input.initialSlides?.length) {
+        for (let index = 0; index < input.initialSlides.length; index++) {
+          const slide = input.initialSlides[index];
+          await db.insert(schema.carouselSlides).values({
+            id: `sld_${Date.now()}_${index + 1}_${Math.random().toString(36).slice(2, 5)}`,
+            outputId: id,
+            position: index + 1,
+            templateSlideType: slide.templateSlideType,
+            content: slide.content,
+            styleOverrides: slide.styleOverrides || {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+      } else {
+        await this.initDefaultCarouselSlides(id, template?.slug || "mokultur-editorial-v1");
+      }
     }
 
     return output;
@@ -242,7 +272,7 @@ export class ContentEngine {
 
   // 5. Carousel Slide Operations (Section 21)
   async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = [
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id) ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",

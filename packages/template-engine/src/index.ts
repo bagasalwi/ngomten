@@ -1,4 +1,9 @@
 import type { CarouselSlide } from "@mokusocial/shared";
+export * from "./classic-white";
+export * from "./classic-white-layout";
+import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";
+export * from "./editorial-designs";
+import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {
   type: string;
@@ -209,7 +214,7 @@ export interface NewsPresetConfig {
   mediaScale?: number;
   mediaOffsetY?: number;
   blurIntensity?: number;
-  layoutStyle?: "headline-top" | "breaking-bottom" | "split" | "cinematic" | "mokultur-white";
+  layoutStyle?: "headline-top" | "breaking-bottom" | "split" | "cinematic" | "mokultur-white" | "pop-culture-spotlight" | "culture-collage";
   badgeScale?: number;
 
   // Universal Customization
@@ -401,6 +406,9 @@ export const MOKULTUR_WHITE_REEL: TemplateDefinition = {
 export class TemplateRegistry {
   private templates: Map<string, TemplateDefinition> = new Map([
     ["mokultur-white", MOKULTUR_WHITE_REEL],
+    ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
+    ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],
+    ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["mokultur-editorial-v1", MOKULTUR_EDITORIAL_V1],
     ["mokultur-reel-v1", MOKULTUR_REEL_V1],
     ["berita-headline-atas", NEWS_REEL_HEADLINE_ATAS],

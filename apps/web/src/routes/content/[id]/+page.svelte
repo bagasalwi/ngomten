@@ -1,4 +1,6 @@
 <script lang="ts">
+  import EditorialPreview from "$lib/components/EditorialPreview.svelte";
+  import { imageDesignForTemplate } from "@mokusocial/template-engine";
   import { invalidateAll } from "$app/navigation";
   import { onMount } from "svelte";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
@@ -85,6 +87,14 @@
     }
   }
   $: currentSlide = currentSlides.find((s) => s.id === selectedSlideId);
+
+  function slideImageUrl(slide: any): string {
+    const value = slide?.content?.image;
+    if (!value) return "";
+    if (String(value).startsWith("http") || String(value).startsWith("/")) return value;
+    const asset = assets.find((item) => item.id === value);
+    return asset ? `/api/storage/${asset.storageKey}` : value;
+  }
 
   // Modal States
   let showCreateOutputModal = false;
@@ -756,7 +766,7 @@
                           <span>Rendering...</span>
                         {:else}
                           <Icon name="assets" size={14} />
-                          <span>Render Carousel</span>
+                          <span>{currentOutput?.config?.imageMode === 'single' ? 'Render Gambar' : 'Render Carousel'}</span>
                         {/if}
                       </button>
                     </div>
@@ -846,6 +856,30 @@
               {/if}
             </div>
 
+            {#if currentSlide && imageDesignForTemplate(currentOutput?.templateId)}
+              <div class="lg:col-span-7 rounded-xl border border-neutral-200 p-4 dark:border-white/10 space-y-3">
+                <p class="text-xs text-neutral-500">Judul: **tebal** dan *miring*. Pilih aset milik konten ini.</p>
+                <label class="block text-sm">Gambar utama
+                  <select class="input w-full" bind:value={currentSlide.content.image} on:change={handleUpdateSlideContent}>
+                    <option value="">Pilih gambar</option>
+                    {#each assets.filter((a: any) => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
+                  </select>
+                </label>
+                {#if imageDesignForTemplate(currentOutput?.templateId) === 'spotlight'}
+                  <label class="block text-sm">Foto inset (opsional)
+                    <select class="input w-full" bind:value={currentSlide.content.secondaryImage} on:change={handleUpdateSlideContent}>
+                      <option value="">Tanpa inset</option>
+                      {#each assets.filter((a: any) => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
+                    </select>
+                  </label>
+                {/if}
+                {#each ['cropX', 'cropY', ...(currentSlide.content.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
+                  <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Gambar utama'} — posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
+                    <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="w-full" />
+                  </label>
+                {/each}
+              </div>
+            {/if}
             <!-- Right 5 Cols: Live Slide Preview in 1080x1350 Mokultur Style -->
             <div class="lg:col-span-5 space-y-4">
               <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
@@ -855,9 +889,21 @@
                 </div>
 
                 <!-- Styled Preview Sandbox -->
-                <div class="aspect-[4/5] w-full rounded-xl bg-[#0C0E12] border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between text-white relative shadow-xl overflow-hidden select-none">
+                <div class="aspect-[4/5] w-full rounded-xl {currentOutput?.templateId === 'tmpl_mokultur_white_images' ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between relative shadow-xl overflow-hidden select-none">
                   {#if currentSlide}
-                    {#if currentSlide.templateSlideType === "cover"}
+                    {#if imageDesignForTemplate(currentOutput?.templateId)}
+                      <div class="absolute inset-0">
+                        <EditorialPreview input={{
+                          design: imageDesignForTemplate(currentOutput?.templateId)!,
+                          headline: currentSlide.content.title || currentSlide.content.heading,
+                          category: currentSlide.content.badge, source: currentSlide.content.source,
+                          imageUrl: slideImageUrl(currentSlide),
+                          secondaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.secondaryImage } }),
+                          cropX: currentSlide.content.cropX, cropY: currentSlide.content.cropY,
+                          secondaryCropX: currentSlide.content.secondaryCropX, secondaryCropY: currentSlide.content.secondaryCropY,
+                        }} />
+                      </div>
+                    {:else if currentSlide.templateSlideType === "cover"}
                       <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
                         <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[9px]">{currentSlide.content.badge || "MOKULTUR"}</span>
                         <span>MOKULTUR</span>
@@ -879,9 +925,9 @@
                       </div>
                       <div class="my-auto space-y-3">
                         <h3 class="text-base font-extrabold text-white">{currentSlide.content.heading || "Heading"}</h3>
-                        {#if currentSlide.content.image}
+                        {#if slideImageUrl(currentSlide)}
                           <div class="h-28 rounded-lg overflow-hidden border border-white/10">
-                            <img src={currentSlide.content.image} alt="preview" class="w-full h-full object-cover" />
+                            <img src={slideImageUrl(currentSlide)} alt="preview" class="w-full h-full object-cover" />
                           </div>
                         {/if}
                         <p class="text-[11px] text-slate-300 leading-relaxed line-clamp-4">{currentSlide.content.body || "Body narrative..."}</p>
@@ -950,7 +996,7 @@
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/10 pb-3">
               <div class="flex items-center gap-2">
                 <Icon name="captions" size={16} class="text-black dark:text-white" />
-                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">AI-Generated Caption (MiniMax-M2.7-highspeed)</h3>
+                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">AI-Generated Caption</h3>
                 <span class="bg-neutral-100 dark:bg-white/10 border border-neutral-200 dark:border-white/20 text-neutral-800 dark:text-neutral-200 text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase">
                   Siap Posting
                 </span>
@@ -1024,10 +1070,10 @@
             <div class="flex items-center gap-2">
               <h3 class="text-base font-bold text-neutral-900 dark:text-white">MOKULTUR CAPTION Engine</h3>
               <span class="bg-neutral-100 dark:bg-white/10 border border-neutral-200 dark:border-white/20 text-neutral-800 dark:text-neutral-200 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase">
-                MiniMax-M2.7-highspeed AI
+                AI Caption
               </span>
             </div>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Generate caption otomatis berdasarkan Editorial Context & Angle menggunakan model MiniMax M2.7.</p>
+            <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Generate caption otomatis berdasarkan Editorial Context & Angle menggunakan provider dan model yang dipilih di Settings.</p>
           </div>
 
           <button
@@ -1037,7 +1083,7 @@
           >
             {#if isGeneratingCaption}
               <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white dark:border-t-black rounded-full animate-spin"></div>
-              <span>Generating with MiniMax AI...</span>
+              <span>Generating with AI...</span>
             {:else}
               <Icon name="captions" size={14} />
               <span>Generate Caption AI</span>
@@ -1113,7 +1159,7 @@
             <div class="flex items-center gap-3">
               <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase">Caption Version #{captions.length - activeCaptionIndex}</span>
               <span class="text-[11px] text-neutral-400">{new Date(currentCaption.createdAt).toLocaleString()}</span>
-              <span class="bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-white/20 text-[10px] px-2 py-0.5 rounded font-mono font-bold uppercase">MiniMax M2.7</span>
+              <span class="bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-white/20 text-[10px] px-2 py-0.5 rounded font-mono font-bold uppercase">AI Caption</span>
             </div>
 
             <div class="flex items-center gap-2">
@@ -1371,8 +1417,12 @@
           <select bind:value={newOutputTemplate} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white">
             {#if newOutputType === 'carousel'}
               <option value="mokultur-editorial-v1">Mokultur Editorial V1 (1080x1350)</option>
+              <option value="tmpl_mokultur_white_images">Mokultur Classic White Images (1080x1350)</option>
+              <option value="tmpl_mokultur_spotlight_images">Pop Culture Spotlight Images (1080x1350)</option>
             {:else}
               <option value="tmpl_mokultur_white_reels">Mokultur Classic White Reels (1080x1920)</option>
+              <option value="tmpl_pop_culture_spotlight_reels">Pop Culture Spotlight Reels (1080x1920)</option>
+              <option value="tmpl_culture_collage_reels">Culture Collage Reels (1080x1920)</option>
               <option value="berita-headline-atas">Mokultur Headline Atas (Dark)</option>
               <option value="mokultur-reel-v1">Mokultur Reel V1 (1080x1920)</option>
             {/if}

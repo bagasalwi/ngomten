@@ -9,6 +9,7 @@
     "@mokusocial/database": "workspace:*",
     "@mokusocial/storage": "workspace:*",
     "@mokusocial/media-processing": "workspace:*",
+    "@mokusocial/template-engine": "workspace:*",
     "playwright": "^1.49.1"
   }
 }

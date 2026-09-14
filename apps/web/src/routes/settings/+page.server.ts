@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema, getAiConfig } from "@mokusocial/database";
+import { db, schema, getAiConfig, toPublicAiConfig } from "@mokusocial/database";
 
 export const load: PageServerLoad = async () => {
   const socialAccounts = await db.select().from(schema.socialAccounts);
@@ -7,7 +7,7 @@ export const load: PageServerLoad = async () => {
 
   return {
     socialAccounts,
-    aiConfig,
+    aiConfig: toPublicAiConfig(aiConfig),
     envConfig: {
       storageDriver: process.env.STORAGE_DRIVER || "local",
       metaGraphApiVersion: process.env.META_GRAPH_API_VERSION || "v26.0",

@@ -1,0 +1,40 @@
+import type { StoredAiConfig } from "./settings";
+
+export function normalizeAiConfig(config: StoredAiConfig): StoredAiConfig {
+  const apiBaseUrl = config.apiBaseUrl.trim().replace(/\/+$/, "");
+  let provider = config.provider;
+  try {
+    const hostname = new URL(apiBaseUrl).hostname;
+    if (provider === "minimax") provider = hostname === "ai.sumopod.com" ? "sumopod" : "custom";
+  } catch {
+    // Validation is performed by the settings endpoint; preserve the value here for safe reads.
+  }
+  return { ...config, provider, apiBaseUrl };
+}
+
+export function toPublicAiConfig(config: StoredAiConfig) {
+  const { apiKey, ...publicConfig } = config;
+  return { ...publicConfig, hasApiKey: Boolean(apiKey) };
+}
+
+export function validateAiConfig(config: Partial<StoredAiConfig>): string | null {
+  if (config.provider !== undefined && !["sumopod", "openai", "groq", "custom"].includes(config.provider)) {
+    return "Provider AI tidak dikenal.";
+  }
+  if (config.apiBaseUrl !== undefined) {
+    try {
+      const url = new URL(config.apiBaseUrl);
+      if (!["http:", "https:"].includes(url.protocol)) return "API Base URL harus menggunakan HTTP atau HTTPS.";
+    } catch {
+      return "API Base URL tidak valid.";
+    }
+  }
+  if (config.model !== undefined && !config.model.trim()) return "Model AI wajib diisi.";
+  if (config.temperature !== undefined && (!Number.isFinite(config.temperature) || config.temperature < 0 || config.temperature > 2)) {
+    return "Temperature harus berada di antara 0 dan 2.";
+  }
+  if (config.maxTokens !== undefined && (!Number.isInteger(config.maxTokens) || config.maxTokens < 1 || config.maxTokens > 100000)) {
+    return "Max tokens harus berupa bilangan bulat positif maksimal 100000.";
+  }
+  return null;
+}

@@ -247,7 +247,7 @@
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="block font-semibold text-neutral-700 dark:text-slate-300">System Prompt AI</label>
-            <span class="text-[10px] text-neutral-400 dark:text-slate-500 font-mono">Digunakan oleh MiniMax / AI Engine</span>
+            <span class="text-[10px] text-neutral-400 dark:text-slate-500 font-mono">Digunakan oleh AI Caption Engine</span>
           </div>
           <textarea
             rows="10"

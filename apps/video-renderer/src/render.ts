@@ -7,6 +7,7 @@ import { chromium, type Browser } from "playwright";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc } from "drizzle-orm";
+import { isPopCultureReel, renderEditorialHtml, editorialVideoFilter, resolveEditorialAsset } from "../../../packages/template-engine/src/index";
 
 let cachedMokulturLogoDataUri: string | null = null;
 let cachedNgobrolinLogoDataUri: string | null = null;
@@ -181,8 +182,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   // 360px = 120px * 3 (matching CanvaEditor 360x640 preview at 1080x1920)
   const videoTop = 360 + Math.round(mediaOffsetY || 0);
 
-  const width = config.width || 1080;
-  const height = config.height || 1920;
+  const width = isPopCultureReel(layoutStyle) ? 1080 : config.width || 1080;
+  const height = isPopCultureReel(layoutStyle) ? 1920 : config.height || 1920;
 
   const storage = getStorageProvider();
   const tmpDir = path.join(os.tmpdir(), `render-${Date.now()}-v${version}`);
@@ -203,6 +204,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         .from(schema.mediaAssets)
         .where(eq(schema.mediaAssets.id, config.mediaAssetId))
         .limit(1);
+      if (found && found.contentId !== output.contentId) throw new Error("Media bukan milik konten ini.");
       targetAsset = found;
     }
 
@@ -232,7 +234,15 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     const customFooterDataUri = customFooterUrl ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
-    const overlayHtml = generateNewsOverlayHtml({
+    const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
+    const insetAsset = isPopCultureReel(layoutStyle) ? resolveEditorialAsset(config.secondaryImage as string, ownedAssets) : undefined;
+    const secondaryImageUrl = insetAsset ? `data:${insetAsset.mimeType};base64,${(await storage.get(insetAsset.storageKey)).toString("base64")}` : undefined;
+    if (isPopCultureReel(layoutStyle) && !tmpMediaInput) throw new Error("Pilih media utama sebelum render.");
+    const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
+      design: layoutStyle, headline, category, source, secondaryImageUrl,
+      logoUrl: getMokulturLogos().mokultur, overlay: true,
+      secondaryCropX: config.secondaryCropX as number, secondaryCropY: config.secondaryCropY as number,
+    }) : generateNewsOverlayHtml({
       width,
       height,
       category,
@@ -270,6 +280,10 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       deviceScaleFactor: 1,
     });
     await page.setContent(overlayHtml, { waitUntil: "networkidle" });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(Array.from(document.images).map(img => img.decode()));
+    });
     await page.screenshot({ path: tmpOverlayPng, omitBackground: true });
     await page.close();
 
@@ -285,7 +299,9 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           args.push("-i", tmpOverlayPng);
 
           let filterComplex = "";
-          if (layoutStyle === "mokultur-white") {
+          if (isPopCultureReel(layoutStyle)) {
+            filterComplex = editorialVideoFilter(layoutStyle, Boolean(insetAsset), config.cropX as number, config.cropY as number);
+          } else if (layoutStyle === "mokultur-white") {
             // White canvas + crop-to-fill video. Rounded corners applied via CSS box-shadow mask in Playwright overlay.
             filterComplex = [
               `color=c=0xFFFFFF:s=${width}x${height}:r=30[whitebg]`,
@@ -354,7 +370,9 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           );
 
           let filterComplex = "";
-          if (layoutStyle === "mokultur-white") {
+          if (isPopCultureReel(layoutStyle)) {
+            filterComplex = editorialVideoFilter(layoutStyle, Boolean(insetAsset), config.cropX as number, config.cropY as number);
+          } else if (layoutStyle === "mokultur-white") {
             filterComplex = [
               `color=c=0xFFFFFF:s=${width}x${height}:r=30:d=${mediaDuration}[whitebg]`,
               `[0:v]scale=w=${targetW}:h=${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH}[scaled]`,

@@ -6,9 +6,9 @@
 
   // AI Configuration state
   let aiFormData = {
-    provider: aiConfig?.provider || "minimax",
+    provider: aiConfig?.provider || "sumopod",
     apiBaseUrl: aiConfig?.apiBaseUrl || "https://ai.sumopod.com/v1",
-    apiKey: aiConfig?.apiKey || "",
+    apiKey: "",
     model: aiConfig?.model || "MiniMax-M2.7-highspeed",
     temperature: typeof aiConfig?.temperature === "number" ? aiConfig.temperature : 0.7,
     maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 1000,
@@ -23,9 +23,9 @@
 
   const aiPresets = [
     {
-      id: "minimax",
-      name: "MiniMax (Highspeed)",
-      desc: "SumoPod endpoint dengan latensi ultra-cepat dan tone editorial khas Mokultur.",
+      id: "sumopod",
+      name: "Sumopod",
+      desc: "Provider OpenAI-compatible untuk model AI yang tersedia di akun Sumopod.",
       apiBaseUrl: "https://ai.sumopod.com/v1",
       model: "MiniMax-M2.7-highspeed",
     },
@@ -262,6 +262,9 @@
         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white">
           ● {aiFormData.provider.toUpperCase()} Active
         </span>
+        {#if aiConfig?.hasApiKey}
+          <span class="text-[10px] text-emerald-600 dark:text-emerald-400">API key tersimpan</span>
+        {/if}
       </div>
     </div>
 
@@ -337,7 +340,7 @@
 
       <div>
         <label for="ai-model" class="block text-xs font-semibold text-neutral-700 dark:text-slate-300 mb-1">
-          Model Identifier
+          Model AI
         </label>
         <input
           id="ai-model"

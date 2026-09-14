@@ -216,6 +216,10 @@ Never use the em dash character "—".`;
   // 3c. News templates
   const newsTemplates = [
     { id: "tmpl_mokultur_white_reels", name: "Mokultur Classic White Reels (1080x1920)", slug: "mokultur-white", type: "video" as const },
+    { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White Images (1080x1350)", slug: "mokultur-white-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight Images", slug: "mokultur-spotlight-images", type: "carousel" as const },
+    { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight Reels", slug: "pop-culture-spotlight", type: "video" as const },
+    { id: "tmpl_culture_collage_reels", name: "Culture Collage Reels", slug: "culture-collage", type: "video" as const },
     { id: "tmpl_news_headline_atas", name: "Berita: Headline Atas (News Reel)", slug: "berita-headline-atas", type: "video" as const },
     { id: "tmpl_news_breaking_bar", name: "Berita: Breaking News Bar", slug: "breaking-news-bar", type: "video" as const },
     { id: "tmpl_news_split_card", name: "Berita: Split Editorial", slug: "split-editorial", type: "video" as const },
