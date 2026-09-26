@@ -36,3 +36,4 @@ apps/worker/storage/
 *.sw?
 .gemini/
 .tempmediaStorage/
+.tools/

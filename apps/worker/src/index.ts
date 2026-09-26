@@ -2,13 +2,14 @@ import { db, schema, getAiConfig } from "@mokusocial/database";
 import { eq, and, lte, sql } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
 import { sourceAdapters } from "@mokusocial/source-adapters";
-import { mediaProcessingService } from "@mokusocial/media-processing";
+import { mediaProcessingService, VideoImportRejection } from "@mokusocial/media-processing";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { renderCarousel } from "@mokusocial/image-renderer";
 import { renderVideo } from "@mokusocial/video-renderer";
 import { captionEngine, renderMokulturCaption, metadataResolver } from "@mokusocial/caption-engine";
-import { publishingCoordinator } from "@mokusocial/publishing";
 import { getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
+import { resolveTemplateConfig } from "../../../packages/template-engine/src/index";
+import { createHash } from "node:crypto";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -91,9 +92,28 @@ export class JobWorker {
       console.error(`[JobWorker] Job ${job.id} failed:`, err);
       const isSafetyError =
         err.name === "PublishingSafetyError" ||
-        (err.message && err.message.includes("safety rule"));
+        (err.message && err.message.includes("safety rule")) ||
+        err instanceof VideoImportRejection;
 
       const isExhausted = isSafetyError || job.attempt >= job.maxAttempt;
+
+      if (isExhausted && job.type === JobType.CONTENT_PROCESS && typeof (job.payload as any)?.contentId === "string") {
+        const contentId = (job.payload as any).contentId;
+        const [failedContent] = await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);
+        if (failedContent) {
+          const [sourceAsset] = await db.select({ id: schema.mediaAssets.id }).from(schema.mediaAssets).where(and(eq(schema.mediaAssets.contentId, contentId), eq(schema.mediaAssets.role, "source"))).limit(1);
+          const failedStatus = sourceAsset ? ContentStatus.PROCESSING_FAILED : ContentStatus.INGEST_FAILED;
+          await db.update(schema.contents).set({ contentStatus: failedStatus, updatedAt: new Date() }).where(eq(schema.contents.id, contentId));
+          await db.insert(schema.auditLogs).values({
+            id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            eventType: sourceAsset ? "content.processing_failed" : "content.import_failed",
+            entityType: "content",
+            entityId: contentId,
+            actorId: "system",
+            details: { message: err.message || "Source tidak dapat diproses." },
+          });
+        }
+      }
 
       await db
         .update(schema.jobs)
@@ -116,7 +136,7 @@ export class JobWorker {
 
     switch (jobType) {
       case JobType.CONTENT_PROCESS: {
-        const { contentId } = payload;
+        const { contentId, forceRefresh = false } = payload;
         const [content] = await db
           .select()
           .from(schema.contents)
@@ -141,22 +161,36 @@ export class JobWorker {
           .from(schema.mediaAssets)
           .where(eq(schema.mediaAssets.contentId, contentId))
           .orderBy(schema.mediaAssets.createdAt);
+        const isVideoPlatform = ["youtube", "tiktok", "facebook"].includes(content.sourceType);
 
         if (content.sourceUrl) {
-          const adapter = sourceAdapters.resolve(content.sourceUrl);
-          sourceResult = await adapter.fetch(content.sourceUrl);
+          let importedVideo: Awaited<ReturnType<typeof mediaProcessingService.downloadVideoFromUrl>> | null = null;
+          if (isVideoPlatform) {
+            if (assets.length === 0 || forceRefresh) importedVideo = await mediaProcessingService.downloadVideoFromUrl(content.sourceUrl);
+            sourceResult = {
+              platform: content.sourceType,
+              externalId: importedVideo?.externalId || content.sourceExternalId,
+              url: content.sourceUrl,
+              text: importedVideo?.text || content.sourceText || "",
+              media: [],
+            };
+          } else {
+            const adapter = sourceAdapters.resolve(content.sourceUrl);
+            sourceResult = await adapter.fetch(content.sourceUrl);
+          }
           await db
             .update(schema.contents)
             .set({
               sourceExternalId: sourceResult.externalId || null,
               sourceText: sourceResult.text || content.sourceText,
+              ...(importedVideo?.title && !content.sourceText ? { title: importedVideo.title } : {}),
               contentStatus: ContentStatus.INGESTED,
               updatedAt: new Date(),
             })
             .where(eq(schema.contents.id, contentId));
 
-          if (assets.length === 0) {
-            let downloaded: Array<any> = [];
+          if (assets.length === 0 || forceRefresh) {
+            let downloaded: Array<any> = importedVideo?.media || [];
             if (/twitter\.com|x\.com/i.test(content.sourceUrl)) {
               try {
                 downloaded = (await mediaProcessingService.downloadMediaFromX(content.sourceUrl)).media || [];
@@ -168,6 +202,8 @@ export class JobWorker {
             if (downloaded.length > 0) {
               for (let index = 0; index < downloaded.length; index++) {
                 const media = downloaded[index];
+                const sourceChecksum = createHash("sha256").update(media.buffer).digest("hex");
+                if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
                 const storageKey = StoragePath.sourceMedia(contentId, media.filename);
                 await storage.put(storageKey, media.buffer, media.contentType);
                 await db.insert(schema.mediaAssets).values({
@@ -181,12 +217,24 @@ export class JobWorker {
                   width: media.width || null,
                   height: media.height || null,
                   duration: media.duration || null,
+                  metadata: {
+                    ...(media.metadata || {}),
+                    sourceChecksum,
+                    byteSize: media.buffer.length,
+                    importedAt: new Date().toISOString(),
+                  },
                 });
               }
             } else {
               for (let index = 0; index < (sourceResult.media || []).length; index++) {
                 const media = sourceResult.media[index];
                 const downloadedMedia = await mediaProcessingService.downloadRemoteMedia(media.url);
+                const sourceChecksum = createHash("sha256").update(downloadedMedia.buffer).digest("hex");
+                if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
+                const probed = await mediaProcessingService.probeMedia(
+                  downloadedMedia.buffer,
+                  media.type === "video" ? "mp4" : "jpg"
+                );
                 const storageKey = StoragePath.sourceMedia(contentId, downloadedMedia.filename);
                 await storage.put(storageKey, downloadedMedia.buffer, downloadedMedia.contentType);
                 await db.insert(schema.mediaAssets).values({
@@ -197,9 +245,17 @@ export class JobWorker {
                   mimeType: downloadedMedia.contentType,
                   storageKey,
                   originalFilename: downloadedMedia.filename,
-                  width: media.width || null,
-                  height: media.height || null,
-                  duration: media.duration || null,
+                  width: probed.width ?? media.width ?? null,
+                  height: probed.height ?? media.height ?? null,
+                  duration: probed.duration ?? null,
+                  metadata: {
+                    provider: "source-adapter",
+                    sourceUrl: media.url,
+                    sourceChecksum,
+                    byteSize: downloadedMedia.buffer.length,
+                    importedAt: new Date().toISOString(),
+                    probe: probed,
+                  },
                 });
               }
             }
@@ -222,7 +278,11 @@ export class JobWorker {
         const editorialContext =
           content.context || sourceResult.text || content.sourceText || content.title;
 
-        if (!generatedCaption) {
+        if (!generatedCaption && isVideoPlatform && !sourceResult.text && !content.context) {
+          captionError = "Deskripsi video tidak tersedia. Tambahkan editorial context untuk membuat caption.";
+        }
+
+        if (!generatedCaption && !captionError) {
           try {
             const aiConfig = await getAiConfig();
             generatedCaption = await captionEngine.generate({
@@ -285,12 +345,18 @@ export class JobWorker {
               type: "video",
               version: 1,
               renderer: "remotion",
-              defaultConfig: { width: 1080, height: 1920 },
+              defaultConfig: resolveTemplateConfig("mokultur-white"),
               schema: {},
               isActive: true,
             }).catch(() => {});
           }
 
+          const [classicTemplate] = await db
+            .select()
+            .from(schema.templates)
+            .where(eq(schema.templates.id, "tmpl_mokultur_white_reels"))
+            .limit(1);
+          const classicDefaults = resolveTemplateConfig("mokultur-white", classicTemplate?.defaultConfig || {});
           videoOutput = {
             id: `out_news_${Date.now()}`,
             contentId,
@@ -298,8 +364,9 @@ export class JobWorker {
             name: "Mokultur Classic White Reel",
             status: "draft",
             templateId: "tmpl_mokultur_white_reels",
-            templateVersion: 1,
+            templateVersion: classicTemplate?.version || 1,
             config: {
+              ...classicDefaults,
               autoGenerated: true,
               aiSynced: captionSucceeded,
               aspectRatio: "9:16",
@@ -307,30 +374,10 @@ export class JobWorker {
               category: generatedCaption?.metadata?.genreStatus
                 ? `Know Your Culture, ${generatedCaption.metadata.genreStatus.split("/")[0].trim()}`
                 : "Know Your Culture, Anime",
-              categoryBg: "#F1FF32",
-              categoryColor: "#000000",
               headline: generatedCaption?.headline || fallbackHeadline,
-              headlineBg: "transparent",
-              headlineColor: "#000000",
-              headlineSize: 64,
               subtitle: "",
-              subtitleColor: "#475569",
-              source: generatedCaption?.copyright?.[0] || "© SOURCE / OFFICIAL PRODUCTION COMMITTEE",
-              watermark: "MOKULTUR",
-              watermarkScale: 1,
+              source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"),
               mediaAssetId: primaryVideo.id,
-              mediaFit: "contain",
-              mediaScale: 1,
-              mediaOffsetY: 0,
-              logoScale: 0.8,
-              badgeScale: 1.0,
-              headlineLetterSpacing: -0.8,
-              blurIntensity: 0,
-              logoType: "dual",
-              logoPosition: "center",
-              taglineCopy: "MOKULTUR NEWS",
-              showSubtitle: false,
-              footerType: "official-socials",
             },
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -354,7 +401,35 @@ export class JobWorker {
           }
         }
 
-        if (!primaryVideo && sourceImages.length > 0 && !existingOutputs.some((output) => ["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images"].includes(output.templateId || ""))) {
+        const newsNewOutput = existingOutputs.find((output) => output.templateId === "tmpl_mokultur_news_new_images");
+        if (newsNewOutput && generatedCaption) {
+          const config = (newsNewOutput.config || {}) as Record<string, any>;
+          if (config.autoGenerated && !config.aiSynced) {
+            const [slide] = await db
+              .select()
+              .from(schema.carouselSlides)
+              .where(eq(schema.carouselSlides.outputId, newsNewOutput.id))
+              .limit(1);
+            if (slide) {
+              const current = (slide.content || {}) as Record<string, any>;
+              const seed = (config.autoSeed || {}) as Record<string, any>;
+              const suggested = {
+                badge: generatedCaption.metadata?.title || seed.badge || "MOKULTUR NEWS",
+                title: generatedCaption.headline || seed.title || current.title,
+                subtitle: generatedCaption.hook || seed.subtitle || current.subtitle,
+                source: generatedCaption.copyright?.[0] || seed.source || "",
+              };
+              const nextContent = { ...current };
+              for (const key of ["badge", "title", "subtitle", "source"] as const) {
+                if (current[key] === seed[key]) nextContent[key] = suggested[key];
+              }
+              await db.update(schema.carouselSlides).set({ content: nextContent, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));
+            }
+            await db.update(schema.contentOutputs).set({ config: { ...config, aiSynced: true }, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, newsNewOutput.id));
+          }
+        }
+
+        if (!primaryVideo && sourceImages.length > 0 && !existingOutputs.some((output) => ["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images", "tmpl_mokultur_news_new_images"].includes(output.templateId || ""))) {
           await db.insert(schema.templates).values({
             id: "tmpl_mokultur_white_images",
             name: "Mokultur Classic White Images (1080x1350)",
@@ -362,7 +437,7 @@ export class JobWorker {
             type: "carousel",
             version: 1,
             renderer: "html",
-            defaultConfig: { width: 1080, height: 1350 },
+            defaultConfig: resolveTemplateConfig("mokultur-white-images"),
             schema: { slideTypes: ["cover", "textImage"] },
             isActive: true,
           }).catch(() => {});
@@ -547,8 +622,7 @@ export class JobWorker {
       case JobType.PUBLICATION_INSTAGRAM:
       case JobType.PUBLICATION_FACEBOOK:
       case JobType.PUBLICATION_TIKTOK: {
-        const { publicationId } = payload;
-        await publishingCoordinator.executePublish(publicationId);
+        console.warn("[JobWorker] Publishing job skipped because publishing is disabled.");
         break;
       }
 

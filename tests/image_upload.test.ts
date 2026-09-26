@@ -22,4 +22,12 @@ test("image intent accepts Spotlight and rejects unknown template IDs", () => {
   expect(validateImageDraftIntent(intent)).toBeNull();
   expect(validateImageDraftIntent({ ...intent, imageTemplateId: "unknown" })).not.toBeNull();
 });
+
+test("Mokultur News New accepts one to three images only in single mode", () => {
+  const base = { imageMode: "single" as const, variantId: "classic" as const, imageTemplateId: "tmpl_mokultur_news_new_images" };
+  expect(validateImageDraftIntent({ ...base, sourceAssetIds: ["one"] })).toBeNull();
+  expect(validateImageDraftIntent({ ...base, sourceAssetIds: ["one", "two", "three"] })).toBeNull();
+  expect(validateImageDraftIntent({ ...base, sourceAssetIds: ["one", "two", "three", "four"] })).toContain("maksimal 3");
+  expect(validateImageDraftIntent({ ...base, imageMode: "carousel", sourceAssetIds: ["one"] })).toContain("tidak tersedia");
+});
 import { validateImageDraftIntent } from "../packages/content-engine/src/image-content";

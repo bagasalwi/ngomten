@@ -15,7 +15,9 @@ export const GET: RequestHandler = async ({ params }) => {
   return json({ captions });
 };
 
-export const POST: RequestHandler = async ({ params, request }) => {
+export const POST: RequestHandler = async ({ params, request, locals }) => {
+  const currentUser = (locals as any).user;
+  if (!currentUser?.id) throw error(401, "Unauthorized");
   const body = await request.json().catch(() => ({}));
   const [content] = await db
     .select()
@@ -62,7 +64,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
       trigger,
       validation: validateMokulturCaption(captionResult),
     },
-    createdBy: "usr_admin",
+    createdBy: currentUser.id,
     createdAt: new Date(),
   };
 

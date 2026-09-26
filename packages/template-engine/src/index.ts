@@ -1,8 +1,12 @@
 import type { CarouselSlide } from "@mokusocial/shared";
 export * from "./classic-white";
 export * from "./classic-white-layout";
+export * from "./news-new";
 import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";
+import { MOKULTUR_NEWS_NEW_IMAGES } from "./news-new";
 export * from "./editorial-designs";
+export * from "./editorial-style";
+export * from "./template-defaults";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {
@@ -226,6 +230,8 @@ export interface NewsPresetConfig {
   showSubtitle?: boolean;
   footerType?: "official-socials" | "logo-single" | "text" | "custom" | "none";
   customFooterUrl?: string;
+  cardBg?: string;
+  cardOffsetY?: number;
 }
 
 export const NEWS_PRESETS: NewsPresetConfig[] = [
@@ -304,15 +310,15 @@ export const NEWS_PRESETS: NewsPresetConfig[] = [
     headline: "EKSPLORASI MENDALAM NARASI & MAKNA VISUAL",
     headlineBg: "transparent",
     headlineColor: "#FFFFFF",
-    headlineSize: 42,
-    headlineLineHeight: 1.18,
+    headlineSize: 60,
+    headlineLineHeight: 1.05,
     headlineLetterSpacing: -0.8,
     subtitle: "Kupas tuntas aspek menarik dari dinamika peristiwa dan dampaknya ke kultur.",
     subtitleColor: "#94A3B8",
     source: "Mokultur Arsip",
     watermark: "MOKULTUR",
-    mediaFit: "contain",
-    mediaScale: 0.95,
+    mediaFit: "blur-backdrop",
+    mediaScale: 1.4,
     mediaOffsetY: -220,
     blurIntensity: 20,
     layoutStyle: "split",
@@ -324,6 +330,8 @@ export const NEWS_PRESETS: NewsPresetConfig[] = [
     showSubtitle: true,
     footerType: "text",
     watermarkScale: 1.0,
+    cardBg: "#0F172A",
+    cardOffsetY: 0,
   },
   {
     id: "fullscreen-cinematic",
@@ -370,13 +378,13 @@ export const NEWS_PRESETS: NewsPresetConfig[] = [
     headlineColor: "#000000",
     headlineSize: 64,
     headlineLineHeight: 1.14,
-    headlineLetterSpacing: -0.8,
+    headlineLetterSpacing: -3,
     subtitle: "",
     subtitleColor: "#475569",
     source: "© COCO UZUKI / KODANSHA / FALL IN LOVE, YOU FALSE ANGELS PRODUCTION COMMITTEE",
     watermark: "MOKULTUR",
     mediaFit: "contain",
-    mediaScale: 1.0,
+    mediaScale: 1.5,
     mediaOffsetY: 0,
     blurIntensity: 0,
     layoutStyle: "mokultur-white",
@@ -408,6 +416,7 @@ export class TemplateRegistry {
     ["mokultur-white", MOKULTUR_WHITE_REEL],
     ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
     ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],
+    ["mokultur-news-new-images", MOKULTUR_NEWS_NEW_IMAGES],
     ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["mokultur-editorial-v1", MOKULTUR_EDITORIAL_V1],
     ["mokultur-reel-v1", MOKULTUR_REEL_V1],
@@ -431,7 +440,7 @@ export class TemplateRegistry {
 
   createDefaultSlide(
     templateSlug: string,
-    slideType: "cover" | "textImage" | "quote" | "closing",
+    slideType: "cover" | "textImage" | "fullImage" | "quote" | "closing",
     position: number
   ): Partial<CarouselSlide> {
     const tmpl = this.get(templateSlug) || MOKULTUR_EDITORIAL_V1;

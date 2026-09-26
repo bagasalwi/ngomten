@@ -1,23 +1,48 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, isPopCultureReel } from "@mokusocial/template-engine";
+  import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
+  import EditorialStyleControls from "./EditorialStyleControls.svelte";
+
+  const sourceLabelByType: Record<string, string> = {
+    x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
+  };
 
   export let content: any;
   export let output: any;
   export let assets: any[] = [];
   export let captions: any[] = [];
   export let caption: any = null;
-  export let onSave: (config: any) => Promise<void>;
+  export let onSave: (config: any, templateId?: string) => Promise<void>;
   export let onRender: () => Promise<void>;
   export let isRendering: boolean = false;
   export let renderMessage: string = "";
+  export let pendingRender: { type: "video" | "carousel" } | null = null;
+  export let onDownloadPendingRender: (() => Promise<void>) | null = null;
+  export let onUploadPendingRender: (() => Promise<void>) | null = null;
+  export let onOpenPublishing: (() => void) | null = null;
+  export let userRole: string = "editor";
+  export let onSaveDefault: ((templateId: string, config: any) => Promise<void>) | null = null;
+  let upgradeMessage = "";
+
+  async function checkBetterSource() {
+    upgradeMessage = "Memeriksa sumber terbaik...";
+    try {
+      const response = await fetch(`/api/content/${content.id}/media/upgrade`, { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || body.error || "Pengecekan gagal");
+      upgradeMessage = "Pengecekan dijadwalkan. Muat ulang aset setelah selesai.";
+    } catch (error) {
+      upgradeMessage = error instanceof Error ? error.message : "Pengecekan gagal";
+    }
+  }
 
   // Presets
   const presets = [
     {
       id: "mokultur-white",
+      templateId: "tmpl_mokultur_white_reels",
       name: CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === "classic")?.name || "Mokultur Classic White",
       icon: "film",
       desc: "Template resmi Mokultur: Dual logo atas, 16:9 reels tengah, badge #F1FF32, judul Inter bold.",
@@ -28,11 +53,11 @@
       headlineColor: "#000000",
       headlineSize: 64,
       headlineLineHeight: 1.14,
-      headlineLetterSpacing: -0.8,
+      headlineLetterSpacing: -3,
       subtitleColor: "#475569",
       layoutStyle: "mokultur-white",
       mediaFit: "contain",
-      mediaScale: 1.0,
+      mediaScale: 1.5,
       mediaOffsetY: 0,
       logoType: "dual",
       logoScale: 0.8,
@@ -52,7 +77,7 @@
       headlineLetterSpacing: -0.8, subtitleColor: "#faf4e3", layoutStyle: p.id,
       mediaFit: "cover", mediaScale: 1, mediaOffsetY: 0, logoType: "mokultur",
       logoScale: 1, logoPosition: "left", badgeScale: 1, taglineCopy: "",
-      showSubtitle: false, footerType: "none", watermarkScale: 1, blurIntensity: 0, variantId: "classic",
+      showSubtitle: true, footerType: "none", watermarkScale: 1, blurIntensity: 0, variantId: "classic",
     })),
     {
       id: "berita-headline-atas",
@@ -112,6 +137,7 @@
     },
     {
       id: "split-editorial",
+      templateId: "tmpl_news_split_card",
       name: "Split Editorial",
       icon: "columns",
       desc: "Framing media rapi di setengah atas, kartu editorial gelap berisi ulasan di bawah.",
@@ -120,13 +146,13 @@
       categoryColor: "#FFFFFF",
       headlineBg: "transparent",
       headlineColor: "#FFFFFF",
-      headlineSize: 40,
-      headlineLineHeight: 1.18,
+      headlineSize: 60,
+      headlineLineHeight: 1.05,
       headlineLetterSpacing: -0.8,
       subtitleColor: "#94A3B8",
       layoutStyle: "split",
-      mediaFit: "contain",
-      mediaScale: 0.95,
+      mediaFit: "blur-backdrop",
+      mediaScale: 1.4,
       mediaOffsetY: -180,
       logoType: "mokultur",
       logoScale: 0.8,
@@ -137,6 +163,8 @@
       footerType: "text",
       watermarkScale: 1.0,
       blurIntensity: 20,
+      cardBg: "#0F172A",
+      cardOffsetY: 0,
     },
     {
       id: "fullscreen-cinematic",
@@ -178,6 +206,8 @@
     captions?.[0]?.structuredContent?.copyright?.[0] ||
     "";
 
+  const initialDefaults = getBuiltInTemplateDefaults(output?.templateId || output?.config?.layoutStyle || "mokultur-white");
+
   // Editor State
   let config = {
     aspectRatio: output?.config?.aspectRatio || "9:16",
@@ -199,9 +229,9 @@
            "JUDUL BERITA UTAMA"),
     headlineBg: output?.config?.headlineBg || "transparent",
     headlineColor: output?.config?.headlineColor || (output?.config?.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF"),
-    headlineSize: output?.config?.headlineSize || (output?.config?.layoutStyle === "mokultur-white" ? 64 : 48),
-    headlineLineHeight: output?.config?.headlineLineHeight !== undefined ? Number(output?.config?.headlineLineHeight) : (output?.config?.layoutStyle === "mokultur-white" ? 1.14 : 1.15),
-    headlineLetterSpacing: output?.config?.headlineLetterSpacing !== undefined ? Number(output?.config?.headlineLetterSpacing) : -0.8,
+    headlineSize: output?.config?.headlineSize ?? initialDefaults.headlineSize ?? 48,
+    headlineLineHeight: output?.config?.headlineLineHeight !== undefined ? Number(output?.config?.headlineLineHeight) : Number(initialDefaults.headlineLineHeight ?? 1.15),
+    headlineLetterSpacing: output?.config?.headlineLetterSpacing !== undefined ? Number(output?.config?.headlineLetterSpacing) : Number(initialDefaults.headlineLetterSpacing ?? -0.8),
     subtitle: output?.config?.subtitle || content?.context || content?.sourceText || "",
     subtitleColor: output?.config?.subtitleColor || (output?.config?.layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0"),
     source:
@@ -210,23 +240,27 @@
         : (caption?.structuredContent?.copyright?.[0] ||
            captions?.[0]?.structuredContent?.copyright?.[0] ||
            output?.config?.source ||
-           (content?.sourceUrl ? `@${content.sourceExternalId || "sumber_x"}` : "Sumber: X / Twitter")),
+           `Sumber: ${sourceLabelByType[content?.sourceType] || "Materi pengguna"}`),
     watermark: output?.config?.watermark || "@mokultur",
     mediaAssetId: output?.config?.mediaAssetId || "",
-    mediaFit: output?.config?.mediaFit || (output?.config?.layoutStyle === "mokultur-white" ? "contain" : "blur-backdrop"),
-    mediaScale: output?.config?.mediaScale !== undefined ? output?.config?.mediaScale : 1.0,
+    mediaFit: output?.config?.mediaFit || initialDefaults.mediaFit || "blur-backdrop",
+    mediaScale: output?.config?.mediaScale !== undefined ? output?.config?.mediaScale : Number(initialDefaults.mediaScale ?? 1.0),
     mediaOffsetY: output?.config?.mediaOffsetY !== undefined ? output?.config?.mediaOffsetY : 0,
     logoScale: output?.config?.logoScale !== undefined ? output?.config?.logoScale : 0.8,
     badgeScale: output?.config?.badgeScale !== undefined ? output?.config?.badgeScale : 1.0,
     watermarkScale: output?.config?.watermarkScale !== undefined ? output?.config?.watermarkScale : 1.0,
     blurIntensity: output?.config?.blurIntensity !== undefined ? output?.config?.blurIntensity : 0,
+    cardBg: output?.config?.cardBg || (initialDefaults.cardBg as string) || "",
+    cardOffsetY: output?.config?.cardOffsetY !== undefined ? Number(output?.config?.cardOffsetY) : Number(initialDefaults.cardOffsetY ?? 0),
+    editorialStyle: output?.config?.editorialStyle || {},
+    exportQuality: output?.config?.exportQuality || { crf: 20, preset: "medium" },
 
     // Universal Logo, Copy & Footer State
     logoType: output?.config?.logoType || (output?.config?.layoutStyle === "mokultur-white" ? "dual" : "mokultur"),
     customLogoUrl: output?.config?.customLogoUrl || "",
     logoPosition: output?.config?.logoPosition || (output?.config?.layoutStyle === "mokultur-white" ? "center" : "right"),
     taglineCopy: output?.config?.taglineCopy !== undefined ? output?.config?.taglineCopy : (output?.config?.layoutStyle === "breaking-bottom" ? "● LIVE UPDATE" : output?.config?.layoutStyle === "split" ? "MOKULTUR PERSPEKTIF" : output?.config?.layoutStyle === "headline-top" ? "MOKULTUR NEWS" : ""),
-    showSubtitle: output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "mokultur-white"),
+    showSubtitle: isPopCultureReel(String(output?.config?.layoutStyle || initialDefaults.layoutStyle || "")) ? true : (output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "mokultur-white")),
     footerType: output?.config?.footerType || (output?.config?.layoutStyle === "mokultur-white" ? "official-socials" : "text"),
     customFooterUrl: output?.config?.customFooterUrl || "",
     variantId: "classic",
@@ -237,8 +271,11 @@
     secondaryCropY: output?.config?.secondaryCropY ?? 50,
   };
 
+  let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
+
   $: sourceAssets = (assets || []).filter((a) => a.role !== "render");
-  $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (a.type === "video" || a.mimeType?.includes("video")));
+  $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value) => value.trim()).find(Boolean) || "KULTUR";
+  $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
 
   // Select first media asset if not selected
   $: if (!config.mediaAssetId && sourceAssets.length > 0) {
@@ -259,6 +296,9 @@
   let saveSuccess = false;
   let isUploadingBranding = false;
   let brandingUploadError = "";
+  let isSavingDefault = false;
+  let defaultSaveSuccess = false;
+  let defaultSaveError = "";
 
   async function handleBrandingUpload(event: Event, type: "logo" | "footer") {
     const input = event.target as HTMLInputElement;
@@ -320,6 +360,7 @@
   }
 
   function applyPreset(preset: typeof presets[0]) {
+    activeTemplateId = (preset as any).templateId || templateIdForSlug((preset as any).layoutStyle) || activeTemplateId;
     config.layoutStyle = preset.layoutStyle;
     config.variantId = (preset as any).variantId || "classic";
     if (!config.category) config.category = preset.category;
@@ -362,6 +403,8 @@
       config.watermarkScale = (preset as any).watermarkScale;
     }
     config.blurIntensity = preset.blurIntensity;
+    if ((preset as any).cardBg !== undefined) config.cardBg = (preset as any).cardBg;
+    if ((preset as any).cardOffsetY !== undefined) config.cardOffsetY = (preset as any).cardOffsetY;
     if (preset.layoutStyle === "mokultur-white" && aiCopyright && (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@"))) {
       config.source = aiCopyright;
     }
@@ -415,7 +458,7 @@
     saveTimeout = setTimeout(async () => {
       isSaving = true;
       try {
-        await onSave(config);
+        await onSave(config, activeTemplateId);
         saveSuccess = true;
         setTimeout(() => (saveSuccess = false), 2000);
       } catch (err) {
@@ -424,6 +467,23 @@
         isSaving = false;
       }
     }, 500);
+  }
+
+  async function saveAsDefault() {
+    if (!onSaveDefault || !activeTemplateId) return;
+    if (!window.confirm("Simpan desain saat ini sebagai default template untuk output baru?")) return;
+    isSavingDefault = true;
+    defaultSaveError = "";
+    defaultSaveSuccess = false;
+    try {
+      await onSaveDefault(activeTemplateId, config);
+      defaultSaveSuccess = true;
+      setTimeout(() => (defaultSaveSuccess = false), 3000);
+    } catch (error) {
+      defaultSaveError = error instanceof Error ? error.message : "Gagal menyimpan default.";
+    } finally {
+      isSavingDefault = false;
+    }
   }
 
   // Pre-defined color palette
@@ -506,6 +566,18 @@
         <span>Simpan Desain</span>
       </button>
 
+      {#if userRole === "admin" && onSaveDefault}
+        <button
+          type="button"
+          on:click={saveAsDefault}
+          disabled={isSavingDefault}
+          class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50"
+        >
+          <Icon name="save" size={13} />
+          <span>{isSavingDefault ? "Menyimpan default..." : "Simpan sebagai default"}</span>
+        </button>
+      {/if}
+
       <button
         type="button"
         on:click={onRender}
@@ -522,6 +594,13 @@
       </button>
     </div>
   </div>
+
+  {#if defaultSaveSuccess}
+    <div class="rounded-xl border border-emerald-700/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-300/30 dark:bg-emerald-950/30 dark:text-emerald-100" role="status">Default template tersimpan untuk output baru.</div>
+  {/if}
+  {#if defaultSaveError}
+    <div class="rounded-xl border border-red-700/30 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-300/30 dark:bg-red-950/30 dark:text-red-100" role="alert">{defaultSaveError}</div>
+  {/if}
 
   {#if renderMessage}
     <div class="bg-neutral-100 dark:bg-white/5 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white p-3 rounded-xl text-xs flex items-center gap-2">
@@ -765,7 +844,7 @@
                   class="px-2 py-0.5 rounded-full font-bold text-[9px] transition-colors border border-black/10 shadow-sm"
                   style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};"
                 >
-                  Preview Badge
+                  {previewBadge}
                 </span>
                 <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Pisah koma</span>
               </div>
@@ -880,6 +959,35 @@
               </div>
             </div>
           </div>
+
+          {#if config.layoutStyle === "split"}
+            <div class="space-y-3 border-b border-neutral-100 pb-4 dark:border-white/10">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-neutral-900 dark:text-white">Warna kartu editorial</span>
+                <span class="font-mono text-[10px] text-neutral-500 dark:text-slate-400">{config.cardBg || "#0F172A"}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="color" bind:value={config.cardBg} aria-label="Warna kartu editorial" on:input={triggerAutoSave} class="h-11 w-12 rounded-lg border border-neutral-300 bg-transparent p-1 dark:border-white/20" />
+                <input type="text" bind:value={config.cardBg} aria-label="Kode warna kartu editorial" on:input={triggerAutoSave} class="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-neutral-50 px-3 font-mono text-sm uppercase dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
+                  <button type="button" aria-label={`Gunakan warna kartu ${cardColor}`} title={cardColor} on:click={() => { config.cardBg = cardColor; triggerAutoSave(); }} class="h-7 w-7 rounded-full border border-white/30 {config.cardBg === cardColor ? 'ring-2 ring-black dark:ring-white' : ''}" style={`background-color: ${cardColor}`}></button>
+                {/each}
+              </div>
+              <div class="border-t border-neutral-200 pt-3 dark:border-white/10">
+                <div class="mb-1.5 flex items-center justify-between gap-3">
+                  <label for="split-card-offset" class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Posisi vertikal kartu</label>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-mono text-black dark:text-white">{Number(config.cardOffsetY || 0)}px</span>
+                    <button type="button" on:click={() => { config.cardOffsetY = 0; triggerAutoSave(); }} class="min-h-11 rounded-lg border border-neutral-300 px-2 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10">Reset</button>
+                  </div>
+                </div>
+                <input id="split-card-offset" type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="w-full accent-black dark:accent-white" />
+                <p class="mt-1 text-[10px] text-neutral-500 dark:text-slate-400">Nilai positif menurunkan kartu.</p>
+              </div>
+            </div>
+          {/if}
 
           <!-- 3. Judul Berita Utama (Headline) -->
           <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
@@ -1072,6 +1180,12 @@
               </div>
             </div>
           </div>
+
+          {#if isPopCultureReel(config.layoutStyle)}
+            <div class="border-t border-neutral-100 pt-4 dark:border-white/10">
+              <EditorialStyleControls value={config.editorialStyle} showSource={true} showSourceInput={false} source={config.source} on:change={(event) => { config.editorialStyle = event.detail; triggerAutoSave(); }} />
+            </div>
+          {/if}
 
           <!-- 6. Footer Branding -->
           <div class="space-y-3">
@@ -1309,6 +1423,23 @@
                 />
               </div>
             {/if}
+
+            <div class="pt-2 border-t border-neutral-100 dark:border-white/10 space-y-2">
+              <div class="font-semibold text-neutral-700 dark:text-slate-300">Kualitas Export Video</div>
+              <label class="block text-xs text-neutral-600 dark:text-slate-400">
+                Preset encoding
+                <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="mt-1 w-full rounded border p-2 bg-white text-black dark:bg-slate-900 dark:text-white">
+                  <option value="fast">Cepat</option>
+                  <option value="medium">Seimbang</option>
+                  <option value="slow">Kualitas lebih tinggi</option>
+                </select>
+              </label>
+              <label class="block text-xs text-neutral-600 dark:text-slate-400">
+                Detail (CRF {config.exportQuality.crf})
+                <input type="range" min="16" max="28" step="1" bind:value={config.exportQuality.crf} on:input={triggerAutoSave} class="w-full accent-black dark:accent-white" />
+                <span class="text-[10px]">Angka lebih kecil menyimpan lebih banyak detail dan menghasilkan file lebih besar.</span>
+              </label>
+            </div>
           </div>
         </div>
       {/if}
@@ -1323,7 +1454,19 @@
             <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
             <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 uppercase font-mono">WYSIWYG</span>
           </div>
-          <span class="font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{config.aspectRatio === '9:16' ? '1080 × 1920 (9:16)' : config.aspectRatio === '4:5' ? '1080 × 1350 (4:5)' : '1080 × 1080 (1:1)'}</span>
+          <div class="flex items-center gap-2">
+            {#if config.aspectRatio === "9:16"}
+              <button
+                type="button"
+                aria-pressed={showSafeZone}
+                on:click={() => (showSafeZone = !showSafeZone)}
+                class="min-h-11 rounded-lg border border-neutral-300 px-2.5 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                {showSafeZone ? "Sembunyikan ruler" : "Ruler caption"}
+              </button>
+            {/if}
+            <span class="font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{config.aspectRatio === '9:16' ? '1080 × 1920 (9:16)' : config.aspectRatio === '4:5' ? '1080 × 1350 (4:5)' : '1080 × 1080 (1:1)'}</span>
+          </div>
         </div>
 
         <!-- Media Player & Play Control -->
@@ -1340,7 +1483,13 @@
             <span class="text-xs text-neutral-500 dark:text-slate-400 font-mono">
               {currentAsset.duration ? `${Math.round(currentAsset.duration)}s` : ''} • {currentAsset.width}x{currentAsset.height}
             </span>
+            {#if content?.sourceUrl}
+              <button type="button" on:click={checkBetterSource} class="rounded border border-neutral-300 px-2 py-1 text-[10px] font-semibold hover:bg-neutral-50 dark:border-white/20 dark:hover:bg-white/10">
+                Cek kualitas sumber
+              </button>
+            {/if}
           </div>
+          {#if upgradeMessage}<div class="text-xs text-neutral-500 dark:text-slate-400">{upgradeMessage}</div>{/if}
         {/if}
 
         {#if isPopCultureReel(config.layoutStyle)}
@@ -1361,17 +1510,18 @@
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <div
           class="canva-preview-canvas relative overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none transition-all duration-300"
-          style="width: 360px; height: {config.aspectRatio === '9:16' ? '640px' : config.aspectRatio === '4:5' ? '450px' : '360px'};"
+          style="width: min(360px, 100%); height: auto; aspect-ratio: {config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'};"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
         {#if isPopCultureReel(config.layoutStyle)}
           <EditorialPreview input={{
             design: config.layoutStyle,
-            headline: config.headline, category: config.category, source: config.source,
+            headline: config.headline, category: config.category, summary: config.showSubtitle ? config.subtitle : "", source: config.source,
             imageUrl: currentAsset && !isVideo ? `/api/storage/${currentAsset.storageKey}` : undefined,
             videoUrl: currentAsset && isVideo ? `/api/storage/${currentAsset.storageKey}` : undefined,
             secondaryImageUrl: sourceAssets.find(a => a.id === config.secondaryImage) ? `/api/storage/${sourceAssets.find(a => a.id === config.secondaryImage).storageKey}` : undefined,
             cropX: config.cropX, cropY: config.cropY, secondaryCropX: config.secondaryCropX, secondaryCropY: config.secondaryCropY,
+            style: { ...config, ...(config.editorialStyle || {}) },
           }} />
         {:else if currentAsset}
           {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
@@ -1461,6 +1611,9 @@
               {/if}
             </div>
           {:else if config.mediaFit !== "cover"}
+            {@const splitPreviewMediaWidth = config.layoutStyle === "split"
+              ? Math.min(350, Math.round(Math.min((Number(currentAsset.width) || 1080) * Number(config.mediaScale || 1), 1080) / 3))
+              : 0}
             <div
               class="absolute inset-0 flex items-center justify-center pointer-events-auto"
               style="transform: translateY({config.mediaOffsetY * 0.33}px);"
@@ -1470,7 +1623,7 @@
                   bind:this={videoEl}
                   src="/api/storage/{currentAsset.storageKey}"
                   class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform"
-                  style="transform: scale({config.mediaScale});"
+                  style={config.layoutStyle === "split" ? `width: ${splitPreviewMediaWidth}px; transform: none;` : `transform: scale(${config.mediaScale});`}
                   playsinline
                   controls={false}
                   loop
@@ -1482,7 +1635,7 @@
                   src="/api/storage/{currentAsset.storageKey}"
                   alt="media"
                   class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform"
-                  style="transform: scale({config.mediaScale});"
+                  style={config.layoutStyle === "split" ? `width: ${splitPreviewMediaWidth}px; transform: none;` : `transform: scale(${config.mediaScale});`}
                 />
               {/if}
             </div>
@@ -1634,7 +1787,7 @@
                 {/if}
               {/each}
             </div>
-            <div class="bg-[#0B0D11]/95 backdrop-blur-md p-3.5 border-t-2 rounded-tr-xl border-l border-r border-white/10 shadow-2xl" style="border-top-color: {config.categoryBg || '#F1FF32'};">
+            <div class="bg-[#0B0D11]/95 backdrop-blur-md p-3.5 rounded-tr-xl border border-white/10 shadow-2xl">
               <h1
                 class="font-['Inter'] font-black uppercase line-clamp-3"
                 style="color: {config.headlineColor || '#FFFFFF'}; font-size: {Math.max(12, Math.round((config.headlineSize || 52) * 0.33))}px; line-height: {config.headlineLineHeight || 1.18}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.33}px;"
@@ -1661,7 +1814,7 @@
           {@const bScale = config.badgeScale || 1.0}
 
           <!-- Split View Top Bar -->
-          <div class="absolute top-4 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+          <div class="absolute top-5 left-[13px] right-[13px] z-20 flex items-center justify-between pointer-events-none">
             <div class="flex items-center gap-1 flex-wrap">
               {#each (config.category || "PERSPEKTIF").split(/[,/]/) as cat}
                 {#if cat.trim()}
@@ -1697,8 +1850,8 @@
           </div>
 
           <div
-            class="absolute left-3 right-3 z-20 bg-[#0F172A]/95 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-2xl space-y-2 transition-all"
-            style="bottom: {config.footerType !== 'none' && config.footerType !== 'text' ? '38px' : '16px'};"
+            class="absolute left-[13px] right-[13px] z-20 backdrop-blur-md p-3 rounded-lg border border-white/10 shadow-2xl space-y-2 transition-all"
+            style={`background-color: ${/^#[0-9a-f]{6}$/i.test(config.cardBg || "") ? config.cardBg : "#0F172A"}F2; bottom: ${((config.footerType !== 'none' && config.footerType !== 'text' ? 115 : 80) - Number(config.cardOffsetY || 0)) / 3}px;`}
           >
             <h1
               class="font-['Inter'] font-black uppercase"
@@ -1916,6 +2069,16 @@
               </div>
             </div>
 
+            <div class="absolute left-2 top-[28%] bottom-[38%] w-14 border-l border-dashed border-amber-300/70">
+              <span class="absolute -top-3 left-1 whitespace-nowrap bg-black/70 px-1 text-[8px] font-bold text-amber-200">28% MULAI REEL</span>
+              <span class="absolute top-1/2 left-1 -translate-y-1/2 whitespace-nowrap bg-black/70 px-1 text-[8px] font-bold text-amber-200">AREA REEL + TEKS</span>
+              <span class="absolute -bottom-3 left-1 whitespace-nowrap bg-black/70 px-1 text-[8px] font-bold text-amber-200">62% AKHIRI REEL</span>
+            </div>
+
+            <div class="absolute left-16 right-16 top-[28%] bottom-[38%] border-y border-dashed border-amber-300/60 bg-amber-400/5 flex items-center justify-center px-6 text-center">
+              <span class="bg-black/70 px-2 py-1 text-[9px] font-bold text-amber-100">Posisi terbaik: fokus reel dan teks utama di area ini.</span>
+            </div>
+
             <!-- Bottom Caption & Audio Danger Zone -->
             <div class="h-20 border-t border-amber-400/40 bg-amber-500/10 flex items-center justify-center">
               <span class="text-[9px] font-bold text-amber-300 uppercase tracking-wider">IG Caption & Audio Title Area</span>
@@ -1925,23 +2088,38 @@
       </div>
 
       <!-- Render Status & Output Player -->
+      {#if pendingRender}
+        <div class="w-full mt-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#12151C]" aria-live="polite">
+          <p class="text-xs font-bold text-neutral-900 dark:text-white">Render selesai di perangkat</p>
+          <p class="mt-1 text-[11px] leading-relaxed text-neutral-500 dark:text-slate-400">Pilih apakah file diunduh atau disimpan sebagai aset render Mokusocial.</p>
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender} class="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10"><Icon name="download" size={14} /> Unduh ke perangkat</button>
+            <button type="button" on:click={() => onUploadPendingRender?.()} disabled={isRendering || !onUploadPendingRender} class="min-h-11 rounded-xl bg-black px-3 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-neutral-200"><Icon name="upload" size={14} /> Upload ke Mokusocial</button>
+          </div>
+        </div>
+      {/if}
       {#if output?.status === "rendered" || renderedVideoAsset}
         <div class="w-full mt-4 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
               <Icon name="check-circle" size={16} />
-              <span class="font-bold text-neutral-900 dark:text-white text-xs">Video Berhasil Dirender (1080x1920 MP4)</span>
+              <span class="font-bold text-neutral-900 dark:text-white text-xs">Video Berhasil Dirender (1080x1920 {renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"})</span>
             </div>
+            <div class="flex items-center gap-2">
             {#if renderedVideoAsset}
               <a
-                href="/api/storage/{renderedVideoAsset.storageKey}"
+                href="/api/storage/{renderedVideoAsset.storageKey}?download=1&amp;filename={encodeURIComponent(renderedVideoAsset.originalFilename || 'video.mp4')}"
                 download={renderedVideoAsset.originalFilename || "news-reel.mp4"}
                 class="px-2.5 py-1 rounded bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-colors"
               >
                 <Icon name="download" size={13} />
-                <span>Unduh MP4</span>
+                <span>Unduh {renderedVideoAsset.mimeType === "video/webm" ? "WebM" : "MP4"}</span>
               </a>
             {/if}
+            {#if onOpenPublishing}
+              <button type="button" on:click={onOpenPublishing} class="min-h-9 rounded-lg border border-neutral-300 px-2.5 text-[11px] font-bold text-neutral-800 hover:bg-neutral-100 dark:border-white/20 dark:text-white dark:hover:bg-white/10"><Icon name="upload" size={13} /> Upload / publish</button>
+            {/if}
+            </div>
           </div>
 
           {#if renderedVideoAsset}

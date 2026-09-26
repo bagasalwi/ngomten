@@ -1,18 +1,6 @@
-import { json, error } from "@sveltejs/kit";
+import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { publishingCoordinator } from "@mokusocial/publishing";
 
-export const POST: RequestHandler = async ({ params }) => {
-  try {
-    const result = await publishingCoordinator.executePublish(params.id);
-    return json({ success: true, result });
-  } catch (err: any) {
-    return json(
-      {
-        success: false,
-        error: err.message || "Failed to publish",
-      },
-      { status: 400 }
-    );
-  }
+export const POST: RequestHandler = async () => {
+  return json({ success: false, error: "Publishing is disabled. Download rendered files from the content workspace." }, { status: 410 });
 };

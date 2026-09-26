@@ -5,7 +5,7 @@ import { renderClassicWhiteSlideHtml } from "./templates/mokultur-white";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
-import { imageDesignForTemplate, renderEditorialHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, renderEditorialHtml, renderMokulturNewsNewHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
 
 let browserInstance: Browser | null = null;
 
@@ -106,16 +106,43 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const slide = slides[i];
       const slideData = slide.content as Record<string, any>;
       const variantId = String(slide.styleOverrides?.variantId || output.config?.variantId || "classic");
-      const newDesign = design && (design === "spotlight" || variantId === "classic");
+      const newDesign = design && design !== "news-new";
       const imageUrl = design ? await resolveImage(slideData.image) : undefined;
       if (design && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
-      const html = newDesign
+      const html = design === "news-new"
+        ? renderMokulturNewsNewHtml({
+            highlight: slideData.badge,
+            headline: slideData.title || slideData.heading,
+            summary: slideData.subtitle || slideData.body,
+            source: slideData.source,
+            images: [
+              { url: imageUrl || "", cropX: slideData.cropX, cropY: slideData.cropY },
+              { url: await resolveImage(slideData.secondaryImage) || "", cropX: slideData.secondaryCropX, cropY: slideData.secondaryCropY },
+              { url: await resolveImage(slideData.tertiaryImage) || "", cropX: slideData.tertiaryCropX, cropY: slideData.tertiaryCropY },
+            ],
+            logoUrl,
+            footerUrl,
+            style: {
+              ...(output.config || {}),
+              ...(output.config?.editorialStyle || {}),
+              ...(slide.styleOverrides || {}),
+              ...(slide.styleOverrides?.editorialStyle || {}),
+            },
+          })
+        : newDesign
         ? renderEditorialHtml({
             design, imageUrl, secondaryImageUrl: design === "spotlight" ? await resolveImage(slideData.secondaryImage) : undefined,
             headline: slideData.title || slideData.heading, category: slideData.badge,
+            summary: slideData.subtitle || slideData.body,
             source: slideData.source, logoUrl, footerUrl,
             cropX: slideData.cropX, cropY: slideData.cropY,
             secondaryCropX: slideData.secondaryCropX, secondaryCropY: slideData.secondaryCropY,
+            style: {
+              ...(output.config || {}),
+              ...(output.config?.editorialStyle || {}),
+              ...(slide.styleOverrides || {}),
+              ...(slide.styleOverrides?.editorialStyle || {}),
+            },
           })
         : output.templateId === "tmpl_mokultur_white_images"
         ? renderClassicWhiteSlideHtml({
@@ -127,6 +154,12 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             category: slideData.badge || (output.config as any)?.category,
             summary: slideData.body,
             source: slideData.source,
+            style: {
+              ...(output.config || {}),
+              ...(output.config?.editorialStyle || {}),
+              ...(slide.styleOverrides || {}),
+              ...(slide.styleOverrides?.editorialStyle || {}),
+            },
             slideNumber: slide.position,
             totalSlides: slides.length,
           })
@@ -141,6 +174,11 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         await document.fonts.ready;
         await Promise.all(Array.from(document.images).map(img => img.decode()));
       });
+      await page.waitForFunction(
+        () => !document.querySelector("[data-adaptive-frame]") || document.body.dataset.layoutReady === "true",
+        undefined,
+        { timeout: 3000 },
+      );
 
       const buffer = await page.screenshot({
         type: "png",

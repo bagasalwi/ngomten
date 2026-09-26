@@ -550,14 +550,20 @@ export class PublishingCoordinator {
       }
     }
 
-    // 2. Fetch rendered media assets
+    // 2. Fetch only the active, complete client render's media assets
+    const [renderOutput] = await db
+      .select({ activeRenderId: schema.contentOutputs.activeRenderId })
+      .from(schema.contentOutputs)
+      .where(eq(schema.contentOutputs.id, pub.outputId))
+      .limit(1);
     const mediaList = await db
       .select()
       .from(schema.mediaAssets)
       .where(
         and(
           eq(schema.mediaAssets.outputId, pub.outputId),
-          eq(schema.mediaAssets.role, "render")
+          eq(schema.mediaAssets.role, "render"),
+          ...(renderOutput?.activeRenderId ? [eq(schema.mediaAssets.renderId, renderOutput.activeRenderId)] : [])
         )
       );
 

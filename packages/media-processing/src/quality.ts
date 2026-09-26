@@ -1,0 +1,39 @@
+export interface VideoExportQuality {
+  crf: number;
+  preset: "veryfast" | "faster" | "fast" | "medium" | "slow";
+}
+
+const PRESETS = new Set<VideoExportQuality["preset"]>(["veryfast", "faster", "fast", "medium", "slow"]);
+
+/** Resolve user or environment values into safe, reproducible H.264 settings. */
+export function resolveVideoExportQuality(config: any = {}, env: Record<string, string | undefined> = {}): VideoExportQuality {
+  const requestedCrf = Number(config?.exportQuality?.crf ?? env.VIDEO_CRF ?? 20);
+  const crf = Number.isFinite(requestedCrf) ? Math.max(16, Math.min(28, Math.round(requestedCrf))) : 20;
+  const requestedPreset = String(config?.exportQuality?.preset ?? env.VIDEO_X264_PRESET ?? "medium") as VideoExportQuality["preset"];
+  const preset = PRESETS.has(requestedPreset) ? requestedPreset : "medium";
+  return { crf, preset };
+}
+
+export interface VideoFormatCandidate {
+  id: string;
+  width?: number;
+  height?: number;
+  fps?: number;
+  bitrate?: number;
+  codec?: string;
+  hasVideo?: boolean;
+}
+
+/** Rank discoverable formats by usable detail, then motion and bitrate. */
+export function rankVideoFormats(formats: VideoFormatCandidate[]): VideoFormatCandidate[] {
+  const codecRank: Record<string, number> = { avc1: 4, h264: 4, vp9: 3, hevc: 2, av01: 2 };
+  return [...formats].sort((a, b) => {
+    const area = (b.width ?? 0) * (b.height ?? 0) - (a.width ?? 0) * (a.height ?? 0);
+    if (area) return area;
+    const fps = (b.fps ?? 0) - (a.fps ?? 0);
+    if (fps) return fps;
+    const codec = (codecRank[b.codec ?? ""] ?? 0) - (codecRank[a.codec ?? ""] ?? 0);
+    if (codec) return codec;
+    return (b.bitrate ?? 0) - (a.bitrate ?? 0);
+  });
+}

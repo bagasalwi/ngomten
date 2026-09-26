@@ -2,10 +2,13 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
-import { ContentType, JobType } from "@mokusocial/shared";
-import { eq } from "drizzle-orm";
+import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/shared";
+import { eq, asc } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { getStorageProvider } from "@mokusocial/storage";
+import { templateRegistry } from "@mokusocial/template-engine";
 
-export const POST: RequestHandler = async ({ params }) => {
+export const POST: RequestHandler = async ({ params, locals, request }) => {
   const [output] = await db
     .select()
     .from(schema.contentOutputs)
@@ -14,15 +17,77 @@ export const POST: RequestHandler = async ({ params }) => {
 
   if (!output) throw error(404, "Output not found");
 
+  if (output.type === ContentType.VIDEO) {
+    if (output.status === "rendering") throw error(409, "Video render is already in progress");
+    await db.update(schema.contentOutputs)
+      .set({ status: "rendering", updatedAt: new Date() })
+      .where(eq(schema.contentOutputs.id, output.id));
+    try {
+      const job = await contentEngine.enqueueJob(JobType.VIDEO_RENDER, { outputId: output.id });
+      return json({ mode: "server", jobId: job.id, outputId: output.id });
+    } catch (cause) {
+      await db.update(schema.contentOutputs)
+        .set({ status: output.status, updatedAt: new Date() })
+        .where(eq(schema.contentOutputs.id, output.id));
+      throw cause;
+    }
+  }
+
   if (output.type === ContentType.CAROUSEL && output.config?.imageMode === "carousel") {
     const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id));
     if (slides.length < 2) throw error(400, "Carousel membutuhkan minimal dua slide sebelum render.");
   }
 
-  const jobType =
-    output.type === ContentType.CAROUSEL
-      ? JobType.CAROUSEL_RENDER
-      : JobType.VIDEO_RENDER;
+  const slides = output.type === ContentType.CAROUSEL
+    ? await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id)).orderBy(asc(schema.carouselSlides.position))
+    : [];
+  if (output.type === ContentType.CAROUSEL && slides.length === 0) throw error(400, "Output tidak memiliki slide untuk dirender.");
+
+  const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
+  const inputRevision = createHash("sha256").update(JSON.stringify({
+    outputId: output.id,
+    updatedAt: output.updatedAt,
+    templateId: output.templateId,
+    templateVersion: output.templateVersion,
+    config: output.config,
+    slides: slides.map((slide) => ({ id: slide.id, updatedAt: slide.updatedAt, content: slide.content, styleOverrides: slide.styleOverrides })),
+    sources: sourceAssets.map((asset) => ({ id: asset.id, storageKey: asset.storageKey, metadata: asset.metadata })),
+  })).digest("hex");
+
+  const idempotencyKey = request.headers.get("x-render-idempotency-key");
+  const [existingAttempt] = idempotencyKey
+    ? await db.select().from(schema.renders).where(eq(schema.renders.inputRevision, `${output.id}:${idempotencyKey}`)).limit(1)
+    : [];
+  if (existingAttempt && existingAttempt.status !== "failed" && existingAttempt.status !== "cancelled") {
+    const manifest = existingAttempt.input as unknown as ClientRenderManifest;
+    return json({ mode: "client", renderId: existingAttempt.id, outputId: output.id, manifest });
+  }
+
+  const renderId = `rnd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const dimensions = templateRegistry.get(output.templateId || "")?.dimensions || (output.type === ContentType.VIDEO ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 });
+  const storage = getStorageProvider();
+  const manifest: ClientRenderManifest = {
+    version: 1,
+    renderId,
+    outputId: output.id,
+    contentId: output.contentId,
+    type: output.type as "carousel" | "video",
+    templateId: output.templateId,
+    templateVersion: output.templateVersion,
+    inputRevision,
+    outputUpdatedAt: new Date(output.updatedAt).toISOString(),
+    rendererVersion: "client-renderer-v1",
+    width: dimensions.width,
+    height: dimensions.height,
+    frameRate: output.type === ContentType.VIDEO ? 30 : undefined,
+    duration: output.type === ContentType.VIDEO ? Number(output.config?.mediaDuration || 5) : undefined,
+    config: output.config || {},
+    slides: slides.map((slide) => ({ id: slide.id, position: slide.position, templateSlideType: slide.templateSlideType, content: slide.content, styleOverrides: slide.styleOverrides })),
+    sources: sourceAssets.map((asset) => ({ id: asset.id, type: asset.type, mimeType: asset.mimeType, url: storage.getUrl(asset.storageKey), width: asset.width, height: asset.height, duration: asset.duration })),
+    logoUrl: "/logos/logo-mokultur.png",
+    footerUrl: "/logos/footer-mokultur.png",
+    limits: { maxArtifactBytes: output.type === ContentType.VIDEO ? 300 * 1024 * 1024 : 25 * 1024 * 1024, maxVideoDurationSeconds: 180 },
+  };
 
   // Set output status to rendering
   await db
@@ -30,6 +95,18 @@ export const POST: RequestHandler = async ({ params }) => {
     .set({ status: "rendering", updatedAt: new Date() })
     .where(eq(schema.contentOutputs.id, output.id));
 
-  const job = await contentEngine.enqueueJob(jobType, { outputId: output.id });
-  return json({ message: "Render queued", jobId: job.id, outputId: output.id });
+  await db.insert(schema.renders).values({
+    id: renderId,
+    outputId: output.id,
+    type: output.type,
+    templateId: output.templateId,
+    templateVersion: output.templateVersion || 1,
+    input: manifest as unknown as Record<string, any>,
+    status: "pending",
+    executor: "client",
+    inputRevision: idempotencyKey ? `${output.id}:${idempotencyKey}` : inputRevision,
+    ownerId: (locals as any).user?.id || null,
+    leaseExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+  });
+  return json({ mode: "client", message: "Client render ready", renderId, outputId: output.id, manifest });
 };

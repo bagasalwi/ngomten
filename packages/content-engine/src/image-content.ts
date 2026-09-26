@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { buildSourceKey } from "./index";
+import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
 
 export type ImageMode = "single" | "carousel";
 export type ImageVariant = "classic" | "headline-first" | "photo-focus" | "editorial-summary";
@@ -19,11 +20,16 @@ export function buildImageSourceKey(files: Uint8Array[]): string {
 }
 
 export function validateImageDraftIntent(intent: Partial<ImageDraftIntent>): string | null {
-  if (intent.imageTemplateId && !["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images"].includes(intent.imageTemplateId)) return "Template gambar tidak valid.";
+  const template = IMAGE_DESIGNS.find((item) => item.id === intent.imageTemplateId);
+  if (intent.imageTemplateId && !template) return "Template gambar tidak valid.";
   if (intent.imageMode !== "single" && intent.imageMode !== "carousel") return "Image mode tidak valid.";
   if (!["classic", "headline-first", "photo-focus", "editorial-summary"].includes(intent.variantId || "")) return "Variasi Classic White tidak valid.";
   if (!Array.isArray(intent.sourceAssetIds) || intent.sourceAssetIds.length === 0) return "Minimal satu gambar diperlukan.";
-  if (intent.imageMode === "single" && intent.sourceAssetIds.length !== 1) return "Mode gambar tunggal hanya menerima satu gambar.";
+  if (template && !template.allowedModes.includes(intent.imageMode)) return "Template ini tidak tersedia untuk mode output yang dipilih.";
+  if (intent.imageMode === "single") {
+    const maximum = template?.maxSingleSources || 1;
+    if (intent.sourceAssetIds.length > maximum) return `Mode gambar tunggal untuk template ini menerima maksimal ${maximum} gambar.`;
+  }
   return null;
 }
 

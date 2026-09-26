@@ -7,8 +7,9 @@ import {
   JobType,
   JobStatus,
   type ContentTypeValue,
+  parseVideoLink,
 } from "@mokusocial/shared";
-import { templateRegistry, editorialOutputDefaults, imageDesignForTemplate } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -31,15 +32,11 @@ function normalizedText(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }
 
-function xStatusId(sourceUrl?: string): string | undefined {
-  return sourceUrl?.match(/(?:x\.com|twitter\.com)\/[^/]+\/status\/(\d+)/i)?.[1];
-}
-
 export function buildSourceKey(input: ContentSourceInput): string {
-  if (input.sourceType === "x") {
-    const statusId = xStatusId(input.sourceUrl);
-    if (!statusId) throw new Error("A valid X status URL is required");
-    return `x:${statusId}`;
+  if (["x", "youtube", "tiktok", "facebook"].includes(input.sourceType)) {
+    const source = parseVideoLink(input.sourceUrl || "");
+    if (!source || source.platform !== input.sourceType) throw new Error("A supported post or video URL is required");
+    return source.sourceKey;
   }
 
   if (input.sourceType === "upload") {
@@ -53,8 +50,10 @@ export function buildSourceKey(input: ContentSourceInput): string {
 }
 
 export function deriveInitialTitle(input: ContentSourceInput): string {
-  if (input.sourceType === "x") {
-    return `X Post ${xStatusId(input.sourceUrl) || "Import"}`;
+  if (["x", "youtube", "tiktok", "facebook"].includes(input.sourceType)) {
+    const source = parseVideoLink(input.sourceUrl || "");
+    const label = ({ x: "X Post", youtube: "YouTube Video", tiktok: "TikTok Video", facebook: "Facebook Video" } as Record<string, string>)[input.sourceType];
+    return `${label} ${source?.externalId || "Import"}`;
   }
   if (input.sourceType === "upload") {
     const filename = input.originalFilename?.trim() || "Uploaded Content";
@@ -219,13 +218,21 @@ export class ContentEngine {
       ? templateRegistry.get("mokultur-editorial-v1")
       : templateRegistry.get("mokultur-reel-v1");
 
-    if (template && (imageDesignForTemplate(template.id) || Object.keys(editorialOutputDefaults(template.slug)).length > 0)) {
-      await db.insert(schema.templates).values({
-        id: template.id, slug: template.slug, name: template.name, type: template.type,
-        renderer: template.renderer, version: 1, defaultConfig: template.dimensions,
-        schema: { slideTypes: Object.keys(template.slideTypes || {}) }, isActive: true,
-      }).onDuplicateKeyUpdate({ set: { id: template.id } });
+    let templateRecord: any = null;
+    if (template) {
+      [templateRecord] = await db.select().from(schema.templates).where(eq(schema.templates.id, template.id)).limit(1);
+      if (!templateRecord) {
+        const defaultConfig = resolveTemplateConfig(template.slug, template.dimensions);
+        await db.insert(schema.templates).values({
+          id: template.id, slug: template.slug, name: template.name, type: template.type,
+          renderer: template.renderer, version: 1, defaultConfig,
+          schema: { slideTypes: Object.keys(template.slideTypes || {}) }, isActive: true,
+        });
+        [templateRecord] = await db.select().from(schema.templates).where(eq(schema.templates.id, template.id)).limit(1);
+      }
     }
+    const storedTemplateConfig = templateRecord?.defaultConfig || {};
+    const templateConfig = template ? resolveTemplateConfig(template.slug, storedTemplateConfig) : {};
     const output = {
       id,
       contentId: input.contentId,
@@ -233,8 +240,8 @@ export class ContentEngine {
       name: input.name,
       status: OutputStatus.DRAFT,
       templateId: template?.id || null,
-      templateVersion: 1,
-      config: { ...template?.dimensions, ...editorialOutputDefaults(template?.slug), ...input.config },
+      templateVersion: templateRecord?.version || 1,
+      config: { ...templateConfig, ...input.config },
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -272,7 +279,8 @@ export class ContentEngine {
 
   // 5. Carousel Slide Operations (Section 21)
   async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id) ? ["cover", "textImage"] : [
+    const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesign === "news-new" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",
@@ -299,17 +307,30 @@ export class ContentEngine {
 
   async addSlide(
     outputId: string,
-    slideType: "cover" | "textImage" | "quote" | "closing",
-    content: Record<string, unknown> = {}
+    slideType: "cover" | "textImage" | "fullImage" | "quote" | "closing",
+    content: Record<string, unknown> = {},
+    insertAfterSlideId?: string
   ) {
+    const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, outputId)).limit(1);
+    if (!output) throw new Error(`Output ${outputId} not found`);
     const existing = await db
       .select()
       .from(schema.carouselSlides)
       .where(eq(schema.carouselSlides.outputId, outputId))
       .orderBy(asc(schema.carouselSlides.position));
 
-    const nextPosition = existing.length + 1;
-    const defaultData = templateRegistry.createDefaultSlide("mokultur-editorial-v1", slideType, nextPosition);
+    const insertionIndex = insertAfterSlideId ? existing.findIndex((slide) => slide.id === insertAfterSlideId) + 1 : existing.length;
+    if (insertAfterSlideId && insertionIndex === 0) throw new Error("Slide tujuan tidak ditemukan.");
+    const nextPosition = insertionIndex + 1;
+    const template = templateRegistry.get(output.templateId || "mokultur-editorial-v1");
+    if (!template?.slideTypes?.[slideType]) throw new Error("Tipe slide tidak didukung oleh template ini.");
+    const defaultData = templateRegistry.createDefaultSlide(template.slug, slideType, nextPosition);
+
+    if (insertionIndex < existing.length) {
+      for (const slide of existing.slice(insertionIndex).reverse()) {
+        await db.update(schema.carouselSlides).set({ position: slide.position + 1, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));
+      }
+    }
 
     const slideId = `sld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const slide = {

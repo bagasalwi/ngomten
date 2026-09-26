@@ -54,10 +54,22 @@ export const GET: RequestHandler = async ({ params }) => {
     .where(eq(schema.auditLogs.entityId, params.id))
     .orderBy(desc(schema.auditLogs.createdAt));
 
+  const safeVideoFilename = (content.title || "").replace(/\.mp4$/i, "")
+    .normalize("NFKC")
+    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/g, "")
+    .slice(0, 180)
+    .trim();
+  const namedAssets = assets.map((asset) => asset.role === "render" && (asset.type === "video" || asset.mimeType?.includes("video"))
+    ? { ...asset, originalFilename: `${safeVideoFilename || `video-${asset.outputId || asset.id}`}.${asset.mimeType === "video/webm" ? "webm" : "mp4"}` }
+    : asset);
+
   return json({
     content,
     outputs,
-    assets,
+    assets: namedAssets,
     captions,
     metadata,
     approvals,

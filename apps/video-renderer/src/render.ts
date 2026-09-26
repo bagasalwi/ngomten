@@ -5,13 +5,33 @@ import path from "node:path";
 import os from "node:os";
 import { chromium, type Browser } from "playwright";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+import { resolveVideoExportQuality } from "@mokusocial/media-processing";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc } from "drizzle-orm";
-import { isPopCultureReel, renderEditorialHtml, editorialVideoFilter, resolveEditorialAsset } from "../../../packages/template-engine/src/index";
+import { isPopCultureReel, renderEditorialHtml, editorialVideoFilter, resolveEditorialAsset, getBuiltInTemplateDefaults } from "../../../packages/template-engine/src/index";
 
 let cachedMokulturLogoDataUri: string | null = null;
 let cachedNgobrolinLogoDataUri: string | null = null;
 let cachedFooterLogoDataUri: string | null = null;
+
+function hexToRgba(value: string, alpha: number): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(value || "");
+  if (!match) return `rgba(15, 23, 42, ${alpha})`;
+  const number = Number.parseInt(match[1], 16);
+  return `rgba(${number >> 16}, ${(number >> 8) & 255}, ${number & 255}, ${alpha})`;
+}
+
+function sanitizeVideoFilename(title: string, fallback = "video"): string {
+  const cleaned = title.replace(/\.mp4$/i, "")
+    .normalize("NFKC")
+    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/g, "")
+    .slice(0, 180)
+    .trim();
+  return cleaned || fallback;
+}
 
 function getMokulturLogos(): { mokultur: string; ngobrolin: string; footer: string } {
   if (!cachedMokulturLogoDataUri) {
@@ -125,6 +145,12 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     throw new Error(`ContentOutput with id ${outputId} not found`);
   }
 
+  const [content] = await db
+    .select({ title: schema.contents.title })
+    .from(schema.contents)
+    .where(eq(schema.contents.id, output.contentId))
+    .limit(1);
+
   // 1. Calculate version from previous renders
   const prevRenders = await db
     .select()
@@ -139,13 +165,16 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     outputId,
     type: "video",
     templateId: output.templateId,
-    templateVersion: version,
+    templateVersion: output.templateVersion || 1,
     input: output.config,
     status: "rendering",
+    executor: "server",
     startedAt: new Date(),
   });
 
   const config = (output.config || {}) as Record<string, any>;
+  const builtInDefaults = getBuiltInTemplateDefaults(config.layoutStyle || output.templateId);
+  const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
   const layoutStyle = config.layoutStyle || "headline-top";
   const headline = config.headline || output.name || "Mokultur Reel";
   const category = config.category || "BERITA KULTUR";
@@ -153,15 +182,15 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   const categoryColor = config.categoryColor || (layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
   const headlineBg = config.headlineBg || "transparent";
   const headlineColor = config.headlineColor || (layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
-  const headlineSize = config.headlineSize || (layoutStyle === "mokultur-white" ? 64 : 48);
-  const headlineLineHeight = config.headlineLineHeight !== undefined ? Number(config.headlineLineHeight) : (layoutStyle === "mokultur-white" ? 1.14 : 1.15);
-  const headlineLetterSpacing = config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8;
+  const headlineSize = config.headlineSize ?? builtInDefaults.headlineSize ?? (layoutStyle === "mokultur-white" ? 64 : 48);
+  const headlineLineHeight = config.headlineLineHeight !== undefined ? Number(config.headlineLineHeight) : Number(builtInDefaults.headlineLineHeight ?? (layoutStyle === "mokultur-white" ? 1.14 : 1.15));
+  const headlineLetterSpacing = config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : Number(builtInDefaults.headlineLetterSpacing ?? -0.8);
   const subtitle = config.subtitle || "";
   const subtitleColor = config.subtitleColor || (layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0");
   const source = config.source || "@mokultur";
   const watermark = config.watermark || "MOKULTUR";
-  const mediaFit = config.mediaFit || (layoutStyle === "mokultur-white" ? "contain" : "blur-backdrop");
-  const mediaScale = config.mediaScale !== undefined ? config.mediaScale : 1.0;
+  const mediaFit = config.mediaFit || builtInDefaults.mediaFit || (layoutStyle === "mokultur-white" ? "contain" : "blur-backdrop");
+  const mediaScale = config.mediaScale !== undefined ? config.mediaScale : Number(builtInDefaults.mediaScale ?? 1.0);
   const mediaOffsetY = config.mediaOffsetY !== undefined ? config.mediaOffsetY : 0;
   const blurIntensity = config.blurIntensity !== undefined ? config.blurIntensity : 25;
   const logoScale = config.logoScale !== undefined ? config.logoScale : 0.8;
@@ -176,6 +205,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   const showSubtitle = config.showSubtitle !== undefined ? config.showSubtitle : (layoutStyle !== "mokultur-white");
   const footerType = config.footerType || (layoutStyle === "mokultur-white" ? "official-socials" : "text");
   const customFooterUrl = config.customFooterUrl || "";
+  const cardBg = config.cardBg || builtInDefaults.cardBg || "#0F172A";
+  const cardOffsetY = Math.max(-240, Math.min(240, Number(config.cardOffsetY ?? builtInDefaults.cardOffsetY ?? 0)));
 
   const targetW = Math.min(Math.round(1008 * mediaScale), 1050);
   const targetH = Math.min(Math.round(570 * mediaScale), 650);
@@ -226,7 +257,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       await fs.writeFile(tmpMediaInput, assetBuf);
 
       isVideoMedia = targetAsset.type === "video" || [".mp4", ".mov", ".webm", ".mkv"].includes(ext);
-      mediaDuration = targetAsset.duration ? Math.min(Math.max(targetAsset.duration, 3), 60) : 5;
+      mediaDuration = targetAsset.duration ? Math.min(Math.max(targetAsset.duration, 3), 180) : 5;
     }
 
     // Resolve custom logo and footer as base64 data URIs if provided
@@ -239,9 +270,10 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     const secondaryImageUrl = insetAsset ? `data:${insetAsset.mimeType};base64,${(await storage.get(insetAsset.storageKey)).toString("base64")}` : undefined;
     if (isPopCultureReel(layoutStyle) && !tmpMediaInput) throw new Error("Pilih media utama sebelum render.");
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
-      design: layoutStyle, headline, category, source, secondaryImageUrl,
+      design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
       logoUrl: getMokulturLogos().mokultur, overlay: true,
       secondaryCropX: config.secondaryCropX as number, secondaryCropY: config.secondaryCropY as number,
+      style: { ...config, ...(config.editorialStyle || {}) },
     }) : generateNewsOverlayHtml({
       width,
       height,
@@ -268,6 +300,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       showSubtitle,
       footerType,
       customFooterDataUri,
+      cardBg,
+      cardOffsetY,
       badgeScale,
       videoTop,
       videoWidth: targetW,
@@ -305,28 +339,28 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             // White canvas + crop-to-fill video. Rounded corners applied via CSS box-shadow mask in Playwright overlay.
             filterComplex = [
               `color=c=0xFFFFFF:s=${width}x${height}:r=30[whitebg]`,
-              `[0:v]scale=w=${targetW}:h=${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH}[scaled]`,
+              `[0:v]scale=w=${targetW}:h=${targetH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${targetW}:${targetH}[scaled]`,
               `[whitebg][scaled]overlay=(W-w)/2:${videoTop}[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
           } else if (mediaFit === "blur-backdrop") {
             const blurRadius = Math.max(5, Math.min(blurIntensity, 40));
             filterComplex = [
-              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},boxblur=${blurRadius}:5[bg]`,
-              `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2[fg]`,
+              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},boxblur=${blurRadius}:5[bg]`,
+              `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2:flags=lanczos[fg]`,
               `[bg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
           } else if (mediaFit === "cover") {
             filterComplex = [
-              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}[comp]`,
+              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height}[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
           } else {
             // contain on dark canvas
             filterComplex = [
               `color=c=0x0D0F14:s=${width}x${height}:r=30[darkbg]`,
-              `[0:v]scale=w='min(iw*${mediaScale},${width})':h='min(ih*${mediaScale},${height})':force_original_aspect_ratio=decrease[fg]`,
+              `[0:v]scale=w='min(iw*${mediaScale},${width})':h='min(ih*${mediaScale},${height})':force_original_aspect_ratio=decrease:flags=lanczos[fg]`,
               `[darkbg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
@@ -342,7 +376,9 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             "-c:v",
             "libx264",
             "-preset",
-            "fast",
+            exportPreset,
+            "-crf",
+            String(exportCrf),
             "-pix_fmt",
             "yuv420p",
             "-c:a",
@@ -350,6 +386,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             "-b:a",
             "192k",
             "-shortest",
+            "-movflags",
+            "+faststart",
             tmpOut
           );
         } else {
@@ -375,21 +413,21 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           } else if (layoutStyle === "mokultur-white") {
             filterComplex = [
               `color=c=0xFFFFFF:s=${width}x${height}:r=30:d=${mediaDuration}[whitebg]`,
-              `[0:v]scale=w=${targetW}:h=${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH}[scaled]`,
+              `[0:v]scale=w=${targetW}:h=${targetH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${targetW}:${targetH}[scaled]`,
               `[whitebg][scaled]overlay=(W-w)/2:${videoTop}[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
           } else if (mediaFit === "blur-backdrop") {
             filterComplex = [
-              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},boxblur=25:5[bg]`,
-              `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2[fg]`,
+              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},boxblur=25:5[bg]`,
+              `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2:flags=lanczos[fg]`,
               `[bg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
           } else {
             filterComplex = [
               `color=c=0x0D0F14:s=${width}x${height}:r=30:d=${mediaDuration}[darkbg]`,
-              `[0:v]scale=w='min(iw*${mediaScale},${width})':h='min(ih*${mediaScale},${height})':force_original_aspect_ratio=decrease[fg]`,
+              `[0:v]scale=w='min(iw*${mediaScale},${width})':h='min(ih*${mediaScale},${height})':force_original_aspect_ratio=decrease:flags=lanczos[fg]`,
               `[darkbg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
             ].join(";");
@@ -405,12 +443,16 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             "-c:v",
             "libx264",
             "-preset",
-            "fast",
+            exportPreset,
+            "-crf",
+            String(exportCrf),
             "-pix_fmt",
             "yuv420p",
             "-c:a",
             "aac",
             "-shortest",
+            "-movflags",
+            "+faststart",
             tmpOut
           );
         }
@@ -436,12 +478,16 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           "-c:v",
           "libx264",
           "-preset",
-          "fast",
+          exportPreset,
+          "-crf",
+          String(exportCrf),
           "-pix_fmt",
           "yuv420p",
           "-c:a",
           "aac",
           "-shortest",
+          "-movflags",
+          "+faststart",
           tmpOut
         );
       }
@@ -462,15 +508,17 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
     // Save MediaAsset
     const assetId = `ast_${Date.now()}_vid_${Math.random().toString(36).slice(2, 5)}`;
+    const safeTitle = sanitizeVideoFilename(content?.title || output.name || "", `video-${outputId}`);
     await db.insert(schema.mediaAssets).values({
       id: assetId,
       contentId: output.contentId,
       outputId,
+      renderId,
       role: "render",
       type: "video",
       mimeType: "video/mp4",
       storageKey,
-      originalFilename: `render-v${version}.mp4`,
+      originalFilename: `${safeTitle}.mp4`,
       width,
       height,
       duration: mediaDuration,
@@ -490,6 +538,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       .update(schema.contentOutputs)
       .set({
         status: "rendered",
+        activeRenderId: renderId,
         updatedAt: new Date(),
       })
       .where(eq(schema.contentOutputs.id, outputId));
@@ -545,6 +594,8 @@ function generateNewsOverlayHtml(opts: {
   showSubtitle?: boolean;
   footerType?: "official-socials" | "logo-single" | "text" | "custom" | "none";
   customFooterDataUri?: string;
+  cardBg?: string;
+  cardOffsetY?: number;
   badgeScale?: number;
   watermarkScale?: number;
   videoTop?: number;
@@ -576,6 +627,8 @@ function generateNewsOverlayHtml(opts: {
     showSubtitle = (layoutStyle !== "mokultur-white"),
     footerType = (layoutStyle === "mokultur-white" ? "official-socials" : "text"),
     customFooterDataUri = "",
+    cardBg = "#0F172A",
+    cardOffsetY = 0,
     badgeScale = 1.0,
     watermarkScale = 1.0,
     videoTop = 360,
@@ -772,7 +825,7 @@ function generateNewsOverlayHtml(opts: {
         </div>
       </div>
 
-      <div style="position: absolute; bottom: ${footerType !== 'none' && footerType !== 'text' ? '115px' : '80px'}; left: 40px; right: 40px; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 36px 32px; box-shadow: 0 12px 40px rgba(0,0,0,0.8);">
+      <div style="position: absolute; bottom: ${(footerType !== 'none' && footerType !== 'text' ? 115 : 80) - cardOffsetY}px; left: 40px; right: 40px; background: ${hexToRgba(cardBg, 0.95)}; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 36px 32px; box-shadow: 0 12px 40px rgba(0,0,0,0.8);">
         <h1 style="margin: 0; font-family: 'Inter', sans-serif; font-size: ${headlineSize}px; font-weight: 800; color: ${headlineColor}; line-height: ${headlineLineHeight || 1.18}; text-transform: uppercase; letter-spacing: ${headlineLetterSpacing !== undefined ? headlineLetterSpacing : -0.8}px;">
           ${parsedHeadline}
         </h1>
@@ -862,7 +915,7 @@ function generateNewsOverlayHtml(opts: {
   <meta charset="utf-8" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Nunito+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -872,7 +925,7 @@ function generateNewsOverlayHtml(opts: {
       height: ${height}px;
       background: transparent !important;
       overflow: hidden;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
   </style>
 </head>

@@ -18,6 +18,27 @@
   --input-bg: #FFFFFF;
   --input-border: #E4E4E7;
   --input-text: #09090B;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --dashboard-bg: #F3F0E9;
+  --dashboard-surface: #FFFCF7;
+  --dashboard-surface-alt: #F8F5EF;
+  --dashboard-ink: #181715;
+  --dashboard-ink-soft: #403D37;
+  --dashboard-muted: #6B665D;
+  --dashboard-line: #D8D1C5;
+  --dashboard-line-strong: #B9AE9E;
+  --dashboard-accent: #B7442B;
+  --dashboard-accent-ink: #FFFFFF;
+  --dashboard-accent-soft: #FAE8E1;
+  --dashboard-focus-surface: #181715;
+  --dashboard-focus-ink: #FFFCF7;
+  --dashboard-on-ink-accent: #FFB39A;
+  --dashboard-on-ink-muted: #D8D1C5;
+  --dashboard-status-generated: #2464A0;
+  --dashboard-status-rendered: #267257;
+  --dashboard-shadow: 0 14px 34px rgba(35, 28, 20, 0.07);
+  --dashboard-focus: #A12E1B;
 }
 
 html.light, :root.light, [data-theme="light"] {
@@ -54,17 +75,50 @@ html.dark, :root.dark, [data-theme="dark"] {
   --input-bg: #18181B;
   --input-border: rgba(255, 255, 255, 0.15);
   --input-text: #FAFAFA;
+  --dashboard-bg: #11110F;
+  --dashboard-surface: #1A1916;
+  --dashboard-surface-alt: #211F1B;
+  --dashboard-ink: #F7F2E9;
+  --dashboard-ink-soft: #D8D0C2;
+  --dashboard-muted: #A7A093;
+  --dashboard-line: #37332E;
+  --dashboard-line-strong: #5B5348;
+  --dashboard-accent: #FF947B;
+  --dashboard-accent-ink: #231512;
+  --dashboard-accent-soft: #3A201B;
+  --dashboard-focus-surface: #0B0B0A;
+  --dashboard-focus-ink: #F7F2E9;
+  --dashboard-on-ink-accent: #FF947B;
+  --dashboard-on-ink-muted: #A7A093;
+  --dashboard-status-generated: #7CB9E7;
+  --dashboard-status-rendered: #7FD0AC;
+  --dashboard-shadow: 0 16px 34px rgba(0, 0, 0, 0.2);
+  --dashboard-focus: #FFC1AA;
+}
+
+html, body {
+  overflow-x: clip;
 }
 
 body {
   background-color: var(--bg-main);
   color: var(--text-main);
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+/* Keep keyboard focus visible across the shell and dense editor controls. */
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--primary-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  :where(input, textarea, select) { font-size: 16px; }
+}
+
 code, pre {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 /* Modern scrollbars */
@@ -97,6 +151,13 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 .badge-approved { background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25); }
 .badge-published { background: #000000; color: #FFFFFF; border: 1px solid #000000; }
 .badge-failed { background: rgba(239, 68, 68, 0.1); color: #DC2626; border: 1px solid rgba(239, 68, 68, 0.25); }
+.workflow-stage { display: inline-flex; min-height: 1.75rem; align-items: center; gap: .35rem; border-radius: .5rem; padding: .25rem .5rem; font-size: .75rem; font-weight: 700; }
+.workflow-stage-draft { background: #f4f4f5; color: #52525b; }
+.workflow-stage-generated { background: #eff6ff; color: #1d4ed8; }
+.workflow-stage-rendered { background: #ecfdf5; color: #047857; }
+html.dark .workflow-stage-draft { background: rgba(255,255,255,.1); color: #d4d4d8; }
+html.dark .workflow-stage-generated { background: rgba(37,99,235,.18); color: #93c5fd; }
+html.dark .workflow-stage-rendered { background: rgba(16,185,129,.18); color: #6ee7b7; }
 
 html.dark .badge-rendered { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; border-color: rgba(255, 255, 255, 0.25); }
 html.dark .badge-published { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }

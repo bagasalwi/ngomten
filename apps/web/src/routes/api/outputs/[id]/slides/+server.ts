@@ -1,16 +1,27 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentEngine } from "@mokusocial/content-engine";
+import { db, schema } from "@mokusocial/database";
+import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request }) => {
+  const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
+  if (output?.templateId === "tmpl_mokultur_news_new_images") {
+    throw error(400, "Mokultur News New memakai satu komposisi gambar dan tidak mendukung slide tambahan.");
+  }
   const body = await request.json();
   const slideType = body.templateSlideType || "textImage";
+  const allowedTypes = ["cover", "textImage", "fullImage", "quote", "closing"];
+  if (!allowedTypes.includes(slideType)) throw error(400, "Tipe slide tidak valid.");
 
   const slide = await contentEngine.addSlide(
     params.id,
     slideType,
-    body.content || {}
+    body.content || {},
+    typeof body.insertAfterSlideId === "string" ? body.insertAfterSlideId : undefined
   );
+
+  await db.update(schema.contentOutputs).set({ status: "ready", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, params.id));
 
   return json({ slide }, { status: 201 });
 };

@@ -8,6 +8,7 @@ export interface StorageProvider {
   delete(storageKey: string): Promise<void>;
   getUrl(storageKey: string): string;
   exists(storageKey: string): Promise<boolean>;
+  getSize(storageKey: string): Promise<number>;
 }
 
 export class LocalStorageProvider implements StorageProvider {
@@ -58,6 +59,11 @@ export class LocalStorageProvider implements StorageProvider {
     } catch {
       return false;
     }
+  }
+
+  async getSize(storageKey: string): Promise<number> {
+    const stats = await fs.stat(this.getFilePath(storageKey));
+    return stats.size;
   }
 
   getBaseDir(): string {
@@ -152,6 +158,11 @@ export class S3StorageProvider implements StorageProvider {
     } catch {
       return false;
     }
+  }
+
+  async getSize(storageKey: string): Promise<number> {
+    const response = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: storageKey }));
+    return Number(response.ContentLength || 0);
   }
 }
 

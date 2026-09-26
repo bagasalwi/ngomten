@@ -1,0 +1,103 @@
+import type { TemplateDefinition } from "./index";
+import { EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { adaptiveImageLayoutScript, escapeEditorialText, formatEditorialText } from "./editorial-designs";
+
+export const MOKULTUR_NEWS_NEW_IMAGES: TemplateDefinition = {
+  id: "tmpl_mokultur_news_new_images",
+  slug: "mokultur-news-new-images",
+  name: "Mokultur News New",
+  type: "carousel",
+  renderer: "html",
+  dimensions: { width: 1080, height: 1350 },
+  slideTypes: {
+    cover: {
+      type: "cover",
+      name: "Mokultur News New",
+      description: "Single news image with an adaptive one-to-three-image collage.",
+      defaultContent: {
+        badge: "MOKULTUR NEWS",
+        title: "Judul berita",
+        subtitle: "",
+        source: "",
+        image: "",
+        secondaryImage: "",
+        tertiaryImage: "",
+      },
+      fields: [
+        { key: "badge", label: "Sorotan", type: "text", default: "MOKULTUR NEWS" },
+        { key: "title", label: "Headline", type: "textarea", required: true },
+        { key: "subtitle", label: "Ringkasan", type: "textarea" },
+        { key: "source", label: "Sumber / Copyright", type: "text" },
+        { key: "image", label: "Gambar 1", type: "asset", required: true },
+        { key: "secondaryImage", label: "Gambar 2", type: "asset" },
+        { key: "tertiaryImage", label: "Gambar 3", type: "asset" },
+      ],
+    },
+  },
+};
+
+export interface MokulturNewsNewImage {
+  url: string;
+  cropX?: number;
+  cropY?: number;
+}
+
+export interface MokulturNewsNewInput {
+  highlight?: string;
+  headline?: string;
+  summary?: string;
+  source?: string;
+  images: MokulturNewsNewImage[];
+  logoUrl?: string;
+  footerUrl?: string;
+  style?: EditorialStyleOverrides | Record<string, any>;
+}
+
+function crop(value?: number): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 50;
+}
+
+function panelMarkup(images: MokulturNewsNewImage[]): string {
+  const safeImages = images.filter((image) => image?.url).slice(0, 3);
+  if (safeImages.length === 0) return '<div class="missing">Pilih minimal satu gambar</div>';
+  return safeImages.map((image, index) => (
+    `<div class="panel panel-${index + 1}"><img src="${escapeEditorialText(image.url)}" alt="" style="object-position:${crop(image.cropX)}% ${crop(image.cropY)}%"></div>`
+  )).join("");
+}
+
+export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
+  const images = input.images.filter((image) => image?.url).slice(0, 3);
+  const count = Math.max(1, images.length);
+  const styles = resolveEditorialStyles(input.style, "classic");
+  const fontFamily = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const headline = input.headline?.trim() || "Judul berita";
+  const highlight = input.highlight?.trim() || "MOKULTUR NEWS";
+  const summary = input.summary?.trim() || "";
+  const source = input.source?.trim() || "";
+  const headlineSize = styles.headline.fontSize || 60;
+  const logo = escapeEditorialText(input.logoUrl || "/logos/logo-mokultur.png");
+  const footer = escapeEditorialText(input.footerUrl || "/logos/footer-mokultur.png");
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#050505;container-type:inline-size}main{position:relative;width:100%;height:auto;aspect-ratio:1080/1350;overflow:hidden;background:#fff;display:flex;flex-direction:column;--adaptive-media-height:72.5cqw}
+  .media{position:relative;flex:0 0 var(--adaptive-media-height);height:var(--adaptive-media-height);display:grid;background:#101010;overflow:hidden}.media.count-1{grid-template-columns:1fr}.media.count-2{grid-template-columns:1fr 1fr}.media.count-3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.panel{position:relative;overflow:hidden;border-color:#101010;border-style:solid;border-width:0}.panel img{width:100%;height:100%;display:block;object-fit:cover}.count-2 .panel-1{border-right-width:.37cqw}.count-3 .panel-1{grid-row:1/3;border-right-width:.37cqw}.count-3 .panel-2{border-bottom-width:.19cqw}.count-3 .panel-3{border-top-width:.19cqw}.missing{display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.59cqw;grid-column:1/-1;grid-row:1/-1}
+  .logo-tile{position:absolute;z-index:3;left:50%;top:3.2%;width:18%;height:6.2%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.86);padding:1.1%;border-radius:.74cqw}.logo-tile img{width:100%;height:100%;object-fit:contain}
+  .copy{position:relative;z-index:2;min-height:0;flex:1 1 auto;background:#fff;padding:3.6% 8.2% 3.2%;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}.copy>*{flex:none}
+  .brand{height:3.4cqw;display:flex;align-items:center;justify-content:center;gap:1.48cqw;font-family:${fontFamily(styles.category.fontFamily)};font-size:2.59cqw;font-weight:900;letter-spacing:.02em}.brand-mark{width:2.04cqw;height:2.04cqw;background:#F1FF32;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%)}
+  .highlight{max-width:100%;margin-top:1.8%;padding:.46cqw 1.2cqw .56cqw;background:${styles.category.backgroundColor};color:${styles.category.color};font-family:${fontFamily(styles.category.fontFamily)};font-size:${Math.round(styles.category.fontSize || 20) / 10.8}cqw;font-weight:${styles.category.fontWeight};line-height:1.1;letter-spacing:${(styles.category.letterSpacing || 0) / 10.8}cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  h1{width:100%;margin:2.4% 0 0;font-family:${fontFamily(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${Math.min(1.08, styles.headline.lineHeight)};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${Math.max(800, styles.headline.fontWeight)};color:#050505;overflow-wrap:anywhere}h1 strong{font-weight:900}h1 em{font-style:italic}
+  .source{width:94%;margin-top:1.4%;font-family:${fontFamily(styles.source.fontFamily)};font-size:${Math.max(16, Math.min(22, styles.source.fontSize || 18)) / 10.8}cqw;line-height:1.25;font-weight:${styles.source.fontWeight};color:#333;overflow-wrap:anywhere}.summary{width:94%;margin:2.3% 0 0;font-size:2.22cqw;line-height:1.35;font-weight:500;color:#252525;overflow-wrap:anywhere}
+  .footer{width:34%;height:2.78cqw;margin-top:auto}.footer img{width:100%;height:100%;object-fit:contain}
+  </style></head><body><main data-adaptive-canvas data-adaptive-frame data-media-max="783" data-media-min="548" data-headline-min="28">
+    <div class="media count-${count}" data-adaptive-media>${panelMarkup(images)}</div>
+    ${styles.logoVisible ? `<div class="logo-tile" style="transform:translateX(-50%) scale(${styles.logoScale});transform-origin:center top"><img src="${logo}" alt="Mokultur"></div>` : ""}
+    <section class="copy" data-adaptive-copy>
+      <div class="brand"><span>NEWS</span><span class="brand-mark" aria-hidden="true"></span><span>MOKULTUR</span></div>
+      <div class="highlight">${escapeEditorialText(highlight)}</div>
+      <h1 data-adaptive-headline>${formatEditorialText(headline)}</h1>
+      ${source ? `<div class="source">${escapeEditorialText(source)}</div>` : ""}
+      ${summary ? `<p class="summary">${escapeEditorialText(summary)}</p>` : ""}
+      <div class="footer"><img src="${footer}" alt="Instagram @mokultur, mokultur.com, TikTok @mokultur"></div>
+    </section>
+  </main>${adaptiveImageLayoutScript()}</body></html>`;
+}

@@ -8,6 +8,7 @@ Type=simple
 User=root
 WorkingDirectory=/var/www/mokusocial
 EnvironmentFile=/var/www/mokusocial/.env
+Environment=YT_DLP_PATH=/var/www/mokusocial/.tools/yt-dlp-2026.08.19
 ExecStart=/root/.bun/bin/bun apps/worker/src/index.ts
 Restart=always
 RestartSec=5

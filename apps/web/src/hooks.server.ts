@@ -1,9 +1,10 @@
 import { redirect, json, type Handle } from "@sveltejs/kit";
-import { verifySessionToken, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
+import { verifySessionToken, rehydrateUser, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
 
 export const handle: Handle = async ({ event, resolve }) => {
   const token = event.cookies.get(SESSION_COOKIE_NAME);
-  const user: AuthUser | null = token ? verifySessionToken(token) : null;
+  const sessionUser: AuthUser | null = token ? verifySessionToken(token) : null;
+  const user: AuthUser | null = sessionUser ? await rehydrateUser(sessionUser).catch(() => null) : null;
 
   (event.locals as any).user = user;
 

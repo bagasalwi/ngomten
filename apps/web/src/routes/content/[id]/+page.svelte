@@ -1,10 +1,15 @@
 <script lang="ts">
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
-  import { imageDesignForTemplate } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, renderFullImageHtml, resolveEditorialStyles } from "@mokusocial/template-engine";
   import { invalidateAll } from "$app/navigation";
+  import { page } from "$app/stores";
   import { onMount } from "svelte";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
+  import EditorialStyleControls from "$lib/components/EditorialStyleControls.svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import { getWorkflowProgress, workflowStageLabel } from "$lib/workflow";
+  import { renderClientCarousel, renderClientVideo } from "$lib/client-renderer";
+  import type { ClientRenderManifest } from "@mokusocial/shared";
 
   export let data;
   let activeTab: "outputs" | "caption" | "overview" | "source" | "publishing" | "activity" = "outputs";
@@ -18,7 +23,19 @@
   $: publications = data.publications || [];
   $: auditLogs = data.auditLogs || [];
   $: templates = data.templates || [];
+  $: availableTemplates = templates.filter((template) => template.isActive && template.type === newOutputType);
+  $: currentImageMode = currentOutput?.config?.imageMode === "single" ? "single" : "carousel";
+  $: carouselTemplateOptions = IMAGE_DESIGNS
+    .filter((definition) => definition.allowedModes.includes(currentImageMode))
+    .flatMap((definition) => {
+      const template = templates.find((item) => item.id === definition.id && item.isActive && item.type === "carousel");
+      return template ? [{ ...template, label: definition.name }] : [];
+    });
+  $: if (availableTemplates.length > 0 && !availableTemplates.some((template) => template.id === newOutputTemplate)) {
+    newOutputTemplate = availableTemplates[0].id;
+  }
   $: socialAccounts = data.socialAccounts || [];
+  $: workflow = getWorkflowProgress(content, outputs);
   $: isAutoProcessing = ["draft", "ingesting", "ingested", "preparing"].includes(content?.contentStatus);
   let existingSourceNotice = false;
   let isRetryingPreparation = false;
@@ -35,6 +52,16 @@
       if (!response.ok) return;
       const payload = await response.json();
       data = { ...data, ...payload };
+      if (serverRenderOutputId) {
+        const renderedOutput = payload.outputs?.find((output: any) => output.id === serverRenderOutputId);
+        if (renderedOutput?.status === "rendered" || renderedOutput?.status === "failed") {
+          renderStatusMessage = renderedOutput.status === "rendered"
+            ? "Video MP4 siap diunduh."
+            : "Render video gagal. Coba lagi atau periksa Jobs untuk detailnya.";
+          serverRenderOutputId = null;
+          isRendering = false;
+        }
+      }
     } catch {
       // A transient polling failure should be retried on the next tick.
     } finally {
@@ -44,9 +71,15 @@
 
   onMount(() => {
     existingSourceNotice = new URLSearchParams(window.location.search).get("existing") === "1";
+    const runningVideo = outputs.find((output: any) => output.type === "video" && output.status === "rendering");
+    if (runningVideo) {
+      serverRenderOutputId = runningVideo.id;
+      isRendering = true;
+      renderStatusMessage = "Video MP4 sedang dirender…";
+    }
     void refreshContentState();
     const refreshTimer = window.setInterval(async () => {
-      if (!isAutoProcessing) return;
+      if (!isAutoProcessing && !serverRenderOutputId) return;
       await refreshContentState();
     }, 2000);
     return () => window.clearInterval(refreshTimer);
@@ -59,7 +92,7 @@
       if (!response.ok) throw new Error("Retry gagal dijadwalkan.");
       await invalidateAll();
     } catch (error: any) {
-      publishError = error?.message || "Retry gagal dijadwalkan.";
+      renderStatusMessage = error?.message || "Retry gagal dijadwalkan.";
     } finally {
       isRetryingPreparation = false;
     }
@@ -74,8 +107,10 @@
   }
 
   $: currentOutput = outputs.find((o) => o.id === selectedOutputId);
-  $: canPublish = currentOutput?.status === "rendered";
+  $: currentRenderAsset = assets.find((asset) => asset.outputId === currentOutput?.id && asset.role === "render" && (!currentOutput?.activeRenderId || asset.renderId === currentOutput.activeRenderId));
   $: currentSlides = (data.slides || []).filter((s) => s.outputId === selectedOutputId).sort((a, b) => a.position - b.position);
+  $: imageAssets = assets.filter((asset) => asset.type === "image" && asset.role !== "render");
+  $: supportsFullImage = ["classic", "spotlight"].includes(imageDesignForTemplate(currentOutput?.templateId) || "");
 
   // Selected slide in Carousel Studio
   let selectedSlideId: string = "";
@@ -87,6 +122,17 @@
     }
   }
   $: currentSlide = currentSlides.find((s) => s.id === selectedSlideId);
+  $: currentEditorialControls = currentOutput && currentSlide
+    ? {
+        ...resolveEditorialStyles({
+          ...(currentOutput.config || {}),
+          ...(currentOutput.config?.editorialStyle || {}),
+          ...(currentSlide.styleOverrides || {}),
+          ...(currentSlide.styleOverrides?.editorialStyle || {}),
+        }, imageDesignForTemplate(currentOutput.templateId) || "classic"),
+        variantId: currentSlide.styleOverrides?.variantId || currentOutput.config?.variantId,
+      }
+    : {};
 
   function slideImageUrl(slide: any): string {
     const value = slide?.content?.image;
@@ -96,6 +142,13 @@
     return asset ? `/api/storage/${asset.storageKey}` : value;
   }
 
+  function outputDisplayName(output: any): string {
+    const imageTemplate = IMAGE_DESIGNS.find((definition) => definition.id === output?.templateId);
+    if (!imageTemplate || !/^(Gambar Tunggal|Carousel): /.test(output?.name || "")) return output?.name || "";
+    const modeLabel = output?.config?.imageMode === "single" ? "Gambar Tunggal" : "Carousel";
+    return `${modeLabel}: ${imageTemplate.name}`;
+  }
+
   // Modal States
   let showCreateOutputModal = false;
   let newOutputType: "carousel" | "video" = "video";
@@ -103,8 +156,21 @@
   let newOutputTemplate = "tmpl_mokultur_white_reels";
 
   let showAssetPickerModal = false;
+  let assetPickerSlot = "image";
+  let assetUploadInput: HTMLInputElement;
+  let isUploadingAsset = false;
+  let assetUploadError = "";
   let isRendering = false;
   let renderStatusMessage = "";
+  let renderHeartbeatTimer: number | undefined;
+  let serverRenderOutputId: string | null = null;
+  let pendingClientRender: { manifest: ClientRenderManifest; artifacts: Blob[] } | null = null;
+  let slideSaveStatus: "idle" | "saving" | "saved" | "error" = "idle";
+  let isSavingCarouselDefault = false;
+  let carouselDefaultMessage = "";
+  let isChangingCarouselTemplate = false;
+  let carouselTemplateMessage = "";
+  let carouselTemplateError = false;
 
   // Caption Tab States
   let captionContext = data.content?.context || data.content?.sourceText || "";
@@ -138,14 +204,93 @@
     captionTrigger = `MOKULTUR CAPTION ${data.content.title || ""}`;
   }
 
-  async function handleSaveOutputConfig(newConfig: any) {
+  async function handleSaveOutputConfig(newConfig: any, templateId?: string, outputName?: string) {
     if (!currentOutput) return;
-    await fetch(`/api/outputs/${currentOutput.id}`, {
+    const response = await fetch(`/api/outputs/${currentOutput.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config: newConfig }),
+      body: JSON.stringify({
+        config: newConfig,
+        ...(templateId ? { templateId } : {}),
+        ...(outputName ? { name: outputName } : {}),
+      }),
     });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Gagal menyimpan desain.");
     await invalidateAll();
+  }
+
+  async function handleCarouselTemplateChange(event: Event) {
+    if (!currentOutput) return;
+    const select = event.currentTarget as HTMLSelectElement;
+    const nextTemplateId = select.value;
+    if (!nextTemplateId || nextTemplateId === currentOutput.templateId) return;
+
+    const template = carouselTemplateOptions.find((item) => item.id === nextTemplateId);
+    if (!template) return;
+
+    const currentConfig = currentOutput.config || {};
+    const generatedOutputNames = IMAGE_DESIGNS.flatMap((definition) => [
+      `Gambar Tunggal: ${definition.name}`,
+      `Carousel: ${definition.name}`,
+    ]);
+    const nextOutputName = generatedOutputNames.includes(currentOutput.name)
+      ? `${currentImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${template.label}`
+      : undefined;
+    const preservedConfig = Object.fromEntries(
+      ["imageMode", "variantId", "sourceAssetIds", "aiSynced"]
+        .filter((key) => currentConfig[key] !== undefined)
+        .map((key) => [key, currentConfig[key]])
+    );
+
+    isChangingCarouselTemplate = true;
+    carouselTemplateMessage = "";
+    carouselTemplateError = false;
+    try {
+      await handleSaveOutputConfig({
+        ...getBuiltInTemplateDefaults(nextTemplateId),
+        ...(template.defaultConfig || {}),
+        ...preservedConfig,
+        imageTemplateId: nextTemplateId,
+        autoGenerated: false,
+      }, nextTemplateId, nextOutputName);
+      carouselTemplateMessage = `Template diubah ke ${template.label}. Konten slide tetap tersimpan.`;
+    } catch (error) {
+      select.value = currentOutput.templateId || "";
+      carouselTemplateError = true;
+      carouselTemplateMessage = error instanceof Error ? error.message : "Gagal mengganti template.";
+    } finally {
+      isChangingCarouselTemplate = false;
+    }
+  }
+
+  async function handleSaveTemplateDefault(templateId: string, config: any) {
+    const response = await fetch(`/api/templates/${templateId}/default-config`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ config }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Gagal menyimpan default template.");
+    await invalidateAll();
+  }
+
+  async function saveCarouselDefault() {
+    if (!currentOutput?.templateId || !currentSlide) return;
+    if (!window.confirm("Simpan gaya carousel ini sebagai default template untuk output baru?")) return;
+    isSavingCarouselDefault = true;
+    carouselDefaultMessage = "";
+    try {
+      await handleSaveTemplateDefault(currentOutput.templateId, {
+        ...(currentOutput.config || {}),
+        ...(currentSlide.styleOverrides || {}),
+      });
+      carouselDefaultMessage = "Default carousel tersimpan.";
+    } catch (error) {
+      carouselDefaultMessage = error instanceof Error ? error.message : "Gagal menyimpan default carousel.";
+    } finally {
+      isSavingCarouselDefault = false;
+    }
   }
 
   // Publishing Tab States
@@ -213,12 +358,46 @@
     }
   }
 
-  async function handleAddSlide(slideType: string) {
+  function openAssetPicker(slot = "image") {
+    assetPickerSlot = slot;
+    assetUploadError = "";
+    showAssetPickerModal = true;
+  }
+
+  async function uploadContentAsset(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !currentSlide) return;
+    isUploadingAsset = true;
+    assetUploadError = "";
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`/api/content/${content.id}/assets`, { method: "POST", body: formData });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Gagal mengunggah gambar.");
+      const nextAsset = payload.asset;
+      data = { ...data, assets: [nextAsset, ...(data.assets || []).filter((asset) => asset.id !== nextAsset.id)] };
+      currentSlide.content[assetPickerSlot] = nextAsset.id;
+      await handleUpdateSlideContent();
+      showAssetPickerModal = false;
+    } catch (error) {
+      assetUploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar.";
+    } finally {
+      isUploadingAsset = false;
+      input.value = "";
+    }
+  }
+
+  async function handleAddSlide(slideType: "textImage" | "fullImage" | "quote" | "closing") {
     if (!currentOutput) return;
+    const seededContent = slideType === "fullImage"
+      ? { image: currentSlide?.content?.image || "", cropX: 50, cropY: 50, overlay: "none", headline: "", source: "" }
+      : {};
     const res = await fetch(`/api/outputs/${currentOutput.id}/slides`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ templateSlideType: slideType }),
+      body: JSON.stringify({ templateSlideType: slideType, content: seededContent, insertAfterSlideId: selectedSlideId || undefined }),
     });
     if (res.ok) {
       const { slide } = await res.json();
@@ -266,13 +445,57 @@
     await invalidateAll();
   }
 
+  let slideContentSave = Promise.resolve();
+
   async function handleUpdateSlideContent() {
     if (!currentSlide) return;
+    const nextContent = { ...currentSlide.content };
+    const slideId = currentSlide.id;
+    data = {
+      ...data,
+      slides: (data.slides || []).map((slide) => slide.id === slideId ? { ...slide, content: nextContent } : slide),
+    };
+    slideSaveStatus = "saving";
+    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+      const response = await fetch(`/api/slides/${slideId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: nextContent }),
+      });
+      if (!response.ok) throw new Error("Gagal menyimpan isi slide");
+    });
+    try {
+      await slideContentSave;
+      slideSaveStatus = "saved";
+      window.setTimeout(() => { if (slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
+    } catch {
+      slideSaveStatus = "error";
+    }
+  }
+
+  async function handleUpdateSlideStyle(styleOverrides: any) {
+    if (!currentSlide) return;
+    currentSlide.styleOverrides = styleOverrides;
+    data = { ...data };
     await fetch(`/api/slides/${currentSlide.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: currentSlide.content }),
+      body: JSON.stringify({ styleOverrides }),
     });
+  }
+
+  function swapNewsNewImages(left: "image" | "secondaryImage" | "tertiaryImage", right: "image" | "secondaryImage" | "tertiaryImage") {
+    if (!currentSlide) return;
+    const cropPrefix = (key: typeof left) => key === "image" ? "" : key.replace("Image", "");
+    const leftPrefix = cropPrefix(left);
+    const rightPrefix = cropPrefix(right);
+    [currentSlide.content[left], currentSlide.content[right]] = [currentSlide.content[right] || "", currentSlide.content[left] || ""];
+    for (const axis of ["CropX", "CropY"]) {
+      const leftKey = `${leftPrefix}${leftPrefix ? axis : axis.charAt(0).toLowerCase() + axis.slice(1)}`;
+      const rightKey = `${rightPrefix}${rightPrefix ? axis : axis.charAt(0).toLowerCase() + axis.slice(1)}`;
+      [currentSlide.content[leftKey], currentSlide.content[rightKey]] = [currentSlide.content[rightKey] ?? 50, currentSlide.content[leftKey] ?? 50];
+    }
+    void handleUpdateSlideContent();
   }
 
   async function handleRenderOutput() {
@@ -280,6 +503,8 @@
     isRendering = true;
     renderStatusMessage = `Memulai render ${currentOutput.type}...`;
 
+    let keepRenderLease = false;
+    let keepServerRender = false;
     try {
       const res = await fetch(`/api/outputs/${currentOutput.id}/render`, {
         method: "POST",
@@ -291,30 +516,102 @@
         return;
       }
 
-      renderStatusMessage = "Sedang memproses video & typography overlay 1080x1920 (FFmpeg)...";
-
-      // Keep polling until the worker reaches a terminal render status.
-      while (true) {
-        await new Promise((r) => setTimeout(r, 1500));
-        const checkRes = await fetch(`/api/outputs/${currentOutput.id}`);
-        if (checkRes.ok) {
-          const data = await checkRes.json();
-          if (data.output?.status === "rendered") {
-            renderStatusMessage = "Video MP4 berhasil dirender & siap di-publish!";
-            await invalidateAll();
-            break;
-          } else if (data.output?.status === "failed") {
-            renderStatusMessage = "Render video gagal diproses oleh sistem.";
-            await invalidateAll();
-            break;
-          }
-        }
+      const payload = await res.json();
+      if (payload.mode === "server") {
+        serverRenderOutputId = currentOutput.id;
+        renderStatusMessage = "Video MP4 sedang dirender…";
+        keepServerRender = true;
+        void refreshContentState();
+        return;
       }
+      const manifest = payload.manifest as ClientRenderManifest;
+      renderHeartbeatTimer = window.setInterval(() => {
+        void fetch(`/api/renders/${manifest.renderId}/heartbeat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ progress: 1 }),
+        });
+      }, 30_000);
+      let renderedArtifacts: Blob[];
+      if (manifest.type === "carousel") {
+        const blobs = await renderClientCarousel(manifest, (progress) => {
+          renderStatusMessage = progress.message || `${progress.phase}: ${progress.completed}/${progress.total}`;
+        });
+        renderedArtifacts = blobs;
+      } else {
+        const blob = await renderClientVideo(manifest, (progress) => {
+          renderStatusMessage = progress.message || `${progress.phase}: ${progress.completed}%`;
+        });
+        renderedArtifacts = [blob];
+      }
+      pendingClientRender = { manifest, artifacts: renderedArtifacts };
+      keepRenderLease = true;
+      renderStatusMessage = "Render selesai di perangkat. Pilih Download atau Upload.";
     } catch (err: any) {
       renderStatusMessage = `Render failed: ${err.message}`;
     } finally {
+      if (!keepRenderLease) {
+        if (renderHeartbeatTimer) window.clearInterval(renderHeartbeatTimer);
+        renderHeartbeatTimer = undefined;
+      }
+      isRendering = keepServerRender;
+      if (!keepRenderLease && !keepServerRender) setTimeout(() => (renderStatusMessage = ""), 6000);
+    }
+  }
+
+  async function discardPendingRender() {
+    if (!pendingClientRender) return;
+    await fetch(`/api/renders/${pendingClientRender.manifest.renderId}/cancel`, { method: "POST" }).catch(() => undefined);
+    if (renderHeartbeatTimer) window.clearInterval(renderHeartbeatTimer);
+    renderHeartbeatTimer = undefined;
+    pendingClientRender = null;
+  }
+
+  async function downloadPendingRender() {
+    if (!pendingClientRender) return;
+    const { manifest, artifacts } = pendingClientRender;
+    artifacts.forEach((artifact, index) => {
+      const url = URL.createObjectURL(artifact);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = manifest.type === "video"
+        ? `render-${manifest.outputId}.${artifact.type === "video/webm" ? "webm" : "mp4"}`
+        : `slide-${String(index + 1).padStart(2, "0")}.png`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    await discardPendingRender();
+    renderStatusMessage = "File berhasil diunduh.";
+  }
+
+  async function uploadPendingRender() {
+    if (!pendingClientRender) return;
+    const { manifest, artifacts } = pendingClientRender;
+    isRendering = true;
+    try {
+      for (let index = 0; index < artifacts.length; index += 1) {
+        renderStatusMessage = manifest.type === "carousel" ? `Uploading slide ${index + 1} of ${artifacts.length}…` : "Uploading video…";
+        const artifact = artifacts[index];
+        const upload = await fetch(`/api/renders/${manifest.renderId}`, {
+          method: "POST",
+          headers: manifest.type === "carousel"
+            ? { "Content-Type": "image/png", "X-Artifact-Kind": "slide", "X-Artifact-Position": String(index + 1) }
+            : { "Content-Type": artifact.type, "X-Artifact-Kind": "video" },
+          body: artifact,
+        });
+        if (!upload.ok) throw new Error((await upload.json().catch(() => ({}))).message || "Upload failed");
+      }
+      const complete = await fetch(`/api/renders/${manifest.renderId}/complete`, { method: "POST" });
+      if (!complete.ok) throw new Error((await complete.json().catch(() => ({}))).message || "Render completion failed");
+      renderStatusMessage = "Upload selesai. File siap digunakan di Mokusocial.";
+      await invalidateAll();
+      pendingClientRender = null;
+      if (renderHeartbeatTimer) window.clearInterval(renderHeartbeatTimer);
+      renderHeartbeatTimer = undefined;
+    } catch (err: any) {
+      renderStatusMessage = `Upload gagal: ${err.message}`;
+    } finally {
       isRendering = false;
-      setTimeout(() => (renderStatusMessage = ""), 6000);
     }
   }
 
@@ -427,73 +724,66 @@
   }
 </script>
 
-<div class="space-y-6">
+<svelte:head>
+  <title>{content?.title || "Content editor"} · Mokusocial</title>
+</svelte:head>
+
+<div class="editor-page space-y-6">
   <!-- Notifications -->
   {#if existingSourceNotice}
-    <div class="flex items-start justify-between gap-4 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200" role="status">
+    <div class="editor-notice flex items-start justify-between gap-4 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200" role="status">
       <span>Source ini sudah memiliki content. Workspace existing dibuka tanpa membuat duplikat.</span>
       <button on:click={() => (existingSourceNotice = false)} class="shrink-0 text-neutral-500 hover:text-black dark:hover:text-white" aria-label="Tutup pemberitahuan">&times;</button>
     </div>
   {/if}
 
   {#if isAutoProcessing}
-    <div class="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-sm text-neutral-700 dark:border-white/10 dark:bg-[#12151C] dark:text-slate-300" role="status" aria-live="polite">
+    <div class="editor-notice editor-notice--processing flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-sm text-neutral-700 dark:border-white/10 dark:bg-[#12151C] dark:text-slate-300" role="status" aria-live="polite">
       <span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
       <div>
         <p class="font-semibold text-neutral-900 dark:text-white">Menyiapkan content…</p>
         <p class="mt-0.5 text-xs text-neutral-500 dark:text-slate-400">Source sedang diproses, AI Caption dibuat, dan Studio &amp; Reels akan muncul otomatis jika video ditemukan.</p>
       </div>
     </div>
-  {:else if content.contentStatus === "caption_failed"}
-    <div class="flex flex-col gap-3 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200 sm:flex-row sm:items-center sm:justify-between" role="alert">
+  {:else if ["ingest_failed", "processing_failed"].includes(content.contentStatus)}
+    <div class="editor-notice editor-notice--error flex flex-col gap-3 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200 sm:flex-row sm:items-center sm:justify-between" role="alert">
       <div>
-        <p class="font-semibold text-neutral-900 dark:text-white">AI Caption belum berhasil dibuat.</p>
-        <p class="mt-0.5 text-xs text-neutral-600 dark:text-slate-400">Studio tetap tersedia untuk source video. Coba ulang untuk menyinkronkan headline dan copyright AI.</p>
+        <p class="font-semibold text-neutral-900 dark:text-white">{content.contentStatus === "ingest_failed" ? "Source belum berhasil diimpor." : "Content belum berhasil diproses."}</p>
+        <p class="mt-0.5 text-xs text-neutral-600 dark:text-slate-400">{auditLogs.find((entry: any) => entry.eventType === (content.contentStatus === "ingest_failed" ? "content.import_failed" : "content.processing_failed"))?.details?.message || "Periksa apakah link menuju video publik yang masih tersedia, lalu coba lagi."}</p>
       </div>
       <button on:click={retryPreparation} disabled={isRetryingPreparation} class="btn-primary shrink-0 text-sm disabled:opacity-60">
-        {isRetryingPreparation ? "Menjadwalkan…" : "Retry AI Caption"}
+        {isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}
       </button>
     </div>
-  {/if}
-
-  {#if publishSuccess}
-    <div class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 p-4 rounded-xl text-xs flex items-center justify-between shadow-2xs">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span class="font-bold">{publishSuccess}</span>
+  {:else if content.contentStatus === "caption_failed"}
+    <div class="editor-notice editor-notice--error flex flex-col gap-3 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200 sm:flex-row sm:items-center sm:justify-between" role="alert">
+      <div>
+        <p class="font-semibold text-neutral-900 dark:text-white">AI Caption belum berhasil dibuat.</p>
+        <p class="mt-0.5 text-xs text-neutral-600 dark:text-slate-400">{["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context ? "Deskripsi video tidak tersedia. Tambahkan konteks di tab Caption untuk membuat caption." : "Studio tetap tersedia untuk source video. Coba ulang untuk menyinkronkan headline dan copyright AI."}</p>
       </div>
-      <button on:click={() => (publishSuccess = "")} class="text-neutral-400 hover:text-neutral-700 dark:hover:text-white transition-colors">&times;</button>
-    </div>
-  {/if}
-
-  {#if publishError}
-    <div class="bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-xs flex items-center justify-between shadow-2xs">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-red-500"></span>
-        <span class="font-bold">{publishError}</span>
-      </div>
-      <button on:click={() => (publishError = "")} class="text-neutral-400 hover:text-neutral-700 dark:hover:text-white transition-colors">&times;</button>
+      {#if ["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context}
+        <button on:click={() => (activeTab = "caption")} class="btn-primary shrink-0 text-sm">Tambah konteks</button>
+      {:else}
+        <button on:click={retryPreparation} disabled={isRetryingPreparation} class="btn-primary shrink-0 text-sm disabled:opacity-60">
+          {isRetryingPreparation ? "Menjadwalkan…" : "Retry AI Caption"}
+        </button>
+      {/if}
     </div>
   {/if}
 
   <!-- Content Workspace Header -->
-  <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
-    <div class="space-y-2">
-      <div class="flex items-center gap-2 flex-wrap">
-        <a href="/content" class="text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white font-medium transition-colors flex items-center gap-1">
+  <div class="editor-header bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+    <div class="editor-header__copy space-y-2">
+      <div class="editor-header__meta flex items-center gap-2 flex-wrap">
+        <a href="/content" class="editor-back text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white font-medium transition-colors flex items-center gap-1">
           <span>&larr; Content</span>
         </a>
         <span class="text-xs text-neutral-300 dark:text-neutral-700">/</span>
         <span class="text-xs font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{content.id}</span>
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-white/10">
+        <span class="editor-chip inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-white/10">
           {content.sourceType}
         </span>
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider {getStatusClass(content.contentStatus)}">
-          {content.contentStatus}
-        </span>
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-white/20">
-          Zero-Approval Ready
-        </span>
+        <span class="editor-stage workflow-stage workflow-stage-{workflow.stage}"><Icon name={workflow.stage === 'rendered' ? 'flag' : workflow.stage === 'generated' ? 'check-circle' : 'edit'} size={14} />{workflowStageLabel[workflow.stage]}</span>
       </div>
       <h1 class="text-2xl lg:text-3xl font-black text-neutral-900 dark:text-white tracking-tight leading-tight">{content.title}</h1>
       {#if content.sourceUrl}
@@ -503,39 +793,8 @@
       {/if}
     </div>
 
-    <!-- 1-Click Direct Post Actions (No Approval Barrier) -->
-    <div class="flex items-center gap-2 flex-wrap shrink-0">
-      <button
-        on:click={() => handleQuickPublish("instagram")}
-        disabled={isPublishing || !canPublish}
-        class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-xs disabled:opacity-50"
-        title="Post ke Instagram Reels secara instan"
-      >
-        <Icon name="instagram" size={14} />
-        <span>Publish IG</span>
-      </button>
-
-      <button
-        on:click={() => handleQuickPublish("tiktok")}
-        disabled={isPublishing || !canPublish}
-        class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all disabled:opacity-50"
-        title="Post ke TikTok secara instan"
-      >
-        <Icon name="tiktok" size={14} class="text-neutral-800 dark:text-neutral-200" />
-        <span>Publish TikTok</span>
-      </button>
-
-      <button
-        on:click={() => handleQuickPublish("facebook")}
-        disabled={isPublishing || !canPublish}
-        class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all disabled:opacity-50"
-        title="Post ke Facebook secara instan"
-      >
-        <Icon name="facebook" size={14} class="text-neutral-800 dark:text-neutral-200" />
-        <span>Publish FB</span>
-      </button>
-
-      <button on:click={() => (showCreateOutputModal = true)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all">
+    <div class="editor-header__actions flex items-center gap-2 flex-wrap shrink-0">
+      <button on:click={() => (showCreateOutputModal = true)} class="editor-button editor-button--secondary bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all">
         <Icon name="plus" size={14} />
         <span>Output Baru</span>
       </button>
@@ -543,21 +802,22 @@
   </div>
 
   <!-- Workspace Navigation Tabs -->
-  <div class="flex items-center gap-1.5 border-b border-neutral-200 dark:border-white/10 pb-px overflow-x-auto">
+  <div class="editor-tabs flex items-center gap-1.5 border-b border-neutral-200 dark:border-white/10 pb-px overflow-x-auto" role="tablist" aria-label="Content workspace sections">
     {#each [
-      { id: 'outputs', label: `Studio & Reels (${outputs.length})`, icon: 'templates' },
-      { id: 'caption', label: `AI Caption (${captions.length})`, icon: 'captions' },
-      { id: 'overview', label: 'Overview', icon: 'dashboard' },
-      { id: 'source', label: 'Source & Assets', icon: 'inbox' },
-      { id: 'publishing', label: `Publishing (${publications.length})`, icon: 'publishing' },
+      { id: 'outputs', label: `Design (${outputs.length})`, icon: 'templates' },
+      { id: 'caption', label: `Caption (${captions.length})`, icon: 'captions' },
+      { id: 'overview', label: 'Details', icon: 'dashboard' },
+      { id: 'source', label: 'Source & assets', icon: 'inbox' },
       { id: 'activity', label: `Activity (${auditLogs.length})`, icon: 'clock' }
     ] as tab}
       <button
-        class="px-4 py-2.5 text-xs font-bold transition-all border-b flex items-center gap-2 whitespace-nowrap rounded-t-lg {
+        class="editor-tab px-4 py-2.5 text-xs font-bold transition-all border-b flex items-center gap-2 whitespace-nowrap rounded-t-lg {
           activeTab === tab.id
             ? 'border-black dark:border-white text-black dark:text-white bg-neutral-100 dark:bg-white/[0.08]'
             : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/[0.02]'
         }"
+        role="tab"
+        aria-selected={activeTab === tab.id}
         on:click={() => (activeTab = tab.id as any)}
       >
         <Icon name={tab.icon} size={14} class="opacity-80" />
@@ -565,6 +825,21 @@
       </button>
     {/each}
   </div>
+
+  {#if currentOutput}
+    <div class="editor-action-dock fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-white/10 dark:bg-[#121214]/95 md:hidden">
+      <div class="mx-auto flex max-w-7xl gap-2 px-1">
+        {#if currentOutput.status === "rendered" && currentRenderAsset}
+          <a href="/api/storage/{currentRenderAsset.storageKey}?download=1&amp;filename={encodeURIComponent(currentRenderAsset.originalFilename || currentOutput.name)}" download={currentRenderAsset.originalFilename || currentOutput.name} class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><Icon name="download" size={17} />Download</a>
+        {:else}
+          <button type="button" on:click={handleRenderOutput} disabled={isRendering || isAutoProcessing} class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-black px-4 text-sm font-bold text-white disabled:opacity-50 dark:bg-white dark:text-black">
+            <Icon name={isRendering ? "refresh" : "assets"} size={17} class={isRendering ? "animate-spin" : ""} />{isRendering ? "Rendering…" : "Render output"}
+          </button>
+        {/if}
+        <button type="button" on:click={() => (showCreateOutputModal = true)} class="flex min-h-12 w-12 items-center justify-center rounded-xl border border-neutral-300 text-neutral-800 dark:border-white/20 dark:text-white" aria-label="Create output"><Icon name="plus" size={18} /></button>
+      </div>
+    </div>
+  {/if}
 
   <!-- TAB CONTENT -->
 
@@ -587,7 +862,7 @@
             {:else}
               {#each outputs as out}
                 <div class="flex items-center justify-between text-xs p-2.5 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200/60 dark:border-white/5">
-                  <span class="font-bold text-neutral-900 dark:text-white truncate mr-2">{out.name}</span>
+                  <span class="font-bold text-neutral-900 dark:text-white truncate mr-2">{outputDisplayName(out)}</span>
                   <span class="uppercase text-[9px] px-2 py-0.5 rounded font-bold shrink-0 {getStatusClass(out.status)}">{out.status}</span>
                 </div>
               {/each}
@@ -596,18 +871,13 @@
         </div>
 
         <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-3 shadow-xs">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Publishing Status</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Render progress</span>
           <div class="text-xs space-y-2.5">
             <div class="flex items-center justify-between p-2 rounded-lg bg-neutral-50 dark:bg-[#0B0D11]">
-              <span class="text-neutral-500 dark:text-neutral-400 font-medium">Mode Persetujuan:</span>
-              <span class="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                <span>✓ Zero-Approval Ready</span>
-              </span>
+              <span class="text-neutral-500 dark:text-neutral-400 font-medium">Outputs ready:</span>
+              <span class="font-bold text-neutral-900 dark:text-white">{workflow.renderedCount} of {workflow.outputCount}</span>
             </div>
-            <div class="flex items-center justify-between p-2 rounded-lg bg-neutral-50 dark:bg-[#0B0D11]">
-              <span class="text-neutral-500 dark:text-neutral-400 font-medium">Rencana Publikasi:</span>
-              <span class="font-bold text-neutral-900 dark:text-white font-mono">{publications.length} riwayat</span>
-            </div>
+            <p class="text-neutral-500 dark:text-neutral-400">A green flag means every current output is ready to download.</p>
           </div>
         </div>
       </div>
@@ -685,7 +955,7 @@
               on:click={() => (selectedOutputId = out.id)}
             >
               <Icon name={out.type === 'carousel' ? 'assets' : 'film'} size={13} class={selectedOutputId === out.id ? 'text-white dark:text-black' : 'text-neutral-400 dark:text-neutral-500'} />
-              <span>{out.name}</span>
+              <span>{outputDisplayName(out)}</span>
               <span class="text-[9px] uppercase px-1.5 py-0.5 rounded font-bold {getStatusClass(out.status)}">{out.status}</span>
             </button>
           {/each}
@@ -701,50 +971,105 @@
         <!-- CAROUSEL STUDIO -->
         {#if currentOutput.type === "carousel"}
           <div class="space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <section class="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-5" aria-labelledby="carousel-template-heading">
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div class="max-w-xl">
+                  <div class="flex items-center gap-2">
+                    <Icon name="assets" size={16} class="text-neutral-700 dark:text-neutral-200" />
+                    <h2 id="carousel-template-heading" class="text-sm font-bold text-neutral-950 dark:text-white">Template carousel</h2>
+                  </div>
+                  <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    Ganti tampilan tanpa menghapus teks, gambar, atau urutan slide. Hasil render lama perlu dirender ulang.
+                  </p>
+                </div>
+
+                <label class="block w-full sm:w-72">
+                  <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Pilih template</span>
+                  <div class="relative">
+                    <select
+                      value={currentOutput.templateId || ""}
+                      on:change={handleCarouselTemplateChange}
+                      disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2}
+                      class="min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm font-semibold text-neutral-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white dark:focus:ring-white/15"
+                    >
+                      {#each carouselTemplateOptions as template}
+                        <option value={template.id}>{template.label}</option>
+                      {/each}
+                    </select>
+                  </div>
+                  {#if isChangingCarouselTemplate}
+                    <span class="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-400" role="status">
+                      <Icon name="refresh" size={12} class="animate-spin" /> Menerapkan template…
+                    </span>
+                  {/if}
+                </label>
+              </div>
+
+              {#if carouselTemplateMessage}
+                <p class="mt-3 text-xs font-medium {carouselTemplateError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">
+                  {carouselTemplateMessage}
+                </p>
+              {/if}
+            </section>
+
+            <div class="carousel-workspace">
               <!-- Left: Carousel Slide List & Actions -->
-              <div class="lg:col-span-3 space-y-4">
+              <div class="carousel-filmstrip space-y-4">
                 <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-3 shadow-xs">
                   <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">Slides ({currentSlides.length})</span>
-                    <button
-                      on:click={handleAddSlide}
-                      class="text-[11px] font-bold text-black dark:text-white hover:underline flex items-center gap-1 transition-colors"
-                    >
-                      <Icon name="plus" size={12} />
-                      <span>Slide</span>
-                    </button>
+                    <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Komposisi' : `Slides (${currentSlides.length})`}</span>
+                    <span class="text-[11px] text-neutral-500">{currentSlides.length} frame</span>
                   </div>
 
-                  <div class="space-y-2">
+                  {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
+                    <div class="carousel-add-actions" aria-label="Tambah slide">
+                      {#if supportsFullImage}
+                        <button type="button" class="carousel-add carousel-add--featured" on:click={() => handleAddSlide("fullImage")}>
+                          <Icon name="image" size={15} /><span>Full image</span>
+                        </button>
+                      {/if}
+                      <button type="button" class="carousel-add" on:click={() => handleAddSlide("textImage")}>
+                        <Icon name="plus" size={14} /><span>Text + image</span>
+                      </button>
+                    </div>
+                  {/if}
+
+                  <div class="carousel-slide-list" aria-label="Daftar slide carousel">
                     {#each currentSlides as s, idx}
                       <div
                         role="button"
                         tabindex="0"
-                        class="p-3 rounded-xl border text-xs flex items-center justify-between transition-all cursor-pointer {
+                        class="carousel-slide-card {
                           selectedSlideId === s.id
-                            ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 font-bold text-black dark:text-white shadow-2xs'
-                            : 'border-neutral-200 dark:border-white/5 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-neutral-300 hover:border-neutral-400 dark:hover:border-white/20'
+                            ? 'is-selected'
+                            : ''
                         }"
                         on:click={() => (selectedSlideId = s.id)}
                         on:keydown={(e) => { if (e.key === 'Enter') selectedSlideId = s.id; }}
                       >
-                        <div class="truncate flex-1">
-                          <span class="text-neutral-400 font-mono mr-1">#{s.position}</span>
-                          <span class="capitalize font-bold">{s.templateSlideType}</span>
-                          <div class="text-[11px] text-neutral-500 dark:text-neutral-400 font-normal truncate mt-0.5">
-                            {s.content?.title || s.content?.heading || s.content?.quote || s.content?.cta || "Slide"}
-                          </div>
+                        <div class="carousel-slide-card__thumb">
+                          {#if slideImageUrl(s)}
+                            <img src={slideImageUrl(s)} alt="" />
+                          {:else}
+                            <Icon name={s.templateSlideType === "fullImage" ? "image" : "assets"} size={18} />
+                          {/if}
                         </div>
-                        <div class="flex items-center gap-1">
+                        <div class="carousel-slide-card__copy">
+                          <span class="carousel-slide-card__eyebrow">{String(s.position).padStart(2, "0")} · {s.templateSlideType === "fullImage" ? "Full image" : s.templateSlideType}</span>
+                          <span class="carousel-slide-card__title">{s.content?.title || s.content?.heading || s.content?.quote || s.content?.cta || (s.templateSlideType === "fullImage" ? "Visual" : "Slide")}</span>
+                        </div>
+                        {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
+                        <div class="carousel-slide-card__actions">
                           {#if idx > 0}
                             <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "up")} class="px-1 text-neutral-400 hover:text-black dark:hover:text-white">&uarr;</button>
                           {/if}
                           {#if idx < currentSlides.length - 1}
                             <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "down")} class="px-1 text-neutral-400 hover:text-black dark:hover:text-white">&darr;</button>
                           {/if}
+                          <button type="button" on:click|stopPropagation={() => handleDuplicateSlide(s.id)} class="px-1 text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Duplikat slide"><Icon name="copy" size={13} /></button>
                           <button type="button" on:click|stopPropagation={() => handleDeleteSlide(s.id)} class="px-1 text-neutral-400 hover:text-red-500">&times;</button>
                         </div>
+                        {/if}
                       </div>
                     {/each}
                   </div>
@@ -752,13 +1077,13 @@
               </div>
 
               <!-- Center: Slide Form Editor -->
-              <div class="lg:col-span-5 space-y-4">
+              <div class="carousel-editor space-y-4">
                 {#if currentSlide}
                   <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-xs">
                     <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3">
                       <div>
-                        <span class="text-xs text-neutral-500 dark:text-neutral-400 font-mono">Editing Slide #{currentSlide.position}</span>
-                        <h3 class="text-sm font-bold text-neutral-900 dark:text-white uppercase tracking-wider">Type: {currentSlide.templateSlideType}</h3>
+                          <span class="text-xs text-neutral-500 dark:text-neutral-400 font-mono">Slide {String(currentSlide.position).padStart(2, "0")}</span>
+                          <h3 class="text-sm font-bold text-neutral-900 dark:text-white">{currentSlide.templateSlideType === "fullImage" ? "Full image" : `Edit ${currentSlide.templateSlideType}`}</h3>
                       </div>
                       <button on:click={handleRenderOutput} disabled={isRendering} class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs">
                         {#if isRendering}
@@ -776,28 +1101,35 @@
                         {renderStatusMessage}
                       </div>
                     {/if}
+                    {#if slideSaveStatus !== "idle"}
+                      <p class="text-right text-[11px] font-medium {slideSaveStatus === 'error' ? 'text-red-600 dark:text-red-400' : 'text-neutral-500 dark:text-slate-400'}" aria-live="polite">{slideSaveStatus === "saving" ? "Menyimpan perubahan…" : slideSaveStatus === "saved" ? "Tersimpan otomatis" : "Perubahan belum tersimpan"}</p>
+                    {/if}
+                    {#if pendingClientRender}
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="Pilihan hasil render">
+                        <button type="button" on:click={downloadPendingRender} disabled={isRendering} class="min-h-11 rounded-xl border border-neutral-300 dark:border-white/20 px-3 py-2 text-xs font-bold text-neutral-800 dark:text-white hover:bg-neutral-100 dark:hover:bg-white/10 disabled:opacity-50">
+                          Download ke perangkat
+                        </button>
+                        <button type="button" on:click={uploadPendingRender} disabled={isRendering} class="min-h-11 rounded-xl bg-black px-3 py-2 text-xs font-bold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 disabled:opacity-50">
+                          Upload ke Mokusocial
+                        </button>
+                      </div>
+                    {/if}
 
                   <!-- Template-driven fields -->
                   {#if currentSlide.templateSlideType === "cover"}
                     <div class="space-y-3 text-xs">
                       <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Badge</label>
-                        <input type="text" bind:value={currentSlide.content.badge} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Kategori berita' : 'Badge'}</label>
+                        <input type="text" bind:value={currentSlide.content.badge} on:input={handleUpdateSlideContent} placeholder={currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Contoh: Anime News' : ''} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
+                        {#if currentOutput?.templateId === 'tmpl_mokultur_news_new_images'}<p class="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">Teks ini tampil pada label lime dan tersimpan otomatis.</p>{/if}
                       </div>
                       <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Title</label>
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Headline' : 'Title'}</label>
                         <input type="text" bind:value={currentSlide.content.title} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
                       </div>
                       <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Subtitle</label>
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Ringkasan' : 'Subtitle'}</label>
                         <textarea rows="2" bind:value={currentSlide.content.subtitle} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"></textarea>
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Background Image URL</label>
-                        <div class="flex gap-2">
-                          <input type="text" bind:value={currentSlide.content.image} on:input={handleUpdateSlideContent} placeholder="https://... or select asset" class="flex-1 bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-mono text-[11px] focus:outline-none focus:border-black dark:focus:border-white" />
-                          <button type="button" on:click={() => (showAssetPickerModal = true)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-2 rounded-xl transition-all">Select Asset</button>
-                        </div>
                       </div>
                     </div>
 
@@ -812,16 +1144,35 @@
                         <textarea rows="4" bind:value={currentSlide.content.body} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white leading-relaxed focus:outline-none focus:border-black dark:focus:border-white"></textarea>
                       </div>
                       <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Slide Image URL</label>
-                        <div class="flex gap-2">
-                          <input type="text" bind:value={currentSlide.content.image} on:input={handleUpdateSlideContent} placeholder="https://... or select asset" class="flex-1 bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-mono text-[11px] focus:outline-none focus:border-black dark:focus:border-white" />
-                          <button type="button" on:click={() => (showAssetPickerModal = true)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-2 rounded-xl transition-all">Select Asset</button>
-                        </div>
-                      </div>
-                      <div>
                         <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Source Attribution</label>
                         <input type="text" bind:value={currentSlide.content.source} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
                       </div>
+                    </div>
+
+                  {:else if currentSlide.templateSlideType === "fullImage"}
+                    <div class="space-y-4 text-xs">
+                      <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/10 dark:bg-[#0B0D11]">
+                        <p class="font-semibold text-neutral-900 dark:text-white">Visual tanpa layout editorial</p>
+                        <p class="mt-1 leading-relaxed text-neutral-500 dark:text-neutral-400">Gunakan foto penuh 4:5. Overlay tetap mati sampai Anda membutuhkannya.</p>
+                      </div>
+                      <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Overlay
+                        <select bind:value={currentSlide.content.overlay} on:change={handleUpdateSlideContent} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white">
+                          <option value="none">Tanpa overlay</option>
+                          <option value="headline">Headline</option>
+                          <option value="credit">Kredit sumber</option>
+                          <option value="headline-credit">Headline + kredit</option>
+                        </select>
+                      </label>
+                      {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Headline overlay
+                          <textarea rows="2" bind:value={currentSlide.content.headline} on:input={handleUpdateSlideContent} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white"></textarea>
+                        </label>
+                      {/if}
+                      {#if ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none")}
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Kredit sumber
+                          <input type="text" bind:value={currentSlide.content.source} on:input={handleUpdateSlideContent} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white" />
+                        </label>
+                      {/if}
                     </div>
 
                   {:else if currentSlide.templateSlideType === "quote"}
@@ -857,31 +1208,92 @@
             </div>
 
             {#if currentSlide && imageDesignForTemplate(currentOutput?.templateId)}
-              <div class="lg:col-span-7 rounded-xl border border-neutral-200 p-4 dark:border-white/10 space-y-3">
-                <p class="text-xs text-neutral-500">Judul: **tebal** dan *miring*. Pilih aset milik konten ini.</p>
-                <label class="block text-sm">Gambar utama
-                  <select class="input w-full" bind:value={currentSlide.content.image} on:change={handleUpdateSlideContent}>
-                    <option value="">Pilih gambar</option>
-                    {#each assets.filter((a: any) => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
-                  </select>
-                </label>
-                {#if imageDesignForTemplate(currentOutput?.templateId) === 'spotlight'}
-                  <label class="block text-sm">Foto inset (opsional)
-                    <select class="input w-full" bind:value={currentSlide.content.secondaryImage} on:change={handleUpdateSlideContent}>
-                      <option value="">Tanpa inset</option>
-                      {#each assets.filter((a: any) => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
-                    </select>
-                  </label>
+              <div class="carousel-media-controls rounded-xl border border-neutral-200 p-4 dark:border-white/10 space-y-3">
+                <div>
+                  <p class="text-xs font-bold text-neutral-900 dark:text-white">Media slide</p>
+                  <p class="mt-1 text-xs text-neutral-500">Pilih dari library content atau unggah gambar baru untuk slot ini.</p>
+                </div>
+                {#if imageDesignForTemplate(currentOutput?.templateId) === 'news-new'}
+                  {#each [
+                    { key: 'image', label: 'Gambar 1', empty: 'Pilih gambar utama' },
+                    { key: 'secondaryImage', label: 'Gambar 2', empty: 'Tanpa gambar kedua' },
+                    { key: 'tertiaryImage', label: 'Gambar 3', empty: 'Tanpa gambar ketiga' },
+                  ] as slot, slotIndex}
+                    <div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <span class="block text-sm">{slot.label}</span>
+                          <button type="button" class="media-slot-button" on:click={() => openAssetPicker(slot.key)}>
+                            <Icon name="image" size={15} />
+                            <span>{imageAssets.find((asset) => asset.id === currentSlide.content[slot.key])?.originalFilename || slot.empty}</span>
+                          </button>
+                        </div>
+                        <div class="flex gap-1 pt-5">
+                          {#if slotIndex > 0}<button type="button" class="min-h-11 min-w-11 rounded border border-neutral-300 font-bold dark:border-white/20" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? 'image' : 'secondaryImage')}>&larr;</button>{/if}
+                          {#if slotIndex < 2}<button type="button" class="min-h-11 min-w-11 rounded border border-neutral-300 font-bold dark:border-white/20" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? 'secondaryImage' : 'tertiaryImage')}>&rarr;</button>{/if}
+                        </div>
+                      </div>
+                      {#if currentSlide.content[slot.key]}
+                        {#each ['X', 'Y'] as axis}
+                          {@const cropKey = `${slot.key === 'image' ? 'crop' : slot.key.replace('Image', 'Crop')}${axis}`}
+                          <label class="block text-xs">Crop {axis === 'X' ? 'horizontal' : 'vertikal'}
+                            <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="w-full accent-black dark:accent-white" />
+                          </label>
+                        {/each}
+                      {/if}
+                    </div>
+                  {/each}
+                  <p class="text-[11px] leading-relaxed text-neutral-500 dark:text-slate-400">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, dan tiga gambar memakai satu panel besar dengan dua panel bertumpuk.</p>
+                {:else}
+                  <div>
+                    <span class="block text-sm">Gambar utama</span>
+                    <button type="button" class="media-slot-button" on:click={() => openAssetPicker("image")}>
+                      <Icon name="image" size={16} />
+                      <span>{imageAssets.find((asset) => asset.id === currentSlide.content.image)?.originalFilename || "Pilih atau upload gambar"}</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                  {#if imageDesignForTemplate(currentOutput?.templateId) === 'spotlight'}
+                    <div>
+                      <span class="block text-sm">Foto inset (opsional)</span>
+                      <button type="button" class="media-slot-button" on:click={() => openAssetPicker("secondaryImage")}>
+                        <Icon name="image" size={16} />
+                        <span>{imageAssets.find((asset) => asset.id === currentSlide.content.secondaryImage)?.originalFilename || "Pilih foto inset"}</span>
+                      </button>
+                    </div>
+                  {/if}
+                  {#each ['cropX', 'cropY', ...(currentSlide.content.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
+                    <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Gambar utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
+                      <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="w-full" />
+                    </label>
+                  {/each}
                 {/if}
-                {#each ['cropX', 'cropY', ...(currentSlide.content.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
-                  <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Gambar utama'} — posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
-                    <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="w-full" />
-                  </label>
-                {/each}
+                {#if currentSlide.templateSlideType !== "fullImage"}
+                <div class="border-t border-neutral-200 pt-3 dark:border-white/10">
+                  {#if $page.data.user?.role === "admin"}
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[11px] text-neutral-500 dark:text-slate-400">Gaya ini dipakai untuk output carousel baru.</span>
+                      <button type="button" on:click={saveCarouselDefault} disabled={isSavingCarouselDefault} class="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-[11px] font-bold text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10">
+                        {isSavingCarouselDefault ? "Menyimpan default..." : "Simpan sebagai default"}
+                      </button>
+                    </div>
+                    {#if carouselDefaultMessage}<p class="mb-3 text-[11px] text-neutral-600 dark:text-slate-300" role="status">{carouselDefaultMessage}</p>{/if}
+                  {/if}
+                  <EditorialStyleControls
+                    value={currentEditorialControls}
+                    source={currentSlide.content.source || ""}
+                    sourceSuggestion={captions?.[0]?.structuredContent?.copyright?.[0] || ""}
+                    adaptiveHeadline={true}
+                    on:change={(event) => handleUpdateSlideStyle(event.detail)}
+                    on:sourceChange={(event) => { currentSlide.content.source = event.detail; handleUpdateSlideContent(); }}
+                    on:applySource={(event) => { currentSlide.content.source = event.detail; handleUpdateSlideContent(); }}
+                  />
+                </div>
+                {/if}
               </div>
             {/if}
             <!-- Right 5 Cols: Live Slide Preview in 1080x1350 Mokultur Style -->
-            <div class="lg:col-span-5 space-y-4">
+            <div class="carousel-preview space-y-4">
               <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
                 <div class="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
                   <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
@@ -889,18 +1301,23 @@
                 </div>
 
                 <!-- Styled Preview Sandbox -->
-                <div class="aspect-[4/5] w-full rounded-xl {currentOutput?.templateId === 'tmpl_mokultur_white_images' ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between relative shadow-xl overflow-hidden select-none">
+                <div class="aspect-[4/5] w-full rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between relative shadow-xl overflow-hidden select-none">
                   {#if currentSlide}
                     {#if imageDesignForTemplate(currentOutput?.templateId)}
                       <div class="absolute inset-0">
                         <EditorialPreview input={{
                           design: imageDesignForTemplate(currentOutput?.templateId)!,
+                          slideType: currentSlide.templateSlideType,
                           headline: currentSlide.content.title || currentSlide.content.heading,
-                          category: currentSlide.content.badge, source: currentSlide.content.source,
+                          category: currentSlide.content.badge, summary: currentSlide.content.subtitle || currentSlide.content.body, source: currentSlide.content.source,
                           imageUrl: slideImageUrl(currentSlide),
                           secondaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.secondaryImage } }),
+                          tertiaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.tertiaryImage } }),
                           cropX: currentSlide.content.cropX, cropY: currentSlide.content.cropY,
                           secondaryCropX: currentSlide.content.secondaryCropX, secondaryCropY: currentSlide.content.secondaryCropY,
+                          tertiaryCropX: currentSlide.content.tertiaryCropX, tertiaryCropY: currentSlide.content.tertiaryCropY,
+                          style: { ...(currentOutput?.config || {}), ...(currentOutput?.config?.editorialStyle || {}), ...(currentSlide.styleOverrides || {}), ...(currentSlide.styleOverrides?.editorialStyle || {}) },
+                          overlay: currentSlide.content.overlay,
                         }} />
                       </div>
                     {:else if currentSlide.templateSlideType === "cover"}
@@ -984,22 +1401,25 @@
             {captions}
             caption={currentCaption}
             onSave={handleSaveOutputConfig}
+            onSaveDefault={handleSaveTemplateDefault}
+            userRole={$page.data.user?.role || "editor"}
             onRender={handleRenderOutput}
             {isRendering}
             renderMessage={renderStatusMessage}
+            pendingRender={pendingClientRender ? { type: pendingClientRender.manifest.type } : null}
+            onDownloadPendingRender={downloadPendingRender}
+            onUploadPendingRender={uploadPendingRender}
+            onOpenPublishing={() => (activeTab = "publishing")}
           />
         {/if}
 
-        <!-- Integrated AI Caption Preview & Direct 1-Click Publishing -->
+        <!-- Caption preview -->
         {#if currentCaption}
           <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-xs">
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/10 pb-3">
               <div class="flex items-center gap-2">
                 <Icon name="captions" size={16} class="text-black dark:text-white" />
                 <h3 class="text-sm font-bold text-neutral-900 dark:text-white">AI-Generated Caption</h3>
-                <span class="bg-neutral-100 dark:bg-white/10 border border-neutral-200 dark:border-white/20 text-neutral-800 dark:text-neutral-200 text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase">
-                  Siap Posting
-                </span>
               </div>
               <div class="flex items-center gap-2">
                 <button
@@ -1024,38 +1444,6 @@
               {currentCaption.renderedContent}
             </div>
 
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2">
-              <span class="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Publish langsung ke media sosial tanpa approval:</span>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  on:click={() => handleQuickPublish("instagram")}
-                  disabled={isPublishing}
-                  class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50"
-                >
-                  <Icon name="instagram" size={13} />
-                  <span>Publish ke Instagram</span>
-                </button>
-                <button
-                  type="button"
-                  on:click={() => handleQuickPublish("tiktok")}
-                  disabled={isPublishing}
-                  class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50"
-                >
-                  <Icon name="tiktok" size={13} class="text-neutral-800 dark:text-neutral-200" />
-                  <span>Publish ke TikTok</span>
-                </button>
-                <button
-                  type="button"
-                  on:click={() => handleQuickPublish("facebook")}
-                  disabled={isPublishing}
-                  class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50"
-                >
-                  <Icon name="facebook" size={13} class="text-neutral-800 dark:text-neutral-200" />
-                  <span>Publish ke Facebook</span>
-                </button>
-              </div>
-            </div>
           </div>
         {/if}
       {/if}
@@ -1289,7 +1677,7 @@
 
         <div class="flex items-center justify-between border-t border-neutral-200 dark:border-white/10 pt-4">
           <div class="text-xs text-neutral-500 dark:text-neutral-400">
-            Target Output: <span class="text-neutral-900 dark:text-white font-bold">{currentOutput?.name || "None selected"}</span>
+            Target Output: <span class="text-neutral-900 dark:text-white font-bold">{currentOutput ? outputDisplayName(currentOutput) : "None selected"}</span>
           </div>
 
           <button
@@ -1415,16 +1803,14 @@
         <div>
           <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">Coded Template</label>
           <select bind:value={newOutputTemplate} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white">
-            {#if newOutputType === 'carousel'}
-              <option value="mokultur-editorial-v1">Mokultur Editorial V1 (1080x1350)</option>
-              <option value="tmpl_mokultur_white_images">Mokultur Classic White Images (1080x1350)</option>
-              <option value="tmpl_mokultur_spotlight_images">Pop Culture Spotlight Images (1080x1350)</option>
+            {#if availableTemplates.length > 0}
+              {#each availableTemplates as template}
+                <option value={template.id}>{template.name} ({template.dimensions?.width || 1080}x{template.dimensions?.height || (newOutputType === 'carousel' ? 1350 : 1920)})</option>
+              {/each}
             {:else}
-              <option value="tmpl_mokultur_white_reels">Mokultur Classic White Reels (1080x1920)</option>
-              <option value="tmpl_pop_culture_spotlight_reels">Pop Culture Spotlight Reels (1080x1920)</option>
-              <option value="tmpl_culture_collage_reels">Culture Collage Reels (1080x1920)</option>
-              <option value="berita-headline-atas">Mokultur Headline Atas (Dark)</option>
-              <option value="mokultur-reel-v1">Mokultur Reel V1 (1080x1920)</option>
+              <option value={newOutputType === 'carousel' ? 'mokultur-editorial-v1' : 'tmpl_mokultur_white_reels'}>
+                {newOutputType === 'carousel' ? 'Mokultur Editorial V1' : 'Mokultur Classic White Reels'}
+              </option>
             {/if}
           </select>
         </div>
@@ -1438,37 +1824,275 @@
   </div>
 {/if}
 
+<style>
+  /* Hallmark · pre-emit critique: P4 H5 E4 S5 R5 V4 */
+  /* Hallmark · genre: editorial · macrostructure: workbench · tone: warm operational · anchor hue: terracotta */
+  .editor-page {
+    min-width: 0;
+    color: var(--dashboard-ink);
+  }
+
+  .editor-page h1,
+  .editor-page h2,
+  .editor-page h3,
+  .editor-page p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .editor-page :where(a, button, input, textarea, select):focus-visible {
+    outline: 2px solid var(--dashboard-focus);
+    outline-offset: 3px;
+  }
+
+  .editor-notice {
+    border-color: var(--dashboard-line) !important;
+    background: var(--dashboard-surface) !important;
+    color: var(--dashboard-ink-soft) !important;
+    box-shadow: none;
+  }
+
+  .editor-notice--processing { border-color: var(--dashboard-line-strong) !important; }
+  .editor-notice--error { border-color: var(--dashboard-accent) !important; }
+  .editor-notice button { min-width: 2.75rem; min-height: 2.75rem; }
+
+  .editor-header {
+    border-color: var(--dashboard-line) !important;
+    background: var(--dashboard-surface) !important;
+    box-shadow: var(--dashboard-shadow);
+  }
+
+  .editor-header__copy { min-width: 0; }
+  .editor-header h1 { max-width: 62rem; font-size: clamp(1.65rem, 3vw, 2.7rem); line-height: 1.02; }
+  .editor-header__meta { row-gap: 0.45rem; }
+  .editor-back { min-height: 2.75rem; padding: 0.5rem 0.2rem; white-space: nowrap; }
+  .editor-chip { min-height: 1.8rem; align-items: center; }
+  .editor-stage { min-height: 1.8rem; }
+  .editor-header__actions { min-height: 2.75rem; }
+  .editor-button { min-height: 2.75rem; white-space: nowrap; }
+
+  .editor-tabs {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dashboard-line-strong) transparent;
+  }
+
+  .editor-tab {
+    min-height: 2.75rem;
+    flex: 0 0 auto;
+    border-bottom-width: 2px !important;
+    border-color: transparent !important;
+    border-radius: 0.55rem 0.55rem 0 0 !important;
+    color: var(--dashboard-muted) !important;
+    background: transparent !important;
+    white-space: nowrap;
+  }
+
+  .editor-tab:hover {
+    color: var(--dashboard-ink) !important;
+    background: var(--dashboard-surface-alt) !important;
+  }
+
+  .editor-tab[aria-selected="true"] {
+    border-color: var(--dashboard-accent) !important;
+    color: var(--dashboard-ink) !important;
+    background: var(--dashboard-surface) !important;
+  }
+
+  .editor-action-dock {
+    border-color: var(--dashboard-line) !important;
+    background: color-mix(in srgb, var(--dashboard-surface) 94%, transparent) !important;
+  }
+
+  .editor-page :global(input:not([type="range"])),
+  .editor-page :global(textarea),
+  .editor-page :global(select) {
+    min-height: 2.75rem;
+    border-color: var(--dashboard-line) !important;
+    background: var(--dashboard-surface-alt) !important;
+    color: var(--dashboard-ink) !important;
+  }
+
+  .editor-page :global(input:not([type="range"]):focus),
+  .editor-page :global(textarea:focus),
+  .editor-page :global(select:focus) {
+    border-color: var(--dashboard-focus) !important;
+    box-shadow: 0 0 0 1px var(--dashboard-focus) !important;
+    outline: 2px solid transparent;
+  }
+
+  /* The workspace still uses Tailwind utility surfaces internally. Map those
+     legacy utilities to the shared editorial foundation at the page boundary. */
+  .editor-page :global(.bg-white),
+  .editor-page :global([class*="bg-[#12151C]"]) {
+    background-color: var(--dashboard-surface) !important;
+  }
+
+  .editor-page :global(.bg-neutral-50),
+  .editor-page :global(.bg-neutral-100),
+  .editor-page :global([class*="bg-[#0B0D11]"]) {
+    background-color: var(--dashboard-surface-alt) !important;
+  }
+
+  .editor-page :global([class*="border-neutral-200"]),
+  .editor-page :global([class*="border-neutral-300"]),
+  .editor-page :global([class*="border-white"]) {
+    border-color: var(--dashboard-line) !important;
+  }
+
+  .editor-page :global(.text-neutral-900),
+  .editor-page :global(.text-neutral-800),
+  .editor-page :global(.text-black) {
+    color: var(--dashboard-ink) !important;
+  }
+
+  .editor-page :global(.text-neutral-700),
+  .editor-page :global(.text-neutral-600) {
+    color: var(--dashboard-ink-soft) !important;
+  }
+
+  .editor-page :global(.text-neutral-500),
+  .editor-page :global(.text-neutral-400) {
+    color: var(--dashboard-muted) !important;
+  }
+
+  .editor-page :global(button.bg-black) {
+    background-color: var(--dashboard-accent) !important;
+    color: var(--dashboard-accent-ink) !important;
+  }
+
+  .editor-page :global(button.bg-black):hover {
+    background-color: var(--dashboard-focus-surface) !important;
+    color: var(--dashboard-focus-ink) !important;
+  }
+
+  .editor-page :global(input),
+  .editor-page :global(textarea),
+  .editor-page :global(select) {
+    caret-color: var(--dashboard-accent);
+  }
+
+  .editor-page :global(::selection) {
+    background: var(--dashboard-accent-soft);
+    color: var(--dashboard-ink);
+  }
+
+  .editor-page :global(button:disabled) {
+    cursor: not-allowed;
+  }
+
+  .carousel-workspace {
+    display: grid;
+    grid-template-columns: minmax(15rem, 0.72fr) minmax(22rem, 1.28fr);
+    grid-template-areas:
+      "preview editor"
+      "filmstrip editor"
+      "media editor";
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .carousel-preview { grid-area: preview; width: min(100%, 25rem); min-width: 0; justify-self: center; }
+  .carousel-filmstrip { grid-area: filmstrip; min-width: 0; }
+  .carousel-editor { grid-area: editor; min-width: 0; }
+  .carousel-media-controls { grid-area: media; min-width: 0; background: var(--dashboard-surface); }
+
+  .carousel-add-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+  .carousel-add, .media-slot-button {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--dashboard-line);
+    border-radius: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--dashboard-surface-alt);
+    color: var(--dashboard-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: background-color 160ms var(--ease-out, ease), border-color 160ms var(--ease-out, ease), transform 160ms var(--ease-out, ease);
+  }
+  .carousel-add:hover, .media-slot-button:hover { border-color: var(--dashboard-line-strong); background: var(--dashboard-surface); }
+  .carousel-add:active, .media-slot-button:active { transform: translateY(1px); }
+  .carousel-add--featured { border-color: var(--dashboard-accent); background: var(--dashboard-accent-soft); }
+  .carousel-slide-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.65rem; }
+  .carousel-slide-card { position: relative; min-width: 0; border: 1px solid var(--dashboard-line); border-radius: 0.85rem; background: var(--dashboard-surface-alt); cursor: pointer; overflow: hidden; transition: border-color 160ms var(--ease-out, ease), background-color 160ms var(--ease-out, ease), transform 160ms var(--ease-out, ease); }
+  .carousel-slide-card:hover { border-color: var(--dashboard-line-strong); transform: translateY(-1px); }
+  .carousel-slide-card.is-selected { border-color: var(--dashboard-accent); background: var(--dashboard-surface); box-shadow: inset 0 0 0 1px var(--dashboard-accent); }
+  .carousel-slide-card__thumb { aspect-ratio: 4 / 5; display: grid; place-items: center; overflow: hidden; background: var(--dashboard-focus-surface); color: var(--dashboard-on-ink-muted); }
+  .carousel-slide-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .carousel-slide-card__copy { display: grid; gap: 0.2rem; padding: 0.6rem; }
+  .carousel-slide-card__eyebrow { color: var(--dashboard-muted); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+  .carousel-slide-card__title { overflow: hidden; color: var(--dashboard-ink); font-size: 0.75rem; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-slide-card__actions { display: flex; position: absolute; top: 0.35rem; right: 0.35rem; gap: 0.1rem; padding: 0.15rem; border: 1px solid color-mix(in srgb, var(--dashboard-line) 75%, transparent); border-radius: 0.5rem; background: color-mix(in srgb, var(--dashboard-surface) 92%, transparent); }
+  .carousel-slide-card__actions button { min-width: 1.55rem; min-height: 1.55rem; border-radius: 0.3rem; }
+  .media-slot-button { width: 100%; justify-content: flex-start; margin-top: 0.4rem; text-align: left; }
+  .media-slot-button span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .asset-picker { width: min(42rem, 100%); max-height: min(46rem, 92dvh); display: flex; flex-direction: column; padding: 1.25rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); color: var(--dashboard-ink); box-shadow: var(--dashboard-shadow); }
+  .asset-picker__upload { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem; border: 1px dashed var(--dashboard-line-strong); border-radius: 0.85rem; background: var(--dashboard-surface-alt); }
+  .asset-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.65rem; overflow-y: auto; padding: 0.2rem; }
+  .asset-picker__asset { overflow: hidden; border: 1px solid var(--dashboard-line); border-radius: 0.75rem; background: var(--dashboard-surface-alt); text-align: left; }
+  .asset-picker__asset:hover, .asset-picker__asset.is-selected { border-color: var(--dashboard-accent); }
+  .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--dashboard-focus-surface); }
+  .asset-picker__asset span { display: block; overflow: hidden; padding: 0.45rem; color: var(--dashboard-ink); font-size: 0.6875rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    .editor-header { padding: 1rem !important; }
+    .editor-header__actions { width: 100%; }
+    .editor-button { width: 100%; justify-content: center; }
+    .editor-tabs { margin-inline: -0.25rem; padding-inline: 0.25rem; }
+    .carousel-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "filmstrip" "editor" "media"; gap: 0.75rem; }
+    .carousel-slide-list { display: flex; overflow-x: auto; padding-bottom: 0.2rem; scroll-snap-type: x proximity; }
+    .carousel-slide-card { flex: 0 0 8rem; scroll-snap-align: start; }
+    .carousel-add-actions { grid-template-columns: minmax(0, 1fr); }
+    .asset-picker { padding: 1rem; }
+    .asset-picker__upload { align-items: flex-start; flex-direction: column; }
+  }
+</style>
+
 <!-- Modal: Asset Picker -->
 {#if showAssetPickerModal}
-  <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl text-neutral-900 dark:text-white">
-      <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3">
-        <h3 class="text-sm font-bold text-neutral-900 dark:text-white">Select Content Asset</h3>
-        <button on:click={() => (showAssetPickerModal = false)} class="text-neutral-400 hover:text-black dark:hover:text-white transition-colors">&times;</button>
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="presentation">
+    <div class="asset-picker gap-4" role="dialog" aria-modal="true" aria-labelledby="asset-picker-title">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs font-bold uppercase tracking-[0.12em] text-neutral-500">Library content</p>
+          <h3 id="asset-picker-title" class="mt-1 text-base font-bold">Pilih gambar untuk slide</h3>
+        </div>
+        <button type="button" on:click={() => (showAssetPickerModal = false)} class="min-h-11 min-w-11 rounded-xl border border-neutral-200 text-neutral-700 hover:bg-neutral-100" aria-label="Tutup pemilih gambar">&times;</button>
       </div>
-
-      {#if assets.length === 0}
-        <p class="text-xs text-neutral-400 py-8 text-center">No media assets in this content.</p>
+      <div class="asset-picker__upload">
+        <div>
+          <p class="text-sm font-bold">Upload gambar baru</p>
+          <p class="mt-1 text-xs text-neutral-500">JPG, PNG, atau WebP · maksimal 20 MB</p>
+        </div>
+        <button type="button" class="carousel-add carousel-add--featured" disabled={isUploadingAsset} on:click={() => assetUploadInput?.click()}>
+          <Icon name="upload" size={15} /><span>{isUploadingAsset ? "Mengunggah…" : "Upload gambar"}</span>
+        </button>
+        <input bind:this={assetUploadInput} class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadContentAsset} />
+      </div>
+      {#if assetUploadError}<p class="text-xs font-medium text-red-700" role="alert">{assetUploadError}</p>{/if}
+      {#if imageAssets.length === 0}
+        <p class="py-8 text-center text-sm text-neutral-500">Belum ada gambar. Upload untuk mulai memakai gambar pada slide ini.</p>
       {:else}
-        <div class="grid grid-cols-3 gap-3 max-h-80 overflow-y-auto p-1">
-          {#each assets as ast}
+        <div class="asset-picker__grid" aria-label="Daftar gambar content">
+          {#each imageAssets as ast}
             <button
               type="button"
-              class="border border-neutral-200 dark:border-white/10 rounded-xl overflow-hidden bg-neutral-50 dark:bg-[#0B0D11] hover:border-black dark:hover:border-white transition-all text-left shadow-2xs"
+              class:is-selected={currentSlide?.content?.[assetPickerSlot] === ast.id}
+              class="asset-picker__asset"
               on:click={() => {
                 if (currentSlide) {
-                  currentSlide.content.image = `/api/storage/${ast.storageKey}`;
-                  handleUpdateSlideContent();
+                  currentSlide.content[assetPickerSlot] = ast.id;
+                  void handleUpdateSlideContent();
                 }
                 showAssetPickerModal = false;
               }}
             >
-              <div class="h-24 bg-neutral-200 dark:bg-black/40 overflow-hidden">
-                <img src="/api/storage/{ast.storageKey}" alt={ast.originalFilename || "Asset"} class="w-full h-full object-cover" />
-              </div>
-              <div class="p-2 text-[10px] font-mono truncate text-neutral-800 dark:text-neutral-200">
-                {ast.originalFilename || ast.id}
-              </div>
+              <img src="/api/storage/{ast.storageKey}" alt={ast.originalFilename || "Gambar content"} />
+              <span>{ast.originalFilename || ast.id}</span>
             </button>
           {/each}
         </div>

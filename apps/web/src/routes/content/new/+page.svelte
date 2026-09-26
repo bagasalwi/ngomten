@@ -1,9 +1,10 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
+  import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
   import Icon from "$lib/components/Icon.svelte";
 
-  let mode: "x" | "upload" | "text" = "x";
+  let mode: "url" | "upload" | "text" = "url";
   let sourceUrl = "";
   let sourceText = "";
   let context = "";
@@ -14,6 +15,8 @@
   let imageTemplateId = "tmpl_mokultur_white_images";
   let isSubmitting = false;
   let errorMessage = "";
+  const newsNewTemplateId = "tmpl_mokultur_news_new_images";
+  $: imageTemplateOptions = IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(imageMode));
 
   function selectMode(nextMode: typeof mode) {
     mode = nextMode;
@@ -24,15 +27,28 @@
     previewUrls.forEach((url) => URL.revokeObjectURL(url));
     sourceFiles = Array.from((event.currentTarget as HTMLInputElement).files || []);
     previewUrls = sourceFiles.filter((file) => file.type.startsWith("image/")).map((file) => URL.createObjectURL(file));
-    if (sourceFiles.length > 1) imageMode = "carousel";
+    if (sourceFiles.length > 3 || (sourceFiles.length > 1 && imageTemplateId !== newsNewTemplateId)) imageMode = "carousel";
+    if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
+  }
+
+  function handleImageModeChange(event: Event) {
+    const nextMode = (event.currentTarget as HTMLSelectElement).value as typeof imageMode;
+    if (nextMode === "single" && sourceFiles.length > 3) {
+      errorMessage = "Mokultur News New menerima maksimal 3 gambar untuk satu output.";
+      return;
+    }
+    imageMode = nextMode;
+    errorMessage = "";
+    if (imageMode === "single" && sourceFiles.length > 1) imageTemplateId = newsNewTemplateId;
+    if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
   }
 
   onMount(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)));
 
   async function handleSubmit() {
     errorMessage = "";
-    if (mode === "x" && !sourceUrl.trim()) {
-      errorMessage = "Masukkan URL status X yang ingin diproses.";
+    if (mode === "url" && !sourceUrl.trim()) {
+      errorMessage = "Masukkan link post atau video yang ingin diproses.";
       return;
     }
     if (mode === "text" && !sourceText.trim()) {
@@ -45,6 +61,10 @@
     }
     if (mode === "upload" && !context.trim() && !sourceText.trim()) {
       errorMessage = "Editorial Context wajib untuk upload agar AI memahami isi media.";
+      return;
+    }
+    if (mode === "upload" && imageMode === "single" && imageTemplateId === newsNewTemplateId && sourceFiles.length > 3) {
+      errorMessage = "Mokultur News New menerima maksimal 3 gambar untuk satu output.";
       return;
     }
 
@@ -67,7 +87,7 @@
         headers = { "Content-Type": "application/json" };
         body = JSON.stringify({
           sourceType: mode,
-          sourceUrl: mode === "x" ? sourceUrl.trim() : undefined,
+          sourceUrl: mode === "url" ? sourceUrl.trim() : undefined,
           sourceText: mode === "text" ? sourceText.trim() : undefined,
           context: context.trim() || undefined,
         });
@@ -104,7 +124,7 @@
       <legend class="mb-3 text-sm font-semibold text-neutral-800 dark:text-slate-200">Pilih source content</legend>
       <div class="grid gap-3 sm:grid-cols-3">
         {#each [
-          { key: "x", label: "X / Twitter", icon: "x", description: "Import post dan media" },
+          { key: "url", label: "Post / video link", icon: "video", description: "X, YouTube, TikTok, Facebook" },
           { key: "upload", label: "Upload", icon: "assets", description: "Video, gambar, atau dokumen" },
           { key: "text", label: "Source Text", icon: "captions", description: "Materi editorial tertulis" },
         ] as option}
@@ -124,10 +144,11 @@
     </fieldset>
 
     <div class="space-y-4">
-      {#if mode === "x"}
+      {#if mode === "url"}
         <div>
-          <label for="sourceUrl" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">URL status X</label>
-          <input id="sourceUrl" type="url" bind:value={sourceUrl} placeholder="https://x.com/account/status/1234567890" class="w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white" />
+          <label for="sourceUrl" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">Link post atau video</label>
+          <input id="sourceUrl" type="url" bind:value={sourceUrl} placeholder="https://www.youtube.com/watch?v=..." class="w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white" />
+          <p class="mt-1.5 text-xs text-neutral-600 dark:text-slate-400">Gunakan link publik ke satu post atau video. Playlist, live stream, dan konten privat belum didukung.</p>
         </div>
       {:else if mode === "upload"}
         <div>
@@ -146,18 +167,22 @@
               </div>
               <div class="grid gap-3 sm:grid-cols-2">
                 <label class="text-xs font-semibold text-neutral-700 dark:text-slate-300">Output
-                  <select bind:value={imageMode} disabled={sourceFiles.length > 1} class="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
+                  <select value={imageMode} on:change={handleImageModeChange} class="mt-1 block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
                     <option value="single">Gambar Tunggal</option>
                     <option value="carousel">Carousel</option>
                   </select>
                 </label>
                 <label class="text-xs font-semibold text-neutral-700 dark:text-slate-300">Template gambar
-                  <select bind:value={imageTemplateId} class="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
-                    <option value="tmpl_mokultur_white_images">Mokultur Classic White</option>
-                    <option value="tmpl_mokultur_spotlight_images">Pop Culture Spotlight</option>
+                  <select bind:value={imageTemplateId} class="mt-1 block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
+                    {#each imageTemplateOptions as template}
+                      <option value={template.id}>{template.name}</option>
+                    {/each}
                   </select>
                 </label>
               </div>
+              {#if imageTemplateId === newsNewTemplateId}
+                <p class="text-xs leading-relaxed text-neutral-500 dark:text-slate-400">Satu hingga tiga gambar akan disusun menjadi satu desain. Urutan panel dan crop dapat diatur setelah draft dibuat.</p>
+              {/if}
             </div>
           {/if}
         </div>

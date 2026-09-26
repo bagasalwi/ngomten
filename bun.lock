@@ -111,6 +111,7 @@
       "name": "@mokusocial/media-processing",
       "version": "1.0.0",
       "dependencies": {
+        "@ffprobe-installer/ffprobe": "^2.1.2",
         "@mokusocial/shared": "workspace:*",
         "@mokusocial/storage": "workspace:*",
       },

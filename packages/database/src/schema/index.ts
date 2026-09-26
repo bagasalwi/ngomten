@@ -17,6 +17,7 @@ export const users = mysqlTable("users", {
   passwordHash: varchar("password_hash", { length: 255 }),
   name: varchar("name", { length: 255 }).notNull(),
   role: varchar("role", { length: 64 }).default("editor").notNull(),
+  sessionVersion: int("session_version").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -64,6 +65,7 @@ export const contentOutputs = mysqlTable("content_outputs", {
   templateId: varchar("template_id", { length: 128 }).references(() => templates.id),
   templateVersion: int("template_version"),
   config: json("config").$type<Record<string, any>>().notNull(),
+  activeRenderId: varchar("active_render_id", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -75,6 +77,8 @@ export const mediaAssets = mysqlTable("media_assets", {
     .references(() => contents.id, { onDelete: "cascade" })
     .notNull(),
   outputId: varchar("output_id", { length: 128 }),
+  renderId: varchar("render_id", { length: 128 }),
+  position: int("position"),
   role: varchar("role", { length: 64 }).notNull(),
   type: varchar("type", { length: 64 }).notNull(),
   mimeType: varchar("mime_type", { length: 128 }).notNull(),
@@ -112,6 +116,12 @@ export const renders = mysqlTable("renders", {
   templateVersion: int("template_version"),
   input: json("input").$type<Record<string, any>>().notNull(),
   status: varchar("status", { length: 64 }).default("pending").notNull(),
+  executor: varchar("executor", { length: 32 }).default("client").notNull(),
+  inputRevision: varchar("input_revision", { length: 128 }),
+  ownerId: varchar("owner_id", { length: 128 }),
+  leaseExpiresAt: timestamp("lease_expires_at"),
+  progress: int("progress").default(0).notNull(),
+  terminalReason: varchar("terminal_reason", { length: 128 }),
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   error: text("error"),

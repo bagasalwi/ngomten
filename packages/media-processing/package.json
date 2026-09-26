@@ -4,6 +4,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2",
     "@mokusocial/shared": "workspace:*",
     "@mokusocial/storage": "workspace:*"
   }

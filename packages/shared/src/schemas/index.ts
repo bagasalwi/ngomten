@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ContentType, ContentStatus, Platform } from "../constants";
 
 export const CreateContentSchema = z.object({
-  sourceType: z.enum(["x", "upload", "text"]).default("x"),
+  sourceType: z.enum(["x", "url", "upload", "text"]).default("x"),
   sourceUrl: z.string().url().optional().or(z.literal("")),
   sourceText: z.string().optional(),
   context: z.string().optional(),

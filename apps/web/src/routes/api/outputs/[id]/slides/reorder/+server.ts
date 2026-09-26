@@ -1,6 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentEngine } from "@mokusocial/content-engine";
+import { db, schema } from "@mokusocial/database";
+import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request }) => {
   const body = await request.json();
@@ -9,5 +11,6 @@ export const POST: RequestHandler = async ({ params, request }) => {
   }
 
   await contentEngine.reorderSlides(params.id, body.slideIds);
+  await db.update(schema.contentOutputs).set({ status: "ready", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, params.id));
   return json({ success: true });
 };

@@ -2,8 +2,7 @@ import type { PageServerLoad } from "./$types";
 import { db, schema, getAiConfig, toPublicAiConfig } from "@mokusocial/database";
 
 export const load: PageServerLoad = async () => {
-  const socialAccounts = await db.select().from(schema.socialAccounts);
-  const aiConfig = await getAiConfig();
+  const [socialAccounts, aiConfig] = await Promise.all([db.select().from(schema.socialAccounts), getAiConfig()]);
 
   return {
     socialAccounts,

@@ -218,6 +218,7 @@ Never use the em dash character "—".`;
     { id: "tmpl_mokultur_white_reels", name: "Mokultur Classic White Reels (1080x1920)", slug: "mokultur-white", type: "video" as const },
     { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White Images (1080x1350)", slug: "mokultur-white-images", type: "carousel" as const },
     { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight Images", slug: "mokultur-spotlight-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_news_new_images", name: "Mokultur News New", slug: "mokultur-news-new-images", type: "carousel" as const },
     { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight Reels", slug: "pop-culture-spotlight", type: "video" as const },
     { id: "tmpl_culture_collage_reels", name: "Culture Collage Reels", slug: "culture-collage", type: "video" as const },
     { id: "tmpl_news_headline_atas", name: "Berita: Headline Atas (News Reel)", slug: "berita-headline-atas", type: "video" as const },
@@ -242,8 +243,14 @@ Never use the em dash character "—".`;
         type: nt.type,
         version: 1,
         renderer: nt.type === "video" ? "remotion" : "html",
-        defaultConfig: { width: 1080, height: nt.type === "video" ? 1920 : 1350 },
-        schema: {},
+        defaultConfig: nt.id === "tmpl_mokultur_white_reels"
+          ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white", headlineLetterSpacing: -3, mediaScale: 1.5 }
+          : nt.id === "tmpl_news_split_card"
+          ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "split", headlineSize: 60, headlineLineHeight: 1.05, mediaFit: "blur-backdrop", mediaScale: 1.4, cardBg: "#0F172A" }
+          : nt.id === "tmpl_mokultur_news_new_images"
+          ? { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic" }
+          : { width: 1080, height: nt.type === "video" ? 1920 : 1350 },
+        schema: nt.id === "tmpl_mokultur_news_new_images" ? { slideTypes: ["cover"] } : {},
         isActive: true,
       });
     }

@@ -51,6 +51,18 @@ export const MOKULTUR_WHITE_IMAGES: TemplateDefinition = {
         { key: "source", label: "Source Attribution", type: "text" },
       ],
     },
+    fullImage: {
+      type: "fullImage",
+      name: "Full Image",
+      description: "Full-bleed image slide with an optional headline or source overlay.",
+      defaultContent: { image: "", cropX: 50, cropY: 50, overlay: "none", headline: "", source: "" },
+      fields: [
+        { key: "image", label: "Image", type: "asset", required: true },
+        { key: "overlay", label: "Overlay", type: "select", options: ["none", "headline", "credit", "headline-credit"], default: "none" },
+        { key: "headline", label: "Headline", type: "text" },
+        { key: "source", label: "Source Attribution", type: "text" },
+      ],
+    },
   },
 };
 

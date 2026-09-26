@@ -3,9 +3,19 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { eq } from "drizzle-orm";
+import { validateEditorialStyleOverrides } from "@mokusocial/template-engine";
 
 export const PATCH: RequestHandler = async ({ params, request }) => {
   const body = await request.json();
+  const styleError = validateEditorialStyleOverrides(body.styleOverrides);
+  if (styleError) return json({ error: styleError }, { status: 400 });
+
+  const [existing] = await db
+    .select({ outputId: schema.carouselSlides.outputId })
+    .from(schema.carouselSlides)
+    .where(eq(schema.carouselSlides.id, params.id))
+    .limit(1);
+  if (!existing) return json({ error: "Slide not found" }, { status: 404 });
 
   await db
     .update(schema.carouselSlides)
@@ -14,6 +24,11 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
       updatedAt: new Date(),
     })
     .where(eq(schema.carouselSlides.id, params.id));
+
+  await db
+    .update(schema.contentOutputs)
+    .set({ status: "ready", updatedAt: new Date() })
+    .where(eq(schema.contentOutputs.id, existing.outputId));
 
   const [updated] = await db
     .select()

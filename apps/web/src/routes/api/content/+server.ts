@@ -3,29 +3,43 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { buildImageSourceKey, buildSourceKey, contentEngine, inferMediaType, isSupportedImageBytes, validateImageDraftIntent } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { JobType } from "@mokusocial/shared";
-import { desc, eq } from "drizzle-orm";
+import { JobType, parseVideoLink } from "@mokusocial/shared";
+import { count, desc, eq } from "drizzle-orm";
+import { IMAGE_DESIGNS, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
+import { getWorkflowProgress } from "$lib/workflow";
 
-export const GET: RequestHandler = async () => {
-  const contents = await db
-    .select()
-    .from(schema.contents)
-    .orderBy(desc(schema.contents.createdAt));
+export const GET: RequestHandler = async ({ url }) => {
+  const requestedLimit = Number(url.searchParams.get("limit"));
+  const requestedOffset = Number(url.searchParams.get("offset"));
+  const isPaginated = Number.isFinite(requestedLimit) && requestedLimit > 0;
+  const limit = Math.min(Math.floor(requestedLimit || 0), 50);
+  const offset = Math.max(Math.floor(requestedOffset || 0), 0);
+  const contents = isPaginated
+    ? await db.select().from(schema.contents).orderBy(desc(schema.contents.createdAt)).limit(limit).offset(offset)
+    : await db.select().from(schema.contents).orderBy(desc(schema.contents.createdAt));
+  const [{ total }] = await db.select({ total: count() }).from(schema.contents);
   const outputs = await db.select().from(schema.contentOutputs);
-  const outputCountMap = new Map<string, number>();
+  const outputMap = new Map<string, typeof outputs>();
   for (const output of outputs) {
-    outputCountMap.set(output.contentId, (outputCountMap.get(output.contentId) || 0) + 1);
+    outputMap.set(output.contentId, [...(outputMap.get(output.contentId) || []), output]);
   }
 
+  const items = contents.map((content) => ({
+    ...content,
+    ...getWorkflowProgress(content, outputMap.get(content.id) || []),
+  }));
+
   return json({
-    contents: contents.map((content) => ({
-      ...content,
-      outputCount: outputCountMap.get(content.id) || 0,
-    })),
+    contents: items,
+    total,
+    nextOffset: isPaginated ? offset + items.length : items.length,
+    hasMore: isPaginated ? offset + items.length < total : false,
   });
 };
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const currentUser = (locals as any).user;
+  if (!currentUser?.id) throw error(401, "Unauthorized");
   const requestContentType = request.headers.get("content-type") || "";
 
   if (requestContentType.includes("multipart/form-data")) {
@@ -48,7 +62,6 @@ export const POST: RequestHandler = async ({ request }) => {
       throw error(400, "Maksimal 10 gambar, 20 MB per gambar, dan 100 MB total.");
     }
     if (isImageBatch) {
-      if (sourceFiles.length > 1 && effectiveImageMode !== "carousel") throw error(400, "Beberapa gambar hanya dapat dibuat sebagai carousel.");
       const intentError = validateImageDraftIntent({ imageMode: effectiveImageMode as any, variantId, imageTemplateId, sourceAssetIds: sourceFiles.map((_, index) => String(index)) });
       if (intentError) throw error(400, intentError);
     }
@@ -67,7 +80,7 @@ export const POST: RequestHandler = async ({ request }) => {
       originalFilename: sourceFiles[0].name,
       sourceText: sourceText || undefined,
       context: context || undefined,
-      createdBy: "usr_admin",
+      createdBy: currentUser.id,
       enqueueProcessing: false,
     });
 
@@ -104,38 +117,58 @@ export const POST: RequestHandler = async ({ request }) => {
     if (isImageBatch) {
       const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, result.content.id));
       const sourceAssetIds = assets.filter((asset) => asset.role === "source").sort((a, b) => Number(a.metadata?.sourceOrder ?? 0) - Number(b.metadata?.sourceOrder ?? 0)).map((asset) => asset.id);
-      const existingImageOutput = (await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, result.content.id))).find((output) => ["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images"].includes(output.templateId || ""));
+      const imageTemplateIds = IMAGE_DESIGNS.map((template) => template.id as string);
+      const existingImageOutput = (await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, result.content.id))).find((output) => imageTemplateIds.includes(output.templateId || ""));
       if (!existingImageOutput) {
         const [imageTemplate] = await db.select().from(schema.templates).where(eq(schema.templates.id, imageTemplateId)).limit(1);
         if (!imageTemplate) {
+          const definition = templateRegistry.get(imageTemplateId);
+          if (!definition) throw error(400, "Template gambar tidak valid.");
           await db.insert(schema.templates).values({
             id: imageTemplateId,
-            name: imageTemplateId === "tmpl_mokultur_white_images" ? "Mokultur Classic White Images" : "Pop Culture Spotlight Images",
-            slug: imageTemplateId === "tmpl_mokultur_white_images" ? "mokultur-white-images" : "mokultur-spotlight-images",
-            type: "carousel",
+            name: definition.name,
+            slug: definition.slug,
+            type: definition.type,
             version: 1,
-            renderer: "html",
-            defaultConfig: { width: 1080, height: 1350 },
-            schema: { slideTypes: ["cover", "textImage"] },
+            renderer: definition.renderer,
+            defaultConfig: resolveTemplateConfig(definition.slug, definition.dimensions),
+            schema: { slideTypes: Object.keys(definition.slideTypes || {}) },
             isActive: true,
           }).catch(() => {});
         }
-        const slides = sourceAssetIds.map((assetId, index) => ({
-          templateSlideType: index === 0 ? "cover" as const : "textImage" as const,
-          content: index === 0
-            ? { badge: "KULTUR", title: result.content.title, image: assetId, source: "" }
-            : { badge: "KULTUR", heading: result.content.title, body: context || sourceText || "", image: assetId, source: "" },
-          styleOverrides: { variantId },
-        }));
-        if (effectiveImageMode === "carousel" && slides.length === 1) {
+        const isNewsNew = imageTemplateId === "tmpl_mokultur_news_new_images";
+        const initialNewsContent = {
+          badge: "MOKULTUR NEWS",
+          title: result.content.title,
+          subtitle: context || sourceText || "",
+          source: "",
+          image: sourceAssetIds[0],
+          secondaryImage: sourceAssetIds[1] || "",
+          tertiaryImage: sourceAssetIds[2] || "",
+          cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
+        };
+        const slides = isNewsNew
+          ? [{ templateSlideType: "cover" as const, content: initialNewsContent, styleOverrides: { variantId } }]
+          : sourceAssetIds.map((assetId, index) => ({
+              templateSlideType: index === 0 ? "cover" as const : "textImage" as const,
+              content: index === 0
+                ? { badge: "KULTUR", title: result.content.title, image: assetId, source: "" }
+                : { badge: "KULTUR", heading: result.content.title, body: context || sourceText || "", image: assetId, source: "" },
+              styleOverrides: { variantId },
+            }));
+        if (!isNewsNew && effectiveImageMode === "carousel" && slides.length === 1) {
           slides.push({ templateSlideType: "textImage", content: { badge: "KULTUR", heading: result.content.title, body: context || sourceText || "", image: sourceAssetIds[0], source: "" }, styleOverrides: { variantId } });
         }
         await contentEngine.createOutput({
           contentId: result.content.id,
           type: "carousel",
-          name: `${effectiveImageMode === "single" ? "Gambar Tunggal" : "Carousel"} — ${imageTemplateId === "tmpl_mokultur_white_images" ? "Classic White" : "Pop Culture Spotlight"}`,
+          name: `${effectiveImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${IMAGE_DESIGNS.find((template) => template.id === imageTemplateId)?.name || "Template Gambar"}`,
           templateId: imageTemplateId,
-          config: { imageMode: effectiveImageMode, imageTemplateId, variantId, sourceAssetIds, autoGenerated: true, aiSynced: false, aspectRatio: "4:5" },
+          config: {
+            imageMode: effectiveImageMode, imageTemplateId, variantId, sourceAssetIds,
+            autoGenerated: true, aiSynced: false, aspectRatio: "4:5",
+            ...(isNewsNew ? { autoSeed: initialNewsContent } : {}),
+          },
           initialSlides: slides,
         });
       }
@@ -149,21 +182,22 @@ export const POST: RequestHandler = async ({ request }) => {
 
   const body = await request.json().catch(() => ({}));
   const sourceType = body.sourceType === "manual" ? "text" : body.sourceType || "x";
-  if (!['x', 'text'].includes(sourceType)) {
-    throw error(400, "sourceType must be x, text, or a multipart upload");
+  if (!["x", "url", "text"].includes(sourceType)) {
+    throw error(400, "sourceType must be url, x, text, or a multipart upload");
   }
-  if (sourceType === "x" && !/(?:x\.com|twitter\.com)\/[^/]+\/status\/\d+/i.test(body.sourceUrl || "")) {
-    throw error(400, "A valid X status URL is required");
+  const videoLink = sourceType === "url" || sourceType === "x" ? parseVideoLink(body.sourceUrl) : null;
+  if ((sourceType === "url" || sourceType === "x") && (!videoLink || (sourceType === "x" && videoLink.platform !== "x"))) {
+    throw error(400, "Masukkan link post atau video publik dari X, YouTube, TikTok, atau Facebook.");
   }
   if (sourceType === "text" && !body.sourceText?.trim()) {
     throw error(400, "Source text is required");
   }
   const result = await contentEngine.createContent({
-    sourceType,
-    sourceUrl: body.sourceUrl,
+    sourceType: videoLink?.platform || sourceType,
+    sourceUrl: videoLink?.url,
     sourceText: body.sourceText,
     context: body.context,
-    createdBy: body.createdBy || "usr_admin",
+    createdBy: currentUser.id,
   });
 
   return json(result, { status: result.created ? 201 : 200 });

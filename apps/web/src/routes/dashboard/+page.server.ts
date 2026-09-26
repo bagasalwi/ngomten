@@ -1,6 +1,7 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { desc, eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
+import { getWorkflowProgress } from "$lib/workflow";
 
 export const load: PageServerLoad = async () => {
   const contents = await db
@@ -10,12 +11,6 @@ export const load: PageServerLoad = async () => {
     .limit(8);
 
   const outputs = await db.select().from(schema.contentOutputs);
-  const publications = await db
-    .select()
-    .from(schema.publications)
-    .orderBy(desc(schema.publications.createdAt))
-    .limit(5);
-
   const jobs = await db
     .select()
     .from(schema.jobs)
@@ -23,18 +18,20 @@ export const load: PageServerLoad = async () => {
     .limit(5);
 
   const renderedCount = outputs.filter((o) => o.status === "rendered").length;
-  const publishedCount = publications.filter((p) => p.status === "published").length;
+  const generatedCount = contents.filter((content) => getWorkflowProgress(content, outputs.filter((output) => output.contentId === content.id)).stage === "generated").length;
   const pendingJobsCount = jobs.filter((j) => j.status === "pending" || j.status === "running").length;
 
   return {
-    contents,
+    contents: contents.map((content) => ({
+      ...content,
+      stage: getWorkflowProgress(content, outputs.filter((output) => output.contentId === content.id)).stage,
+    })),
     stats: {
       totalContents: contents.length,
       renderedOutputs: renderedCount,
-      publishedPosts: publishedCount,
+      generatedContents: generatedCount,
       pendingJobs: pendingJobsCount,
     },
-    recentPublications: publications,
     recentJobs: jobs,
   };
 };

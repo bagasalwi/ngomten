@@ -3,6 +3,9 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import ffprobeInstaller from "@ffprobe-installer/ffprobe";
+import { parseVideoLink } from "@mokusocial/shared";
+export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
 
 export interface MediaMetadata {
   width?: number;
@@ -10,6 +13,13 @@ export interface MediaMetadata {
   duration?: number;
   format?: string;
   mimeType: string;
+  codec?: string;
+  fps?: number;
+  bitrate?: number;
+  rotation?: number;
+  hasAudio?: boolean;
+  pixelFormat?: string;
+  colorSpace?: string;
 }
 
 export interface DownloadedXMedia {
@@ -20,6 +30,7 @@ export interface DownloadedXMedia {
   width?: number;
   height?: number;
   duration?: number;
+  metadata?: Record<string, any>;
 }
 
 export interface DownloadXResult {
@@ -30,7 +41,127 @@ export interface DownloadXResult {
   metadata: Record<string, any>;
 }
 
+export interface DownloadVideoResult {
+  externalId?: string;
+  title: string;
+  text: string;
+  authorName?: string;
+  media: DownloadedXMedia[];
+}
+
+export class VideoImportRejection extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "VideoImportRejection";
+  }
+}
+
+const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
+const MAX_VIDEO_DURATION = 20 * 60;
+
+function ytDlpPath(): string {
+  const paths = [process.env.YT_DLP_PATH, path.resolve(process.cwd(), ".tools/yt-dlp-2026.08.19"), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
+  return paths.find((candidate) => candidate && (candidate === "yt-dlp" || fsSync.existsSync(candidate))) || "yt-dlp";
+}
+
 export class MediaProcessingService {
+  async downloadVideoFromUrl(url: string): Promise<DownloadVideoResult> {
+    const source = parseVideoLink(url);
+    if (!source || source.platform === "x") throw new VideoImportRejection("Link video tidak didukung.");
+    url = source.url;
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-video-"));
+    const binary = ytDlpPath();
+    const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", "node:/usr/bin/node"];
+    try {
+      const metadataOutput = await this.runBoundedYtDlp(binary, [
+        ...commonArgs, "--dump-single-json", "--skip-download", url,
+      ], tempDir, 90_000);
+      const metadata = JSON.parse(metadataOutput) as Record<string, any>;
+      if (metadata._type === "playlist" || metadata.is_live || ["is_live", "is_upcoming"].includes(metadata.live_status)) {
+        throw new VideoImportRejection("Playlist dan live stream tidak didukung. Gunakan link ke satu video yang sudah selesai.");
+      }
+      if (typeof metadata.duration === "number" && metadata.duration > MAX_VIDEO_DURATION) {
+        throw new VideoImportRejection("Video terlalu panjang. Batas impor adalah 20 menit.");
+      }
+      if (Math.max(metadata.filesize || 0, metadata.filesize_approx || 0) > MAX_VIDEO_BYTES) {
+        throw new VideoImportRejection("Video terlalu besar. Batas impor adalah 300 MB.");
+      }
+
+      const downloadedPath = (await this.runBoundedYtDlp(binary, [
+        ...commonArgs, "--max-filesize", "300M",
+        "-f", "bestvideo+bestaudio/best", "-S", "res,fps,br",
+        "--merge-output-format", "mp4", "--print", "after_move:filepath",
+        "-o", path.join(tempDir, "source.%(ext)s"), url,
+      ], tempDir, 15 * 60_000)).trim().split("\n").at(-1)?.trim();
+      if (!downloadedPath || !downloadedPath.startsWith(`${tempDir}${path.sep}`)) throw new Error("Video tidak dapat diunduh dari link ini.");
+      const stat = await fs.stat(downloadedPath);
+      if (stat.size === 0 || stat.size > MAX_VIDEO_BYTES) throw new VideoImportRejection("Video terlalu besar atau kosong. Batas impor adalah 300 MB.");
+      const extension = path.extname(downloadedPath).toLowerCase();
+      if (![".mp4", ".webm", ".mkv", ".mov"].includes(extension)) throw new VideoImportRejection("Format video dari sumber tidak didukung.");
+      const probed = await this.probeMedia(downloadedPath, extension.slice(1));
+      if (probed.duration && probed.duration > MAX_VIDEO_DURATION) throw new VideoImportRejection("Video terlalu panjang. Batas impor adalah 20 menit.");
+      if (!probed.width || !probed.height) throw new VideoImportRejection("File dari sumber tidak berisi video yang dapat diproses.");
+      const externalId = typeof metadata.id === "string" ? metadata.id : undefined;
+      const title = typeof metadata.title === "string" ? metadata.title.trim().slice(0, 512) : "";
+      const description = typeof metadata.description === "string" ? metadata.description.trim().slice(0, 12_000) : "";
+      const usableTitle = /^TikTok video #\d+$/i.test(title) ? "" : title;
+      return {
+        externalId,
+        title,
+        text: [usableTitle, description].filter(Boolean).join("\n\n"),
+        authorName: typeof metadata.uploader === "string" ? metadata.uploader : undefined,
+        media: [{
+          type: "video",
+          buffer: await fs.readFile(downloadedPath),
+          filename: `video-${externalId || "source"}-${Date.now()}${extension}`.replace(/[^a-zA-Z0-9._-]/g, "_"),
+          contentType: extension === ".webm" ? "video/webm" : extension === ".mov" ? "video/quicktime" : extension === ".mkv" ? "video/x-matroska" : "video/mp4",
+          width: probed.width,
+          height: probed.height,
+          duration: probed.duration,
+          metadata: { provider: "yt-dlp", sourceUrl: url, byteSize: stat.size, probe: probed },
+        }],
+      };
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  }
+
+  private runBoundedYtDlp(binary: string, args: string[], tempDir: string, timeoutMs: number): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const proc = spawn(binary, args, { detached: true });
+      let stdout = "";
+      let stderr = "";
+      let limitError = "";
+      const stop = (reason: string) => {
+        limitError = reason;
+        if (proc.pid) {
+          try { process.kill(-proc.pid, "SIGKILL"); } catch { proc.kill("SIGKILL"); }
+        }
+      };
+      const timeout = setTimeout(() => stop("Unduhan video melewati batas waktu."), timeoutMs);
+      const sizeCheck = setInterval(async () => {
+        try {
+          const files = await fs.readdir(tempDir);
+          const sizes = await Promise.all(files.map(async (name) => (await fs.stat(path.join(tempDir, name))).size));
+          if (sizes.reduce((total, size) => total + size, 0) > MAX_VIDEO_BYTES * 2) stop("Video terlalu besar. Batas impor adalah 300 MB.");
+        } catch { /* A completed download may remove temporary fragments. */ }
+      }, 2000);
+      const finish = () => { clearTimeout(timeout); clearInterval(sizeCheck); };
+      proc.stdout.on("data", (chunk) => {
+        stdout += chunk.toString();
+        if (stdout.length > 8 * 1024 * 1024) stop("Metadata video terlalu besar.");
+      });
+      proc.stderr.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-16_000); });
+      proc.on("error", (error) => { finish(); reject(error); });
+      proc.on("close", (code) => {
+        finish();
+        if (code === 0 && !limitError) resolve(stdout);
+        else if (limitError) reject(new VideoImportRejection(limitError));
+        else reject(new Error(stderr.trim().split("\n").at(-1) || "Video tidak dapat diunduh dari sumber ini."));
+      });
+    });
+  }
+
   /**
    * Download highest resolution media from X / Twitter URL using yt-dlp and direct fallbacks
    */
@@ -75,10 +206,11 @@ export class MediaProcessingService {
                   type: "video",
                   buffer: dl.buffer,
                   filename: `x-video-${tweetId}-${i + 1}.mp4`,
-                  contentType: "video/mp4",
-                  width: probed.width || vid.width || 1080,
-                  height: probed.height || vid.height || 1920,
-                  duration: probed.duration || vid.duration || 10,
+                  contentType: dl.contentType || "video/mp4",
+                  width: probed.width ?? vid.width,
+                  height: probed.height ?? vid.height,
+                  duration: probed.duration ?? vid.duration,
+                  metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: vid.url, probe: probed },
                 });
               } catch (dlErr) {
                 console.warn("Failed to download video from fxtwitter URL, will try yt-dlp", dlErr);
@@ -104,8 +236,9 @@ export class MediaProcessingService {
                   buffer: dl.buffer,
                   filename: `x-photo-${tweetId}-${i + 1}.jpg`,
                   contentType: dl.contentType,
-                  width: probed.width || photo.width,
-                  height: probed.height || photo.height,
+                  width: probed.width ?? photo.width,
+                  height: probed.height ?? photo.height,
+                  metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: photoUrl, probe: probed },
                 });
               } catch (err) {
                 console.warn("Failed to download photo from X", photoUrl, err);
@@ -118,31 +251,21 @@ export class MediaProcessingService {
       console.warn("fxtwitter metadata fetch error:", err);
     }
 
-    // 2. If no media was found yet via API, try yt-dlp (great for embedded videos)
-    if (media.length === 0) {
+    // 2. If no video was found via the API, try yt-dlp. Photos should not
+    // prevent a video fallback, and a direct API failure must not lose media.
+    if (!media.some((item) => item.type === "video")) {
       const tmpDir = path.join(os.tmpdir(), `ytdl-${Date.now()}`);
       await fs.mkdir(tmpDir, { recursive: true });
       const outTemplate = path.join(tmpDir, "%(id)s.%(ext)s");
 
       try {
-        const standardPaths = [
-          process.env.YT_DLP_PATH,
-          "/home/bagas/.local/bin/yt-dlp",
-          "/usr/local/bin/yt-dlp",
-          "/usr/bin/yt-dlp",
-          "yt-dlp",
-        ].filter(Boolean) as string[];
-
-        let ytDlpBin = "yt-dlp";
-        for (const p of standardPaths) {
-          if (p === "yt-dlp" || fsSync.existsSync(p)) {
-            ytDlpBin = p;
-            break;
-          }
-        }
-        await this.runCommand(ytDlpBin, [
+        await this.runCommand(ytDlpPath(), [
           "-f",
           "bestvideo+bestaudio/best",
+          "-S",
+          "res,fps,br",
+          "--merge-output-format",
+          "mp4",
           "--no-playlist",
           "--no-warnings",
           "-o",
@@ -159,14 +282,21 @@ export class MediaProcessingService {
             const ext = path.extname(file).toLowerCase();
             const isVid = [".mp4", ".mov", ".webm", ".mkv"].includes(ext);
             const probed = await this.probeMedia(filePath, ext.replace(".", ""));
+            const stat = await fs.stat(filePath);
             media.push({
               type: isVid ? "video" : "image",
               buffer,
               filename: `x-dl-${tweetId}-${file}`,
-              contentType: isVid ? "video/mp4" : "image/jpeg",
+              contentType: isVid ? this.mimeForExtension(ext) : this.mimeForExtension(ext),
               width: probed.width,
               height: probed.height,
               duration: probed.duration,
+              metadata: {
+                provider: "yt-dlp",
+                sourceUrl: trimmed,
+                byteSize: stat.size,
+                probe: probed,
+              },
             });
           }
         }
@@ -226,24 +356,30 @@ export class MediaProcessingService {
     return { buffer, contentType, filename };
   }
 
-  /**
-   * Probe video or image metadata using ffmpeg
-   */
+  /** Probe media with structured ffprobe output, retaining an ffmpeg fallback. */
   async probeMedia(inputPathOrBuffer: string | Buffer, extHint: string = "mp4"): Promise<MediaMetadata> {
     let tmpFile: string | null = null;
     let filePath: string;
 
     if (Buffer.isBuffer(inputPathOrBuffer)) {
-      tmpFile = path.join(os.tmpdir(), `probe-${Date.now()}.${extHint}`);
-      await fs.writeFile(tmpFile, inputPathOrBuffer);
-      filePath = tmpFile;
+      const tempPath = path.join(os.tmpdir(), `probe-${Date.now()}.${extHint}`);
+      tmpFile = tempPath;
+      await fs.writeFile(tempPath, inputPathOrBuffer);
+      filePath = tempPath;
     } else {
       filePath = inputPathOrBuffer;
     }
 
     try {
-      const output = await this.runCommand("ffmpeg", ["-i", filePath, "-hide_banner"]);
-      return this.parseFfmpegOutput(output, filePath);
+      try {
+        const output = await this.runCommand(process.env.FFPROBE_PATH || ffprobeInstaller.path || "ffprobe", [
+          "-v", "error", "-print_format", "json", "-show_format", "-show_streams", filePath,
+        ]);
+        return this.parseFfprobeOutput(JSON.parse(output), filePath);
+      } catch {
+        const output = await this.runCommand("ffmpeg", ["-i", filePath, "-hide_banner"]);
+        return this.parseFfmpegOutput(output, filePath);
+      }
     } catch (err: any) {
       // ffmpeg outputs file info to stderr and exits with error code 1 when no output file is provided
       const output = (err.stderr || "") + (err.stdout || "") + (err.message || "");
@@ -292,9 +428,7 @@ export class MediaProcessingService {
   ): Promise<string> {
     const width = options.width || 1080;
     const height = options.height || 1920;
-    const fps = options.fps || 30;
-
-    const scaleFilter = `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black`;
+    const scaleFilter = `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`;
 
     await this.runCommand("ffmpeg", [
       "-y",
@@ -302,20 +436,21 @@ export class MediaProcessingService {
       inputPath,
       "-vf",
       scaleFilter,
-      "-r",
-      String(fps),
+      ...(options.fps ? ["-r", String(options.fps)] : []),
       "-c:v",
       "libx264",
       "-preset",
-      "fast",
+      process.env.VIDEO_X264_PRESET || "medium",
       "-crf",
-      "23",
+      process.env.VIDEO_CRF || "20",
       "-c:a",
       "aac",
       "-b:a",
       "128k",
       "-pix_fmt",
       "yuv420p",
+      "-movflags",
+      "+faststart",
       outputPath,
     ]);
 
@@ -367,6 +502,45 @@ export class MediaProcessingService {
       format: ext.replace(/^\./, ""),
       mimeType,
     };
+  }
+
+  private parseFfprobeOutput(data: any, filePath: string): MediaMetadata {
+    const streams = Array.isArray(data?.streams) ? data.streams : [];
+    const video = streams.find((stream: any) => stream.codec_type === "video");
+    const audio = streams.some((stream: any) => stream.codec_type === "audio");
+    const parseRate = (value: unknown): number | undefined => {
+      if (typeof value !== "string" || !value.includes("/")) return undefined;
+      const [n, d] = value.split("/").map(Number);
+      return Number.isFinite(n) && Number.isFinite(d) && d !== 0 ? n / d : undefined;
+    };
+    const duration = Number(data?.format?.duration ?? video?.duration);
+    const bitrate = Number(data?.format?.bit_rate ?? video?.bit_rate);
+    const rotation = Number(video?.tags?.rotate ?? video?.side_data_list?.find((x: any) => x.rotation !== undefined)?.rotation);
+    const ext = path.extname(filePath).toLowerCase();
+    return {
+      width: Number.isFinite(video?.width) ? Number(video.width) : undefined,
+      height: Number.isFinite(video?.height) ? Number(video.height) : undefined,
+      duration: Number.isFinite(duration) ? duration : undefined,
+      format: String(data?.format?.format_name || ext.replace(/^\./, "")),
+      mimeType: this.mimeForExtension(ext),
+      codec: video?.codec_name,
+      fps: parseRate(video?.avg_frame_rate) ?? parseRate(video?.r_frame_rate),
+      bitrate: Number.isFinite(bitrate) ? bitrate : undefined,
+      rotation: Number.isFinite(rotation) ? rotation : undefined,
+      hasAudio: audio,
+      pixelFormat: video?.pix_fmt,
+      colorSpace: video?.color_space,
+    };
+  }
+
+  private mimeForExtension(extension: string): string {
+    const ext = extension.toLowerCase();
+    if (ext === ".webm") return "video/webm";
+    if (ext === ".mov") return "video/quicktime";
+    if (ext === ".png") return "image/png";
+    if (ext === ".webp") return "image/webp";
+    if (ext === ".gif") return "image/gif";
+    return ext === ".mp4" || ext === ".mkv" ? "video/mp4" : "image/jpeg";
   }
 
   private runCommand(cmd: string, args: string[]): Promise<string> {

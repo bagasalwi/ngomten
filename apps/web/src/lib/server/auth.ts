@@ -2,7 +2,7 @@ import { db, schema } from "@mokusocial/database";
 import { eq, or } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const SESSION_SECRET = process.env.SESSION_SECRET || "mokusocial_auth_secret_key_2026_secure";
+const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "mokusocial_auth_secret_key_2026_secure");
 export const SESSION_COOKIE_NAME = "mokusocial_session";
 
 export interface AuthUser {
@@ -11,6 +11,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: string;
+  sessionVersion?: number;
 }
 
 export interface SessionPayload {
@@ -35,7 +36,30 @@ function base64UrlDecode(str: string): string {
 }
 
 function signString(data: string): string {
+  if (!SESSION_SECRET) throw new Error("SESSION_SECRET is required in production");
   return createHmac("sha256", SESSION_SECRET).update(data).digest("base64url");
+}
+
+export async function rehydrateUser(user: AuthUser | null): Promise<AuthUser | null> {
+  if (!user?.id) return null;
+  const [record] = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
+  if (!record) return null;
+  if (record.sessionVersion !== (user.sessionVersion ?? 1)) return null;
+  return {
+    id: record.id,
+    username: record.username || record.email.split("@")[0],
+    name: record.name,
+    email: record.email,
+    role: record.role,
+    sessionVersion: record.sessionVersion,
+  };
+}
+
+export async function requireAdmin(user: AuthUser | null): Promise<AuthUser> {
+  const current = await rehydrateUser(user);
+  if (!current) throw new Error("UNAUTHORIZED");
+  if (current.role !== "admin") throw new Error("FORBIDDEN");
+  return current;
 }
 
 export function createSessionToken(user: AuthUser, daysValid = 7): string {
@@ -105,6 +129,7 @@ export async function validateCredentials(
       name: user.name,
       email: user.email,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     };
   } catch (err) {
     console.error("Authentication DB error:", err);

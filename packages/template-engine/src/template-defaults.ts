@@ -1,0 +1,126 @@
+export type TemplateDesignConfig = Record<string, unknown>;
+
+const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
+  tmpl_mokultur_white_reels: "mokultur-white",
+  tmpl_mokultur_white_images: "mokultur-white-images",
+  tmpl_mokultur_spotlight_images: "mokultur-spotlight-images",
+  tmpl_mokultur_news_new_images: "mokultur-news-new-images",
+  tmpl_pop_culture_spotlight_reels: "pop-culture-spotlight",
+  tmpl_culture_collage_reels: "culture-collage",
+  tmpl_news_headline_atas: "berita-headline-atas",
+  tmpl_news_breaking_bar: "breaking-news-bar",
+  tmpl_news_split_card: "split-editorial",
+  tmpl_news_cinematic: "fullscreen-cinematic",
+  tmpl_news_post_portrait: "berita-post-portrait",
+  tmpl_carousel_mokultur_v1: "mokultur-editorial-v1",
+  tmpl_video_mokultur_v1: "mokultur-reel-v1",
+};
+
+export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
+  "mokultur-white": {
+    width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white",
+    category: "Know Your Culture, Anime", categoryBg: "#F1FF32", categoryColor: "#000000",
+    headlineBg: "transparent", headlineColor: "#000000", headlineSize: 64,
+    headlineLineHeight: 1.14, headlineLetterSpacing: -3, subtitleColor: "#475569",
+    mediaFit: "contain", mediaScale: 1.5, mediaOffsetY: 0, blurIntensity: 0,
+    logoType: "dual", logoScale: 0.8, logoPosition: "center", badgeScale: 1,
+    watermark: "MOKULTUR", watermarkScale: 1, taglineCopy: "MOKULTUR NEWS", showSubtitle: false, footerType: "official-socials",
+  },
+  "split-editorial": {
+    width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "split",
+    category: "ANALISIS & TAFSIR", categoryBg: "#2563EB", categoryColor: "#FFFFFF",
+    headlineBg: "transparent", headlineColor: "#FFFFFF", headlineSize: 60,
+    headlineLineHeight: 1.05, headlineLetterSpacing: -0.8, subtitleColor: "#94A3B8",
+    mediaFit: "blur-backdrop", mediaScale: 1.4, mediaOffsetY: -180, blurIntensity: 20,
+    logoType: "mokultur", logoScale: 0.8, logoPosition: "right", badgeScale: 1,
+    watermarkScale: 1, taglineCopy: "MOKULTUR PERSPEKTIF", showSubtitle: true,
+    footerType: "text", cardBg: "#0F172A", cardOffsetY: 0,
+  },
+  "pop-culture-spotlight": { layoutStyle: "pop-culture-spotlight", width: 1080, height: 1920, aspectRatio: "9:16", variantId: "classic", category: "Pop culture" },
+  "culture-collage": { layoutStyle: "culture-collage", width: 1080, height: 1920, aspectRatio: "9:16", variantId: "classic", category: "Pop culture" },
+  "mokultur-white-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", variantId: "classic" },
+  "mokultur-spotlight-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", variantId: "classic" },
+  "mokultur-news-new-images": {
+    width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic",
+    editorialStyle: {
+      headline: { fontFamily: "inter", fontWeight: 900, color: "#050505", lineHeight: 1.05, letterSpacing: -1.8, textAlign: "center", autoFit: true },
+      category: { fontFamily: "inter", fontSize: 20, fontWeight: 900, color: "#000000", backgroundColor: "#F1FF32", textAlign: "center" },
+      source: { fontFamily: "inter", fontSize: 18, fontWeight: 500, color: "#333333", textAlign: "center" },
+      logoScale: 1,
+      logoVisible: true,
+      logoPosition: "center",
+    },
+  },
+};
+
+export const TEMPLATE_DEFAULT_KEYS = [
+  "width", "height", "aspectRatio", "layoutStyle", "variantId", "categoryBg", "categoryColor",
+  "headlineBg", "headlineColor", "headlineSize", "headlineLineHeight", "headlineLetterSpacing",
+  "subtitleColor", "mediaFit", "mediaScale", "mediaOffsetY", "blurIntensity", "logoType",
+  "customLogoUrl", "logoScale", "logoPosition", "badgeScale", "watermarkScale", "showSubtitle",
+  "footerType", "customFooterUrl", "cardBg", "cardOffsetY", "editorialStyle",
+] as const;
+
+export function templateSlug(templateIdOrSlug?: string): string | undefined {
+  if (!templateIdOrSlug) return undefined;
+  return TEMPLATE_ID_TO_SLUG[templateIdOrSlug] || templateIdOrSlug;
+}
+
+export function templateIdForSlug(slug: string): string | undefined {
+  return Object.entries(TEMPLATE_ID_TO_SLUG).find(([, value]) => value === slug)?.[0];
+}
+
+export function getBuiltInTemplateDefaults(templateIdOrSlug?: string): TemplateDesignConfig {
+  const slug = templateSlug(templateIdOrSlug);
+  return slug ? { ...(TEMPLATE_DESIGN_DEFAULTS[slug] || {}) } : {};
+}
+
+export function resolveTemplateConfig(templateIdOrSlug: string | undefined, stored?: TemplateDesignConfig, explicit?: TemplateDesignConfig): TemplateDesignConfig {
+  return { ...getBuiltInTemplateDefaults(templateIdOrSlug), ...(stored || {}), ...(explicit || {}) };
+}
+
+export function pickTemplateDefaultConfig(config: TemplateDesignConfig): TemplateDesignConfig {
+  const picked: TemplateDesignConfig = {};
+  for (const key of TEMPLATE_DEFAULT_KEYS) {
+    if (config[key] !== undefined) picked[key] = config[key];
+  }
+  return picked;
+}
+
+function finiteInRange(value: unknown, min: number, max: number): boolean {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= min && number <= max;
+}
+
+export function validateTemplateDefaultConfig(input: unknown): string | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return "config must be an object";
+  const value = input as TemplateDesignConfig;
+  for (const key of Object.keys(value)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") return "unsupported config key";
+  }
+  if (value.cardBg !== undefined && (typeof value.cardBg !== "string" || !/^#[0-9a-f]{6}$/i.test(value.cardBg))) return "cardBg must be a six-digit hex color";
+  const enumFields: Record<string, string[]> = {
+    aspectRatio: ["9:16", "4:5", "1:1"],
+    mediaFit: ["contain", "cover", "blur-backdrop"],
+    layoutStyle: ["headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
+    logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"],
+    logoPosition: ["left", "center", "right"],
+    footerType: ["official-socials", "logo-single", "text", "custom", "none"],
+  };
+  for (const [key, allowed] of Object.entries(enumFields)) {
+    if (value[key] !== undefined && !allowed.includes(String(value[key]))) return `${key} has an unsupported value`;
+  }
+  for (const key of ["categoryBg", "categoryColor", "headlineColor", "subtitleColor"]) {
+    if (value[key] !== undefined && (typeof value[key] !== "string" || (!/^#[0-9a-f]{6}$/i.test(value[key]) && value[key] !== "transparent"))) return `${key} must be a hex color`;
+  }
+  for (const key of ["headlineSize", "headlineLineHeight", "headlineLetterSpacing", "mediaScale", "mediaOffsetY", "cardOffsetY", "blurIntensity", "badgeScale", "logoScale", "watermarkScale"]) {
+    if (value[key] !== undefined && !Number.isFinite(Number(value[key]))) return `${key} must be numeric`;
+  }
+  if (value.headlineSize !== undefined && !finiteInRange(value.headlineSize, 10, 140)) return "headlineSize is out of range";
+  if (value.headlineLineHeight !== undefined && !finiteInRange(value.headlineLineHeight, 0.8, 2)) return "headlineLineHeight is out of range";
+  if (value.headlineLetterSpacing !== undefined && !finiteInRange(value.headlineLetterSpacing, -6, 10)) return "headlineLetterSpacing is out of range";
+  if (value.mediaScale !== undefined && !finiteInRange(value.mediaScale, 0.35, 2)) return "mediaScale is out of range";
+  if (value.cardOffsetY !== undefined && !finiteInRange(value.cardOffsetY, -240, 240)) return "cardOffsetY is out of range";
+  if (value.editorialStyle !== undefined && (typeof value.editorialStyle !== "object" || Array.isArray(value.editorialStyle))) return "editorialStyle must be an object";
+  return null;
+}

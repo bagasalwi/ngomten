@@ -26,14 +26,17 @@ export const GET: RequestHandler = async ({ params, request }) => {
       ? "image/webp"
       : ext === ".mp4"
       ? "video/mp4"
+      : ext === ".webm"
+      ? "video/webm"
       : ext === ".svg"
       ? "image/svg+xml"
       : "application/octet-stream";
+  const downloadFilename = getDownloadFilename(request);
 
   const totalLength = buffer.length;
   const rangeHeader = request.headers.get("range");
 
-  if (rangeHeader && contentType === "video/mp4") {
+  if (rangeHeader && (contentType === "video/mp4" || contentType === "video/webm")) {
     const parts = rangeHeader.replace(/bytes=/, "").split("-");
     const start = parseInt(parts[0], 10);
     const end = parts[1] ? parseInt(parts[1], 10) : totalLength - 1;
@@ -53,6 +56,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
         "Accept-Ranges": "bytes",
         "Content-Length": String(chunk.length),
         "Content-Type": contentType,
+        ...(downloadFilename ? { "Content-Disposition": `attachment; filename="${downloadFilename}"` } : {}),
       },
     });
   }
@@ -63,6 +67,18 @@ export const GET: RequestHandler = async ({ params, request }) => {
       "Content-Length": String(totalLength),
       "Accept-Ranges": "bytes",
       "Cache-Control": "public, max-age=86400",
+      ...(downloadFilename ? { "Content-Disposition": `attachment; filename="${downloadFilename}"` } : {}),
     },
   });
 };
+
+function getDownloadFilename(request: Request): string | null {
+  const url = new URL(request.url);
+  if (url.searchParams.get("download") !== "1") return null;
+  const requested = (url.searchParams.get("filename") || "video.mp4")
+    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
+  return requested || "video.mp4";
+}

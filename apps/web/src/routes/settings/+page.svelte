@@ -231,9 +231,9 @@
 <div class="space-y-8 max-w-4xl pb-16">
   <!-- Header -->
   <div>
-    <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">System & Publishing Settings</h1>
+    <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">System settings</h1>
     <p class="text-xs text-neutral-600 dark:text-slate-400 mt-1">
-      Konfigurasi model AI, penyimpanan lokal, integrasi API auto publish (Instagram, Facebook, TikTok), dan pengaturan kolaborasi.
+      Configure AI generation and local storage.
     </p>
   </div>
 
@@ -512,12 +512,13 @@
       <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/5 space-y-1">
         <span class="text-neutral-500 dark:text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Public Base URL (Media Crawler)</span>
         <span class="font-mono text-neutral-900 dark:text-white font-bold">{envConfig.publicAppUrl}</span>
-        <p class="text-[10px] text-neutral-500 dark:text-slate-500 pt-1">Digunakan oleh Meta & TikTok untuk mengunduh video saat auto publish.</p>
+        <p class="text-[10px] text-neutral-500 dark:text-slate-500 pt-1">Base URL used to serve downloadable media files.</p>
       </div>
     </div>
   </div>
 
-  <!-- Connected Social Accounts & Publishing API Card -->
+  {#if false}
+  <!-- Legacy social connections are intentionally hidden while publishing is disabled. -->
   <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-6">
     <div class="border-b border-neutral-200/70 dark:border-white/5 pb-3 flex items-center justify-between">
       <div>
@@ -702,6 +703,8 @@
       {/each}
     </div>
   </div>
+
+  {/if}
 
   <!-- Data Management / Reset Content Section -->
   <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">

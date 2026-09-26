@@ -1,9 +1,18 @@
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
-export type EditorialDesign = "classic" | "spotlight" | "pop-culture-spotlight" | "culture-collage";
-export const IMAGE_DESIGNS = [
-  { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White", design: "classic" },
-  { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight" },
-] as const;
+import { getBuiltInTemplateDefaults } from "./template-defaults";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "pop-culture-spotlight" | "culture-collage";
+export interface ImageDesignDefinition {
+  id: string;
+  name: string;
+  design: "classic" | "spotlight" | "news-new";
+  allowedModes: readonly ("single" | "carousel")[];
+  maxSingleSources: number;
+}
+export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
+  { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_news_new_images", name: "Mokultur News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
+];
 export const POP_CULTURE_REELS = [
   { id: "pop-culture-spotlight", name: "Pop Culture Spotlight", desc: "Video besar, panel editorial gelap, dan foto inset lingkaran." },
   { id: "culture-collage", name: "Culture Collage", desc: "Kanvas kuning, bingkai media bertumpuk, dan strip judul hitam." },
@@ -12,11 +21,9 @@ export function isPopCultureReel(value: string): value is "pop-culture-spotlight
   return value === "pop-culture-spotlight" || value === "culture-collage";
 }
 export function editorialOutputDefaults(slug?: string): Record<string, unknown> {
-  if (slug && isPopCultureReel(slug)) return { layoutStyle: slug, width: 1080, height: 1920, aspectRatio: "9:16", variantId: "classic", category: "Pop culture" };
-  if (slug === "mokultur-white-images" || slug === "mokultur-spotlight-images") return { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", variantId: "classic" };
-  return {};
+  return getBuiltInTemplateDefaults(slug);
 }
-export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | undefined {
+export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | "news-new" | undefined {
   return IMAGE_DESIGNS.find(d => d.id === id)?.design;
 }
 export function resolveEditorialAsset<T extends { id: string; type: string; storageKey: string }>(reference: string | undefined, owned: T[]): T | undefined {
@@ -61,17 +68,43 @@ export function escapeEditorialText(value: unknown): string {
 export function formatEditorialText(value: unknown): string {
   return escapeEditorialText(value).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
+
+export function adaptiveImageLayoutScript(): string {
+  return `<script>(()=>{const done=()=>document.body.dataset.layoutReady="true";const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));(async()=>{try{await document.fonts.ready;const frame=document.querySelector("[data-adaptive-frame]");const canvas=document.querySelector("[data-adaptive-canvas]");const media=frame?.querySelector("[data-adaptive-media]");const copy=frame?.querySelector("[data-adaptive-copy]");const headline=copy?.querySelector("[data-adaptive-headline]");if(!frame||!canvas||!media||!copy||!headline)return;for(let i=0;i<30&&canvas.clientWidth===0;i++)await nextFrame();const scale=(canvas.clientWidth||1080)/1080;const maximum=Number(frame.getAttribute("data-media-max"));const minimum=Number(frame.getAttribute("data-media-min"));const minimumFont=(Number(frame.getAttribute("data-headline-min"))||28)*scale;const maximumFont=parseFloat(getComputedStyle(headline).fontSize);const setMedia=value=>frame.style.setProperty("--adaptive-media-height",Math.round(value*scale)+"px");setMedia(maximum);await nextFrame();let overflow=Math.max(0,copy.scrollHeight-copy.clientHeight);if(overflow>0){setMedia(Math.max(minimum,maximum-Math.ceil(overflow/scale)));await nextFrame();}overflow=Math.max(0,copy.scrollHeight-copy.clientHeight);if(overflow>0&&maximumFont>minimumFont){let low=minimumFont;let high=maximumFont;let best=minimumFont;while(high-low>=.5){const candidate=(low+high)/2;headline.style.fontSize=candidate+"px";await nextFrame();if(copy.scrollHeight<=copy.clientHeight+1){best=candidate;low=candidate+.25;}else{high=candidate-.25;}}headline.style.fontSize=best+"px";}}catch(error){console.warn("Adaptive image layout failed",error);}finally{done();}})();})();</script>`;
+}
+
+export function adaptiveReelHeadlineScript(): string {
+  return `<script>(()=>{const fit=async()=>{const headline=document.querySelector("[data-adaptive-reel-headline]");if(!headline||headline.dataset.autoFit!=="true")return;try{await document.fonts.ready;const canvas=document.querySelector("main");const width=canvas?.clientWidth||1080;const minimum=Math.max(18,width*(Number(headline.dataset.headlineMin)||34)/1080);let size=parseFloat(getComputedStyle(headline).fontSize);for(let i=0;i<48&&headline.scrollHeight>headline.clientHeight+1&&size>minimum;i++){size=Math.max(minimum,size*.94);headline.style.fontSize=size+"px";await new Promise(resolve=>requestAnimationFrame(resolve));}}finally{document.body.dataset.layoutReady="true";}};fit();})();</script>`;
+}
+import { EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+
 export interface EditorialInput {
   design: EditorialDesign;
-  headline?: string; category?: string; source?: string;
-  imageUrl?: string; secondaryImageUrl?: string; videoUrl?: string;
+  slideType?: string;
+  headline?: string; category?: string; summary?: string; source?: string;
+  imageUrl?: string; secondaryImageUrl?: string; tertiaryImageUrl?: string; videoUrl?: string;
   logoUrl?: string; footerUrl?: string;
-  cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number;
+  cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number; tertiaryCropX?: number; tertiaryCropY?: number;
+  style?: EditorialStyleOverrides | Record<string, any>;
   /** Transparent primary media window for FFmpeg compositing. */
-  overlay?: boolean;
+  overlay?: boolean | string;
+}
+
+export function renderFullImageHtml(input: Pick<EditorialInput, "imageUrl" | "cropX" | "cropY" | "headline" | "source"> & { overlay?: unknown }): string {
+  const esc = escapeEditorialText;
+  const crop = (n?: number) => Number.isFinite(Number(n)) ? Math.min(100, Math.max(0, Number(n))) : 50;
+  const overlay = ["headline", "credit", "headline-credit"].includes(String(input.overlay)) ? String(input.overlay) : "none";
+  const showHeadline = overlay === "headline" || overlay === "headline-credit";
+  const showCredit = overlay === "credit" || overlay === "headline-credit";
+  const image = input.imageUrl
+    ? `<img src="${esc(input.imageUrl)}" alt="Visual slide">`
+    : '<span class="missing">Pilih gambar</span>';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size;background:#111}.frame{position:relative;width:100%;height:100%;aspect-ratio:1080/1350;overflow:hidden;background:#111}.frame img{width:100%;height:100%;display:block;object-fit:cover;object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{display:grid;place-items:center;width:100%;height:100%;color:#fff;font-size:3cqw}.shade{position:absolute;inset:auto 0 0;height:43%;background:linear-gradient(transparent,rgba(0,0,0,.72))}.copy{position:absolute;right:6.5%;bottom:6%;left:6.5%;color:#fff;text-shadow:0 .2cqw .8cqw rgba(0,0,0,.6)}.headline{margin:0;font-size:5.1cqw;line-height:1.04;font-weight:800;overflow-wrap:anywhere}.credit{margin:1.5cqw 0 0;font-size:2cqw;font-weight:600;letter-spacing:.04em}.copy--credit{display:flex;justify-content:flex-end}.copy--credit .credit{margin:0}</style></head><body><main class="frame">${image}${overlay !== "none" ? '<div class="shade"></div>' : ""}${overlay !== "none" ? `<div class="copy ${showCredit && !showHeadline ? "copy--credit" : ""}">${showHeadline ? `<h1 class="headline">${formatEditorialText(input.headline || "")}</h1>` : ""}${showCredit ? `<p class="credit">${esc(input.source || "")}</p>` : ""}</div>` : ""}</main></body></html>`;
 }
 export function renderEditorialHtml(input: EditorialInput): string {
   const l = getEditorialLayout(input.design, Boolean(input.secondaryImageUrl));
+  const styles = resolveEditorialStyles(input.style, input.design);
   const white = input.design === "classic";
   const collage = input.design === "culture-collage";
   const reel = isPopCultureReel(input.design);
@@ -82,25 +115,68 @@ export function renderEditorialHtml(input: EditorialInput): string {
     ? `<video src="${esc(input.videoUrl)}" controls playsinline loop></video>`
     : input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : input.overlay ? "" : '<span class="missing">Pilih gambar atau video</span>';
   const headline = input.headline || "Judul berita";
-  // Conservative text fitting is deterministic in both preview and export.
   const base = white ? 68 : collage ? 66 : reel ? 66 : 59;
-  const size = Math.max(34, Math.min(base, base * Math.sqrt((white ? 155 : reel ? 135 : 120) / Math.max(1, headline.length))));
+  const automaticSize = Math.max(34, Math.min(base, base * Math.sqrt((white ? 155 : reel ? 135 : 120) / Math.max(1, headline.length))));
+  const headlineSize = reel && styles.headline.autoFit ? Math.min(styles.headline.fontSize || base, automaticSize) : styles.headline.fontSize || base;
+  const fontFamily = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const cssColor = (value: string) => value || "transparent";
+  const textAlign = (value: string) => value || "left";
+  const logoPosition = styles.logoPosition === "right" ? "right center" : styles.logoPosition === "center" ? "center center" : "left center";
+  const logoBoxPosition = styles.logoPosition === "right" ? "left:auto;right:4.63cqw" : styles.logoPosition === "center" ? "left:41.665cqw;right:auto" : "left:4.63cqw;right:auto";
+  const headerLogoPosition = styles.logoPosition === "right" ? "left:auto;right:4.63cqw" : styles.logoPosition === "center" ? "left:45.185cqw;right:auto" : "left:4.63cqw;right:auto";
   const badges = (input.category || (white ? "Kultur" : "Pop culture")).split(",").filter(Boolean).slice(0, 2).map(s => `<span>${esc(s.trim())}</span>`).join("");
+
+  if (!reel) {
+    const variantId = String((input.style as Record<string, any> | undefined)?.variantId || "classic");
+    const classicMediaMax = variantId === "headline-first" ? 397 : variantId === "photo-focus" ? 556 : variantId === "editorial-summary" ? 357 : 700;
+    const mediaMax = white ? classicMediaMax : 865;
+    const mediaMin = Math.round(mediaMax * 0.7);
+    const textFirst = white && (variantId === "classic" || variantId === "headline-first");
+    const summary = input.summary ? `<p class="summary">${esc(input.summary)}</p>` : "";
+    const source = input.source ? `<div class="source">${esc(input.source)}</div>` : "";
+    const brand = white
+      ? ""
+      : `${styles.logoVisible ? `<div class="logo"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}`;
+    const copy = `<section class="copy" data-adaptive-copy>${brand}<div class="badge">${badges}</div><h1 class="headline" data-adaptive-headline><span>${formatEditorialText(headline)}</span></h1>${source}${summary}</section>`;
+    const media = `<div class="media" data-adaptive-media>${image}${input.secondaryImageUrl ? `<div class="inset"><img src="${esc(input.secondaryImageUrl)}" alt="Foto inset"></div>` : ""}</div>`;
+    return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+    ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size}main{position:relative;width:100%;height:auto;aspect-ratio:1080/1350;overflow:hidden;color:${l.foreground};background:${l.background}}
+    .adaptive-frame{position:absolute;display:flex;flex-direction:column;overflow:hidden;--adaptive-media-height:${mediaMax / 10.8}cqw}.media{position:relative;flex:0 0 var(--adaptive-media-height);height:var(--adaptive-media-height);min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;${white ? "border:.185cqw solid #000;border-radius:2.96cqw;" : ""}}.media>img,.media>video{width:100%;height:100%;display:block;object-fit:cover;object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{font-size:2.22cqw}.copy{min-height:0;flex:1 1 auto;display:flex;flex-direction:column;align-items:${white ? "stretch" : "flex-start"};justify-content:flex-start;gap:${white ? 12 / 10.8 : 14 / 10.8}cqw;overflow:hidden;${white ? "" : "padding:4.63cqw 8.89cqw 3.15cqw;"}}.copy>*{flex:none}
+    .logo{width:16.67cqw;height:5.37cqw;display:flex;align-items:center;justify-content:flex-start;transform:scale(${styles.logoScale});transform-origin:${logoPosition}}.logo img{width:100%;height:100%;object-fit:contain;object-position:${logoPosition}}.badge{display:flex;gap:.93cqw;align-items:center;max-width:100%;font-family:${fontFamily(styles.category.fontFamily)};font-size:${(styles.category.fontSize || (white ? 24 : 21)) / 10.8}cqw;font-weight:${styles.category.fontWeight};text-align:${textAlign(styles.category.textAlign)};justify-content:${styles.category.textAlign === "right" ? "flex-end" : styles.category.textAlign === "center" ? "center" : "flex-start"};font-style:italic}.badge span{background:${cssColor(styles.category.backgroundColor)};color:${cssColor(styles.category.color)};padding:.37cqw .93cqw;border-radius:.56cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.headline{width:100%;margin:0;font-family:${fontFamily(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};text-align:${textAlign(styles.headline.textAlign)};color:${cssColor(styles.headline.color)};overflow-wrap:anywhere}.headline strong{font-weight:800}.source{width:100%;font-family:${fontFamily(styles.source.fontFamily)};font-size:${(styles.source.fontSize || (white ? 16 : 21)) / 10.8}cqw;line-height:1.25;letter-spacing:${(styles.source.letterSpacing || 0) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${textAlign(styles.source.textAlign)};color:${cssColor(styles.source.color)};overflow-wrap:anywhere}.summary{width:100%;margin:0;font-size:${(white ? 22 : 21) / 10.8}cqw;line-height:1.35;font-weight:500;color:${white ? "#475569" : "#d5d0c3"};overflow-wrap:anywhere}.inset{position:absolute;left:6.5%;bottom:7%;width:36%;aspect-ratio:1;overflow:hidden;border:.46cqw solid #faf4e3;border-radius:50%}.inset img{width:100%;height:100%;object-fit:cover;object-position:${crop(input.secondaryCropX)}% ${crop(input.secondaryCropY)}%}
+    ${white ? `.adaptive-frame{left:4.63cqw;right:4.63cqw;top:13.24cqw;bottom:10.83cqw}.copy{${textFirst ? "order:1" : "order:2"}}.media{${textFirst ? "order:2;margin-top:2.59cqw" : "order:1;margin-bottom:2.59cqw"}}.header-logo{position:absolute;top:5.74cqw;width:9.63cqw;height:3.52cqw}.header-logo img,.footer img{width:100%;height:100%;object-fit:contain}.footer{position:absolute;left:30.09cqw;top:118.52cqw;width:39.81cqw;height:3.15cqw}` : `.adaptive-frame{inset:0}.copy{order:2}.copy .logo{position:absolute;top:5.74cqw;${logoBoxPosition}}.media{order:1}`}
+    </style></head><body><main data-adaptive-canvas data-design="${esc(input.design)}">
+    ${white && styles.logoVisible ? `<div class="header-logo logo" style="${headerLogoPosition};transform:scale(${styles.logoScale});transform-origin:${logoPosition}"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
+    <div class="adaptive-frame" data-adaptive-frame data-media-max="${mediaMax}" data-media-min="${mediaMin}" data-headline-min="28">${textFirst ? `${copy}${media}` : `${media}${copy}`}</div>
+    ${white ? `<div class="footer"><img src="${esc(input.footerUrl || "/logos/footer-mokultur.png")}" alt="Instagram @mokultur · mokultur.com · TikTok @mokultur"></div>` : ""}
+    </main>${adaptiveImageLayoutScript()}</body></html>`;
+  }
+
+  const logoWidth = 180;
+  const logoX = styles.logoPosition === "right" ? 1080 - 72 - logoWidth : styles.logoPosition === "center" ? (1080 - logoWidth) / 2 : 72;
+  const reelLogo = rect(logoX, 62, logoWidth, 58);
+  const reelBadge = rect(72, 1158, 890, 38);
+  const summary = input.summary?.trim() || "";
+  const reelHeadline = rect(72, 1218, 890, summary ? 300 : 350);
+  const reelSummary = rect(72, 1528, 890, 78);
+  const reelSource = rect(72, 1620, 890, 46);
+  const summaryMarkup = summary ? `<p class="box summary" style="${pos(reelSummary)}">${esc(summary)}</p>` : "";
+
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size}main{position:relative;width:100%;aspect-ratio:1080/${l.height};color:${l.foreground};background:${input.overlay ? "transparent" : l.background}}
+  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size}main{position:relative;width:100%;aspect-ratio:1080/${l.height};color:${l.foreground};background:${input.overlay ? "transparent" : l.background}}
   .box{position:absolute}.media{overflow:hidden;display:flex;align-items:center;justify-content:center;${white ? 'border:0.18cqw solid #000;border-radius:3cqw;' : collage ? 'border:0.5cqw solid #000;' : ''}}
   .media img,.media video{width:100%;height:100%;object-fit:cover;object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{font-size:2.2cqw}
-  .logo img,.footer img{width:100%;height:100%;object-fit:contain;object-position:left center}.badge{display:flex;gap:1cqw;align-items:center;overflow:hidden;font-size:${white ? 2.4 : 2.1}cqw;font-weight:700;font-style:italic}.badge span{background:#F1FF32;color:#000;padding:.25cqw .8cqw;border-radius:.55cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-  .headline{margin:0;font-size:${size / 10.8}cqw;line-height:1.1;letter-spacing:-.17cqw;font-weight:${white ? 400 : 700};overflow:hidden;overflow-wrap:anywhere}.headline strong{font-weight:800}.headline span{${collage ? 'background:#000;color:#F1FF32;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 .8cqw;' : ''}}
-  .source{font-size:${white ? 1.55 : 2.1}cqw;line-height:1.2;overflow:hidden;overflow-wrap:anywhere}.inset{position:absolute;overflow:hidden;border:${collage ? '.6cqw solid #000' : '.5cqw solid #faf4e3'};border-radius:${collage ? '0' : '50%'};${collage ? 'box-shadow:1.2cqw 1.2cqw 0 #000;' : ''}}.inset img{width:100%;height:100%;object-fit:cover;object-position:${crop(input.secondaryCropX)}% ${crop(input.secondaryCropY)}%}
+  .logo img,.footer img{width:100%;height:100%;object-fit:contain;object-position:${logoPosition}}.badge{display:flex;gap:1cqw;align-items:center;overflow:hidden;font-family:${fontFamily(styles.category.fontFamily)};font-size:${styles.category.fontSize ? styles.category.fontSize / 10.8 : (white ? 2.4 : 2.1)}cqw;font-weight:${styles.category.fontWeight};text-align:${textAlign(styles.category.textAlign)};justify-content:${styles.category.textAlign === "right" ? "flex-end" : styles.category.textAlign === "center" ? "center" : "flex-start"};font-style:italic}.badge span{background:${cssColor(styles.category.backgroundColor)};color:${cssColor(styles.category.color)};padding:.25cqw .8cqw;border-radius:.55cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .headline{margin:0;font-family:${fontFamily(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};text-align:${textAlign(styles.headline.textAlign)};color:${cssColor(styles.headline.color)};overflow:hidden;overflow-wrap:anywhere}.headline strong{font-weight:800}.headline span{${collage ? `background:${cssColor(styles.headline.backgroundColor || "#000000")};color:${cssColor(styles.headline.color)};box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 .8cqw;` : ""}}
+  .source{font-family:${fontFamily(styles.source.fontFamily)};font-size:${styles.source.fontSize ? styles.source.fontSize / 10.8 : (white ? 1.55 : 2.1)}cqw;line-height:1.2;letter-spacing:${(styles.source.letterSpacing || 0) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${textAlign(styles.source.textAlign)};color:${cssColor(styles.source.color)};overflow:hidden;overflow-wrap:anywhere}.summary{margin:0;font-family:${fontFamily(styles.source.fontFamily)};font-size:2.04cqw;line-height:1.35;font-weight:${styles.source.fontWeight};text-align:${textAlign(styles.source.textAlign)};color:${cssColor(styles.source.color)};overflow:hidden;overflow-wrap:anywhere}.inset{position:absolute;overflow:hidden;border:${collage ? '.6cqw solid #000' : '.5cqw solid #faf4e3'};border-radius:${collage ? '0' : '50%'};${collage ? 'box-shadow:1.2cqw 1.2cqw 0 #000;' : ''}}.inset img{width:100%;height:100%;object-fit:cover;object-position:${crop(input.secondaryCropX)}% ${crop(input.secondaryCropY)}%}
   </style></head><body><main>
   ${input.overlay ? `<div class="box" style="inset:0;background:${l.background};clip-path:polygon(0% 0%,0% 100%,100% 100%,100% 0%,0% 0%,${l.media.x / 10.8}% ${l.media.y / l.height * 100}%,${(l.media.x + l.media.width) / 10.8}% ${l.media.y / l.height * 100}%,${(l.media.x + l.media.width) / 10.8}% ${(l.media.y + l.media.height) / l.height * 100}%,${l.media.x / 10.8}% ${(l.media.y + l.media.height) / l.height * 100}%,${l.media.x / 10.8}% ${l.media.y / l.height * 100}%)"></div>` : ''}
   <div class="box media" style="${pos(l.media)}">${image}</div>
   ${input.secondaryImageUrl ? `<div class="inset" style="${pos(l.inset)}"><img src="${esc(input.secondaryImageUrl)}" alt="Photo inset"></div>` : ''}
-  <div class="box logo" style="${pos(l.logo)}"><img src="${esc(input.logoUrl || '/logos/logo-mokultur.png')}" alt="Mokultur"></div>
-  <div class="box badge" style="${pos(l.badge)}">${badges}</div>
-  <h1 class="box headline" style="${pos(l.headline)}"><span>${formatEditorialText(headline)}</span></h1>
-  <div class="box source" style="${pos(l.source)}">${esc(input.source)}</div>
+  ${styles.logoVisible ? `<div class="box logo" style="${pos(reelLogo)};transform:scale(${styles.logoScale});transform-origin:${logoPosition}"><img src="${esc(input.logoUrl || '/logos/logo-mokultur.png')}" alt="Mokultur"></div>` : ""}
+  <div class="box badge" style="${pos(reelBadge)}">${badges}</div>
+  <h1 class="box headline" data-adaptive-reel-headline data-auto-fit="${styles.headline.autoFit}" data-headline-min="24" style="${pos(reelHeadline)}"><span>${formatEditorialText(headline)}</span></h1>
+  ${summaryMarkup}
+  <div class="box source" style="${pos(reelSource)}">${esc(input.source)}</div>
   ${white ? `<div class="box footer" style="${pos(l.footer)}"><img src="${esc(input.footerUrl || '/logos/footer-mokultur.png')}" alt="Instagram @mokultur · mokultur.com · TikTok @mokultur"></div>` : ''}
-  </main></body></html>`;
+  </main>${adaptiveReelHeadlineScript()}</body></html>`;
 }
