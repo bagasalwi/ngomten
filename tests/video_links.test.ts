@@ -12,6 +12,8 @@ describe("public post and video links", () => {
       .toBe(parseVideoLink("https://m.facebook.com/reel/12345")?.sourceKey);
     expect(parseVideoLink("https://twitter.com/Mokultur/status/12345?s=20")?.sourceKey)
       .toBe(buildSourceKey({ sourceType: "x", sourceUrl: "https://x.com/Mokultur/status/12345" }));
+    expect(parseVideoLink("https://x.com/RumiTweetz/status/2002300372556140797/video/1"))
+      .toEqual(parseVideoLink("https://x.com/RumiTweetz/status/2002300372556140797"));
   });
 
   test("accepts public single-video and share-link forms", () => {

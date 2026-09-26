@@ -32,7 +32,7 @@ export function parseVideoLink(input: string): VideoLink | null {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   let externalId: string | undefined;
   if (platform === "x") {
-    externalId = path.match(/^\/[a-zA-Z0-9_]+\/status\/(\d+)$/i)?.[1];
+    externalId = path.match(/^\/[a-zA-Z0-9_]+\/status\/(\d+)(?:\/video\/\d+)?$/i)?.[1];
     if (!externalId) return null;
   } else if (platform === "youtube") {
     externalId = host.endsWith("youtu.be")
@@ -57,7 +57,7 @@ export function parseVideoLink(input: string): VideoLink | null {
   const canonicalUrl = externalId && platform === "youtube"
     ? `https://www.youtube.com/watch?v=${externalId}`
     : externalId && platform === "x"
-      ? `https://x.com${path}`
+      ? `https://x.com${path.replace(/\/video\/\d+$/i, "")}`
       : externalId && platform === "facebook" && ["/watch", "/video.php"].includes(path)
         ? `https://www.facebook.com/watch?v=${externalId}`
         : `https://${host}${path}`;
