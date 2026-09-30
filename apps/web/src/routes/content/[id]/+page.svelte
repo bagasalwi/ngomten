@@ -1,5 +1,6 @@
 <script lang="ts">
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
+  import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, renderFullImageHtml, resolveEditorialStyles } from "@mokusocial/template-engine";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
@@ -1294,14 +1295,14 @@
             {/if}
             <!-- Right 5 Cols: Live Slide Preview in 1080x1350 Mokultur Style -->
             <div class="carousel-preview space-y-4">
-              <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
+              <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-5 shadow-xs space-y-3">
                 <div class="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
                   <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
                   <span class="font-mono">1080 &times; 1350 (4:5)</span>
                 </div>
 
                 <!-- Styled Preview Sandbox -->
-                <div class="aspect-[4/5] w-full rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between relative shadow-xl overflow-hidden select-none">
+                <ScaledPreview ratio="4 / 5" class="rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
                   {#if currentSlide}
                     {#if imageDesignForTemplate(currentOutput?.templateId)}
                       <div class="absolute inset-0">
@@ -1386,7 +1387,7 @@
                       </div>
                     {/if}
                   {/if}
-                </div>
+                </ScaledPreview>
               </div>
             </div>
           </div>
@@ -1991,7 +1992,7 @@
     gap: 1rem;
   }
 
-  .carousel-preview { grid-area: preview; width: min(100%, 25rem); min-width: 0; justify-self: center; }
+  .carousel-preview { grid-area: preview; width: min(100%, 360px); min-width: 0; justify-self: center; }
   .carousel-filmstrip { grid-area: filmstrip; min-width: 0; }
   .carousel-editor { grid-area: editor; min-width: 0; }
   .carousel-media-controls { grid-area: media; min-width: 0; background: var(--dashboard-surface); }
@@ -2044,6 +2045,7 @@
     .editor-button { width: 100%; justify-content: center; }
     .editor-tabs { margin-inline: -0.25rem; padding-inline: 0.25rem; }
     .carousel-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "filmstrip" "editor" "media"; gap: 0.75rem; }
+    .carousel-preview { width: 100%; max-width: 360px; }
     .carousel-slide-list { display: flex; overflow-x: auto; padding-bottom: 0.2rem; scroll-snap-type: x proximity; }
     .carousel-slide-card { flex: 0 0 8rem; scroll-snap-align: start; }
     .carousel-add-actions { grid-template-columns: minmax(0, 1fr); }

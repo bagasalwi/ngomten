@@ -3,6 +3,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
+  import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
 
   const sourceLabelByType: Record<string, string> = {
@@ -1447,9 +1448,9 @@
 
     <!-- CENTER & RIGHT 7 COLS: Live Interactive Canvas Preview Card -->
     <div class="lg:col-span-7">
-      <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-4 flex flex-col items-center">
+      <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-5 shadow-xs space-y-4 flex flex-col items-center">
         <!-- Live Render Preview Card Header -->
-        <div class="w-full flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
           <div class="flex items-center gap-2">
             <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
             <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 uppercase font-mono">WYSIWYG</span>
@@ -1471,7 +1472,7 @@
 
         <!-- Media Player & Play Control -->
         {#if isVideo && currentAsset}
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               on:click={togglePlayVideo}
@@ -1508,9 +1509,9 @@
           </div>
         {/if}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
-        <div
-          class="canva-preview-canvas relative overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none transition-all duration-300"
-          style="width: min(360px, 100%); height: auto; aspect-ratio: {config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'};"
+        <ScaledPreview
+          ratio={config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'}
+          class="canva-preview-canvas overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
         {#if isPopCultureReel(config.layoutStyle)}
@@ -2085,7 +2086,7 @@
             </div>
           </div>
         {/if}
-      </div>
+      </ScaledPreview>
 
       <!-- Render Status & Output Player -->
       {#if pendingRender}
