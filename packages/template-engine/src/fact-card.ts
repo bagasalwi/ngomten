@@ -1,0 +1,118 @@
+import type { TemplateDefinition } from "./index";
+import { EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { escapeEditorialText, formatEditorialText } from "./editorial-designs";
+
+/** Mokultur Classic White — Kartu Fakta: gambar atas, headline, lalu 2–4 baris fakta singkat. */
+export const MOKULTUR_FACT_CARD_IMAGES: TemplateDefinition = {
+  id: "tmpl_mokultur_fact_card_images",
+  slug: "mokultur-fact-card-images",
+  name: "Mokultur Kartu Fakta",
+  type: "carousel",
+  renderer: "html",
+  dimensions: { width: 1080, height: 1350 },
+  slideTypes: {
+    cover: {
+      type: "cover",
+      name: "Kartu Fakta",
+      description: "Classic White dengan tabel fakta singkat di bawah headline.",
+      defaultContent: {
+        badge: "KNOW YOUR CULTURE",
+        title: "Judul berita",
+        facts: "Judul: \nStudio: \nTayang: ",
+        source: "",
+        image: "",
+      },
+      fields: [
+        { key: "badge", label: "Kategori", type: "text", default: "KNOW YOUR CULTURE" },
+        { key: "title", label: "Headline", type: "textarea", required: true },
+        { key: "facts", label: "Fakta (satu baris: Label: Isi)", type: "textarea" },
+        { key: "source", label: "Sumber / Copyright", type: "text" },
+        { key: "image", label: "Gambar utama", type: "asset", required: true },
+      ],
+    },
+  },
+};
+
+export interface FactRow { label: string; value: string }
+
+/** "Label: Isi" per baris → maksimal 4 baris yang punya isi. */
+export function parseFactRows(value: unknown): FactRow[] {
+  return String(value ?? "")
+    .split(/\r?\n/)
+    .map((line) => {
+      const index = line.indexOf(":");
+      return index === -1
+        ? { label: "", value: line.trim() }
+        : { label: line.slice(0, index).trim(), value: line.slice(index + 1).trim() };
+    })
+    .filter((row) => row.value.length > 0)
+    .slice(0, 4);
+}
+
+export interface MokulturFactCardInput {
+  highlight?: string;
+  headline?: string;
+  facts?: string;
+  source?: string;
+  imageUrl?: string;
+  cropX?: number;
+  cropY?: number;
+  logoUrl?: string;
+  footerUrl?: string;
+  style?: EditorialStyleOverrides | Record<string, any>;
+}
+
+const crop = (value?: number) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 50;
+};
+
+export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string {
+  const esc = escapeEditorialText;
+  const styles = resolveEditorialStyles(input.style, "classic");
+  const font = (id: string) => EDITORIAL_FONT_OPTIONS.find((f) => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const rows = parseFactRows(input.facts);
+  const headline = input.headline?.trim() || "Judul berita";
+  const highlight = input.highlight?.trim() || "KNOW YOUR CULTURE";
+  const source = input.source?.trim() || "";
+  // Headline mengecil bila baris fakta banyak, supaya tetap satu kanvas.
+  const baseSize = styles.headline.fontSize || 58;
+  const headlineSize = rows.length >= 4 ? Math.min(baseSize, 50) : rows.length === 3 ? Math.min(baseSize, 54) : baseSize;
+  const logo = esc(input.logoUrl || "/logos/logo-mokultur.png");
+  const footer = esc(input.footerUrl || "/logos/footer-mokultur.png");
+  const media = input.imageUrl
+    ? `<img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%">`
+    : `<div class="missing">Pilih gambar utama</div>`;
+  const factMarkup = rows.length
+    ? `<dl class="facts">${rows.map((row) => `<div class="fact">${row.label ? `<dt>${esc(row.label)}</dt>` : ""}<dd>${esc(row.value)}</dd></div>`).join("")}</dl>`
+    : "";
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#050505;container-type:inline-size}
+  main{position:relative;width:100%;aspect-ratio:1080/1350;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+  .media{position:relative;flex:0 0 52cqw;margin:5.2cqw 5.2cqw 0;border-radius:2.2cqw;overflow:hidden;background:#101010}
+  .media img{width:100%;height:100%;object-fit:cover;display:block}
+  .missing{display:grid;place-items:center;height:100%;color:#9aa0a6;font-size:2.4cqw}
+  .logo{position:absolute;left:3cqw;top:3cqw;height:6cqw;padding:1cqw 1.6cqw;background:rgba(255,255,255,.92);border-radius:1.2cqw;display:flex;align-items:center}
+  .logo img{height:100%;object-fit:contain}
+  .copy{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:3.6cqw 7cqw 3cqw}
+  .badge{align-self:flex-start;background:${styles.category.backgroundColor};color:${styles.category.color};font-family:${font(styles.category.fontFamily)};font-size:${(styles.category.fontSize || 22) / 10.8}cqw;font-weight:${styles.category.fontWeight};padding:.5cqw 1.3cqw;border-radius:.6cqw;text-transform:uppercase;letter-spacing:.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  h1{margin:2.2cqw 0 0;font-family:${font(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${Math.min(1.12, styles.headline.lineHeight)};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};color:${styles.headline.color};overflow-wrap:anywhere}
+  h1 strong{font-weight:900}
+  .facts{margin:3cqw 0 0;display:grid;border-top:.28cqw solid #050505}
+  .fact{display:grid;grid-template-columns:30% 1fr;gap:2cqw;align-items:baseline;padding:1.35cqw 0;border-bottom:.14cqw solid #d9d9d9}
+  dt{font-family:${font(styles.category.fontFamily)};font-size:1.85cqw;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#6b6b6b}
+  dd{margin:0;font-family:${font(styles.headline.fontFamily)};font-size:2.6cqw;font-weight:700;line-height:1.2;color:#050505;overflow-wrap:anywhere}
+  .fact:not(:has(dt)){grid-template-columns:1fr}
+  .source{margin-top:1.8cqw;font-family:${font(styles.source.fontFamily)};font-size:${Math.max(15, Math.min(20, styles.source.fontSize || 16)) / 10.8}cqw;color:#555;overflow-wrap:anywhere}
+  .footer{margin-top:auto;height:2.8cqw;display:flex;justify-content:center}.footer img{height:100%;object-fit:contain}
+  </style></head><body><main>
+    <div class="media">${media}${styles.logoVisible ? `<div class="logo"><img src="${logo}" alt="Mokultur"></div>` : ""}</div>
+    <section class="copy">
+      <div class="badge">${esc(highlight)}</div>
+      <h1>${formatEditorialText(headline)}</h1>
+      ${factMarkup}
+      ${source ? `<div class="source">${esc(source)}</div>` : ""}
+      <div class="footer"><img src="${footer}" alt="Instagram @mokultur, mokultur.com, TikTok @mokultur"></div>
+    </section>
+  </main><script>document.fonts.ready.then(()=>document.body.dataset.layoutReady="true")</script></body></html>`;
+}

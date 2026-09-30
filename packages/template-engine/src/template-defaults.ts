@@ -5,6 +5,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_mokultur_white_images: "mokultur-white-images",
   tmpl_mokultur_spotlight_images: "mokultur-spotlight-images",
   tmpl_mokultur_news_new_images: "mokultur-news-new-images",
+  tmpl_mokultur_fact_card_images: "mokultur-fact-card-images",
   tmpl_pop_culture_spotlight_reels: "pop-culture-spotlight",
   tmpl_culture_collage_reels: "culture-collage",
   tmpl_news_headline_atas: "berita-headline-atas",
@@ -40,6 +41,15 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "culture-collage": { layoutStyle: "culture-collage", width: 1080, height: 1920, aspectRatio: "9:16", variantId: "classic", category: "Pop culture" },
   "mokultur-white-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", variantId: "classic" },
   "mokultur-spotlight-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", variantId: "classic" },
+  "mokultur-fact-card-images": {
+    width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic",
+    editorialStyle: {
+      headline: { fontFamily: "inter", fontSize: 58, fontWeight: 800, color: "#050505", lineHeight: 1.08, letterSpacing: -1.2, textAlign: "left" },
+      category: { fontFamily: "inter", fontSize: 22, fontWeight: 900, color: "#000000", backgroundColor: "#F1FF32", textAlign: "left" },
+      source: { fontFamily: "inter", fontSize: 16, fontWeight: 500, color: "#555555", textAlign: "left" },
+      logoScale: 1, logoVisible: true, logoPosition: "left",
+    },
+  },
   "mokultur-news-new-images": {
     width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic",
     editorialStyle: {

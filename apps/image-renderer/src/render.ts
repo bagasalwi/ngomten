@@ -5,7 +5,7 @@ import { renderClassicWhiteSlideHtml } from "./templates/mokultur-white";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
-import { imageDesignForTemplate, renderEditorialHtml, renderMokulturNewsNewHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, renderEditorialHtml, renderMokulturNewsNewHtml, renderMokulturFactCardHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
 
 let browserInstance: Browser | null = null;
 
@@ -106,10 +106,22 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const slide = slides[i];
       const slideData = slide.content as Record<string, any>;
       const variantId = String(slide.styleOverrides?.variantId || output.config?.variantId || "classic");
-      const newDesign = design && design !== "news-new";
+      const newDesign = design && design !== "news-new" && design !== "fact-card";
       const imageUrl = design ? await resolveImage(slideData.image) : undefined;
       if (design && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
-      const html = design === "news-new"
+      const slideStyle = {
+        ...(output.config || {}),
+        ...(output.config?.editorialStyle || {}),
+        ...(slide.styleOverrides || {}),
+        ...(slide.styleOverrides?.editorialStyle || {}),
+      };
+      const html = design === "fact-card"
+        ? renderMokulturFactCardHtml({
+            highlight: slideData.badge, headline: slideData.title || slideData.heading,
+            facts: slideData.facts, source: slideData.source, imageUrl,
+            cropX: slideData.cropX, cropY: slideData.cropY, logoUrl, footerUrl, style: slideStyle,
+          })
+        : design === "news-new"
         ? renderMokulturNewsNewHtml({
             highlight: slideData.badge,
             headline: slideData.title || slideData.heading,

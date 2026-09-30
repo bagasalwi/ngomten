@@ -1,10 +1,10 @@
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "pop-culture-spotlight" | "culture-collage";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new";
+  design: "classic" | "spotlight" | "news-new" | "fact-card";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
@@ -12,6 +12,7 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_news_new_images", name: "Mokultur News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
+  { id: "tmpl_mokultur_fact_card_images", name: "Mokultur Kartu Fakta", design: "fact-card", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
 ];
 export const POP_CULTURE_REELS = [
   { id: "pop-culture-spotlight", name: "Pop Culture Spotlight", desc: "Video besar, panel editorial gelap, dan foto inset lingkaran." },
@@ -23,7 +24,7 @@ export function isPopCultureReel(value: string): value is "pop-culture-spotlight
 export function editorialOutputDefaults(slug?: string): Record<string, unknown> {
   return getBuiltInTemplateDefaults(slug);
 }
-export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | "news-new" | undefined {
+export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | "news-new" | "fact-card" | undefined {
   return IMAGE_DESIGNS.find(d => d.id === id)?.design;
 }
 export function resolveEditorialAsset<T extends { id: string; type: string; storageKey: string }>(reference: string | undefined, owned: T[]): T | undefined {
@@ -81,7 +82,7 @@ import { EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, 
 export interface EditorialInput {
   design: EditorialDesign;
   slideType?: string;
-  headline?: string; category?: string; summary?: string; source?: string;
+  headline?: string; category?: string; summary?: string; source?: string; facts?: string;
   imageUrl?: string; secondaryImageUrl?: string; tertiaryImageUrl?: string; videoUrl?: string;
   logoUrl?: string; footerUrl?: string;
   cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number; tertiaryCropX?: number; tertiaryCropY?: number;

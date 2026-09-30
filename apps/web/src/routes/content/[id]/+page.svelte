@@ -1048,7 +1048,7 @@
                         on:click={() => (selectedSlideId = s.id)}
                         on:keydown={(e) => { if (e.key === 'Enter') selectedSlideId = s.id; }}
                       >
-                        <div class="carousel-slide-card__thumb" class:is-light={['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images'].includes(currentOutput?.templateId)}>
+                        <div class="carousel-slide-card__thumb" class:is-light={['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images', 'tmpl_mokultur_fact_card_images'].includes(currentOutput?.templateId)}>
                           {#if slideImageUrl(s)}
                             <img src={slideImageUrl(s)} alt="" />
                           {:else}
@@ -1128,6 +1128,13 @@
                         <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Headline' : 'Title'}</label>
                         <input type="text" bind:value={currentSlide.content.title} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
                       </div>
+                      {#if currentOutput?.templateId === 'tmpl_mokultur_fact_card_images'}
+                      <div>
+                        <label for="fact-rows" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Fakta singkat</label>
+                        <textarea id="fact-rows" rows="4" bind:value={currentSlide.content.facts} on:input={handleUpdateSlideContent} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-mono"></textarea>
+                        <p class="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">Satu baris per fakta, format <code>Label: Isi</code>. Maksimal 4 baris tampil.</p>
+                      </div>
+                      {/if}
                       <div>
                         <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Ringkasan' : 'Subtitle'}</label>
                         <textarea rows="2" bind:value={currentSlide.content.subtitle} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"></textarea>
@@ -1302,7 +1309,7 @@
                 </div>
 
                 <!-- Styled Preview Sandbox -->
-                <ScaledPreview ratio="4 / 5" class="rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
+                <ScaledPreview ratio="4 / 5" class="rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images', 'tmpl_mokultur_fact_card_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
                   {#if currentSlide}
                     {#if imageDesignForTemplate(currentOutput?.templateId)}
                       <div class="absolute inset-0">
@@ -1310,7 +1317,7 @@
                           design: imageDesignForTemplate(currentOutput?.templateId)!,
                           slideType: currentSlide.templateSlideType,
                           headline: currentSlide.content.title || currentSlide.content.heading || currentSlide.content.quote || currentSlide.content.cta,
-                          category: currentSlide.content.badge, summary: currentSlide.content.subtitle || currentSlide.content.body, source: currentSlide.content.source,
+                          category: currentSlide.content.badge, summary: currentSlide.content.subtitle || currentSlide.content.body, source: currentSlide.content.source, facts: currentSlide.content.facts,
                           imageUrl: slideImageUrl(currentSlide),
                           secondaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.secondaryImage } }),
                           tertiaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.tertiaryImage } }),

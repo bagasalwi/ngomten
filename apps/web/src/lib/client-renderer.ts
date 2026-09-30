@@ -3,6 +3,7 @@ import {
   renderEditorialHtml,
   renderFullImageHtml,
   renderMokulturNewsNewHtml,
+  renderMokulturFactCardHtml,
 } from "@mokusocial/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
 
@@ -29,6 +30,20 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
       headline: String(content.headline || ""),
       source: String(content.source || ""),
       overlay: content.overlay,
+    });
+  }
+  if (design === "fact-card") {
+    return renderMokulturFactCardHtml({
+      highlight: String(content.badge || ""),
+      headline: String(content.title || content.heading || ""),
+      facts: String(content.facts || ""),
+      source: String(content.source || ""),
+      imageUrl,
+      cropX: Number(content.cropX),
+      cropY: Number(content.cropY),
+      logoUrl: manifest.logoUrl,
+      footerUrl: manifest.footerUrl,
+      style,
     });
   }
   if (design === "news-new") {

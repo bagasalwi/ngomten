@@ -2,8 +2,10 @@ import type { CarouselSlide } from "@mokusocial/shared";
 export * from "./classic-white";
 export * from "./classic-white-layout";
 export * from "./news-new";
+export * from "./fact-card";
 import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";
 import { MOKULTUR_NEWS_NEW_IMAGES } from "./news-new";
+import { MOKULTUR_FACT_CARD_IMAGES } from "./fact-card";
 export * from "./editorial-designs";
 export * from "./editorial-style";
 export * from "./template-defaults";
@@ -417,6 +419,7 @@ export class TemplateRegistry {
     ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
     ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],
     ["mokultur-news-new-images", MOKULTUR_NEWS_NEW_IMAGES],
+    ["mokultur-fact-card-images", MOKULTUR_FACT_CARD_IMAGES],
     ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["mokultur-editorial-v1", MOKULTUR_EDITORIAL_V1],
     ["mokultur-reel-v1", MOKULTUR_REEL_V1],
