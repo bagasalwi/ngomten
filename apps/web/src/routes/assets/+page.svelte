@@ -3,11 +3,15 @@
   export let data;
   let filter = "all";
   let deletingId: string | null = null;
+  let deletingAllRendered = false;
   let assets = [...(data.assets || [])];
   let totalStorageCount = data.totalStorageCount || 0;
   let totalStorageBytes = data.totalStorageBytes || 0;
   let renderedCount = data.renderedCount || 0;
+  let renderedAssetCount = data.renderedAssetCount || 0;
   let localCount = data.localCount || 0;
+  let renderedFileCount = data.renderedFileCount || 0;
+  let renderedFileBytes = data.renderedFileBytes || 0;
   $: filteredAssets = assets.filter((asset) => filter === "rendered" ? asset.role === "render" : filter === "local" ? asset.role !== "render" : filter === "missing" ? !asset.isStored : true);
   const formatDate = (value: string | Date) => new Date(value).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
   const formatBytes = (bytes: number) => {
@@ -38,6 +42,37 @@
       deletingId = null;
     }
   }
+
+  async function deleteAllRendered() {
+    if (!data.canDeleteRendered || (renderedFileCount === 0 && renderedAssetCount === 0)) return;
+    const confirmed = confirm(`Delete all ${renderedFileCount} rendered files (${formatBytes(renderedFileBytes)}) from local storage? This cannot be undone.`);
+    if (!confirmed) return;
+
+    deletingAllRendered = true;
+    try {
+      const response = await fetch("/api/assets/rendered", { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Failed to delete rendered files.");
+
+      const deletedIds = new Set<string>(result.deletedAssetIds || []);
+      const removedAssets = assets.filter((asset) => deletedIds.has(asset.id));
+      assets = assets.filter((asset) => !deletedIds.has(asset.id));
+      const removedStoredAssets = removedAssets.filter((asset) => asset.isStored);
+      totalStorageCount = Math.max(0, totalStorageCount - removedStoredAssets.length);
+      totalStorageBytes = Math.max(0, totalStorageBytes - removedStoredAssets.reduce((total, asset) => total + (asset.sizeBytes || 0), 0));
+      renderedCount = Math.max(0, renderedCount - removedStoredAssets.filter((asset) => asset.role === "render").length);
+      renderedAssetCount = Math.max(0, renderedAssetCount - removedAssets.filter((asset) => asset.role === "render").length);
+      renderedFileCount = Math.max(0, renderedFileCount - (result.deletedFileCount || 0));
+      renderedFileBytes = Math.max(0, renderedFileBytes - (result.deletedBytes || 0));
+
+      const summary = `${result.deletedFileCount || 0} files deleted (${formatBytes(result.deletedBytes || 0)}).`;
+      alert(result.failedCount ? `${summary} ${result.failedCount} files could not be deleted.` : summary);
+    } catch (err: any) {
+      alert(err.message || "Failed to delete rendered files.");
+    } finally {
+      deletingAllRendered = false;
+    }
+  }
 </script>
 
 <svelte:head><title>Assets · Mokusocial</title></svelte:head>
@@ -54,9 +89,15 @@
   </section>
 
   <section class="assets-panel" aria-labelledby="assets-results-title">
-    <div class="assets-panel__heading">
+      <div class="assets-panel__heading">
       <div><h2 id="assets-results-title">Storage inventory</h2><p>{filteredAssets.length} files shown</p></div>
       <div class="assets-filters" role="group" aria-label="Filter assets">
+        {#if data.canDeleteRendered && (renderedFileCount > 0 || renderedAssetCount > 0)}
+          <button type="button" class="assets-delete-all" on:click={deleteAllRendered} disabled={deletingAllRendered || Boolean(deletingId)}>
+            <Icon name={deletingAllRendered ? "refresh" : "trash"} size={15} class={deletingAllRendered ? "asset-card__deleting" : ""} />
+            {deletingAllRendered ? "Deleting…" : `Delete all rendered (${renderedFileCount})`}
+          </button>
+        {/if}
         {#each [{ id: "all", label: "All" }, { id: "rendered", label: "Rendered" }, { id: "local", label: "Source & local" }, { id: "missing", label: "Missing" }] as option}
           <button type="button" class:assets-filter--active={filter === option.id} class="assets-filter" aria-pressed={filter === option.id} on:click={() => (filter = option.id)}>{option.label}</button>
         {/each}
@@ -79,7 +120,7 @@
               <strong title={asset.originalFilename || asset.id}>{asset.originalFilename || asset.id}</strong><span class="asset-card__date">{asset.isStored ? `${formatBytes(asset.sizeBytes)} · ` : ""}{formatDate(asset.createdAt)}</span>
               <div class="asset-card__actions">
                 {#if asset.isStored}<a href="/api/storage/{asset.storageKey}?download=1&amp;filename={encodeURIComponent(asset.originalFilename || asset.id)}" download={asset.originalFilename || asset.id} aria-label={`Download ${asset.originalFilename || asset.id}`}><Icon name="download" size={15} /> Download</a>{/if}
-                <button type="button" on:click={() => deleteAsset(asset)} disabled={deletingId === asset.id} aria-label={`Delete ${asset.originalFilename || asset.id}`}><Icon name={deletingId === asset.id ? "refresh" : "trash"} size={15} class={deletingId === asset.id ? "asset-card__deleting" : ""} /> Delete</button>
+                <button type="button" on:click={() => deleteAsset(asset)} disabled={deletingAllRendered || deletingId === asset.id} aria-label={`Delete ${asset.originalFilename || asset.id}`}><Icon name={deletingId === asset.id ? "refresh" : "trash"} size={15} class={deletingId === asset.id ? "asset-card__deleting" : ""} /> Delete</button>
               </div>
             </div>
           </article>
@@ -102,6 +143,7 @@
   .assets-panel { margin-top: .8rem; border: 1px solid var(--dashboard-line); border-radius: .9rem; padding: clamp(1rem,2vw,1.35rem); background: var(--dashboard-surface); }
   .assets-panel__heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid var(--dashboard-line); }.assets-panel__heading h2 { font-size: 1.12rem; letter-spacing: -.025em; }.assets-panel__heading p { margin-top: .35rem; color: var(--dashboard-muted); font-size: .72rem; }
   .assets-filters { display: flex; flex-wrap: wrap; justify-content: end; gap: .35rem; }.assets-filter { min-height: 2.5rem; border: 1px solid transparent; border-radius: .5rem; padding: .45rem .65rem; background: transparent; color: var(--dashboard-muted); cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; white-space: nowrap; }.assets-filter:hover { border-color: var(--dashboard-line); color: var(--dashboard-ink); }.assets-filter--active { border-color: var(--dashboard-accent); background: var(--dashboard-accent); color: var(--dashboard-accent-ink); }
+  .assets-delete-all { min-height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; border: 1px solid var(--dashboard-accent); border-radius: .5rem; padding: .45rem .65rem; background: var(--dashboard-accent-soft); color: var(--dashboard-accent); cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; white-space: nowrap; }.assets-delete-all:disabled { cursor: wait; opacity: .6; }
   .assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem,1fr)); gap: .75rem; padding-top: 1rem; }.asset-card { min-width: 0; overflow: hidden; border: 1px solid var(--dashboard-line); border-radius: .7rem; background: var(--dashboard-surface-alt); }.asset-card--missing { opacity: .7; }
   .asset-card__preview { position: relative; display: grid; min-height: 8.5rem; place-items: center; overflow: hidden; border-bottom: 1px solid var(--dashboard-line); background: var(--dashboard-surface); color: var(--dashboard-muted); }.asset-card__preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .asset-card__state { position: absolute; top: .5rem; left: .5rem; border: 1px solid var(--dashboard-line); border-radius: .3rem; padding: .22rem .35rem; background: var(--dashboard-surface); color: var(--dashboard-status-rendered); font-family: var(--font-mono); font-size: .52rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }.asset-card__state--missing { color: var(--dashboard-accent); }

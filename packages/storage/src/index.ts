@@ -11,6 +11,41 @@ export interface StorageProvider {
   getSize(storageKey: string): Promise<number>;
 }
 
+export interface StoredFileInfo {
+  storageKey: string;
+  size: number;
+}
+
+async function collectFiles(directory: string, keyPrefix: string, files: StoredFileInfo[]): Promise<void> {
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch (error: any) {
+    if (error?.code === "ENOENT") return;
+    throw error;
+  }
+
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    const storageKey = path.posix.join(keyPrefix, entry.name);
+    if (entry.isDirectory()) {
+      await collectFiles(fullPath, storageKey, files);
+    } else if (entry.isFile()) {
+      const stats = await fs.stat(fullPath);
+      files.push({ storageKey, size: stats.size });
+    }
+  }
+}
+
+async function listDirectories(directory: string): Promise<import("node:fs").Dirent[]> {
+  try {
+    return (await fs.readdir(directory, { withFileTypes: true })).filter((entry) => entry.isDirectory());
+  } catch (error: any) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
 export class LocalStorageProvider implements StorageProvider {
   private baseDir: string;
   private publicUrlPrefix: string;
@@ -42,8 +77,8 @@ export class LocalStorageProvider implements StorageProvider {
     const filePath = this.getFilePath(storageKey);
     try {
       await fs.unlink(filePath);
-    } catch (err) {
-      // ignore if file doesn't exist
+    } catch (error: any) {
+      if (error?.code !== "ENOENT") throw error;
     }
   }
 
@@ -64,6 +99,27 @@ export class LocalStorageProvider implements StorageProvider {
   async getSize(storageKey: string): Promise<number> {
     const stats = await fs.stat(this.getFilePath(storageKey));
     return stats.size;
+  }
+
+  async listRenderedFiles(): Promise<StoredFileInfo[]> {
+    const files: StoredFileInfo[] = [];
+    await collectFiles(path.join(this.baseDir, "renders"), "renders", files);
+
+    const contentRoot = path.join(this.baseDir, "content");
+    for (const content of await listDirectories(contentRoot)) {
+      const outputsRoot = path.join(contentRoot, content.name, "outputs");
+      for (const output of await listDirectories(outputsRoot)) {
+        for (const renderType of ["carousel", "video"]) {
+          await collectFiles(
+            path.join(outputsRoot, output.name, renderType),
+            path.posix.join("content", content.name, "outputs", output.name, renderType),
+            files,
+          );
+        }
+      }
+    }
+
+    return files;
   }
 
   getBaseDir(): string {
