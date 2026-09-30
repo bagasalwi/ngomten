@@ -450,8 +450,9 @@
     .dashboard { border-radius: 0.9rem; padding: 0.85rem; }
     .dashboard-intro { gap: 1.1rem; padding-bottom: 1.35rem; }
     .dashboard h1 { font-size: clamp(2.15rem, 12vw, 3.5rem); }
-    .intro-actions { width: 100%; }
-    .intro-actions .button { flex: 1 1 10rem; }
+    /* Tombol aksi tetap ringkas: selebar isinya, bukan memenuhi layar */
+    .intro-actions { width: 100%; gap: 0.5rem; }
+    .intro-actions .button { flex: 0 0 auto; padding: 0.6rem 0.8rem; }
     .signal-grid { gap: 0.55rem; }
     .signal-card { min-height: 7.4rem; padding: 0.8rem; }
     .signal-card strong { font-size: 2.2rem; }
@@ -467,8 +468,6 @@
     .signal-grid { grid-template-columns: minmax(0, 1fr); }
     .signal-card { min-height: 6.4rem; }
     .signal-card strong { font-size: 2rem; }
-    .intro-actions { flex-direction: column; }
-    .intro-actions .button { width: 100%; }
   }
 
   @media (prefers-reduced-motion: reduce) {
