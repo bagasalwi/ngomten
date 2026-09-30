@@ -1048,7 +1048,7 @@
                         on:click={() => (selectedSlideId = s.id)}
                         on:keydown={(e) => { if (e.key === 'Enter') selectedSlideId = s.id; }}
                       >
-                        <div class="carousel-slide-card__thumb">
+                        <div class="carousel-slide-card__thumb" class:is-light={['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images'].includes(currentOutput?.templateId)}>
                           {#if slideImageUrl(s)}
                             <img src={slideImageUrl(s)} alt="" />
                           {:else}
@@ -1309,7 +1309,7 @@
                         <EditorialPreview input={{
                           design: imageDesignForTemplate(currentOutput?.templateId)!,
                           slideType: currentSlide.templateSlideType,
-                          headline: currentSlide.content.title || currentSlide.content.heading,
+                          headline: currentSlide.content.title || currentSlide.content.heading || currentSlide.content.quote || currentSlide.content.cta,
                           category: currentSlide.content.badge, summary: currentSlide.content.subtitle || currentSlide.content.body, source: currentSlide.content.source,
                           imageUrl: slideImageUrl(currentSlide),
                           secondaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.secondaryImage } }),
@@ -1833,6 +1833,11 @@
     color: var(--dashboard-ink);
   }
 
+  /* Dock aksi bawah (md:hidden) tidak boleh menutupi konten terakhir */
+  @media (max-width: 767px) {
+    .editor-page { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  }
+
   .editor-page h1,
   .editor-page h2,
   .editor-page h3,
@@ -1983,16 +1988,18 @@
 
   .carousel-workspace {
     display: grid;
-    grid-template-columns: minmax(15rem, 0.72fr) minmax(22rem, 1.28fr);
+    grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
     grid-template-areas:
+      "preview filmstrip"
       "preview editor"
-      "filmstrip editor"
-      "media editor";
+      "preview media";
     align-items: start;
     gap: 1rem;
   }
 
-  .carousel-preview { grid-area: preview; width: min(100%, 360px); min-width: 0; justify-self: center; }
+  /* Preview ikut layar saat kontrol di kanan digulir */
+  .carousel-preview { grid-area: preview; width: 100%; min-width: 0; position: sticky; top: 5rem; }
   .carousel-filmstrip { grid-area: filmstrip; min-width: 0; }
   .carousel-editor { grid-area: editor; min-width: 0; }
   .carousel-media-controls { grid-area: media; min-width: 0; background: var(--dashboard-surface); }
@@ -2017,11 +2024,13 @@
   .carousel-add:hover, .media-slot-button:hover { border-color: var(--dashboard-line-strong); background: var(--dashboard-surface); }
   .carousel-add:active, .media-slot-button:active { transform: translateY(1px); }
   .carousel-add--featured { border-color: var(--dashboard-accent); background: var(--dashboard-accent-soft); }
-  .carousel-slide-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.65rem; }
+  .carousel-slide-list { display: flex; gap: 0.65rem; overflow-x: auto; padding-bottom: 0.2rem; scroll-snap-type: x proximity; }
+  .carousel-slide-list > .carousel-slide-card { flex: 0 0 7.5rem; scroll-snap-align: start; }
   .carousel-slide-card { position: relative; min-width: 0; border: 1px solid var(--dashboard-line); border-radius: 0.85rem; background: var(--dashboard-surface-alt); cursor: pointer; overflow: hidden; transition: border-color 160ms var(--ease-out, ease), background-color 160ms var(--ease-out, ease), transform 160ms var(--ease-out, ease); }
   .carousel-slide-card:hover { border-color: var(--dashboard-line-strong); transform: translateY(-1px); }
   .carousel-slide-card.is-selected { border-color: var(--dashboard-accent); background: var(--dashboard-surface); box-shadow: inset 0 0 0 1px var(--dashboard-accent); }
   .carousel-slide-card__thumb { aspect-ratio: 4 / 5; display: grid; place-items: center; overflow: hidden; background: var(--dashboard-focus-surface); color: var(--dashboard-on-ink-muted); }
+  .carousel-slide-card__thumb.is-light { background: #fff; color: #111; }
   .carousel-slide-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
   .carousel-slide-card__copy { display: grid; gap: 0.2rem; padding: 0.6rem; }
   .carousel-slide-card__eyebrow { color: var(--dashboard-muted); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
@@ -2030,6 +2039,7 @@
   .carousel-slide-card__actions button { min-width: 1.55rem; min-height: 1.55rem; border-radius: 0.3rem; }
   .media-slot-button { width: 100%; justify-content: flex-start; margin-top: 0.4rem; text-align: left; }
   .media-slot-button span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .media-slot-button span[aria-hidden="true"] { flex: 0 0 auto; }
 
   .asset-picker { width: min(42rem, 100%); max-height: min(46rem, 92dvh); display: flex; flex-direction: column; padding: 1.25rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); color: var(--dashboard-ink); box-shadow: var(--dashboard-shadow); }
   .asset-picker__upload { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem; border: 1px dashed var(--dashboard-line-strong); border-radius: 0.85rem; background: var(--dashboard-surface-alt); }
@@ -2039,13 +2049,19 @@
   .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--dashboard-focus-surface); }
   .asset-picker__asset span { display: block; overflow: hidden; padding: 0.45rem; color: var(--dashboard-ink); font-size: 0.6875rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
+  @media (max-width: 900px) {
+    .carousel-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "preview" "filmstrip" "editor" "media"; }
+    .carousel-preview { position: static; max-width: 360px; justify-self: center; }
+  }
+
   @media (max-width: 640px) {
     .editor-header { padding: 1rem !important; }
     .editor-header__actions { width: 100%; }
     .editor-button { width: 100%; justify-content: center; }
     .editor-tabs { margin-inline: -0.25rem; padding-inline: 0.25rem; }
     .carousel-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "filmstrip" "editor" "media"; gap: 0.75rem; }
-    .carousel-preview { width: 100%; max-width: 360px; }
+    .carousel-workspace { grid-template-rows: none; }
+    .carousel-preview { position: static; width: 100%; max-width: 360px; justify-self: center; }
     .carousel-slide-list { display: flex; overflow-x: auto; padding-bottom: 0.2rem; scroll-snap-type: x proximity; }
     .carousel-slide-card { flex: 0 0 8rem; scroll-snap-align: start; }
     .carousel-add-actions { grid-template-columns: minmax(0, 1fr); }

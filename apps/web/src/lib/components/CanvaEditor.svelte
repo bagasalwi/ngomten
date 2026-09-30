@@ -1447,8 +1447,8 @@
     </div>
 
     <!-- CENTER & RIGHT 7 COLS: Live Interactive Canvas Preview Card -->
-    <div class="lg:col-span-7">
-      <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-5 shadow-xs space-y-4 flex flex-col items-center">
+    <div class="order-first lg:order-none lg:col-span-7">
+      <div class="canva-preview-panel lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-5 shadow-xs space-y-4 flex flex-col items-stretch">
         <!-- Live Render Preview Card Header -->
         <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
           <div class="flex items-center gap-2">
@@ -1472,7 +1472,7 @@
 
         <!-- Media Player & Play Control -->
         {#if isVideo && currentAsset}
-          <div class="flex flex-wrap items-center justify-center gap-3">
+          <div class="order-first flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               on:click={togglePlayVideo}
@@ -1511,6 +1511,8 @@
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview
           ratio={config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'}
+          baseWidth={400}
+          viewportOffset={380}
           class="canva-preview-canvas overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
@@ -2088,24 +2090,24 @@
         {/if}
       </ScaledPreview>
 
-      <!-- Render Status & Output Player -->
+      <!-- Render Status & Output Player (satu baris di bawah preview, tanpa pemutar besar) -->
+      <div class="mt-4 w-full space-y-3">
       {#if pendingRender}
-        <div class="w-full mt-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#12151C]" aria-live="polite">
+        <div class="w-full rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#12151C]" aria-live="polite">
           <p class="text-xs font-bold text-neutral-900 dark:text-white">Render selesai di perangkat</p>
           <p class="mt-1 text-[11px] leading-relaxed text-neutral-500 dark:text-slate-400">Pilih apakah file diunduh atau disimpan sebagai aset render Mokusocial.</p>
-          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div class="mt-3 grid grid-cols-2 gap-2">
             <button type="button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender} class="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10"><Icon name="download" size={14} /> Unduh ke perangkat</button>
             <button type="button" on:click={() => onUploadPendingRender?.()} disabled={isRendering || !onUploadPendingRender} class="min-h-11 rounded-xl bg-black px-3 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-neutral-200"><Icon name="upload" size={14} /> Upload ke Mokusocial</button>
           </div>
         </div>
       {/if}
       {#if output?.status === "rendered" || renderedVideoAsset}
-        <div class="w-full mt-4 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-              <Icon name="check-circle" size={16} />
-              <span class="font-bold text-neutral-900 dark:text-white text-xs">Video Berhasil Dirender (1080x1920 {renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"})</span>
-            </div>
+        <div class="w-full p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <Icon name="check-circle" size={16} class="shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span class="text-xs font-bold text-neutral-900 dark:text-white">Render siap ({renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"} 1080x1920)</span>
+            <span class="flex-1"></span>
             <div class="flex items-center gap-2">
             {#if renderedVideoAsset}
               <a
@@ -2123,19 +2125,10 @@
             </div>
           </div>
 
-          {#if renderedVideoAsset}
-            <div class="rounded-xl overflow-hidden border border-neutral-200 dark:border-white/10 bg-black">
-              <video
-                src="/api/storage/{renderedVideoAsset.storageKey}"
-                controls
-                playsinline
-                class="w-full max-h-64 object-contain"
-              ></video>
-            </div>
-          {/if}
         </div>
       {/if}
       </div>
     </div>
   </div>
+</div>
 </div>
