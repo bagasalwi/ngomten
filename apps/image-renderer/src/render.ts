@@ -5,6 +5,7 @@ import { renderClassicWhiteSlideHtml } from "./templates/mokultur-white";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
+import { renderAssetUrl, routeRenderAssets } from "./asset-route";
 import { imageDesignForTemplate, renderEditorialHtml, renderMokulturNewsNewHtml, renderMokulturFactCardHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
 
 let browserInstance: Browser | null = null;
@@ -94,13 +95,15 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
   try {
     const browser = await getBrowser();
     context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+    await routeRenderAssets(context, storage);
     const page = await context.newPage();
     const brand = async (filename: string) => `data:image/png;base64,${(await fs.readFile(new URL(`../../web/static/logos/${filename}`, import.meta.url))).toString("base64")}`;
     const logoUrl = design ? await brand("logo-mokultur.png") : "";
     const footerUrl = design ? await brand("footer-mokultur.png") : "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);
-      return asset ? `data:${asset.mimeType};base64,${(await storage.get(asset.storageKey)).toString("base64")}` : undefined;
+      // Diambil Chromium lewat route (lihat asset-route.ts), bukan disisipkan sebagai base64.
+      return asset ? renderAssetUrl(asset.storageKey) : undefined;
     };
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i];

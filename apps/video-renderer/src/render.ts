@@ -4,7 +4,8 @@ import fsSync from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { chromium, type Browser } from "playwright";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+import { getStorageProvider, StoragePath, LocalStorageProvider } from "@mokusocial/storage";
+import { renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 import { resolveVideoExportQuality } from "@mokusocial/media-processing";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc } from "drizzle-orm";
@@ -251,10 +252,14 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     }
 
     if (targetAsset) {
-      const assetBuf = await storage.get(targetAsset.storageKey);
       const ext = path.extname(targetAsset.originalFilename || "").toLowerCase() || (targetAsset.type === "video" ? ".mp4" : ".jpg");
-      tmpMediaInput = path.join(tmpDir, `input-media${ext}`);
-      await fs.writeFile(tmpMediaInput, assetBuf);
+      if (storage instanceof LocalStorageProvider) {
+        // Local storage: ffmpeg membaca file asli langsung, tanpa memuat ke RAM dan menyalin ke tmp.
+        tmpMediaInput = storage.getAbsoluteFilePath(targetAsset.storageKey);
+      } else {
+        tmpMediaInput = path.join(tmpDir, `input-media${ext}`);
+        await fs.writeFile(tmpMediaInput, await storage.get(targetAsset.storageKey));
+      }
 
       isVideoMedia = targetAsset.type === "video" || [".mp4", ".mov", ".webm", ".mkv"].includes(ext);
       mediaDuration = targetAsset.duration ? Math.min(Math.max(targetAsset.duration, 3), 180) : 5;
@@ -267,7 +272,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
     const insetAsset = isPopCultureReel(layoutStyle) ? resolveEditorialAsset(config.secondaryImage as string, ownedAssets) : undefined;
-    const secondaryImageUrl = insetAsset ? `data:${insetAsset.mimeType};base64,${(await storage.get(insetAsset.storageKey)).toString("base64")}` : undefined;
+    const secondaryImageUrl = insetAsset ? renderAssetUrl(insetAsset.storageKey) : undefined;
     if (isPopCultureReel(layoutStyle) && !tmpMediaInput) throw new Error("Pilih media utama sebelum render.");
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
@@ -313,6 +318,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       viewport: { width, height },
       deviceScaleFactor: 1,
     });
+    await routeRenderAssets(page, storage);
     await page.setContent(overlayHtml, { waitUntil: "networkidle" });
     await page.evaluate(async () => {
       await document.fonts.ready;
