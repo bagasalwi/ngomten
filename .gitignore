@@ -18,6 +18,9 @@ pnpm-debug.log*
 .env.*.local
 .initial-admin-credentials
 
+# Migration exports contain production data and must stay out of Git
+backups/migration/
+
 # Local media storage (keep structure, exclude binary assets)
 storage/uploads/*
 !storage/uploads/.gitkeep
