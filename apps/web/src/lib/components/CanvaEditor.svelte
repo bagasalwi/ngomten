@@ -1511,7 +1511,7 @@
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview
           ratio={config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'}
-          baseWidth={400}
+          baseWidth={360}
           viewportOffset={380}
           class="canva-preview-canvas overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none"
         >
