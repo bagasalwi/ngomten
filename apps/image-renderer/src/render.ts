@@ -6,7 +6,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, renderEditorialHtml, renderMokulturNewsNewHtml, renderMokulturFactCardHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
 
 let browserInstance: Browser | null = null;
 
@@ -109,55 +109,24 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const slide = slides[i];
       const slideData = slide.content as Record<string, any>;
       const variantId = String(slide.styleOverrides?.variantId || output.config?.variantId || "classic");
-      const newDesign = design && design !== "news-new" && design !== "fact-card";
       const imageUrl = design ? await resolveImage(slideData.image) : undefined;
       if (design && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
-      const slideStyle = {
-        ...(output.config || {}),
-        ...(output.config?.editorialStyle || {}),
-        ...(slide.styleOverrides || {}),
-        ...(slide.styleOverrides?.editorialStyle || {}),
-      };
-      const html = design === "fact-card"
-        ? renderMokulturFactCardHtml({
-            highlight: slideData.badge, headline: slideData.title || slideData.heading,
-            facts: slideData.facts, source: slideData.source, imageUrl,
-            cropX: slideData.cropX, cropY: slideData.cropY, logoUrl, footerUrl, style: slideStyle,
-          })
-        : design === "news-new"
-        ? renderMokulturNewsNewHtml({
-            highlight: slideData.badge,
-            headline: slideData.title || slideData.heading,
-            summary: slideData.subtitle || slideData.body,
-            source: slideData.source,
-            images: [
-              { url: imageUrl || "", cropX: slideData.cropX, cropY: slideData.cropY },
-              { url: await resolveImage(slideData.secondaryImage) || "", cropX: slideData.secondaryCropX, cropY: slideData.secondaryCropY },
-              { url: await resolveImage(slideData.tertiaryImage) || "", cropX: slideData.tertiaryCropX, cropY: slideData.tertiaryCropY },
-            ],
+      const slideStyle = mergeSlideStyle(output.config as Record<string, any>, slide.styleOverrides as Record<string, any>);
+      const html = design
+        ? renderImageSlideHtml({
+            design,
+            slideType: slide.templateSlideType,
+            content: slideData,
+            images: {
+              primary: imageUrl,
+              // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
+              // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
+              secondary: design === "spotlight" || design === "news-new" ? await resolveImage(slideData.secondaryImage) : undefined,
+              tertiary: design === "news-new" ? await resolveImage(slideData.tertiaryImage) : undefined,
+            },
             logoUrl,
             footerUrl,
-            style: {
-              ...(output.config || {}),
-              ...(output.config?.editorialStyle || {}),
-              ...(slide.styleOverrides || {}),
-              ...(slide.styleOverrides?.editorialStyle || {}),
-            },
-          })
-        : newDesign
-        ? renderEditorialHtml({
-            design, imageUrl, secondaryImageUrl: design === "spotlight" ? await resolveImage(slideData.secondaryImage) : undefined,
-            headline: slideData.title || slideData.heading, category: slideData.badge,
-            summary: slideData.subtitle || slideData.body,
-            source: slideData.source, logoUrl, footerUrl,
-            cropX: slideData.cropX, cropY: slideData.cropY,
-            secondaryCropX: slideData.secondaryCropX, secondaryCropY: slideData.secondaryCropY,
-            style: {
-              ...(output.config || {}),
-              ...(output.config?.editorialStyle || {}),
-              ...(slide.styleOverrides || {}),
-              ...(slide.styleOverrides?.editorialStyle || {}),
-            },
+            style: slideStyle,
           })
         : output.templateId === "tmpl_mokultur_white_images"
         ? renderClassicWhiteSlideHtml({
@@ -169,12 +138,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             category: slideData.badge || (output.config as any)?.category,
             summary: slideData.body,
             source: slideData.source,
-            style: {
-              ...(output.config || {}),
-              ...(output.config?.editorialStyle || {}),
-              ...(slide.styleOverrides || {}),
-              ...(slide.styleOverrides?.editorialStyle || {}),
-            },
+            style: slideStyle,
             slideNumber: slide.position,
             totalSlides: slides.length,
           })

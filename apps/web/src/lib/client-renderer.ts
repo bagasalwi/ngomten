@@ -1,10 +1,4 @@
-import {
-  imageDesignForTemplate,
-  renderEditorialHtml,
-  renderFullImageHtml,
-  renderMokulturNewsNewHtml,
-  renderMokulturFactCardHtml,
-} from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml } from "@mokusocial/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -17,66 +11,18 @@ function sourceUrl(reference: unknown, sources: ClientRenderSource[]): string | 
 
 function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): string {
   const content = slide.content || {};
-  const design = imageDesignForTemplate(manifest.templateId || "") || "classic";
-  const style = { ...(manifest.config || {}), ...(manifest.config?.editorialStyle as Record<string, unknown> || {}), ...(slide.styleOverrides || {}), ...((slide.styleOverrides?.editorialStyle as Record<string, unknown>) || {}) };
-  const imageUrl = sourceUrl(content.image, manifest.sources);
-  const secondaryImageUrl = sourceUrl(content.secondaryImage, manifest.sources);
-  const tertiaryImageUrl = sourceUrl(content.tertiaryImage, manifest.sources);
-  if (slide.templateSlideType === "fullImage") {
-    return renderFullImageHtml({
-      imageUrl,
-      cropX: Number(content.cropX),
-      cropY: Number(content.cropY),
-      headline: String(content.headline || ""),
-      source: String(content.source || ""),
-      overlay: content.overlay,
-    });
-  }
-  if (design === "fact-card") {
-    return renderMokulturFactCardHtml({
-      highlight: String(content.badge || ""),
-      headline: String(content.title || content.heading || ""),
-      facts: String(content.facts || ""),
-      source: String(content.source || ""),
-      imageUrl,
-      cropX: Number(content.cropX),
-      cropY: Number(content.cropY),
-      logoUrl: manifest.logoUrl,
-      footerUrl: manifest.footerUrl,
-      style,
-    });
-  }
-  if (design === "news-new") {
-    return renderMokulturNewsNewHtml({
-      highlight: String(content.badge || ""),
-      headline: String(content.title || content.heading || ""),
-      summary: String(content.subtitle || content.body || ""),
-      source: String(content.source || ""),
-      images: [
-        { url: imageUrl || "", cropX: Number(content.cropX), cropY: Number(content.cropY) },
-        { url: secondaryImageUrl || "", cropX: Number(content.secondaryCropX), cropY: Number(content.secondaryCropY) },
-        { url: tertiaryImageUrl || "", cropX: Number(content.tertiaryCropX), cropY: Number(content.tertiaryCropY) },
-      ],
-      logoUrl: manifest.logoUrl,
-      footerUrl: manifest.footerUrl,
-      style,
-    });
-  }
-  return renderEditorialHtml({
-    design,
-    imageUrl,
-    secondaryImageUrl,
-    headline: String(content.title || content.heading || ""),
-    category: String(content.badge || ""),
-    summary: String(content.subtitle || content.body || ""),
-    source: String(content.source || ""),
+  return renderImageSlideHtml({
+    design: imageDesignForTemplate(manifest.templateId || "") || "classic",
+    slideType: slide.templateSlideType,
+    content,
+    images: {
+      primary: sourceUrl(content.image, manifest.sources),
+      secondary: sourceUrl(content.secondaryImage, manifest.sources),
+      tertiary: sourceUrl(content.tertiaryImage, manifest.sources),
+    },
     logoUrl: manifest.logoUrl,
     footerUrl: manifest.footerUrl,
-    cropX: Number(content.cropX),
-    cropY: Number(content.cropY),
-    secondaryCropX: Number(content.secondaryCropX),
-    secondaryCropY: Number(content.secondaryCropY),
-    style,
+    style: mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>),
   });
 }
 

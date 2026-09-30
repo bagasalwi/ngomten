@@ -3,6 +3,7 @@ export * from "./classic-white";
 export * from "./classic-white-layout";
 export * from "./news-new";
 export * from "./fact-card";
+export * from "./image-slide";
 import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";
 import { MOKULTUR_NEWS_NEW_IMAGES } from "./news-new";
 import { MOKULTUR_FACT_CARD_IMAGES } from "./fact-card";
