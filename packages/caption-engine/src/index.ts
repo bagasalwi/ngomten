@@ -4,103 +4,115 @@ import type {
   CaptionAiConfig,
   ValidationResult,
 } from "@mokusocial/shared";
+import type { VerifiedFact, VerifiedFacts } from "./facts";
+import {
+  usableFact,
+  isGrounded,
+  isPlaceholder,
+  mergeFacts,
+  formatFactsForPrompt,
+  normalizeTitle,
+  pickJikanCandidate,
+  validateCaptionFactsRaw,
+  WORK_ENTITY_TYPES,
+  buildEditorialFallback,
+  sanitizeInputTitle,
+  isEditorialFallbackValue,
+  type FactWarning,
+  type EditorialFallback,
+  type FieldProvenance,
+  type MetadataProvenance,
+  type MetadataField,
+} from "./facts";
+import {
+  GoogleCustomSearchProvider,
+  researchMetadata,
+  type WebSearchProvider,
+  type ResearchResult,
+} from "./research";
 
 export type { CaptionAiConfig };
+export * from "./facts";
+export * from "./research";
 
 export const EXACT_MOKULTUR_DISCLAIMER =
   "This content is for informational and entertainment purposes only.";
 
+function kb(value: string): VerifiedFact { return { value, source: "knowledge_base", confidence: 0.99 }; }
+
+const KNOWLEDGE_BASE: { aliases: RegExp; facts: VerifiedFacts }[] = [
+  { aliases: /\bperfect blue\b/i, facts: { entityType: "film",
+      title: kb("Perfect Blue"), studio: kb("Madhouse"),
+      genreStatus: kb("Psychological Thriller / Classic Film"), release: kb("1997-02-28"),
+      copyright: [kb("© 1997 Satoshi Kon / Madhouse / Rex Entertainment"), kb("© Yoshikazu Takeuchi / Tokuma Shoten")] } },
+  { aliases: /\b(neon genesis )?evangelion\b|\beva\b/i, facts: { entityType: "anime",
+      title: kb("Neon Genesis Evangelion"), studio: kb("Gainax / Tatsunoko Production"),
+      genreStatus: kb("Mecha / Psychological / Completed"), release: kb("1995-10-04"),
+      copyright: [kb("© khara, inc."), kb("© GAINAX / Project Eva.")] } },
+  { aliases: /\bcowboy bebop\b/i, facts: { entityType: "anime",
+      title: kb("Cowboy Bebop"), studio: kb("Sunrise"),
+      genreStatus: kb("Space Western / Sci-Fi / Completed"), release: kb("1998-04-03"),
+      copyright: [kb("© Hajime Yatate / Sunrise / Bandai Visual")] } },
+];
+
 /**
  * Metadata Research Layer (Section 40)
- * Resolves factual anime/film metadata without LLM hallucination
+ * Resolves factual anime/film metadata without LLM hallucination.
+ * Never fabricates placeholder values: a miss returns null, not a guess.
  */
 export class MetadataResolver {
-  async resolve(titleOrKeyword: string): Promise<{
-    title: string;
-    studio: string;
-    genreStatus: string;
-    release: string;
-    copyright: string[];
-    confidence: number;
-  }> {
-    const q = titleOrKeyword.trim().toLowerCase();
+  /** Web research fallback provider. Defaults to Google CSE, which reports "not_configured"
+   *  (no network) unless GOOGLE_CUSTOM_SEARCH_API_KEY and GOOGLE_CUSTOM_SEARCH_CX are set. */
+  webSearch: WebSearchProvider = new GoogleCustomSearchProvider();
 
-    // 1. Built-in verified knowledge base for popular/classic titles
-    if (q.includes("perfect blue")) {
-      return {
-        title: "Perfect Blue",
-        studio: "Madhouse",
-        genreStatus: "Psychological Thriller / Classic Film",
-        release: "1997-02-28",
-        copyright: [
-          "© 1997 Satoshi Kon / Madhouse / Rex Entertainment",
-          "© Yoshikazu Takeuchi / Tokuma Shoten",
-        ],
-        confidence: 0.99,
-      };
-    }
+  setWebSearchProvider(p: WebSearchProvider) { this.webSearch = p; }
 
-    if (q.includes("evangelion") || q.includes("eva")) {
-      return {
-        title: "Neon Genesis Evangelion",
-        studio: "Gainax / Tatsunoko Production",
-        genreStatus: "Mecha / Psychological / Completed",
-        release: "1995-10-04",
-        copyright: ["© khara, inc.", "© GAINAX / Project Eva."],
-        confidence: 0.99,
-      };
-    }
-
-    if (q.includes("cowboy bebop") || q.includes("bebop")) {
-      return {
-        title: "Cowboy Bebop",
-        studio: "Sunrise",
-        genreStatus: "Space Western / Sci-Fi / Completed",
-        release: "1998-04-03",
-        copyright: ["© Hajime Yatate / Sunrise / Bandai Visual"],
-        confidence: 0.99,
-      };
-    }
-
-    // 2. Query public Jikan (MyAnimeList open API) with timeout
+  /** Tier 3: low-confidence web research. Only for anime/film titles; never returns verified facts. */
+  async researchWeb(title: string, entityType?: VerifiedFacts["entityType"], timeoutMs = 3000): Promise<ResearchResult> {
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3000);
-      const res = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(titleOrKeyword)}&limit=1`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-
-      if (res.ok) {
-        const json = (await res.json()) as any;
-        if (json.data && json.data.length > 0) {
-          const item = json.data[0];
-          const studioName = item.studios?.[0]?.name || "Unknown Studio";
-          const genres = (item.genres || []).map((g: any) => g.name).join(", ") || "Anime";
-          const releaseYear = item.aired?.from ? item.aired.from.slice(0, 10) : item.year ? String(item.year) : "Unknown Date";
-
-          return {
-            title: item.title || titleOrKeyword,
-            studio: studioName,
-            genreStatus: `${genres} / ${item.status || "Released"}`,
-            release: releaseYear,
-            copyright: [`© ${item.title} Production Committee`],
-            confidence: 0.85,
-          };
-        }
-      }
+      return await researchMetadata(this.webSearch, title, { entityType, timeoutMs });
     } catch {
-      // ignore network errors and fallback
+      return { provider: this.webSearch.name, status: "error", queries: [], reason: "research failed" };
     }
+  }
 
-    // 3. Fallback generic verified metadata
+  async resolveFacts(query: string, opts: { timeoutMs?: number } = {}): Promise<VerifiedFacts | null> {
+    const q = query?.trim() ?? "";
+    if (!q) return null;
+    const hit = KNOWLEDGE_BASE.find((e) => e.aliases.test(q));
+    if (hit) return structuredClone(hit.facts);
+    if (q.length > 120) return null;
+    return (await this.searchJikan(q, opts.timeoutMs))[0]?.facts ?? null;
+  }
+
+  /** Returns up to 3 scored candidates (score >= JIKAN_MIN_SCORE); used for UI suggestions too. */
+  async searchJikan(q: string, timeoutMs = 3000) {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(q)}&limit=5&sfw=true`, { signal: controller.signal });
+      if (!res.ok) return [];
+      const json = (await res.json()) as any;
+      const items: any[] = json?.data ?? [];
+      return items
+        .map((it) => pickJikanCandidate(q, [it]))
+        .filter((c): c is NonNullable<typeof c> => !!c)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    } catch { return []; } finally { clearTimeout(t); }
+  }
+
+  /** @deprecated Legacy shape kept for existing callers; returns null on miss instead of fabricating a fallback. */
+  async resolve(q: string): Promise<{
+    title: string; studio: string; genreStatus: string; release: string;
+    copyright: string[]; confidence: number;
+  } | null> {
+    const f = await this.resolveFacts(q);
+    if (!f?.title) return null;
     return {
-      title: titleOrKeyword,
-      studio: "Official Production",
-      genreStatus: "Kultur Pop / Feature",
-      release: "Arsip Mokultur",
-      copyright: [`© ${titleOrKeyword} Production Committee`],
-      confidence: 0.6,
+      title: f.title.value, studio: f.studio?.value ?? "", genreStatus: f.genreStatus?.value ?? "",
+      release: f.release?.value ?? "", copyright: (f.copyright ?? []).map((c) => c.value),
+      confidence: f.title.confidence,
     };
   }
 }
@@ -278,60 +290,199 @@ Style:
 Santai, Nostalgik, Modern, Melankolis, Detail, Tidak terlalu formal.
 Never use the em dash character "—".`;
 
+export interface ResearchSummary {
+  provider: string;
+  status: ResearchResult["status"];
+  queries: string[];
+  reason?: string;
+  evidence?: { field: string; value: string; sourceUrl: string; resultTitle: string }[];
+  conflicts?: string[];
+}
+
+export interface CaptionGenerationReport {
+  caption: MokulturCaptionResult;
+  /** Verified facts only (confidence >= MIN_FACT_CONFIDENCE). Never contains fallbacks. */
+  facts: VerifiedFacts;
+  warnings: FactWarning[];
+  usedAI: boolean;
+  /** Where each rendered metadata value came from. */
+  provenance: MetadataProvenance;
+  /** Low-confidence web research candidate used for empty fields (if any). */
+  researchFacts?: VerifiedFacts;
+  research?: ResearchSummary;
+  editorialFallback?: EditorialFallback;
+}
+
+export interface MetadataFillOptions {
+  /** Low-confidence research candidates (e.g. Google). Used only when no verified/grounded value. */
+  research?: VerifiedFacts;
+  /** Explicit editorial fallback. When omitted, empty fields render as "TBA" (legacy behaviour). */
+  fallback?: EditorialFallback;
+}
+
+/** Deterministically overwrites metadata/copyright in a generated caption.
+ *  Priority per field: verified fact > value grounded in source text > research candidate
+ *  (unverified) > explicit editorial fallback > "TBA". Verified facts can never be changed by
+ *  the model. renderMokulturCaption/the output format is never altered, only the values. */
+export function enforceVerifiedMetadata(
+  caption: MokulturCaptionResult, facts: VerifiedFacts, groundingText: string,
+  fill: MetadataFillOptions = {},
+): { caption: MokulturCaptionResult; warnings: FactWarning[]; provenance: MetadataProvenance } {
+  const warnings: FactWarning[] = [];
+  const nonWork = facts.entityType && !WORK_ENTITY_TYPES.includes(facts.entityType) && facts.entityType !== "general";
+  const provenance = {} as MetadataProvenance;
+  const pick = (field: MetadataField, modelValue?: string): string => {
+    const verified = usableFact(facts[field]);
+    const mv = modelValue?.trim();
+    if (verified) {
+      if (mv && normalizeTitle(mv) !== normalizeTitle(verified)) warnings.push({ field, code: `${field}_overridden`, modelValue: mv });
+      const f = facts[field]!;
+      provenance[field] = { status: "verified", value: verified, source: f.source, sourceUrl: f.sourceUrl, confidence: f.confidence };
+      return verified;
+    }
+    const allowGrounding = !(field === "title" && nonWork);
+    if (mv && allowGrounding && !isEditorialFallbackValue(mv) && isGrounded(mv, groundingText)) {
+      provenance[field] = { status: "grounded_source", value: mv, source: "source_text" };
+      return mv;
+    }
+    const fb = fill.fallback?.[field];
+    // The model is expected to echo research/fallback values; that is not an "unverified" invention.
+    const researched = field !== "title" ? fill.research?.[field] : undefined;
+    const echoesFill = mv && ((researched && normalizeTitle(mv) === normalizeTitle(researched.value))
+      || (fb && normalizeTitle(mv) === normalizeTitle(fb)));
+    if (mv && !isPlaceholder(mv) && mv !== "TBA" && !echoesFill) warnings.push({ field, code: `${field}_unverified`, modelValue: mv });
+    if (researched?.value && !isPlaceholder(researched.value)) {
+      provenance[field] = { status: "research_unverified", value: researched.value, source: researched.source, sourceUrl: researched.sourceUrl, confidence: researched.confidence };
+      warnings.push({ field, code: `${field}_research_unverified`, modelValue: researched.value });
+      return researched.value;
+    }
+    if (fb) {
+      provenance[field] = { status: "editorial_fallback", value: fb, source: field === "title" && fill.fallback?.titleFromInput ? "input_title" : "editorial_policy" };
+      warnings.push({ field, code: `${field}_editorial_fallback` });
+      return fb;
+    }
+    provenance[field] = { status: "editorial_fallback", value: "TBA", source: "renderer_default" };
+    return "TBA";
+  };
+  const m = caption.metadata;
+  const metadata = {
+    title: pick("title", m.title), studio: pick("studio", m.studio),
+    genreStatus: pick("genreStatus", m.genreStatus), release: pick("release", m.release),
+  };
+  const factCopyright = (facts.copyright ?? []).map((c) => usableFact(c)).filter(Boolean) as string[];
+  let copyright = factCopyright;
+  if (copyright.length) {
+    provenance.copyright = { status: "verified", value: copyright.join(" | "), source: facts.copyright?.[0]?.source };
+  } else {
+    const hay = normalizeTitle(groundingText);
+    const fbCopyright = fill.fallback?.copyright ?? [];
+    copyright = caption.copyright.filter((c) => !isPlaceholder(c) && hay.includes(normalizeTitle(c)));
+    for (const c of caption.copyright) {
+      if (copyright.includes(c) || fbCopyright.includes(c)) continue;
+      warnings.push({ field: "copyright", code: "copyright_unverified", modelValue: c });
+    }
+    if (copyright.length) {
+      provenance.copyright = { status: "grounded_source", value: copyright.join(" | "), source: "source_text" };
+    } else if (fbCopyright.length) {
+      copyright = [...fbCopyright];
+      provenance.copyright = { status: "editorial_fallback", value: copyright.join(" | "), source: "editorial_policy" };
+      warnings.push({ field: "copyright", code: "copyright_editorial_fallback" });
+    } else {
+      provenance.copyright = { status: "editorial_fallback", value: "", source: "omitted" };
+    }
+  }
+  const next = { ...caption, metadata, copyright: copyright.map(normalizeCaptionText) };
+  next.renderedCaption = renderMokulturCaption(next);
+  return { caption: next, warnings, provenance };
+}
+
+/** Prompt block listing research candidates and editorial fallback, clearly labelled as non-facts. */
+export function formatFallbackForPrompt(research: VerifiedFacts | undefined, fb: EditorialFallback): string {
+  const r = (k: "studio" | "genreStatus" | "release") => research?.[k]
+    ? `${research[k]!.value} (riset web, belum terverifikasi, sumber: ${research[k]!.sourceUrl ?? "-"})` : undefined;
+  return [
+    "RESEARCH/EDITORIAL FALLBACK (BUKAN fakta terverifikasi; hanya untuk field VERIFIED FACTS yang TBA):",
+    `Anime/Film: ${fb.title}`,
+    `Studio: ${r("studio") ?? fb.studio}`,
+    `Genre/Status: ${r("genreStatus") ?? fb.genreStatus}`,
+    `Release: ${r("release") ?? fb.release}`,
+    `Copyright: ${fb.copyright.length ? fb.copyright.join(" | ") : "(kosongkan, jangan tulis baris ©)"}`,
+    "- Tulis nilai di metadata tanpa keterangan dalam kurung.",
+    "- Jangan menyebut nilai fallback/riset ini sebagai fakta di hook atau body.",
+  ].join("\n");
+}
+
+/** Warnings for placeholder-looking values that slipped past generation (not blocking). */
+export function validateCaptionFacts(c: MokulturCaptionResult): FactWarning[] {
+  return validateCaptionFactsRaw(
+    { title: c.metadata.title, studio: c.metadata.studio, genreStatus: c.metadata.genreStatus, release: c.metadata.release },
+    c.copyright,
+  );
+}
+
 /**
  * Main Caption Engine implementation with provider-neutral AI integration
  */
 export class CaptionEngine {
-  async generate(input: CaptionGenerationInput): Promise<MokulturCaptionResult> {
-    const context = input.context || input.sourceText || "Karya anime klasik dan eksplorasi identitas diri";
-
-    // 1. Try configured AI generation first if enabled
-    if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
-      const aiResult = await this.generateWithAI(input);
-      if (aiResult) {
-        return aiResult;
-      }
-    }
-
-    // 2. Fallback: Deterministic Synthesis via research layer
-    const extractedTopic = this.extractTopic(context, input.sourceText);
-    const resolvedMeta = await metadataResolver.resolve(extractedTopic);
-
-    const customNotes = input.customNotes || input.additionalInstruction || "";
-    const headline = this.generateHeadline(resolvedMeta.title, context, customNotes);
-    const hook = this.generateHook(resolvedMeta.title, context, customNotes);
-    const body = this.generateBody(resolvedMeta.title, context, customNotes);
-    const engagement = this.generateEngagement(resolvedMeta.title, customNotes);
-    const hashtags = this.generateHashtags(resolvedMeta.title, customNotes);
-
-    const result: MokulturCaptionResult = {
-      headline: normalizeCaptionText(headline),
-      hook: normalizeCaptionText(hook),
-      body: normalizeCaptionText(body),
-      metadata: {
-        title: resolvedMeta.title,
-        studio: resolvedMeta.studio,
-        genreStatus: resolvedMeta.genreStatus,
-        release: resolvedMeta.release,
-      },
-      engagement: normalizeCaptionText(engagement),
-      copyright: resolvedMeta.copyright.map(normalizeCaptionText),
-      disclaimer: EXACT_MOKULTUR_DISCLAIMER,
-      hashtags: hashtags.map((h) => h.toLowerCase()),
-      renderedCaption: "",
-    };
-
-    result.renderedCaption = renderMokulturCaption(result);
-
-    const val = validateMokulturCaption(result);
-    if (!val.isValid) {
-      console.warn("Caption generated with validation notices:", val.errors);
-    }
-
-    return result;
+  /** Returns only the alias that is explicitly recognized in the KB; never a loose guess from free text. */
+  private detectKnownTitle(text: string): string | null {
+    const hit = KNOWLEDGE_BASE.find((e) => e.aliases.test(text));
+    if (!hit) return null;
+    return usableFact(hit.facts.title) ?? null;
   }
 
-  async generateWithAI(input: CaptionGenerationInput): Promise<MokulturCaptionResult | null> {
+  async generate(input: CaptionGenerationInput): Promise<MokulturCaptionResult> {
+    return (await this.generateDetailed(input)).caption;
+  }
+
+  async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
+    const context = input.context || input.sourceText || "";
+    const grounding = [context, input.sourceText ?? ""].join("\n");
+    const kbHit = await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "");
+    const hinted = input.titleHint ? await metadataResolver.resolveFacts(input.titleHint) : null;
+    // Tier 2b: KB/Jikan lookup on the input title (content title / query). Jikan is title-scored,
+    // so a news-style headline simply misses instead of matching a random show.
+    const inputTitle = sanitizeInputTitle(input.fallbackTitle);
+    const missingAny = (f: VerifiedFacts) => !usableFact(f.title) || !usableFact(f.studio) || !usableFact(f.genreStatus) || !usableFact(f.release);
+    let facts = mergeFacts(input.verifiedFacts, hinted, kbHit);
+    if (inputTitle && missingAny(facts) && normalizeTitle(inputTitle) !== normalizeTitle(input.titleHint ?? "")) {
+      facts = mergeFacts(facts, await metadataResolver.resolveFacts(inputTitle));
+    }
+
+    // Tier 3: web research for still-empty fields (anime/film only, explicit titles only).
+    const isWork = !facts.entityType || WORK_ENTITY_TYPES.includes(facts.entityType);
+    const researchTitle = usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? inputTitle;
+    const needsResearch = !usableFact(facts.studio) || !usableFact(facts.genreStatus) || !usableFact(facts.release);
+    let research: ResearchSummary | undefined;
+    let researchFacts: VerifiedFacts | undefined;
+    if (isWork && researchTitle && needsResearch) {
+      const r = await metadataResolver.researchWeb(researchTitle, facts.entityType);
+      research = {
+        provider: r.provider, status: r.status, queries: r.queries, reason: r.reason,
+        evidence: r.candidate?.evidence, conflicts: r.candidate?.conflicts,
+      };
+      researchFacts = r.candidate?.facts;
+    }
+
+    const editorialFallback = buildEditorialFallback(facts.entityType, researchTitle);
+    const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback };
+    const extras = { research, researchFacts, editorialFallback };
+
+    if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
+      const raw = await this.generateWithAI(input, facts, fill);
+      if (raw) {
+        const { caption, warnings, provenance } = enforceVerifiedMetadata(raw, facts, grounding, fill);
+        return { caption, facts, warnings, usedAI: true, provenance, ...extras };
+      }
+    }
+    const fallback = this.generateDeterministic(input, facts);
+    const { caption, warnings, provenance } = enforceVerifiedMetadata(fallback, facts, grounding, fill);
+    return { caption, facts, warnings, usedAI: false, provenance, ...extras };
+  }
+
+  async generateWithAI(
+    input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
+  ): Promise<MokulturCaptionResult | null> {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
@@ -348,7 +499,9 @@ export class CaptionEngine {
     const userPrompt = [
       `Editorial Context & Angle: ${context}`,
       input.sourceText && input.sourceText !== context ? `Source Text: ${input.sourceText}` : "",
-      customNotes ? `Catatan Khusus: ${customNotes}` : "",
+      formatFactsForPrompt(facts, { withEditorialBlock: !!fill.fallback }),
+      fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
+      customNotes ? `Catatan Khusus (gaya/angle saja, bukan sumber fakta): ${customNotes}` : "",
     ].filter(Boolean).join("\n\n");
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -417,14 +570,14 @@ export class CaptionEngine {
     }
     hashtags = hashtags.slice(0, 5);
 
-    // 3. Metadata fields
-    const titleMatch = cleaned.match(/Anime\/Film:\s*([^\n]+)/i);
-    const studioMatch = cleaned.match(/Studio:\s*([^\n]+)/i);
-    const genreMatch = cleaned.match(/Genre\/Status:\s*([^\n]+)/i);
-    const releaseMatch = cleaned.match(/Release:\s*([^\n]+)/i);
+    // 3. Metadata fields: anchored to line start so a "Studio:" mentioned mid-body never matches.
+    const titleMatch = cleaned.match(/^Anime\/Film:\s*([^\n]+)/im);
+    const studioMatch = cleaned.match(/^Studio:\s*([^\n]+)/im);
+    const genreMatch = cleaned.match(/^Genre\/Status:\s*([^\n]+)/im);
+    const releaseMatch = cleaned.match(/^Release:\s*([^\n]+)/im);
 
-    // 4. Copyright
-    const copyrightLines = cleaned.match(/©[^\n]+/g) || ["© Official Production Committee"];
+    // 4. Copyright: anchored to line start, no fabricated default when absent.
+    const copyrightLines = cleaned.match(/^©[^\n]+/gm) ?? [];
 
     // 5. Paragraphs filtering
     const paragraphs = cleaned
@@ -455,10 +608,10 @@ export class CaptionEngine {
       hook: normalizeCaptionText(hook),
       body: normalizeCaptionText(body),
       metadata: {
-        title: titleMatch ? titleMatch[1].trim() : (this.extractTopic(fallbackContext) || "Karya Kultur"),
-        studio: studioMatch ? studioMatch[1].trim() : "Official Studio",
-        genreStatus: genreMatch ? genreMatch[1].trim() : "Feature / Pop Culture",
-        release: releaseMatch ? releaseMatch[1].trim() : "TBA",
+        title: titleMatch?.[1].trim() ?? "",
+        studio: studioMatch?.[1].trim() ?? "",
+        genreStatus: genreMatch?.[1].trim() ?? "",
+        release: releaseMatch?.[1].trim() ?? "",
       },
       engagement: normalizeCaptionText(engagement),
       copyright: copyrightLines.map((c) => normalizeCaptionText(c.trim())),
@@ -469,19 +622,6 @@ export class CaptionEngine {
 
     result.renderedCaption = renderMokulturCaption(result);
     return result;
-  }
-
-  private extractTopic(context: string, sourceText?: string): string {
-    const combined = `${context} ${sourceText || ""}`.toLowerCase();
-    if (combined.includes("perfect blue")) return "Perfect Blue";
-    if (combined.includes("evangelion")) return "Neon Genesis Evangelion";
-    if (combined.includes("cowboy bebop")) return "Cowboy Bebop";
-    if (combined.includes("akira")) return "Akira";
-    if (combined.includes("ghibli")) return "Studio Ghibli";
-
-    // Extract first title-like token or words
-    const firstLine = context.split("\n")[0].trim();
-    return firstLine.slice(0, 40) || "Kultur Populer";
   }
 
   private generateHeadline(title: string, context: string, customNotes?: string): string {
@@ -533,6 +673,46 @@ export class CaptionEngine {
 
     // Ensure exactly 5, lowercase
     return tags.slice(0, 5);
+  }
+
+  /** Deterministic synthesis path (used when AI generation is disabled or fails).
+   *  Subject is taken only from verified facts, never guessed from free-form context. */
+  private generateDeterministic(input: CaptionGenerationInput, facts: VerifiedFacts): MokulturCaptionResult {
+    const context = input.context || input.sourceText || "Karya anime klasik dan eksplorasi identitas diri";
+    const subjectTitle = usableFact(facts.title) ?? "karya ini";
+    const customNotes = input.customNotes || input.additionalInstruction || "";
+
+    const headline = this.generateHeadline(subjectTitle, context, customNotes);
+    const hook = this.generateHook(subjectTitle, context, customNotes);
+    const body = this.generateBody(subjectTitle, context, customNotes);
+    const engagement = this.generateEngagement(subjectTitle, customNotes);
+    const hashtags = this.generateHashtags(subjectTitle, customNotes);
+
+    const result: MokulturCaptionResult = {
+      headline: normalizeCaptionText(headline),
+      hook: normalizeCaptionText(hook),
+      body: normalizeCaptionText(body),
+      metadata: {
+        title: usableFact(facts.title) ?? "",
+        studio: usableFact(facts.studio) ?? "",
+        genreStatus: usableFact(facts.genreStatus) ?? "",
+        release: usableFact(facts.release) ?? "",
+      },
+      engagement: normalizeCaptionText(engagement),
+      copyright: (facts.copyright ?? []).map((c) => c.value).map(normalizeCaptionText),
+      disclaimer: EXACT_MOKULTUR_DISCLAIMER,
+      hashtags: hashtags.map((h) => h.toLowerCase()),
+      renderedCaption: "",
+    };
+
+    result.renderedCaption = renderMokulturCaption(result);
+
+    const val = validateMokulturCaption(result);
+    if (!val.isValid) {
+      console.warn("Caption generated with validation notices:", val.errors);
+    }
+
+    return result;
   }
 }
 

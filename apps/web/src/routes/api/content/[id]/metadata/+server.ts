@@ -4,7 +4,10 @@ import { db, schema } from "@mokusocial/database";
 import { metadataResolver } from "@mokusocial/caption-engine";
 import { eq } from "drizzle-orm";
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  const currentUser = (locals as any).user;
+  if (!currentUser?.id) throw error(401, "Unauthorized");
+
   const metadata = await db
     .select()
     .from(schema.contentMetadata)
@@ -13,7 +16,15 @@ export const GET: RequestHandler = async ({ params }) => {
   return json({ metadata });
 };
 
-export const POST: RequestHandler = async ({ params, request }) => {
+/**
+ * Returns scored candidates for the caller to review and explicitly accept.
+ * Never inserts into content_metadata automatically: that only happens when the
+ * user confirms a candidate (via the caption generation endpoint's verifiedFacts).
+ */
+export const POST: RequestHandler = async ({ params, request, locals }) => {
+  const currentUser = (locals as any).user;
+  if (!currentUser?.id) throw error(401, "Unauthorized");
+
   const body = await request.json().catch(() => ({}));
   const [content] = await db
     .select()
@@ -23,37 +34,39 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
   if (!content) throw error(404, "Content not found");
 
-  const query = body.query || content.title;
-  const res = await metadataResolver.resolve(query);
+  const query = typeof body.query === "string" && body.query.trim() ? body.query.trim() : content.title;
 
-  const entries = [
-    {
-      id: `cmd_${Date.now()}_studio`,
-      contentId: params.id,
-      category: "production",
-      key: "studio",
-      value: res.studio,
-      confidence: res.confidence,
-    },
-    {
-      id: `cmd_${Date.now()}_release`,
-      contentId: params.id,
-      category: "production",
-      key: "release_date",
-      value: res.release,
-      confidence: res.confidence,
-    },
-    {
-      id: `cmd_${Date.now()}_copyright`,
-      contentId: params.id,
-      category: "legal",
-      key: "copyright",
-      value: res.copyright.join(" | "),
-      confidence: res.confidence,
-    },
-  ];
+  const kbFacts = await metadataResolver.resolveFacts(query);
+  if (kbFacts) {
+    return json({ candidates: [{ score: 1, facts: kbFacts }] });
+  }
 
-  await db.insert(schema.contentMetadata).values(entries);
+  const candidates = await metadataResolver.searchJikan(query);
+  if (candidates.length) return json({ candidates });
 
-  return json({ metadata: entries });
+  // Tier 3: web research. Low-confidence, unverified candidates with source URLs; the user must
+  // confirm them explicitly. When Google CSE env vars are missing this reports not_configured.
+  const research = await metadataResolver.researchWeb(query);
+  return json({
+    candidates: [],
+    research: {
+      provider: research.provider,
+      status: research.status,
+      reason: research.reason,
+      queries: research.queries,
+    },
+    researchCandidates: research.candidate
+      ? [{
+          score: Math.max(
+            0,
+            ...(["studio", "genreStatus", "release"] as const)
+              .map((k) => research.candidate!.facts[k]?.confidence ?? 0),
+          ),
+          verified: false,
+          facts: research.candidate.facts,
+          evidence: research.candidate.evidence,
+          conflicts: research.candidate.conflicts,
+        }]
+      : [],
+  });
 };

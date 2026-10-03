@@ -276,6 +276,36 @@ export interface CaptionGenerationInput {
   systemPrompt?: string;
   useAI?: boolean;
   aiConfig?: CaptionAiConfig;
+  /** Facts supplied by caller (manual UI + verified content_metadata). Highest priority. */
+  verifiedFacts?: VerifiedFacts;
+  /** Explicit work title for KB/Jikan lookup. Never derived from free-form context. */
+  titleHint?: string;
+  /** Title from user input/query (e.g. content title). Used only for KB/Jikan/web lookup and the
+   *  explicit editorial fallback; never treated as a verified fact. */
+  fallbackTitle?: string;
+}
+
+// Verified caption facts (grounding layer)
+export type CaptionEntityType = "anime" | "film" | "person" | "studio" | "company" | "event" | "general";
+export type CaptionFactSource =
+  | "manual" | "content_metadata" | "knowledge_base" | "jikan"
+  /** Low-confidence web research candidate (never reaches MIN_FACT_CONFIDENCE). */
+  | "google_search";
+
+export interface VerifiedFact {
+  value: string;
+  source: CaptionFactSource;
+  sourceUrl?: string;
+  confidence: number;
+}
+
+export interface VerifiedFacts {
+  entityType?: CaptionEntityType;
+  title?: VerifiedFact;
+  studio?: VerifiedFact;
+  genreStatus?: VerifiedFact;
+  release?: VerifiedFact;
+  copyright?: VerifiedFact[];
 }
 
 export interface ValidationResult {
