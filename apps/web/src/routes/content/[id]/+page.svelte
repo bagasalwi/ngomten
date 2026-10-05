@@ -176,7 +176,11 @@
   // Caption Tab States
   let captionContext = data.content?.context || data.content?.sourceText || "";
   let captionTrigger = `MOKULTUR CAPTION ${data.content?.title || ""}`;
-  let captionCustomNotes = "Fokus pada poin berita terbaru, berikan ringkasan penting, dan ajak audiens memberikan opini.";
+  let captionCustomNotes = "";
+  let captionEditorialPrimary = false;
+  let captionWorkTitle = "";
+  let captionEntityType: "anime" | "film" | "general" = "anime";
+  let captionSeason = "";
   let isGeneratingCaption = false;
   let activeCaptionIndex = 0;
   $: currentCaption = captions[activeCaptionIndex] || null;
@@ -627,6 +631,17 @@
           context: captionContext,
           trigger: captionTrigger,
           customNotes: captionCustomNotes,
+          additionalInstruction: captionEditorialPrimary
+            ? "Editorial Context & Angle adalah referensi utama. Gunakan sekitar 80% arah kreatif caption dari context tersebut; jangan menambahkan detail yang tidak tersedia di context atau verified facts."
+            : undefined,
+          verifiedFacts: captionWorkTitle.trim()
+            ? {
+                title: captionWorkTitle.trim(),
+                entityType: captionEntityType,
+                ...(captionSeason === "Short Anime" ? { format: "short_anime" } : {}),
+                ...(captionEntityType !== "general" && captionSeason ? { genreStatus: captionSeason } : {}),
+              }
+            : undefined,
         }),
       });
       if (res.ok) {
@@ -734,7 +749,7 @@
   {#if existingSourceNotice}
     <div class="editor-notice flex items-start justify-between gap-4 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200" role="status">
       <span>Source ini sudah memiliki content. Workspace existing dibuka tanpa membuat duplikat.</span>
-      <button on:click={() => (existingSourceNotice = false)} class="shrink-0 text-neutral-500 hover:text-black dark:hover:text-white" aria-label="Tutup pemberitahuan">&times;</button>
+      <button type="button" on:click={() => (existingSourceNotice = false)} class="btn-icon shrink-0 text-neutral-500 hover:text-black dark:hover:text-white" aria-label="Tutup pemberitahuan">&times;</button>
     </div>
   {/if}
 
@@ -752,7 +767,7 @@
         <p class="font-semibold text-neutral-900 dark:text-white">{content.contentStatus === "ingest_failed" ? "Source belum berhasil diimpor." : "Content belum berhasil diproses."}</p>
         <p class="mt-0.5 text-xs text-neutral-600 dark:text-slate-400">{auditLogs.find((entry: any) => entry.eventType === (content.contentStatus === "ingest_failed" ? "content.import_failed" : "content.processing_failed"))?.details?.message || "Periksa apakah link menuju video publik yang masih tersedia, lalu coba lagi."}</p>
       </div>
-      <button on:click={retryPreparation} disabled={isRetryingPreparation} class="btn-primary shrink-0 text-sm disabled:opacity-60">
+      <button type="button" on:click={retryPreparation} disabled={isRetryingPreparation} class="btn-primary min-h-11 justify-center shrink-0 text-sm disabled:opacity-[0.55]">
         {isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}
       </button>
     </div>
@@ -763,9 +778,9 @@
         <p class="mt-0.5 text-xs text-neutral-600 dark:text-slate-400">{["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context ? "Deskripsi video tidak tersedia. Tambahkan konteks di tab Caption untuk membuat caption." : "Studio tetap tersedia untuk source video. Coba ulang untuk menyinkronkan headline dan copyright AI."}</p>
       </div>
       {#if ["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context}
-        <button on:click={() => (activeTab = "caption")} class="btn-primary shrink-0 text-sm">Tambah konteks</button>
+        <button type="button" on:click={() => (activeTab = "caption")} class="btn-primary min-h-11 justify-center shrink-0 text-sm">Tambah konteks</button>
       {:else}
-        <button on:click={retryPreparation} disabled={isRetryingPreparation} class="btn-primary shrink-0 text-sm disabled:opacity-60">
+        <button type="button" on:click={retryPreparation} disabled={isRetryingPreparation} class="btn-primary min-h-11 justify-center shrink-0 text-sm disabled:opacity-[0.55]">
           {isRetryingPreparation ? "Menjadwalkan…" : "Retry AI Caption"}
         </button>
       {/if}
@@ -780,7 +795,7 @@
           <span>&larr; Content</span>
         </a>
         <span class="text-xs text-neutral-300 dark:text-neutral-700">/</span>
-        <span class="text-xs font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{content.id}</span>
+        <span class="text-xs font-mono text-neutral-500 dark:text-neutral-400 font-semibold truncate max-w-[9rem] sm:max-w-none" title={content.id}>{content.id}</span>
         <span class="editor-chip inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-white/10">
           {content.sourceType}
         </span>
@@ -864,7 +879,7 @@
               {#each outputs as out}
                 <div class="flex items-center justify-between text-xs p-2.5 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200/60 dark:border-white/5">
                   <span class="font-bold text-neutral-900 dark:text-white truncate mr-2">{outputDisplayName(out)}</span>
-                  <span class="uppercase text-[9px] px-2 py-0.5 rounded font-bold shrink-0 {getStatusClass(out.status)}">{out.status}</span>
+                  <span class="uppercase text-[10px] px-2 py-0.5 rounded font-bold shrink-0 {getStatusClass(out.status)}">{out.status}</span>
                 </div>
               {/each}
             {/if}
@@ -945,10 +960,12 @@
     <div class="space-y-6">
       <!-- Output Selector Tabs -->
       <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3 gap-2">
-        <div class="flex items-center gap-2 overflow-x-auto">
+        <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
           {#each outputs as out}
             <button
-              class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 {
+              type="button"
+              aria-pressed={selectedOutputId === out.id}
+              class="btn-compact shrink-0 whitespace-nowrap rounded-xl text-xs font-bold transition-all {
                 selectedOutputId === out.id
                   ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
                   : 'bg-white dark:bg-[#12151C] text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-neutral-200 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/5'
@@ -957,12 +974,12 @@
             >
               <Icon name={out.type === 'carousel' ? 'assets' : 'film'} size={13} class={selectedOutputId === out.id ? 'text-white dark:text-black' : 'text-neutral-400 dark:text-neutral-500'} />
               <span>{outputDisplayName(out)}</span>
-              <span class="text-[9px] uppercase px-1.5 py-0.5 rounded font-bold {getStatusClass(out.status)}">{out.status}</span>
+              <span class="text-[10px] uppercase px-1.5 py-0.5 rounded font-bold {getStatusClass(out.status)}">{out.status}</span>
             </button>
           {/each}
         </div>
 
-        <button on:click={() => (showCreateOutputModal = true)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shrink-0">
+        <button type="button" on:click={() => (showCreateOutputModal = true)} class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all shrink-0">
           <Icon name="plus" size={13} />
           <span>Add Output</span>
         </button>
@@ -1062,13 +1079,13 @@
                         {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
                         <div class="carousel-slide-card__actions">
                           {#if idx > 0}
-                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "up")} class="px-1 text-neutral-400 hover:text-black dark:hover:text-white">&uarr;</button>
+                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "up")} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Pindahkan slide ke atas">&uarr;</button>
                           {/if}
                           {#if idx < currentSlides.length - 1}
-                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "down")} class="px-1 text-neutral-400 hover:text-black dark:hover:text-white">&darr;</button>
+                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "down")} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Pindahkan slide ke bawah">&darr;</button>
                           {/if}
-                          <button type="button" on:click|stopPropagation={() => handleDuplicateSlide(s.id)} class="px-1 text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Duplikat slide"><Icon name="copy" size={13} /></button>
-                          <button type="button" on:click|stopPropagation={() => handleDeleteSlide(s.id)} class="px-1 text-neutral-400 hover:text-red-500">&times;</button>
+                          <button type="button" on:click|stopPropagation={() => handleDuplicateSlide(s.id)} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Duplikat slide"><Icon name="copy" size={13} /></button>
+                          <button type="button" on:click|stopPropagation={() => handleDeleteSlide(s.id)} class="btn-icon-sm text-neutral-400 hover:text-red-500" aria-label="Hapus slide">&times;</button>
                         </div>
                         {/if}
                       </div>
@@ -1086,7 +1103,7 @@
                           <span class="text-xs text-neutral-500 dark:text-neutral-400 font-mono">Slide {String(currentSlide.position).padStart(2, "0")}</span>
                           <h3 class="text-sm font-bold text-neutral-900 dark:text-white">{currentSlide.templateSlideType === "fullImage" ? "Full image" : `Edit ${currentSlide.templateSlideType}`}</h3>
                       </div>
-                      <button on:click={handleRenderOutput} disabled={isRendering} class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs">
+                      <button type="button" on:click={handleRenderOutput} disabled={isRendering} class="btn-compact shrink-0 bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold rounded-xl transition-all shadow-xs">
                         {#if isRendering}
                           <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white rounded-full animate-spin"></div>
                           <span>Rendering...</span>
@@ -1330,7 +1347,7 @@
                       </div>
                     {:else if currentSlide.templateSlideType === "cover"}
                       <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
-                        <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[9px]">{currentSlide.content.badge || "MOKULTUR"}</span>
+                        <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[10px]">{currentSlide.content.badge || "MOKULTUR"}</span>
                         <span>MOKULTUR</span>
                       </div>
                       <div class="my-auto space-y-3">
@@ -1429,11 +1446,11 @@
                 <Icon name="captions" size={16} class="text-black dark:text-white" />
                 <h3 class="text-sm font-bold text-neutral-900 dark:text-white">AI-Generated Caption</h3>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   on:click={copyCaption}
-                  class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                  class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all"
                 >
                   <Icon name="copy" size={13} />
                   <span>{copyFeedback ? "✓ Tersalin!" : "Salin Caption"}</span>
@@ -1441,7 +1458,7 @@
                 <button
                   type="button"
                   on:click={() => (activeTab = "caption")}
-                  class="text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white underline ml-2 transition-colors"
+                  class="btn-compact px-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white underline transition-colors"
                 >
                   Edit / Regenerate &rarr;
                 </button>
@@ -1475,7 +1492,7 @@
           <button
             on:click={handleGenerateCaption}
             disabled={isGeneratingCaption}
-            class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-xs shrink-0 disabled:opacity-50"
+            class="btn-compact w-full sm:w-auto px-4 bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold rounded-xl transition-all shadow-xs shrink-0"
           >
             {#if isGeneratingCaption}
               <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white dark:border-t-black rounded-full animate-spin"></div>
@@ -1485,6 +1502,58 @@
               <span>Generate Caption AI</span>
             {/if}
           </button>
+        </div>
+
+        <!-- Verified work identity -->
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-400/20 dark:bg-emerald-950/20">
+          <div class="mb-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">Identitas Anime / Film</h4>
+            <p class="mt-1 text-[11px] leading-relaxed text-emerald-800/80 dark:text-emerald-300/80">
+              Isi jika ingin metadata ini dianggap terverifikasi dan tidak ditebak AI. Season akan dipakai sebagai status/fakta caption.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <label class="block min-w-0">
+              <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Anime/Film/Topik (opsional)</span>
+              <input
+                type="text"
+                bind:value={captionWorkTitle}
+                placeholder="Contoh: Another"
+                autocomplete="off"
+                class="min-h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-400/30 dark:bg-[#0B0D11] dark:text-white"
+              />
+            </label>
+            <label class="block">
+              <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Tipe</span>
+              <select
+                bind:value={captionEntityType}
+                class="min-h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-emerald-600 dark:border-emerald-400/30 dark:bg-[#0B0D11] dark:text-white"
+              >
+                <option value="anime">Anime</option>
+                <option value="film">Film</option>
+                <option value="general">Berita Viral / Non-Anime</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Season / Format</span>
+              <select
+                bind:value={captionSeason}
+                class="min-h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-emerald-600 dark:border-emerald-400/30 dark:bg-[#0B0D11] dark:text-white"
+              >
+                <option value="">Tidak ada / umum</option>
+                <option value="Season 1">Season 1</option>
+                <option value="Season 2">Season 2</option>
+                <option value="Season 3">Season 3</option>
+                <option value="Season 4">Season 4</option>
+                <option value="OVA">OVA</option>
+                <option value="Movie">Movie</option>
+                <option value="Short Anime">Short Anime</option>
+              </select>
+              {#if captionEntityType === "general"}
+                <span class="mt-1 block text-[10px] text-neutral-500 dark:text-neutral-400">Tidak dipakai untuk berita viral/non-anime.</span>
+              {/if}
+            </label>
+          </div>
         </div>
 
         <!-- Input controls -->
@@ -1505,6 +1574,10 @@
               placeholder="Contoh: Sudut pandang pemberitaan, analisis fenomena, konteks audiens..."
               class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-3 text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"
             ></textarea>
+            <label class="mt-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-2 text-xs text-violet-900 dark:border-violet-400/20 dark:bg-violet-950/20 dark:text-violet-200">
+              <input type="checkbox" bind:checked={captionEditorialPrimary} class="h-4 w-4 accent-violet-600" />
+              <span><strong>AI Driver 80%</strong> — gunakan Editorial Context &amp; Angle sebagai referensi utama caption.</span>
+            </label>
           </div>
         </div>
 
@@ -1519,21 +1592,21 @@
               <button
                 type="button"
                 on:click={() => (captionCustomNotes = "Fokus pada poin berita terbaru, berikan ringkasan penting, dan ajak audiens memberikan opini.")}
-                class="text-[10px] bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 border border-neutral-200 dark:border-white/10 px-2.5 py-1 rounded-lg text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white font-medium transition-all"
+                class="btn-compact text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 border border-neutral-200 dark:border-white/10 rounded-lg text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white font-medium transition-all"
               >
                 + Berita Cepat
               </button>
               <button
                 type="button"
                 on:click={() => (captionCustomNotes = "Bahas detail visual, atmosfer melankolis, dan refleksi filosofis terhadap karya.")}
-                class="text-[10px] bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 border border-neutral-200 dark:border-white/10 px-2.5 py-1 rounded-lg text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white font-medium transition-all"
+                class="btn-compact text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 border border-neutral-200 dark:border-white/10 rounded-lg text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white font-medium transition-all"
               >
                 + Sinema Mendalam
               </button>
               <button
                 type="button"
                 on:click={() => (captionCustomNotes = "Tulis dengan gaya santai tapi kritis, soroti pro-kontra di komunitas.")}
-                class="text-[10px] bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 border border-neutral-200 dark:border-white/10 px-2.5 py-1 rounded-lg text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white font-medium transition-all"
+                class="btn-compact text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 border border-neutral-200 dark:border-white/10 rounded-lg text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white font-medium transition-all"
               >
                 + Diskusi Komunitas
               </button>
@@ -1551,22 +1624,23 @@
       <!-- Generated Captions Display -->
       {#if captions.length > 0 && currentCaption}
         <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-5 shadow-xs">
-          <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3">
-            <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/10 pb-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase">Caption Version #{captions.length - activeCaptionIndex}</span>
               <span class="text-[11px] text-neutral-400">{new Date(currentCaption.createdAt).toLocaleString()}</span>
               <span class="bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-white/20 text-[10px] px-2 py-0.5 rounded font-mono font-bold uppercase">AI Caption</span>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               {#if isEditingCaption}
-                <button on:click={handleSaveCaptionEdit} class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3 py-1.5 rounded-xl transition-all shadow-xs">Save Changes</button>
-                <button on:click={() => (isEditingCaption = false)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-1.5 rounded-xl transition-all">Cancel</button>
+                <button type="button" on:click={handleSaveCaptionEdit} class="btn-compact bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold rounded-xl transition-all shadow-xs">Save Changes</button>
+                <button type="button" on:click={() => (isEditingCaption = false)} class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all">Cancel</button>
               {:else}
-                <button on:click={() => (isEditingCaption = true)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-1.5 rounded-xl transition-all">Edit Caption</button>
+                <button type="button" on:click={() => (isEditingCaption = true)} class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all">Edit Caption</button>
                 <button
+                  type="button"
                   on:click={copyCaption}
-                  class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                  class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all"
                 >
                   <Icon name="copy" size={13} />
                   <span>{copyFeedback ? "✓ Tersalin!" : "Copy Text"}</span>
@@ -1613,9 +1687,9 @@
       </div>
 
       {#if publishError}
-        <div class="bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-xs flex items-center justify-between shadow-2xs">
-          <span>{publishError}</span>
-          <button on:click={() => (publishError = "")} class="text-neutral-400 hover:text-neutral-700 dark:hover:text-white transition-colors">&times;</button>
+        <div class="bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-xs flex items-center justify-between gap-3 shadow-2xs">
+          <span class="min-w-0">{publishError}</span>
+          <button type="button" on:click={() => (publishError = "")} class="btn-icon shrink-0 text-neutral-400 hover:text-neutral-700 dark:hover:text-white transition-colors" aria-label="Tutup pemberitahuan error">&times;</button>
         </div>
       {/if}
 
@@ -1631,7 +1705,8 @@
           ] as dest}
             <button
               type="button"
-              class="p-4 rounded-xl border text-left transition-all {
+              aria-pressed={publishPlatform === dest.id}
+              class="min-h-11 p-4 rounded-xl border text-left transition-all {
                 publishPlatform === dest.id
                   ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 ring-1 ring-black dark:ring-white shadow-2xs'
                   : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] hover:border-neutral-400 dark:hover:border-white/20'
@@ -1683,15 +1758,15 @@
           </div>
         {/if}
 
-        <div class="flex items-center justify-between border-t border-neutral-200 dark:border-white/10 pt-4">
-          <div class="text-xs text-neutral-500 dark:text-neutral-400">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-neutral-200 dark:border-white/10 pt-4">
+          <div class="min-w-0 text-xs text-neutral-500 dark:text-neutral-400">
             Target Output: <span class="text-neutral-900 dark:text-white font-bold">{currentOutput ? outputDisplayName(currentOutput) : "None selected"}</span>
           </div>
 
           <button
             on:click={handlePublish}
             disabled={isPublishing}
-            class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-xs disabled:opacity-50"
+            class="btn-compact px-4 bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold rounded-xl transition-all shadow-xs"
           >
             {#if isPublishing}
               <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white dark:border-t-black rounded-full animate-spin"></div>
@@ -1712,8 +1787,8 @@
         {:else}
           <div class="space-y-3">
             {#each publications as pub}
-              <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 flex items-center justify-between text-xs">
-                <div>
+              <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs">
+                <div class="min-w-0 [overflow-wrap:anywhere]">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-bold text-neutral-900 dark:text-white uppercase">{pub.platform}</span>
                     <span class="uppercase text-[10px] px-2 py-0.5 rounded font-bold {getStatusClass(pub.status)}">{pub.status}</span>
@@ -1747,10 +1822,10 @@
       {:else}
         <div class="space-y-2.5">
           {#each auditLogs as log}
-            <div class="p-3 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 flex items-center justify-between text-xs">
-              <div class="flex items-center gap-3">
-                <span class="font-mono text-neutral-900 dark:text-white font-bold bg-neutral-200/60 dark:bg-white/10 px-2 py-0.5 rounded text-[11px]">{log.eventType}</span>
-                <span class="text-neutral-600 dark:text-neutral-300">{log.entityType} ({log.entityId})</span>
+            <div class="p-3 rounded-xl bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs">
+              <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="font-mono text-neutral-900 dark:text-white font-bold bg-neutral-200/60 dark:bg-white/10 px-2 py-0.5 rounded text-[11px] [overflow-wrap:anywhere]">{log.eventType}</span>
+                <span class="min-w-0 text-neutral-600 dark:text-neutral-300 [overflow-wrap:anywhere]">{log.entityType} ({log.entityId})</span>
               </div>
               <span class="text-[10px] text-neutral-400 font-mono">{new Date(log.createdAt).toLocaleString()}</span>
             </div>
@@ -1773,7 +1848,8 @@
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"
-              class="p-3 rounded-xl border text-center flex items-center justify-center gap-1.5 transition-all {
+              aria-pressed={newOutputType === 'carousel'}
+              class="min-h-11 p-3 rounded-xl border text-center flex items-center justify-center gap-1.5 transition-all {
                 newOutputType === 'carousel'
                   ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black font-bold shadow-2xs'
                   : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:border-black dark:hover:border-white'
@@ -1785,7 +1861,8 @@
             </button>
             <button
               type="button"
-              class="p-3 rounded-xl border text-center flex items-center justify-center gap-1.5 transition-all {
+              aria-pressed={newOutputType === 'video'}
+              class="min-h-11 p-3 rounded-xl border text-center flex items-center justify-center gap-1.5 transition-all {
                 newOutputType === 'video'
                   ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black font-bold shadow-2xs'
                   : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:border-black dark:hover:border-white'
@@ -1824,9 +1901,9 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-end gap-2 pt-3 border-t border-neutral-200 dark:border-white/10">
-        <button on:click={() => (showCreateOutputModal = false)} class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2 rounded-xl transition-all">Cancel</button>
-        <button on:click={handleCreateOutput} class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-xs">Create Output</button>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-neutral-200 dark:border-white/10">
+        <button type="button" on:click={() => (showCreateOutputModal = false)} class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all">Cancel</button>
+        <button type="button" on:click={handleCreateOutput} class="btn-compact px-4 bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold rounded-xl transition-all shadow-xs">Create Output</button>
       </div>
     </div>
   </div>
@@ -1875,7 +1952,7 @@
     box-shadow: var(--dashboard-shadow);
   }
 
-  .editor-header__copy { min-width: 0; }
+  .editor-header__copy { min-width: 0; max-width: 100%; }
   .editor-header h1 { max-width: 62rem; font-size: clamp(1.65rem, 3vw, 2.7rem); line-height: 1.02; }
   .editor-header__meta { row-gap: 0.45rem; }
   .editor-back { min-height: 2.75rem; padding: 0.5rem 0.2rem; white-space: nowrap; }
@@ -2042,8 +2119,8 @@
   .carousel-slide-card__copy { display: grid; gap: 0.2rem; padding: 0.6rem; }
   .carousel-slide-card__eyebrow { color: var(--dashboard-muted); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
   .carousel-slide-card__title { overflow: hidden; color: var(--dashboard-ink); font-size: 0.75rem; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-  .carousel-slide-card__actions { display: flex; position: absolute; top: 0.35rem; right: 0.35rem; gap: 0.1rem; padding: 0.15rem; border: 1px solid color-mix(in srgb, var(--dashboard-line) 75%, transparent); border-radius: 0.5rem; background: color-mix(in srgb, var(--dashboard-surface) 92%, transparent); }
-  .carousel-slide-card__actions button { min-width: 1.55rem; min-height: 1.55rem; border-radius: 0.3rem; }
+  .carousel-slide-card__actions { display: grid; grid-template-columns: repeat(2, 2.25rem); position: absolute; top: 0.35rem; right: 0.35rem; gap: 0.1rem; padding: 0.15rem; border: 1px solid color-mix(in srgb, var(--dashboard-line) 75%, transparent); border-radius: 0.5rem; background: color-mix(in srgb, var(--dashboard-surface) 92%, transparent); }
+  .carousel-slide-card__actions button { min-width: 2.25rem; min-height: 2.25rem; border-radius: 0.4rem; }
   .media-slot-button { width: 100%; justify-content: flex-start; margin-top: 0.4rem; text-align: left; }
   .media-slot-button span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .media-slot-button span[aria-hidden="true"] { flex: 0 0 auto; }

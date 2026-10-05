@@ -74,6 +74,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   maybeInsert("studio", "production", manualFacts.studio?.value, usableFact(storedFacts.studio));
   maybeInsert("genre_status", "production", manualFacts.genreStatus?.value, usableFact(storedFacts.genreStatus));
   maybeInsert("release_date", "production", manualFacts.release?.value, usableFact(storedFacts.release));
+  maybeInsert("format", "production", manualFacts.format?.value, usableFact(storedFacts.format));
   if (manualFacts.entityType) {
     maybeInsert("entity_type", "production", manualFacts.entityType, storedFacts.entityType);
   }
@@ -132,6 +133,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       researchFacts: report.researchFacts,
       research: report.research,
       editorialFallback: report.editorialFallback,
+      // Deterministic main tags (entityType policy, never AI output).
+      tags: report.tags,
+      category: report.category,
     },
     createdBy: currentUser.id,
     createdAt: new Date(),

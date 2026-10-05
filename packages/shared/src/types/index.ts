@@ -301,6 +301,7 @@ export interface VerifiedFact {
 
 export interface VerifiedFacts {
   entityType?: CaptionEntityType;
+  format?: VerifiedFact;
   title?: VerifiedFact;
   studio?: VerifiedFact;
   genreStatus?: VerifiedFact;

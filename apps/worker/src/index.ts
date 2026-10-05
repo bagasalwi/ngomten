@@ -11,6 +11,7 @@ import {
   renderMokulturCaption,
   metadataResolver,
   factsFromMetadataRows,
+  formatCaptionCategory,
 } from "@mokusocial/caption-engine";
 import { getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
 import { resolveTemplateConfig } from "../../../packages/template-engine/src/index";
@@ -279,6 +280,8 @@ export class JobWorker {
           .where(eq(schema.captions.contentId, contentId));
         let generatedCaption: any = existingCaptions[0]?.structuredContent || null;
         let captionSucceeded = Boolean(generatedCaption);
+        // Tag/category policy input: entityType from resolved facts, never from AI text.
+        let captionEntityType: any = (existingCaptions[0]?.generationMetadata as any)?.factsUsed?.entityType;
         let captionError: string | null = null;
         const editorialContext =
           content.context || sourceResult.text || content.sourceText || content.title;
@@ -312,6 +315,7 @@ export class JobWorker {
               },
             });
             generatedCaption = autoReport.caption;
+            captionEntityType = autoReport.facts.entityType;
             await db.insert(schema.captions).values({
               id: `cap_${Date.now()}_auto`,
               contentId,
@@ -329,6 +333,8 @@ export class JobWorker {
                 researchFacts: autoReport.researchFacts,
                 research: autoReport.research,
                 editorialFallback: autoReport.editorialFallback,
+                tags: autoReport.tags,
+                category: autoReport.category,
               },
               createdBy: "usr_auto",
               createdAt: new Date(),
@@ -394,9 +400,8 @@ export class JobWorker {
               aiSynced: captionSucceeded,
               aspectRatio: "9:16",
               layoutStyle: "mokultur-white",
-              category: generatedCaption?.metadata?.genreStatus
-                ? `Know Your Culture, ${generatedCaption.metadata.genreStatus.split("/")[0].trim()}`
-                : "Know Your Culture, Anime",
+              // Deterministic: "Know Your Culture" + Anime/Film only from entityType.
+              category: formatCaptionCategory(captionEntityType),
               headline: generatedCaption?.headline || fallbackHeadline,
               subtitle: "",
               source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"),
@@ -540,13 +545,13 @@ export class JobWorker {
 
         const rows = [
           meta.studio
-            ? { id: `cmd_${Date.now()}_studio`, contentId, category: "production", key: "studio", value: meta.studio, confidence: meta.confidence }
+            ? { id: `cmd_${Date.now()}_studio`, contentId, category: "production", key: "studio", value: meta.studio, confidence: meta.confidence, sourceName: meta.source, sourceUrl: meta.sourceUrl ?? null }
             : null,
           meta.release
-            ? { id: `cmd_${Date.now()}_release`, contentId, category: "production", key: "release_date", value: meta.release, confidence: meta.confidence }
+            ? { id: `cmd_${Date.now()}_release`, contentId, category: "production", key: "release_date", value: meta.release, confidence: meta.confidence, sourceName: meta.source, sourceUrl: meta.sourceUrl ?? null }
             : null,
           meta.copyright.length
-            ? { id: `cmd_${Date.now()}_copyright`, contentId, category: "legal", key: "copyright", value: meta.copyright.join(" | "), confidence: meta.confidence }
+            ? { id: `cmd_${Date.now()}_copyright`, contentId, category: "legal", key: "copyright", value: meta.copyright.join(" | "), confidence: meta.confidence, sourceName: meta.source, sourceUrl: meta.sourceUrl ?? null }
             : null,
         ].filter((r): r is NonNullable<typeof r> => r !== null);
 
@@ -610,6 +615,8 @@ export class JobWorker {
             researchFacts: report.researchFacts,
             research: report.research,
             editorialFallback: report.editorialFallback,
+            tags: report.tags,
+            category: report.category,
           },
         });
         const outputs = await db

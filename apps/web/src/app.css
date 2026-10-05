@@ -183,6 +183,69 @@ html.dark .badge-published { background: #FFFFFF; color: #000000; border-color: 
   cursor: not-allowed;
 }
 
+/* Shared button sizing contract (touch target, padding, icon gap, states).
+   Lives in the components layer so per-page Tailwind utilities can still
+   override a single property. Size/spacing only — color stays with the
+   existing .btn-primary / page-level :global() bridges. */
+@layer components {
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.5rem;
+    background: var(--bg-surface);
+    color: var(--text-main);
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--bg-surface-elevated); }
+  .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Dense rows (output tabs, caption actions, modal footers): still 44px tall. */
+  .btn-compact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.75rem;
+    font-weight: 700;
+  }
+  .btn-compact:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Icon-only buttons (always paired with aria-label in markup). */
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-radius: 0.5rem;
+  }
+  .btn-icon:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Small icon-only buttons inside an already-sized card cluster: 36px floor. */
+  .btn-icon-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    border-radius: 0.4rem;
+  }
+  .btn-icon-sm:disabled { opacity: 0.55; cursor: not-allowed; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary, .btn-secondary { transition: none; }
+  .btn-primary:hover:not(:disabled) { transform: none; }
+}
+
 /* ==========================================================================
    LIGHT MODE OVERRIDES FOR EXISTING TAILWIND HARDCODED DARK CLASSES
    (Excludes .canva-preview-canvas so video overlays keep real post aesthetics)

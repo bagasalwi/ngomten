@@ -23,7 +23,9 @@ export const GET: RequestHandler = async ({ params, request }) => {
 
   const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream";
   const downloadFilename = getDownloadFilename(request);
-  const disposition: Record<string, string> = downloadFilename ? { "Content-Disposition": `attachment; filename="${downloadFilename}"` } : {};
+  const disposition: Record<string, string> = downloadFilename
+    ? { "Content-Disposition": `attachment; filename="${downloadFilename.ascii}"; filename*=UTF-8''${downloadFilename.encoded}` }
+    : {};
 
   // Local storage: stream langsung dari disk. File tidak pernah dimuat utuh ke RAM,
   // jadi memutar video 300 MB tidak lagi memakan 300 MB per request.
@@ -67,7 +69,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
   });
 };
 
-function getDownloadFilename(request: Request): string | null {
+function getDownloadFilename(request: Request): { ascii: string; encoded: string } | null {
   const url = new URL(request.url);
   if (url.searchParams.get("download") !== "1") return null;
   const requested = (url.searchParams.get("filename") || "video.mp4")
@@ -75,5 +77,16 @@ function getDownloadFilename(request: Request): string | null {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 180);
-  return requested || "video.mp4";
+  const filename = requested || "video.mp4";
+  const ext = path.extname(filename);
+  const stem = filename.slice(0, filename.length - ext.length);
+  const asciiStem = stem
+    .normalize("NFKD")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/[\\/:*?"<>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
+  const ascii = `${asciiStem || "video"}${ext}`;
+  return { ascii, encoded: encodeURIComponent(filename) };
 }

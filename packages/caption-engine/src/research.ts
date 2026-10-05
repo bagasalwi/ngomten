@@ -13,7 +13,7 @@
  * status "not_configured" and makes no network call.
  */
 import type { VerifiedFact, VerifiedFacts, CaptionEntityType } from "@mokusocial/shared";
-import { normalizeTitle, isPlaceholder, MIN_FACT_CONFIDENCE } from "./facts";
+import { normalizeTitle, isPlaceholder, isSingleWordTitle, MIN_FACT_CONFIDENCE } from "./facts";
 
 export interface WebSearchItem { title: string; snippet: string; link: string; displayLink?: string }
 export type WebSearchStatus = "ok" | "no_result" | "not_configured" | "error";
@@ -139,7 +139,11 @@ function toIsoDate(raw: string): string | undefined {
   return undefined;
 }
 
-const STOP = String.raw`(?=\s*(?:[.;|·•\n]|\s-\s|Source:|Genres?:|Themes?:|Aired:|Premiered:|Status:|Producers?:|Licensors?:|Demographic:|Duration:|Rating:|Episodes?:|Type:|$))`;
+// A studio name never contains a comma, but a genre list does ("Adventure, Drama, Fantasy"),
+// so the two fields need different terminators. STOP also stops on a bare comma (studio lists
+// are sometimes comma-separated from the next label, e.g. "Studios: P.A. Works, Aired: ...").
+const STOP = String.raw`(?=\s*(?:[,;|·•\n]|\s-\s|Source:|Genres?:|Themes?:|Aired:|Premiered:|Status:|Producers?:|Licensors?:|Demographic:|Duration:|Rating:|Episodes?:|Type:|$))`;
+const STOP_GENRE = String.raw`(?=\s*(?:[.;|·•\n]|\s-\s|Source:|Themes?:|Aired:|Premiered:|Status:|Producers?:|Licensors?:|Demographic:|Duration:|Rating:|Episodes?:|Type:|$))`;
 const STUDIO_PATTERNS = [
   new RegExp(String.raw`\bStudios?\s*:\s*([A-Z0-9][A-Za-z0-9.&'’\- ]{1,40}?)${STOP}`),
   /\banimated by (?:the )?(?:studio )?([A-Z][A-Za-z0-9.&'’\-]+(?: [A-Z][A-Za-z0-9.&'’\-]+){0,3})/,
@@ -149,7 +153,7 @@ const RELEASE_PATTERNS = [
   /\b(?:Aired|Release date|Released|Premiere date)\s*:?\s*(?:on\s+)?([A-Z][a-z]{2,8}\.? \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2}|\d{1,2} [A-Z][a-z]{2,8} \d{4})/,
 ];
 const PREMIERED_PATTERN = /\bPremiered\s*:\s*((?:Winter|Spring|Summer|Fall) \d{4})\b/;
-const GENRE_PATTERN = new RegExp(String.raw`\bGenres?\s*:\s*([A-Za-z][A-Za-z ,\-/]{2,80}?)${STOP}`);
+const GENRE_PATTERN = new RegExp(String.raw`\bGenres?\s*:\s*([A-Za-z][A-Za-z ,\-/]{2,80}?)${STOP_GENRE}`);
 const STATUS_PATTERN = /\bStatus\s*:\s*(Finished Airing|Currently Airing|Not yet aired)\b/i;
 const STUDIO_REJECT = /^(none|none found|unknown|n\/a|add some|tba|tbd|the|a|an|studio|studios)$/i;
 const RELEVANT = /\b(anime|film|movie|series|manga|studio|tv)\b/i;
@@ -158,6 +162,14 @@ const RELEVANT = /\b(anime|film|movie|series|manga|studio|tv)\b/i;
 export function resultMatchesTitle(query: string, item: WebSearchItem): boolean {
   const q = normalizeTitle(cleanQueryTitle(query));
   if (q.length < 2) return false;
+  if (isSingleWordTitle(q)) {
+    // Common-word titles ("Another"): the result title must BE the work, optionally followed by a
+    // site/type suffix after a separator ("Another (TV) - MyAnimeList", "Another | Anime-Planet").
+    // "Another Eden", "One Another" or "Yet another anime" are rejected.
+    const raw = item.title.normalize("NFKC").trim();
+    const head = raw.split(/\s+[-|–:·]\s+|\s*\(/)[0] ?? "";
+    return normalizeTitle(head) === q;
+  }
   return ` ${normalizeTitle(item.title)} `.includes(` ${q} `);
 }
 
@@ -168,7 +180,7 @@ function extract(item: WebSearchItem) {
   const out: { studio?: FieldHit; release?: FieldHit; genreStatus?: FieldHit } = {};
 
   for (const p of STUDIO_PATTERNS) {
-    const v = text.match(p)?.[1]?.trim().replace(/[\s,]+$/, "");
+    const v = text.match(p)?.[1]?.trim().replace(/[.,\s]+$/, "");
     if (v && v.length >= 2 && !STUDIO_REJECT.test(v) && !isPlaceholder(v)) {
       out.studio = { value: v, key: normalizeTitle(v), url: item.link };
       break;

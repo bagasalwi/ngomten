@@ -12,7 +12,7 @@ import {
   mergeFacts,
   formatFactsForPrompt,
   normalizeTitle,
-  pickJikanCandidate,
+  pickJikanCandidates,
   validateCaptionFactsRaw,
   WORK_ENTITY_TYPES,
   buildEditorialFallback,
@@ -31,16 +31,30 @@ import {
   type ResearchResult,
 } from "./research";
 
+import { buildCaptionTags, formatCaptionCategory, type CaptionTag } from "./tags";
+
 export type { CaptionAiConfig };
 export * from "./facts";
 export * from "./research";
+export * from "./tags";
 
 export const EXACT_MOKULTUR_DISCLAIMER =
   "This content is for informational and entertainment purposes only.";
 
-function kb(value: string): VerifiedFact { return { value, source: "knowledge_base", confidence: 0.99 }; }
+function kb(value: string, sourceUrl?: string): VerifiedFact {
+  return { value, source: "knowledge_base", confidence: 0.99, ...(sourceUrl ? { sourceUrl } : {}) };
+}
 
-const KNOWLEDGE_BASE: { aliases: RegExp; facts: VerifiedFacts }[] = [
+/**
+ * Curated, manually verified entries. `aliases` entries may be detected inside free-form text.
+ * Entries whose title is a common word (e.g. "Another") use `exactTitles` instead: they match only
+ * when the normalized lookup query IS the title, never from free text or a longer title.
+ */
+interface KnowledgeBaseEntry { aliases?: RegExp; exactTitles?: string[]; facts: VerifiedFacts }
+
+const MAL_ANOTHER = "https://myanimelist.net/anime/11111/Another";
+
+const KNOWLEDGE_BASE: KnowledgeBaseEntry[] = [
   { aliases: /\bperfect blue\b/i, facts: { entityType: "film",
       title: kb("Perfect Blue"), studio: kb("Madhouse"),
       genreStatus: kb("Psychological Thriller / Classic Film"), release: kb("1997-02-28"),
@@ -53,7 +67,25 @@ const KNOWLEDGE_BASE: { aliases: RegExp; facts: VerifiedFacts }[] = [
       title: kb("Cowboy Bebop"), studio: kb("Sunrise"),
       genreStatus: kb("Space Western / Sci-Fi / Completed"), release: kb("1998-04-03"),
       copyright: [kb("© Hajime Yatate / Sunrise / Bandai Visual")] } },
+  // Another (2012 TV). Verified against MyAnimeList: TV, P.A. Works, Horror/Mystery, aired
+  // 2012-01-10, Finished Airing. Copyright is intentionally omitted (not verified).
+  { exactTitles: ["Another"], facts: { entityType: "anime",
+      title: kb("Another", MAL_ANOTHER), studio: kb("P.A. Works", MAL_ANOTHER),
+      genreStatus: kb("Horror / Mystery / Completed", MAL_ANOTHER), release: kb("2012-01-10", MAL_ANOTHER) } },
 ];
+
+/** Lookup by explicit query. Exact-title entries require normalized equality. */
+export function findKnowledgeBaseEntry(query: string): KnowledgeBaseEntry | undefined {
+  const nq = normalizeTitle(query ?? "");
+  if (!nq) return undefined;
+  return KNOWLEDGE_BASE.find((e) =>
+    (e.exactTitles ?? []).some((t) => normalizeTitle(t) === nq) || (e.aliases?.test(query) ?? false));
+}
+
+/** Detection inside free-form text: alias entries only (exact-title entries never fire here). */
+function detectKnowledgeBaseAlias(text: string): KnowledgeBaseEntry | undefined {
+  return KNOWLEDGE_BASE.find((e) => e.aliases?.test(text));
+}
 
 /**
  * Metadata Research Layer (Section 40)
@@ -79,7 +111,7 @@ export class MetadataResolver {
   async resolveFacts(query: string, opts: { timeoutMs?: number } = {}): Promise<VerifiedFacts | null> {
     const q = query?.trim() ?? "";
     if (!q) return null;
-    const hit = KNOWLEDGE_BASE.find((e) => e.aliases.test(q));
+    const hit = findKnowledgeBaseEntry(q);
     if (hit) return structuredClone(hit.facts);
     if (q.length > 120) return null;
     return (await this.searchJikan(q, opts.timeoutMs))[0]?.facts ?? null;
@@ -94,11 +126,8 @@ export class MetadataResolver {
       if (!res.ok) return [];
       const json = (await res.json()) as any;
       const items: any[] = json?.data ?? [];
-      return items
-        .map((it) => pickJikanCandidate(q, [it]))
-        .filter((c): c is NonNullable<typeof c> => !!c)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 3);
+      // Rejects ambiguous result sets and non-exact matches for common-word titles.
+      return pickJikanCandidates(q, items);
     } catch { return []; } finally { clearTimeout(t); }
   }
 
@@ -106,6 +135,8 @@ export class MetadataResolver {
   async resolve(q: string): Promise<{
     title: string; studio: string; genreStatus: string; release: string;
     copyright: string[]; confidence: number;
+    /** Provenance of the resolved title (knowledge_base / jikan) for persisted metadata rows. */
+    source: string; sourceUrl?: string;
   } | null> {
     const f = await this.resolveFacts(q);
     if (!f?.title) return null;
@@ -113,6 +144,7 @@ export class MetadataResolver {
       title: f.title.value, studio: f.studio?.value ?? "", genreStatus: f.genreStatus?.value ?? "",
       release: f.release?.value ?? "", copyright: (f.copyright ?? []).map((c) => c.value),
       confidence: f.title.confidence,
+      source: f.title.source, sourceUrl: f.studio?.sourceUrl ?? f.title.sourceUrl,
     };
   }
 }
@@ -134,6 +166,7 @@ export function normalizeCaptionText(text: string): string {
   return text
     .replaceAll("—", ",")
     .replaceAll("–", "-")
+    .replaceAll("*", "")
     .trim();
 }
 
@@ -311,6 +344,10 @@ export interface CaptionGenerationReport {
   researchFacts?: VerifiedFacts;
   research?: ResearchSummary;
   editorialFallback?: EditorialFallback;
+  /** Deterministic main tags from entityType (never from AI output). */
+  tags: CaptionTag[];
+  /** `tags` joined in template category format, e.g. "Know Your Culture, Anime". */
+  category: string;
 }
 
 export interface MetadataFillOptions {
@@ -426,7 +463,7 @@ export function validateCaptionFacts(c: MokulturCaptionResult): FactWarning[] {
 export class CaptionEngine {
   /** Returns only the alias that is explicitly recognized in the KB; never a loose guess from free text. */
   private detectKnownTitle(text: string): string | null {
-    const hit = KNOWLEDGE_BASE.find((e) => e.aliases.test(text));
+    const hit = detectKnowledgeBaseAlias(text);
     if (!hit) return null;
     return usableFact(hit.facts.title) ?? null;
   }
@@ -466,7 +503,10 @@ export class CaptionEngine {
 
     const editorialFallback = buildEditorialFallback(facts.entityType, researchTitle);
     const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback };
-    const extras = { research, researchFacts, editorialFallback };
+    const extras = {
+      research, researchFacts, editorialFallback,
+      tags: buildCaptionTags(facts.entityType, facts), category: formatCaptionCategory(facts.entityType, facts),
+    };
 
     if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
       const raw = await this.generateWithAI(input, facts, fill);
@@ -497,7 +537,7 @@ export class CaptionEngine {
     const customNotes = input.customNotes || input.additionalInstruction || "";
 
     const userPrompt = [
-      `Editorial Context & Angle: ${context}`,
+      `Editorial Context & Angle (PRIMARY EDITORIAL BRIEF — preserve its meaning and use approximately 80% of the creative direction): ${context}`,
       input.sourceText && input.sourceText !== context ? `Source Text: ${input.sourceText}` : "",
       formatFactsForPrompt(facts, { withEditorialBlock: !!fill.fallback }),
       fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",

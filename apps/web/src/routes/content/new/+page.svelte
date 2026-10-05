@@ -132,7 +132,7 @@
             type="button"
             aria-pressed={mode === option.key}
             on:click={() => selectMode(option.key as typeof mode)}
-            class="min-w-0 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white {mode === option.key
+            class="min-w-0 min-h-11 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white {mode === option.key
               ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
               : 'border-neutral-200 bg-neutral-50 text-neutral-900 hover:border-neutral-400 dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:hover:border-white/30'}"
           >
@@ -205,7 +205,7 @@
 
     <div class="flex flex-col-reverse gap-3 border-t border-neutral-200 pt-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
       <a href="/content" class="btn-secondary text-center text-sm">Cancel</a>
-      <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn-primary inline-flex items-center justify-center gap-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" aria-busy={isSubmitting}>
+      <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn-primary min-h-11 justify-center text-sm disabled:cursor-not-allowed disabled:opacity-[0.55]" aria-busy={isSubmitting}>
         {#if isSubmitting}
           <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
           <span>Menyimpan source…</span>

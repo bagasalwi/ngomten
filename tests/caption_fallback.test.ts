@@ -84,7 +84,7 @@ describe("editorial fallback metadata", () => {
     expect(fb).toEqual({
       title: "Dandelion Hours", titleFromInput: true,
       studio: EDITORIAL_FALLBACK.studio, genreStatus: "Anime / Pop Culture",
-      release: "Belum diumumkan", copyright: ["© Production Committee"],
+      release: "Belum diumumkan", copyright: [],
     });
     expect(buildEditorialFallback("film").genreStatus).toBe("Film / Pop Culture");
     expect(buildEditorialFallback("person", "Kana Hanazawa").copyright).toEqual([]);
@@ -116,7 +116,7 @@ describe("editorial fallback metadata", () => {
     // Invented studio/release/copyright from the model are rejected and reported.
     expect(r.caption.renderedCaption).not.toContain("Kumo Ajaib");
     expect(r.caption.renderedCaption).not.toContain("2027-01-05");
-    expect(r.caption.copyright).toEqual(["© Production Committee"]);
+    expect(r.caption.copyright).toEqual([]);
     const codes = r.warnings.map((w) => w.code);
     expect(codes).toContain("studio_unverified");
     expect(codes).toContain("copyright_unverified");
@@ -134,7 +134,6 @@ describe("editorial fallback metadata", () => {
       "Detail produksinya belum banyak dibuka, tapi antusiasme penonton sudah terasa.",
       "Anime/Film: Dandelion Hours\nStudio: Tidak terverifikasi\nGenre/Status: Anime / Pop Culture\nRelease: Belum diumumkan",
       "Kamu bakal nonton ini begitu tayang?",
-      "© Production Committee",
       "This content is for informational and entertainment purposes only.",
       "#anime #dandelionhours #mokultur #popculture #update",
     ].join("\n\n"));
@@ -353,7 +352,7 @@ describe("engine uses Google research only after KB/Jikan miss", () => {
     expect(r.researchFacts?.studio?.value).toBe("Bind");
     expect(r.research?.status).toBe("found");
     expect(r.warnings.map((w) => w.code)).toContain("studio_research_unverified");
-    expect(r.caption.copyright).toEqual(["© Production Committee"]);
+    expect(r.caption.copyright).toEqual([]);
   });
 
   it("does not research non-work subjects", async () => {

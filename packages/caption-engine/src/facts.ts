@@ -40,13 +40,13 @@ export function isGrounded(value: string, text: string): boolean {
   return parts.length > 0 && parts.every((p) => hay.includes(` ${p} `));
 }
 
-type ScalarKey = "title" | "studio" | "genreStatus" | "release";
+type ScalarKey = "title" | "studio" | "genreStatus" | "release" | "format";
 export function mergeFacts(...layers: (VerifiedFacts | null | undefined)[]): VerifiedFacts {
   const out: VerifiedFacts = {};
   for (const l of layers) {
     if (!l) continue;
     out.entityType ??= l.entityType;
-    for (const k of ["title", "studio", "genreStatus", "release"] as ScalarKey[]) {
+    for (const k of ["title", "studio", "genreStatus", "release", "format"] as ScalarKey[]) {
       if (!out[k] && usableFact(l[k])) out[k] = l[k];
     }
     const cr = (l.copyright ?? []).filter((c) => usableFact(c) && !isPlaceholder(c.value));
@@ -61,6 +61,7 @@ export interface MetadataRowLike {
 }
 const KEY_MAP: Record<string, ScalarKey> = {
   title: "title", studio: "studio", genre_status: "genreStatus", release_date: "release",
+  format: "format",
 };
 const ENTITY_TYPES: EntityType[] = ["anime", "film", "person", "studio", "company", "event", "general"];
 
@@ -94,16 +95,51 @@ export function scoreTitleMatch(query: string, candidate: string): number {
 }
 
 export const JIKAN_MIN_SCORE = 0.85;
+
+/** Single-word titles ("Another", "Monster") are common words, so substring/Jaccard matches
+ *  ("Another Day", "Monster Strike") are not evidence. Only exact title matches count. */
+export function isSingleWordTitle(query: string): boolean {
+  const q = normalizeTitle(query);
+  return !!q && !q.includes(" ");
+}
+
+function jikanNames(item: any): string[] {
+  return [item?.title, item?.title_english, item?.title_japanese,
+    ...(item?.titles ?? []).map((t: any) => t?.title)].filter(Boolean) as string[];
+}
+function jikanStudioKey(item: any): string {
+  return normalizeTitle((item?.studios ?? []).map((s: any) => s?.name).filter(Boolean).sort().join(" "));
+}
+
 export function pickJikanCandidate(query: string, items: any[], minScore = JIKAN_MIN_SCORE) {
+  // A common-word title requires an exact match regardless of the caller's threshold.
+  if (isSingleWordTitle(query)) minScore = Math.max(minScore, 1);
   let best: { item: any; score: number } | null = null;
   for (const item of items ?? []) {
-    const names = [item.title, item.title_english, item.title_japanese,
-      ...(item.titles ?? []).map((t: any) => t?.title)].filter(Boolean) as string[];
-    const score = Math.max(0, ...names.map((n) => scoreTitleMatch(query, n)));
+    const score = Math.max(0, ...jikanNames(item).map((n) => scoreTitleMatch(query, n)));
     if (!best || score > best.score) best = { item, score };
   }
   if (!best || best.score < minScore) return null;
-  const it = best.item;
+  return jikanCandidateFromItem(best.item, best.score);
+}
+
+/** Scores a whole Jikan result list. Returns [] when the best exact matches disagree on studio
+ *  (e.g. two different works literally titled the same), because picking one would be a guess. */
+export function pickJikanCandidates(query: string, items: any[], minScore = JIKAN_MIN_SCORE) {
+  const scored = (items ?? [])
+    .map((it) => pickJikanCandidate(query, [it], minScore))
+    .filter((c): c is NonNullable<typeof c> => !!c)
+    .sort((a, b) => b.score - a.score);
+  const exact = scored.filter((c) => c.score === 1);
+  const pool = exact.length ? exact : scored;
+  const topScore = pool[0]?.score;
+  const studios = new Set(pool.filter((c) => c.score === topScore).map((c) => c.studioKey));
+  if (studios.size > 1) return [];
+  return scored.slice(0, 3);
+}
+
+function jikanCandidateFromItem(it: any, score: number) {
+  const best = { item: it, score };
   const conf = Math.min(0.95, best.score * 0.95);
   const fact = (value?: string): VerifiedFact | undefined =>
     value && !isPlaceholder(value) ? { value, source: "jikan", sourceUrl: it.url, confidence: conf } : undefined;
@@ -111,6 +147,8 @@ export function pickJikanCandidate(query: string, items: any[], minScore = JIKAN
   const studios = (it.studios ?? []).map((s: any) => s.name).join(" / ");
   return {
     score: best.score,
+    /** Normalized studio list, used to detect same-title works from different studios. */
+    studioKey: jikanStudioKey(it),
     facts: {
       entityType: it.type === "Movie" ? "film" : "anime",
       title: fact(it.title),
@@ -135,8 +173,11 @@ export const EDITORIAL_FALLBACK = {
   studio: "Tidak terverifikasi",
   genreStatus: "Anime / Pop Culture",
   genreStatusFilm: "Film / Pop Culture",
+  genreStatusGeneral: "Berita Viral / Pop Culture",
   release: "Belum diumumkan",
-  copyright: "© Production Committee",
+  releaseGeneral: "Tidak berlaku",
+  studioGeneral: "Tidak berlaku",
+  copyright: "",
 } as const;
 
 const FALLBACK_VALUES = new Set(Object.values(EDITORIAL_FALLBACK).map((v) => v.toLowerCase()));
@@ -164,13 +205,16 @@ export function sanitizeInputTitle(raw?: string | null): string | undefined {
 export function buildEditorialFallback(entityType?: EntityType, inputTitle?: string | null): EditorialFallback {
   const title = sanitizeInputTitle(inputTitle);
   const isWork = !entityType || WORK_ENTITY_TYPES.includes(entityType);
+  const isGeneral = entityType === "general";
   return {
     title: title ?? EDITORIAL_FALLBACK.title,
     titleFromInput: !!title,
-    studio: EDITORIAL_FALLBACK.studio,
-    genreStatus: entityType === "film" ? EDITORIAL_FALLBACK.genreStatusFilm : EDITORIAL_FALLBACK.genreStatus,
-    release: EDITORIAL_FALLBACK.release,
-    copyright: isWork ? [EDITORIAL_FALLBACK.copyright] : [],
+    studio: isGeneral ? EDITORIAL_FALLBACK.studioGeneral : EDITORIAL_FALLBACK.studio,
+    genreStatus: isGeneral
+      ? EDITORIAL_FALLBACK.genreStatusGeneral
+      : entityType === "film" ? EDITORIAL_FALLBACK.genreStatusFilm : EDITORIAL_FALLBACK.genreStatus,
+    release: isGeneral ? EDITORIAL_FALLBACK.releaseGeneral : EDITORIAL_FALLBACK.release,
+    copyright: isWork && EDITORIAL_FALLBACK.copyright ? [EDITORIAL_FALLBACK.copyright] : [],
   };
 }
 
@@ -238,6 +282,7 @@ export function parseManualFacts(input: unknown): VerifiedFacts {
   const studio = mk(o.studio); if (studio) out.studio = studio;
   const genreStatus = mk(o.genreStatus); if (genreStatus) out.genreStatus = genreStatus;
   const release = mk(o.release); if (release) out.release = release;
+  const format = mk(o.format); if (format) out.format = format;
 
   if (Array.isArray(o.copyright)) {
     const cr = o.copyright
