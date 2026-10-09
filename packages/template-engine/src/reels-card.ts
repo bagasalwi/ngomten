@@ -1,0 +1,155 @@
+/** Shared, browser-safe composition contract. All geometry uses export pixels. */
+export const REELS_CARD_ID = "tmpl_mokultur_reels_card";
+export const REELS_CARD_SLUG = "mokultur-reels-card";
+export const isReelsCard = (id: unknown) => id === REELS_CARD_ID || id === REELS_CARD_SLUG;
+
+export interface ReelsCardField {
+  key: string; label: string; group: "Kartu" | "Logo" | "Badge" | "Judul" | "Subjudul" | "Kredit" | "Footer" | "Media";
+  type: "number" | "color" | "select" | "checkbox";
+  default: string | number | boolean; min?: number; max?: number; step?: number; options?: string[];
+}
+const number = (key: string, label: string, group: ReelsCardField["group"], value: number, min: number, max: number, step = 1): ReelsCardField => ({ key, label, group, type: "number", default: value, min, max, step });
+const color = (key: string, label: string, group: ReelsCardField["group"], value: string): ReelsCardField => ({ key, label, group, type: "color", default: value });
+const select = (key: string, label: string, group: ReelsCardField["group"], value: string, options: string[]): ReelsCardField => ({ key, label, group, type: "select", default: value, options });
+const visible = (key: string, label: string, group: ReelsCardField["group"], value = true): ReelsCardField => ({ key, label, group, type: "checkbox", default: value });
+const align = ["left", "center", "right"];
+const fonts = ["Inter", "Arial", "Georgia"];
+export const REELS_CARD_FIELDS: ReelsCardField[] = [
+  color("cardBg", "Warna kartu", "Kartu", "#FFFFFF"), number("cardOpacity", "Opasitas latar", "Kartu", 1, 0, 1, .05),
+  number("cardWidth", "Lebar (px)", "Kartu", 1024, 300, 1080), select("cardAlign", "Posisi kartu", "Kartu", "center", align),
+  number("cardX", "Geser horizontal (px)", "Kartu", 0, -540, 540), number("cardBottom", "Jarak bawah (px)", "Kartu", 245, 0, 1500),
+  number("cardPadding", "Padding (px)", "Kartu", 26, 0, 100), number("cardRadius", "Radius (px)", "Kartu", 48, 0, 200),
+  number("cardGap", "Jarak elemen (px)", "Kartu", 18, 0, 80), number("cardBorderWidth", "Tebal bingkai (px)", "Kartu", 0, 0, 12),
+  color("cardBorderColor", "Warna bingkai", "Kartu", "#FFFFFF"), visible("cardShadow", "Bayangan", "Kartu", false),
+  number("logoWidth", "Lebar logo (px)", "Logo", 220, 40, 600), number("logoTop", "Jarak atas (px)", "Logo", 110, 0, 1700),
+  number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500), number("logoOpacity", "Opasitas", "Logo", 1, 0, 1, .05),
+  visible("showBadges", "Tampilkan badge", "Badge"), select("badgeFont", "Font", "Badge", "Inter", fonts),
+  number("badgeSize", "Ukuran (px)", "Badge", 22, 12, 60), number("badgeWeight", "Ketebalan", "Badge", 700, 100, 900, 100),
+  number("badgeGap", "Jarak badge (px)", "Badge", 16, 0, 80), number("badgePadding", "Padding (px)", "Badge", 8, 0, 40),
+  number("badgeRadius", "Radius (px)", "Badge", 8, 0, 50), select("badgeAlign", "Perataan", "Badge", "left", align),
+  select("headlineFont", "Font", "Judul", "Inter", fonts), number("headlineWeight", "Ketebalan", "Judul", 400, 100, 900, 100),
+  select("headlineAlign", "Perataan", "Judul", "left", align),
+  select("subtitleFont", "Font", "Subjudul", "Inter", fonts), number("subtitleSize", "Ukuran (px)", "Subjudul", 30, 16, 80),
+  number("subtitleWeight", "Ketebalan", "Subjudul", 400, 100, 900, 100), number("subtitleLineHeight", "Tinggi baris", "Subjudul", 1.25, .8, 2, .05),
+  select("subtitleAlign", "Perataan", "Subjudul", "left", align),
+  visible("showSource", "Tampilkan kredit", "Kredit"), select("sourceFont", "Font", "Kredit", "Inter", fonts),
+  number("sourceSize", "Ukuran (px)", "Kredit", 18, 12, 50), number("sourceWeight", "Ketebalan", "Kredit", 700, 100, 900, 100),
+  color("sourceColor", "Warna", "Kredit", "#000000"), select("sourceAlign", "Perataan", "Kredit", "left", align),
+  number("footerWidth", "Lebar (px)", "Footer", 330, 60, 800), number("footerOpacity", "Opasitas", "Footer", 1, 0, 1, .05),
+  number("footerSize", "Ukuran teks (px)", "Footer", 18, 12, 50), color("footerColor", "Warna teks", "Footer", "#000000"),
+  select("footerFont", "Font", "Footer", "Inter", fonts), select("footerAlign", "Posisi", "Footer", "right", align),
+  number("footerGap", "Jarak kredit/footer (px)", "Footer", 20, 0, 100),
+  color("mediaBg", "Warna latar", "Media", "#000000"), number("mediaOffsetX", "Geser horizontal (px)", "Media", 0, -1080, 1080),
+  number("mediaDuration", "Durasi foto (detik)", "Media", 10, .1, 180, .1),
+];
+
+export const REELS_CARD_DEFAULTS = {
+  ...Object.fromEntries(REELS_CARD_FIELDS.map(f => [f.key, f.default])),
+  width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: REELS_CARD_SLUG,
+  category: "Know Your Culture, Music", categoryBg: "#F1FF32", categoryColor: "#000000",
+  headlineColor: "#000000", headlineBg: "transparent", headlineSize: 64, headlineLineHeight: 1.12, headlineLetterSpacing: -2,
+  subtitleColor: "#475569", showSubtitle: false, mediaFit: "cover", mediaScale: 1, mediaOffsetY: 0, blurIntensity: 20,
+  logoType: "dual", logoPosition: "center", logoScale: 1, badgeScale: 1, watermarkScale: 1, footerType: "official-socials",
+  cardVisible: true, cardStartSeconds: 0, cardDurationSeconds: 5 as number | null,
+};
+export type ReelsCardConfig = Record<string, any>;
+export const resolveReelsCard = (config: ReelsCardConfig = {}): ReelsCardConfig => ({ ...REELS_CARD_DEFAULTS, ...config });
+
+export function cardLeft(c: ReelsCardConfig): number {
+  return (c.cardAlign === "left" ? 0 : c.cardAlign === "right" ? 1080 - c.cardWidth : (1080 - c.cardWidth) / 2) + c.cardX;
+}
+
+/** Only allow uploaded branding paths, never arbitrary network/local filesystem URLs. */
+export function validReelsBrandUrl(value: unknown): boolean {
+  if (value === "" || value === undefined) return true;
+  return typeof value === "string" && /^\/api\/storage\/branding\/[a-zA-Z0-9_./-]+$/.test(value) && !value.includes("..");
+}
+
+export function validateReelsCard(input: unknown, duration?: number): string | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return "Konfigurasi kartu tidak valid.";
+  const c = resolveReelsCard(input);
+  for (const f of REELS_CARD_FIELDS) {
+    const v = c[f.key];
+    if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;
+    if (f.type === "color" && (typeof v !== "string" || !/^#[\da-f]{6}$/i.test(v))) return `${f.label}: gunakan warna hex enam digit.`;
+    if (f.type === "select" && !f.options!.includes(v)) return `${f.label}: pilihan tidak valid.`;
+    if (f.type === "checkbox" && typeof v !== "boolean") return `${f.label}: nilai tidak valid.`;
+  }
+  for (const [key, min, max] of [["cardStartSeconds", 0, 180], ["headlineSize", 24, 140], ["headlineLineHeight", .8, 2], ["headlineLetterSpacing", -6, 10], ["mediaScale", .35, 2], ["mediaOffsetY", -1920, 1920], ["blurIntensity", 0, 40], ["logoScale", .1, 2], ["badgeScale", .35, 1.5], ["watermarkScale", .1, 2]] as const) {
+    if (typeof c[key] !== "number" || !Number.isFinite(c[key]) || c[key] < min || c[key] > max) return `${key}: nilai harus ${min}–${max}.`;
+  }
+  if (c.cardDurationSeconds !== null && (typeof c.cardDurationSeconds !== "number" || !Number.isFinite(c.cardDurationSeconds) || c.cardDurationSeconds <= 0 || c.cardDurationSeconds > 180)) return "Durasi kartu harus lebih dari 0 dan maksimal 180 detik.";
+  for (const key of ["cardVisible", "showSubtitle"]) if (typeof c[key] !== "boolean") return `${key}: nilai tidak valid.`;
+  for (const key of ["categoryBg", "categoryColor", "headlineColor", "subtitleColor"]) if (!/^#[\da-f]{6}$/i.test(c[key])) return `${key}: warna tidak valid.`;
+  for (const [key, values] of Object.entries({ mediaFit: ["cover", "contain", "blur-backdrop"], logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"], logoPosition: align, footerType: ["official-socials", "logo-single", "text", "custom", "none"] })) if (!values.includes(c[key])) return `${key}: pilihan tidak valid.`;
+  for (const key of ["customLogoUrl", "customFooterUrl"]) if (!validReelsBrandUrl(c[key])) return "Gunakan gambar branding yang diunggah ke Mokusocial.";
+  if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== REELS_CARD_SLUG) return "Reels Card menggunakan ukuran tetap 1080 × 1920 (9:16).";
+  if (cardLeft(c) < 0 || cardLeft(c) + c.cardWidth > 1080 || c.cardPadding * 2 + 100 > c.cardWidth) return "Kartu keluar dari kanvas. Kurangi lebar, padding, atau geseran horizontal.";
+  if (duration !== undefined && c.cardVisible && c.cardStartSeconds >= duration) return "Mulai kartu harus sebelum akhir video.";
+  return null;
+}
+
+export function reelsCardShown(config: ReelsCardConfig, time: number, duration = Infinity): boolean {
+  const c = resolveReelsCard(config);
+  const end = c.cardDurationSeconds === null ? duration : Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds);
+  return c.cardVisible && time >= c.cardStartSeconds && time < end;
+}
+
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
+const rgba = (hex: string, opacity: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
+const justify = (a: string) => a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center";
+export interface ReelsCardAssets { mokultur: string; ngobrolin: string; footer: string; font: string; customLogo?: string; customFooter?: string }
+export const REELS_CARD_ASSETS: ReelsCardAssets = { mokultur: "/logos/logo-mokultur.png", ngobrolin: "/logos/logo-ngobrolin.png", footer: "/logos/footer-mokultur.png", font: "/fonts/InterVariable.woff2" };
+
+/** HTML is shared by iframe preview and transparent server captures; it contains no scripts. */
+export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "logo" | "card" = "all", assets: ReelsCardAssets = REELS_CARD_ASSETS): string {
+  const c = resolveReelsCard(config);
+  const validation = validateReelsCard(c);
+  if (validation) throw new Error(validation);
+  const img = (src: string, style = "") => `<img src="${esc(src)}" style="display:block;object-fit:contain;max-width:100%;${style}" alt="">`;
+  const logoImages = c.logoType === "none" ? "" : c.logoType === "custom" ? img(assets.customLogo || c.customLogoUrl) : c.logoType === "dual" ? img(assets.mokultur, "width:48%") + img(assets.ngobrolin, "width:48%") : img(c.logoType === "ngobrolin" ? assets.ngobrolin : assets.mokultur);
+  const logoW = c.logoWidth * c.logoScale;
+  const logoX = (c.logoPosition === "left" ? 28 : c.logoPosition === "right" ? 1052 - logoW : (1080 - logoW) / 2) + c.logoX;
+  const logo = `<div id="reels-logo" style="position:absolute;top:${c.logoTop}px;left:${logoX}px;width:${logoW}px;display:flex;gap:4%;align-items:center;opacity:${c.logoOpacity}">${logoImages}</div>`;
+  const categories = String(c.category ?? "").split(/[,/]/).map(s => s.trim()).filter(Boolean);
+  const badges = c.showBadges && categories.length ? `<div style="display:flex;flex-wrap:wrap;gap:${c.badgeGap}px;justify-content:${justify(c.badgeAlign)}">${categories.map(s => `<span style="font:${c.badgeWeight} ${c.badgeSize * c.badgeScale}px '${c.badgeFont}';background:${c.categoryBg};color:${c.categoryColor};padding:${c.badgePadding}px ${c.badgePadding * 1.5}px;border-radius:${c.badgeRadius}px">${esc(s)}</span>`).join("")}</div>` : "";
+  const headline = esc(c.headline).replace(/\*\*([\s\S]+?)\*\*/g, '<strong style="font-weight:700">$1</strong>').replace(/\n/g, "<br>");
+  const footer = c.footerType === "none" ? "" : c.footerType === "text" ? esc(c.watermark || "") : img(c.footerType === "custom" ? assets.customFooter || c.customFooterUrl : c.footerType === "logo-single" ? assets.mokultur : assets.footer, `width:100%;max-height:100px`);
+  const credit = c.showSource && c.source ? `<div style="flex:1 1 240px;font:${c.sourceWeight} ${c.sourceSize}px '${c.sourceFont}';color:${c.sourceColor};text-align:${c.sourceAlign}">${esc(c.source)}</div>` : "";
+  const footerHtml = footer ? `<div style="width:${c.footerWidth * c.watermarkScale}px;max-width:100%;opacity:${c.footerOpacity};font:${c.footerSize}px '${c.footerFont}';color:${c.footerColor};text-align:${c.footerAlign};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
+  const card = `<section id="reels-card" style="position:absolute;left:${cardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">
+    ${badges}<div style="font:${c.headlineWeight} ${c.headlineSize}px/${c.headlineLineHeight} '${c.headlineFont}';letter-spacing:${c.headlineLetterSpacing}px;color:${c.headlineColor};text-align:${c.headlineAlign}">${headline}</div>
+    ${c.showSubtitle && c.subtitle ? `<div style="font:${c.subtitleWeight} ${c.subtitleSize}px/${c.subtitleLineHeight} '${c.subtitleFont}';text-align:${c.subtitleAlign};color:${c.subtitleColor}">${esc(c.subtitle)}</div>` : ""}
+    ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px">${credit}${footerHtml}</div>` : ""}
+  </section>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${layer !== "card" ? logo : ""}${layer !== "logo" ? card : ""}</body></html>`;
+}
+
+/** DOM measurement used in both preview and capture after fonts and images load. */
+export function reelsCardOverflow(doc: Document): string | null {
+  const card = doc.getElementById("reels-card");
+  if (card) {
+    const bounds = card.getBoundingClientRect();
+    if (bounds.top < 280 || bounds.height > 1250 || card.scrollWidth > card.clientWidth + 2) return "Teks/kartu terlalu besar. Kurangi teks, ukuran font, padding, atau jarak bawah.";
+  }
+  const logo = doc.getElementById("reels-logo");
+  if (logo && logo.children.length) {
+    const b = logo.getBoundingClientRect();
+    if (b.left < 0 || b.right > 1080 || b.bottom > 1920) return "Logo keluar dari kanvas. Sesuaikan posisi atau ukurannya.";
+  }
+  return null;
+}
+
+/** Matches CSS object-fit followed by scale + translation about the canvas center. */
+export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number): string {
+  const c = resolveReelsCard(config);
+  const validation = validateReelsCard(c, duration);
+  if (validation) throw new Error(validation);
+  const fit = c.mediaFit === "cover" ? "increase" : "decrease";
+  const sizeW = Math.round(1080 * c.mediaScale / 2) * 2, sizeH = Math.round(1920 * c.mediaScale / 2) * 2;
+  const bg = c.mediaFit === "blur-backdrop"
+    ? `[base]split[foreground][back];[back]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=${Math.max(1, c.blurIntensity)}:2[bg]`
+    : `[base]null[foreground];color=c=${c.mediaBg.replace("#", "0x")}:s=1080x1920:r=30:d=${duration}[bg]`;
+  const end = c.cardDurationSeconds === null ? duration : Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds);
+  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];[branded][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible ? `gte(t,${c.cardStartSeconds})*lt(t,${end})` : "0"}'[out]`;
+}

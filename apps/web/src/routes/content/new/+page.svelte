@@ -4,6 +4,10 @@
   import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
   import Icon from "$lib/components/Icon.svelte";
 
+  import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
+  import type { WorkIdentity } from "@mokusocial/shared";
+  let workIdentity: WorkIdentity = { title: "", entityType: "anime", season: "" };
+
   let mode: "url" | "upload" | "text" = "url";
   let sourceUrl = "";
   let sourceText = "";
@@ -76,6 +80,7 @@
         const form = new FormData();
         sourceFiles.forEach((file) => form.append("sourceFiles", file));
         form.set("context", context);
+        form.set("workIdentity", JSON.stringify(workIdentity));
         if (sourceText.trim()) form.set("sourceText", sourceText);
         if (sourceFiles.every((file) => file.type.startsWith("image/"))) {
           form.set("imageMode", imageMode);
@@ -87,6 +92,7 @@
         headers = { "Content-Type": "application/json" };
         body = JSON.stringify({
           sourceType: mode,
+          workIdentity,
           sourceUrl: mode === "url" ? sourceUrl.trim() : undefined,
           sourceText: mode === "text" ? sourceText.trim() : undefined,
           context: context.trim() || undefined,
@@ -105,7 +111,7 @@
   }
 </script>
 
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="w-full min-w-0 space-y-6">
   <div>
     <h1 class="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">Create Content</h1>
     <p class="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-600 dark:text-slate-400">
@@ -119,8 +125,8 @@
     </div>
   {/if}
 
-  <div class="space-y-6 rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-6">
-    <fieldset>
+  <div class="create-workspace rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-6">
+    <fieldset class="create-source-kind">
       <legend class="mb-3 text-sm font-semibold text-neutral-800 dark:text-slate-200">Pilih source content</legend>
       <div class="grid gap-3 sm:grid-cols-3">
         {#each [
@@ -143,7 +149,7 @@
       </div>
     </fieldset>
 
-    <div class="space-y-4">
+    <div class="create-source space-y-4">
       {#if mode === "url"}
         <div>
           <label for="sourceUrl" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">Link post atau video</label>
@@ -180,6 +186,9 @@
                   </select>
                 </label>
               </div>
+              {#if imageMode === 'carousel'}
+                <p class="text-xs leading-relaxed text-neutral-500 dark:text-slate-400">Carousel dapat berisi satu atau lebih slide. Setiap gambar menjadi satu slide.</p>
+              {/if}
               {#if imageTemplateId === newsNewTemplateId}
                 <p class="text-xs leading-relaxed text-neutral-500 dark:text-slate-400">Satu hingga tiga gambar akan disusun menjadi satu desain. Urutan panel dan crop dapat diatur setelah draft dibuat.</p>
               {/if}
@@ -203,7 +212,9 @@
       </div>
     </div>
 
-    <div class="flex flex-col-reverse gap-3 border-t border-neutral-200 pt-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
+    <aside class="create-identity"><WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} /></aside>
+
+    <div class="create-submit flex flex-col-reverse gap-3 border-t border-neutral-200 pt-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
       <a href="/content" class="btn-secondary text-center text-sm">Cancel</a>
       <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn-primary min-h-11 justify-center text-sm disabled:cursor-not-allowed disabled:opacity-[0.55]" aria-busy={isSubmitting}>
         {#if isSubmitting}
@@ -217,3 +228,13 @@
     </div>
   </div>
 </div>
+
+<style>
+  .create-workspace { display: grid; gap: 1.5rem; min-width: 0; }
+  .create-source, .create-identity { min-width: 0; }
+  @media (min-width: 1100px) {
+    .create-workspace { grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr); gap: 2rem; }
+    .create-source-kind, .create-submit { grid-column: 1 / -1; }
+    .create-identity { border-left: 1px solid var(--dashboard-line); padding-left: 2rem; }
+  }
+</style>

@@ -154,7 +154,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         await Promise.all(Array.from(document.images).map(img => img.decode()));
       });
       await page.waitForFunction(
-        () => !document.querySelector("[data-adaptive-frame]") || document.body.dataset.layoutReady === "true",
+        () => (!document.querySelector("[data-adaptive-frame]") || document.body.dataset.layoutReady === "true") && document.body.dataset.highlightReady !== "false",
         undefined,
         { timeout: 3000 },
       );

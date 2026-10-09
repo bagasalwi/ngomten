@@ -1,3 +1,9 @@
+export * from "./news-poster";
+import { MOKULTUR_NEWS_POSTER_IMAGES } from "./news-poster";
+export * from "./cinema-images";
+import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
+export * from "./reels-card";
+import { REELS_CARD_DEFAULTS, REELS_CARD_ID, REELS_CARD_SLUG } from "./reels-card";
 import type { CarouselSlide } from "@mokusocial/shared";
 export * from "./classic-white";
 export * from "./classic-white-layout";
@@ -221,7 +227,7 @@ export interface NewsPresetConfig {
   mediaScale?: number;
   mediaOffsetY?: number;
   blurIntensity?: number;
-  layoutStyle?: "headline-top" | "breaking-bottom" | "split" | "cinematic" | "mokultur-white" | "pop-culture-spotlight" | "culture-collage";
+  layoutStyle?: "mokultur-reels-card" | "headline-top" | "breaking-bottom" | "split" | "cinematic" | "mokultur-white" | "pop-culture-spotlight" | "culture-collage";
   badgeScale?: number;
 
   // Universal Customization
@@ -238,6 +244,7 @@ export interface NewsPresetConfig {
 }
 
 export const NEWS_PRESETS: NewsPresetConfig[] = [
+  { ...REELS_CARD_DEFAULTS, id: REELS_CARD_SLUG, name: "Mokultur Reels Card", description: "Video penuh dengan logo atas dan kartu berwaktu.", headline: "Judul **Reels Card**", aspectRatio: "9:16", mediaFit: "cover", logoType: "dual", logoPosition: "center", footerType: "official-socials", layoutStyle: REELS_CARD_SLUG },
   {
     id: "berita-headline-atas",
     name: "Headline Atas (Klasik)",
@@ -416,8 +423,12 @@ export const MOKULTUR_WHITE_REEL: TemplateDefinition = {
 
 export class TemplateRegistry {
   private templates: Map<string, TemplateDefinition> = new Map([
+    [REELS_CARD_SLUG, { id: REELS_CARD_ID, slug: REELS_CARD_SLUG, name: "Mokultur Reels Card", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ["mokultur-white", MOKULTUR_WHITE_REEL],
     ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
+    ["mokultur-news-poster-images", MOKULTUR_NEWS_POSTER_IMAGES],
+    ["mokultur-cinema-images", MOKULTUR_CINEMA_IMAGES],
+    ["mokultur-notes-images", MOKULTUR_NOTES_IMAGES],
     ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],
     ["mokultur-news-new-images", MOKULTUR_NEWS_NEW_IMAGES],
     ["mokultur-fact-card-images", MOKULTUR_FACT_CARD_IMAGES],

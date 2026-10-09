@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WorkIdentitySchema } from "../work-identity";
 import { ContentType, ContentStatus, Platform } from "../constants";
 
 export const CreateContentSchema = z.object({
@@ -6,6 +7,7 @@ export const CreateContentSchema = z.object({
   sourceUrl: z.string().url().optional().or(z.literal("")),
   sourceText: z.string().optional(),
   context: z.string().optional(),
+  workIdentity: WorkIdentitySchema.optional(),
   originalFilename: z.string().optional(),
 });
 
@@ -14,6 +16,7 @@ export type CreateContentInput = z.infer<typeof CreateContentSchema>;
 export const UpdateContentSchema = z.object({
   title: z.string().min(1).optional(),
   context: z.string().optional(),
+  workIdentity: WorkIdentitySchema.optional(),
   contentStatus: z.string().optional(),
 });
 

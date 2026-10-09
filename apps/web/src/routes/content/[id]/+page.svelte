@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { workspaceHeight } from "$lib/workspace-height";
+  import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
+  import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, renderFullImageHtml, resolveEditorialStyles } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, renderFullImageHtml, resolveEditorialStyles, slideEditorialCopy } from "@mokusocial/template-engine";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount } from "svelte";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
+  import CarouselDesignControls from "$lib/components/CarouselDesignControls.svelte";
   import EditorialStyleControls from "$lib/components/EditorialStyleControls.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { getWorkflowProgress, workflowStageLabel } from "$lib/workflow";
@@ -111,7 +115,7 @@
   $: currentRenderAsset = assets.find((asset) => asset.outputId === currentOutput?.id && asset.role === "render" && (!currentOutput?.activeRenderId || asset.renderId === currentOutput.activeRenderId));
   $: currentSlides = (data.slides || []).filter((s) => s.outputId === selectedOutputId).sort((a, b) => a.position - b.position);
   $: imageAssets = assets.filter((asset) => asset.type === "image" && asset.role !== "render");
-  $: supportsFullImage = ["classic", "spotlight"].includes(imageDesignForTemplate(currentOutput?.templateId) || "");
+  $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(imageDesignForTemplate(currentOutput?.templateId) || "");
 
   // Selected slide in Carousel Studio
   let selectedSlideId: string = "";
@@ -141,6 +145,37 @@
     if (String(value).startsWith("http") || String(value).startsWith("/")) return value;
     const asset = assets.find((item) => item.id === value);
     return asset ? `/api/storage/${asset.storageKey}` : value;
+  }
+
+  let carouselPanel: "text" | "design" | "template" = "text";
+  let carouselZoom = 1;
+  let wideInspector = false;
+  onMount(() => {
+    const query = window.matchMedia('(min-width: 1200px) and (min-height: 680px)');
+    const update = () => wideInspector = query.matches;
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  });
+  $: slideIndex = currentSlides.findIndex(slide => slide.id === selectedSlideId);
+  function selectAdjacentSlide(offset: number) {
+    const next = currentSlides[slideIndex + offset];
+    if (next) selectedSlideId = next.id;
+  }
+  function editorialInput(slide: any) {
+    return {
+      design: imageDesignForTemplate(currentOutput?.templateId)!, slideType: slide.templateSlideType,
+      ...slideEditorialCopy(slide.templateSlideType, slide.content),
+      category: slide.content.badge,
+      source: slide.content.source, facts: slide.content.facts, imageUrl: slideImageUrl(slide),
+      secondaryImageUrl: slideImageUrl({ content: { image: slide.content.secondaryImage } }),
+      tertiaryImageUrl: slideImageUrl({ content: { image: slide.content.tertiaryImage } }),
+      cropX: slide.content.cropX, cropY: slide.content.cropY,
+      secondaryCropX: slide.content.secondaryCropX, secondaryCropY: slide.content.secondaryCropY,
+      tertiaryCropX: slide.content.tertiaryCropX, tertiaryCropY: slide.content.tertiaryCropY,
+      style: { ...currentOutput?.config, ...currentOutput?.config?.editorialStyle, ...slide.styleOverrides, ...slide.styleOverrides?.editorialStyle },
+      overlay: slide.content.overlay,
+    };
   }
 
   function outputDisplayName(output: any): string {
@@ -178,9 +213,35 @@
   let captionTrigger = `MOKULTUR CAPTION ${data.content?.title || ""}`;
   let captionCustomNotes = "";
   let captionEditorialPrimary = false;
-  let captionWorkTitle = "";
-  let captionEntityType: "anime" | "film" | "general" = "anime";
-  let captionSeason = "";
+  let workIdentity: WorkIdentity = workIdentityFromMetadata(data.metadata || []);
+  let identityContentId = data.content.id;
+  let identitySaving = false;
+  let identityMessage = "";
+  let identityError = false;
+  $: if (data.content.id !== identityContentId) {
+    workIdentity = workIdentityFromMetadata(data.metadata || []);
+    identityContentId = data.content.id;
+    identityMessage = "";
+  }
+
+  async function saveIdentity() {
+    identitySaving = true;
+    identityError = false;
+    identityMessage = "";
+    try {
+      const response = await fetch(`/api/content/${content.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workIdentity }),
+      });
+      if (!response.ok) throw new Error("Identitas gagal disimpan. Coba lagi.");
+      identityMessage = "Identitas tersimpan";
+      return true;
+    } catch (error) {
+      identityError = true;
+      identityMessage = error instanceof Error ? error.message : "Identitas gagal disimpan.";
+      return false;
+    } finally { identitySaving = false; }
+  }
   let isGeneratingCaption = false;
   let activeCaptionIndex = 0;
   $: currentCaption = captions[activeCaptionIndex] || null;
@@ -227,8 +288,11 @@
 
   async function handleCarouselTemplateChange(event: Event) {
     if (!currentOutput) return;
-    const select = event.currentTarget as HTMLSelectElement;
-    const nextTemplateId = select.value;
+    await selectCarouselTemplate((event.currentTarget as HTMLSelectElement).value);
+  }
+
+  async function selectCarouselTemplate(nextTemplateId: string) {
+    if (!currentOutput || isChangingCarouselTemplate) return;
     if (!nextTemplateId || nextTemplateId === currentOutput.templateId) return;
 
     const template = carouselTemplateOptions.find((item) => item.id === nextTemplateId);
@@ -252,6 +316,7 @@
     carouselTemplateMessage = "";
     carouselTemplateError = false;
     try {
+      await slideContentSave;
       await handleSaveOutputConfig({
         ...getBuiltInTemplateDefaults(nextTemplateId),
         ...(template.defaultConfig || {}),
@@ -261,7 +326,7 @@
       }, nextTemplateId, nextOutputName);
       carouselTemplateMessage = `Template diubah ke ${template.label}. Konten slide tetap tersimpan.`;
     } catch (error) {
-      select.value = currentOutput.templateId || "";
+
       carouselTemplateError = true;
       carouselTemplateMessage = error instanceof Error ? error.message : "Gagal mengganti template.";
     } finally {
@@ -420,14 +485,26 @@
     }
   }
 
+  let deletingSlideId = "";
   async function handleDeleteSlide(slideId: string) {
+    if (deletingSlideId) return;
     if (currentSlides.length <= 1) {
       alert("A carousel output must have at least 1 slide.");
       return;
     }
-    const res = await fetch(`/api/slides/${slideId}`, { method: "DELETE" });
-    if (res.ok) {
+    deletingSlideId = slideId;
+    try {
+      await slideContentSave;
+      const res = await fetch(`/api/slides/${slideId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const result = await res.json().catch(() => ({}));
+        throw new Error(result.error || "Slide gagal dihapus. Coba lagi.");
+      }
       await invalidateAll();
+    } catch (error) {
+      renderStatusMessage = error instanceof Error ? error.message : "Slide gagal dihapus. Coba lagi.";
+    } finally {
+      deletingSlideId = "";
     }
   }
 
@@ -451,6 +528,13 @@
   }
 
   let slideContentSave = Promise.resolve();
+  let slideSaveRevision = 0;
+
+  function updateSlideField(key: string, value: string) {
+    if (!currentSlide) return;
+    currentSlide.content = { ...currentSlide.content, [key]: value };
+    void handleUpdateSlideContent();
+  }
 
   async function handleUpdateSlideContent() {
     if (!currentSlide) return;
@@ -460,6 +544,7 @@
       ...data,
       slides: (data.slides || []).map((slide) => slide.id === slideId ? { ...slide, content: nextContent } : slide),
     };
+    const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
     slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
       const response = await fetch(`/api/slides/${slideId}`, {
@@ -471,22 +556,30 @@
     });
     try {
       await slideContentSave;
-      slideSaveStatus = "saved";
-      window.setTimeout(() => { if (slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
+      if (revision === slideSaveRevision) slideSaveStatus = "saved";
+      window.setTimeout(() => { if (revision === slideSaveRevision && slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
     } catch {
-      slideSaveStatus = "error";
+      if (revision === slideSaveRevision) slideSaveStatus = "error";
     }
   }
 
   async function handleUpdateSlideStyle(styleOverrides: any) {
     if (!currentSlide) return;
-    currentSlide.styleOverrides = styleOverrides;
-    data = { ...data };
-    await fetch(`/api/slides/${currentSlide.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ styleOverrides }),
+    const slideId = currentSlide.id;
+    data = { ...data, slides: (data.slides || []).map(slide => slide.id === slideId ? { ...slide, styleOverrides } : slide) };
+    const patch = structuredClone(styleOverrides);
+    const revision = ++slideSaveRevision;
+    slideSaveStatus = "saving";
+    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+      const response = await fetch(`/api/slides/${slideId}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ styleOverrides: patch }),
+      });
+      if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
     });
+    try { await slideContentSave; if (revision === slideSaveRevision) slideSaveStatus = "saved"; }
+    catch { if (revision === slideSaveRevision) slideSaveStatus = "error"; }
+
   }
 
   function swapNewsNewImages(left: "image" | "secondaryImage" | "tertiaryImage", right: "image" | "secondaryImage" | "tertiaryImage") {
@@ -511,6 +604,7 @@
     let keepRenderLease = false;
     let keepServerRender = false;
     try {
+      if (currentOutput.type === "carousel") await slideContentSave;
       const res = await fetch(`/api/outputs/${currentOutput.id}/render`, {
         method: "POST",
       });
@@ -622,6 +716,7 @@
 
   // --- Caption Actions ---
   async function handleGenerateCaption() {
+    if (!await saveIdentity()) return;
     isGeneratingCaption = true;
     try {
       const res = await fetch(`/api/content/${content.id}/captions`, {
@@ -634,14 +729,7 @@
           additionalInstruction: captionEditorialPrimary
             ? "Editorial Context & Angle adalah referensi utama. Gunakan sekitar 80% arah kreatif caption dari context tersebut; jangan menambahkan detail yang tidak tersedia di context atau verified facts."
             : undefined,
-          verifiedFacts: captionWorkTitle.trim()
-            ? {
-                title: captionWorkTitle.trim(),
-                entityType: captionEntityType,
-                ...(captionSeason === "Short Anime" ? { format: "short_anime" } : {}),
-                ...(captionEntityType !== "general" && captionSeason ? { genreStatus: captionSeason } : {}),
-              }
-            : undefined,
+
         }),
       });
       if (res.ok) {
@@ -744,7 +832,7 @@
   <title>{content?.title || "Content editor"} · Mokusocial</title>
 </svelte:head>
 
-<div class="editor-page space-y-6">
+<div class="editor-page space-y-6" class:editor-page--studio={activeTab === "outputs" && !!currentOutput} use:workspaceHeight>
   <!-- Notifications -->
   {#if existingSourceNotice}
     <div class="editor-notice flex items-start justify-between gap-4 rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-800 dark:border-white/20 dark:bg-white/10 dark:text-slate-200" role="status">
@@ -787,6 +875,7 @@
     </div>
   {/if}
 
+  <div class="editor-navigation space-y-6">
   <!-- Content Workspace Header -->
   <div class="editor-header bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
     <div class="editor-header__copy space-y-2">
@@ -841,10 +930,11 @@
       </button>
     {/each}
   </div>
+  </div>
 
   {#if currentOutput}
     <div class="editor-action-dock fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-white/10 dark:bg-[#121214]/95 md:hidden">
-      <div class="mx-auto flex max-w-7xl gap-2 px-1">
+      <div class="flex w-full min-w-0 gap-2 px-1">
         {#if currentOutput.status === "rendered" && currentRenderAsset}
           <a href="/api/storage/{currentRenderAsset.storageKey}?download=1&amp;filename={encodeURIComponent(currentRenderAsset.originalFilename || currentOutput.name)}" download={currentRenderAsset.originalFilename || currentOutput.name} class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><Icon name="download" size={17} />Download</a>
         {:else}
@@ -957,9 +1047,9 @@
 
   <!-- 3. OUTPUTS TAB (CAROUSEL & VIDEO STUDIOS) -->
   {:else if activeTab === "outputs"}
-    <div class="space-y-6">
+    <div class="outputs-workspace space-y-6">
       <!-- Output Selector Tabs -->
-      <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3 gap-2">
+      <div class="output-selector flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3 gap-2">
         <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
           {#each outputs as out}
             <button
@@ -979,6 +1069,7 @@
           {/each}
         </div>
 
+        {#if currentCaption}<button type="button" class="carousel-add output-copy-caption" on:click={copyCaption}><Icon name="copy" size={13} /><span>{copyFeedback ? 'Tersalin' : 'Salin caption'}</span></button>{/if}
         <button type="button" on:click={() => (showCreateOutputModal = true)} class="btn-compact bg-neutral-100 hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold rounded-xl transition-all shrink-0">
           <Icon name="plus" size={13} />
           <span>Add Output</span>
@@ -988,121 +1079,16 @@
       {#if currentOutput}
         <!-- CAROUSEL STUDIO -->
         {#if currentOutput.type === "carousel"}
-          <div class="space-y-6">
-            <section class="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-5" aria-labelledby="carousel-template-heading">
-              <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div class="max-w-xl">
-                  <div class="flex items-center gap-2">
-                    <Icon name="assets" size={16} class="text-neutral-700 dark:text-neutral-200" />
-                    <h2 id="carousel-template-heading" class="text-sm font-bold text-neutral-950 dark:text-white">Template carousel</h2>
-                  </div>
-                  <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-                    Ganti tampilan tanpa menghapus teks, gambar, atau urutan slide. Hasil render lama perlu dirender ulang.
-                  </p>
-                </div>
-
-                <label class="block w-full sm:w-72">
-                  <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Pilih template</span>
-                  <div class="relative">
-                    <select
-                      value={currentOutput.templateId || ""}
-                      on:change={handleCarouselTemplateChange}
-                      disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2}
-                      class="min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm font-semibold text-neutral-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white dark:focus:ring-white/15"
-                    >
-                      {#each carouselTemplateOptions as template}
-                        <option value={template.id}>{template.label}</option>
-                      {/each}
-                    </select>
-                  </div>
-                  {#if isChangingCarouselTemplate}
-                    <span class="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-400" role="status">
-                      <Icon name="refresh" size={12} class="animate-spin" /> Menerapkan template…
-                    </span>
-                  {/if}
-                </label>
-              </div>
-
-              {#if carouselTemplateMessage}
-                <p class="mt-3 text-xs font-medium {carouselTemplateError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">
-                  {carouselTemplateMessage}
-                </p>
-              {/if}
-            </section>
-
-            <div class="carousel-workspace">
-              <!-- Left: Carousel Slide List & Actions -->
-              <div class="carousel-filmstrip space-y-4">
-                <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-3 shadow-xs">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Komposisi' : `Slides (${currentSlides.length})`}</span>
-                    <span class="text-[11px] text-neutral-500">{currentSlides.length} frame</span>
-                  </div>
-
-                  {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
-                    <div class="carousel-add-actions" aria-label="Tambah slide">
-                      {#if supportsFullImage}
-                        <button type="button" class="carousel-add carousel-add--featured" on:click={() => handleAddSlide("fullImage")}>
-                          <Icon name="image" size={15} /><span>Full image</span>
-                        </button>
-                      {/if}
-                      <button type="button" class="carousel-add" on:click={() => handleAddSlide("textImage")}>
-                        <Icon name="plus" size={14} /><span>Text + image</span>
-                      </button>
-                    </div>
-                  {/if}
-
-                  <div class="carousel-slide-list" aria-label="Daftar slide carousel">
-                    {#each currentSlides as s, idx}
-                      <div
-                        role="button"
-                        tabindex="0"
-                        class="carousel-slide-card {
-                          selectedSlideId === s.id
-                            ? 'is-selected'
-                            : ''
-                        }"
-                        on:click={() => (selectedSlideId = s.id)}
-                        on:keydown={(e) => { if (e.key === 'Enter') selectedSlideId = s.id; }}
-                      >
-                        <div class="carousel-slide-card__thumb" class:is-light={['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images', 'tmpl_mokultur_fact_card_images'].includes(currentOutput?.templateId)}>
-                          {#if slideImageUrl(s)}
-                            <img src={slideImageUrl(s)} alt="" />
-                          {:else}
-                            <Icon name={s.templateSlideType === "fullImage" ? "image" : "assets"} size={18} />
-                          {/if}
-                        </div>
-                        <div class="carousel-slide-card__copy">
-                          <span class="carousel-slide-card__eyebrow">{String(s.position).padStart(2, "0")} · {s.templateSlideType === "fullImage" ? "Full image" : s.templateSlideType}</span>
-                          <span class="carousel-slide-card__title">{s.content?.title || s.content?.heading || s.content?.quote || s.content?.cta || (s.templateSlideType === "fullImage" ? "Visual" : "Slide")}</span>
-                        </div>
-                        {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
-                        <div class="carousel-slide-card__actions">
-                          {#if idx > 0}
-                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "up")} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Pindahkan slide ke atas">&uarr;</button>
-                          {/if}
-                          {#if idx < currentSlides.length - 1}
-                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "down")} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Pindahkan slide ke bawah">&darr;</button>
-                          {/if}
-                          <button type="button" on:click|stopPropagation={() => handleDuplicateSlide(s.id)} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label="Duplikat slide"><Icon name="copy" size={13} /></button>
-                          <button type="button" on:click|stopPropagation={() => handleDeleteSlide(s.id)} class="btn-icon-sm text-neutral-400 hover:text-red-500" aria-label="Hapus slide">&times;</button>
-                        </div>
-                        {/if}
-                      </div>
-                    {/each}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Center: Slide Form Editor -->
-              <div class="carousel-editor space-y-4">
-                {#if currentSlide}
-                  <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-xs">
-                    <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3">
-                      <div>
-                          <span class="text-xs text-neutral-500 dark:text-neutral-400 font-mono">Slide {String(currentSlide.position).padStart(2, "0")}</span>
-                          <h3 class="text-sm font-bold text-neutral-900 dark:text-white">{currentSlide.templateSlideType === "fullImage" ? "Full image" : `Edit ${currentSlide.templateSlideType}`}</h3>
-                      </div>
+          <div class="carousel-studio">
+            <div class="carousel-toolbar">
+              <div class="carousel-toolbar__title"><strong>{currentImageMode === 'single' ? 'Studio gambar' : 'Studio carousel'}</strong><span>1080 × 1350 px</span></div>
+              <div class="carousel-toolbar__actions">
+                <button type="button" class="carousel-add carousel-template-shortcut" on:click={() => carouselPanel = 'template'}><Icon name="templates" size={14} /><span>{carouselTemplateOptions.find(t => t.id === currentOutput.templateId)?.label || 'Template'}</span></button>
+                <button type="button" class="carousel-add" aria-label="Halaman sebelumnya" disabled={slideIndex <= 0} on:click={() => selectAdjacentSlide(-1)}><Icon name="chevron-left" size={16} /></button>
+                <span class="text-xs tabular-nums" aria-live="polite">{Math.max(0, slideIndex + 1)} / {currentSlides.length}</span>
+                <button type="button" class="carousel-add" aria-label="Halaman berikutnya" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
+                <button type="button" class="carousel-add" aria-label="Hapus slide aktif" disabled={!currentSlide || currentSlides.length <= 1 || Boolean(deletingSlideId)} on:click={() => currentSlide && handleDeleteSlide(currentSlide.id)}><Icon name="trash" size={16} /><span>{deletingSlideId ? 'Menghapus…' : 'Hapus slide'}</span></button>
+                <label class="carousel-zoom"><span>Zoom</span><select aria-label="Zoom kanvas" bind:value={carouselZoom}><option value={0.75}>25%</option><option value={1}>33%</option><option value={1.5}>50%</option></select></label>
                       <button type="button" on:click={handleRenderOutput} disabled={isRendering} class="btn-compact shrink-0 bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold rounded-xl transition-all shadow-xs">
                         {#if isRendering}
                           <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white rounded-full animate-spin"></div>
@@ -1112,9 +1098,10 @@
                           <span>{currentOutput?.config?.imageMode === 'single' ? 'Render Gambar' : 'Render Carousel'}</span>
                         {/if}
                       </button>
-                    </div>
-
-                    {#if renderStatusMessage}
+              </div>
+            </div>
+            {#if renderStatusMessage || slideSaveStatus !== "idle" || pendingClientRender}
+            <div class="carousel-feedback">                    {#if renderStatusMessage}
                       <div class="p-3 rounded-xl bg-neutral-100 dark:bg-white/5 border border-neutral-200 dark:border-white/10 text-xs text-center font-mono text-neutral-800 dark:text-neutral-200">
                         {renderStatusMessage}
                       </div>
@@ -1133,217 +1120,80 @@
                       </div>
                     {/if}
 
-                  <!-- Template-driven fields -->
-                  {#if currentSlide.templateSlideType === "cover"}
-                    <div class="space-y-3 text-xs">
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Kategori berita' : 'Badge'}</label>
-                        <input type="text" bind:value={currentSlide.content.badge} on:input={handleUpdateSlideContent} placeholder={currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Contoh: Anime News' : ''} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
-                        {#if currentOutput?.templateId === 'tmpl_mokultur_news_new_images'}<p class="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">Teks ini tampil pada label lime dan tersimpan otomatis.</p>{/if}
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Headline' : 'Title'}</label>
-                        <input type="text" bind:value={currentSlide.content.title} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
-                      </div>
-                      {#if currentOutput?.templateId === 'tmpl_mokultur_fact_card_images'}
-                      <div>
-                        <label for="fact-rows" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Fakta singkat</label>
-                        <textarea id="fact-rows" rows="4" bind:value={currentSlide.content.facts} on:input={handleUpdateSlideContent} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-mono"></textarea>
-                        <p class="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">Satu baris per fakta, format <code>Label: Isi</code>. Maksimal 4 baris tampil.</p>
-                      </div>
-                      {/if}
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Ringkasan' : 'Subtitle'}</label>
-                        <textarea rows="2" bind:value={currentSlide.content.subtitle} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"></textarea>
-                      </div>
-                    </div>
-
-                  {:else if currentSlide.templateSlideType === "textImage"}
-                    <div class="space-y-3 text-xs">
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Heading</label>
-                        <input type="text" bind:value={currentSlide.content.heading} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Body Text</label>
-                        <textarea rows="4" bind:value={currentSlide.content.body} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white leading-relaxed focus:outline-none focus:border-black dark:focus:border-white"></textarea>
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Source Attribution</label>
-                        <input type="text" bind:value={currentSlide.content.source} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
-                      </div>
-                    </div>
-
-                  {:else if currentSlide.templateSlideType === "fullImage"}
-                    <div class="space-y-4 text-xs">
-                      <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/10 dark:bg-[#0B0D11]">
-                        <p class="font-semibold text-neutral-900 dark:text-white">Visual tanpa layout editorial</p>
-                        <p class="mt-1 leading-relaxed text-neutral-500 dark:text-neutral-400">Gunakan foto penuh 4:5. Overlay tetap mati sampai Anda membutuhkannya.</p>
-                      </div>
-                      <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Overlay
-                        <select bind:value={currentSlide.content.overlay} on:change={handleUpdateSlideContent} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white">
-                          <option value="none">Tanpa overlay</option>
-                          <option value="headline">Headline</option>
-                          <option value="credit">Kredit sumber</option>
-                          <option value="headline-credit">Headline + kredit</option>
-                        </select>
-                      </label>
-                      {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Headline overlay
-                          <textarea rows="2" bind:value={currentSlide.content.headline} on:input={handleUpdateSlideContent} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white"></textarea>
-                        </label>
-                      {/if}
-                      {#if ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none")}
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Kredit sumber
-                          <input type="text" bind:value={currentSlide.content.source} on:input={handleUpdateSlideContent} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white" />
-                        </label>
-                      {/if}
-                    </div>
-
-                  {:else if currentSlide.templateSlideType === "quote"}
-                    <div class="space-y-3 text-xs">
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Quote</label>
-                        <textarea rows="3" bind:value={currentSlide.content.quote} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white italic focus:outline-none focus:border-black dark:focus:border-white"></textarea>
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Author / Speaker</label>
-                        <input type="text" bind:value={currentSlide.content.author} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Context / Work Title</label>
-                        <input type="text" bind:value={currentSlide.content.note} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
-                      </div>
-                    </div>
-
-                  {:else if currentSlide.templateSlideType === "closing"}
-                    <div class="space-y-3 text-xs">
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Call to Action</label>
-                        <textarea rows="2" bind:value={currentSlide.content.cta} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"></textarea>
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Social Handle</label>
-                        <input type="text" bind:value={currentSlide.content.handle} on:input={handleUpdateSlideContent} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
-                      </div>
-                    </div>
-                  {/if}
-                </div>
-              {/if}
             </div>
-
-            {#if currentSlide && imageDesignForTemplate(currentOutput?.templateId)}
-              <div class="carousel-media-controls rounded-xl border border-neutral-200 p-4 dark:border-white/10 space-y-3">
-                <div>
-                  <p class="text-xs font-bold text-neutral-900 dark:text-white">Media slide</p>
-                  <p class="mt-1 text-xs text-neutral-500">Pilih dari library content atau unggah gambar baru untuk slot ini.</p>
-                </div>
-                {#if imageDesignForTemplate(currentOutput?.templateId) === 'news-new'}
-                  {#each [
-                    { key: 'image', label: 'Gambar 1', empty: 'Pilih gambar utama' },
-                    { key: 'secondaryImage', label: 'Gambar 2', empty: 'Tanpa gambar kedua' },
-                    { key: 'tertiaryImage', label: 'Gambar 3', empty: 'Tanpa gambar ketiga' },
-                  ] as slot, slotIndex}
-                    <div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
-                      <div class="flex items-center justify-between gap-3">
-                        <div class="min-w-0 flex-1">
-                          <span class="block text-sm">{slot.label}</span>
-                          <button type="button" class="media-slot-button" on:click={() => openAssetPicker(slot.key)}>
-                            <Icon name="image" size={15} />
-                            <span>{imageAssets.find((asset) => asset.id === currentSlide.content[slot.key])?.originalFilename || slot.empty}</span>
-                          </button>
-                        </div>
-                        <div class="flex gap-1 pt-5">
-                          {#if slotIndex > 0}<button type="button" class="min-h-11 min-w-11 rounded border border-neutral-300 font-bold dark:border-white/20" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? 'image' : 'secondaryImage')}>&larr;</button>{/if}
-                          {#if slotIndex < 2}<button type="button" class="min-h-11 min-w-11 rounded border border-neutral-300 font-bold dark:border-white/20" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? 'secondaryImage' : 'tertiaryImage')}>&rarr;</button>{/if}
-                        </div>
-                      </div>
-                      {#if currentSlide.content[slot.key]}
-                        {#each ['X', 'Y'] as axis}
-                          {@const cropKey = `${slot.key === 'image' ? 'crop' : slot.key.replace('Image', 'Crop')}${axis}`}
-                          <label class="block text-xs">Crop {axis === 'X' ? 'horizontal' : 'vertikal'}
-                            <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="w-full accent-black dark:accent-white" />
-                          </label>
-                        {/each}
-                      {/if}
-                    </div>
-                  {/each}
-                  <p class="text-[11px] leading-relaxed text-neutral-500 dark:text-slate-400">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, dan tiga gambar memakai satu panel besar dengan dua panel bertumpuk.</p>
-                {:else}
-                  <div>
-                    <span class="block text-sm">Gambar utama</span>
-                    <button type="button" class="media-slot-button" on:click={() => openAssetPicker("image")}>
-                      <Icon name="image" size={16} />
-                      <span>{imageAssets.find((asset) => asset.id === currentSlide.content.image)?.originalFilename || "Pilih atau upload gambar"}</span>
-                      <span aria-hidden="true">→</span>
-                    </button>
-                  </div>
-                  {#if imageDesignForTemplate(currentOutput?.templateId) === 'spotlight'}
-                    <div>
-                      <span class="block text-sm">Foto inset (opsional)</span>
-                      <button type="button" class="media-slot-button" on:click={() => openAssetPicker("secondaryImage")}>
-                        <Icon name="image" size={16} />
-                        <span>{imageAssets.find((asset) => asset.id === currentSlide.content.secondaryImage)?.originalFilename || "Pilih foto inset"}</span>
-                      </button>
-                    </div>
-                  {/if}
-                  {#each ['cropX', 'cropY', ...(currentSlide.content.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
-                    <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Gambar utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
-                      <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="w-full" />
-                    </label>
-                  {/each}
-                {/if}
-                {#if currentSlide.templateSlideType !== "fullImage"}
-                <div class="border-t border-neutral-200 pt-3 dark:border-white/10">
-                  {#if $page.data.user?.role === "admin"}
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-[11px] text-neutral-500 dark:text-slate-400">Gaya ini dipakai untuk output carousel baru.</span>
-                      <button type="button" on:click={saveCarouselDefault} disabled={isSavingCarouselDefault} class="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-[11px] font-bold text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10">
-                        {isSavingCarouselDefault ? "Menyimpan default..." : "Simpan sebagai default"}
-                      </button>
-                    </div>
-                    {#if carouselDefaultMessage}<p class="mb-3 text-[11px] text-neutral-600 dark:text-slate-300" role="status">{carouselDefaultMessage}</p>{/if}
-                  {/if}
-                  <EditorialStyleControls
-                    value={currentEditorialControls}
-                    source={currentSlide.content.source || ""}
-                    sourceSuggestion={captions?.[0]?.structuredContent?.copyright?.[0] || ""}
-                    adaptiveHeadline={true}
-                    on:change={(event) => handleUpdateSlideStyle(event.detail)}
-                    on:sourceChange={(event) => { currentSlide.content.source = event.detail; handleUpdateSlideContent(); }}
-                    on:applySource={(event) => { currentSlide.content.source = event.detail; handleUpdateSlideContent(); }}
-                  />
-                </div>
-                {/if}
-              </div>
             {/if}
+            <div class="carousel-workspace">
+              <!-- Left: Carousel Slide List & Actions -->
+              <div class="carousel-filmstrip space-y-4">
+                <div class="carousel-pages space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Komposisi' : `Slides (${currentSlides.length})`}</span>
+                    <span class="text-[11px] text-neutral-500">{currentSlides.length} frame</span>
+                  </div>
+
+                  {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
+                    <div class="carousel-add-actions" aria-label="Tambah slide">
+                      {#if supportsFullImage}
+                        <button type="button" class="carousel-add carousel-add--featured" on:click={() => handleAddSlide("fullImage")}>
+                          <Icon name="image" size={15} /><span>Full image</span>
+                        </button>
+                      {/if}
+                      <button type="button" class="carousel-add" on:click={() => handleAddSlide("textImage")}>
+                        <Icon name="plus" size={14} /><span>Teks + foto</span>
+                      </button>
+                    </div>
+                  {/if}
+
+                  <div class="carousel-slide-list" aria-label="Daftar slide carousel">
+                    {#each currentSlides as s, idx}
+                      <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id}>
+                        <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => selectedSlideId = s.id}>
+                        <div class="carousel-slide-card__thumb" class:is-light={['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images', 'tmpl_mokultur_fact_card_images'].includes(currentOutput?.templateId)}>
+                          {#if imageDesignForTemplate(currentOutput?.templateId)}
+                            <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
+                          {:else if slideImageUrl(s)}
+                            <img src={slideImageUrl(s)} alt="" />
+                          {:else}
+                            <Icon name={s.templateSlideType === "fullImage" ? "image" : "assets"} size={18} />
+                          {/if}
+                        </div>
+                        <div class="carousel-slide-card__copy">
+                          <span class="carousel-slide-card__eyebrow">{String(idx + 1).padStart(2, "0")} · {s.templateSlideType === "fullImage" ? "Full image" : s.templateSlideType}</span>
+                          <span class="carousel-slide-card__title">{slideEditorialCopy(s.templateSlideType, s.content || {}).headline || (s.templateSlideType === "fullImage" ? "Visual" : "Slide")}</span>
+                        </div>
+                        </button>
+                        {#if currentOutput?.templateId !== 'tmpl_mokultur_news_new_images'}
+                        <div class="carousel-slide-card__actions">
+                          {#if idx > 0}
+                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "up")} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label={`Pindahkan halaman ${idx + 1} sebelumnya`}>&uarr;</button>
+                          {/if}
+                          {#if idx < currentSlides.length - 1}
+                            <button type="button" on:click|stopPropagation={() => handleMoveSlide(idx, "down")} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label={`Pindahkan halaman ${idx + 1} berikutnya`}>&darr;</button>
+                          {/if}
+                          <button type="button" on:click|stopPropagation={() => handleDuplicateSlide(s.id)} class="btn-icon-sm text-neutral-400 hover:text-black dark:hover:text-white" aria-label={`Duplikat halaman ${idx + 1}`}><Icon name="copy" size={13} /></button>
+                          <button type="button" on:click|stopPropagation={() => handleDeleteSlide(s.id)} class="btn-icon-sm text-neutral-400 hover:text-red-500" disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${idx + 1}`}>&times;</button>
+                        </div>
+                        {/if}
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              </div>
+
             <!-- Right 5 Cols: Live Slide Preview in 1080x1350 Mokultur Style -->
-            <div class="carousel-preview space-y-4">
-              <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-5 shadow-xs space-y-3">
+            <div class="carousel-preview">
+              <div class="carousel-artboard space-y-3" data-preview-panel data-fit-container>
                 <div class="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-                  <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
-                  <span class="font-mono">1080 &times; 1350 (4:5)</span>
+                  <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Halaman {slideIndex + 1}</span>
+                  <span class="font-mono">Preview</span>
                 </div>
 
                 <!-- Styled Preview Sandbox -->
-                <ScaledPreview ratio="4 / 5" class="rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images', 'tmpl_mokultur_fact_card_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
+                <ScaledPreview ratio="4 / 5" maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="rounded-xl {['tmpl_mokultur_white_images', 'tmpl_mokultur_news_new_images', 'tmpl_mokultur_fact_card_images'].includes(currentOutput?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
                   {#if currentSlide}
                     {#if imageDesignForTemplate(currentOutput?.templateId)}
                       <div class="absolute inset-0">
-                        <EditorialPreview input={{
-                          design: imageDesignForTemplate(currentOutput?.templateId)!,
-                          slideType: currentSlide.templateSlideType,
-                          headline: currentSlide.content.title || currentSlide.content.heading || currentSlide.content.quote || currentSlide.content.cta,
-                          category: currentSlide.content.badge, summary: currentSlide.content.subtitle || currentSlide.content.body, source: currentSlide.content.source, facts: currentSlide.content.facts,
-                          imageUrl: slideImageUrl(currentSlide),
-                          secondaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.secondaryImage } }),
-                          tertiaryImageUrl: slideImageUrl({ content: { image: currentSlide.content.tertiaryImage } }),
-                          cropX: currentSlide.content.cropX, cropY: currentSlide.content.cropY,
-                          secondaryCropX: currentSlide.content.secondaryCropX, secondaryCropY: currentSlide.content.secondaryCropY,
-                          tertiaryCropX: currentSlide.content.tertiaryCropX, tertiaryCropY: currentSlide.content.tertiaryCropY,
-                          style: { ...(currentOutput?.config || {}), ...(currentOutput?.config?.editorialStyle || {}), ...(currentSlide.styleOverrides || {}), ...(currentSlide.styleOverrides?.editorialStyle || {}) },
-                          overlay: currentSlide.content.overlay,
-                        }} />
+                        <EditorialPreview input={editorialInput(currentSlide)} />
                       </div>
                     {:else if currentSlide.templateSlideType === "cover"}
                       <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
@@ -1414,12 +1264,280 @@
                 </ScaledPreview>
               </div>
             </div>
+              <div class="carousel-inspector" class:show-template={carouselPanel === "template"}>
+                <div class="carousel-inspector-tabs" aria-label="Pengaturan halaman">
+                  <button type="button" aria-pressed={carouselPanel === 'template'} on:click={() => carouselPanel = 'template'}>Template</button>
+                  <button type="button" aria-pressed={carouselPanel === 'text'} on:click={() => carouselPanel = 'text'}>Teks</button>
+                  <button type="button" aria-pressed={carouselPanel === 'design'} on:click={() => carouselPanel = 'design'}>Media &amp; Gaya</button>
+                </div>
+            <section hidden={carouselPanel !== "template"} class="carousel-template-panel rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-5" aria-labelledby="carousel-template-heading">
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div class="max-w-xl">
+                  <div class="flex items-center gap-2">
+                    <Icon name="assets" size={16} class="text-neutral-700 dark:text-neutral-200" />
+                    <h2 id="carousel-template-heading" class="text-sm font-bold text-neutral-950 dark:text-white">Template carousel</h2>
+                  </div>
+                  <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    Ganti tampilan tanpa menghapus teks, gambar, atau urutan slide. Hasil render lama perlu dirender ulang.
+                  </p>
+                </div>
+
+                <label for="carousel-template-select" class="block w-full sm:w-72">
+                  <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Pilih template</span>
+                  <div class="relative">
+                    <select id="carousel-template-select"
+                      value={currentOutput.templateId || ""}
+                      on:change={handleCarouselTemplateChange}
+                      disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2}
+                      class="min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm font-semibold text-neutral-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white dark:focus:ring-white/15"
+                    >
+                      {#each carouselTemplateOptions as template}
+                        <option value={template.id}>{template.label}</option>
+                      {/each}
+                    </select>
+                  </div>
+                  {#if isChangingCarouselTemplate}
+                    <span class="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-400" role="status">
+                      <Icon name="refresh" size={12} class="animate-spin" /> Menerapkan template…
+                    </span>
+                  {/if}
+                </label>
+              </div>
+
+              <details class="template-references" open>
+                <summary>Referensi template <span>{carouselTemplateOptions.length} desain · klik untuk terapkan</span></summary>
+                <div class="template-reference-grid">
+                  {#each carouselTemplateOptions as template}
+                    <button type="button" class="template-reference" aria-label={`Gunakan ${template.label}`} aria-pressed={currentOutput.templateId === template.id} disabled={isChangingCarouselTemplate} on:click={() => selectCarouselTemplate(template.id)}>
+                      <div class="template-reference-art" aria-hidden="true" inert>
+                        <ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(template.id)!, style:{...getBuiltInTemplateDefaults(template.id), ...getBuiltInTemplateDefaults(template.id).editorialStyle as object}}} /></ScaledPreview>
+                      </div>
+                      <strong>{template.label}</strong>
+                    </button>
+                  {/each}
+                </div>
+              </details>
+              {#if carouselTemplateMessage}
+                <p class="mt-3 text-xs font-medium {carouselTemplateError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">
+                  {carouselTemplateMessage}
+                </p>
+              {/if}
+            </section>
+
+              <!-- Center: Slide Form Editor -->
+              <div class="carousel-editor space-y-4" hidden={carouselPanel === "template" || (!wideInspector && carouselPanel !== "text")}>
+                {#if currentSlide}
+                  <div class="carousel-text-fields space-y-4">
+                    <div class="flex items-center justify-between border-b border-neutral-200 dark:border-white/10 pb-3">
+                      <div>
+                          <span class="text-xs text-neutral-500 dark:text-neutral-400 font-mono">Slide {String(currentSlide.position).padStart(2, "0")}</span>
+                          <h3 class="text-sm font-bold text-neutral-900 dark:text-white">{currentSlide.templateSlideType === "fullImage" ? "Full image" : `Edit ${currentSlide.templateSlideType}`}</h3>
+                      </div>
+
+                    </div>
+
+                  <!-- Template-driven fields -->
+                  {#if currentSlide.templateSlideType === "cover"}
+                    <div class="space-y-3 text-xs">
+                      <div>
+                        <label for="slide-field-1" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Kategori berita' : 'Badge'}</label>
+                        <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Contoh: Anime News' : ''} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
+                        <p class="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">Pisahkan dengan koma untuk beberapa kategori, misalnya Film, Anime. Setiap kategori menjadi badge terpisah.</p>
+                      </div>
+                      <div>
+                        <label for="slide-field-2" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Headline' : 'Title'}</label>
+                        <textarea id="slide-field-2" rows="3" value={currentSlide.content.title || ""} on:input={(event) => updateSlideField("title", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white"></textarea>
+                        <p class="mt-1 text-[11px] text-neutral-500">Enter untuk baris baru. **Teks** untuk penekanan tebal.</p>
+                      </div>
+                      {#if currentOutput?.templateId === 'tmpl_mokultur_fact_card_images'}
+                      <div>
+                        <label for="fact-rows" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Fakta singkat</label>
+                        <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-mono"></textarea>
+                        <p class="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">Satu baris per fakta, format <code>Label: Isi</code>. Maksimal 4 baris tampil.</p>
+                      </div>
+                      {/if}
+                      <div>
+                        <label for="slide-field-3" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">{currentOutput?.templateId === 'tmpl_mokultur_news_new_images' ? 'Ringkasan' : 'Subtitle'}</label>
+                        <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"></textarea>
+                      </div>
+                    </div>
+
+                  {:else if currentSlide.templateSlideType === "textImage"}
+                    <div class="space-y-3 text-xs">
+                      <div>
+                        <label for="slide-field-4" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Heading</label>
+                        <input id="slide-field-4" type="text" value={currentSlide.content.heading || ""} on:input={(event) => updateSlideField("heading", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
+                      </div>
+                      <div>
+                        <label for="slide-field-5" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Body Text</label>
+                        <textarea id="slide-field-5" rows="4" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white leading-relaxed focus:outline-none focus:border-black dark:focus:border-white"></textarea>
+                      </div>
+                      <div>
+                        <label for="slide-field-6" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Source Attribution</label>
+                        <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
+                      </div>
+                    </div>
+
+                  {:else if currentSlide.templateSlideType === "fullImage"}
+                    <div class="space-y-4 text-xs">
+                      <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/10 dark:bg-[#0B0D11]">
+                        <p class="font-semibold text-neutral-900 dark:text-white">Visual tanpa layout editorial</p>
+                        <p class="mt-1 leading-relaxed text-neutral-500 dark:text-neutral-400">Gunakan foto penuh 4:5. Overlay tetap mati sampai Anda membutuhkannya.</p>
+                      </div>
+                      <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Overlay
+                        <select value={currentSlide.content.overlay || ""} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white">
+                          <option value="none">Tanpa overlay</option>
+                          <option value="headline">Headline</option>
+                          <option value="credit">Kredit sumber</option>
+                          <option value="headline-credit">Headline + kredit</option>
+                        </select>
+                      </label>
+                      {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Headline overlay
+                          <textarea rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white"></textarea>
+                        </label>
+                      {/if}
+                      {#if ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none")}
+                        <label class="block font-semibold text-neutral-700 dark:text-neutral-300">Kredit sumber
+                          <input type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} class="mt-1.5 w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white" />
+                        </label>
+                      {/if}
+                    </div>
+
+                  {:else if currentSlide.templateSlideType === "quote"}
+                    <div class="space-y-3 text-xs">
+                      <div>
+                        <label for="slide-field-7" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Quote</label>
+                        <textarea id="slide-field-7" rows="3" value={currentSlide.content.quote || ""} on:input={(event) => updateSlideField("quote", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white italic focus:outline-none focus:border-black dark:focus:border-white"></textarea>
+                      </div>
+                      <div>
+                        <label for="slide-field-8" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Author / Speaker</label>
+                        <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white font-bold focus:outline-none focus:border-black dark:focus:border-white" />
+                      </div>
+                      <div>
+                        <label for="slide-field-9" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Context / Work Title</label>
+                        <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
+                      </div>
+                    </div>
+
+                  {:else if currentSlide.templateSlideType === "closing"}
+                    <div class="space-y-3 text-xs">
+                      <div>
+                        <label for="slide-field-10" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Call to Action</label>
+                        <textarea id="slide-field-10" rows="2" value={currentSlide.content.cta || ""} on:input={(event) => updateSlideField("cta", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"></textarea>
+                      </div>
+                      <div>
+                        <label for="slide-field-11" class="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">Social Handle</label>
+                        <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-xl p-2.5 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white" />
+                      </div>
+                    </div>
+                  {/if}
+                <div class="border-t border-neutral-200 pt-3 dark:border-white/10">
+                  {#if $page.data.user?.role === "admin"}
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[11px] text-neutral-500 dark:text-slate-400">Gaya ini dipakai untuk output carousel baru.</span>
+                      <button type="button" on:click={saveCarouselDefault} disabled={isSavingCarouselDefault} class="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-[11px] font-bold text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10">
+                        {isSavingCarouselDefault ? "Menyimpan default..." : "Simpan sebagai default"}
+                      </button>
+                    </div>
+                    {#if carouselDefaultMessage}<p class="mb-3 text-[11px] text-neutral-600 dark:text-slate-300" role="status">{carouselDefaultMessage}</p>{/if}
+                  {/if}
+                  <EditorialStyleControls
+                    showEmphasis={currentOutput?.templateId === 'tmpl_mokultur_news_poster_images' || currentEditorialControls?.headline?.emphasisBackgroundEnabled}
+                    showDecorations={true}
+                    value={currentEditorialControls}
+                    source={currentSlide.content.source || ""}
+                    sourceSuggestion={captions?.[0]?.structuredContent?.copyright?.[0] || ""}
+                    showCategory={currentSlide.templateSlideType !== 'fullImage'}
+                    showSummary={currentSlide.templateSlideType !== 'fullImage' && currentOutput?.templateId !== 'tmpl_mokultur_fact_card_images'}
+                    showLogo={currentSlide.templateSlideType !== 'fullImage'}
+                    adaptiveHeadline={false}
+                    on:change={(event) => handleUpdateSlideStyle(event.detail)}
+                    on:sourceChange={(event) => { currentSlide.content.source = event.detail; handleUpdateSlideContent(); }}
+                    on:applySource={(event) => { currentSlide.content.source = event.detail; handleUpdateSlideContent(); }}
+                  />
+                </div>
+                </div>
+              {/if}
+            </div>
+
+            {#if currentSlide && imageDesignForTemplate(currentOutput?.templateId)}
+              <div class="carousel-media-controls space-y-3" hidden={carouselPanel === "template" || (!wideInspector && carouselPanel !== "design")}>
+                <h3 class="carousel-media-heading">Media &amp; Gaya</h3>
+                {#if currentSlide.templateSlideType !== 'fullImage'}
+                  <CarouselDesignControls value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+                {/if}
+                <div>
+                  <p class="text-xs font-bold text-neutral-900 dark:text-white">Media slide</p>
+                  <p class="mt-1 text-xs text-neutral-500">Pilih dari library content atau unggah gambar baru untuk slot ini.</p>
+                </div>
+                {#if imageDesignForTemplate(currentOutput?.templateId) === 'news-new'}
+                  {#each [
+                    { key: 'image', label: 'Gambar 1', empty: 'Pilih gambar utama' },
+                    { key: 'secondaryImage', label: 'Gambar 2', empty: 'Tanpa gambar kedua' },
+                    { key: 'tertiaryImage', label: 'Gambar 3', empty: 'Tanpa gambar ketiga' },
+                  ] as slot, slotIndex}
+                    <div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <span class="block text-sm">{slot.label}</span>
+                          <button type="button" class="media-slot-button" on:click={() => openAssetPicker(slot.key)}>
+                            <Icon name="image" size={15} />
+                            <span>{imageAssets.find((asset) => asset.id === currentSlide.content[slot.key])?.originalFilename || slot.empty}</span>
+                          </button>
+                        </div>
+                        <div class="flex gap-1 pt-5">
+                          {#if slotIndex > 0}<button type="button" class="min-h-11 min-w-11 rounded border border-neutral-300 font-bold dark:border-white/20" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? 'image' : 'secondaryImage')}>&larr;</button>{/if}
+                          {#if slotIndex < 2}<button type="button" class="min-h-11 min-w-11 rounded border border-neutral-300 font-bold dark:border-white/20" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? 'secondaryImage' : 'tertiaryImage')}>&rarr;</button>{/if}
+                        </div>
+                      </div>
+                      {#if currentSlide.content[slot.key]}
+                        {#each ['X', 'Y'] as axis}
+                          {@const cropKey = `${slot.key === 'image' ? 'crop' : slot.key.replace('Image', 'Crop')}${axis}`}
+                          <label class="block text-xs">Crop {axis === 'X' ? 'horizontal' : 'vertikal'}
+                            <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="w-full accent-black dark:accent-white" />
+                          </label>
+                        {/each}
+                      {/if}
+                    </div>
+                  {/each}
+                  <p class="text-[11px] leading-relaxed text-neutral-500 dark:text-slate-400">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, dan tiga gambar memakai satu panel besar dengan dua panel bertumpuk.</p>
+                {:else}
+                  <div>
+                    <span class="block text-sm">Gambar utama</span>
+                    <button type="button" class="media-slot-button" on:click={() => openAssetPicker("image")}>
+                      <Icon name="image" size={16} />
+                      <span>{imageAssets.find((asset) => asset.id === currentSlide.content.image)?.originalFilename || "Pilih atau upload gambar"}</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                  {#if imageDesignForTemplate(currentOutput?.templateId) === 'spotlight'}
+                    <div>
+                      <span class="block text-sm">Foto inset (opsional)</span>
+                      <button type="button" class="media-slot-button" on:click={() => openAssetPicker("secondaryImage")}>
+                        <Icon name="image" size={16} />
+                        <span>{imageAssets.find((asset) => asset.id === currentSlide.content.secondaryImage)?.originalFilename || "Pilih foto inset"}</span>
+                      </button>
+                    </div>
+                  {/if}
+                  {#each ['cropX', 'cropY', ...(currentSlide.content.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
+                    <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Gambar utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
+                      <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="w-full" />
+                    </label>
+                  {/each}
+                {/if}
+              </div>
+            {/if}
+
+              </div>
           </div>
         </div>
 
         <!-- VIDEO / NEWS STUDIO (Canva-style Editor) -->
         {:else if currentOutput.type === "video"}
+          {#key currentOutput.id}
           <CanvaEditor
+            {templates}
             {content}
             output={currentOutput}
             {assets}
@@ -1436,11 +1554,12 @@
             onUploadPendingRender={uploadPendingRender}
             onOpenPublishing={() => (activeTab = "publishing")}
           />
+          {/key}
         {/if}
 
         <!-- Caption preview -->
         {#if currentCaption}
-          <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div class="output-caption-preview bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-xs">
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/10 pb-3">
               <div class="flex items-center gap-2">
                 <Icon name="captions" size={16} class="text-black dark:text-white" />
@@ -1504,55 +1623,11 @@
           </button>
         </div>
 
-        <!-- Verified work identity -->
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-400/20 dark:bg-emerald-950/20">
-          <div class="mb-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">Identitas Anime / Film</h4>
-            <p class="mt-1 text-[11px] leading-relaxed text-emerald-800/80 dark:text-emerald-300/80">
-              Isi jika ingin metadata ini dianggap terverifikasi dan tidak ditebak AI. Season akan dipakai sebagai status/fakta caption.
-            </p>
-          </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-            <label class="block min-w-0">
-              <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Anime/Film/Topik (opsional)</span>
-              <input
-                type="text"
-                bind:value={captionWorkTitle}
-                placeholder="Contoh: Another"
-                autocomplete="off"
-                class="min-h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-400/30 dark:bg-[#0B0D11] dark:text-white"
-              />
-            </label>
-            <label class="block">
-              <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Tipe</span>
-              <select
-                bind:value={captionEntityType}
-                class="min-h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-emerald-600 dark:border-emerald-400/30 dark:bg-[#0B0D11] dark:text-white"
-              >
-                <option value="anime">Anime</option>
-                <option value="film">Film</option>
-                <option value="general">Berita Viral / Non-Anime</option>
-              </select>
-            </label>
-            <label class="block">
-              <span class="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Season / Format</span>
-              <select
-                bind:value={captionSeason}
-                class="min-h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-emerald-600 dark:border-emerald-400/30 dark:bg-[#0B0D11] dark:text-white"
-              >
-                <option value="">Tidak ada / umum</option>
-                <option value="Season 1">Season 1</option>
-                <option value="Season 2">Season 2</option>
-                <option value="Season 3">Season 3</option>
-                <option value="Season 4">Season 4</option>
-                <option value="OVA">OVA</option>
-                <option value="Movie">Movie</option>
-                <option value="Short Anime">Short Anime</option>
-              </select>
-              {#if captionEntityType === "general"}
-                <span class="mt-1 block text-[10px] text-neutral-500 dark:text-neutral-400">Tidak dipakai untuk berita viral/non-anime.</span>
-              {/if}
-            </label>
+        <div class="rounded-xl border border-neutral-200 p-4 dark:border-white/10 space-y-3">
+          <WorkIdentityFields bind:value={workIdentity} disabled={identitySaving || isGeneratingCaption} />
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" on:click={saveIdentity} disabled={identitySaving || isGeneratingCaption} class="carousel-add">{identitySaving ? "Menyimpan…" : "Simpan identitas"}</button>
+            {#if identityMessage}<p class="text-xs" class:text-red-600={identityError} role="status">{identityMessage}</p>{/if}
           </div>
         </div>
 
@@ -2070,25 +2145,41 @@
     cursor: not-allowed;
   }
 
-  .carousel-workspace {
-    display: grid;
-    grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "preview filmstrip"
-      "preview editor"
-      "preview media";
-    align-items: start;
-    gap: 1rem;
-  }
+  /* Hallmark · existing Mokusocial tokens · workspace: pages / canvas / inspector
+     Pre-emit critique: philosophy 4, hierarchy 4, execution 4, specificity 4, restraint 5, variety 4. */
+  .carousel-studio { display: flex; flex-direction: column; gap: 0; }
+  .carousel-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; border: 1px solid var(--dashboard-line); border-radius: .75rem .75rem 0 0; background: var(--dashboard-surface); }
+  .carousel-toolbar__title { display: grid; gap: .25rem; font-size: .875rem; }
+  .carousel-toolbar__title span { color: var(--dashboard-muted); font-size: .75rem; }
+  .carousel-toolbar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .carousel-zoom { display: flex; align-items: center; gap: .5rem; font-size: .75rem; }
+  .carousel-zoom select { min-height: 2.75rem; background: var(--dashboard-surface); color: var(--dashboard-ink); padding: .5rem; border: 1px solid var(--dashboard-line); border-radius: .5rem; }
+  .carousel-feedback:empty { display: none; }
+  .carousel-feedback { display: grid; gap: .5rem; padding: .5rem 1rem; border-inline: 1px solid var(--dashboard-line); background: var(--dashboard-surface); }
+  .template-references { margin-top: 1rem; border-top: 1px solid var(--dashboard-line); }
+  .template-references summary { display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;min-height:2.75rem;cursor:pointer;font-size:.8rem;font-weight:650; }
+  .template-references summary span { color:var(--dashboard-muted);font-size:.7rem;font-weight:400; }
+  .template-reference-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.75rem;padding-block:.5rem; }
+  .template-reference { display:grid;align-content:start;gap:.65rem;min-width:0;padding:.65rem;border:1px solid var(--dashboard-line);border-radius:.5rem;background:var(--dashboard-surface-alt);text-align:left; }
+  .template-reference[aria-pressed="true"] { border-color:var(--dashboard-accent);box-shadow:inset 0 0 0 1px var(--dashboard-accent); }
+  .template-reference strong { font-size:.7rem; }
+  .template-reference-art { pointer-events:none;min-width:0; }
+  .carousel-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr); align-items: start; border: 1px solid var(--dashboard-line); border-top: 0; border-radius: 0 0 .75rem .75rem; background: var(--dashboard-surface-alt); min-width: 0; }
+  .carousel-filmstrip { min-width: 0; padding: .75rem; }
+  .carousel-preview { width: 100%; min-width: 0; position: static; padding: 1.5rem 1rem; }
+  .carousel-artboard { width: 100%; min-width: 0; }
+  .carousel-inspector { min-width: 0; background: var(--dashboard-surface); border-left: 1px solid var(--dashboard-line); }
+  .carousel-inspector-tabs { display: flex; border-bottom: 1px solid var(--dashboard-line); }
+  .carousel-inspector-tabs button { flex: 1; min-height: 3rem; font-size: .75rem; font-weight: 600; color: var(--dashboard-muted); }
+  .carousel-inspector-tabs button[aria-pressed="true"] { color: var(--dashboard-ink); box-shadow: inset 0 -2px var(--dashboard-accent); }
+  .carousel-text-fields, .carousel-media-controls { padding: 1rem; }
+  .carousel-editor[hidden], .carousel-media-controls[hidden] { display: none; }
+  .carousel-workspace :global(input:not([type="range"])), .carousel-workspace :global(select) { min-height: 2.75rem; }
+  .carousel-workspace :global(input), .carousel-workspace :global(textarea), .carousel-workspace :global(select) { max-width: 100%; }
+  .carousel-workspace :global(button:focus-visible), .carousel-toolbar :global(button:focus-visible) { outline: 2px solid var(--dashboard-accent); outline-offset: 2px; }
+  .carousel-workspace button:disabled, .carousel-toolbar button:disabled { opacity: .4; }
 
-  /* Preview ikut layar saat kontrol di kanan digulir */
-  .carousel-preview { grid-area: preview; width: 100%; min-width: 0; position: sticky; top: 5rem; }
-  .carousel-filmstrip { grid-area: filmstrip; min-width: 0; }
-  .carousel-editor { grid-area: editor; min-width: 0; }
-  .carousel-media-controls { grid-area: media; min-width: 0; background: var(--dashboard-surface); }
-
-  .carousel-add-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+  .carousel-add-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .carousel-add, .media-slot-button {
     display: inline-flex;
     min-width: 0;
@@ -2108,19 +2199,18 @@
   .carousel-add:hover, .media-slot-button:hover { border-color: var(--dashboard-line-strong); background: var(--dashboard-surface); }
   .carousel-add:active, .media-slot-button:active { transform: translateY(1px); }
   .carousel-add--featured { border-color: var(--dashboard-accent); background: var(--dashboard-accent-soft); }
-  .carousel-slide-list { display: flex; gap: 0.65rem; overflow-x: auto; padding-bottom: 0.2rem; scroll-snap-type: x proximity; }
-  .carousel-slide-list > .carousel-slide-card { flex: 0 0 7.5rem; scroll-snap-align: start; }
-  .carousel-slide-card { position: relative; min-width: 0; border: 1px solid var(--dashboard-line); border-radius: 0.85rem; background: var(--dashboard-surface-alt); cursor: pointer; overflow: hidden; transition: border-color 160ms var(--ease-out, ease), background-color 160ms var(--ease-out, ease), transform 160ms var(--ease-out, ease); }
-  .carousel-slide-card:hover { border-color: var(--dashboard-line-strong); transform: translateY(-1px); }
-  .carousel-slide-card.is-selected { border-color: var(--dashboard-accent); background: var(--dashboard-surface); box-shadow: inset 0 0 0 1px var(--dashboard-accent); }
-  .carousel-slide-card__thumb { aspect-ratio: 4 / 5; display: grid; place-items: center; overflow: hidden; background: var(--dashboard-focus-surface); color: var(--dashboard-on-ink-muted); }
-  .carousel-slide-card__thumb.is-light { background: #fff; color: #111; }
+  .carousel-slide-list { display: flex; flex-direction: column; gap: .75rem; }
+  .carousel-slide-card { min-width: 0; border: 1px solid var(--dashboard-line); border-radius: .5rem; background: var(--dashboard-surface); overflow: hidden; }
+  .carousel-slide-card.is-selected { border-color: var(--dashboard-accent); outline: 1px solid var(--dashboard-accent); }
+  .carousel-slide-select { display: block; width: 100%; text-align: left; }
+  .carousel-slide-card__thumb { aspect-ratio: 4 / 5; overflow: hidden; background: var(--dashboard-surface-alt); }
   .carousel-slide-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .carousel-slide-card__copy { display: grid; gap: 0.2rem; padding: 0.6rem; }
-  .carousel-slide-card__eyebrow { color: var(--dashboard-muted); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
-  .carousel-slide-card__title { overflow: hidden; color: var(--dashboard-ink); font-size: 0.75rem; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-  .carousel-slide-card__actions { display: grid; grid-template-columns: repeat(2, 2.25rem); position: absolute; top: 0.35rem; right: 0.35rem; gap: 0.1rem; padding: 0.15rem; border: 1px solid color-mix(in srgb, var(--dashboard-line) 75%, transparent); border-radius: 0.5rem; background: color-mix(in srgb, var(--dashboard-surface) 92%, transparent); }
-  .carousel-slide-card__actions button { min-width: 2.25rem; min-height: 2.25rem; border-radius: 0.4rem; }
+  .carousel-thumbnail { height: 100%; pointer-events: none; }
+  .carousel-slide-card__copy { display: grid; gap: .25rem; padding: .5rem; }
+  .carousel-slide-card__eyebrow { color: var(--dashboard-muted); font-size: .625rem; }
+  .carousel-slide-card__title { overflow: hidden; font-size: .75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-slide-card__actions { display: flex; flex-wrap: wrap; border-top: 1px solid var(--dashboard-line); }
+  .carousel-slide-card__actions button { min-width: 2.75rem; min-height: 2.75rem; flex: 1; }
   .media-slot-button { width: 100%; justify-content: flex-start; margin-top: 0.4rem; text-align: left; }
   .media-slot-button span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .media-slot-button span[aria-hidden="true"] { flex: 0 0 auto; }
@@ -2133,9 +2223,24 @@
   .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--dashboard-focus-surface); }
   .asset-picker__asset span { display: block; overflow: hidden; padding: 0.45rem; color: var(--dashboard-ink); font-size: 0.6875rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
-  @media (max-width: 900px) {
-    .carousel-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "preview" "filmstrip" "editor" "media"; }
-    .carousel-preview { position: static; max-width: 360px; justify-self: center; }
+  @media (min-width: 1101px) {
+    .carousel-slide-list { max-height: 42rem; overflow-y: auto; padding: 2px; }
+    .carousel-inspector { max-height: 48rem; overflow-y: auto; }
+  }
+  @media (max-width: 1100px) {
+    .carousel-workspace { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); }
+    .carousel-filmstrip { grid-column: 1 / -1; border-bottom: 1px solid var(--dashboard-line); }
+    .carousel-pages { display: grid; gap: .75rem; }
+    .carousel-add-actions { display: flex; flex-wrap: wrap; }
+    .carousel-slide-list { flex-direction: row; overflow-x: auto; padding: 2px; }
+    .carousel-slide-card { flex: 0 0 7rem; }
+  }
+  @media (max-width: 760px) {
+    .carousel-workspace { grid-template-columns: minmax(0, 1fr); }
+    .carousel-preview { padding: 1rem; }
+    .carousel-inspector { border-left: 0; border-top: 1px solid var(--dashboard-line); }
+    .carousel-toolbar__actions { width: 100%; }
+    .carousel-toolbar__actions > button:last-child { margin-left: auto; }
   }
 
   @media (max-width: 640px) {
@@ -2143,15 +2248,62 @@
     .editor-header__actions { width: 100%; }
     .editor-button { width: 100%; justify-content: center; }
     .editor-tabs { margin-inline: -0.25rem; padding-inline: 0.25rem; }
-    .carousel-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "filmstrip" "editor" "media"; gap: 0.75rem; }
-    .carousel-workspace { grid-template-rows: none; }
-    .carousel-preview { position: static; width: 100%; max-width: 360px; justify-self: center; }
     .carousel-slide-list { display: flex; overflow-x: auto; padding-bottom: 0.2rem; scroll-snap-type: x proximity; }
-    .carousel-slide-card { flex: 0 0 8rem; scroll-snap-align: start; }
     .carousel-add-actions { grid-template-columns: minmax(0, 1fr); }
     .asset-picker { padding: 1rem; }
     .asset-picker__upload { align-items: flex-start; flex-direction: column; }
   }
+  .carousel-template-panel[hidden] { display: none; }
+  .carousel-media-heading { display: none; }
+  .output-copy-caption { margin-left: auto; flex-shrink: 0; }
+  @media (min-width: 1200px) and (min-height: 680px) {
+    .editor-page--studio { height: var(--workspace-height); min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+    .editor-page--studio > * { margin-block: 0; flex-shrink: 0; }
+    .editor-page--studio .editor-navigation { display: flex; align-items: center; gap: .75rem; }
+    .editor-page--studio .editor-navigation > * { margin-block: 0; }
+    .editor-page--studio .editor-header { flex: 1; min-width: 0; padding: .25rem .75rem !important; gap: .75rem; }
+    .editor-page--studio .editor-header__copy { min-width: 0; display: flex; align-items: center; gap: 1rem; }
+    .editor-page--studio .editor-header__copy h1 { margin-top: 0; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .editor-page--studio .editor-header__copy > p { display: none; }
+    .editor-page--studio .editor-tabs { min-height: 2.75rem; flex-shrink: 0; }
+    .editor-page--studio .editor-header__actions { display: none; }
+    .editor-page--studio .editor-header__meta > span:not(.editor-stage) { display: none; }
+    .editor-page--studio .editor-tab { padding-inline: .75rem; }
+    .editor-page--studio .outputs-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+    .outputs-workspace > :global(*) { margin-block: 0; }
+    .output-selector { padding-bottom: .5rem; flex-shrink: 0; }
+    .outputs-workspace > :global(.reels-studio) { height: auto; flex: 1; min-height: 0; }
+    .output-caption-preview { display: none; }
+    .carousel-studio { flex: 1; min-height: 0; }
+    .carousel-toolbar { padding: .5rem .75rem; gap: .5rem; flex-shrink: 0; }
+    .carousel-toolbar__title { gap: 0; }
+    .carousel-toolbar__title span { font-size: .625rem; }
+    .carousel-feedback { max-height: 8rem; overflow-y: auto; flex-shrink: 0; }
+    .carousel-workspace { flex: 1; min-height: 0; grid-template-columns: 140px minmax(240px, 320px) minmax(0, 1fr); align-items: stretch; }
+    .carousel-filmstrip { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .5rem; }
+    .carousel-slide-list { max-height: none; overflow: visible; gap: .5rem; }
+    .carousel-slide-card__thumb { max-height: 110px; }
+    .carousel-slide-card__actions button { min-width: 1.75rem; min-height: 2rem; }
+    .carousel-preview { min-height: 0; padding: .75rem; }
+    .carousel-artboard { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: .75rem; overflow-y: auto; }
+    .carousel-artboard > :global(*) { margin-block: 0; }
+    .carousel-inspector { display: flex; flex-direction: column; min-height: 0; max-height: none; overflow: hidden; }
+    .carousel-inspector-tabs { flex-shrink: 0; }
+    .carousel-editor, .carousel-media-controls, .carousel-template-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+    .carousel-template-panel { padding: 1rem; border: 0; border-radius: 0; margin: 0; box-shadow: none; }
+    .carousel-template-panel > div:first-child { flex-direction: column; align-items: stretch; }
+    .carousel-template-panel label { width: 100%; }
+    .carousel-template-shortcut { max-width: 12rem; }
+    .carousel-template-shortcut span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  @media (min-width: 1200px) and (min-height: 680px) {
+    .carousel-inspector:not(.show-template) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .carousel-inspector:not(.show-template) .carousel-inspector-tabs { grid-column: 1 / -1; }
+    .carousel-inspector:not(.show-template) .carousel-editor[hidden], .carousel-inspector:not(.show-template) .carousel-media-controls[hidden] { display: block; }
+    .carousel-inspector:not(.show-template) .carousel-media-controls { border-left: 1px solid var(--dashboard-line); }
+    .carousel-media-heading { display: block; font-size: .875rem; font-weight: 700; }
+  }
+
 </style>
 
 <!-- Modal: Asset Picker -->

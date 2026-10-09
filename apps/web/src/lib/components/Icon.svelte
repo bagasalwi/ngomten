@@ -20,7 +20,11 @@
   stroke-linejoin="round"
   class="inline-block shrink-0 align-middle {className}"
 >
-  {#if name === "dashboard"}
+  {#if name === "chevron-left"}
+    <path d="m15 18-6-6 6-6" />
+  {:else if name === "chevron-right"}
+    <path d="m9 18 6-6-6-6" />
+  {:else if name === "dashboard"}
     <rect width="7" height="9" x="3" y="3" rx="1" />
     <rect width="7" height="5" x="14" y="3" rx="1" />
     <rect width="7" height="9" x="14" y="12" rx="1" />

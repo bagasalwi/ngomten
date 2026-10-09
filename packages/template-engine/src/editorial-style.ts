@@ -1,7 +1,12 @@
+import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
+import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 export type EditorialTextAlign = "left" | "center" | "right";
+
 
 export const EDITORIAL_FONT_OPTIONS = [
   { id: "inter", label: "Inter", value: "Inter, Arial, Helvetica, sans-serif" },
+  { id: "barlow-condensed", label: "Barlow Condensed", value: "'Barlow Condensed', Arial, sans-serif" },
+  { id: "lilita-one", label: "Lilita One", value: "'Lilita One', Arial, sans-serif" },
   { id: "nunito-sans", label: "Nunito Sans", value: "'Nunito Sans', Arial, Helvetica, sans-serif" },
   { id: "arial", label: "Arial", value: "Arial, Helvetica, sans-serif" },
   { id: "trebuchet", label: "Trebuchet MS", value: "'Trebuchet MS', Arial, sans-serif" },
@@ -9,7 +14,7 @@ export const EDITORIAL_FONT_OPTIONS = [
 ] as const;
 
 /** Loaded inside isolated preview and capture documents when Nunito Sans is selected. */
-export const EDITORIAL_FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap');";
+export const EDITORIAL_FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap');" + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES;
 
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
 
@@ -19,7 +24,13 @@ export interface EditorialTextStyle {
   fontWeight?: number;
   color?: string;
   backgroundColor?: string;
+  backgroundEnabled?: boolean;
+  backgroundRadius?: number;
+  emphasisColor?: string;
+  emphasisBackgroundEnabled?: boolean;
+  emphasisBackgroundColor?: string;
   lineHeight?: number;
+  lineSpacing?: number;
   letterSpacing?: number;
   textAlign?: EditorialTextAlign;
   autoFit?: boolean;
@@ -29,15 +40,23 @@ export interface EditorialStyleOverrides {
   headline?: EditorialTextStyle;
   category?: EditorialTextStyle;
   source?: EditorialTextStyle;
+  summary?: EditorialTextStyle;
+  backgroundColor?: string;
+  mediaFit?: "cover" | "contain";
+  mediaRadius?: number;
   logoScale?: number;
   logoVisible?: boolean;
   logoPosition?: EditorialTextAlign;
 }
 
 export interface ResolvedEditorialStyles {
-  headline: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "lineHeight" | "letterSpacing" | "textAlign" | "autoFit">> & Pick<EditorialTextStyle, "fontSize" | "backgroundColor">;
-  category: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "backgroundColor" | "textAlign">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
+  headline: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "lineHeight" | "lineSpacing" | "letterSpacing" | "textAlign" | "autoFit" | "emphasisBackgroundEnabled" | "emphasisBackgroundColor">> & Pick<EditorialTextStyle, "fontSize" | "backgroundColor" | "emphasisColor">;
+  category: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "backgroundColor" | "textAlign" | "backgroundEnabled" | "backgroundRadius">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
   source: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "textAlign">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
+  summary: ResolvedEditorialStyles["headline"];
+  backgroundColor?: string;
+  mediaFit: "cover" | "contain";
+  mediaRadius?: number;
   logoScale: number;
   logoVisible: boolean;
   logoPosition: EditorialTextAlign;
@@ -106,8 +125,14 @@ function textStyle(input: Record<string, any> | undefined, base: Record<string, 
     fontSize: merged.fontSize === undefined ? undefined : clamp(merged.fontSize, 10, 140, 48),
     fontWeight: Math.round(clamp(merged.fontWeight, 300, 900, base.fontWeight)),
     color: color(merged.color, base.color),
+    emphasisColor: color(merged.emphasisColor, "#AD171C"),
+    emphasisBackgroundEnabled: merged.emphasisBackgroundEnabled === true,
+    emphasisBackgroundColor: color(merged.emphasisBackgroundColor, "#F1FF32"),
+    backgroundEnabled: merged.backgroundEnabled !== false,
+    backgroundRadius: clamp(merged.backgroundRadius, 0, 100, base.backgroundRadius || 0),
     backgroundColor: merged.backgroundColor === undefined ? base.backgroundColor : color(merged.backgroundColor, base.backgroundColor || "transparent"),
     lineHeight: clamp(merged.lineHeight, 0.8, 2, base.lineHeight || 1.1),
+    lineSpacing: clamp(merged.lineSpacing, -60, 100, 0),
     letterSpacing: clamp(merged.letterSpacing, -6, 10, base.letterSpacing || 0),
     textAlign: align(merged.textAlign, base.textAlign || "left"),
     autoFit: merged.autoFit === undefined ? base.autoFit !== false : Boolean(merged.autoFit),
@@ -116,13 +141,18 @@ function textStyle(input: Record<string, any> | undefined, base: Record<string, 
 
 export function resolveEditorialStyles(input: Record<string, any> | undefined, design: string): ResolvedEditorialStyles {
   const root = input || {};
-  const isWhite = design === "classic";
+  const isWhite = ["classic", "news-new", "fact-card", "notes", "news-poster"].includes(design);
+  const poster = design === "news-poster";
   const foreground = isWhite ? "#000000" : "#faf4e3";
   const sourceColor = isWhite ? "#334155" : "#faf4e3";
   return {
-    headline: textStyle(root.headline, { ...defaults.headline, color: foreground }, root, "headline"),
-    category: textStyle(root.category, defaults.category, root, "category"),
-    source: textStyle(root.source, { ...defaults.source, color: sourceColor }, root, "source"),
+    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}) }, root, "headline"),
+    category: textStyle(root.category, { ...defaults.category, backgroundRadius: ["classic", "spotlight", "fact-card", "pop-culture-spotlight", "culture-collage"].includes(design) ? 6 : 0, ...(design === "news-new" ? { textAlign: "center" } : {}), ...(poster ? { backgroundColor: "#FFFFFF", textAlign: "center" } : {}) }, root, "category"),
+    source: textStyle(root.source, { ...defaults.source, color: sourceColor, ...(poster ? { textAlign: "center" } : {}) }, root, "source"),
+    summary: textStyle(root.summary, { ...defaults.headline, fontSize: 24, fontWeight: 500, lineHeight: 1.4, color: isWhite ? "#475569" : "#D5D0C3", ...(poster ? { textAlign: "center", color: "#222222", lineHeight: 1.25 } : {}) }, root, "summary"),
+    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
+    mediaFit: root.mediaFit === "contain" ? "contain" : "cover",
+    mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 32 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
     logoScale: clamp(root.logoScale, 0.4, 1.8, 1),
     logoVisible: root.logoVisible !== false,
     logoPosition: align(root.logoPosition, "left"),
@@ -133,13 +163,16 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || Array.isArray(input)) return "styleOverrides must be an object";
   const value = input as Record<string, any>;
-  for (const key of ["headline", "category", "source"]) {
+  for (const key of ["headline", "category", "source", "summary"]) {
     if (value[key] !== undefined && (typeof value[key] !== "object" || Array.isArray(value[key]))) return `${key} style must be an object`;
   }
+  if (value.backgroundColor !== undefined && (typeof value.backgroundColor !== "string" || !/^#[0-9a-f]{6}$/i.test(value.backgroundColor))) return "backgroundColor must be a hex color";
+  if (value.mediaFit !== undefined && !["cover", "contain"].includes(value.mediaFit)) return "mediaFit is invalid";
+  if (value.mediaRadius !== undefined && (!Number.isFinite(Number(value.mediaRadius)) || Number(value.mediaRadius) < 0 || Number(value.mediaRadius) > 100)) return "mediaRadius must be between 0 and 100";
   if (value.logoScale !== undefined && (!Number.isFinite(Number(value.logoScale)) || Number(value.logoScale) < 0.4 || Number(value.logoScale) > 1.8)) return "logoScale must be between 0.4 and 1.8";
   if (value.logoVisible !== undefined && typeof value.logoVisible !== "boolean") return "logoVisible must be boolean";
   if (value.logoPosition !== undefined && !alignments.has(value.logoPosition)) return "logoPosition must be left, center, or right";
-  for (const key of ["headline", "category", "source"]) {
+  for (const key of ["headline", "category", "source", "summary"]) {
     const style = value[key];
     if (!style) continue;
     if (style.fontFamily !== undefined && !fontIds.has(style.fontFamily)) return `${key}.fontFamily is not supported`;
@@ -151,10 +184,64 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
     if (style.fontWeight !== undefined && (Number(style.fontWeight) < 300 || Number(style.fontWeight) > 900)) return `${key}.fontWeight is out of range`;
     if (style.lineHeight !== undefined && (Number(style.lineHeight) < 0.8 || Number(style.lineHeight) > 2)) return `${key}.lineHeight is out of range`;
     if (style.letterSpacing !== undefined && (Number(style.letterSpacing) < -6 || Number(style.letterSpacing) > 10)) return `${key}.letterSpacing is out of range`;
-    for (const field of ["color", "backgroundColor"]) {
+    if (style.lineSpacing !== undefined && (!Number.isFinite(Number(style.lineSpacing)) || Number(style.lineSpacing) < -60 || Number(style.lineSpacing) > 100)) return `${key}.lineSpacing is out of range`;
+    if (style.backgroundRadius !== undefined && (!Number.isFinite(Number(style.backgroundRadius)) || Number(style.backgroundRadius) < 0 || Number(style.backgroundRadius) > 100)) return `${key}.backgroundRadius is out of range`;
+    for (const field of ["backgroundEnabled", "emphasisBackgroundEnabled"]) {
+      if (style[field] !== undefined && typeof style[field] !== "boolean") return `${key}.${field} must be boolean`;
+    }
+    for (const field of ["color", "backgroundColor", "emphasisColor", "emphasisBackgroundColor"]) {
       if (style[field] !== undefined && (typeof style[field] !== "string" || !/^#[0-9a-f]{6}$/i.test(style[field]))) return `${key}.${field} must be a hex color`;
     }
     if (style.autoFit !== undefined && typeof style.autoFit !== "boolean") return `${key}.autoFit must be boolean`;
   }
   return null;
+}
+
+/** Decorations shared by preview and both PNG exporters. Only strong spans get the highlight. */
+export function editorialDecorationCss(styles: ResolvedEditorialStyles, categorySelector: string, badgeSelector = categorySelector, badgeRow = false): string {
+  const alignment = styles.category.textAlign === "left" ? "flex-start" : styles.category.textAlign === "right" ? "flex-end" : "center";
+  return `h1,.headline{line-height:max(.5em,calc(${styles.headline.lineHeight}em + ${styles.headline.lineSpacing / 10.8}cqw))}
+  .editorial-category-row{display:flex;flex-wrap:wrap;align-items:center;gap:.6cqw .93cqw;width:100%;min-width:0;justify-content:${alignment}}
+  .editorial-category-row>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  ${categorySelector}{align-self:${alignment};text-align:${styles.category.textAlign};${badgeRow ? `width:100%;justify-content:${alignment};` : ""}}
+  ${badgeSelector}{background:${styles.category.backgroundEnabled ? styles.category.backgroundColor : "transparent"};border-radius:${styles.category.backgroundRadius / 10.8}cqw}
+  ${styles.headline.emphasisBackgroundEnabled ? `h1,.headline{position:relative;isolation:isolate}.editorial-highlight-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none}h1 strong,.headline strong{background-color:transparent;color:${styles.headline.emphasisColor};border-radius:0;padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone;text-shadow:none}` : ""}`;
+}
+
+/** Paint every highlight behind the entire title, so later lines never cover earlier text. */
+export function editorialHighlightScript(styles: ResolvedEditorialStyles): string {
+  if (!styles.headline.emphasisBackgroundEnabled) return "";
+  return `<script>(()=>{
+    document.body.dataset.highlightReady='false';
+    const paint=()=>{
+      document.querySelectorAll('h1,.headline').forEach(title=>{
+        title.querySelector('.editorial-highlight-layer')?.remove();
+        const origin=title.getBoundingClientRect();
+        if(!origin.width)return;
+        const ns='http://www.w3.org/2000/svg',layer=document.createElementNS(ns,'svg');
+        layer.setAttribute('class','editorial-highlight-layer');layer.setAttribute('aria-hidden','true');
+        title.querySelectorAll('strong').forEach(strong=>{
+          Array.from(strong.getClientRects()).forEach(box=>{
+            if(!box.width||!box.height)return;
+            const rect=document.createElementNS(ns,'rect');
+            rect.setAttribute('x',String(box.left-origin.left));rect.setAttribute('y',String(box.top-origin.top));
+            rect.setAttribute('width',String(box.width));rect.setAttribute('height',String(box.height));
+            rect.setAttribute('fill','${styles.headline.emphasisBackgroundColor}');layer.appendChild(rect);
+          });
+        });
+        title.prepend(layer);
+      });
+      document.body.dataset.highlightReady='true';
+    };
+    (async()=>{
+      await document.fonts.ready;
+      const start=performance.now();
+      while(document.querySelector('[data-adaptive-frame]')&&document.body.dataset.layoutReady!=='true'&&performance.now()-start<15000) await new Promise(resolve=>setTimeout(resolve,16));
+      paint();
+      let pending=false;
+      const observer=new ResizeObserver(()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;paint();});}});
+      document.querySelectorAll('h1,.headline').forEach(title=>observer.observe(title));
+      document.fonts.addEventListener('loadingdone',paint);
+    })();
+  })();</script>`;
 }

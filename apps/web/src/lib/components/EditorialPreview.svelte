@@ -1,26 +1,12 @@
 <script lang="ts">
-  import { renderEditorialHtml, renderFullImageHtml, renderMokulturNewsNewHtml, renderMokulturFactCardHtml, type EditorialInput } from "@mokusocial/template-engine";
+  import { renderImageSlideHtml, renderEditorialHtml, isPopCultureReel, type EditorialInput, type ImageDesign } from "@mokusocial/template-engine";
   export let input: EditorialInput;
-  $: previewHtml = input.slideType === "fullImage"
-    ? renderFullImageHtml({ imageUrl: input.imageUrl, cropX: input.cropX, cropY: input.cropY, headline: input.headline, source: input.source, overlay: input.overlay })
-    : input.design === "fact-card"
-    ? renderMokulturFactCardHtml({ highlight: input.category, headline: input.headline, facts: input.facts, source: input.source, imageUrl: input.imageUrl, cropX: input.cropX, cropY: input.cropY, logoUrl: input.logoUrl, footerUrl: input.footerUrl, style: input.style })
-    : input.design === "news-new"
-    ? renderMokulturNewsNewHtml({
-        highlight: input.category,
-        headline: input.headline,
-        summary: input.summary,
-        source: input.source,
-        images: [
-          { url: input.imageUrl || "", cropX: input.cropX, cropY: input.cropY },
-          { url: input.secondaryImageUrl || "", cropX: input.secondaryCropX, cropY: input.secondaryCropY },
-          { url: input.tertiaryImageUrl || "", cropX: input.tertiaryCropX, cropY: input.tertiaryCropY },
-        ],
-        logoUrl: input.logoUrl,
-        footerUrl: input.footerUrl,
-        style: input.style,
-      })
-    : renderEditorialHtml(input);
+  $: previewHtml = isPopCultureReel(input.design) ? renderEditorialHtml(input) : renderImageSlideHtml({
+    design: input.design as ImageDesign, slideType: input.slideType,
+    content: { title: input.headline, heading: input.headline, headline: input.headline, quote: input.headline, cta: input.headline, subtitle: input.summary, body: input.summary, note: input.summary, handle: input.summary, badge: input.category, facts: input.facts, source: input.source, overlay: input.overlay, cropX: input.cropX, cropY: input.cropY, secondaryCropX: input.secondaryCropX, secondaryCropY: input.secondaryCropY, tertiaryCropX: input.tertiaryCropX, tertiaryCropY: input.tertiaryCropY },
+    images: { primary: input.imageUrl, secondary: input.secondaryImageUrl, tertiary: input.tertiaryImageUrl },
+    logoUrl: input.logoUrl, footerUrl: input.footerUrl, style: input.style || {},
+  });
 </script>
 
 <iframe title="Preview template Mokultur" sandbox="allow-scripts" srcdoc={previewHtml} class="h-full w-full border-0"></iframe>

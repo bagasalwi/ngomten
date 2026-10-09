@@ -1,3 +1,4 @@
+import { isReelsCard, validateReelsCard } from "@mokusocial/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
@@ -21,6 +22,10 @@ export const POST: RequestHandler = async ({ params, request }) => {
     throw error(400, "Type and name are required");
   }
 
+  if (isReelsCard(body.templateId) || isReelsCard(body.config?.layoutStyle)) {
+    const issue = validateReelsCard(body.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
   const output = await contentEngine.createOutput({
     contentId: params.id,
     type: body.type,

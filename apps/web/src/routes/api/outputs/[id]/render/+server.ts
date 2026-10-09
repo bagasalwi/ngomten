@@ -33,11 +33,6 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     }
   }
 
-  if (output.type === ContentType.CAROUSEL && output.config?.imageMode === "carousel") {
-    const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id));
-    if (slides.length < 2) throw error(400, "Carousel membutuhkan minimal dua slide sebelum render.");
-  }
-
   const slides = output.type === ContentType.CAROUSEL
     ? await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id)).orderBy(asc(schema.carouselSlides.position))
     : [];

@@ -282,7 +282,7 @@
   .app-login-link { min-height: 2.75rem; display: inline-flex; align-items: center; border-radius: 0.55rem; padding: 0.5rem 0.75rem; background: var(--dashboard-accent); color: var(--dashboard-accent-ink); font-size: 0.72rem; font-weight: 850; text-decoration: none; }
   .app-menu-button { display: inline-flex; gap: 0.45rem; padding-inline: 0.8rem; font-size: 0.72rem; font-weight: 800; }
 
-  .app-main { width: 100%; max-width: 90rem; min-width: 0; margin: 0 auto; padding: 1.35rem 1rem 5.75rem; }
+  .app-main { width: 100%; min-width: 0; margin: 0; padding: 1.35rem 1rem 5.75rem; }
   .app-main--workspace { padding-bottom: 1.35rem; }
   .app-menu-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--dashboard-focus-surface) 48%, transparent); }
   .app-menu-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; display: flex; width: min(24rem, calc(100vw - 1rem)); flex-direction: column; overflow-y: auto; border-left: 1px solid var(--dashboard-line); padding: 1rem; background: var(--dashboard-surface); box-shadow: var(--dashboard-shadow); }

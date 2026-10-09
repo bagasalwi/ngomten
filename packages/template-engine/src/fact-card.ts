@@ -1,5 +1,6 @@
+import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
-import { EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { escapeEditorialText, formatEditorialText } from "./editorial-designs";
 
 /** Mokultur Classic White — Kartu Fakta: gambar atas, headline, lalu 2–4 baris fakta singkat. */
@@ -77,7 +78,7 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   const source = input.source?.trim() || "";
   // Headline mengecil bila baris fakta banyak, supaya tetap satu kanvas.
   const baseSize = styles.headline.fontSize || 58;
-  const headlineSize = rows.length >= 4 ? Math.min(baseSize, 50) : rows.length === 3 ? Math.min(baseSize, 54) : baseSize;
+  const headlineSize = !styles.headline.autoFit ? baseSize : rows.length >= 4 ? Math.min(baseSize, 50) : rows.length === 3 ? Math.min(baseSize, 54) : baseSize;
   const logo = esc(input.logoUrl || "/logos/logo-mokultur.png");
   const footer = esc(input.footerUrl || "/logos/footer-mokultur.png");
   const media = input.imageUrl
@@ -87,32 +88,33 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
     ? `<dl class="facts">${rows.map((row) => `<div class="fact">${row.label ? `<dt>${esc(row.label)}</dt>` : ""}<dd>${esc(row.value)}</dd></div>`).join("")}</dl>`
     : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#050505;container-type:inline-size}
-  main{position:relative;width:100%;aspect-ratio:1080/1350;overflow:hidden;background:#fff;display:flex;flex-direction:column}
-  .media{position:relative;flex:0 0 52cqw;margin:5.2cqw 5.2cqw 0;border-radius:2.2cqw;overflow:hidden;background:#101010}
-  .media img{width:100%;height:100%;object-fit:cover;display:block}
+  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:${styles.backgroundColor || "#FFFFFF"};color:#050505;container-type:inline-size}
+  main{position:relative;width:100%;aspect-ratio:1080/1350;overflow:hidden;background:${styles.backgroundColor || "#FFFFFF"};display:flex;flex-direction:column}
+  .media{position:relative;flex:0 0 52cqw;margin:5.2cqw 5.2cqw 0;border-radius:${(styles.mediaRadius ?? 24) / 10.8}cqw;overflow:hidden;background:#101010}
+  .media img{width:100%;height:100%;object-fit:${styles.mediaFit};display:block}
   .missing{display:grid;place-items:center;height:100%;color:#9aa0a6;font-size:2.4cqw}
-  .logo{position:absolute;left:3cqw;top:3cqw;height:6cqw;padding:1cqw 1.6cqw;background:rgba(255,255,255,.92);border-radius:1.2cqw;display:flex;align-items:center}
+  .logo{position:absolute;${styles.logoPosition === "right" ? "right:3cqw" : styles.logoPosition === "center" ? "left:50%;translate:-50% 0" : "left:3cqw"};top:3cqw;transform:scale(${styles.logoScale});transform-origin:${styles.logoPosition} top;height:6cqw;padding:1cqw 1.6cqw;background:rgba(255,255,255,.92);border-radius:1.2cqw;display:flex;align-items:center}
   .logo img{height:100%;object-fit:contain}
   .copy{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:3.6cqw 7cqw 3cqw}
   .badge{align-self:flex-start;background:${styles.category.backgroundColor};color:${styles.category.color};font-family:${font(styles.category.fontFamily)};font-size:${(styles.category.fontSize || 22) / 10.8}cqw;font-weight:${styles.category.fontWeight};padding:.5cqw 1.3cqw;border-radius:.6cqw;text-transform:uppercase;letter-spacing:.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  h1{margin:2.2cqw 0 0;font-family:${font(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${Math.min(1.12, styles.headline.lineHeight)};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};color:${styles.headline.color};overflow-wrap:anywhere}
+  h1{margin:2.2cqw 0 0;font-family:${font(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};color:${styles.headline.color};text-align:${styles.headline.textAlign};overflow-wrap:anywhere}
   h1 strong{font-weight:900}
   .facts{margin:3cqw 0 0;display:grid;border-top:.28cqw solid #050505}
   .fact{display:grid;grid-template-columns:30% 1fr;gap:2cqw;align-items:baseline;padding:1.35cqw 0;border-bottom:.14cqw solid #d9d9d9}
   dt{font-family:${font(styles.category.fontFamily)};font-size:1.85cqw;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#6b6b6b}
   dd{margin:0;font-family:${font(styles.headline.fontFamily)};font-size:2.6cqw;font-weight:700;line-height:1.2;color:#050505;overflow-wrap:anywhere}
   .fact:not(:has(dt)){grid-template-columns:1fr}
-  .source{margin-top:1.8cqw;font-family:${font(styles.source.fontFamily)};font-size:${Math.max(15, Math.min(20, styles.source.fontSize || 16)) / 10.8}cqw;color:#555;overflow-wrap:anywhere}
+  .source{margin-top:1.8cqw;font-family:${font(styles.source.fontFamily)};font-size:${(styles.source.fontSize || 16) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${styles.source.textAlign};color:${styles.source.color};overflow-wrap:anywhere}
   .footer{margin-top:auto;height:2.8cqw;display:flex;justify-content:center}.footer img{height:100%;object-fit:contain}
+  ${editorialDecorationCss(styles, ".badge")}
   </style></head><body><main>
     <div class="media">${media}${styles.logoVisible ? `<div class="logo"><img src="${logo}" alt="Mokultur"></div>` : ""}</div>
     <section class="copy">
-      <div class="badge">${esc(highlight)}</div>
+      <div class="editorial-category-row">${renderCategoryBadges(highlight, "KNOW YOUR CULTURE", "badge")}</div>
       <h1>${formatEditorialText(headline)}</h1>
       ${factMarkup}
       ${source ? `<div class="source">${esc(source)}</div>` : ""}
       <div class="footer"><img src="${footer}" alt="Instagram @mokultur, mokultur.com, TikTok @mokultur"></div>
     </section>
-  </main><script>document.fonts.ready.then(()=>document.body.dataset.layoutReady="true")</script></body></html>`;
+  </main><script>document.fonts.ready.then(()=>document.body.dataset.layoutReady="true")</script>${editorialHighlightScript(styles)}</body></html>`;
 }

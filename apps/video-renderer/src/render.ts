@@ -1,3 +1,5 @@
+import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
+import { isReelsCard, resolveReelsCard, validateReelsCard } from "@mokusocial/template-engine";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
@@ -173,7 +175,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     startedAt: new Date(),
   });
 
-  const config = (output.config || {}) as Record<string, any>;
+  const rawConfig = (output.config || {}) as Record<string, any>;
+  const config = isReelsCard(output.templateId) || isReelsCard(rawConfig.layoutStyle) ? resolveReelsCard(rawConfig) : rawConfig;
   const builtInDefaults = getBuiltInTemplateDefaults(config.layoutStyle || output.templateId);
   const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
   const layoutStyle = config.layoutStyle || "headline-top";
@@ -222,6 +225,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   await fs.mkdir(tmpDir, { recursive: true });
 
   const tmpOverlayPng = path.join(tmpDir, "overlay.png");
+  const tmpCardPng = path.join(tmpDir, "card.png");
   const tmpOut = path.join(tmpDir, "final.mp4");
   let tmpMediaInput: string | null = null;
   let isVideoMedia = false;
@@ -265,15 +269,41 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       mediaDuration = targetAsset.duration ? Math.min(Math.max(targetAsset.duration, 3), 180) : 5;
     }
 
+    if (isReelsCard(layoutStyle)) {
+      if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
+      if (isVideoMedia) {
+        // Probe actual stream duration, including clips shorter than three seconds.
+        mediaDuration = await new Promise<number>((resolve, reject) => {
+          const proc = spawn("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", tmpMediaInput!]);
+          let result = "";
+          proc.stdout.on("data", chunk => result += chunk);
+          proc.on("error", reject);
+          proc.on("close", code => {
+            try {
+              const probe = JSON.parse(result);
+              const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
+              if (code !== 0 || !Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
+              resolve(Math.min(duration, 180));
+            } catch (error) { reject(error); }
+          });
+        });
+      } else mediaDuration = config.mediaDuration;
+      const issue = validateReelsCard(config, mediaDuration);
+      if (issue) throw new Error(issue);
+    }
+
     // Resolve custom logo and footer as base64 data URIs if provided
-    const customLogoDataUri = customLogoUrl ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
-    const customFooterDataUri = customFooterUrl ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
+    const customLogoDataUri = customLogoUrl && !isReelsCard(layoutStyle) ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
+    const customFooterDataUri = customFooterUrl && !isReelsCard(layoutStyle) ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
     const insetAsset = isPopCultureReel(layoutStyle) ? resolveEditorialAsset(config.secondaryImage as string, ownedAssets) : undefined;
     const secondaryImageUrl = insetAsset ? renderAssetUrl(insetAsset.storageKey) : undefined;
     if (isPopCultureReel(layoutStyle) && !tmpMediaInput) throw new Error("Pilih media utama sebelum render.");
+    if (isReelsCard(layoutStyle)) {
+      await captureReelsCard(await getBrowser(), config, storage, tmpOverlayPng, tmpCardPng);
+    } else {
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
       logoUrl: getMokulturLogos().mokultur, overlay: true,
@@ -327,11 +357,15 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     await page.screenshot({ path: tmpOverlayPng, omitBackground: true });
     await page.close();
 
+    }
+
     // 5. Build FFmpeg Filtergraph & Execute
     await new Promise<void>((resolve, reject) => {
       let args: string[] = ["-y"];
 
-      if (tmpMediaInput) {
+      if (isReelsCard(layoutStyle)) {
+        args = reelsCardFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpCardPng, tmpOut, config, mediaDuration, exportCrf, exportPreset);
+      } else if (tmpMediaInput) {
         if (isVideoMedia) {
           // Input 0: Video
           args.push("-i", tmpMediaInput);

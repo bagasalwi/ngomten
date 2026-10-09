@@ -1,6 +1,7 @@
 import { db, schema } from "@mokusocial/database";
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and, asc, inArray } from "drizzle-orm";
 import {
+  WorkIdentitySchema, workIdentityValues, WORK_IDENTITY_KEYS, type WorkIdentity,
   ContentType,
   ContentStatus,
   OutputStatus,
@@ -9,7 +10,7 @@ import {
   type ContentTypeValue,
   parseVideoLink,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -20,6 +21,7 @@ export interface ContentSourceInput {
   sourceUrl?: string;
   sourceText?: string;
   context?: string;
+  workIdentity?: WorkIdentity;
   uploadBytes?: Uint8Array;
   originalFilename?: string;
 }
@@ -145,6 +147,7 @@ export class ContentEngine {
     enqueueProcessing?: boolean;
   }) {
     requireUploadContext(input);
+    const identity = input.workIdentity ? WorkIdentitySchema.parse(input.workIdentity) : undefined;
     const sourceKey = input.sourceKey || buildSourceKey(input);
 
     const [existing] = await db
@@ -171,7 +174,13 @@ export class ContentEngine {
     };
 
     try {
-      await db.insert(schema.contents).values(content);
+      await db.transaction(async tx => {
+        await tx.insert(schema.contents).values(content);
+        if (identity) {
+          const rows = this.identityRows(id, identity);
+          if (rows.length) await tx.insert(schema.contentMetadata).values(rows);
+        }
+      });
     } catch (error: any) {
       if (error?.code !== "ER_DUP_ENTRY" && error?.cause?.code !== "ER_DUP_ENTRY") throw error;
       const [duplicate] = await db
@@ -196,6 +205,27 @@ export class ContentEngine {
     }
 
     return { content, created: true };
+  }
+
+  private identityRows(contentId: string, identity: WorkIdentity) {
+    const now = new Date();
+    return Object.entries(workIdentityValues(identity)).map(([key, value]) => ({
+      id: `cmd_${crypto.randomUUID()}`, contentId, category: "production", key, value,
+      sourceName: "manual", confidence: 1, verifiedAt: now, createdAt: now,
+    }));
+  }
+
+  async saveWorkIdentity(contentId: string, input: WorkIdentity) {
+    const identity = WorkIdentitySchema.parse(input);
+    await db.transaction(async tx => {
+      // Replace the editable identity as a set, including cleared season/format.
+      await tx.delete(schema.contentMetadata).where(and(
+        eq(schema.contentMetadata.contentId, contentId),
+        inArray(schema.contentMetadata.key, WORK_IDENTITY_KEYS),
+      ));
+      const rows = this.identityRows(contentId, identity);
+      if (rows.length) await tx.insert(schema.contentMetadata).values(rows);
+    });
   }
 
   // 4. Output Operations (Section 7, 13)
@@ -232,6 +262,9 @@ export class ContentEngine {
       }
     }
     const storedTemplateConfig = templateRecord?.defaultConfig || {};
+    if (isReelsCard(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
+      throw new Error("Template Reels Card harus aktif dan menggunakan output video.");
+    }
     const templateConfig = template ? resolveTemplateConfig(template.slug, storedTemplateConfig) : {};
     const output = {
       id,
@@ -246,6 +279,10 @@ export class ContentEngine {
       updatedAt: new Date(),
     };
 
+    if (isReelsCard(output.templateId) || isReelsCard(output.config.layoutStyle)) {
+      const issue = validateReelsCard(output.config);
+      if (issue) throw new Error(issue);
+    }
     await db.insert(schema.contentOutputs).values(output);
 
     await this.logAudit("output.created", "content_output", id, "system", {
@@ -280,7 +317,7 @@ export class ContentEngine {
   // 5. Carousel Slide Operations (Section 21)
   async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
     const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesign === "news-new" || imageDesign === "fact-card" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",

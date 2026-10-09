@@ -11,8 +11,12 @@
    */
   export let viewportOffset: number | null = null;
   export let fitFrom = 1024;
+  /** Fit the whole editor panel, including its controls, in the desktop viewport. */
+  export let fitPanel = false;
   /** Skala aktif, bisa di-bind oleh parent */
   export let scale = 1;
+  /** Optional zoom ceiling for the carousel canvas (1 = 360 logical pixels). */
+  export let maxScale = 1;
   let className = "";
   export { className as class };
 
@@ -20,10 +24,13 @@
   let measured = false;
   let containerWidth = 0;
   let maxHeight: number | undefined;
+  let fittedToPanel = false;
 
   $: [rw, rh] = ratio.split("/").map((n) => Number(n.trim()));
   $: baseHeight = Math.round(baseWidth * ((rh || 1) / (rw || 1)));
-  $: if (measured) scale = previewScale(containerWidth, baseWidth, maxHeight, baseHeight);
+  $: if (measured) scale = fittedToPanel
+    ? Math.min(maxScale, containerWidth / baseWidth, Math.max(1, maxHeight ?? baseHeight) / baseHeight)
+    : maxScale !== 1 ? Math.min(maxScale, containerWidth / baseWidth) : previewScale(containerWidth, baseWidth, maxHeight, baseHeight);
 
   function measureViewport() {
     maxHeight = viewportOffset !== null && window.innerWidth >= fitFrom
@@ -32,6 +39,45 @@
   }
 
   onMount(() => {
+    if (fitPanel) {
+      const panel = outer.closest<HTMLElement>('[data-preview-panel]');
+      if (panel) {
+        let frame = 0;
+        const measure = () => {
+          const style = getComputedStyle(panel);
+          containerWidth = panel.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          fittedToPanel = window.innerWidth >= fitFrom;
+          if (fittedToPanel) {
+            const children = Array.from(panel.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0);
+            const chromeHeight = children.filter(el => el !== outer).reduce((height, el) => {
+              const css = getComputedStyle(el);
+              return height + el.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
+            }, 0) + (parseFloat(style.rowGap) || 0) * Math.max(0, children.length - 1)
+              + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+              + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+            // Use document position so normal scrolling never resizes a non-sticky card.
+            const panelTop = Math.max(0, panel.getBoundingClientRect().top + window.scrollY);
+            const reservedTop = panelTop < window.innerHeight * 0.6 ? panelTop : 80;
+            const boundedWorkspace = panel.hasAttribute('data-fit-container')
+              && window.matchMedia('(min-width: 1200px) and (min-height: 680px)').matches;
+            const availableHeight = boundedWorkspace
+              ? panel.getBoundingClientRect().height - chromeHeight
+              : window.innerHeight - reservedTop - 16 - chromeHeight;
+            maxHeight = Math.floor(availableHeight);
+          } else maxHeight = undefined;
+          measured = true;
+        };
+        const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+        const ro = new ResizeObserver(schedule);
+        const observe = () => { ro.disconnect(); ro.observe(panel); ro.observe(document.body); for (const child of Array.from(panel.children)) if (child !== outer) ro.observe(child); schedule(); };
+        const mutations = new MutationObserver(observe);
+        mutations.observe(panel, { childList: true });
+        observe();
+        window.addEventListener('resize', schedule);
+
+        return () => { ro.disconnect(); mutations.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('resize', schedule); };
+      }
+    }
     measureViewport();
     containerWidth = outer.parentElement?.clientWidth ?? outer.clientWidth;
     measured = true;

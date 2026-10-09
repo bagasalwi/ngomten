@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
+import { WorkIdentitySchema } from "@mokusocial/shared";
 import { contentEngine } from "@mokusocial/content-engine";
 import { eq, desc } from "drizzle-orm";
 
@@ -78,8 +79,14 @@ export const GET: RequestHandler = async ({ params }) => {
   });
 };
 
-export const PATCH: RequestHandler = async ({ params, request }) => {
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const body = await request.json();
+  if (!(locals as any).user?.id) throw error(401, "Unauthorized");
+  const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
+  if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
+  const [existing] = await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, params.id)).limit(1);
+  if (!existing) throw error(404, "Content not found");
+  if (identity?.success) await contentEngine.saveWorkIdentity(params.id, identity.data);
   const updates: Record<string, unknown> = {};
   if (typeof body.title === "string" && body.title.trim()) updates.title = body.title.trim();
   if (typeof body.context === "string") updates.context = body.context.trim() || null;

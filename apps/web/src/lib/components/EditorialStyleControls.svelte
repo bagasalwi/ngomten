@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HexColorControl from "./HexColorControl.svelte";
   import { createEventDispatcher } from "svelte";
   import { EDITORIAL_FONT_OPTIONS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
 
@@ -6,6 +7,10 @@
   export let source = "";
   export let sourceSuggestion = "";
   export let showSource = true;
+  export let showCategory = true;
+  export let showSummary = false;
+  export let showEmphasis = false;
+  export let showDecorations = false;
   export let showSourceInput = true;
   export let showLogo = true;
   export let compact = false;
@@ -13,21 +18,43 @@
 
   const dispatch = createEventDispatcher<{ change: EditorialStyleOverrides; sourceChange: string; applySource: string }>();
   const defaults = {
-    headline: { fontFamily: "inter", fontSize: 66, fontWeight: 700, color: "#FAF4E3", lineHeight: 1.1, letterSpacing: -0.8, textAlign: "left", autoFit: false },
-    category: { fontFamily: "inter", fontSize: 24, fontWeight: 700, color: "#000000", backgroundColor: "#F1FF32", textAlign: "left" },
+    headline: { lineSpacing: 0, emphasisBackgroundEnabled: false, emphasisBackgroundColor: "#F1FF32", fontFamily: "inter", fontSize: 66, fontWeight: 700, color: "#FAF4E3", lineHeight: 1.1, letterSpacing: -0.8, textAlign: "left", autoFit: false },
+    category: { backgroundEnabled: true, backgroundRadius: 0, fontFamily: "inter", fontSize: 24, fontWeight: 700, color: "#000000", backgroundColor: "#F1FF32", textAlign: "left" },
+    summary: { fontFamily: "inter", fontSize: 24, fontWeight: 500, color: "#475569", lineHeight: 1.4, letterSpacing: 0, textAlign: "left", autoFit: false },
     source: { fontFamily: "inter", fontSize: 21, fontWeight: 500, color: "#FAF4E3", letterSpacing: 0, textAlign: "left" },
   };
 
-  function section(name: "headline" | "category" | "source") {
-    const overrides = (value as any)?.[name] || {};
+  function section(name: "headline" | "category" | "source" | "summary", styles: typeof value) {
+    const overrides = (styles as any)?.[name] || {};
     return { ...defaults[name], ...Object.fromEntries(Object.entries(overrides).filter(([, item]) => item !== undefined)) };
   }
 
-  $: headline = section("headline");
-  $: category = section("category");
-  $: sourceStyle = section("source");
+  $: headline = section("headline", value);
+  $: category = section("category", value);
+  $: summaryStyle = section("summary", value);
+  $: sourceStyle = section("source", value);
 
-  function setStyle(name: "headline" | "category" | "source", key: string, next: any) {
+  const categoryThemes = [
+    { id: 'classic', name: 'Classic', color: '#151515', backgroundColor: '#F1FF32', backgroundEnabled: true, backgroundRadius: 8 },
+    { id: 'red', name: 'Merah', color: '#FFFFFF', backgroundColor: '#A51D2D', backgroundEnabled: true, backgroundRadius: 0 },
+    { id: 'dark', name: 'Gelap', color: '#FFFFFF', backgroundColor: '#151515', backgroundEnabled: true, backgroundRadius: 100 },
+    { id: 'white', name: 'Putih', color: '#151515', backgroundColor: '#FFFFFF', backgroundEnabled: true, backgroundRadius: 8 },
+    { id: 'paper', name: 'Kertas', color: '#44372A', backgroundColor: '#F2EDE3', backgroundEnabled: true, backgroundRadius: 0 },
+    { id: 'plain', name: 'Tanpa latar', color: '#151515', backgroundColor: '#FFFFFF', backgroundEnabled: false, backgroundRadius: 0 },
+  ];
+  $: activeCategoryTheme = categoryThemes.find(theme =>
+    category.color.toUpperCase() === theme.color &&
+    category.backgroundEnabled === theme.backgroundEnabled &&
+    (!theme.backgroundEnabled || (category.backgroundColor.toUpperCase() === theme.backgroundColor && category.backgroundRadius === theme.backgroundRadius))
+  )?.id;
+
+  function applyCategoryTheme(theme: typeof categoryThemes[number]) {
+    const { id, name, ...styles } = theme;
+    value = { ...value, category: { ...category, ...styles } };
+    dispatch('change', value as EditorialStyleOverrides);
+  }
+
+  function setStyle(name: "headline" | "category" | "source" | "summary", key: string, next: any) {
     const current = { ...((value as any)?.[name] || {}) };
     if (name === "headline" && key === "fontSize") current.autoFit = adaptiveHeadline;
     value = { ...value, [name]: { ...current, [key]: next } };
@@ -48,19 +75,24 @@
 <div class="space-y-3 {compact ? 'text-[11px]' : 'text-xs'}">
   <div class="flex items-center justify-between gap-3">
     <div>
-      <h3 class="font-bold text-neutral-900 dark:text-white">Teks & Copy</h3>
+      <h3 class="font-bold text-neutral-900 dark:text-white">Tipografi</h3>
       <p class="mt-0.5 text-[10px] text-neutral-500 dark:text-slate-400">Atur tampilan tulisan tanpa mengubah isi.</p>
     </div>
     <button type="button" on:click={reset} class="min-h-11 px-3 rounded-lg border border-neutral-300 dark:border-white/20 font-semibold text-neutral-700 dark:text-slate-200 hover:border-black dark:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black dark:focus-visible:outline-white">Reset</button>
   </div>
 
+  <div class="grid grid-cols-3 gap-2" aria-label="Referensi tipografi">
+    {#each [{name:'Editorial',font:'inter',weight:700,size:64},{name:'Ulasan',font:'georgia',weight:400,size:68},{name:'Poster',font:'inter',weight:900,size:82}] as preset}
+      <button type="button" class="type-reference" on:click={() => { value = { ...value, headline: { ...headline, fontFamily:preset.font, fontWeight:preset.weight, fontSize:preset.size, autoFit:false } }; dispatch('change', value); }}><span style:font-family={preset.font === 'georgia' ? 'Georgia, serif' : 'Inter, sans-serif'} style:font-weight={preset.weight}>Aa</span>{preset.name}</button>
+    {/each}
+  </div>
   <details open>
     <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-y border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200">
       <span>Judul</span><span class="text-[10px] font-normal text-neutral-500">Tipografi</span>
     </summary>
     <div class="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
       <label class="space-y-1">Font
-        <select value={headline.fontFamily} on:change={(event) => setStyle("headline", "fontFamily", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white">
+        <select aria-label="Font judul" value={headline.fontFamily} on:change={(event) => setStyle("headline", "fontFamily", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white">
           {#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}
         </select>
       </label>
@@ -75,20 +107,39 @@
         </label>
       {:else}
         <label class="space-y-1">Ukuran (px)
-          <input type="number" min="10" max="140" step="1" value={headline.fontSize} on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" />
+          <input aria-label="Ukuran judul" type="number" min="10" max="140" step="1" value={headline.fontSize} on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" />
         </label>
       {/if}
-      <label class="space-y-1">Warna judul
-        <div class="flex gap-2"><input type="color" value={headline.color} aria-label="Warna judul" on:input={(event) => setStyle("headline", "color", event.currentTarget.value)} class="h-11 w-12 rounded border border-neutral-300 p-1" /><input type="text" value={headline.color} aria-label="Kode warna judul" on:input={(event) => setStyle("headline", "color", event.currentTarget.value)} class="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-2 uppercase text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" /></div>
-      </label>
+      <HexColorControl label="Warna judul" value={headline.color} on:change={e => setStyle('headline','color',e.detail)} />
+      {#if showEmphasis}
+        <div class="space-y-1"><HexColorControl label="Warna penekanan" value={(headline as any).emphasisColor || '#AD171C'} on:change={e => setStyle('headline','emphasisColor',e.detail)} /><p class="text-[10px] text-neutral-500">Tulis **kata** pada judul untuk memberi teks tebal dan warna penekanan.</p></div>
+      {/if}
+      {#if showDecorations}
+        <label class="flex min-h-11 items-center gap-2 sm:col-span-2"><input type="checkbox" checked={headline.emphasisBackgroundEnabled} on:change={e => setStyle('headline','emphasisBackgroundEnabled',e.currentTarget.checked)} class="h-5 w-5 accent-black dark:accent-white" /> Background kotak pada penekanan</label>
+        {#if headline.emphasisBackgroundEnabled}
+          <div class="sm:col-span-2"><HexColorControl label="Warna background penekanan" value={headline.emphasisBackgroundColor} on:change={e => setStyle('headline','emphasisBackgroundColor',e.detail)} /></div>
+        {/if}
+      {/if}
       <label class="space-y-1">Ketebalan
-        <select value={headline.fontWeight} on:change={(event) => setStyle("headline", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option></select>
+        <select aria-label="Ketebalan judul" value={headline.fontWeight} on:change={(event) => setStyle("headline", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
       </label>
+      {#if headline.fontFamily === 'lilita-one'}
+        <p class="text-[11px] leading-relaxed text-neutral-600 dark:text-slate-300 sm:col-span-2">Lilita One memiliki satu bobot asli. Bold memakai penebalan dari browser. Pilih Barlow Condensed untuk pilihan bobot asli Regular hingga Black.</p>
+      {/if}
       <label class="space-y-1">Line height <span class="font-mono text-neutral-500">{Number(headline.lineHeight).toFixed(2)}</span>
         <input type="range" min="0.8" max="2" step="0.05" value={headline.lineHeight} aria-label="Line height judul" on:input={(event) => setStyle("headline", "lineHeight", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
       </label>
+      {#if showDecorations}
+        <label class="space-y-1 sm:col-span-2">Jarak antarbaris (+/− px)
+          <input type="number" aria-label="Jarak antarbaris" min="-60" max="100" step="1" value={headline.lineSpacing} on:input={e => setStyle('headline','lineSpacing',Number(e.currentTarget.value))} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" />
+          <span class="block text-[10px] text-neutral-500">Nilai minus merapatkan baris, nilai plus merenggangkan. Background tetap berada di belakang teks.</span>
+        </label>
+      {/if}
       <label class="space-y-1">Jarak huruf <span class="font-mono text-neutral-500">{Number(headline.letterSpacing).toFixed(1)}px</span>
         <input type="range" min="-6" max="10" step="0.1" value={headline.letterSpacing} aria-label="Jarak huruf judul" on:input={(event) => setStyle("headline", "letterSpacing", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
+      </label>
+      <label class="space-y-1">Perataan judul
+        <select aria-label="Perataan judul" value={headline.textAlign} on:change={event => setStyle('headline','textAlign',event.currentTarget.value)} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
       </label>
       {#if !adaptiveHeadline}
         <label class="flex min-h-11 items-center gap-2 sm:col-span-2"><input type="checkbox" checked={!headline.autoFit} on:change={(event) => setStyle("headline", "autoFit", !event.currentTarget.checked)} class="h-5 w-5 accent-black dark:accent-white" /> Gunakan ukuran judul persis seperti angka di atas</label>
@@ -96,21 +147,58 @@
     </div>
   </details>
 
+  {#if showSummary}
+  <details>
+    <summary class="min-h-11 flex items-center border-b py-3 font-semibold">Isi / Ringkasan</summary>
+    <div class="grid grid-cols-2 gap-3 py-3">
+      <label>Ukuran isi<input aria-label="Ukuran isi" type="number" min="10" max="140" value={summaryStyle.fontSize} on:input={e => setStyle('summary','fontSize',Number(e.currentTarget.value))} class="mt-1 min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" /></label>
+      <HexColorControl label="Warna isi" value={summaryStyle.color} on:change={e => setStyle('summary','color',e.detail)} />
+      <label>Perataan isi<select aria-label="Perataan isi" value={summaryStyle.textAlign} on:change={e => setStyle('summary','textAlign',e.currentTarget.value)} class="mt-1 min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label>
+      <label>Jarak baris isi<input aria-label="Jarak baris isi" type="number" min="0.8" max="2" step="0.05" value={summaryStyle.lineHeight} on:input={e => setStyle('summary','lineHeight',Number(e.currentTarget.value))} class="mt-1 min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" /></label>
+    </div>
+  </details>
+
+  {/if}
+  {#if showCategory}
   <details>
     <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Kategori</span><span class="text-[10px] font-normal text-neutral-500">Badge</span></summary>
     <div class="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
+      {#if showDecorations}
+        <fieldset class="min-w-0 sm:col-span-2">
+          <legend class="mb-2 font-semibold">Tema kategori <span class="font-normal text-neutral-500">· {categoryThemes.find(theme => theme.id === activeCategoryTheme)?.name || 'Kustom'}</span></legend>
+          <div class="category-themes">
+            {#each categoryThemes as theme}
+              <button type="button" class="category-theme" aria-label={`Tema kategori ${theme.name}`} aria-pressed={activeCategoryTheme === theme.id} on:click={() => applyCategoryTheme(theme)}>
+                <span class="category-theme-sample"><span style:color={theme.color} style:background-color={theme.backgroundEnabled ? theme.backgroundColor : 'transparent'} style:border-radius={`${theme.backgroundRadius / 3}px`}>KATEGORI</span></span>
+                <span>{theme.name}</span>
+              </button>
+            {/each}
+          </div>
+          <p class="mt-2 text-[10px] text-neutral-500">Tema mengatur warna dan bentuk. Sesuaikan lagi lewat kontrol di bawah.</p>
+        </fieldset>
+      {/if}
       <label class="space-y-1">Font
         <select value={category.fontFamily} on:change={(event) => setStyle("category", "fontFamily", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white">{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select>
       </label>
       <label class="space-y-1">Ukuran (px)<input type="number" min="10" max="80" step="1" value={category.fontSize} on:input={(event) => setStyle("category", "fontSize", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" /></label>
       <label class="space-y-1">Ketebalan
-        <select value={category.fontWeight} on:change={(event) => setStyle("category", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option></select>
+        <select value={category.fontWeight} on:change={(event) => setStyle("category", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
       </label>
-      <label class="space-y-1">Warna teks<div class="flex gap-2"><input type="color" value={category.color} aria-label="Warna teks kategori" on:input={(event) => setStyle("category", "color", event.currentTarget.value)} class="h-11 w-12 rounded border p-1" /><input type="text" value={category.color} aria-label="Kode warna kategori" on:input={(event) => setStyle("category", "color", event.currentTarget.value)} class="min-h-11 min-w-0 flex-1 rounded-lg border px-2 uppercase dark:bg-[#0B0D11] dark:text-white" /></div></label>
-      <label class="space-y-1">Warna latar<div class="flex gap-2"><input type="color" value={category.backgroundColor} aria-label="Warna latar kategori" on:input={(event) => setStyle("category", "backgroundColor", event.currentTarget.value)} class="h-11 w-12 rounded border p-1" /><input type="text" value={category.backgroundColor} aria-label="Kode warna latar kategori" on:input={(event) => setStyle("category", "backgroundColor", event.currentTarget.value)} class="min-h-11 min-w-0 flex-1 rounded-lg border px-2 uppercase dark:bg-[#0B0D11] dark:text-white" /></div></label>
+      <HexColorControl label="Warna teks kategori" hexLabel="Kode warna kategori" value={category.color} on:change={e => setStyle('category','color',e.detail)} />
+      <label class="space-y-1">Perataan kategori<select aria-label="Perataan kategori" value={category.textAlign} on:change={e => setStyle('category','textAlign',e.currentTarget.value)} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label>
+      {#if showDecorations}
+        <label class="flex min-h-11 items-center gap-2 sm:col-span-2"><input type="checkbox" checked={category.backgroundEnabled} on:change={e => setStyle('category','backgroundEnabled',e.currentTarget.checked)} class="h-5 w-5 accent-black dark:accent-white" /> Pakai background kategori</label>
+      {/if}
+      {#if !showDecorations || category.backgroundEnabled}
+      <HexColorControl label="Warna latar kategori" value={category.backgroundColor} on:change={e => setStyle('category','backgroundColor',e.detail)} />
+        {#if showDecorations}
+          <label class="space-y-1">Sudut kategori (px)<input type="number" min="0" max="100" step="1" aria-label="Sudut kategori" value={category.backgroundRadius} on:input={e => setStyle('category','backgroundRadius',Number(e.currentTarget.value))} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" /><span class="block text-[10px] text-neutral-500">0 untuk kotak; naikkan untuk sudut membulat.</span></label>
+        {/if}
+      {/if}
     </div>
   </details>
 
+  {/if}
   {#if showSource}
     <details>
       <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Sumber & Copyright</span><span class="text-[10px] font-normal text-neutral-500">Kredit media</span></summary>
@@ -129,9 +217,10 @@
           </label>
           <label class="space-y-1">Ukuran (px)<input type="number" min="10" max="60" step="1" value={sourceStyle.fontSize} on:input={(event) => setStyle("source", "fontSize", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" /></label>
           <label class="space-y-1">Ketebalan
-            <select value={sourceStyle.fontWeight} on:change={(event) => setStyle("source", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option></select>
+            <select value={sourceStyle.fontWeight} on:change={(event) => setStyle("source", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
           </label>
-          <label class="space-y-1">Warna<div class="flex gap-2"><input type="color" value={sourceStyle.color} aria-label="Warna sumber" on:input={(event) => setStyle("source", "color", event.currentTarget.value)} class="h-11 w-12 rounded border p-1" /><input type="text" value={sourceStyle.color} aria-label="Kode warna sumber" on:input={(event) => setStyle("source", "color", event.currentTarget.value)} class="min-h-11 min-w-0 flex-1 rounded-lg border px-2 uppercase dark:bg-[#0B0D11] dark:text-white" /></div></label>
+          <label class="space-y-1">Perataan sumber<select aria-label="Perataan sumber" value={sourceStyle.textAlign} on:change={e => setStyle('source','textAlign',e.currentTarget.value)} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label>
+          <HexColorControl label="Warna sumber" value={sourceStyle.color} on:change={e => setStyle('source','color',e.detail)} />
         </div>
       </div>
     </details>
@@ -149,3 +238,17 @@
     </div>
   {/if}
 </div>
+
+<style>
+.category-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.category-theme { display: grid; justify-items: center; gap: .35rem; min-width: 0; min-height: 44px; padding: .5rem; border: 1px solid var(--dashboard-line); border-radius: .5rem; color: var(--dashboard-ink); background: var(--dashboard-surface); }
+.category-theme:hover { border-color: var(--dashboard-accent); }
+.category-theme[aria-pressed=true] { border-color: var(--dashboard-ink); outline: 1px solid var(--dashboard-ink); }
+.category-theme:focus-visible { outline: 2px solid var(--dashboard-accent); outline-offset: 3px; }
+.category-theme-sample { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; background: #E8E5DF; border-radius: .25rem; }
+.category-theme-sample > span { padding: .3rem .45rem; font-size: 10px; font-weight: 700; }
+.type-reference { display: grid; gap: .35rem; padding: .65rem .3rem; border: 1px solid var(--dashboard-line); border-radius: .5rem; text-align: center; color: var(--dashboard-ink); background: var(--dashboard-surface-alt); }
+.type-reference span { font-size: 1.5rem; line-height: 1.1; }
+.type-reference:hover { border-color: var(--dashboard-accent); }
+.type-reference:focus-visible { outline: 2px solid var(--dashboard-accent); outline-offset: 2px; }
+</style>

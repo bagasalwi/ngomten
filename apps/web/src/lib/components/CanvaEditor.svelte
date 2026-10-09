@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, onDestroy } from "svelte";
+  import { workspaceHeight } from "$lib/workspace-height";
+  import { REELS_CARD_DEFAULTS, isReelsCard, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
+  import ReelsCardControls from "./ReelsCardControls.svelte";
+  import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -10,6 +14,7 @@
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
   };
 
+  export let templates: any[] = [];
   export let content: any;
   export let output: any;
   export let assets: any[] = [];
@@ -41,6 +46,7 @@
 
   // Presets
   const presets = [
+    { ...REELS_CARD_DEFAULTS, id: "mokultur-reels-card", name: "Mokultur Reels Card", icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
     {
       id: "mokultur-white",
       templateId: "tmpl_mokultur_white_reels",
@@ -210,7 +216,7 @@
   const initialDefaults = getBuiltInTemplateDefaults(output?.templateId || output?.config?.layoutStyle || "mokultur-white");
 
   // Editor State
-  let config = {
+  let config: Record<string, any> = {
     aspectRatio: output?.config?.aspectRatio || "9:16",
     layoutStyle: output?.config?.layoutStyle || "mokultur-white",
     category: output?.config?.category || "Know Your Culture, Anime",
@@ -272,6 +278,11 @@
     secondaryCropY: output?.config?.secondaryCropY ?? 50,
   };
 
+  if (isReelsCard(output?.templateId) || isReelsCard(output?.config?.layoutStyle)) {
+    config = { ...config, ...resolveReelsCard({ ...initialDefaults, ...output?.config }) };
+  }
+  let cardPreviewIssue = "";
+  let saveError = "";
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
 
   $: sourceAssets = (assets || []).filter((a) => a.role !== "render");
@@ -288,10 +299,42 @@
   $: isVideo = currentAsset ? currentAsset.type === "video" || currentAsset.mimeType?.includes("video") || currentAsset.originalFilename?.endsWith(".mp4") : false;
 
   // Active Tool Panel Tab
-  let activeToolTab: "presets" | "content" | "media" | "style" = "presets";
+  let activeToolTab: "presets" | "content" | "media" | "style" = "content";
+  let studioElement: HTMLDivElement;
+  let isFullscreen = false;
+  let fullscreenAvailable = false;
+  let fullscreenError = "";
+  async function toggleFullscreen() {
+    fullscreenError = "";
+    try {
+      if (document.fullscreenElement === studioElement) await document.exitFullscreen();
+      else await studioElement.requestFullscreen();
+    } catch {
+      fullscreenError = "Layar penuh belum tersedia. Coba kembali melalui tombol Layar penuh.";
+    }
+  }
+  onMount(() => {
+    fullscreenAvailable = document.fullscreenEnabled;
+    const update = () => isFullscreen = document.fullscreenElement === studioElement;
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  });
+  let desktopWorkspace = false;
+  onMount(() => {
+    const query = window.matchMedia('(min-width: 1200px) and (min-height: 680px)');
+    const update = () => {
+      desktopWorkspace = query.matches;
+      if (desktopWorkspace && activeToolTab === 'media') activeToolTab = 'content';
+    };
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  });
   let showSafeZone = false;
   let isPlaying = false;
   let videoEl: HTMLVideoElement | null = null;
+  let classicTime = 0;
+  let classicDuration = 0;
   let headlineInputEl: HTMLTextAreaElement | null = null;
   let isSaving = false;
   let saveSuccess = false;
@@ -321,10 +364,10 @@
       }
       const data = await res.json();
       if (type === "logo") {
-        config.customLogoUrl = data.url;
+        config.customLogoUrl = `/api/storage/${data.storageKey}`;
         config.logoType = "custom";
       } else {
-        config.customFooterUrl = data.url;
+        config.customFooterUrl = `/api/storage/${data.storageKey}`;
         config.footerType = "custom";
       }
       triggerAutoSave();
@@ -362,6 +405,15 @@
 
   function applyPreset(preset: typeof presets[0]) {
     activeTemplateId = (preset as any).templateId || templateIdForSlug((preset as any).layoutStyle) || activeTemplateId;
+    if (isReelsCard(preset.layoutStyle)) {
+      const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
+      config = { ...config, ...REELS_CARD_DEFAULTS, ...stored,
+        headline: config.headline, category: config.category, subtitle: config.subtitle, source: config.source,
+        mediaAssetId: config.mediaAssetId, watermark: config.watermark,
+      };
+      triggerAutoSave();
+      return;
+    }
     config.layoutStyle = preset.layoutStyle;
     config.variantId = (preset as any).variantId || "classic";
     if (!config.category) config.category = preset.category;
@@ -442,11 +494,11 @@
     }
   });
 
-  function togglePlayVideo() {
+  async function togglePlayVideo() {
     if (!videoEl) return;
     if (videoEl.paused) {
-      videoEl.play();
-      isPlaying = true;
+      try { await videoEl.play(); isPlaying = true; }
+      catch { saveError = "Video tidak dapat diputar. Periksa media lalu coba lagi."; }
     } else {
       videoEl.pause();
       isPlaying = false;
@@ -456,18 +508,37 @@
   let saveTimeout: any = null;
   function triggerAutoSave() {
     clearTimeout(saveTimeout);
+    if (isReelsCard(config.layoutStyle)) {
+      saveError = validateReelsCard(config) || "";
+      if (saveError) return;
+    }
     saveTimeout = setTimeout(async () => {
       isSaving = true;
       try {
         await onSave(config, activeTemplateId);
+        saveError = "";
         saveSuccess = true;
         setTimeout(() => (saveSuccess = false), 2000);
       } catch (err) {
+        saveError = err instanceof Error ? err.message : "Perubahan belum tersimpan. Coba lagi.";
         console.error(err);
       } finally {
         isSaving = false;
       }
     }, 500);
+  }
+
+  onDestroy(() => clearTimeout(saveTimeout));
+
+  async function renderSavedOutput() {
+    if (isReelsCard(config.layoutStyle)) {
+      const issue = validateReelsCard(config) || cardPreviewIssue;
+      if (issue) { saveError = issue; return; }
+      clearTimeout(saveTimeout);
+      try { await onSave(config, activeTemplateId); saveError = ""; }
+      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
+    }
+    await onRender();
   }
 
   async function saveAsDefault() {
@@ -502,19 +573,20 @@
   ];
 </script>
 
-<div class="space-y-6">
+<div class="reels-studio space-y-6" bind:this={studioElement} use:workspaceHeight>
+  <div class="reels-toolbar-stack space-y-3">
+  {#if fullscreenError}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{fullscreenError}</p>{/if}
+  {#if saveError}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{saveError}</p>{/if}
   <!-- Top Editor Bar -->
-  <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+  <div class="reels-toolbar flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 rounded-xl bg-black text-white dark:bg-white dark:text-black flex items-center justify-center text-lg font-bold shadow-md">
         <Icon name="templates" size={20} />
       </div>
       <div>
         <div class="flex items-center gap-2">
-          <h2 class="text-base font-black text-neutral-900 dark:text-white tracking-tight">Canva-Style News Video Editor</h2>
-          <span class="bg-neutral-100 dark:bg-white/10 border border-neutral-200 dark:border-white/20 text-neutral-800 dark:text-neutral-200 text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase">
-            WYSIWYG Studio
-          </span>
+          <h2 class="text-base font-black text-neutral-900 dark:text-white tracking-tight">Studio Reels</h2>
+
           {#if isSaving}
             <span class="text-[10px] text-neutral-500 dark:text-slate-400 animate-pulse">Menyimpan...</span>
           {:else if saveSuccess}
@@ -524,7 +596,10 @@
             </span>
           {/if}
         </div>
-        <p class="text-xs text-neutral-600 dark:text-slate-400 mt-0.5">Edit template video berita, judul, kategori, dan framing video sebelum di-publish.</p>
+        <p class="reels-toolbar-description text-xs text-neutral-600 dark:text-slate-400 mt-0.5">Atur teks dan media, lalu render video.</p>
+        <select aria-label="Template Reels" class="reels-template-select" value={presets.findIndex(p => p.layoutStyle === config.layoutStyle)} on:change={e => { const preset = presets[Number(e.currentTarget.value)]; if (preset) applyPreset(preset); }}>
+          {#each presets as preset, index}<option value={index}>{preset.name}</option>{/each}
+        </select>
       </div>
     </div>
 
@@ -541,6 +616,7 @@
         </button>
         <button
           type="button"
+          disabled={isReelsCard(config.layoutStyle)}
           on:click={() => { config.aspectRatio = "4:5"; triggerAutoSave(); }}
           class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '4:5' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
         >
@@ -548,6 +624,7 @@
         </button>
         <button
           type="button"
+          disabled={isReelsCard(config.layoutStyle)}
           on:click={() => { config.aspectRatio = "1:1"; triggerAutoSave(); }}
           class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '1:1' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
         >
@@ -581,7 +658,7 @@
 
       <button
         type="button"
-        on:click={onRender}
+        on:click={renderSavedOutput}
         disabled={isRendering}
         class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-xs disabled:opacity-50"
       >
@@ -610,13 +687,16 @@
     </div>
   {/if}
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  </div>
+  <div class="reels-workspace grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <!-- LEFT 5 COLS: Controls & Styling Toolset -->
-    <div class="lg:col-span-5 space-y-4">
+    <div class="reels-controls lg:col-span-5 space-y-4">
+      <div class="reels-primary">
       <!-- Toolset Navigation Tabs -->
-      <div class="flex items-center gap-1 bg-neutral-100 dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 p-1.5 rounded-xl text-xs font-bold">
+      <div class="reels-tool-tabs flex items-center gap-1 bg-neutral-100 dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 p-1.5 rounded-xl text-xs font-bold">
         <button
           type="button"
+          aria-pressed={activeToolTab === "presets"}
           on:click={() => (activeToolTab = "presets")}
           class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'presets' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
         >
@@ -625,6 +705,7 @@
         </button>
         <button
           type="button"
+          aria-pressed={activeToolTab === "content"}
           on:click={() => (activeToolTab = "content")}
           class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'content' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
         >
@@ -633,14 +714,19 @@
         </button>
         <button
           type="button"
+          aria-pressed={activeToolTab === "media"}
           on:click={() => (activeToolTab = "media")}
-          class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'media' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
+          class="reels-media-tab flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'media' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
         >
           <Icon name="film" size={13} />
           <span>Media & Blur</span>
         </button>
+        {#if isReelsCard(config.layoutStyle)}
+          <button type="button" on:click={() => activeToolTab = 'style'} aria-pressed={activeToolTab === 'style'} class="flex-1 min-h-11 rounded-lg px-2 {activeToolTab === 'style' ? 'bg-black text-white dark:bg-white dark:text-black' : ''}">Gaya</button>
+        {/if}
       </div>
 
+      <div class="reels-primary-body" hidden={activeToolTab === "media" && !desktopWorkspace}>
       <!-- TAB 1: PRESETS -->
       {#if activeToolTab === "presets"}
         <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
@@ -665,7 +751,9 @@
                     ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
                     : 'bg-neutral-100 dark:bg-white/5 text-neutral-700 dark:text-slate-300 group-hover:text-black dark:group-hover:text-white'
                 }">
-                  <Icon name={p.icon} size={22} />
+                  {#if isReelsCard(p.id)}
+                    <span class="relative block w-7 h-12 bg-neutral-700 rounded-sm overflow-hidden" aria-hidden="true"><span class="absolute top-1 left-2 right-2 h-1 bg-[#F1FF32]"></span><span class="absolute bottom-2 left-0.5 right-0.5 h-4 rounded bg-white"><span class="block mt-1 mx-1 h-0.5 bg-black"></span><span class="block mt-1 mx-1 h-0.5 bg-black"></span></span></span>
+                  {:else}<Icon name={p.icon} size={22} />{/if}
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between gap-2">
@@ -684,152 +772,130 @@
           </div>
         </div>
 
+      {:else if activeToolTab === "style"}
+        <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
       <!-- TAB 2: CONTENT & TEXTS -->
-      {:else if activeToolTab === "content"}
+      {:else if activeToolTab === "content" || activeToolTab === "media"}
         <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-5 shadow-sm">
-          <!-- 1. Brand & Logo -->
+          <!-- 3. Judul Berita Utama (Headline) -->
           <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="film" size={14} />
-                <span>Brand & Logo</span>
+                <Icon name="newspaper" size={14} />
+                <span>Judul Berita Utama (Inter Font)</span>
               </span>
-              <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Header Branding</span>
+              <button
+                type="button"
+                on:click={toggleBoldSelection}
+                class="px-2 py-0.5 rounded bg-neutral-100 hover:bg-black hover:text-white dark:bg-white/10 dark:hover:bg-white dark:hover:text-black text-[10px] font-black text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 transition-colors"
+                title="Beri tanda tebal pada kata terpilih (**kata**)"
+              >
+                B Tebalkan Teks
+              </button>
             </div>
 
-            <!-- Logo Preset Selector -->
-            <div>
-              <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Pilihan Logo</label>
-              <div class="grid grid-cols-3 gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "dual"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'dual' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Dual Logo
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "mokultur"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'mokultur' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Mokultur
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "ngobrolin"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'ngobrolin' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Ngobrolin
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "custom"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'custom' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Upload Kustom
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "none"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'none' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Sembunyikan
-                </button>
+            <textarea
+              bind:this={headlineInputEl}
+              rows="3"
+              bind:value={config.headline}
+              on:input={triggerAutoSave}
+              placeholder="Gunakan **kata** untuk teks tebal. Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
+              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-white font-bold leading-snug font-['Inter'] text-xs focus:outline-none focus:border-black dark:focus:border-white"
+            ></textarea>
+
+            {#if aiHeadline}
+              <button
+                type="button"
+                on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}
+                class="w-full text-left p-2 rounded-lg bg-black/5 dark:bg-white/5 border border-neutral-300 dark:border-white/20 text-neutral-800 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/10 text-[11px] font-mono flex items-center justify-between transition-colors group cursor-pointer"
+                title="Terapkan judul hasil generate AI"
+              >
+                <div class="truncate mr-2">
+                  <span class="text-[9px] uppercase font-bold block text-neutral-500 dark:text-neutral-400">Judul Terdeteksi dari AI:</span>
+                  <span class="truncate block text-black dark:text-white font-bold">{aiHeadline}</span>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-black text-white dark:bg-white dark:text-black text-[10px] font-bold shrink-0 transition-colors">
+                  Terapkan Judul
+                </span>
+              </button>
+            {/if}
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Ukuran Font</span>
+                  <span class="text-xs font-mono text-black dark:text-white font-bold">{config.headlineSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="36"
+                  max="90"
+                  step="2"
+                  bind:value={config.headlineSize}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Line Height</span>
+                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.85"
+                  max="1.60"
+                  step="0.02"
+                  bind:value={config.headlineLineHeight}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Letter Spacing</span>
+                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="-3.0"
+                  max="4.0"
+                  step="0.1"
+                  bind:value={config.headlineLetterSpacing}
+                  on:input={triggerAutoSave}
+                  class="w-full accent-black dark:accent-white"
+                />
               </div>
             </div>
 
-            <!-- Custom Logo Upload Box (when custom is active) -->
-            {#if config.logoType === "custom"}
-              <div class="p-3 rounded-xl bg-neutral-50 dark:bg-white/5 border border-neutral-200 dark:border-white/20 space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-neutral-900 dark:text-white">Unggah Logo Sendiri (PNG Transparan / WebP)</span>
-                  {#if config.customLogoUrl}
-                    <button
-                      type="button"
-                      on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}
-                      class="text-[10px] text-red-500 hover:underline font-bold"
-                    >
-                      Hapus
-                    </button>
-                  {/if}
-                </div>
-                {#if config.customLogoUrl}
-                  <div class="flex items-center gap-3 p-2 bg-white dark:bg-[#0B0D11] rounded-lg border border-neutral-200 dark:border-white/10">
-                    <img src={config.customLogoUrl} alt="Custom Logo" class="h-8 max-w-[120px] object-contain" />
-                    <span class="text-[10px] text-neutral-600 dark:text-slate-400 truncate flex-1">Logo Kustom Terpasang</span>
-                  </div>
-                {/if}
-
-                <label class="block w-full cursor-pointer">
-                  <div class="w-full py-2 px-3 rounded-lg border border-dashed border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-center text-neutral-600 dark:text-slate-300 text-xs flex items-center justify-center gap-2 bg-neutral-50 dark:bg-[#0B0D11]/60">
-                    {#if isUploadingBranding}
-                      <div class="w-3.5 h-3.5 border-2 border-neutral-400 dark:border-white/30 border-t-black dark:border-t-white rounded-full animate-spin"></div>
-                      <span>Mengunggah Logo...</span>
-                    {:else}
-                      <Icon name="upload" size={13} />
-                      <span>{config.customLogoUrl ? "Ganti File Logo" : "Pilih File Logo dari Perangkat"}</span>
-                    {/if}
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/png,image/webp,image/jpeg,image/svg+xml"
-                    on:change={(e) => handleBrandingUpload(e, "logo")}
-                    class="hidden"
-                  />
-                </label>
-                {#if brandingUploadError}
-                  <p class="text-[10px] text-red-400">{brandingUploadError}</p>
-                {/if}
+            <div class="flex items-center justify-between pt-1">
+              <label class="block text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Warna Judul</label>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  on:click={() => { config.headlineColor = '#000000'; triggerAutoSave(); }}
+                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#000000' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-white text-black border-neutral-300 dark:border-white/20'}"
+                >
+                  Hitam
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.headlineColor = '#FFFFFF'; triggerAutoSave(); }}
+                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#FFFFFF' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-white/10 dark:text-white dark:border-white/20'}"
+                >
+                  Putih
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.headlineColor = '#F1FF32'; triggerAutoSave(); }}
+                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#F1FF32' ? 'bg-[#F1FF32] text-black border-[#F1FF32]' : 'bg-[#F1FF32]/20 text-neutral-800 dark:text-[#F1FF32] border-[#F1FF32]/30'}"
+                >
+                  Neon
+                </button>
               </div>
-            {/if}
-
-            {#if config.logoType !== "none"}
-              <!-- Logo Scale & Position -->
-              <div class="grid grid-cols-2 gap-3 pt-1">
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Ukuran Logo</label>
-                    <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.logoScale || 0.8) * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0.4"
-                    max="1.6"
-                    step="0.05"
-                    bind:value={config.logoScale}
-                    on:input={triggerAutoSave}
-                    class="w-full accent-black dark:accent-white"
-                  />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Posisi Logo</label>
-                  <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
-                    <button
-                      type="button"
-                      on:click={() => { config.logoPosition = "left"; triggerAutoSave(); }}
-                      class="py-1 rounded border {config.logoPosition === 'left' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
-                    >
-                      Kiri
-                    </button>
-                    <button
-                      type="button"
-                      on:click={() => { config.logoPosition = "center"; triggerAutoSave(); }}
-                      class="py-1 rounded border {config.logoPosition === 'center' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
-                    >
-                      Tengah
-                    </button>
-                    <button
-                      type="button"
-                      on:click={() => { config.logoPosition = "right"; triggerAutoSave(); }}
-                      class="py-1 rounded border {config.logoPosition === 'right' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
-                    >
-                      Kanan
-                    </button>
-                  </div>
-                </div>
-              </div>
-            {/if}
+            </div>
           </div>
 
           <!-- 2. Kategori & Badge -->
@@ -989,127 +1055,6 @@
               </div>
             </div>
           {/if}
-
-          <!-- 3. Judul Berita Utama (Headline) -->
-          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="newspaper" size={14} />
-                <span>Judul Berita Utama (Inter Font)</span>
-              </span>
-              <button
-                type="button"
-                on:click={toggleBoldSelection}
-                class="px-2 py-0.5 rounded bg-neutral-100 hover:bg-black hover:text-white dark:bg-white/10 dark:hover:bg-white dark:hover:text-black text-[10px] font-black text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 transition-colors"
-                title="Beri tanda tebal pada kata terpilih (**kata**)"
-              >
-                B Tebalkan Teks
-              </button>
-            </div>
-
-            <textarea
-              bind:this={headlineInputEl}
-              rows="3"
-              bind:value={config.headline}
-              on:input={triggerAutoSave}
-              placeholder="Gunakan **kata** untuk teks tebal. Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-white font-bold leading-snug font-['Inter'] text-xs focus:outline-none focus:border-black dark:focus:border-white"
-            ></textarea>
-
-            {#if aiHeadline}
-              <button
-                type="button"
-                on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}
-                class="w-full text-left p-2 rounded-lg bg-black/5 dark:bg-white/5 border border-neutral-300 dark:border-white/20 text-neutral-800 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/10 text-[11px] font-mono flex items-center justify-between transition-colors group cursor-pointer"
-                title="Terapkan judul hasil generate AI"
-              >
-                <div class="truncate mr-2">
-                  <span class="text-[9px] uppercase font-bold block text-neutral-500 dark:text-neutral-400">Judul Terdeteksi dari AI:</span>
-                  <span class="truncate block text-black dark:text-white font-bold">{aiHeadline}</span>
-                </div>
-                <span class="px-2.5 py-1 rounded bg-black text-white dark:bg-white dark:text-black text-[10px] font-bold shrink-0 transition-colors">
-                  Terapkan Judul
-                </span>
-              </button>
-            {/if}
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Ukuran Font</span>
-                  <span class="text-xs font-mono text-black dark:text-white font-bold">{config.headlineSize}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="36"
-                  max="90"
-                  step="2"
-                  bind:value={config.headlineSize}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Line Height</span>
-                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.85"
-                  max="1.60"
-                  step="0.02"
-                  bind:value={config.headlineLineHeight}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Letter Spacing</span>
-                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="-3.0"
-                  max="4.0"
-                  step="0.1"
-                  bind:value={config.headlineLetterSpacing}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-1">
-              <label class="block text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Warna Judul</label>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  on:click={() => { config.headlineColor = '#000000'; triggerAutoSave(); }}
-                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#000000' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-white text-black border-neutral-300 dark:border-white/20'}"
-                >
-                  Hitam
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.headlineColor = '#FFFFFF'; triggerAutoSave(); }}
-                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#FFFFFF' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-white/10 dark:text-white dark:border-white/20'}"
-                >
-                  Putih
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.headlineColor = '#F1FF32'; triggerAutoSave(); }}
-                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#F1FF32' ? 'bg-[#F1FF32] text-black border-[#F1FF32]' : 'bg-[#F1FF32]/20 text-neutral-800 dark:text-[#F1FF32] border-[#F1FF32]/30'}"
-                >
-                  Neon
-                </button>
-              </div>
-            </div>
-          </div>
 
           <!-- 4. Rangkuman / Subtitle (Opsional) -->
           <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
@@ -1286,10 +1231,165 @@
               </div>
             {/if}
           </div>
+          <!-- 1. Brand & Logo -->
+          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Icon name="film" size={14} />
+                <span>Brand & Logo</span>
+              </span>
+              <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Header Branding</span>
+            </div>
+
+            <!-- Logo Preset Selector -->
+            <div>
+              <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Pilihan Logo</label>
+              <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "dual"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'dual' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Dual Logo
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "mokultur"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'mokultur' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Mokultur
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "ngobrolin"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'ngobrolin' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Ngobrolin
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "custom"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'custom' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Upload Kustom
+                </button>
+                <button
+                  type="button"
+                  on:click={() => { config.logoType = "none"; triggerAutoSave(); }}
+                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'none' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
+                >
+                  Sembunyikan
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Logo Upload Box (when custom is active) -->
+            {#if config.logoType === "custom"}
+              <div class="p-3 rounded-xl bg-neutral-50 dark:bg-white/5 border border-neutral-200 dark:border-white/20 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-neutral-900 dark:text-white">Unggah Logo Sendiri (PNG Transparan / WebP)</span>
+                  {#if config.customLogoUrl}
+                    <button
+                      type="button"
+                      on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}
+                      class="text-[10px] text-red-500 hover:underline font-bold"
+                    >
+                      Hapus
+                    </button>
+                  {/if}
+                </div>
+                {#if config.customLogoUrl}
+                  <div class="flex items-center gap-3 p-2 bg-white dark:bg-[#0B0D11] rounded-lg border border-neutral-200 dark:border-white/10">
+                    <img src={config.customLogoUrl} alt="Custom Logo" class="h-8 max-w-[120px] object-contain" />
+                    <span class="text-[10px] text-neutral-600 dark:text-slate-400 truncate flex-1">Logo Kustom Terpasang</span>
+                  </div>
+                {/if}
+
+                <label class="block w-full cursor-pointer">
+                  <div class="w-full py-2 px-3 rounded-lg border border-dashed border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-center text-neutral-600 dark:text-slate-300 text-xs flex items-center justify-center gap-2 bg-neutral-50 dark:bg-[#0B0D11]/60">
+                    {#if isUploadingBranding}
+                      <div class="w-3.5 h-3.5 border-2 border-neutral-400 dark:border-white/30 border-t-black dark:border-t-white rounded-full animate-spin"></div>
+                      <span>Mengunggah Logo...</span>
+                    {:else}
+                      <Icon name="upload" size={13} />
+                      <span>{config.customLogoUrl ? "Ganti File Logo" : "Pilih File Logo dari Perangkat"}</span>
+                    {/if}
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/png,image/webp,image/jpeg,image/svg+xml"
+                    on:change={(e) => handleBrandingUpload(e, "logo")}
+                    class="hidden"
+                  />
+                </label>
+                {#if brandingUploadError}
+                  <p class="text-[10px] text-red-400">{brandingUploadError}</p>
+                {/if}
+              </div>
+            {/if}
+
+            {#if config.logoType !== "none"}
+              <!-- Logo Scale & Position -->
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Ukuran Logo</label>
+                    <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.logoScale || 0.8) * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.4"
+                    max="1.6"
+                    step="0.05"
+                    bind:value={config.logoScale}
+                    on:input={triggerAutoSave}
+                    class="w-full accent-black dark:accent-white"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Posisi Logo</label>
+                  <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      on:click={() => { config.logoPosition = "left"; triggerAutoSave(); }}
+                      class="py-1 rounded border {config.logoPosition === 'left' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
+                    >
+                      Kiri
+                    </button>
+                    <button
+                      type="button"
+                      on:click={() => { config.logoPosition = "center"; triggerAutoSave(); }}
+                      class="py-1 rounded border {config.logoPosition === 'center' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
+                    >
+                      Tengah
+                    </button>
+                    <button
+                      type="button"
+                      on:click={() => { config.logoPosition = "right"; triggerAutoSave(); }}
+                      class="py-1 rounded border {config.logoPosition === 'right' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
+                    >
+                      Kanan
+                    </button>
+                  </div>
+                </div>
+              </div>
+            {/if}
+          </div>
+
         </div>
 
-      <!-- TAB 3: MEDIA & BLUR -->
-      {:else if activeToolTab === "media"}
+      {/if}
+      </div>
+      </div>
+      <!-- Media stays beside text on desktop; the same panel is tabbed on mobile. -->
+      <div class="reels-media" hidden={activeToolTab !== 'media' && !desktopWorkspace}>
+        <h3 class="reels-media-heading">Media &amp; Blur</h3>
+        <div class="reels-media-body space-y-4">
+      {#if isReelsCard(config.layoutStyle)}
+        <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+      {/if}
+
+        {#if isReelsCard(config.layoutStyle)}<ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />{/if}
         <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
           <div class="space-y-4 text-xs">
             <!-- Asset Selector -->
@@ -1443,19 +1543,23 @@
             </div>
           </div>
         </div>
-      {/if}
+        </div>
+      </div>
     </div>
 
     <!-- CENTER & RIGHT 7 COLS: Live Interactive Canvas Preview Card -->
-    <div class="order-first lg:order-none lg:col-span-7">
-      <div class="canva-preview-panel lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-5 shadow-xs space-y-4 flex flex-col items-stretch">
-        <!-- Live Render Preview Card Header -->
-        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
+    <div class="reels-preview order-first min-w-0 lg:order-none lg:col-span-7 lg:self-stretch">
+      <div data-preview-panel data-fit-container class="canva-preview-panel bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-4 shadow-xs gap-3 flex flex-col items-stretch">
+        <!-- Live Preview Card Header -->
+        <div class="reels-preview-heading w-full flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
           <div class="flex items-center gap-2">
-            <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render Preview</span>
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 uppercase font-mono">WYSIWYG</span>
+            <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render</span>
+
           </div>
           <div class="flex items-center gap-2">
+            {#if fullscreenAvailable}
+              <button type="button" class="reels-fullscreen min-h-11 rounded-lg border border-neutral-300 px-2.5 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10" aria-pressed={isFullscreen} on:click={toggleFullscreen}>{isFullscreen ? 'Kembali' : 'Layar penuh'}</button>
+            {/if}
             {#if config.aspectRatio === "9:16"}
               <button
                 type="button"
@@ -1466,17 +1570,17 @@
                 {showSafeZone ? "Sembunyikan ruler" : "Ruler caption"}
               </button>
             {/if}
-            <span class="font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{config.aspectRatio === '9:16' ? '1080 × 1920 (9:16)' : config.aspectRatio === '4:5' ? '1080 × 1350 (4:5)' : '1080 × 1080 (1:1)'}</span>
+            <span class="reels-preview-dimensions font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{config.aspectRatio === '9:16' ? '1080 × 1920 (9:16)' : config.aspectRatio === '4:5' ? '1080 × 1350 (4:5)' : '1080 × 1080 (1:1)'}</span>
           </div>
         </div>
 
         <!-- Media Player & Play Control -->
-        {#if isVideo && currentAsset}
-          <div class="order-first flex flex-wrap items-center justify-center gap-3">
+        {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle)}
+          <div class="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               on:click={togglePlayVideo}
-              class="px-4 py-1.5 rounded-full text-xs font-extrabold bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              class="min-h-11 px-4 py-1.5 rounded-full text-xs font-extrabold bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
             >
               <Icon name={isPlaying ? "pause" : "play"} size={13} class="text-white dark:text-black" />
               <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
@@ -1508,11 +1612,14 @@
             {/each}
           </div>
         {/if}
+        {#if isReelsCard(config.layoutStyle)}
+          <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} />
+        {:else}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview
           ratio={config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'}
           baseWidth={360}
-          viewportOffset={380}
+          fitPanel={true}
           class="canva-preview-canvas overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
@@ -1575,12 +1682,12 @@
 
           <!-- 2. Foreground Media Layer (Positioned and Scaled) -->
           {#if config.layoutStyle === "mokultur-white"}
-            {@const vTop = Math.round(120 + (config.mediaOffsetY || 0) * 0.33)}
-            {@const vWidth = Math.min(350, Math.round(336 * (config.mediaScale || 1.0)))}
-            {@const vHeight = Math.min(235, Math.round(190 * (config.mediaScale || 1.0)))}
+            {@const vTop = (360 + Math.round(config.mediaOffsetY || 0)) / 3}
+            {@const vWidth = Math.min(1050, Math.round(1008 * (config.mediaScale || 1))) / 3}
+            {@const vHeight = Math.min(650, Math.round(570 * (config.mediaScale || 1))) / 3}
             <div
-              class="absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-auto rounded-2xl overflow-hidden shadow-md border border-black/5 bg-black transition-all duration-150"
-              style="top: {vTop}px; width: {vWidth}px; height: {vHeight}px;"
+              class="absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-auto overflow-hidden border border-black/10 bg-black"
+              data-classic-media style="top: {vTop}px; width: {vWidth}px; height: {vHeight}px; border-radius: {44 / 3}px;"
             >
               {#if isVideo}
                 <video
@@ -1590,6 +1697,9 @@
                   playsinline
                   controls={false}
                   loop
+                  on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
+                  on:timeupdate={() => classicTime = videoEl?.currentTime || 0}
+                  on:seeked={() => classicTime = videoEl?.currentTime || 0}
                   on:play={() => (isPlaying = true)}
                   on:pause={() => (isPlaying = false)}
                 ></video>
@@ -1605,6 +1715,7 @@
                 <button
                   type="button"
                   on:click={togglePlayVideo}
+                  aria-label={isPlaying ? 'Jeda video di kanvas' : 'Putar video di kanvas'}
                   class="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/10 transition-colors group cursor-pointer"
                 >
                   <div class="w-10 h-10 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -1657,18 +1768,18 @@
         {#if isPopCultureReel(config.layoutStyle)}
           <!-- Shared preview includes the editorial overlay. -->
         {:else if config.layoutStyle === "mokultur-white"}
-          {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const logoH = Math.round(48 * (config.logoScale || 0.8)) / 3}
           {@const bScale = config.badgeScale || 1.0}
-          {@const vTop = Math.round(120 + (config.mediaOffsetY || 0) * 0.33)}
-          {@const vHeight = Math.min(235, Math.round(190 * (config.mediaScale || 1.0)))}
+          {@const vTop = (360 + Math.round(config.mediaOffsetY || 0)) / 3}
+          {@const vHeight = Math.min(650, Math.round(570 * (config.mediaScale || 1))) / 3}
           {@const textTop = vTop + vHeight + 8}
-          {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
+          {@const wmH = Math.round(28 * (config.watermarkScale || 1)) / 3}
 
           <!-- Top Logo (Dual / Single / Custom / None) -->
           {#if config.logoType !== "none"}
-            <div class="absolute top-[23px] inset-x-3 z-20 flex items-center {config.logoPosition === 'left' ? 'justify-start' : config.logoPosition === 'right' ? 'justify-end' : 'justify-center'} pointer-events-none transition-all">
+            <div style="top: {70 / 3}px;" class="absolute inset-x-0 z-20 flex items-center {config.logoPosition === 'left' ? 'justify-start' : config.logoPosition === 'right' ? 'justify-end' : 'justify-center'} pointer-events-none transition-all">
               {#if config.logoType === "dual"}
-                <div class="flex items-center gap-2">
+                <div class="flex items-center" style="gap: {16 / 3}px;">
                   <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain transition-all" style="height: {logoH}px;" />
                   <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain transition-all" style="height: {logoH}px;" />
                 </div>
@@ -1684,16 +1795,16 @@
 
           <!-- Below Video Section: Category Badges + Inter Headline + Source (Rapat & Rapi) -->
           <div
-            class="absolute inset-x-3 z-20 flex flex-col items-center text-center gap-1.5 pointer-events-none transition-all duration-150"
-            style="top: {textTop}px;"
+            class="absolute z-20 flex flex-col items-center text-center gap-1 pointer-events-none"
+            data-classic-copy style="top: {textTop}px; left: {50 / 3}px; right: {50 / 3}px; font-family: Inter, sans-serif;"
           >
             <!-- Category Pills in #F1FF32 (Pill Standar, Bersih Tanpa Shadow / Bukan Italic) -->
-            <div class="flex items-center justify-center gap-1 flex-wrap">
+            <div class="flex items-center justify-center flex-wrap" style="gap: {8 / 3}px;">
               {#each (config.category || "Know Your Culture, Anime").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
-                    class="rounded-full font-bold inline-block leading-none transition-all"
-                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.max(6.5, Math.round(8.5 * bScale))}px; padding: {Math.max(2, Math.round(2.5 * bScale))}px {Math.max(5, Math.round(8 * bScale))}px;"
+                    class="rounded-full font-bold inline-block"
+                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.round(26 * bScale) / 3}px; line-height: 1.2; padding: {Math.max(3, Math.round(7 * bScale)) / 3}px {Math.max(12, Math.round(24 * bScale)) / 3}px;"
                   >
                     {cat.trim()}
                   </span>
@@ -1702,24 +1813,24 @@
             </div>
 
             <!-- Inter Headline: Besar Proporsional dengan Line-height Rapat -->
-            <div class="px-1 text-center">
+            <div class="w-full text-center">
               <h1
                 class="font-['Inter'] text-center tracking-tight"
-                style="color: {config.headlineColor || '#000000'}; font-size: {Math.max(14, Math.round((config.headlineSize || 64) * 0.35))}px; line-height: {config.headlineLineHeight || 1.14}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) * 0.35}px;"
+                style="color: {config.headlineColor || '#000000'}; font-size: {(config.headlineSize || 64) / 3}px; line-height: {config.headlineLineHeight || 1.14}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) / 3}px; font-weight: 400; overflow-wrap: anywhere;"
               >
                 {@html renderHeadlineHtml(config.headline, config.headlineColor)}
               </h1>
             </div>
 
             {#if config.showSubtitle && config.subtitle}
-              <p class="text-[8.5px] font-medium leading-snug max-w-[320px] text-center" style="color: {config.subtitleColor || '#475569'};">
+              <p class="text-[8px] font-medium max-w-[320px] text-center" style="line-height: 1.35; color: {config.subtitleColor || '#475569'};">
                 {config.subtitle}
               </p>
             {/if}
 
             <!-- Source / Legal line (Based on AI Copyright) -->
             {#if config.source}
-              <div class="font-['Inter'] text-[8px] font-extrabold uppercase text-slate-900 tracking-wider text-center mt-0.5 max-w-[320px] leading-tight">
+              <div class="font-['Inter'] font-extrabold uppercase text-center" style="font-size: {16 / 3}px; color: #111827; letter-spacing: {0.8 / 3}px; max-width: {940 / 3}px; margin-top: {2 / 3}px; overflow-wrap: anywhere;">
                 {config.source}
               </div>
             {/if}
@@ -2089,9 +2200,20 @@
           </div>
         {/if}
       </ScaledPreview>
-
+      {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
+        <div class="w-full space-y-2">
+          <div class="flex flex-wrap justify-center gap-2 items-center text-xs text-neutral-600 dark:text-slate-300">
+            <button type="button" class="min-h-11 px-3 rounded-lg border border-neutral-300 dark:border-white/20 hover:bg-neutral-100 dark:hover:bg-white/10" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}>Awal video</button>
+            <output class="tabular-nums">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>
+          </div>
+          <label class="block text-xs text-neutral-600 dark:text-slate-300">Posisi playback<input aria-label="Posisi playback" class="w-full min-h-11 accent-black dark:accent-white" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
+        </div>
+      {/if}
+      {/if}
+      </div>
+    </div>
       <!-- Render Status & Output Player (satu baris di bawah preview, tanpa pemutar besar) -->
-      <div class="mt-4 w-full space-y-3">
+      <div class="reels-results mt-4 w-full space-y-3">
       {#if pendingRender}
         <div class="w-full rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#12151C]" aria-live="polite">
           <p class="text-xs font-bold text-neutral-900 dark:text-white">Render selesai di perangkat</p>
@@ -2128,7 +2250,61 @@
         </div>
       {/if}
       </div>
-    </div>
-  </div>
 </div>
 </div>
+
+<style>
+  .reels-primary-body[hidden] { display: none; }
+  .reels-media[hidden] { display: none; }
+  .reels-media-heading { display: none; }
+  .reels-template-select { max-width: 15rem; width: 100%; min-height: 2rem; margin-top: .25rem; border: 1px solid var(--dashboard-line); border-radius: .375rem; background: var(--dashboard-surface); color: var(--dashboard-ink); font-size: .75rem; padding-inline: .375rem; }
+  .reels-primary-body { padding-top: 1rem; }
+  .reels-studio:fullscreen { box-sizing: border-box; width: 100%; height: 100dvh !important; padding: .75rem; background: var(--dashboard-bg); overflow: auto; }
+  .reels-results { grid-column: 1 / -1; order: -1; }
+  @media (min-width: 1024px) {
+    .reels-results { order: 1; }
+  }
+  @media (min-width: 1200px) and (min-height: 680px) {
+    .reels-studio { height: var(--workspace-height); min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(320px, 28vw, 420px); grid-template-rows: auto minmax(0, 1fr) auto; gap: .75rem; }
+    .reels-toolbar-stack { grid-column: 1 / 3; grid-row: 1; min-width: 0; max-height: min(12rem, 30dvh); overflow-y: auto; }
+    .reels-primary { grid-column: 1; grid-row: 2; }
+    .reels-media { grid-column: 2; grid-row: 2; }
+    .reels-studio > :global(*) { margin-block: 0; }
+    .reels-toolbar { flex-direction: row; flex-wrap: wrap; padding: .75rem; gap: .75rem; flex-shrink: 0; }
+    .reels-toolbar-description { display: none; }
+    .reels-toolbar > div:first-child > div:last-child { display: flex; align-items: center; gap: .75rem; }
+    .reels-toolbar > div:first-child > div:first-child { display: none; }
+    .reels-template-select { margin: 0; min-height: 2rem !important; }
+    .reels-toolbar h2 { font-size: .875rem; }
+    .reels-workspace { display: contents; }
+    .reels-controls { display: contents; }
+    .reels-primary, .reels-media { min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); overflow: hidden; }
+    .reels-media[hidden] { display: flex; }
+    .reels-primary-body[hidden] { display: block; }
+    .reels-controls > * { margin: 0; }
+    .reels-tool-tabs { flex-shrink: 0; border: 0; border-bottom: 1px solid var(--dashboard-line); border-radius: 0; padding: .375rem; }
+    .reels-tool-tabs button { min-height: 2.75rem; }
+    .reels-media-tab { display: none; }
+    .reels-media-heading { display: flex; align-items: center; min-height: 3.5rem; padding: .75rem 1rem; font-size: .75rem; font-weight: 700; border-bottom: 1px solid var(--dashboard-line); }
+    .reels-primary-body, .reels-media-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .75rem; }
+    .reels-primary-body > :global(div), .reels-media-body > :global(div) { padding: .25rem; border: 0; box-shadow: none; border-radius: 0; }
+    .reels-preview { grid-column: 3; grid-row: 1 / 4; order: 0; display: flex; flex-direction: column; min-height: 0; gap: .75rem; }
+    .reels-preview-heading { flex-wrap: nowrap; padding-bottom: .5rem; }
+    .reels-preview-heading button { min-height: 2rem; }
+    .reels-preview-dimensions { display: none; }
+    .canva-preview-panel :global(button) { min-height: 2rem; }
+    .canva-preview-panel :global(input[type="range"]) { min-height: 1.5rem; }
+    .canva-preview-panel :global(.reels-playback-meta) { display: none; }
+    .canva-preview-panel { flex: 1; min-height: 0; overflow-y: auto; gap: .5rem; padding: .75rem; }
+    .reels-results { grid-column: 1 / 3; grid-row: 3; max-height: 7rem; overflow-y: auto; margin: 0; }
+    .reels-results > div { padding: .5rem .75rem; border-radius: .75rem; }
+    .reels-results:empty { display: none; }
+  }
+
+  @font-face {
+    font-family: Inter;
+    src: url('/fonts/InterVariable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+  }
+</style>

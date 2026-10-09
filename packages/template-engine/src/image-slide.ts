@@ -1,8 +1,10 @@
+import { renderNewsPosterHtml } from "./news-poster";
+import { renderCinemaImageHtml } from "./cinema-images";
 import { renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -31,20 +33,30 @@ export interface ImageSlideInput {
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
 const text = (value: unknown) => (value === undefined || value === null ? "" : String(value));
 
+export function slideEditorialCopy(slideType: string | undefined, content: Record<string, any>) {
+  const titleKey = slideType === "textImage" ? "heading" : slideType === "quote" ? "quote" : slideType === "closing" ? "cta" : slideType === "fullImage" ? "headline" : "title";
+  const summaryKey = slideType === "textImage" ? "body" : slideType === "quote" ? "note" : slideType === "closing" ? "handle" : "subtitle";
+  return { headline: text(content[titleKey] ?? content.title ?? content.heading ?? content.headline), summary: text(content[summaryKey]) };
+}
+
 /**
  * Satu-satunya pemetaan slide → HTML untuk desain gambar.
  * Menambah template baru cukup di sini, bukan di tiap renderer.
  */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
   const { design, content: c, images, logoUrl, footerUrl, style } = input;
-  const headline = text(c.title || c.heading);
+  const { headline, summary } = slideEditorialCopy(input.slideType, c);
 
   if (input.slideType === "fullImage") {
     return renderFullImageHtml({
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
-      headline: text(c.headline), source: text(c.source), overlay: c.overlay,
+      headline: text(c.headline), source: text(c.source), overlay: c.overlay, style,
     });
   }
+
+  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, style });
+
+  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, style });
 
   if (design === "fact-card") {
     return renderMokulturFactCardHtml({
@@ -55,7 +67,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
 
   if (design === "news-new") {
     return renderMokulturNewsNewHtml({
-      highlight: text(c.badge), headline, summary: text(c.subtitle || c.body), source: text(c.source),
+      highlight: text(c.badge), headline, summary, source: text(c.source),
       images: [
         { url: images.primary || "", cropX: num(c.cropX), cropY: num(c.cropY) },
         { url: images.secondary || "", cropX: num(c.secondaryCropX), cropY: num(c.secondaryCropY) },
@@ -70,7 +82,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     imageUrl: images.primary,
     // Inset hanya dipakai Spotlight; desain lain mengabaikannya (sama seperti render server sebelumnya).
     secondaryImageUrl: design === "spotlight" ? images.secondary : undefined,
-    headline, category: text(c.badge), summary: text(c.subtitle || c.body), source: text(c.source),
+    headline, category: text(c.badge), summary, source: text(c.source),
     logoUrl, footerUrl,
     cropX: num(c.cropX), cropY: num(c.cropY),
     secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),

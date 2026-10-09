@@ -27,7 +27,7 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
 }
 
 async function waitForFrame(frame: HTMLIFrameElement): Promise<void> {
-  if (frame.dataset.loaded === "true" || frame.contentDocument?.readyState === "complete") {
+  if (frame.dataset.loaded === "true") {
     // srcdoc can finish before the caller attaches the load listener.
   } else {
     await new Promise<void>((resolve, reject) => {
@@ -39,6 +39,11 @@ async function waitForFrame(frame: HTMLIFrameElement): Promise<void> {
   if (!document) throw new Error("Preview document unavailable");
   await document.fonts.ready;
   await Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => undefined)));
+  const layoutStarted = performance.now();
+  while ((document.querySelector("[data-adaptive-frame]") && document.body.dataset.layoutReady !== "true") || document.body.dataset.highlightReady === "false") {
+    if (performance.now() - layoutStarted > 15000) throw new Error("Preview layout timed out");
+    await new Promise((resolve) => window.setTimeout(resolve, 16));
+  }
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
@@ -52,11 +57,34 @@ async function htmlToPng(html: string, width: number, height: number): Promise<B
   try {
     await waitForFrame(frame);
     const sourceDocument = frame.contentDocument!;
-    const styles = Array.from(sourceDocument.querySelectorAll("style")).map((style) => style.textContent || "").join("\n");
-    const body = sourceDocument.body.innerHTML;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden"><style>${styles}</style>${body}</div></foreignObject></svg>`;
+    const styles = Array.from(sourceDocument.querySelectorAll("style")).map((style) => style.textContent || "").join("\n").replace(/@import\s+[^;]+;/g, "");
+    const body = sourceDocument.body.cloneNode(true) as HTMLElement;
+    body.querySelectorAll("script").forEach((script) => script.remove());
+    // SVG image documents cannot fetch external images. Embed every source and logo.
+    await Promise.all(Array.from(body.querySelectorAll("img")).map(async (image) => {
+      if (!image.src || image.src.startsWith("data:")) return;
+      const response = await fetch(image.src);
+      if (!response.ok) throw new Error("Gambar untuk ekspor tidak dapat dimuat.");
+      const blob = await response.blob();
+      image.src = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Gambar untuk ekspor tidak dapat dibaca."));
+        reader.readAsDataURL(blob);
+      });
+      image.removeAttribute("srcset");
+    }));
+    body.style.width = `${width}px`;
+    body.style.height = `${height}px`;
+    const style = sourceDocument.createElement("style");
+    style.textContent = styles;
+    body.prepend(style);
+    // XMLSerializer closes void tags and escapes text correctly for SVG/XHTML.
+    // Retain the body element: template container units depend on its CSS rules.
+    const markup = new XMLSerializer().serializeToString(body);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
     const image = new Image();
-    image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await image.decode();
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -64,7 +92,6 @@ async function htmlToPng(html: string, width: number, height: number): Promise<B
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas is unavailable");
     context.drawImage(image, 0, 0, width, height);
-    URL.revokeObjectURL(image.src);
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png"));
   } finally {
     frame.remove();

@@ -31,3 +31,11 @@ test("Mokultur News New accepts one to three images only in single mode", () => 
   expect(validateImageDraftIntent({ ...base, imageMode: "carousel", sourceAssetIds: ["one"] })).toContain("tidak tersedia");
 });
 import { validateImageDraftIntent } from "../packages/content-engine/src/image-content";
+
+
+test("carousel accepts one source image for Classic and News Poster", () => {
+  for (const imageTemplateId of ["tmpl_mokultur_white_images", "tmpl_mokultur_news_poster_images"]) {
+    expect(validateImageDraftIntent({ imageTemplateId, imageMode: "carousel", variantId: "classic", sourceAssetIds: ["one"] })).toBeNull();
+    expect(validateImageDraftIntent({ imageTemplateId, imageMode: "carousel", variantId: "classic", sourceAssetIds: [] })).not.toBeNull();
+  }
+});

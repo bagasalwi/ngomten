@@ -3,3 +3,4 @@ export * from "./types";
 export * from "./rendering";
 export * from "./schemas";
 export * from "./video-links";
+export * from "./work-identity";

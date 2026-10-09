@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { buildImageSourceKey, buildSourceKey, contentEngine, inferMediaType, isSupportedImageBytes, validateImageDraftIntent } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { JobType, parseVideoLink } from "@mokusocial/shared";
+import { JobType, parseVideoLink, WorkIdentitySchema } from "@mokusocial/shared";
 import { count, desc, eq } from "drizzle-orm";
 import { IMAGE_DESIGNS, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { getWorkflowProgress } from "$lib/workflow";
@@ -44,6 +44,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   if (requestContentType.includes("multipart/form-data")) {
     const form = await request.formData();
+    let workIdentity;
+    if (form.has("workIdentity")) {
+      try { workIdentity = WorkIdentitySchema.parse(JSON.parse(String(form.get("workIdentity")))); }
+      catch { throw error(400, "Identitas anime / film tidak valid."); }
+    }
     const repeatedFiles = form.getAll("sourceFiles").filter((value): value is File => value instanceof File && value.size > 0);
     const legacyFile = form.get("sourceFile");
     const sourceFiles = repeatedFiles.length > 0 ? repeatedFiles : legacyFile instanceof File && legacyFile.size > 0 ? [legacyFile] : [];
@@ -75,6 +80,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const sourceKey = isImageBatch ? buildImageSourceKey(uploadBytesList) : buildSourceKey({ sourceType: "upload", uploadBytes });
     const result = await contentEngine.createContent({
       sourceType: "upload",
+      workIdentity,
       sourceKey,
       uploadBytes,
       originalFilename: sourceFiles[0].name,
@@ -156,9 +162,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
                 : { badge: "KULTUR", heading: result.content.title, body: context || sourceText || "", image: assetId, source: "" },
               styleOverrides: { variantId },
             }));
-        if (!isNewsNew && effectiveImageMode === "carousel" && slides.length === 1) {
-          slides.push({ templateSlideType: "textImage", content: { badge: "KULTUR", heading: result.content.title, body: context || sourceText || "", image: sourceAssetIds[0], source: "" }, styleOverrides: { variantId } });
-        }
         await contentEngine.createOutput({
           contentId: result.content.id,
           type: "carousel",
@@ -181,6 +184,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
 
   const body = await request.json().catch(() => ({}));
+  const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
+  if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
   const sourceType = body.sourceType === "manual" ? "text" : body.sourceType || "x";
   if (!["x", "url", "text"].includes(sourceType)) {
     throw error(400, "sourceType must be url, x, text, or a multipart upload");
@@ -194,6 +199,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
   const result = await contentEngine.createContent({
     sourceType: videoLink?.platform || sourceType,
+    workIdentity: identity?.success ? identity.data : undefined,
     sourceUrl: videoLink?.url,
     sourceText: body.sourceText,
     context: body.context,

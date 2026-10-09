@@ -5,7 +5,8 @@ import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 const config = {
   preprocess: vitePreprocess(),
   kit: {
-    adapter: adapter(),
+    // Stage release builds separately from the directory used by the live service.
+    adapter: adapter({ out: process.env.MOKUSOCIAL_BUILD_DIR || "build" }),
     alias: {
       $lib: "src/lib",
     },

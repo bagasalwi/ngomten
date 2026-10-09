@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
 import {
+  isReelsCard, validateReelsCard,
   pickTemplateDefaultConfig,
   resolveTemplateConfig,
   validateTemplateDefaultConfig,
@@ -37,6 +38,10 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
 
   const designConfig = pickTemplateDefaultConfig(body.config);
   const defaultConfig = resolveTemplateConfig(template.slug, template.defaultConfig || {}, designConfig);
+  if (isReelsCard(template.id)) {
+    const issue = validateReelsCard(defaultConfig);
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
   try {
     await db.update(schema.templates).set({
       defaultConfig,

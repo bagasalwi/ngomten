@@ -14,7 +14,7 @@ import {
   formatCaptionCategory,
 } from "@mokusocial/caption-engine";
 import { getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
-import { resolveTemplateConfig } from "../../../packages/template-engine/src/index";
+import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { createHash } from "node:crypto";
 
 export class JobWorker {
@@ -457,7 +457,7 @@ export class JobWorker {
           }
         }
 
-        if (!primaryVideo && sourceImages.length > 0 && !existingOutputs.some((output) => ["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images", "tmpl_mokultur_news_new_images"].includes(output.templateId || ""))) {
+        if (!primaryVideo && sourceImages.length > 0 && !existingOutputs.some((output) => Boolean(imageDesignForTemplate(output.templateId || "")))) {
           await db.insert(schema.templates).values({
             id: "tmpl_mokultur_white_images",
             name: "Mokultur Classic White Images (1080x1350)",
@@ -484,9 +484,9 @@ export class JobWorker {
             createdAt: new Date(),
             updatedAt: new Date(),
           });
-          const slideCount = imageMode === "carousel" && sourceImages.length === 1 ? 2 : sourceImages.length;
+          const slideCount = sourceImages.length;
           for (let index = 0; index < slideCount; index++) {
-            const asset = sourceImages[index === 1 && sourceImages.length === 1 ? 0 : index];
+            const asset = sourceImages[index];
             await db.insert(schema.carouselSlides).values({
               id: `sld_${Date.now()}_${index + 1}_${Math.random().toString(36).slice(2, 5)}`,
               outputId: imageOutputId,
