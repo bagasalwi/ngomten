@@ -9,6 +9,7 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
+  import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -722,7 +723,10 @@
         <section class="ins-section" aria-labelledby="reels-headline-heading">
           <div class="ins-heading">
             <h3 id="reels-headline-heading">Judul</h3>
-            <button type="button" class="ins-mini-button" on:click={toggleBoldSelection} title="Tebalkan kata yang dipilih dengan **kata**"><strong>B</strong> Tebalkan</button>
+            <span class="flex gap-2">
+              <button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(config.headline || ""); if (next !== config.headline) { config.headline = next; triggerAutoSave(); } }}>Aa Kapital</button>
+              <button type="button" class="ins-mini-button" on:click={toggleBoldSelection} title="Tebalkan kata yang dipilih dengan **kata**"><strong>B</strong> Tebalkan</button>
+            </span>
           </div>
           <textarea
             bind:this={headlineInputEl}

@@ -9,6 +9,7 @@
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
+  import { capitalizeWords } from "$lib/text";
 
   /** Page data; slides and assets are updated optimistically through this binding. */
   export let data: any;
@@ -120,6 +121,13 @@
   function markOutputEdited() {
     if (output?.status !== "rendered") return;
     data = { ...data, outputs: (data.outputs || []).map((item: any) => item.id === output.id ? { ...item, status: "ready" } : item) };
+  }
+
+  /** "Kapital": capitalizes the first letter of every word in a title field. */
+  function capitalizeSlideField(key: string) {
+    const current = String(currentSlide?.content?.[key] ?? "");
+    const next = capitalizeWords(current);
+    if (next !== current) updateSlideField(key, next);
   }
 
   function updateSlideField(key: string, value: string) {
@@ -572,10 +580,11 @@
                 <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="ins-input" />
                 <span class="ins-hint">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
               </label>
-              <label for="slide-field-2" class="ins-label">Judul
+              <div class="ins-label">
+                <span class="ins-label-row"><label for="slide-field-2">Judul</label><button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("title")}>Aa Kapital</button></span>
                 <textarea id="slide-field-2" rows="3" value={currentSlide.content.title || ""} on:input={(event) => updateSlideField("title", event.currentTarget.value)} class="ins-input font-semibold"></textarea>
                 <span class="ins-hint">Enter untuk baris baru. Tulis **kata** untuk penekanan tebal.</span>
-              </label>
+              </div>
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label">Fakta singkat
                   <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="ins-input"></textarea>
@@ -586,9 +595,10 @@
                 <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="ins-input"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "textImage"}
-              <label for="slide-field-4" class="ins-label">Judul halaman
+              <div class="ins-label">
+                <span class="ins-label-row"><label for="slide-field-4">Judul halaman</label><button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("heading")}>Aa Kapital</button></span>
                 <input id="slide-field-4" type="text" value={currentSlide.content.heading || ""} on:input={(event) => updateSlideField("heading", event.currentTarget.value)} class="ins-input font-semibold" />
-              </label>
+              </div>
               <label for="slide-field-5" class="ins-label">Isi
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="ins-input"></textarea>
               </label>
@@ -603,9 +613,10 @@
                 </select>
               </label>
               {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
-                <label class="ins-label">Judul overlay
-                  <textarea rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="ins-input"></textarea>
-                </label>
+                <div class="ins-label">
+                  <span class="ins-label-row"><label for="slide-overlay-headline">Judul overlay</label><button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("headline")}>Aa Kapital</button></span>
+                  <textarea id="slide-overlay-headline" rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="ins-input"></textarea>
+                </div>
               {/if}
             {:else if currentSlide.templateSlideType === "quote"}
               <label for="slide-field-7" class="ins-label">Kutipan

@@ -440,6 +440,9 @@ html.light textarea::placeholder {
   .ins-mini-button[aria-pressed="true"] { border-color: var(--dashboard-ink); background: var(--dashboard-ink); color: var(--dashboard-surface); }
   .ins-mini-button:disabled { opacity: .5; cursor: not-allowed; }
   .ins-mini-button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
+  .ins-label-row > label { color: inherit; font: inherit; }
+  .title-case-button { padding-inline: .65rem; font-size: .75rem; }
+  .ins-label-row:has(.title-case-button) { align-items: center; }
   .color-dot { display: inline-block; width: .8rem; height: .8rem; flex-shrink: 0; border: 1px solid rgba(0,0,0,.25); border-radius: 999px; }
 
   /* Split inspector (desktop): Teks and Media & Gaya side by side, each scrolling on its own. */
