@@ -185,7 +185,6 @@ describe("Another: caption generation", () => {
     expect(r.warnings.some((w) => w.field === "studio" && w.code === "studio_overridden" && w.modelValue === "Madhouse")).toBe(true);
     expect(r.research).toBeUndefined(); // all fields verified, no web research needed
     expect(r.caption.renderedCaption).toBe([
-      "## Another dan Kutukan Kelas 3-3",
       "Ada rasa dingin yang muncul setiap kali nama Misaki Mei disebut.",
       "Koichi pindah ke sekolah baru dan perlahan menyadari kelasnya menyimpan rahasia mematikan.",
       "Anime/Film: Another\nStudio: P.A. Works\nGenre/Status: Horror / Mystery / Completed\nRelease: 2012-01-10",

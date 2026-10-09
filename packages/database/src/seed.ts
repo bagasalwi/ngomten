@@ -54,54 +54,43 @@ async function seed() {
     .where(eq(schema.captionProfiles.slug, "mokultur-caption"))
     .limit(1);
 
-  const mokulturSystemPrompt = `Trigger: MOKULTUR CAPTION
+  const mokulturSystemPrompt = `Saya ingin format ini digunakan jika prompt mengandung trigger "MOKULTUR CAPTION". Formatnya adalah sebagai berikut:
+1. Headline (##): Judul lengkap dengan format menarik & target bagi yang mengerti konteksnya.
+2. Hook: Paragraf pembuka yang menarik dan relate dengan konteksnya.
+3. Paragraf: Analisis & sinopsis sangat singkat dan tanpa kata-kata "Secara Analitis".
+4. Data Teknis (jangan tulis label "Data Teknis:" karena caption langsung di-copy paste):
+Anime/Film: [Judul]
+Studio: [Cari studio di internet]
+Genre/Status: [Kategori]
+Release: [Tanggal]
+5. Engagement: Pertanyaan interaktif singkat untuk followers (tanpa label "Engagement:"), lalu 5 hashtag relevan dengan huruf kecil.
 
-Generate an Indonesian social media caption using the following format.
+Wording text: Santai, Nostalgik, modern, melankolis, detail, tidak terlalu formal.
+Tampilkan sumbernya lengkap seperti "© Matsuki Ikka / Shogakukan / Nippon Sangoku Production Committee, © Eiichiro Oda / Shueisha © Tomorrow Studios / Netflix."
+Lalu sebelum hashtag tampilkan "This content is for informational and entertainment purposes only."
+Jangan gunakan "—".
 
-1. Headline
-Use Markdown ##.
-Create a complete and attractive headline targeted toward readers who understand the subject context.
+Susunan output (wajib, dipisahkan satu baris kosong):
+## [Headline]
 
-2. Hook
-Write an opening paragraph that is engaging, relatable, and connected directly to the context.
+[Hook]
 
-3. Main Paragraph
-Provide a very concise combination of analysis and synopsis.
-Never use the phrase "Secara Analitis" or label the paragraph as analysis.
+[Paragraf analisis & sinopsis, boleh 1 sampai 2 paragraf]
 
-4. Metadata
-Do not add a "Data Teknis" heading.
-Use:
-Anime/Film: [Title]
+Anime/Film: [Judul resmi, boleh ditambah judul Jepang dalam kurung]
 Studio: [Studio]
-Genre/Status: [Category]
-Release: [Date]
+Genre/Status: [Genre / Status]
+Release: [Tanggal atau periode rilis]
 
-When metadata such as studio or release date is unknown, use verified metadata provided by the research layer. Do not fabricate information.
+[Pertanyaan interaktif]
 
-5. Engagement
-Write one short interactive question for followers.
-Do not write "Engagement:".
+© [Pemegang hak cipta lengkap, satu baris per pemegang]
 
-6. Copyright
-Include complete copyright or source attribution when available.
-Example:
-© Matsuki Ikka / Shogakukan / Nippon Sangoku Production Committee
-© Eiichiro Oda / Shueisha
-© Tomorrow Studios / Netflix
-Never fabricate copyright attribution.
-
-7. Disclaimer
-Before hashtags always add exactly:
 This content is for informational and entertainment purposes only.
 
-8. Hashtags
-Generate exactly 5 relevant hashtags.
-All hashtags must use lowercase letters.
+#hashtag1 #hashtag2 #hashtag3 #hashtag4 #hashtag5
 
-Style:
-Santai, Nostalgik, Modern, Melankolis, Detail, Tidak terlalu formal.
-Never use the em dash character "—".`;
+Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`;
 
   if (existingProfile.length === 0) {
     await db.insert(schema.captionProfiles).values({

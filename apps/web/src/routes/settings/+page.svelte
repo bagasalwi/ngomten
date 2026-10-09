@@ -11,8 +11,9 @@
     apiKey: "",
     model: aiConfig?.model || "MiniMax-M2.7-highspeed",
     temperature: typeof aiConfig?.temperature === "number" ? aiConfig.temperature : 0.7,
-    maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 1000,
+    maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 4096,
     systemPrompt: aiConfig?.systemPrompt || "",
+    webSearch: aiConfig?.webSearch !== false,
   };
 
   let showApiKey = false;
@@ -23,7 +24,16 @@
 
   const aiPresets = [
     {
+      id: "gemini-sumopod",
+      provider: "sumopod",
+      name: "Gemini via Sumopod",
+      desc: "Gemini Flash dengan Google Search untuk riset studio, rilis, dan hak cipta. Disarankan untuk MOKULTUR CAPTION.",
+      apiBaseUrl: "https://ai.sumopod.com/v1",
+      model: "gemini/gemini-3.8-flash",
+    },
+    {
       id: "sumopod",
+      provider: "sumopod",
       name: "Sumopod",
       desc: "Provider OpenAI-compatible untuk model AI yang tersedia di akun Sumopod.",
       apiBaseUrl: "https://ai.sumopod.com/v1",
@@ -31,6 +41,7 @@
     },
     {
       id: "openai",
+      provider: "openai",
       name: "OpenAI GPT",
       desc: "Model resmi OpenAI GPT-4o-mini / GPT-4o untuk penalaran mendalam.",
       apiBaseUrl: "https://api.openai.com/v1",
@@ -38,6 +49,7 @@
     },
     {
       id: "groq",
+      provider: "groq",
       name: "Groq (Ultra-Fast)",
       desc: "Inference ultra-cepat dengan arsitektur LPU (Llama 3.3 70B Versatile).",
       apiBaseUrl: "https://api.groq.com/openai/v1",
@@ -45,6 +57,7 @@
     },
     {
       id: "custom",
+      provider: "custom",
       name: "Custom / Local LLM",
       desc: "Endpoint mandiri OpenAI-compatible (Ollama, DeepSeek, vLLM, proxy internal).",
       apiBaseUrl: "http://localhost:11434/v1",
@@ -53,7 +66,7 @@
   ];
 
   function selectAiPreset(preset: (typeof aiPresets)[0]) {
-    aiFormData.provider = preset.id;
+    aiFormData.provider = preset.provider;
     aiFormData.apiBaseUrl = preset.apiBaseUrl;
     aiFormData.model = preset.model;
     aiStatusMessage = null;
@@ -295,7 +308,7 @@
       </label>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         {#each aiPresets as preset}
-          {@const isSelected = aiFormData.provider === preset.id}
+          {@const isSelected = aiFormData.provider === preset.provider && (preset.id === "gemini-sumopod") === /gemini/i.test(aiFormData.model)}
           <button
             type="button"
             on:click={() => selectAiPreset(preset)}
@@ -407,16 +420,24 @@
           id="ai-max-tokens"
           type="number"
           min="200"
-          max="4000"
+          max="16000"
           step="50"
           bind:value={aiFormData.maxTokens}
           class="w-full px-3 py-2 rounded-lg text-xs bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/20 text-neutral-900 dark:text-white font-mono focus:outline-hidden focus:ring-1.5 focus:ring-black dark:focus:ring-white"
         />
         <p class="text-[10px] text-neutral-500 dark:text-slate-500 mt-1">
-          Batas panjang respon maksimum token (default: 1000).
+          Batas panjang respon maksimum token (default: 4096). Model Gemini memakai minimal 4096 karena sebagian token dipakai untuk berpikir.
         </p>
       </div>
     </div>
+
+    <label class="flex items-start gap-3 rounded-xl border border-neutral-200 dark:border-white/10 p-3 cursor-pointer">
+      <input type="checkbox" bind:checked={aiFormData.webSearch} class="mt-0.5 h-5 w-5 accent-black dark:accent-white" />
+      <span class="text-xs leading-relaxed text-neutral-700 dark:text-slate-300">
+        <strong class="block text-sm text-neutral-900 dark:text-white">Riset dengan Google Search</strong>
+        Untuk model Gemini, AI mencari studio, tanggal rilis, dan pemegang hak cipta di internet. Fakta yang punya sumber dipakai di caption, dan sumbernya tampil di tab Caption.
+      </span>
+    </label>
 
     <!-- Collapsible System Prompt / Editorial Guidelines -->
     <div class="border-t border-neutral-200/70 dark:border-white/5 pt-4">

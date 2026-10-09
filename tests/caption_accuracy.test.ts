@@ -14,6 +14,8 @@ export const MODEL_OUTPUT = [
   "This content is for informational and entertainment purposes only.",
   "#perfectblue #satoshikon #anime #mokultur #psychological",
 ].join("\n\n");
+/** The headline becomes the content title; the copy-paste caption starts at the hook. */
+export const RENDERED = MODEL_OUTPUT.split("\n\n").slice(1).join("\n\n");
 
 function mockAI(content: string, capture?: (body: any) => void) {
   globalThis.fetch = (async (input: any, init?: any) => {
@@ -39,8 +41,8 @@ describe("format preservation", () => {
     });
     // Verified facts (KB has 2 copyright lines for Perfect Blue) take priority deterministically,
     // so the rendered copyright block now includes both verified lines.
+    expect(res.headline).toBe("Perfect Blue dan Cermin yang Retak");
     expect(res.renderedCaption).toBe([
-      "## Perfect Blue dan Cermin yang Retak",
       "Ada film yang terasa makin relevan seiring waktu.",
       "Mima meninggalkan dunia idol dan identitasnya mulai kabur di antara layar dan kenyataan.",
       "Anime/Film: Perfect Blue\nStudio: Madhouse\nGenre/Status: Psychological Thriller / Classic Film\nRelease: 1997-02-28",
@@ -64,7 +66,7 @@ describe("format preservation", () => {
         copyright: [{ value: "© 1997 Satoshi Kon / Madhouse / Rex Entertainment", source: "manual", confidence: 1 }],
       },
     });
-    expect(res.renderedCaption).toBe(MODEL_OUTPUT);
+    expect(res.renderedCaption).toBe(RENDERED);
   });
 
   it("sends verified facts in the user prompt, not only system prompt", async () => {

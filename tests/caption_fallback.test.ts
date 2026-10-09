@@ -129,7 +129,6 @@ describe("editorial fallback metadata", () => {
     expect(r.research?.status).toBe("not_configured");
     // Renderer format: same sections, same order, same spacing.
     expect(r.caption.renderedCaption).toBe([
-      "## Dandelion Hours dan Musim yang Tertunda",
       "Ada judul baru yang mulai ramai dibicarakan di linimasa.",
       "Detail produksinya belum banyak dibuka, tapi antusiasme penonton sudah terasa.",
       "Anime/Film: Dandelion Hours\nStudio: Tidak terverifikasi\nGenre/Status: Anime / Pop Culture\nRelease: Belum diumumkan",

@@ -95,8 +95,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     context,
     trigger,
     sourceText: content.sourceText || undefined,
+    // Sent separately so the "utamakan konteks" option survives custom notes.
     additionalInstruction: body.additionalInstruction,
-    customNotes: body.customNotes || body.additionalInstruction,
+    customNotes: body.customNotes,
     verifiedFacts,
     titleHint,
     fallbackTitle: content.title || undefined,
@@ -108,6 +109,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       temperature: aiConfig.temperature,
       maxTokens: aiConfig.maxTokens,
       systemPrompt: aiConfig.systemPrompt,
+      webSearch: aiConfig.webSearch,
     },
   });
   const captionResult = report.caption;
@@ -133,6 +135,12 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       researchFacts: report.researchFacts,
       research: report.research,
       editorialFallback: report.editorialFallback,
+      // Google Search sources (Gemini grounding) and unsourced copyright lines offered as suggestions.
+      webSources: report.webGrounding?.sources,
+      webQueries: report.webGrounding?.queries,
+      copyrightSuggestions: report.copyrightSuggestions,
+      provider: aiConfig.provider,
+      model: aiConfig.model,
       // Deterministic main tags (entityType policy, never AI output).
       tags: report.tags,
       category: report.category,

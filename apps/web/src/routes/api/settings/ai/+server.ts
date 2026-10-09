@@ -22,6 +22,7 @@ export const POST: RequestHandler = async ({ request }) => {
     if (body.temperature !== undefined) updates.temperature = parseFloat(body.temperature);
     if (body.maxTokens !== undefined) updates.maxTokens = parseInt(body.maxTokens, 10);
     if (body.systemPrompt !== undefined) updates.systemPrompt = String(body.systemPrompt);
+    if (body.webSearch !== undefined) updates.webSearch = Boolean(body.webSearch);
 
     const saved = await saveAiConfig(updates);
     return json({

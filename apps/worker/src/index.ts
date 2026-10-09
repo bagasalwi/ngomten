@@ -312,6 +312,7 @@ export class JobWorker {
                 temperature: aiConfig.temperature,
                 maxTokens: aiConfig.maxTokens,
                 systemPrompt: aiConfig.systemPrompt,
+                webSearch: aiConfig.webSearch,
               },
             });
             generatedCaption = autoReport.caption;
@@ -333,6 +334,9 @@ export class JobWorker {
                 researchFacts: autoReport.researchFacts,
                 research: autoReport.research,
                 editorialFallback: autoReport.editorialFallback,
+                webSources: autoReport.webGrounding?.sources,
+                webQueries: autoReport.webGrounding?.queries,
+                copyrightSuggestions: autoReport.copyrightSuggestions,
                 tags: autoReport.tags,
                 category: autoReport.category,
               },
@@ -586,6 +590,7 @@ export class JobWorker {
             temperature: aiConfig.temperature,
             maxTokens: aiConfig.maxTokens,
             systemPrompt: aiConfig.systemPrompt,
+            webSearch: aiConfig.webSearch,
           },
         });
         const captionResult = report.caption;

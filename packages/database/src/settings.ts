@@ -11,6 +11,8 @@ export interface StoredAiConfig {
   temperature: number;
   maxTokens: number;
   systemPrompt?: string;
+  /** Google Search grounding for Gemini models (via Sumopod). Defaults to on. */
+  webSearch?: boolean;
 }
 
 export const DEFAULT_AI_CONFIG: StoredAiConfig = {
@@ -19,7 +21,8 @@ export const DEFAULT_AI_CONFIG: StoredAiConfig = {
   apiKey: "",
   model: "MiniMax-M2.7-highspeed",
   temperature: 0.7,
-  maxTokens: 1000,
+  maxTokens: 4096,
+  webSearch: true,
 };
 
 export async function getAiConfig(): Promise<StoredAiConfig> {
@@ -40,6 +43,7 @@ export async function getAiConfig(): Promise<StoredAiConfig> {
         temperature: typeof val.temperature === "number" ? val.temperature : DEFAULT_AI_CONFIG.temperature,
         maxTokens: typeof val.maxTokens === "number" ? val.maxTokens : DEFAULT_AI_CONFIG.maxTokens,
         systemPrompt: val.systemPrompt || undefined,
+        webSearch: typeof val.webSearch === "boolean" ? val.webSearch : DEFAULT_AI_CONFIG.webSearch,
       });
     }
   } catch (err) {
@@ -53,6 +57,7 @@ export async function getAiConfig(): Promise<StoredAiConfig> {
     model: process.env.AI_MODEL || DEFAULT_AI_CONFIG.model,
     temperature: DEFAULT_AI_CONFIG.temperature,
     maxTokens: DEFAULT_AI_CONFIG.maxTokens,
+    webSearch: DEFAULT_AI_CONFIG.webSearch,
   });
 }
 

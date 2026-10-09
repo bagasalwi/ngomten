@@ -219,7 +219,7 @@ export function buildEditorialFallback(entityType?: EntityType, inputTitle?: str
 }
 
 /** Per-field provenance so downstream (UI, approvals, publishing) can tell facts from fillers. */
-export type ProvenanceStatus = "verified" | "grounded_source" | "research_unverified" | "editorial_fallback";
+export type ProvenanceStatus = "verified" | "grounded_source" | "web_grounded" | "research_unverified" | "editorial_fallback";
 export interface FieldProvenance {
   status: ProvenanceStatus;
   value: string;
@@ -229,9 +229,26 @@ export interface FieldProvenance {
 }
 export type MetadataProvenance = Record<MetadataField | "copyright", FieldProvenance>;
 
-export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBlock?: boolean } = {}): string {
+export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBlock?: boolean; webSearch?: boolean } = {}): string {
   const v = (x?: VerifiedFact) => usableFact(x) ?? "TBA";
   const cr = (f.copyright ?? []).map((c) => c.value);
+  if (opts.webSearch) {
+    return [
+      "VERIFIED FACTS (wajib dipakai apa adanya; TBA artinya belum diketahui):",
+      `Entity type: ${f.entityType ?? "unknown"}`,
+      `Anime/Film: ${v(f.title)}`,
+      `Studio: ${v(f.studio)}`,
+      `Genre/Status: ${v(f.genreStatus)}`,
+      `Release: ${v(f.release)}`,
+      `Copyright: ${cr.length ? cr.join(" | ") : "TBA"}`,
+      "",
+      "ATURAN FAKTA:",
+      "- Nilai di atas yang bukan TBA wajib disalin apa adanya.",
+      "- Untuk field TBA, cari lewat Google Search: judul resmi (dan judul Jepang), studio animasi, genre/status, tanggal atau periode rilis, serta pemegang hak cipta resmi (mangaka / penerbit / production committee).",
+      "- Jangan mengarang. Kalau tetap tidak ditemukan, tulis Belum diumumkan, dan jangan tulis baris © yang tidak bisa dipastikan.",
+      "- Jika entity type person/studio/company/event, subjek bukan judul anime.",
+    ].join("\n");
+  }
   const tbaRule = opts.withEditorialBlock
     ? "- Salin metadata di atas apa adanya. Field bernilai TBA diisi dari blok RESEARCH/EDITORIAL FALLBACK di bawah, bukan dikarang."
     : "- Salin metadata di atas apa adanya. Field bernilai TBA ditulis TBA.";

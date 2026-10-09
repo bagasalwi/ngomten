@@ -170,6 +170,49 @@ export function normalizeCaptionText(text: string): string {
     .trim();
 }
 
+/** Web sources returned by Google Search grounding (Gemini via an OpenAI-compatible proxy). */
+export interface WebGrounding {
+  /** Text segments of the answer that the search results support. */
+  supportedText: string[];
+  /** Search results the model used, in grounding-chunk order. */
+  sources: { title: string; uri: string }[];
+  /** Per supported segment, the indices into `sources`. */
+  supports: { text: string; sourceIndices: number[] }[];
+  queries: string[];
+}
+
+/** True for providers that accept the Google Search tool through the chat-completions API. */
+export function supportsWebSearch(model: string): boolean {
+  return /gemini/i.test(model);
+}
+
+/** Reads Gemini grounding metadata as forwarded by LiteLLM-style proxies (Sumopod). */
+export function parseWebGrounding(data: any): WebGrounding | undefined {
+  const raw = data?.vertex_ai_grounding_metadata;
+  const items: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const sources: WebGrounding["sources"] = [];
+  const supports: WebGrounding["supports"] = [];
+  const queries: string[] = [];
+  for (const item of items) {
+    const offset = sources.length;
+    for (const chunk of item?.groundingChunks ?? []) {
+      sources.push({ title: String(chunk?.web?.title ?? chunk?.retrievedContext?.title ?? "Sumber web"), uri: String(chunk?.web?.uri ?? chunk?.retrievedContext?.uri ?? "") });
+    }
+    for (const support of item?.groundingSupports ?? []) {
+      const text = String(support?.segment?.text ?? "").trim();
+      if (text) supports.push({ text, sourceIndices: (support?.groundingChunkIndices ?? []).map((i: number) => i + offset) });
+    }
+    for (const q of item?.webSearchQueries ?? []) queries.push(String(q));
+  }
+  // Some proxies only forward OpenAI-style url citations.
+  for (const a of data?.choices?.[0]?.message?.annotations ?? []) {
+    const c = a?.url_citation;
+    if (c?.url && !sources.some((s) => s.uri === c.url)) sources.push({ title: String(c.title ?? "Sumber web"), uri: String(c.url) });
+  }
+  if (!sources.length && !supports.length) return undefined;
+  return { supportedText: supports.map((s) => s.text), sources, supports, queries };
+}
+
 /**
  * Renders structured MokulturCaptionResult into exact Mokultur spacing (Section 36)
  */
@@ -186,8 +229,8 @@ export function renderMokulturCaption(value: MokulturCaptionResult): string {
       ? value.copyright.join("\n")
       : "";
 
+  // The headline becomes the content/design title; the copy-paste caption starts at the hook.
   const sections = [
-    `## ${value.headline}`,
     value.hook,
     value.body,
     metadataBlock,
@@ -274,54 +317,44 @@ export function validateMokulturCaption(caption: MokulturCaptionResult): Validat
   };
 }
 
-export const DEFAULT_MOKULTUR_SYSTEM_PROMPT = `Trigger: MOKULTUR CAPTION
+/** The user's own "MOKULTUR CAPTION" instruction, followed by the output contract the parser relies on. */
+export const DEFAULT_MOKULTUR_SYSTEM_PROMPT = `Saya ingin format ini digunakan jika prompt mengandung trigger "MOKULTUR CAPTION". Formatnya adalah sebagai berikut:
+1. Headline (##): Judul lengkap dengan format menarik & target bagi yang mengerti konteksnya.
+2. Hook: Paragraf pembuka yang menarik dan relate dengan konteksnya.
+3. Paragraf: Analisis & sinopsis sangat singkat dan tanpa kata-kata "Secara Analitis".
+4. Data Teknis (jangan tulis label "Data Teknis:" karena caption langsung di-copy paste):
+Anime/Film: [Judul]
+Studio: [Cari studio di internet]
+Genre/Status: [Kategori]
+Release: [Tanggal]
+5. Engagement: Pertanyaan interaktif singkat untuk followers (tanpa label "Engagement:"), lalu 5 hashtag relevan dengan huruf kecil.
 
-Generate an Indonesian social media caption using the following format.
+Wording text: Santai, Nostalgik, modern, melankolis, detail, tidak terlalu formal.
+Tampilkan sumbernya lengkap seperti "© Matsuki Ikka / Shogakukan / Nippon Sangoku Production Committee, © Eiichiro Oda / Shueisha © Tomorrow Studios / Netflix."
+Lalu sebelum hashtag tampilkan "This content is for informational and entertainment purposes only."
+Jangan gunakan "—".
 
-1. Headline
-Use Markdown ##.
-Create a complete and attractive headline targeted toward readers who understand the subject context.
+Susunan output (wajib, dipisahkan satu baris kosong):
+## [Headline]
 
-2. Hook
-Write an opening paragraph that is engaging, relatable, and connected directly to the context.
+[Hook]
 
-3. Main Paragraph
-Provide a very concise combination of analysis and synopsis.
-Never use the phrase "Secara Analitis" or label the paragraph as analysis.
+[Paragraf analisis & sinopsis, boleh 1 sampai 2 paragraf]
 
-4. Metadata
-Do not add a "Data Teknis" heading.
-Use:
-Anime/Film: [Title]
+Anime/Film: [Judul resmi, boleh ditambah judul Jepang dalam kurung]
 Studio: [Studio]
-Genre/Status: [Category]
-Release: [Date]
+Genre/Status: [Genre / Status]
+Release: [Tanggal atau periode rilis]
 
-When metadata such as studio or release date is unknown, use verified metadata provided by the research layer. Do not fabricate information.
+[Pertanyaan interaktif]
 
-5. Engagement
-Write one short interactive question for followers.
-Do not write "Engagement:".
+© [Pemegang hak cipta lengkap, satu baris per pemegang]
 
-6. Copyright
-Include complete copyright or source attribution when available.
-Example:
-© Matsuki Ikka / Shogakukan / Nippon Sangoku Production Committee
-© Eiichiro Oda / Shueisha
-© Tomorrow Studios / Netflix
-Never fabricate copyright attribution.
-
-7. Disclaimer
-Before hashtags always add exactly:
 This content is for informational and entertainment purposes only.
 
-8. Hashtags
-Generate exactly 5 relevant hashtags.
-All hashtags must use lowercase letters.
+#hashtag1 #hashtag2 #hashtag3 #hashtag4 #hashtag5
 
-Style:
-Santai, Nostalgik, Modern, Melankolis, Detail, Tidak terlalu formal.
-Never use the em dash character "—".`;
+Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`;
 
 export interface ResearchSummary {
   provider: string;
@@ -344,6 +377,10 @@ export interface CaptionGenerationReport {
   researchFacts?: VerifiedFacts;
   research?: ResearchSummary;
   editorialFallback?: EditorialFallback;
+  /** Google Search sources used by the model (Gemini grounding), when web search ran. */
+  webGrounding?: WebGrounding;
+  /** Copyright lines the model wrote that no source backs; shown in the UI as suggestions. */
+  copyrightSuggestions: string[];
   /** Deterministic main tags from entityType (never from AI output). */
   tags: CaptionTag[];
   /** `tags` joined in template category format, e.g. "Know Your Culture, Anime". */
@@ -355,6 +392,28 @@ export interface MetadataFillOptions {
   research?: VerifiedFacts;
   /** Explicit editorial fallback. When omitted, empty fields render as "TBA" (legacy behaviour). */
   fallback?: EditorialFallback;
+  /** Google Search grounding of the AI answer. Values backed by it count as sourced. */
+  webGrounding?: WebGrounding;
+}
+
+/** First source URL of a grounded segment containing `value`, or undefined when no segment backs it. */
+function webSourceFor(value: string, web: WebGrounding | undefined): string | undefined {
+  if (!web) return undefined;
+  const needle = normalizeTitle(value);
+  if (!needle) return undefined;
+  const support = web.supports.find((s) => normalizeTitle(s.text).includes(needle));
+  if (!support) return undefined;
+  return web.sources[support.sourceIndices[0]]?.uri ?? "";
+}
+
+/** A copyright line counts as sourced when the line, or its leading rights holder, appears in a grounded segment. */
+function webBacksCopyright(line: string, web: WebGrounding | undefined): boolean {
+  if (!web) return false;
+  if (webSourceFor(line.replace(/^©\s*/, ""), web) !== undefined) return true;
+  const holder = line.replace(/^©\s*/, "").replace(/^\d{4}\s*/, "").split("/")[0]?.trim() ?? "";
+  if (holder.length < 3 || /production committee|project|製作委員会/i.test(holder)) return false;
+  const hay = normalizeTitle(web.supportedText.join(" "));
+  return hay.includes(normalizeTitle(holder));
 }
 
 /** Deterministically overwrites metadata/copyright in a generated caption.
@@ -364,8 +423,9 @@ export interface MetadataFillOptions {
 export function enforceVerifiedMetadata(
   caption: MokulturCaptionResult, facts: VerifiedFacts, groundingText: string,
   fill: MetadataFillOptions = {},
-): { caption: MokulturCaptionResult; warnings: FactWarning[]; provenance: MetadataProvenance } {
+): { caption: MokulturCaptionResult; warnings: FactWarning[]; provenance: MetadataProvenance; copyrightSuggestions: string[] } {
   const warnings: FactWarning[] = [];
+  const web = fill.webGrounding;
   const nonWork = facts.entityType && !WORK_ENTITY_TYPES.includes(facts.entityType) && facts.entityType !== "general";
   const provenance = {} as MetadataProvenance;
   const pick = (field: MetadataField, modelValue?: string): string => {
@@ -381,6 +441,20 @@ export function enforceVerifiedMetadata(
     if (mv && allowGrounding && !isEditorialFallbackValue(mv) && isGrounded(mv, groundingText)) {
       provenance[field] = { status: "grounded_source", value: mv, source: "source_text" };
       return mv;
+    }
+    // Values the model found with Google Search: kept when a search result backs them.
+    if (mv && web && allowGrounding && !isPlaceholder(mv) && mv !== "TBA" && !isEditorialFallbackValue(mv)) {
+      const sourceUrl = webSourceFor(mv, web);
+      if (sourceUrl !== undefined) {
+        provenance[field] = { status: "web_grounded", value: mv, source: "google_search", sourceUrl: sourceUrl || undefined };
+        return mv;
+      }
+      // Title and genre are naming/classification of what was searched, not standalone claims.
+      if (field === "title" || field === "genreStatus") {
+        provenance[field] = { status: "web_grounded", value: mv, source: "google_search_answer", sourceUrl: web.sources[0]?.uri };
+        warnings.push({ field, code: `${field}_search_unmatched`, modelValue: mv });
+        return mv;
+      }
     }
     const fb = fill.fallback?.[field];
     // The model is expected to echo research/fallback values; that is not an "unverified" invention.
@@ -408,18 +482,25 @@ export function enforceVerifiedMetadata(
   };
   const factCopyright = (facts.copyright ?? []).map((c) => usableFact(c)).filter(Boolean) as string[];
   let copyright = factCopyright;
+  const copyrightSuggestions: string[] = [];
   if (copyright.length) {
     provenance.copyright = { status: "verified", value: copyright.join(" | "), source: facts.copyright?.[0]?.source };
   } else {
     const hay = normalizeTitle(groundingText);
     const fbCopyright = fill.fallback?.copyright ?? [];
     copyright = caption.copyright.filter((c) => !isPlaceholder(c) && hay.includes(normalizeTitle(c)));
+    const fromSource = copyright.length > 0;
+    const fromWeb = caption.copyright.filter((c) => !copyright.includes(c) && !isPlaceholder(c) && webBacksCopyright(c, web));
+    copyright = [...copyright, ...fromWeb];
     for (const c of caption.copyright) {
       if (copyright.includes(c) || fbCopyright.includes(c)) continue;
       warnings.push({ field: "copyright", code: "copyright_unverified", modelValue: c });
+      if (!isPlaceholder(c)) copyrightSuggestions.push(normalizeCaptionText(c));
     }
     if (copyright.length) {
-      provenance.copyright = { status: "grounded_source", value: copyright.join(" | "), source: "source_text" };
+      provenance.copyright = fromSource
+        ? { status: "grounded_source", value: copyright.join(" | "), source: "source_text" }
+        : { status: "web_grounded", value: copyright.join(" | "), source: "google_search", sourceUrl: web?.sources[0]?.uri };
     } else if (fbCopyright.length) {
       copyright = [...fbCopyright];
       provenance.copyright = { status: "editorial_fallback", value: copyright.join(" | "), source: "editorial_policy" };
@@ -430,7 +511,7 @@ export function enforceVerifiedMetadata(
   }
   const next = { ...caption, metadata, copyright: copyright.map(normalizeCaptionText) };
   next.renderedCaption = renderMokulturCaption(next);
-  return { caption: next, warnings, provenance };
+  return { caption: next, warnings, provenance, copyrightSuggestions };
 }
 
 /** Prompt block listing research candidates and editorial fallback, clearly labelled as non-facts. */
@@ -509,45 +590,56 @@ export class CaptionEngine {
     };
 
     if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
-      const raw = await this.generateWithAI(input, facts, fill);
-      if (raw) {
-        const { caption, warnings, provenance } = enforceVerifiedMetadata(raw, facts, grounding, fill);
-        return { caption, facts, warnings, usedAI: true, provenance, ...extras };
+      const ai = await this.requestAI(input, facts, fill);
+      if (ai) {
+        const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(ai.caption, facts, grounding, { ...fill, webGrounding: ai.webGrounding });
+        return { caption, facts, warnings, usedAI: true, provenance, webGrounding: ai.webGrounding, copyrightSuggestions, ...extras };
       }
     }
     const fallback = this.generateDeterministic(input, facts);
-    const { caption, warnings, provenance } = enforceVerifiedMetadata(fallback, facts, grounding, fill);
-    return { caption, facts, warnings, usedAI: false, provenance, ...extras };
+    const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(fallback, facts, grounding, fill);
+    return { caption, facts, warnings, usedAI: false, provenance, copyrightSuggestions, ...extras };
   }
 
   async generateWithAI(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
   ): Promise<MokulturCaptionResult | null> {
+    return (await this.requestAI(input, facts, fill))?.caption ?? null;
+  }
+
+  /** Calls the OpenAI-compatible provider. Gemini models also get the Google Search tool, and the
+   *  returned grounding is kept so search-backed facts are not discarded as inventions. */
+  async requestAI(
+    input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
+  ): Promise<{ caption: MokulturCaptionResult; webGrounding?: WebGrounding } | null> {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
     const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
     const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.7;
-    const maxTokens = typeof cfg.maxTokens === "number" ? cfg.maxTokens : 1000;
+    const webSearch = cfg.webSearch !== false && supportsWebSearch(model);
+    // Thinking models (Gemini) spend part of max_tokens on reasoning; keep room for the caption.
+    const configuredMax = typeof cfg.maxTokens === "number" ? cfg.maxTokens : 4096;
+    const maxTokens = webSearch ? Math.max(configuredMax, 4096) : configuredMax;
     const systemPrompt = cfg.systemPrompt || input.systemPrompt || DEFAULT_MOKULTUR_SYSTEM_PROMPT;
 
     if (!apiKey) return null;
 
     const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
-    const customNotes = input.customNotes || input.additionalInstruction || "";
+    const notes = [...new Set([input.additionalInstruction, input.customNotes].map((n) => n?.trim()).filter(Boolean))];
 
     const userPrompt = [
-      `Editorial Context & Angle (PRIMARY EDITORIAL BRIEF — preserve its meaning and use approximately 80% of the creative direction): ${context}`,
-      input.sourceText && input.sourceText !== context ? `Source Text: ${input.sourceText}` : "",
-      formatFactsForPrompt(facts, { withEditorialBlock: !!fill.fallback }),
-      fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
-      customNotes ? `Catatan Khusus (gaya/angle saja, bukan sumber fakta): ${customNotes}` : "",
+      `Konteks editorial (arah utama caption, pertahankan maknanya): ${context}`,
+      input.sourceText && input.sourceText !== context ? `Teks sumber: ${input.sourceText}` : "",
+      formatFactsForPrompt(facts, { withEditorialBlock: !webSearch && !!fill.fallback, webSearch }),
+      !webSearch && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
+      notes.length ? `Catatan khusus (gaya/angle saja, bukan sumber fakta): ${notes.join(" ")}` : "",
     ].filter(Boolean).join("\n\n");
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const controller = new AbortController();
-      timeout = setTimeout(() => controller.abort(), 45000);
+      timeout = setTimeout(() => controller.abort(), webSearch ? 90000 : 45000);
 
       const completionUrl = `${apiBase.replace(/\/+$/, "")}/chat/completions`;
       const res = await fetch(completionUrl, {
@@ -559,17 +651,12 @@ export class CaptionEngine {
         body: JSON.stringify({
           model,
           messages: [
-            {
-              role: "system",
-              content: systemPrompt,
-            },
-            {
-              role: "user",
-              content: userPrompt,
-            },
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
           ],
           temperature,
           max_tokens: maxTokens,
+          ...(webSearch ? { tools: [{ googleSearch: {} }] } : {}),
         }),
         signal: controller.signal,
       });
@@ -583,7 +670,7 @@ export class CaptionEngine {
       const content = data?.choices?.[0]?.message?.content;
       if (!content || typeof content !== "string") return null;
 
-      return this.parseAICaption(content, context);
+      return { caption: this.parseAICaption(content, context), webGrounding: webSearch ? parseWebGrounding(data) : undefined };
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
       return null;
@@ -593,17 +680,22 @@ export class CaptionEngine {
   }
 
   private parseAICaption(raw: string, fallbackContext: string): MokulturCaptionResult {
-    const cleaned = normalizeCaptionText(raw);
+    const cleaned = normalizeCaptionText(raw.replace(/<think>[\s\S]*?<\/think>/gi, ""));
 
-    // 1. Headline: lines with ## or first line
-    const hlMatch = cleaned.match(/##\s*([^\n]+)/);
-    const headline = hlMatch
-      ? hlMatch[1].trim()
-      : (cleaned.split("\n")[0].replace(/^#+\s*/, "").trim() || "KABAR KULTUR TERKINI");
+    // 1. Headline: the "## " line, else a short single-line first paragraph.
+    const blocks = cleaned.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    const hlMatch = cleaned.match(/^##\s*([^\n]+)/m);
+    let headlineBlock: string | undefined;
+    let headline = hlMatch?.[1].trim() ?? "";
+    if (!headline && blocks[0] && !blocks[0].includes("\n") && blocks[0].length <= 160 && !/[.!?]$/.test(blocks[0])) {
+      headline = blocks[0].replace(/^#+\s*/, "").trim();
+      headlineBlock = blocks[0];
+    }
+    if (!headline) headline = "KABAR KULTUR TERKINI";
 
     // 2. Hashtags: exactly 5 lowercase
-    const rawTags = cleaned.match(/#[a-zA-Z0-9_]+/g) || [];
-    let hashtags = rawTags.map((t) => t.toLowerCase());
+    const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(/(?:^|\s)#[a-zA-Z0-9_]+/g) || [];
+    let hashtags = [...new Set(rawTags.map((t) => t.trim().toLowerCase()))];
     const defaults = ["#anime", "#popculture", "#mokultur", "#kulturpop", "#update"];
     for (const d of defaults) {
       if (!hashtags.includes(d) && hashtags.length < 5) hashtags.push(d);
@@ -619,29 +711,22 @@ export class CaptionEngine {
     // 4. Copyright: anchored to line start, no fabricated default when absent.
     const copyrightLines = cleaned.match(/^©[^\n]+/gm) ?? [];
 
-    // 5. Paragraphs filtering
-    const paragraphs = cleaned
-      .split(/\n\s*\n/)
-      .map((p) => p.trim())
-      .filter(
-        (p) =>
-          p.length > 0 &&
-          !p.startsWith("##") &&
-          !p.startsWith("#") &&
-          !p.startsWith("Anime/Film:") &&
-          !p.startsWith("Studio:") &&
-          !p.startsWith("Genre/Status:") &&
-          !p.startsWith("Release:") &&
-          !p.startsWith("©") &&
-          !p.includes(EXACT_MOKULTUR_DISCLAIMER)
-      );
+    // 5. Prose paragraphs: hook, then analysis/synopsis (all kept), then the closing question.
+    const isMetaLine = (line: string) => /^(Anime\/Film|Studio|Genre\/Status|Release):/i.test(line);
+    const paragraphs = blocks.filter((p) =>
+      p !== headlineBlock &&
+      !p.startsWith("#") &&
+      !isMetaLine(p) &&
+      !p.startsWith("©") &&
+      !p.includes(EXACT_MOKULTUR_DISCLAIMER));
+    const metaIndex = blocks.findIndex(isMetaLine);
+    const beforeMeta = metaIndex >= 0 ? paragraphs.filter((p) => blocks.indexOf(p) < metaIndex) : paragraphs.slice(0, -1);
+    const afterMeta = metaIndex >= 0 ? paragraphs.filter((p) => blocks.indexOf(p) > metaIndex) : paragraphs.slice(-1);
 
-    const hook = paragraphs[0] || `Sorotan seputar karya ini kembali menjadi perbincangan hangat di linimasa.`;
-    const body = paragraphs[1] || paragraphs[0] || fallbackContext;
-    const engagement =
-      paragraphs.length > 2
-        ? paragraphs[paragraphs.length - 1]
-        : "Bagaimana pandanganmu tentang perkembangan ini? Tulis pendapatmu di kolom komentar.";
+    const hook = beforeMeta[0] || paragraphs[0] || `Sorotan seputar karya ini kembali menjadi perbincangan hangat di linimasa.`;
+    const body = beforeMeta.slice(1).join("\n\n") || fallbackContext;
+    const engagement = afterMeta[afterMeta.length - 1]
+      || "Bagaimana pandanganmu tentang perkembangan ini? Tulis pendapatmu di kolom komentar.";
 
     const result: MokulturCaptionResult = {
       headline: normalizeCaptionText(headline),

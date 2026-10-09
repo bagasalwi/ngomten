@@ -263,6 +263,8 @@ export interface CaptionAiConfig {
   temperature?: number;
   maxTokens?: number;
   systemPrompt?: string;
+  /** Use Google Search grounding when the model supports it (Gemini). Defaults to on. */
+  webSearch?: boolean;
 }
 
 export interface CaptionGenerationInput {

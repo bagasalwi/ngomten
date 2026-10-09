@@ -457,6 +457,41 @@
     await invalidateAll();
   }
 
+  // --- Caption fact sources ---
+  $: captionMeta = (currentCaption?.generationMetadata || null) as any;
+  const originLabel: Record<string, { label: string; tone: string }> = {
+    verified: { label: "Terverifikasi", tone: "ok" },
+    grounded_source: { label: "Dari teks sumber", tone: "ok" },
+    web_grounded: { label: "Google Search", tone: "ok" },
+    research_unverified: { label: "Riset, belum pasti", tone: "warn" },
+    editorial_fallback: { label: "Tidak terverifikasi", tone: "warn" },
+  };
+  function sourceName(source?: string, status?: string) {
+    if (status === "verified") return source === "knowledge_base" ? "Basis data Mokultur" : source === "jikan" ? "MyAnimeList" : "Input manual";
+    return originLabel[status || ""]?.label || "Tidak terverifikasi";
+  }
+  $: factRows = captionMeta?.metadataProvenance
+    ? ([["title", "Anime/Film"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
+        const p = captionMeta.metadataProvenance[key] || {};
+        const value = key === "copyright" ? String(p.value || "").split(" | ").join(", ") : p.value;
+        return { label, value, origin: key === "copyright" && !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
+      })
+    : [];
+
+  async function applyCopyrightSuggestion(line: string) {
+    if (!currentCaption || currentCaption.renderedContent.includes(line)) return;
+    const text = currentCaption.renderedContent;
+    const marker = "This content is for informational and entertainment purposes only.";
+    const at = text.indexOf(marker);
+    const next = at >= 0 ? `${text.slice(0, at)}${line}\n\n${text.slice(at)}` : `${text}\n\n${line}`;
+    await fetch(`/api/captions/${currentCaption.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ renderedContent: next }),
+    });
+    await invalidateAll();
+  }
+
   // --- Header ---
   const stages: WorkflowStage[] = ["draft", "generated", "rendered"];
   $: stageIndex = stages.indexOf(workflow.stage);
@@ -764,6 +799,53 @@
             <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
           {/if}
         </section>
+
+        {#if captionMeta}
+          <section class="editor-card" aria-labelledby="caption-facts-heading">
+            <div class="editor-card__head">
+              <div>
+                <h2 id="caption-facts-heading">Sumber fakta</h2>
+                <p class="ins-hint">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari Google Search` : ""}</p>
+              </div>
+            </div>
+            <dl class="fact-list">
+              {#each factRows as row}
+                <div class="fact-row">
+                  <dt>{row.label}</dt>
+                  <dd>
+                    <span class="fact-value">{row.value || "Tidak ada"}</span>
+                    <span class="fact-origin" data-tone={row.tone}>
+                      {#if row.url}<a href={row.url} target="_blank" rel="noreferrer">{row.origin}<Icon name="external-link" size={11} /></a>{:else}{row.origin}{/if}
+                    </span>
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+            {#if captionMeta.copyrightSuggestions?.length}
+              <div class="ins-label">
+                <span>Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
+                {#each captionMeta.copyrightSuggestions as suggestion}
+                  <button type="button" class="ins-suggestion" disabled={currentCaption.renderedContent.includes(suggestion)} on:click={() => applyCopyrightSuggestion(suggestion)}>
+                    <span>{suggestion}</span><strong>{currentCaption.renderedContent.includes(suggestion) ? "Terpakai" : "Pakai"}</strong>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+            {#if captionMeta.webSources?.length}
+              <details class="ins-details">
+                <summary>Hasil pencarian yang dipakai</summary>
+                <div>
+                  <ul class="web-sources">
+                    {#each captionMeta.webSources as source}
+                      <li><a href={source.uri} target="_blank" rel="noreferrer">{source.title}<Icon name="external-link" size={11} /></a></li>
+                    {/each}
+                  </ul>
+                  {#if captionMeta.webQueries?.length}<p class="ins-hint">Kata kunci: {captionMeta.webQueries.join(" · ")}</p>{/if}
+                </div>
+              </details>
+            {/if}
+          </section>
+        {/if}
       {/if}
     </div>
 
@@ -1043,6 +1125,19 @@
   .caption-version-select { width: auto; min-width: 7rem; }
   @media (max-width: 640px) { .editor-card { padding: 1rem; } .editor-card__foot .editor-primary { width: 100%; } }
 
+  .fact-list { display: grid; gap: .35rem; }
+  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: .65rem; background: var(--dashboard-surface-alt); }
+  .fact-row dt { color: var(--dashboard-muted); font-size: .75rem; font-weight: 650; }
+  .fact-row dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; min-width: 0; }
+  .fact-value { min-width: 0; color: var(--dashboard-ink); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
+  .fact-origin { flex-shrink: 0; font-size: .75rem; font-weight: 650; }
+  .fact-origin[data-tone="ok"] { color: var(--dashboard-status-rendered); }
+  .fact-origin[data-tone="warn"] { color: #8A5A12; }
+  :global(.dark) .fact-origin[data-tone="warn"] { color: #F2C46D; }
+  .fact-origin a { display: inline-flex; align-items: center; gap: .2rem; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .web-sources { display: grid; gap: .3rem; }
+  .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--dashboard-ink); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
+  @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
   .source-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
   .source-facts > div { padding: .75rem; border-radius: .75rem; background: var(--dashboard-surface-alt); }
   .source-facts dt { color: var(--dashboard-muted); font-size: .75rem; font-weight: 650; }
