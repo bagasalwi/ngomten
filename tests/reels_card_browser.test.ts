@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
+// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole('tab', { name: 'Edit', exact: true }).click(); };
 test("Reels editor persists customization and scrubs the card independently of the logo", async () => {
   const root = resolve("apps/web");
   const mediaDir = await mkdtemp(resolve(tmpdir(), "reels-browser-"));
@@ -63,23 +65,24 @@ test("Reels editor persists customization and scrubs the card independently of t
     expect(await frame.locator("#reels-logo").isVisible()).toBe(true);
     await page.getByRole("button", { name: "Lihat kartu", exact: true }).click();
     await frame.locator("#reels-card").waitFor({ state: "visible" });
+    // Timing, media and card style live together in Media & Gaya.
+    await openPanel(page, 'Media & Gaya');
     await page.getByLabel("Mulai (detik)", { exact: true }).fill("2");
     await page.getByLabel("Durasi (detik)", { exact: true }).fill("3");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('reels-config') || '{}').cardDurationSeconds === 3);
-    await page.getByRole("button", { name: "Gaya", exact: true }).click();
     await page.getByLabel("Warna kartu", { exact: true }).fill("#ffeecc");
     await page.getByLabel("Radius (px)", { exact: true }).first().fill("30");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('reels-config') || '{}').cardRadius === 30);
     await page.reload();
     await page.getByRole("button", { name: "Lihat kartu", exact: true }).click();
     await frame.locator("#reels-card").waitFor({ state: "visible" });
+    await openPanel(page, 'Media & Gaya');
     expect(await page.getByLabel("Mulai (detik)", { exact: true }).inputValue()).toBe("2");
     expect(await page.getByLabel("Durasi (detik)", { exact: true }).inputValue()).toBe("3");
     expect(await frame.locator("#reels-card").evaluate(el => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 238, 204)");
     await page.getByLabel("Sampai akhir video", { exact: true }).check();
     await page.getByLabel("Posisi playback").fill("9");
     await frame.locator("#reels-card").waitFor({ state: "visible" });
-    await page.getByRole("button", { name: "Gaya", exact: true }).click();
     await mkdir("docs/validation/editor-workspace/reels", { recursive: true });
     for (const [name, width, height, dark] of [["desktop", 1440, 1100, false], ["mobile", 390, 844, false], ["mobile-dark", 390, 844, true]] as const) {
       await page.setViewportSize({ width, height });
@@ -90,6 +93,9 @@ test("Reels editor persists customization and scrubs the card independently of t
       await page.screenshot({ path: `docs/validation/editor-workspace/reels/${name}.png`, fullPage: true });
     }
     // Repeat seeking, pause, replay and loop against a real HTML video clock.
+    // The scrubber is a wide-screen control; phones keep the play buttons only.
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
     await page.evaluate(() => { localStorage.setItem('use-video', '1'); localStorage.removeItem('reels-config'); });
     await page.reload();
     await page.waitForFunction(() => { const v = document.querySelector('video'); return v && v.readyState >= 2; });
@@ -123,7 +129,7 @@ test("Reels editor persists customization and scrubs the card independently of t
         expect(metrics.overflow).toBeLessThanOrEqual(1);
         expect(metrics.mode).not.toBe('auto');
       }
-      await page.getByRole('button', { name: 'Template', exact: true }).click();
+      await page.getByRole('tab', { name: 'Template', exact: true }).click();
       await page.getByRole('button').filter({hasText:'Mokultur Classic White'}).first().click();
       await page.waitForFunction(() => !document.querySelector('iframe[title="Preview Mokultur Reels Card"]'));
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -151,7 +157,8 @@ test("Reels editor persists customization and scrubs the card independently of t
         await page.waitForTimeout(200);
         await page.screenshot({path:'docs/validation/editor-workspace/reels/reels-desktop-fit.png',fullPage:true});
         const originalHeight = (await page.locator('[data-preview-panel]').boundingBox())!.height;
-        expect(await page.locator('[data-preview-panel]').evaluate(el => getComputedStyle(el).position)).toBe('static');
+        // The panel scrolls with the page (relative only anchors the status overlay).
+        expect(['static', 'relative']).toContain(await page.locator('[data-preview-panel]').evaluate(el => getComputedStyle(el).position));
         await page.evaluate(() => window.scrollTo(0, 400));
         await page.waitForTimeout(200);
         expect((await panelMetrics()).bottom).toBeLessThanOrEqual(height - 14);

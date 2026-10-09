@@ -4,6 +4,8 @@ import { writeFile, unlink, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
+// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole('tab', { name: 'Edit', exact: true }).click(); };
 test("Desktop content workspace fits viewport and keeps controls reachable", async () => {
   const root = resolve("apps/web"), prefix = "compact-validation";
   const files: string[] = [];
@@ -56,7 +58,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
         await page.goto(`http://localhost:3142/${prefix}.html?mode=${mode}`);
         await page.locator(mode ? '.canva-preview-panel iframe' : '.carousel-preview iframe').waitFor({timeout:10000}).catch(async e=>{await page.screenshot({path:'/tmp/mokusocial-layout-validation/screenshots/failure.png'});console.log(await page.locator('body').innerText());throw e;});
         await page.waitForTimeout(800);
-        const geometry = await page.evaluate(() => ({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight,panels:Array.from(document.querySelectorAll('.editor-page,.outputs-workspace,.reels-studio,.reels-workspace,.canva-preview-panel,.carousel-workspace,.carousel-artboard')).map(el=>({class:el.className,top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height,bottom:el.getBoundingClientRect().bottom}))}));
+        const geometry = await page.evaluate(() => ({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight,panels:Array.from(document.querySelectorAll('.editor-page,.outputs-workspace,.studio,.studio-body,.canva-preview-panel,.carousel-workspace,.carousel-artboard')).map(el=>({class:el.className,top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height,bottom:el.getBoundingClientRect().bottom}))}));
         console.log(mode || 'carousel',JSON.stringify(geometry));
         check(geometry.scrollWidth<=width, `${mode} ${width} horizontal overflow`);
         if(width>=1200) {
@@ -67,30 +69,31 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
           check(await panel.evaluate(el=>el.scrollHeight <= el.clientHeight+2), `${mode} ${width} preview overflow`);
           if(mode) {
             console.log('Reels canvas', width, canvas);
-            expect(await page.locator('.reels-primary-body').isVisible()).toBe(true);
-            expect(await page.locator('.reels-media').isVisible()).toBe(true);
-            const download=await page.getByRole('link',{name:'Unduh MP4',exact:true}).boundingBox();
+            expect(await page.locator('.studio-inspector').isVisible()).toBe(true);
+            const download=await page.getByRole('link',{name:'Download MP4',exact:true}).boundingBox();
             expect(download!.y+download!.height).toBeLessThanOrEqual(height);
-            await page.getByRole('button',{name:'Template',exact:true}).click();
+            await page.getByRole('tab',{name:'Template',exact:true}).click();
             await page.waitForTimeout(150);
-            await page.getByRole('button',{name:'Teks & Copy',exact:true}).click();
+            await openPanel(page, 'Media & Gaya');
             await page.waitForTimeout(150);
             expect(await page.locator('.reels-media').isVisible()).toBe(true);
             if(width === 1280) {
-              await page.getByRole('button',{name:'Layar penuh',exact:true}).click();
+              await page.getByRole('button',{name:'Opsi studio reels',exact:true}).click();
+              await page.getByRole('menuitem',{name:'Layar penuh'}).click();
               await page.waitForFunction(() => !!document.fullscreenElement);
               await page.waitForTimeout(250);
               const enlarged = await panel.locator('iframe').first().boundingBox();
               expect(enlarged!.height).toBeGreaterThan(canvas!.height);
               await page.screenshot({path:'/tmp/mokusocial-layout-validation/screenshots/video-fullscreen.png'});
-              await page.getByRole('button',{name:'Kembali',exact:true}).click();
+              await page.getByRole('button',{name:'Opsi studio reels',exact:true}).click();
+              await page.getByRole('menuitem',{name:'Keluar layar penuh'}).click();
               await page.waitForFunction(() => !document.fullscreenElement);
             }
           } else {
-            await page.getByRole('button',{name:'Template',exact:true}).click();
+            await page.getByRole('tab',{name:'Template',exact:true}).click();
             await page.waitForTimeout(150);
             check(await page.locator('.carousel-template-panel select').isVisible(), `template hidden ${width}`);
-            await page.getByRole('button',{name:'Teks',exact:true}).click();
+            await openPanel(page, 'Teks');
             await page.waitForTimeout(150);
             await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
             await page.waitForTimeout(150);

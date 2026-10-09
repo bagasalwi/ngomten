@@ -1,0 +1,835 @@
+<script lang="ts">
+  import { invalidateAll } from "$app/navigation";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, resolveEditorialStyles, slideEditorialCopy } from "@mokusocial/template-engine";
+  import type { OutputRenderState } from "$lib/workflow";
+  import StudioShell from "./StudioShell.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
+  import ScaledPreview from "./ScaledPreview.svelte";
+  import EditorialPreview from "./EditorialPreview.svelte";
+  import CarouselDesignControls from "./CarouselDesignControls.svelte";
+  import EditorialStyleControls from "./EditorialStyleControls.svelte";
+  import Icon from "./Icon.svelte";
+
+  /** Page data; slides and assets are updated optimistically through this binding. */
+  export let data: any;
+  export let output: any;
+  export let templates: any[] = [];
+  export let captions: any[] = [];
+  export let userRole = "editor";
+  export let renderState: OutputRenderState = "idle";
+  export let renderMessage = "";
+  export let pendingRender = false;
+  export let isRendering = false;
+  export let onDownloadPendingRender: (() => Promise<void>) | null = null;
+  export let onSaveOutputConfig: (config: any, templateId?: string, outputName?: string) => Promise<void>;
+  export let onSaveTemplateDefault: (templateId: string, config: any) => Promise<void>;
+
+  const LIGHT_TEMPLATES = ["tmpl_mokultur_white_images", "tmpl_mokultur_news_new_images", "tmpl_mokultur_fact_card_images"];
+
+  $: assets = data.assets || [];
+  $: currentSlides = (data.slides || []).filter((s: any) => s.outputId === output.id).sort((a: any, b: any) => a.position - b.position);
+  $: imageAssets = assets.filter((asset: any) => asset.type === "image" && asset.role !== "render");
+  $: design = imageDesignForTemplate(output?.templateId);
+  $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
+  $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images";
+  $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
+  $: carouselTemplateOptions = IMAGE_DESIGNS
+    .filter((definition) => definition.allowedModes.includes(currentImageMode as any))
+    .flatMap((definition) => {
+      const template = templates.find((item) => item.id === definition.id && item.isActive && item.type === "carousel");
+      return template ? [{ ...template, label: definition.name }] : [];
+    });
+  $: activeTemplateLabel = carouselTemplateOptions.find((t) => t.id === output.templateId)?.label || "Template";
+
+  // --- Slide selection ---
+  let selectedSlideId = "";
+  $: {
+    if (!selectedSlideId && currentSlides.length > 0) selectedSlideId = currentSlides[0].id;
+    else if (selectedSlideId && !currentSlides.some((s: any) => s.id === selectedSlideId) && currentSlides.length > 0) selectedSlideId = currentSlides[0].id;
+  }
+  $: currentSlide = currentSlides.find((s: any) => s.id === selectedSlideId);
+  $: slideIndex = currentSlides.findIndex((slide: any) => slide.id === selectedSlideId);
+  $: currentEditorialControls = output && currentSlide
+    ? {
+        ...resolveEditorialStyles({
+          ...(output.config || {}),
+          ...(output.config?.editorialStyle || {}),
+          ...(currentSlide.styleOverrides || {}),
+          ...(currentSlide.styleOverrides?.editorialStyle || {}),
+        }, design || "classic"),
+        variantId: currentSlide.styleOverrides?.variantId || output.config?.variantId,
+      }
+    : {};
+
+  function selectAdjacentSlide(offset: number) {
+    const next = currentSlides[slideIndex + offset];
+    if (next) selectedSlideId = next.id;
+  }
+
+  function slideTypeLabel(type: string) {
+    return ({ cover: "Cover", textImage: "Teks + foto", fullImage: "Full image", quote: "Kutipan", closing: "Penutup" } as Record<string, string>)[type] || type;
+  }
+
+  function slideImageUrl(slide: any): string {
+    const value = slide?.content?.image;
+    if (!value) return "";
+    if (String(value).startsWith("http") || String(value).startsWith("/")) return value;
+    const asset = assets.find((item: any) => item.id === value);
+    return asset ? `/api/storage/${asset.storageKey}` : "";
+  }
+
+  function editorialInput(slide: any) {
+    return {
+      design: design!, slideType: slide.templateSlideType,
+      ...slideEditorialCopy(slide.templateSlideType, slide.content),
+      category: slide.content.badge,
+      source: slide.content.source, facts: slide.content.facts, imageUrl: slideImageUrl(slide),
+      secondaryImageUrl: slideImageUrl({ content: { image: slide.content.secondaryImage } }),
+      tertiaryImageUrl: slideImageUrl({ content: { image: slide.content.tertiaryImage } }),
+      cropX: slide.content.cropX, cropY: slide.content.cropY,
+      secondaryCropX: slide.content.secondaryCropX, secondaryCropY: slide.content.secondaryCropY,
+      tertiaryCropX: slide.content.tertiaryCropX, tertiaryCropY: slide.content.tertiaryCropY,
+      style: { ...output?.config, ...output?.config?.editorialStyle, ...slide.styleOverrides, ...slide.styleOverrides?.editorialStyle },
+      overlay: slide.content.overlay,
+    };
+  }
+
+  // --- Inspector ---
+  let activePanel = "text";
+  /** Desktop inspector shows Teks and Media & Gaya side by side. */
+  let split = false;
+  const inspectorTabs = [
+    { id: "template", label: "Template" },
+    { id: "text", label: "Teks" },
+    { id: "design", label: "Media & Gaya" },
+  ];
+  let carouselZoom = 1;
+  let notice = "";
+
+  // --- Saving ---
+  let slideSaveStatus: "idle" | "saving" | "saved" | "error" = "idle";
+  let slideContentSave: Promise<unknown> = Promise.resolve();
+  let slideSaveRevision = 0;
+
+  /** Resolves once queued slide edits are stored. The page awaits it before rendering. */
+  export function pendingSave() {
+    return slideContentSave.catch(() => undefined);
+  }
+
+  /** The server moves a rendered output back to "ready" on every slide edit; mirror it so the stale state shows immediately. */
+  function markOutputEdited() {
+    if (output?.status !== "rendered") return;
+    data = { ...data, outputs: (data.outputs || []).map((item: any) => item.id === output.id ? { ...item, status: "ready" } : item) };
+  }
+
+  function updateSlideField(key: string, value: string) {
+    if (!currentSlide) return;
+    currentSlide.content = { ...currentSlide.content, [key]: value };
+    void handleUpdateSlideContent();
+  }
+
+  async function handleUpdateSlideContent() {
+    if (!currentSlide) return;
+    const nextContent = { ...currentSlide.content };
+    const slideId = currentSlide.id;
+    data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, content: nextContent } : slide) };
+    const revision = ++slideSaveRevision;
+    slideSaveStatus = "saving";
+    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+      const response = await fetch(`/api/slides/${slideId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: nextContent }),
+      });
+      if (!response.ok) throw new Error("Gagal menyimpan isi slide");
+    });
+    try {
+      await slideContentSave;
+      markOutputEdited();
+      if (revision === slideSaveRevision) slideSaveStatus = "saved";
+      window.setTimeout(() => { if (revision === slideSaveRevision && slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
+    } catch {
+      if (revision === slideSaveRevision) slideSaveStatus = "error";
+    }
+  }
+
+  async function handleUpdateSlideStyle(styleOverrides: any) {
+    if (!currentSlide) return;
+    const slideId = currentSlide.id;
+    data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, styleOverrides } : slide) };
+    const patch = structuredClone(styleOverrides);
+    const revision = ++slideSaveRevision;
+    slideSaveStatus = "saving";
+    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+      const response = await fetch(`/api/slides/${slideId}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ styleOverrides: patch }),
+      });
+      if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
+    });
+    try { await slideContentSave; markOutputEdited(); if (revision === slideSaveRevision) slideSaveStatus = "saved"; }
+    catch { if (revision === slideSaveRevision) slideSaveStatus = "error"; }
+  }
+
+  function swapNewsNewImages(left: "image" | "secondaryImage" | "tertiaryImage", right: "image" | "secondaryImage" | "tertiaryImage") {
+    if (!currentSlide) return;
+    const cropPrefix = (key: typeof left) => key === "image" ? "" : key.replace("Image", "");
+    const leftPrefix = cropPrefix(left);
+    const rightPrefix = cropPrefix(right);
+    [currentSlide.content[left], currentSlide.content[right]] = [currentSlide.content[right] || "", currentSlide.content[left] || ""];
+    for (const axis of ["CropX", "CropY"]) {
+      const leftKey = `${leftPrefix}${leftPrefix ? axis : axis.charAt(0).toLowerCase() + axis.slice(1)}`;
+      const rightKey = `${rightPrefix}${rightPrefix ? axis : axis.charAt(0).toLowerCase() + axis.slice(1)}`;
+      [currentSlide.content[leftKey], currentSlide.content[rightKey]] = [currentSlide.content[rightKey] ?? 50, currentSlide.content[leftKey] ?? 50];
+    }
+    void handleUpdateSlideContent();
+  }
+
+  // --- Slide structure ---
+  async function handleAddSlide(slideType: "textImage" | "fullImage") {
+    const seededContent = slideType === "fullImage"
+      ? { image: currentSlide?.content?.image || "", cropX: 50, cropY: 50, overlay: "none", headline: "", source: "" }
+      : {};
+    const res = await fetch(`/api/outputs/${output.id}/slides`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ templateSlideType: slideType, content: seededContent, insertAfterSlideId: selectedSlideId || undefined }),
+    });
+    if (res.ok) {
+      const { slide } = await res.json();
+      await invalidateAll();
+      selectedSlideId = slide.id;
+    }
+  }
+
+  async function handleDuplicateSlide(slideId: string) {
+    const res = await fetch(`/api/slides/${slideId}/duplicate`, { method: "POST" });
+    if (res.ok) {
+      const { slide } = await res.json();
+      await invalidateAll();
+      selectedSlideId = slide.id;
+    }
+  }
+
+  let deletingSlideId = "";
+  async function handleDeleteSlide(slideId: string) {
+    if (deletingSlideId || currentSlides.length <= 1) return;
+    const index = currentSlides.findIndex((slide: any) => slide.id === slideId);
+    if (!window.confirm(`Hapus halaman ${index + 1}? Isi dan gaya halaman ini tidak bisa dikembalikan.`)) return;
+    deletingSlideId = slideId;
+    notice = "";
+    try {
+      await slideContentSave;
+      const res = await fetch(`/api/slides/${slideId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const result = await res.json().catch(() => ({}));
+        throw new Error(result.error || "Slide gagal dihapus. Coba lagi.");
+      }
+      await invalidateAll();
+    } catch (error) {
+      notice = error instanceof Error ? error.message : "Slide gagal dihapus. Coba lagi.";
+    } finally {
+      deletingSlideId = "";
+    }
+  }
+
+  async function handleMoveSlide(index: number, direction: "up" | "down") {
+    const newSlides = [...currentSlides];
+    const targetIdx = direction === "up" ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= newSlides.length) return;
+    [newSlides[index], newSlides[targetIdx]] = [newSlides[targetIdx], newSlides[index]];
+    await fetch(`/api/outputs/${output.id}/slides/reorder`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slideIds: newSlides.map((s: any) => s.id) }),
+    });
+    await invalidateAll();
+  }
+
+  // --- Template ---
+  let isChangingCarouselTemplate = false;
+  let carouselTemplateMessage = "";
+  let carouselTemplateError = false;
+
+  async function selectCarouselTemplate(nextTemplateId: string) {
+    if (isChangingCarouselTemplate || !nextTemplateId || nextTemplateId === output.templateId) return;
+    const template = carouselTemplateOptions.find((item) => item.id === nextTemplateId);
+    if (!template) return;
+
+    const currentConfig = output.config || {};
+    const generatedOutputNames = IMAGE_DESIGNS.flatMap((definition) => [`Gambar Tunggal: ${definition.name}`, `Carousel: ${definition.name}`]);
+    const nextOutputName = generatedOutputNames.includes(output.name)
+      ? `${currentImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${template.label}`
+      : undefined;
+    const preservedConfig = Object.fromEntries(
+      ["imageMode", "variantId", "sourceAssetIds", "aiSynced"].filter((key) => currentConfig[key] !== undefined).map((key) => [key, currentConfig[key]])
+    );
+
+    isChangingCarouselTemplate = true;
+    carouselTemplateMessage = "";
+    carouselTemplateError = false;
+    try {
+      await slideContentSave;
+      await onSaveOutputConfig({
+        ...getBuiltInTemplateDefaults(nextTemplateId),
+        ...(template.defaultConfig || {}),
+        ...preservedConfig,
+        imageTemplateId: nextTemplateId,
+        autoGenerated: false,
+      }, nextTemplateId, nextOutputName);
+      carouselTemplateMessage = `Template diubah ke ${template.label}. Isi slide tetap tersimpan.`;
+    } catch (error) {
+      carouselTemplateError = true;
+      carouselTemplateMessage = error instanceof Error ? error.message : "Gagal mengganti template.";
+    } finally {
+      isChangingCarouselTemplate = false;
+    }
+  }
+
+  let isSavingCarouselDefault = false;
+  let carouselDefaultMessage = "";
+  async function saveCarouselDefault() {
+    if (!output?.templateId || !currentSlide) return;
+    if (!window.confirm("Simpan gaya carousel ini sebagai default template untuk output baru?")) return;
+    isSavingCarouselDefault = true;
+    carouselDefaultMessage = "";
+    try {
+      await onSaveTemplateDefault(output.templateId, { ...(output.config || {}), ...(currentSlide.styleOverrides || {}) });
+      carouselDefaultMessage = "Default template tersimpan untuk output baru.";
+    } catch (error) {
+      carouselDefaultMessage = error instanceof Error ? error.message : "Gagal menyimpan default carousel.";
+    } finally {
+      isSavingCarouselDefault = false;
+    }
+  }
+
+  // --- Asset picker ---
+  let showAssetPickerModal = false;
+  let assetPickerSlot = "image";
+  let assetUploadInput: HTMLInputElement;
+  let isUploadingAsset = false;
+  let assetUploadError = "";
+
+  function openAssetPicker(slot = "image") {
+    assetPickerSlot = slot;
+    assetUploadError = "";
+    showAssetPickerModal = true;
+  }
+
+  async function uploadContentAsset(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !currentSlide) return;
+    isUploadingAsset = true;
+    assetUploadError = "";
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: formData });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Gagal mengunggah gambar.");
+      const nextAsset = payload.asset;
+      data = { ...data, assets: [nextAsset, ...(data.assets || []).filter((asset: any) => asset.id !== nextAsset.id)] };
+      currentSlide.content[assetPickerSlot] = nextAsset.id;
+      await handleUpdateSlideContent();
+      showAssetPickerModal = false;
+    } catch (error) {
+      assetUploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar.";
+    } finally {
+      isUploadingAsset = false;
+      input.value = "";
+    }
+  }
+
+  function assetName(id: string | undefined, empty: string) {
+    return imageAssets.find((asset: any) => asset.id === id)?.originalFilename || empty;
+  }
+</script>
+
+<svelte:window on:keydown={(event) => { if (showAssetPickerModal && event.key === "Escape") showAssetPickerModal = false; }} />
+
+<StudioShell label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
+  <svelte:fragment slot="template">
+    <button type="button" class="studio-template-button carousel-template-shortcut" on:click={() => (activePanel = "template")} aria-label={`Template: ${activeTemplateLabel}. Buka pilihan template`}>
+      <Icon name="templates" size={16} /><span>{activeTemplateLabel}</span><Icon name="chevron-down" size={14} />
+    </button>
+  </svelte:fragment>
+
+  <svelte:fragment slot="format">
+    {#if currentSlides.length > 1}
+      <div class="seg carousel-pager" role="group" aria-label="Halaman">
+        <button type="button" aria-label="Halaman sebelumnya" disabled={slideIndex <= 0} on:click={() => selectAdjacentSlide(-1)}><Icon name="chevron-left" size={16} /></button>
+        <span class="carousel-pager__count" aria-live="polite">{Math.max(0, slideIndex + 1)} / {currentSlides.length}</span>
+        <button type="button" aria-label="Halaman berikutnya" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
+      </div>
+    {:else}
+      <span class="ins-hint">1080 × 1350</span>
+    {/if}
+  </svelte:fragment>
+
+  <svelte:fragment slot="status">
+    <span class="studio-save" data-state={slideSaveStatus === "saved" ? "saved" : slideSaveStatus === "error" ? "error" : "idle"} aria-live="polite">
+      {#if slideSaveStatus === "saving"}Menyimpan…{:else if slideSaveStatus === "saved"}<Icon name="check" size={13} />Tersimpan otomatis{:else if slideSaveStatus === "error"}Perubahan belum tersimpan{:else}Tersimpan otomatis{/if}
+    </span>
+  </svelte:fragment>
+
+  <svelte:fragment slot="menu">
+    <MoreMenu label="Opsi carousel">
+      {#if !isComposition}
+        <button type="button" role="menuitem" on:click={() => handleAddSlide("textImage")}><Icon name="plus" size={16} />Tambah halaman teks + foto</button>
+        {#if supportsFullImage}<button type="button" role="menuitem" on:click={() => handleAddSlide("fullImage")}><Icon name="image" size={16} />Tambah halaman full image</button>{/if}
+        {#if currentSlide}<button type="button" role="menuitem" on:click={() => handleDuplicateSlide(currentSlide.id)}><Icon name="copy" size={16} />Duplikat halaman ini</button>{/if}
+        {#if currentSlide && currentSlides.length > 1}
+          <button type="button" role="menuitem" disabled={slideIndex <= 0} on:click={() => handleMoveSlide(slideIndex, "up")}><Icon name="chevron-left" size={16} />Geser ke kiri</button>
+          <button type="button" role="menuitem" disabled={slideIndex >= currentSlides.length - 1} on:click={() => handleMoveSlide(slideIndex, "down")}><Icon name="chevron-right" size={16} />Geser ke kanan</button>
+        {/if}
+        {#if currentSlide && currentSlides.length > 1}
+          <button type="button" role="menuitem" disabled={Boolean(deletingSlideId)} on:click={() => handleDeleteSlide(currentSlide.id)}><Icon name="trash" size={16} />Hapus halaman ini</button>
+        {/if}
+      {/if}
+      {#if userRole === "admin"}
+        {#if !isComposition}<hr />{/if}
+        <button type="button" role="menuitem" disabled={isSavingCarouselDefault} on:click={saveCarouselDefault}><Icon name="templates" size={16} />{isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
+      {/if}
+    </MoreMenu>
+  </svelte:fragment>
+
+  <svelte:fragment slot="action">
+    <slot name="action" />
+  </svelte:fragment>
+
+  <svelte:fragment slot="notices">
+    {#if notice}<p role="alert" class="studio-notice" data-tone="error">{notice}</p>{/if}
+    {#if carouselDefaultMessage}<p role="status" class="studio-notice">{carouselDefaultMessage}</p>{/if}
+    {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
+    {#if pendingRender}
+      <div class="studio-notice" data-tone="error" aria-live="polite">
+        <span>Hasil render belum tersimpan ke Mokusocial. Unduh file ini agar tidak hilang.</span>
+        <button type="button" class="ins-mini-button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
+      </div>
+    {/if}
+  </svelte:fragment>
+
+  <svelte:fragment slot="preview">
+    <div class="carousel-preview-heading">
+      <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideTypeLabel(currentSlide.templateSlideType)}` : ""}</span>
+      {#if !isComposition && currentSlide}
+        <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
+          <button type="button" class="ins-mini-button" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
+          <button type="button" class="ins-mini-button" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat"><Icon name="copy" size={14} /></button>
+          <button type="button" class="ins-mini-button" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
+          <button type="button" class="ins-mini-button" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
+        </div>
+      {/if}
+      {#if renderState === "rendered"}
+        <span class="render-chip" data-state="rendered"><Icon name="check-circle" size={14} />Render siap</span>
+      {:else if renderState === "stale"}
+        <span class="render-chip" data-state="stale"><Icon name="refresh" size={14} />Desain berubah · render ulang</span>
+      {:else if renderState === "rendering"}
+        <span class="render-chip" data-state="rendering">Merender…</span>
+      {/if}
+      <label class="carousel-zoom"><span class="sr-only">Zoom kanvas</span>
+        <select aria-label="Zoom kanvas" bind:value={carouselZoom} class="ins-input">
+          <option value={0.75}>Kecil</option>
+          <option value={1}>Pas</option>
+          <option value={1.5}>Besar</option>
+        </select>
+      </label>
+    </div>
+    <ScaledPreview ratio="4 / 5" maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview rounded-xl {LIGHT_TEMPLATES.includes(output?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
+      {#if currentSlide}
+        {#if design}
+          <div class="absolute inset-0">
+            <EditorialPreview input={editorialInput(currentSlide)} />
+          </div>
+        {:else if currentSlide.templateSlideType === "cover"}
+          <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
+            <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[10px]">{currentSlide.content.badge || "MOKULTUR"}</span>
+            <span>MOKULTUR</span>
+          </div>
+          <div class="my-auto space-y-3">
+            <div class="w-10 h-1 bg-[#F1FF32]"></div>
+            <h2 class="text-xl font-black leading-tight text-white">{currentSlide.content.title || "Judul Eksplorasi"}</h2>
+            <p class="text-xs text-slate-300 leading-relaxed">{currentSlide.content.subtitle || "Subtitle"}</p>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
+            <span>Geser untuk telaah &rarr;</span>
+            <span>01 / {String(currentSlides.length).padStart(2, "0")}</span>
+          </div>
+        {:else if currentSlide.templateSlideType === "textImage"}
+          <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
+            <span>MOKULTUR TAFSIR</span>
+            <span>{String(currentSlide.position).padStart(2, "0")} / {String(currentSlides.length).padStart(2, "0")}</span>
+          </div>
+          <div class="my-auto space-y-3">
+            <h3 class="text-base font-extrabold text-white">{currentSlide.content.heading || "Heading"}</h3>
+            {#if slideImageUrl(currentSlide)}
+              <div class="h-28 rounded-lg overflow-hidden border border-white/10">
+                <img src={slideImageUrl(currentSlide)} alt="" class="w-full h-full object-cover" />
+              </div>
+            {/if}
+            <p class="text-[11px] text-slate-300 leading-relaxed line-clamp-4">{currentSlide.content.body || "Body narrative..."}</p>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
+            <span>{currentSlide.content.source || "Mokultur Arsip"}</span>
+            <span>@mokultur</span>
+          </div>
+        {:else if currentSlide.templateSlideType === "quote"}
+          <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
+            <span>SOROTAN</span>
+            <span>{String(currentSlide.position).padStart(2, "0")} / {String(currentSlides.length).padStart(2, "0")}</span>
+          </div>
+          <div class="my-auto text-center space-y-3 px-4">
+            <div class="text-4xl text-[#F1FF32] font-serif leading-none">“</div>
+            <blockquote class="text-sm font-semibold italic text-slate-100">{currentSlide.content.quote || "Kutipan..."}</blockquote>
+            <div class="text-xs font-bold text-white">{currentSlide.content.author || "Author"}</div>
+            <div class="text-[10px] text-slate-400">{currentSlide.content.note || ""}</div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
+            <span>MOKULTUR PERSPEKTIF</span>
+            <span>@mokultur</span>
+          </div>
+        {:else if currentSlide.templateSlideType === "closing"}
+          <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
+            <span>EPILOG</span>
+            <span>{String(currentSlide.position).padStart(2, "0")} / {String(currentSlides.length).padStart(2, "0")}</span>
+          </div>
+          <div class="my-auto text-center space-y-4 px-4">
+            <div class="text-2xl font-black tracking-widest text-white border-b-2 border-[#F1FF32] pb-2 inline-block">MOKULTUR</div>
+            <p class="text-xs text-slate-300">{currentSlide.content.cta || "Follow @mokultur"}</p>
+            <div class="inline-block bg-white/10 px-3 py-1 rounded-full text-xs font-bold">{currentSlide.content.handle || "@mokultur"}</div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
+            <span>Simpan & Bagikan</span>
+            <span>© MOKULTUR</span>
+          </div>
+        {/if}
+      {/if}
+    </ScaledPreview>
+  </svelte:fragment>
+
+  <svelte:fragment slot="filmstrip">
+    <div class="carousel-filmstrip" aria-label={isComposition ? "Komposisi" : `Halaman carousel (${currentSlides.length})`}>
+      <div class="carousel-slide-list" role="list">
+        {#each currentSlides as s, idx (s.id)}
+          <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} role="listitem">
+            <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => (selectedSlideId = s.id)}>
+              <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)}>
+                {#if design}
+                  <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
+                {:else if slideImageUrl(s)}
+                  <img src={slideImageUrl(s)} alt="" />
+                {:else}
+                  <Icon name={s.templateSlideType === "fullImage" ? "image" : "assets"} size={18} />
+                {/if}
+              </div>
+              <span class="carousel-slide-card__label">{String(idx + 1).padStart(2, "0")} · {slideTypeLabel(s.templateSlideType)}</span>
+            </button>
+          </div>
+        {/each}
+        {#if !isComposition}
+          <div class="carousel-add-tile" role="listitem">
+            <button type="button" aria-label="Tambah halaman teks + foto" on:click={() => handleAddSlide("textImage")}><Icon name="plus" size={16} /><span>Teks + foto</span></button>
+            {#if supportsFullImage}<button type="button" aria-label="Tambah halaman full image" on:click={() => handleAddSlide("fullImage")}><Icon name="image" size={16} /><span>Full image</span></button>{/if}
+          </div>
+        {/if}
+      </div>
+    </div>
+  </svelte:fragment>
+
+  <svelte:fragment slot="inspector">
+    {#if activePanel === "template"}
+      <section class="ins-section carousel-template-panel" aria-labelledby="carousel-template-heading">
+        <div class="ins-heading"><h3 id="carousel-template-heading">Template {currentImageMode === "single" ? "gambar" : "carousel"}</h3><span class="ins-hint">{carouselTemplateOptions.length} desain</span></div>
+        <p class="ins-hint">Mengganti template tidak menghapus teks, gambar, atau urutan halaman.</p>
+        <label for="carousel-template-select" class="ins-label">Pilih template
+          <select id="carousel-template-select" value={output.templateId || ""} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="ins-input">
+            {#each carouselTemplateOptions as template}<option value={template.id}>{template.label}</option>{/each}
+          </select>
+        </label>
+        {#if isChangingCarouselTemplate}<p class="ins-hint" role="status"><Icon name="refresh" size={12} class="animate-spin" /> Menerapkan template…</p>{/if}
+        {#if carouselTemplateMessage}<p class="ins-hint" class:text-red-600={carouselTemplateError} role="status">{carouselTemplateMessage}</p>{/if}
+        <div class="template-reference-grid">
+          {#each carouselTemplateOptions as template}
+            <button type="button" class="template-reference" aria-label={`Gunakan ${template.label}`} aria-pressed={output.templateId === template.id} disabled={isChangingCarouselTemplate} on:click={() => selectCarouselTemplate(template.id)}>
+              <div class="template-reference-art" aria-hidden="true" inert>
+                <ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(template.id)!, style:{...getBuiltInTemplateDefaults(template.id), ...getBuiltInTemplateDefaults(template.id).editorialStyle as object}}} /></ScaledPreview>
+              </div>
+              <strong>{template.label}</strong>
+            </button>
+          {/each}
+        </div>
+      </section>
+
+    {:else if currentSlide}
+      <div class="inspector-panels" class:ins-split={split}>
+        <div class="ins-stack carousel-text-fields" class:ins-split__col={split} hidden={!split && activePanel !== "text"}>
+          {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
+          <section class="ins-section">
+            <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="ins-hint">{slideTypeLabel(currentSlide.templateSlideType)}</span></div>
+            {#if currentSlide.templateSlideType === "cover"}
+              <label for="slide-field-1" class="ins-label">{isComposition ? "Kategori berita" : "Kategori"}
+                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="ins-input" />
+                <span class="ins-hint">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
+              </label>
+              <label for="slide-field-2" class="ins-label">Judul
+                <textarea id="slide-field-2" rows="3" value={currentSlide.content.title || ""} on:input={(event) => updateSlideField("title", event.currentTarget.value)} class="ins-input font-semibold"></textarea>
+                <span class="ins-hint">Enter untuk baris baru. Tulis **kata** untuk penekanan tebal.</span>
+              </label>
+              {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
+                <label for="fact-rows" class="ins-label">Fakta singkat
+                  <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="ins-input"></textarea>
+                  <span class="ins-hint">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
+                </label>
+              {/if}
+              <label for="slide-field-3" class="ins-label">{isComposition ? "Ringkasan" : "Subjudul"}
+                <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="ins-input"></textarea>
+              </label>
+            {:else if currentSlide.templateSlideType === "textImage"}
+              <label for="slide-field-4" class="ins-label">Judul halaman
+                <input id="slide-field-4" type="text" value={currentSlide.content.heading || ""} on:input={(event) => updateSlideField("heading", event.currentTarget.value)} class="ins-input font-semibold" />
+              </label>
+              <label for="slide-field-5" class="ins-label">Isi
+                <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="ins-input"></textarea>
+              </label>
+            {:else if currentSlide.templateSlideType === "fullImage"}
+              <p class="ins-hint">Foto penuh 4:5 tanpa layout editorial. Overlay tetap mati sampai Anda membutuhkannya.</p>
+              <label class="ins-label">Overlay
+                <select value={currentSlide.content.overlay || "none"} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="ins-input">
+                  <option value="none">Tanpa overlay</option>
+                  <option value="headline">Judul</option>
+                  <option value="credit">Kredit sumber</option>
+                  <option value="headline-credit">Judul + kredit</option>
+                </select>
+              </label>
+              {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
+                <label class="ins-label">Judul overlay
+                  <textarea rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="ins-input"></textarea>
+                </label>
+              {/if}
+            {:else if currentSlide.templateSlideType === "quote"}
+              <label for="slide-field-7" class="ins-label">Kutipan
+                <textarea id="slide-field-7" rows="3" value={currentSlide.content.quote || ""} on:input={(event) => updateSlideField("quote", event.currentTarget.value)} class="ins-input italic"></textarea>
+              </label>
+              <label for="slide-field-8" class="ins-label">Pembicara
+                <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="ins-input" />
+              </label>
+              <label for="slide-field-9" class="ins-label">Konteks / judul karya
+                <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="ins-input" />
+              </label>
+            {:else if currentSlide.templateSlideType === "closing"}
+              <label for="slide-field-10" class="ins-label">Ajakan
+                <textarea id="slide-field-10" rows="2" value={currentSlide.content.cta || ""} on:input={(event) => updateSlideField("cta", event.currentTarget.value)} class="ins-input"></textarea>
+              </label>
+              <label for="slide-field-11" class="ins-label">Akun media sosial
+                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} class="ins-input" />
+              </label>
+            {/if}
+          </section>
+
+          {#if currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
+            <section class="ins-section">
+              <label for="slide-field-6" class="ins-label">Sumber / hak cipta
+                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="ins-input" />
+              </label>
+              {#if captions?.[0]?.structuredContent?.copyright?.[0] && captions[0].structuredContent.copyright[0] !== currentSlide.content.source}
+                <button type="button" class="ins-suggestion" on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
+                  <span>Saran AI: {captions[0].structuredContent.copyright[0]}</span><strong>Pakai</strong>
+                </button>
+              {/if}
+            </section>
+          {/if}
+        </div>
+
+
+
+      <div class="ins-stack carousel-media-controls" class:ins-split__col={split} hidden={!split && activePanel !== "design"}>
+        {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
+        {#if design}
+          <section class="ins-section">
+            <div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>
+            {#if design === "news-new"}
+              {#each [
+                { key: "image", label: "Gambar 1", empty: "Pilih gambar utama" },
+                { key: "secondaryImage", label: "Gambar 2", empty: "Tanpa gambar kedua" },
+                { key: "tertiaryImage", label: "Gambar 3", empty: "Tanpa gambar ketiga" },
+              ] as slot, slotIndex}
+                <div class="media-slot">
+                  <div class="ins-label-row"><span class="ins-label">{slot.label}</span>
+                    <span class="flex gap-1">
+                      {#if slotIndex > 0}<button type="button" class="ins-mini-button" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? "image" : "secondaryImage")}><Icon name="chevron-left" size={14} /></button>{/if}
+                      {#if slotIndex < 2}<button type="button" class="ins-mini-button" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? "secondaryImage" : "tertiaryImage")}><Icon name="chevron-right" size={14} /></button>{/if}
+                    </span>
+                  </div>
+                  <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker(slot.key)}>
+                    <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content[slot.key], slot.empty)}</span><Icon name="chevron-right" size={14} />
+                  </button>
+                  {#if currentSlide.content[slot.key]}
+                    {#each ["X", "Y"] as axis}
+                      {@const cropKey = `${slot.key === "image" ? "crop" : slot.key.replace("Image", "Crop")}${axis}`}
+                      <label class="ins-label">
+                        <span class="ins-label-row"><span>Posisi {axis === "X" ? "horizontal" : "vertikal"}</span><span class="ins-value">{currentSlide.content[cropKey] ?? 50}%</span></span>
+                        <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="ins-range" />
+                      </label>
+                    {/each}
+                  {/if}
+                </div>
+              {/each}
+              <p class="ins-hint">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
+            {:else}
+              <div class="media-slot">
+                <span class="ins-label">Gambar utama</span>
+                <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker("image")}>
+                  <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content.image, "Pilih atau unggah gambar")}</span><Icon name="chevron-right" size={14} />
+                </button>
+              </div>
+              {#if design === "spotlight"}
+                <div class="media-slot">
+                  <span class="ins-label">Foto inset (opsional)</span>
+                  <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker("secondaryImage")}>
+                    <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content.secondaryImage, "Pilih foto inset")}</span><Icon name="chevron-right" size={14} />
+                  </button>
+                </div>
+              {/if}
+              {#each ["cropX", "cropY", ...(currentSlide.content.secondaryImage ? ["secondaryCropX", "secondaryCropY"] : [])] as key}
+                <label class="ins-label">
+                  <span class="ins-label-row"><span>{key.startsWith("secondary") ? "Inset" : "Gambar utama"}: posisi {key.endsWith("X") ? "horizontal" : "vertikal"}</span><span class="ins-value">{currentSlide.content[key] ?? 50}%</span></span>
+                  <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="ins-range" />
+                </label>
+              {/each}
+            {/if}
+          </section>
+
+          {#if currentSlide.templateSlideType !== "fullImage"}
+            <section class="ins-section">
+              <CarouselDesignControls value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+            </section>
+          {/if}
+        {/if}
+
+        <section class="ins-section">
+          <EditorialStyleControls
+            showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
+            showDecorations={true}
+            value={currentEditorialControls}
+            source={currentSlide.content.source || ""}
+            showSourceInput={false}
+            showCategory={currentSlide.templateSlideType !== "fullImage"}
+            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images"}
+            showLogo={currentSlide.templateSlideType !== "fullImage"}
+            adaptiveHeadline={false}
+            on:change={(event) => handleUpdateSlideStyle(event.detail)}
+          />
+        </section>
+      </div>
+      </div>
+    {/if}
+  </svelte:fragment>
+</StudioShell>
+
+{#if showAssetPickerModal}
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" on:click|self={() => (showAssetPickerModal = false)}>
+    <div class="asset-picker" role="dialog" aria-modal="true" aria-labelledby="asset-picker-title">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="asset-picker-title" class="text-base font-bold">Pilih gambar untuk halaman {slideIndex + 1}</h3>
+        <button type="button" on:click={() => (showAssetPickerModal = false)} class="ins-mini-button" aria-label="Tutup pemilih gambar"><Icon name="close" size={16} /></button>
+      </div>
+      <div class="asset-picker__upload">
+        <div>
+          <p class="text-sm font-bold">Unggah gambar baru</p>
+          <p class="ins-hint">JPG, PNG, atau WebP · maksimal 20 MB</p>
+        </div>
+        <button type="button" class="ins-mini-button" disabled={isUploadingAsset} on:click={() => assetUploadInput?.click()}>
+          <Icon name="image" size={15} /><span>{isUploadingAsset ? "Mengunggah…" : "Unggah gambar"}</span>
+        </button>
+        <input bind:this={assetUploadInput} class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadContentAsset} />
+      </div>
+      {#if assetUploadError}<p class="text-sm font-medium text-red-700" role="alert">{assetUploadError}</p>{/if}
+      {#if imageAssets.length === 0}
+        <p class="py-8 text-center text-sm text-neutral-500">Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini.</p>
+      {:else}
+        <div class="asset-picker__grid" aria-label="Daftar gambar content">
+          {#each imageAssets as ast}
+            <button
+              type="button"
+              class:is-selected={currentSlide?.content?.[assetPickerSlot] === ast.id}
+              class="asset-picker__asset"
+              on:click={() => {
+                if (currentSlide) {
+                  currentSlide.content[assetPickerSlot] = ast.id;
+                  void handleUpdateSlideContent();
+                }
+                showAssetPickerModal = false;
+              }}
+            >
+              <img src="/api/storage/{ast.storageKey}" alt={ast.originalFilename || "Gambar content"} />
+              <span>{ast.originalFilename || ast.id}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .carousel-pager { grid-auto-columns: auto; align-items: center; }
+  .carousel-pager__count { min-width: 3.25rem; color: var(--dashboard-ink); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
+  .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .carousel-preview-title { flex: 1; min-width: 0; overflow: hidden; color: var(--dashboard-ink); font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-zoom select { width: auto; min-width: 6rem; padding-block: .4rem; font-size: .8125rem; }
+
+  /* Filmstrip: one horizontal strip under the canvas at every size. */
+  .carousel-filmstrip { min-width: 0; }
+  .carousel-slide-list { display: flex; gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .carousel-slide-card { flex: 0 0 6.25rem; display: grid; align-content: start; gap: .25rem; min-width: 0; padding: .25rem; border: 1px solid var(--dashboard-line); border-radius: .65rem; background: var(--dashboard-surface); scroll-snap-align: start; }
+  .carousel-slide-card.is-selected { border-color: var(--dashboard-ink); box-shadow: inset 0 0 0 1px var(--dashboard-ink); }
+  .carousel-slide-select { display: grid; gap: .3rem; width: 100%; text-align: left; border-radius: .45rem; }
+  .carousel-slide-select:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
+  .carousel-slide-card__thumb { display: grid; aspect-ratio: 4 / 5; place-items: center; overflow: hidden; border-radius: .4rem; background: var(--dashboard-surface-alt); color: var(--dashboard-muted); }
+  .carousel-slide-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .carousel-thumbnail { width: 100%; height: 100%; pointer-events: none; }
+  .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--dashboard-ink-soft); font-size: .75rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-slide-actions { display: flex; gap: .25rem; }
+  .carousel-slide-actions :global(.ins-mini-button) { padding-inline: .5rem; }
+  .carousel-add-tile { flex: 0 0 6.25rem; display: grid; align-content: stretch; gap: .35rem; }
+  .carousel-add-tile button { display: grid; min-height: 2.75rem; place-items: center; align-content: center; gap: .25rem; padding: .5rem; border: 1px dashed var(--dashboard-line-strong); border-radius: .65rem; color: var(--dashboard-ink-soft); font-size: .75rem; font-weight: 650; text-align: center; }
+  .carousel-add-tile button:hover { border-style: solid; background: var(--dashboard-surface); color: var(--dashboard-ink); }
+
+  /* Phones: a compact strip so the sticky stage leaves room for editing. */
+  @media (max-width: 767px) {
+    .carousel-preview-heading :global(.render-chip), .carousel-zoom { display: none; }
+    .carousel-slide-list { gap: .35rem; padding-bottom: .15rem; }
+    .carousel-slide-card { flex-basis: 3.25rem; padding: .15rem; }
+    .carousel-slide-card__label, .carousel-slide-actions { display: none; }
+    .carousel-add-tile { flex-basis: 3.25rem; grid-auto-flow: row; }
+    .carousel-add-tile button { padding: .25rem; }
+    .carousel-add-tile button span { display: none; }
+    .carousel-add-tile button:not(:first-child) { display: none; }
+  }
+  @media (min-width: 1200px) and (min-height: 680px) {
+    .carousel-slide-card, .carousel-add-tile { flex-basis: 4.25rem; }
+    .carousel-slide-card__label { font-size: .75rem; }
+    .carousel-add-tile { grid-auto-rows: 1fr; }
+  }
+  .template-reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .65rem; }
+  .template-reference { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--dashboard-line); border-radius: .65rem; background: var(--dashboard-surface-alt); text-align: left; }
+  .template-reference:hover { border-color: var(--dashboard-line-strong); }
+  .template-reference[aria-pressed="true"] { border-color: var(--dashboard-ink); box-shadow: inset 0 0 0 1px var(--dashboard-ink); }
+  .template-reference strong { color: var(--dashboard-ink); font-size: .75rem; }
+  .template-reference-art { min-width: 0; pointer-events: none; }
+  .media-slot { display: grid; gap: .5rem; }
+  .media-slot-button { width: 100%; }
+
+  .asset-picker { display: flex; width: min(42rem, 100%); max-height: min(46rem, 92dvh); flex-direction: column; gap: 1rem; padding: 1.25rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); color: var(--dashboard-ink); box-shadow: var(--dashboard-shadow); }
+  .asset-picker__upload { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border: 1px dashed var(--dashboard-line-strong); border-radius: .85rem; background: var(--dashboard-surface-alt); }
+  .asset-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .65rem; overflow-y: auto; padding: .2rem; }
+  .asset-picker__asset { overflow: hidden; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface-alt); text-align: left; }
+  .asset-picker__asset:hover, .asset-picker__asset.is-selected { border-color: var(--dashboard-ink); }
+  .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--dashboard-focus-surface); }
+  .asset-picker__asset span { display: block; overflow: hidden; padding: .45rem; color: var(--dashboard-ink); font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 640px) {
+    .asset-picker { padding: 1rem; }
+    .asset-picker__upload { align-items: flex-start; flex-direction: column; }
+  }
+</style>

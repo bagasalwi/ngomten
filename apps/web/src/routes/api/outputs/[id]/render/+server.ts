@@ -58,6 +58,15 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     return json({ mode: "client", renderId: existingAttempt.id, outputId: output.id, manifest });
   }
 
+  // Mark the output as rendering before snapshotting its revision. The status
+  // write bumps updated_at, so taking the snapshot first made every client
+  // render fail the stale-revision check in /renders/[id]/complete.
+  await db
+    .update(schema.contentOutputs)
+    .set({ status: "rendering", updatedAt: new Date() })
+    .where(eq(schema.contentOutputs.id, output.id));
+  const [renderingOutput] = await db.select({ updatedAt: schema.contentOutputs.updatedAt }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, output.id)).limit(1);
+
   const renderId = `rnd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const dimensions = templateRegistry.get(output.templateId || "")?.dimensions || (output.type === ContentType.VIDEO ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 });
   const storage = getStorageProvider();
@@ -70,7 +79,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     templateId: output.templateId,
     templateVersion: output.templateVersion,
     inputRevision,
-    outputUpdatedAt: new Date(output.updatedAt).toISOString(),
+    outputUpdatedAt: new Date(renderingOutput?.updatedAt ?? output.updatedAt).toISOString(),
     rendererVersion: "client-renderer-v1",
     width: dimensions.width,
     height: dimensions.height,
@@ -83,12 +92,6 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     footerUrl: "/logos/footer-mokultur.png",
     limits: { maxArtifactBytes: output.type === ContentType.VIDEO ? 300 * 1024 * 1024 : 25 * 1024 * 1024, maxVideoDurationSeconds: 180 },
   };
-
-  // Set output status to rendering
-  await db
-    .update(schema.contentOutputs)
-    .set({ status: "rendering", updatedAt: new Date() })
-    .where(eq(schema.contentOutputs.id, output.id));
 
   await db.insert(schema.renders).values({
     id: renderId,

@@ -72,11 +72,11 @@
   }
 </script>
 
-<div class="space-y-3 {compact ? 'text-[11px]' : 'text-xs'}">
+<div class="space-y-3 text-xs">
   <div class="flex items-center justify-between gap-3">
     <div>
       <h3 class="font-bold text-neutral-900 dark:text-white">Tipografi</h3>
-      <p class="mt-0.5 text-[10px] text-neutral-500 dark:text-slate-400">Atur tampilan tulisan tanpa mengubah isi.</p>
+      <p class="mt-0.5 text-xs text-neutral-500 dark:text-slate-400">Atur tampilan tulisan tanpa mengubah isi.</p>
     </div>
     <button type="button" on:click={reset} class="min-h-11 px-3 rounded-lg border border-neutral-300 dark:border-white/20 font-semibold text-neutral-700 dark:text-slate-200 hover:border-black dark:hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black dark:focus-visible:outline-white">Reset</button>
   </div>
@@ -88,7 +88,7 @@
   </div>
   <details open>
     <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-y border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200">
-      <span>Judul</span><span class="text-[10px] font-normal text-neutral-500">Tipografi</span>
+      <span>Judul</span><span class="text-xs font-normal text-neutral-500">Tipografi</span>
     </summary>
     <div class="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
       <label class="space-y-1">Font
@@ -103,7 +103,7 @@
             <span class="font-mono font-bold text-neutral-900 dark:text-white">{Math.round(Number(headline.fontSize))}px</span>
           </span>
           <input type="range" min="36" max="90" step="2" value={headline.fontSize} aria-label="Ukuran judul maksimum" on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
-          <span class="block text-[10px] leading-relaxed text-neutral-500 dark:text-slate-400">Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup.</span>
+          <span class="block text-xs leading-relaxed text-neutral-500 dark:text-slate-400">Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup.</span>
         </label>
       {:else}
         <label class="space-y-1">Ukuran (px)
@@ -112,7 +112,7 @@
       {/if}
       <HexColorControl label="Warna judul" value={headline.color} on:change={e => setStyle('headline','color',e.detail)} />
       {#if showEmphasis}
-        <div class="space-y-1"><HexColorControl label="Warna penekanan" value={(headline as any).emphasisColor || '#AD171C'} on:change={e => setStyle('headline','emphasisColor',e.detail)} /><p class="text-[10px] text-neutral-500">Tulis **kata** pada judul untuk memberi teks tebal dan warna penekanan.</p></div>
+        <div class="space-y-1"><HexColorControl label="Warna penekanan" value={(headline as any).emphasisColor || '#AD171C'} on:change={e => setStyle('headline','emphasisColor',e.detail)} /><p class="text-xs text-neutral-500">Tulis **kata** pada judul untuk memberi teks tebal dan warna penekanan.</p></div>
       {/if}
       {#if showDecorations}
         <label class="flex min-h-11 items-center gap-2 sm:col-span-2"><input type="checkbox" checked={headline.emphasisBackgroundEnabled} on:change={e => setStyle('headline','emphasisBackgroundEnabled',e.currentTarget.checked)} class="h-5 w-5 accent-black dark:accent-white" /> Background kotak pada penekanan</label>
@@ -124,20 +124,25 @@
         <select aria-label="Ketebalan judul" value={headline.fontWeight} on:change={(event) => setStyle("headline", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
       </label>
       {#if headline.fontFamily === 'lilita-one'}
-        <p class="text-[11px] leading-relaxed text-neutral-600 dark:text-slate-300 sm:col-span-2">Lilita One memiliki satu bobot asli. Bold memakai penebalan dari browser. Pilih Barlow Condensed untuk pilihan bobot asli Regular hingga Black.</p>
+        <p class="text-xs leading-relaxed text-neutral-600 dark:text-slate-300 sm:col-span-2">Lilita One memiliki satu bobot asli. Bold memakai penebalan dari browser. Pilih Barlow Condensed untuk pilihan bobot asli Regular hingga Black.</p>
       {/if}
+      <details class="ins-details sm:col-span-2">
+        <summary>Lanjutan · jarak baris &amp; huruf</summary>
+        <div>
       <label class="space-y-1">Line height <span class="font-mono text-neutral-500">{Number(headline.lineHeight).toFixed(2)}</span>
         <input type="range" min="0.8" max="2" step="0.05" value={headline.lineHeight} aria-label="Line height judul" on:input={(event) => setStyle("headline", "lineHeight", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
       </label>
       {#if showDecorations}
-        <label class="space-y-1 sm:col-span-2">Jarak antarbaris (+/− px)
+        <label class="space-y-1">Jarak antarbaris (+/− px)
           <input type="number" aria-label="Jarak antarbaris" min="-60" max="100" step="1" value={headline.lineSpacing} on:input={e => setStyle('headline','lineSpacing',Number(e.currentTarget.value))} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" />
-          <span class="block text-[10px] text-neutral-500">Nilai minus merapatkan baris, nilai plus merenggangkan. Background tetap berada di belakang teks.</span>
+          <span class="block text-xs text-neutral-500">Nilai minus merapatkan baris, nilai plus merenggangkan. Background tetap berada di belakang teks.</span>
         </label>
       {/if}
       <label class="space-y-1">Jarak huruf <span class="font-mono text-neutral-500">{Number(headline.letterSpacing).toFixed(1)}px</span>
         <input type="range" min="-6" max="10" step="0.1" value={headline.letterSpacing} aria-label="Jarak huruf judul" on:input={(event) => setStyle("headline", "letterSpacing", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
       </label>
+        </div>
+      </details>
       <label class="space-y-1">Perataan judul
         <select aria-label="Perataan judul" value={headline.textAlign} on:change={event => setStyle('headline','textAlign',event.currentTarget.value)} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
       </label>
@@ -161,7 +166,7 @@
   {/if}
   {#if showCategory}
   <details>
-    <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Kategori</span><span class="text-[10px] font-normal text-neutral-500">Badge</span></summary>
+    <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Kategori</span><span class="text-xs font-normal text-neutral-500">Badge</span></summary>
     <div class="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
       {#if showDecorations}
         <fieldset class="min-w-0 sm:col-span-2">
@@ -174,7 +179,7 @@
               </button>
             {/each}
           </div>
-          <p class="mt-2 text-[10px] text-neutral-500">Tema mengatur warna dan bentuk. Sesuaikan lagi lewat kontrol di bawah.</p>
+          <p class="mt-2 text-xs text-neutral-500">Tema mengatur warna dan bentuk. Sesuaikan lagi lewat kontrol di bawah.</p>
         </fieldset>
       {/if}
       <label class="space-y-1">Font
@@ -192,7 +197,7 @@
       {#if !showDecorations || category.backgroundEnabled}
       <HexColorControl label="Warna latar kategori" value={category.backgroundColor} on:change={e => setStyle('category','backgroundColor',e.detail)} />
         {#if showDecorations}
-          <label class="space-y-1">Sudut kategori (px)<input type="number" min="0" max="100" step="1" aria-label="Sudut kategori" value={category.backgroundRadius} on:input={e => setStyle('category','backgroundRadius',Number(e.currentTarget.value))} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" /><span class="block text-[10px] text-neutral-500">0 untuk kotak; naikkan untuk sudut membulat.</span></label>
+          <label class="space-y-1">Sudut kategori (px)<input type="number" min="0" max="100" step="1" aria-label="Sudut kategori" value={category.backgroundRadius} on:input={e => setStyle('category','backgroundRadius',Number(e.currentTarget.value))} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]" /><span class="block text-xs text-neutral-500">0 untuk kotak; naikkan untuk sudut membulat.</span></label>
         {/if}
       {/if}
     </div>
@@ -201,14 +206,14 @@
   {/if}
   {#if showSource}
     <details>
-      <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Sumber & Copyright</span><span class="text-[10px] font-normal text-neutral-500">Kredit media</span></summary>
+      <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Sumber & Copyright</span><span class="text-xs font-normal text-neutral-500">Kredit media</span></summary>
       <div class="space-y-3 py-3">
         {#if showSourceInput}
           <label class="space-y-1">Sumber Post / Copyright
             <input type="text" value={source} aria-label="Sumber Post atau Copyright" on:input={(event) => dispatch("sourceChange", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" />
           </label>
           {#if sourceSuggestion}
-            <button type="button" on:click={() => dispatch("applySource", sourceSuggestion)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 text-left text-[11px] text-neutral-800 hover:border-black dark:border-white/20 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white">Gunakan sumber terdeteksi: {sourceSuggestion}</button>
+            <button type="button" on:click={() => dispatch("applySource", sourceSuggestion)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 text-left text-xs text-neutral-800 hover:border-black dark:border-white/20 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white">Gunakan sumber terdeteksi: {sourceSuggestion}</button>
           {/if}
         {/if}
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -1,0 +1,205 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { workspaceHeight } from "$lib/workspace-height";
+  import Icon from "./Icon.svelte";
+
+  type StudioTab = { id: string; label: string };
+
+  /** Inspector sections. Both editors use the same names: Template, Teks, Media & Gaya. */
+  export let tabs: StudioTab[] = [];
+  export let activeTab = "";
+  /** Accessible name of the studio region, e.g. "Studio reels". */
+  export let label = "Studio";
+  /** Root element, exposed so editors can request fullscreen on it. */
+  export let element: HTMLElement | undefined = undefined;
+  /** Extra class for the preview panel (kept for existing selectors). */
+  export let previewClass = "";
+  /** Desktop width of the preview column: "narrow" for 9:16, "wide" for 4:5. */
+  export let stageWidth: "narrow" | "wide" = "narrow";
+  /** Tab that holds template choices; it stays a separate view in split mode. */
+  export let templateTab = "";
+  /** Tab selected when leaving the template view in split mode. */
+  export let editTab = "";
+  /**
+   * True when the desktop inspector is wide enough to show the edit panels
+   * side by side. Editors bind it and render their sections in two columns.
+   */
+  export let split = false;
+
+  let inspector: HTMLElement;
+  onMount(() => {
+    const desktop = window.matchMedia("(min-width: 1200px) and (min-height: 680px)");
+    const update = () => { split = desktop.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; };
+    const observer = new ResizeObserver(update);
+    observer.observe(inspector);
+    desktop.addEventListener("change", update);
+    update();
+    return () => { observer.disconnect(); desktop.removeEventListener("change", update); };
+  });
+  $: visibleTabs = split
+    ? [{ id: editTab, label: "Edit" }, ...tabs.filter((tab) => tab.id === templateTab)]
+    : tabs;
+  // Inline so Svelte tracks split/activeTab as dependencies of the markup.
+  $: selectedTabId = split && activeTab !== templateTab ? editTab : activeTab;
+
+  const uid = Math.random().toString(36).slice(2, 8);
+  let previewOpen = true;
+
+  function onTabKeydown(event: KeyboardEvent, index: number) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const next = visibleTabs[(index + (event.key === "ArrowRight" ? 1 : -1) + visibleTabs.length) % visibleTabs.length];
+    activeTab = next.id;
+    document.getElementById(`studio-tab-${uid}-${next.id}`)?.focus();
+  }
+</script>
+
+<section class="studio" data-stage={stageWidth} aria-label={label} bind:this={element} use:workspaceHeight>
+  <header class="studio-toolbar">
+    <div class="studio-toolbar__lead"><slot name="template" /></div>
+    <div class="studio-toolbar__format"><slot name="format" /></div>
+    <div class="studio-toolbar__status"><slot name="status" /></div>
+    <div class="studio-toolbar__actions">
+      <slot name="menu" />
+      <div class="studio-toolbar__primary"><slot name="action" /></div>
+    </div>
+  </header>
+
+  <div class="studio-notices"><slot name="notices" /></div>
+
+  <div class="studio-body">
+    <div class="studio-stage" class:is-collapsed={!previewOpen}>
+      <button type="button" class="studio-stage__toggle" aria-expanded={previewOpen} aria-label={previewOpen ? "Sembunyikan preview" : "Tampilkan preview"} on:click={() => (previewOpen = !previewOpen)}>
+        <Icon name={previewOpen ? "chevron-up" : "chevron-down"} size={16} />
+        <span class:sr-only={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
+      </button>
+      <div class="studio-preview {previewClass}" data-preview-panel data-fit-container hidden={!previewOpen}>
+        <slot name="preview" />
+      </div>
+      <slot name="filmstrip" />
+      <slot name="results" />
+    </div>
+
+    <aside class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
+      {#if visibleTabs.length > 1}
+        <div class="studio-tabs" role="tablist" aria-label="Bagian pengaturan">
+          {#each visibleTabs as tab, index (tab.id)}
+            <button
+              type="button"
+              role="tab"
+              id={`studio-tab-${uid}-${tab.id}`}
+              aria-selected={selectedTabId === tab.id}
+              aria-controls={`studio-panel-${uid}`}
+              tabindex={selectedTabId === tab.id ? 0 : -1}
+              on:click={() => (activeTab = tab.id)}
+              on:keydown={(event) => onTabKeydown(event, index)}
+            >{tab.label}</button>
+          {/each}
+        </div>
+      {/if}
+      <div class="studio-inspector__body" id={`studio-panel-${uid}`} role="tabpanel" aria-labelledby={`studio-tab-${uid}-${selectedTabId}`} tabindex="-1">
+        <slot name="inspector" />
+      </div>
+    </aside>
+  </div>
+</section>
+
+<style>
+  .studio { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+  .studio:fullscreen { box-sizing: border-box; height: 100dvh; padding: .75rem; overflow: auto; background: var(--dashboard-bg); }
+
+  /* Toolbar: template · format/pager · save status · menu + primary action, in that order everywhere. */
+  .studio-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
+    padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--dashboard-line); border-radius: 1rem;
+    background: var(--dashboard-surface);
+  }
+  .studio-toolbar__lead { display: flex; min-width: 0; align-items: center; gap: .5rem; }
+  .studio-toolbar__format { display: flex; align-items: center; gap: .5rem; }
+  .studio-toolbar__status { display: flex; min-width: 0; flex: 1; align-items: center; color: var(--dashboard-muted); font-size: .75rem; }
+  .studio-toolbar__actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+  .studio-toolbar__primary { display: flex; }
+  .studio-toolbar__primary:empty { display: none; }
+  /* Toolbar controls hug their content instead of stretching. */
+  .studio-toolbar :global(.seg) { grid-auto-columns: max-content; }
+  .studio-toolbar :global(.seg button) { min-width: 2.75rem; padding-inline: .65rem; }
+
+  .studio-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
+  .studio-stage { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
+  .studio-stage__toggle { display: none; }
+  .studio-preview {
+    display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
+    padding: .75rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface-alt);
+  }
+  .studio-preview[hidden] { display: none; }
+
+  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); }
+  .studio-tabs { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border-bottom: 1px solid var(--dashboard-line); }
+  .studio-tabs button {
+    min-height: 3rem; padding: .5rem .75rem; color: var(--dashboard-muted);
+    font-size: .8125rem; font-weight: 650; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease);
+  }
+  .studio-tabs button:hover { color: var(--dashboard-ink); }
+  .studio-tabs button[aria-selected="true"] { color: var(--dashboard-ink); box-shadow: inset 0 -2px var(--dashboard-ink); }
+  .studio-tabs button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: -2px; border-radius: .5rem; }
+  .studio-inspector__body { min-width: 0; padding: 1rem; }
+  .studio-inspector__body:focus { outline: none; }
+
+  /* Phones: the preview stays in view while editing, below the app bar. */
+  @media (max-width: 767px) {
+    .studio-toolbar { padding: .5rem; }
+    .studio-toolbar__status { flex: 1; }
+    .studio-toolbar__primary { display: none; }
+    .studio-stage {
+      position: sticky; top: 4.25rem; z-index: 20; gap: .5rem;
+      margin-inline: -1rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--dashboard-bg) 96%, transparent);
+      backdrop-filter: blur(12px); border-bottom: 1px solid var(--dashboard-line);
+    }
+    .studio-stage__toggle {
+      position: absolute; top: 1rem; right: 1.5rem; z-index: 2;
+      display: inline-flex; min-width: 2.75rem; min-height: 2.75rem; align-items: center; justify-content: center; gap: .35rem;
+      border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface);
+      color: var(--dashboard-ink-soft); font-size: .8125rem; font-weight: 650;
+    }
+    .studio-stage.is-collapsed .studio-stage__toggle { position: static; align-self: stretch; border-style: dashed; }
+    .studio-preview { --fit-bounded: 1; height: min(46dvh, 27rem); padding: .5rem 3.5rem .5rem .5rem; }
+    .studio-stage :global(.studio-results) { display: none; }
+    .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: min(38dvh, 22rem); }
+    .studio-inspector { border-radius: 1rem; }
+    .studio-inspector__body { padding: .875rem; }
+  }
+
+  /* Tablet: preview beside the inspector, page scrolls naturally. */
+  @media (min-width: 768px) {
+    .studio-body { grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr); grid-template-areas: "inspector stage"; align-items: start; }
+    .studio-stage { grid-area: stage; position: sticky; top: 5rem; }
+    .studio-inspector { grid-area: inspector; }
+  }
+
+  .studio-notices { display: grid; gap: .5rem; min-width: 0; }
+  .studio-notices:empty { display: none; }
+
+  /* Desktop workspace: one screen. Editing gets the width; the preview is a
+     column sized to its canvas on the right. */
+  @media (min-width: 1200px) and (min-height: 680px) {
+    .studio {
+      --stage-width: clamp(21rem, 24vw, 28rem);
+      display: grid; height: var(--workspace-height); min-height: 0; gap: .75rem;
+      grid-template-columns: minmax(0, 1fr) var(--stage-width);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas: "toolbar stage" "notices stage" "inspector stage";
+    }
+    .studio[data-stage="wide"] { --stage-width: clamp(24rem, 32vw, 36rem); }
+    .studio-toolbar { grid-area: toolbar; flex-wrap: nowrap; }
+    .studio-notices { grid-area: notices; max-height: 9rem; overflow-y: auto; }
+    .studio-body { display: contents; }
+    .studio-stage { grid-area: stage; position: static; min-height: 0; }
+    .studio-preview { --fit-bounded: 1; flex: 1; }
+    .studio-inspector { grid-area: inspector; min-height: 0; overflow: hidden; }
+    .studio-tabs { flex-shrink: 0; }
+    .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+    /* Split: the editor's two columns scroll on their own. */
+    .studio-inspector.is-split .studio-inspector__body { display: flex; padding: 0; overflow: hidden; }
+    .studio-inspector.is-split .studio-tabs { grid-auto-columns: max-content; padding-inline: .5rem; }
+  }
+</style>

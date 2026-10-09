@@ -9,6 +9,9 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
+  import StudioShell from "./StudioShell.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
+  import type { OutputRenderState } from "$lib/workflow";
 
   const sourceLabelByType: Record<string, string> = {
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
@@ -26,8 +29,8 @@
   export let renderMessage: string = "";
   export let pendingRender: { type: "video" | "carousel" } | null = null;
   export let onDownloadPendingRender: (() => Promise<void>) | null = null;
-  export let onUploadPendingRender: (() => Promise<void>) | null = null;
-  export let onOpenPublishing: (() => void) | null = null;
+  /** Render state of this output, used for the preview status chip. */
+  export let renderState: OutputRenderState = "idle";
   export let userRole: string = "editor";
   export let onSaveDefault: ((templateId: string, config: any) => Promise<void>) | null = null;
   let upgradeMessage = "";
@@ -286,7 +289,7 @@
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
 
   $: sourceAssets = (assets || []).filter((a) => a.role !== "render");
-  $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value) => value.trim()).find(Boolean) || "KULTUR";
+  $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
 
   // Select first media asset if not selected
@@ -298,9 +301,50 @@
   $: currentAsset = sourceAssets.find((a) => a.id === config.mediaAssetId) || sourceAssets[0] || null;
   $: isVideo = currentAsset ? currentAsset.type === "video" || currentAsset.mimeType?.includes("video") || currentAsset.originalFilename?.endsWith(".mp4") : false;
 
-  // Active Tool Panel Tab
-  let activeToolTab: "presets" | "content" | "media" | "style" = "content";
-  let studioElement: HTMLDivElement;
+  // Active inspector section. Both studios use Template / Teks / Media & Gaya.
+  let activeToolTab = "content";
+  const inspectorTabs = [
+    { id: "presets", label: "Template" },
+    { id: "content", label: "Teks" },
+    { id: "media", label: "Media & Gaya" },
+  ];
+  const aspectOptions = [
+    { value: "9:16", hint: "Reels / Story · 1080 × 1920" },
+    { value: "4:5", hint: "Feed post · 1080 × 1350" },
+    { value: "1:1", hint: "Persegi · 1080 × 1080" },
+  ];
+  const mediaFitOptions = [
+    { value: "blur-backdrop", label: "Blur", hint: "Video utuh dengan latar blur dari video yang sama" },
+    { value: "contain", label: "Polos", hint: "Video utuh di atas latar warna polos" },
+    { value: "cover", label: "Penuh", hint: "Video memenuhi seluruh layar, sisi luar terpotong" },
+  ];
+  const headlineColors = [
+    { name: "Hitam", hex: "#000000" },
+    { name: "Putih", hex: "#FFFFFF" },
+    { name: "Neon", hex: "#F1FF32" },
+  ];
+  const badgeTextColors = [
+    { name: "Hitam", hex: "#000000" },
+    { name: "Putih", hex: "#FFFFFF" },
+    { name: "Neon", hex: "#F1FF32" },
+    { name: "Slate", hex: "#334155" },
+  ];
+  $: dimensionLabel = config.aspectRatio === "9:16" ? "1080 × 1920" : config.aspectRatio === "4:5" ? "1080 × 1350" : "1080 × 1080";
+  $: renderFormat = `${renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"} ${renderedVideoAsset?.width && renderedVideoAsset?.height ? `${renderedVideoAsset.width} × ${renderedVideoAsset.height}` : dimensionLabel}`;
+  function isActivePreset(p: any) {
+    return config.layoutStyle === p.layoutStyle && (p.variantId ? config.variantId === p.variantId : !config.variantId || config.variantId === "classic");
+  }
+  $: activePresetName = presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
+  function exportDetailLabel(crf: number) {
+    if (crf <= 18) return "Sangat tajam";
+    if (crf <= 21) return "Tajam";
+    if (crf <= 24) return "Seimbang";
+    return "Ringan";
+  }
+  let studioElement: HTMLElement | undefined;
+  /** Desktop inspector shows Teks and Media & Gaya side by side. */
+  let split = false;
+  let playbackError = "";
   let isFullscreen = false;
   let fullscreenAvailable = false;
   let fullscreenError = "";
@@ -308,7 +352,7 @@
     fullscreenError = "";
     try {
       if (document.fullscreenElement === studioElement) await document.exitFullscreen();
-      else await studioElement.requestFullscreen();
+      else await studioElement?.requestFullscreen();
     } catch {
       fullscreenError = "Layar penuh belum tersedia. Coba kembali melalui tombol Layar penuh.";
     }
@@ -318,17 +362,6 @@
     const update = () => isFullscreen = document.fullscreenElement === studioElement;
     document.addEventListener('fullscreenchange', update);
     return () => document.removeEventListener('fullscreenchange', update);
-  });
-  let desktopWorkspace = false;
-  onMount(() => {
-    const query = window.matchMedia('(min-width: 1200px) and (min-height: 680px)');
-    const update = () => {
-      desktopWorkspace = query.matches;
-      if (desktopWorkspace && activeToolTab === 'media') activeToolTab = 'content';
-    };
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
   });
   let showSafeZone = false;
   let isPlaying = false;
@@ -498,7 +531,7 @@
     if (!videoEl) return;
     if (videoEl.paused) {
       try { await videoEl.play(); isPlaying = true; }
-      catch { saveError = "Video tidak dapat diputar. Periksa media lalu coba lagi."; }
+      catch { playbackError = "File video tidak ditemukan atau tidak bisa diputar. Periksa media di tab Sumber."; }
     } else {
       videoEl.pause();
       isPlaying = false;
@@ -530,7 +563,8 @@
 
   onDestroy(() => clearTimeout(saveTimeout));
 
-  async function renderSavedOutput() {
+  /** Saves pending edits, then renders. Exported so the mobile dock can call it. */
+  export async function renderSavedOutput() {
     if (isReelsCard(config.layoutStyle)) {
       const issue = validateReelsCard(config) || cardPreviewIssue;
       if (issue) { saveError = issue; return; }
@@ -569,1049 +603,447 @@
     { name: "Hijau Update", hex: "#059669" },
     { name: "Ungu Sinema", hex: "#7C3AED" },
     { name: "Charcoal Gelap", hex: "#1E293B" },
-    { name: "Hitam Solid", hex: "#000000" },
   ];
 </script>
 
-<div class="reels-studio space-y-6" bind:this={studioElement} use:workspaceHeight>
-  <div class="reels-toolbar-stack space-y-3">
-  {#if fullscreenError}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{fullscreenError}</p>{/if}
-  {#if saveError}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{saveError}</p>{/if}
-  <!-- Top Editor Bar -->
-  <div class="reels-toolbar flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
-    <div class="flex items-center gap-3">
-      <div class="w-10 h-10 rounded-xl bg-black text-white dark:bg-white dark:text-black flex items-center justify-center text-lg font-bold shadow-md">
-        <Icon name="templates" size={20} />
-      </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-base font-black text-neutral-900 dark:text-white tracking-tight">Studio Reels</h2>
+<StudioShell
+  label="Studio reels"
+  tabs={inspectorTabs}
+  bind:activeTab={activeToolTab}
+  bind:split
+  templateTab="presets"
+  editTab="content"
+  stageWidth="narrow"
+  bind:element={studioElement}
+  previewClass="canva-preview-panel"
+>
+  <svelte:fragment slot="template">
+    <button type="button" class="studio-template-button" on:click={() => (activeToolTab = "presets")} aria-label={`Template: ${activePresetName}. Buka pilihan template`}>
+      <Icon name="templates" size={16} />
+      <span>{activePresetName}</span>
+      <Icon name="chevron-down" size={14} />
+    </button>
+  </svelte:fragment>
 
-          {#if isSaving}
-            <span class="text-[10px] text-neutral-500 dark:text-slate-400 animate-pulse">Menyimpan...</span>
-          {:else if saveSuccess}
-            <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-              <Icon name="check" size={11} />
-              <span>Tersimpan</span>
-            </span>
-          {/if}
-        </div>
-        <p class="reels-toolbar-description text-xs text-neutral-600 dark:text-slate-400 mt-0.5">Atur teks dan media, lalu render video.</p>
-        <select aria-label="Template Reels" class="reels-template-select" value={presets.findIndex(p => p.layoutStyle === config.layoutStyle)} on:change={e => { const preset = presets[Number(e.currentTarget.value)]; if (preset) applyPreset(preset); }}>
-          {#each presets as preset, index}<option value={index}>{preset.name}</option>{/each}
-        </select>
-      </div>
+  <svelte:fragment slot="format">
+    <div class="seg" role="group" aria-label="Rasio video">
+      {#each aspectOptions as option}
+        <button
+          type="button"
+          aria-pressed={config.aspectRatio === option.value}
+          disabled={option.value !== "9:16" && isReelsCard(config.layoutStyle)}
+          title={option.hint}
+          on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
+        >{option.value}</button>
+      {/each}
     </div>
+  </svelte:fragment>
 
-    <!-- Aspect Ratio & Actions -->
-    <div class="flex items-center gap-2.5 flex-wrap">
-      <!-- Aspect Ratio Switcher -->
-      <div class="bg-neutral-100 dark:bg-[#0B0D11] p-1 rounded-xl border border-neutral-200 dark:border-white/10 flex items-center gap-1">
-        <button
-          type="button"
-          on:click={() => { config.aspectRatio = "9:16"; triggerAutoSave(); }}
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '9:16' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
-        >
-          9:16 (Reel)
-        </button>
-        <button
-          type="button"
-          disabled={isReelsCard(config.layoutStyle)}
-          on:click={() => { config.aspectRatio = "4:5"; triggerAutoSave(); }}
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '4:5' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
-        >
-          4:5 (Post)
-        </button>
-        <button
-          type="button"
-          disabled={isReelsCard(config.layoutStyle)}
-          on:click={() => { config.aspectRatio = "1:1"; triggerAutoSave(); }}
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {config.aspectRatio === '1:1' ? 'bg-black text-white dark:bg-white dark:text-black shadow-sm' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
-        >
-          1:1 (Square)
-        </button>
-      </div>
-    </div>
+  <svelte:fragment slot="status">
+    {#if isSaving}
+      <span class="studio-save" data-state="saving" aria-live="polite">Menyimpan…</span>
+    {:else if saveError}
+      <span class="studio-save" data-state="error" aria-live="polite">Belum tersimpan</span>
+    {:else if saveSuccess}
+      <span class="studio-save" data-state="saved" aria-live="polite"><Icon name="check" size={13} />Tersimpan</span>
+    {:else}
+      <span class="studio-save" data-state="idle">Tersimpan otomatis</span>
+    {/if}
+  </svelte:fragment>
 
-    <div class="flex items-center gap-2.5">
-      <button
-        type="button"
-        on:click={triggerAutoSave}
-        disabled={isSaving}
-        class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50"
-      >
-        <Icon name="save" size={13} />
-        <span>Simpan Desain</span>
-      </button>
-
-      {#if userRole === "admin" && onSaveDefault}
-        <button
-          type="button"
-          on:click={saveAsDefault}
-          disabled={isSavingDefault}
-          class="bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50"
-        >
-          <Icon name="save" size={13} />
-          <span>{isSavingDefault ? "Menyimpan default..." : "Simpan sebagai default"}</span>
-        </button>
-      {/if}
-
-      <button
-        type="button"
-        on:click={renderSavedOutput}
-        disabled={isRendering}
-        class="bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-xs disabled:opacity-50"
-      >
-        {#if isRendering}
-          <div class="w-3.5 h-3.5 border-2 border-neutral-400 border-t-white dark:border-t-black rounded-full animate-spin"></div>
-          <span>Rendering MP4...</span>
-        {:else}
-          <Icon name="film" size={14} />
-          <span>Render Video 1080x1920</span>
+  <svelte:fragment slot="menu">
+    {#if fullscreenAvailable || (userRole === "admin" && onSaveDefault) || (content?.sourceUrl && isVideo)}
+      <MoreMenu label="Opsi studio reels">
+        {#if fullscreenAvailable}
+          <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>
         {/if}
-      </button>
-    </div>
-  </div>
-
-  {#if defaultSaveSuccess}
-    <div class="rounded-xl border border-emerald-700/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-300/30 dark:bg-emerald-950/30 dark:text-emerald-100" role="status">Default template tersimpan untuk output baru.</div>
-  {/if}
-  {#if defaultSaveError}
-    <div class="rounded-xl border border-red-700/30 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-300/30 dark:bg-red-950/30 dark:text-red-100" role="alert">{defaultSaveError}</div>
-  {/if}
-
-  {#if renderMessage}
-    <div class="bg-neutral-100 dark:bg-white/5 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white p-3 rounded-xl text-xs flex items-center gap-2">
-      <div class="w-2 h-2 rounded-full bg-black dark:bg-white animate-ping"></div>
-      <span>{renderMessage}</span>
-    </div>
-  {/if}
-
-  </div>
-  <div class="reels-workspace grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <!-- LEFT 5 COLS: Controls & Styling Toolset -->
-    <div class="reels-controls lg:col-span-5 space-y-4">
-      <div class="reels-primary">
-      <!-- Toolset Navigation Tabs -->
-      <div class="reels-tool-tabs flex items-center gap-1 bg-neutral-100 dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 p-1.5 rounded-xl text-xs font-bold">
-        <button
-          type="button"
-          aria-pressed={activeToolTab === "presets"}
-          on:click={() => (activeToolTab = "presets")}
-          class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'presets' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
-        >
-          <Icon name="columns" size={13} />
-          <span>Template</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={activeToolTab === "content"}
-          on:click={() => (activeToolTab = "content")}
-          class="flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'content' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
-        >
-          <Icon name="captions" size={13} />
-          <span>Teks & Copy</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={activeToolTab === "media"}
-          on:click={() => (activeToolTab = "media")}
-          class="reels-media-tab flex-1 py-2 rounded-lg text-center transition-all flex items-center justify-center gap-1.5 {activeToolTab === 'media' ? 'bg-white text-black dark:bg-white dark:text-black shadow-xs border border-neutral-200/80 dark:border-transparent' : 'text-neutral-600 hover:text-black dark:text-slate-400 dark:hover:text-white'}"
-        >
-          <Icon name="film" size={13} />
-          <span>Media & Blur</span>
-        </button>
-        {#if isReelsCard(config.layoutStyle)}
-          <button type="button" on:click={() => activeToolTab = 'style'} aria-pressed={activeToolTab === 'style'} class="flex-1 min-h-11 rounded-lg px-2 {activeToolTab === 'style' ? 'bg-black text-white dark:bg-white dark:text-black' : ''}">Gaya</button>
+        {#if content?.sourceUrl && isVideo}
+          <button type="button" role="menuitem" on:click={checkBetterSource}><Icon name="search" size={16} />Cek kualitas sumber</button>
         {/if}
+        {#if userRole === "admin" && onSaveDefault}
+          <hr />
+          <button type="button" role="menuitem" disabled={isSavingDefault} on:click={saveAsDefault}><Icon name="templates" size={16} />{isSavingDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
+        {/if}
+      </MoreMenu>
+    {/if}
+  </svelte:fragment>
+
+  <svelte:fragment slot="action">
+    <slot name="action" render={renderSavedOutput} />
+  </svelte:fragment>
+
+  <svelte:fragment slot="notices">
+    {#if fullscreenError}<p role="alert" class="studio-notice" data-tone="error">{fullscreenError}</p>{/if}
+    {#if saveError}<p role="alert" class="studio-notice" data-tone="error">{saveError}</p>{/if}
+    {#if playbackError}
+      <div role="alert" class="studio-notice" data-tone="error">
+        <span>{playbackError}</span>
+        <button type="button" class="ins-mini-button" aria-label="Tutup pesan" on:click={() => (playbackError = "")}><Icon name="close" size={14} /></button>
       </div>
+    {/if}
+    {#if defaultSaveSuccess}<p role="status" class="studio-notice" data-tone="success">Default template tersimpan untuk output baru.</p>{/if}
+    {#if defaultSaveError}<p role="alert" class="studio-notice" data-tone="error">{defaultSaveError}</p>{/if}
+    {#if upgradeMessage}<p role="status" class="studio-notice">{upgradeMessage}</p>{/if}
+    {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
+    {#if pendingRender}
+      <div class="studio-notice" data-tone="error" aria-live="polite">
+        <span>Hasil render belum tersimpan ke Mokusocial. Unduh file ini agar tidak hilang.</span>
+        <button type="button" class="ins-mini-button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
+      </div>
+    {/if}
+  </svelte:fragment>
 
-      <div class="reels-primary-body" hidden={activeToolTab === "media" && !desktopWorkspace}>
-      <!-- TAB 1: PRESETS -->
-      {#if activeToolTab === "presets"}
-        <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider">Template Berita Cepat (1-Click)</span>
-            <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Pilih tata letak</span>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3">
+  <svelte:fragment slot="inspector">
+    {#if activeToolTab === "presets"}
+      <div class="ins-stack">
+        <div class="ins-section">
+          <div class="ins-heading"><h3>Template reels</h3><span class="ins-hint">{presets.length} pilihan</span></div>
+          <p class="ins-hint">Mengganti template mempertahankan judul, kategori, sumber, dan media.</p>
+          <div class="grid gap-2">
             {#each presets as p}
-              <button
-                type="button"
-                on:click={() => applyPreset(p)}
-                class="w-full p-4 rounded-xl border text-left transition-all relative group flex items-center gap-4 {
-                  config.layoutStyle === p.layoutStyle && ((p as any).variantId ? config.variantId === (p as any).variantId : !(config as any).variantId || (config as any).variantId === 'classic')
-                    ? 'border-black dark:border-white bg-neutral-100/90 dark:bg-white/[0.08] ring-1.5 ring-black dark:ring-white shadow-sm'
-                    : 'border-neutral-200 dark:border-white/10 bg-white dark:bg-[#0B0D11] hover:border-neutral-400 dark:hover:border-white/20 hover:bg-neutral-50/70 dark:hover:bg-white/[0.02]'
-                }"
-              >
-                <div class="p-3 rounded-xl flex items-center justify-center shrink-0 transition-colors {
-                  config.layoutStyle === p.layoutStyle && ((p as any).variantId ? config.variantId === (p as any).variantId : !(config as any).variantId || (config as any).variantId === 'classic')
-                    ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
-                    : 'bg-neutral-100 dark:bg-white/5 text-neutral-700 dark:text-slate-300 group-hover:text-black dark:group-hover:text-white'
-                }">
+              <button type="button" class="choice" aria-pressed={isActivePreset(p)} on:click={() => applyPreset(p)}>
+                <span class="preset-icon" aria-hidden="true">
                   {#if isReelsCard(p.id)}
-                    <span class="relative block w-7 h-12 bg-neutral-700 rounded-sm overflow-hidden" aria-hidden="true"><span class="absolute top-1 left-2 right-2 h-1 bg-[#F1FF32]"></span><span class="absolute bottom-2 left-0.5 right-0.5 h-4 rounded bg-white"><span class="block mt-1 mx-1 h-0.5 bg-black"></span><span class="block mt-1 mx-1 h-0.5 bg-black"></span></span></span>
-                  {:else}<Icon name={p.icon} size={22} />{/if}
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-neutral-900 dark:text-white truncate">{p.name}</span>
-                    {#if config.layoutStyle === p.layoutStyle && ((p as any).variantId ? config.variantId === (p as any).variantId : !(config as any).variantId || (config as any).variantId === 'classic')}
-                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black text-white dark:bg-white dark:text-black uppercase font-mono shrink-0 shadow-xs">
-                        <span class="w-1.5 h-1.5 rounded-full bg-white dark:bg-black inline-block"></span>
-                        <span>Aktif</span>
-                      </span>
-                    {/if}
-                  </div>
-                  <p class="text-[11px] text-neutral-600 dark:text-slate-400 mt-1 leading-relaxed">{p.desc}</p>
-                </div>
+                    <span class="relative block w-6 h-10 bg-neutral-700 rounded-sm overflow-hidden"><span class="absolute top-1 left-1.5 right-1.5 h-1 bg-[#F1FF32]"></span><span class="absolute bottom-1.5 left-0.5 right-0.5 h-3 rounded bg-white"></span></span>
+                  {:else}<Icon name={p.icon} size={20} />{/if}
+                </span>
+                <span class="min-w-0 flex-1"><strong>{p.name}</strong><small>{p.desc}</small></span>
+                {#if isActivePreset(p)}<Icon name="check-circle" size={18} />{/if}
               </button>
             {/each}
           </div>
         </div>
-
-      {:else if activeToolTab === "style"}
-        <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
-      <!-- TAB 2: CONTENT & TEXTS -->
-      {:else if activeToolTab === "content" || activeToolTab === "media"}
-        <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-5 shadow-sm">
-          <!-- 3. Judul Berita Utama (Headline) -->
-          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="newspaper" size={14} />
-                <span>Judul Berita Utama (Inter Font)</span>
-              </span>
-              <button
-                type="button"
-                on:click={toggleBoldSelection}
-                class="px-2 py-0.5 rounded bg-neutral-100 hover:bg-black hover:text-white dark:bg-white/10 dark:hover:bg-white dark:hover:text-black text-[10px] font-black text-neutral-900 dark:text-white border border-neutral-200 dark:border-white/10 transition-colors"
-                title="Beri tanda tebal pada kata terpilih (**kata**)"
-              >
-                B Tebalkan Teks
-              </button>
-            </div>
-
-            <textarea
-              bind:this={headlineInputEl}
-              rows="3"
-              bind:value={config.headline}
-              on:input={triggerAutoSave}
-              placeholder="Gunakan **kata** untuk teks tebal. Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-white font-bold leading-snug font-['Inter'] text-xs focus:outline-none focus:border-black dark:focus:border-white"
-            ></textarea>
-
-            {#if aiHeadline}
-              <button
-                type="button"
-                on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}
-                class="w-full text-left p-2 rounded-lg bg-black/5 dark:bg-white/5 border border-neutral-300 dark:border-white/20 text-neutral-800 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/10 text-[11px] font-mono flex items-center justify-between transition-colors group cursor-pointer"
-                title="Terapkan judul hasil generate AI"
-              >
-                <div class="truncate mr-2">
-                  <span class="text-[9px] uppercase font-bold block text-neutral-500 dark:text-neutral-400">Judul Terdeteksi dari AI:</span>
-                  <span class="truncate block text-black dark:text-white font-bold">{aiHeadline}</span>
-                </div>
-                <span class="px-2.5 py-1 rounded bg-black text-white dark:bg-white dark:text-black text-[10px] font-bold shrink-0 transition-colors">
-                  Terapkan Judul
-                </span>
-              </button>
-            {/if}
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Ukuran Font</span>
-                  <span class="text-xs font-mono text-black dark:text-white font-bold">{config.headlineSize}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="36"
-                  max="90"
-                  step="2"
-                  bind:value={config.headlineSize}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Line Height</span>
-                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.85"
-                  max="1.60"
-                  step="0.02"
-                  bind:value={config.headlineLineHeight}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Letter Spacing</span>
-                  <span class="text-xs font-mono text-black dark:text-white font-bold">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="-3.0"
-                  max="4.0"
-                  step="0.1"
-                  bind:value={config.headlineLetterSpacing}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-1">
-              <label class="block text-[11px] text-neutral-700 dark:text-slate-300 font-semibold">Warna Judul</label>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  on:click={() => { config.headlineColor = '#000000'; triggerAutoSave(); }}
-                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#000000' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-white text-black border-neutral-300 dark:border-white/20'}"
-                >
-                  Hitam
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.headlineColor = '#FFFFFF'; triggerAutoSave(); }}
-                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#FFFFFF' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-white/10 dark:text-white dark:border-white/20'}"
-                >
-                  Putih
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.headlineColor = '#F1FF32'; triggerAutoSave(); }}
-                  class="px-2.5 py-1 rounded text-[10px] font-bold border {config.headlineColor === '#F1FF32' ? 'bg-[#F1FF32] text-black border-[#F1FF32]' : 'bg-[#F1FF32]/20 text-neutral-800 dark:text-[#F1FF32] border-[#F1FF32]/30'}"
-                >
-                  Neon
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Kategori & Badge -->
-          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="columns" size={14} />
-                <span>Kategori & Badge Pill</span>
-              </span>
-              <div class="flex items-center gap-1.5">
-                <!-- Live Mini Preview Pill -->
-                <span
-                  class="px-2 py-0.5 rounded-full font-bold text-[9px] transition-colors border border-black/10 shadow-sm"
-                  style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};"
-                >
-                  {previewBadge}
-                </span>
-                <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Pisah koma</span>
-              </div>
-            </div>
-
-            <div>
-              <input
-                type="text"
-                bind:value={config.category}
-                on:input={triggerAutoSave}
-                placeholder="e.g. Know Your Culture, Anime"
-                class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-white font-bold text-xs focus:outline-none focus:border-black dark:focus:border-white"
-              />
-            </div>
-
-            <!-- Color Controls: Background & Text & Size -->
-            <div class="space-y-3 bg-neutral-50/80 dark:bg-[#0B0D11]/60 p-3 rounded-xl border border-neutral-200 dark:border-white/5">
-              <!-- Warna Latar Badge -->
-              <div>
-                <div class="flex items-center justify-between mb-1.5">
-                  <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Warna Latar Badge</label>
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] font-mono text-slate-400">{config.categoryBg}</span>
-                    <input
-                      type="color"
-                      bind:value={config.categoryBg}
-                      on:input={triggerAutoSave}
-                      class="w-5 h-5 rounded border border-white/20 cursor-pointer bg-transparent p-0"
-                      title="Pilih warna latar kustom"
-                    />
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  {#each colorPalette as col}
-                    <button
-                      type="button"
-                      on:click={() => { config.categoryBg = col.hex; triggerAutoSave(); }}
-                      class="w-5 h-5 rounded-full border border-white/20 transition-transform {config.categoryBg === col.hex ? 'scale-125 ring-2 ring-white' : 'hover:scale-110'}"
-                      style="background-color: {col.hex};"
-                      title={col.name}
-                    ></button>
-                  {/each}
-                </div>
-              </div>
-
-              <!-- Warna Teks Badge -->
-              <div class="pt-2 border-t border-neutral-200/60 dark:border-white/5">
-                <div class="flex items-center justify-between mb-1.5">
-                  <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Warna Teks Badge</label>
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] font-mono text-neutral-500 dark:text-slate-400">{config.categoryColor || '#000000'}</span>
-                    <input
-                      type="color"
-                      bind:value={config.categoryColor}
-                      on:input={triggerAutoSave}
-                      class="w-5 h-5 rounded border border-neutral-300 dark:border-white/20 cursor-pointer bg-transparent p-0"
-                      title="Pilih warna teks kustom"
-                    />
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    on:click={() => { config.categoryColor = '#000000'; triggerAutoSave(); }}
-                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#000000' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-black dark:text-white dark:border-white/20'}"
-                  >
-                    <span class="w-2 h-2 rounded-full bg-black border border-white/30"></span>
-                    <span>Hitam</span>
-                  </button>
-                  <button
-                    type="button"
-                    on:click={() => { config.categoryColor = '#FFFFFF'; triggerAutoSave(); }}
-                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#FFFFFF' ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-white/10 dark:text-white dark:border-white/20'}"
-                  >
-                    <span class="w-2 h-2 rounded-full bg-white border border-neutral-300"></span>
-                    <span>Putih</span>
-                  </button>
-                  <button
-                    type="button"
-                    on:click={() => { config.categoryColor = '#F1FF32'; triggerAutoSave(); }}
-                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#F1FF32' ? 'bg-[#F1FF32] text-black border-[#F1FF32]' : 'bg-[#F1FF32]/20 text-neutral-800 dark:text-[#F1FF32] border-[#F1FF32]/30'}"
-                  >
-                    <span class="w-2 h-2 rounded-full bg-[#F1FF32]"></span>
-                    <span>Neon</span>
-                  </button>
-                  <button
-                    type="button"
-                    on:click={() => { config.categoryColor = '#334155'; triggerAutoSave(); }}
-                    class="px-2.5 py-1 rounded text-[10px] font-bold border flex items-center gap-1 {config.categoryColor === '#334155' ? 'bg-slate-700 text-white border-slate-500' : 'bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-slate-800 dark:text-slate-300 dark:border-white/10'}"
-                  >
-                    <span class="w-2 h-2 rounded-full bg-[#334155]"></span>
-                    <span>Slate</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Ukuran Badge Slider -->
-              <div class="pt-2 border-t border-neutral-200/60 dark:border-white/5">
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Ukuran Badge</label>
-                  <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.badgeScale || 1.0) * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.35"
-                  max="1.5"
-                  step="0.05"
-                  bind:value={config.badgeScale}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-            </div>
-          </div>
-
-          {#if config.layoutStyle === "split"}
-            <div class="space-y-3 border-b border-neutral-100 pb-4 dark:border-white/10">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-neutral-900 dark:text-white">Warna kartu editorial</span>
-                <span class="font-mono text-[10px] text-neutral-500 dark:text-slate-400">{config.cardBg || "#0F172A"}</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <input type="color" bind:value={config.cardBg} aria-label="Warna kartu editorial" on:input={triggerAutoSave} class="h-11 w-12 rounded-lg border border-neutral-300 bg-transparent p-1 dark:border-white/20" />
-                <input type="text" bind:value={config.cardBg} aria-label="Kode warna kartu editorial" on:input={triggerAutoSave} class="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-neutral-50 px-3 font-mono text-sm uppercase dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" />
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
-                  <button type="button" aria-label={`Gunakan warna kartu ${cardColor}`} title={cardColor} on:click={() => { config.cardBg = cardColor; triggerAutoSave(); }} class="h-7 w-7 rounded-full border border-white/30 {config.cardBg === cardColor ? 'ring-2 ring-black dark:ring-white' : ''}" style={`background-color: ${cardColor}`}></button>
-                {/each}
-              </div>
-              <div class="border-t border-neutral-200 pt-3 dark:border-white/10">
-                <div class="mb-1.5 flex items-center justify-between gap-3">
-                  <label for="split-card-offset" class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Posisi vertikal kartu</label>
-                  <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-mono text-black dark:text-white">{Number(config.cardOffsetY || 0)}px</span>
-                    <button type="button" on:click={() => { config.cardOffsetY = 0; triggerAutoSave(); }} class="min-h-11 rounded-lg border border-neutral-300 px-2 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10">Reset</button>
-                  </div>
-                </div>
-                <input id="split-card-offset" type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="w-full accent-black dark:accent-white" />
-                <p class="mt-1 text-[10px] text-neutral-500 dark:text-slate-400">Nilai positif menurunkan kartu.</p>
-              </div>
-            </div>
-          {/if}
-
-          <!-- 4. Rangkuman / Subtitle (Opsional) -->
-          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
-            <div class="flex items-center justify-between">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  bind:checked={config.showSubtitle}
-                  on:change={triggerAutoSave}
-                  class="rounded accent-black dark:accent-white"
-                />
-                <span class="text-xs font-bold text-neutral-900 dark:text-white">Tampilkan Rangkuman / Subtitle</span>
-              </label>
-              <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Opsional</span>
-            </div>
-
-            {#if config.showSubtitle}
-              <textarea
-                rows="2"
-                bind:value={config.subtitle}
-                on:input={triggerAutoSave}
-                placeholder="Rangkuman narasi atau kutipan penting..."
-                class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2.5 text-neutral-900 dark:text-slate-200 text-xs leading-relaxed focus:outline-none focus:border-black dark:focus:border-white"
-              ></textarea>
-            {/if}
-          </div>
-
-          <!-- 5. Sumber & Tagline Redaksi -->
-          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="check" size={14} />
-                <span>Hak Cipta & Tagline Redaksi</span>
-              </span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Sumber Post / Copyright</label>
-                <input
-                  type="text"
-                  bind:value={config.source}
-                  on:input={triggerAutoSave}
-                  placeholder="e.g. © Tite Kubo / Shueisha / Pierrot"
-                  class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2 text-neutral-900 dark:text-white font-mono text-[11px] focus:outline-none focus:border-black dark:focus:border-white"
-                />
-                {#if aiCopyright}
-                  <button
-                    type="button"
-                    on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}
-                    class="mt-1 w-full text-left px-2 py-1 rounded bg-black/5 dark:bg-white/5 border border-neutral-300 dark:border-white/20 text-neutral-800 dark:text-neutral-200 text-[10px] font-mono flex items-center justify-between"
-                  >
-                    <span class="truncate">Gunakan AI: {aiCopyright}</span>
-                    <span class="font-bold underline ml-1 shrink-0">Terapkan</span>
-                  </button>
-                {/if}
-              </div>
-
-              <div>
-                <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Tagline / Ticker Redaksi</label>
-                <input
-                  type="text"
-                  bind:value={config.taglineCopy}
-                  on:input={triggerAutoSave}
-                  placeholder="e.g. ● LIVE UPDATE, MOKULTUR NEWS"
-                  class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2 text-neutral-900 dark:text-white font-bold text-[11px] focus:outline-none focus:border-black dark:focus:border-white"
-                />
-                <span class="text-[9px] text-neutral-500 dark:text-slate-400 mt-1 block">Teks bar berita/ticker pada template</span>
-              </div>
-            </div>
-          </div>
-
-          {#if isPopCultureReel(config.layoutStyle)}
-            <div class="border-t border-neutral-100 pt-4 dark:border-white/10">
-              <EditorialStyleControls value={config.editorialStyle} showSource={true} showSourceInput={false} source={config.source} on:change={(event) => { config.editorialStyle = event.detail; triggerAutoSave(); }} />
-            </div>
-          {/if}
-
-          <!-- 6. Footer Branding -->
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="sparkles" size={14} />
-                <span>Footer Branding & Media Sosial</span>
-              </span>
-              <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.watermarkScale || 1.0) * 100)}%</span>
-            </div>
-
-            <!-- Footer Mode Selector -->
-            <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-[10px] font-bold">
-              <button
-                type="button"
-                on:click={() => { config.footerType = "official-socials"; triggerAutoSave(); }}
-                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'official-socials' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
-              >
-                Gambar Resmi
-              </button>
-              <button
-                type="button"
-                on:click={() => { config.footerType = "logo-single"; triggerAutoSave(); }}
-                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'logo-single' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
-              >
-                Logo Mokultur
-              </button>
-              <button
-                type="button"
-                on:click={() => { config.footerType = "text"; triggerAutoSave(); }}
-                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'text' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
-              >
-                Teks Watermark
-              </button>
-              <button
-                type="button"
-                on:click={() => { config.footerType = "custom"; triggerAutoSave(); }}
-                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'custom' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
-              >
-                Upload Kustom
-              </button>
-              <button
-                type="button"
-                on:click={() => { config.footerType = "none"; triggerAutoSave(); }}
-                class="py-1.5 px-1 rounded-lg border text-center transition-all {config.footerType === 'none' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300'}"
-              >
-                Sembunyikan
-              </button>
-            </div>
-
-            {#if config.footerType === "text"}
-              <div>
-                <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Teks Watermark</label>
-                <input
-                  type="text"
-                  bind:value={config.watermark}
-                  on:input={triggerAutoSave}
-                  placeholder="@mokultur"
-                  class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/10 rounded-lg p-2 text-neutral-900 dark:text-white font-mono text-[11px] focus:outline-none focus:border-black dark:focus:border-white"
-                />
-              </div>
-            {/if}
-
-            {#if config.footerType === "custom"}
-              <div class="p-3 rounded-xl bg-neutral-50 dark:bg-white/5 border border-neutral-200 dark:border-white/20 space-y-2">
-                <label class="block w-full cursor-pointer">
-                  <div class="w-full py-2 px-3 rounded-lg border border-dashed border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-center text-neutral-600 dark:text-slate-300 text-xs flex items-center justify-center gap-2 bg-neutral-50 dark:bg-[#0B0D11]/60">
-                    <Icon name="upload" size={13} />
-                    <span>{config.customFooterUrl ? "Ganti File Footer" : "Pilih File Gambar Footer"}</span>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/png,image/webp,image/jpeg,image/svg+xml"
-                    on:change={(e) => handleBrandingUpload(e, "footer")}
-                    class="hidden"
-                  />
-                </label>
-              </div>
-            {/if}
-
-            {#if config.footerType !== "none"}
-              <div>
-                <input
-                  type="range"
-                  min="0.4"
-                  max="1.8"
-                  step="0.05"
-                  bind:value={config.watermarkScale}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-                <div class="flex justify-between text-[10px] text-neutral-500 dark:text-slate-400">
-                  <span>Kecil (40%)</span>
-                  <span>Standar (100%)</span>
-                  <span>Besar (180%)</span>
-                </div>
-              </div>
-            {/if}
-          </div>
-          <!-- 1. Brand & Logo -->
-          <div class="space-y-3 pb-4 border-b border-neutral-100 dark:border-white/10">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                <Icon name="film" size={14} />
-                <span>Brand & Logo</span>
-              </span>
-              <span class="text-[10px] text-neutral-500 dark:text-slate-400 font-mono">Header Branding</span>
-            </div>
-
-            <!-- Logo Preset Selector -->
-            <div>
-              <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Pilihan Logo</label>
-              <div class="grid grid-cols-3 gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "dual"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'dual' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Dual Logo
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "mokultur"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'mokultur' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Mokultur
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "ngobrolin"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'ngobrolin' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Ngobrolin
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "custom"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'custom' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Upload Kustom
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.logoType = "none"; triggerAutoSave(); }}
-                  class="py-1.5 px-2 rounded-lg border text-center font-bold transition-all {config.logoType === 'none' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-slate-300 hover:border-neutral-400 dark:hover:border-white/20'}"
-                >
-                  Sembunyikan
-                </button>
-              </div>
-            </div>
-
-            <!-- Custom Logo Upload Box (when custom is active) -->
-            {#if config.logoType === "custom"}
-              <div class="p-3 rounded-xl bg-neutral-50 dark:bg-white/5 border border-neutral-200 dark:border-white/20 space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-neutral-900 dark:text-white">Unggah Logo Sendiri (PNG Transparan / WebP)</span>
-                  {#if config.customLogoUrl}
-                    <button
-                      type="button"
-                      on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}
-                      class="text-[10px] text-red-500 hover:underline font-bold"
-                    >
-                      Hapus
-                    </button>
-                  {/if}
-                </div>
-                {#if config.customLogoUrl}
-                  <div class="flex items-center gap-3 p-2 bg-white dark:bg-[#0B0D11] rounded-lg border border-neutral-200 dark:border-white/10">
-                    <img src={config.customLogoUrl} alt="Custom Logo" class="h-8 max-w-[120px] object-contain" />
-                    <span class="text-[10px] text-neutral-600 dark:text-slate-400 truncate flex-1">Logo Kustom Terpasang</span>
-                  </div>
-                {/if}
-
-                <label class="block w-full cursor-pointer">
-                  <div class="w-full py-2 px-3 rounded-lg border border-dashed border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-center text-neutral-600 dark:text-slate-300 text-xs flex items-center justify-center gap-2 bg-neutral-50 dark:bg-[#0B0D11]/60">
-                    {#if isUploadingBranding}
-                      <div class="w-3.5 h-3.5 border-2 border-neutral-400 dark:border-white/30 border-t-black dark:border-t-white rounded-full animate-spin"></div>
-                      <span>Mengunggah Logo...</span>
-                    {:else}
-                      <Icon name="upload" size={13} />
-                      <span>{config.customLogoUrl ? "Ganti File Logo" : "Pilih File Logo dari Perangkat"}</span>
-                    {/if}
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/png,image/webp,image/jpeg,image/svg+xml"
-                    on:change={(e) => handleBrandingUpload(e, "logo")}
-                    class="hidden"
-                  />
-                </label>
-                {#if brandingUploadError}
-                  <p class="text-[10px] text-red-400">{brandingUploadError}</p>
-                {/if}
-              </div>
-            {/if}
-
-            {#if config.logoType !== "none"}
-              <!-- Logo Scale & Position -->
-              <div class="grid grid-cols-2 gap-3 pt-1">
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-[11px] font-semibold text-neutral-700 dark:text-slate-300">Ukuran Logo</label>
-                    <span class="text-[10px] font-mono text-black dark:text-white font-bold">{Math.round((config.logoScale || 0.8) * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0.4"
-                    max="1.6"
-                    step="0.05"
-                    bind:value={config.logoScale}
-                    on:input={triggerAutoSave}
-                    class="w-full accent-black dark:accent-white"
-                  />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-neutral-700 dark:text-slate-300 mb-1">Posisi Logo</label>
-                  <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
-                    <button
-                      type="button"
-                      on:click={() => { config.logoPosition = "left"; triggerAutoSave(); }}
-                      class="py-1 rounded border {config.logoPosition === 'left' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
-                    >
-                      Kiri
-                    </button>
-                    <button
-                      type="button"
-                      on:click={() => { config.logoPosition = "center"; triggerAutoSave(); }}
-                      class="py-1 rounded border {config.logoPosition === 'center' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
-                    >
-                      Tengah
-                    </button>
-                    <button
-                      type="button"
-                      on:click={() => { config.logoPosition = "right"; triggerAutoSave(); }}
-                      class="py-1 rounded border {config.logoPosition === 'right' ? 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white' : 'bg-neutral-100 dark:bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300'}"
-                    >
-                      Kanan
-                    </button>
-                  </div>
-                </div>
-              </div>
-            {/if}
-          </div>
-
-        </div>
-
-      {/if}
       </div>
-      </div>
-      <!-- Media stays beside text on desktop; the same panel is tabbed on mobile. -->
-      <div class="reels-media" hidden={activeToolTab !== 'media' && !desktopWorkspace}>
-        <h3 class="reels-media-heading">Media &amp; Blur</h3>
-        <div class="reels-media-body space-y-4">
-      {#if isReelsCard(config.layoutStyle)}
-        <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
-      {/if}
 
-        {#if isReelsCard(config.layoutStyle)}<ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />{/if}
-        <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
-          <div class="space-y-4 text-xs">
-            <!-- Asset Selector -->
-            <div>
-              <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Pilih Media dari Postingan X</label>
-              {#if assets.length === 0}
-                <p class="text-xs text-neutral-500 dark:text-slate-400">Belum ada media terdownload. Masukkan link X di tab Source.</p>
-              {:else}
-                <div class="grid grid-cols-2 gap-2">
-                  {#each assets as a}
-                    <button
-                      type="button"
-                      on:click={() => { config.mediaAssetId = a.id; triggerAutoSave(); }}
-                      class="p-2 rounded-lg border text-left flex items-center gap-2 transition-all {config.mediaAssetId === a.id ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 ring-1 ring-black dark:ring-white' : 'border-neutral-200 dark:border-white/10 bg-white dark:bg-[#0B0D11] hover:border-neutral-400 dark:hover:border-white/20'}"
-                    >
-                      <div class="p-1 rounded bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-slate-400">
-                        <Icon name={a.type === 'video' ? 'film' : 'assets'} size={14} />
-                      </div>
-                      <div class="truncate">
-                        <div class="text-[11px] font-bold text-neutral-900 dark:text-white truncate">{a.originalFilename || a.id}</div>
-                        <div class="text-[9px] text-neutral-500 dark:text-slate-400 uppercase">{a.type} {a.width ? `• ${a.width}x${a.height}` : ''}</div>
-                      </div>
-                    </button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-
-            <!-- Framing Mode -->
-            <div>
-              <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1.5">Mode Tampilan Background</label>
-              <div class="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  on:click={() => { config.mediaFit = "blur-backdrop"; triggerAutoSave(); }}
-                  class="p-2.5 rounded-lg border text-center font-bold text-xs {config.mediaFit === 'blur-backdrop' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-slate-400 hover:border-neutral-400'}"
-                >
-                  Blurred Mirror
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.mediaFit = "contain"; triggerAutoSave(); }}
-                  class="p-2.5 rounded-lg border text-center font-bold text-xs {config.mediaFit === 'contain' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-slate-400 hover:border-neutral-400'}"
-                >
-                  Solid Canvas
-                </button>
-                <button
-                  type="button"
-                  on:click={() => { config.mediaFit = "cover"; triggerAutoSave(); }}
-                  class="p-2.5 rounded-lg border text-center font-bold text-xs {config.mediaFit === 'cover' ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black shadow-xs' : 'border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0D11] text-neutral-700 dark:text-slate-400 hover:border-neutral-400'}"
-                >
-                  Full Screen
-                </button>
-              </div>
-            </div>
-
-            <!-- Sliders: Zoom & Position -->
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="font-semibold text-neutral-700 dark:text-slate-300">Posisi Vertikal Video (Y-Offset)</span>
-                <span class="text-black dark:text-white font-mono font-bold">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span>
-              </div>
-              <input
-                type="range"
-                min="-250"
-                max="250"
-                step="5"
-                bind:value={config.mediaOffsetY}
-                on:input={triggerAutoSave}
-                class="w-full accent-black dark:accent-white"
-              />
-              <div class="flex justify-between text-[10px] text-neutral-500 dark:text-slate-400 mt-0.5">
-                <span>Lebih Atas (-250px)</span>
-                <span>Tengah (0px)</span>
-                <span>Lebih Bawah (+250px)</span>
-              </div>
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-1">
-                <span class="font-semibold text-neutral-700 dark:text-slate-300">Ukuran / Skala Video</span>
-                <span class="text-black dark:text-white font-mono font-bold">{Math.round((config.mediaScale || 1.0) * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min="0.5"
-                max="1.5"
-                step="0.05"
-                bind:value={config.mediaScale}
-                on:input={triggerAutoSave}
-                class="w-full accent-black dark:accent-white"
-              />
-              <div class="flex justify-between text-[10px] text-neutral-500 dark:text-slate-400 mt-0.5">
-                <span>Kecil (50%)</span>
-                <span>Normal (100%)</span>
-                <span>Besar (150%)</span>
-              </div>
-            </div>
-
-            {#if config.layoutStyle === "mokultur-white"}
-              <div class="pt-2 border-t border-neutral-100 dark:border-white/10">
-                <div class="flex justify-between mb-1">
-                  <span class="font-semibold text-neutral-700 dark:text-slate-300">Ukuran Logo Atas</span>
-                  <span class="text-black dark:text-white font-mono font-bold">{Math.round((config.logoScale || 0.8) * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.4"
-                  max="1.5"
-                  step="0.05"
-                  bind:value={config.logoScale}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-            {/if}
-
-            {#if config.mediaFit === "blur-backdrop"}
-              <div>
-                <div class="flex justify-between mb-1">
-                  <span class="font-semibold text-neutral-700 dark:text-slate-300">Intensitas Blur Background</span>
-                  <span class="text-neutral-500 dark:text-slate-400 font-mono">{config.blurIntensity}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="40"
-                  step="5"
-                  bind:value={config.blurIntensity}
-                  on:input={triggerAutoSave}
-                  class="w-full accent-black dark:accent-white"
-                />
-              </div>
-            {/if}
-
-            <div class="pt-2 border-t border-neutral-100 dark:border-white/10 space-y-2">
-              <div class="font-semibold text-neutral-700 dark:text-slate-300">Kualitas Export Video</div>
-              <label class="block text-xs text-neutral-600 dark:text-slate-400">
-                Preset encoding
-                <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="mt-1 w-full rounded border p-2 bg-white text-black dark:bg-slate-900 dark:text-white">
-                  <option value="fast">Cepat</option>
-                  <option value="medium">Seimbang</option>
-                  <option value="slow">Kualitas lebih tinggi</option>
-                </select>
-              </label>
-              <label class="block text-xs text-neutral-600 dark:text-slate-400">
-                Detail (CRF {config.exportQuality.crf})
-                <input type="range" min="16" max="28" step="1" bind:value={config.exportQuality.crf} on:input={triggerAutoSave} class="w-full accent-black dark:accent-white" />
-                <span class="text-[10px]">Angka lebih kecil menyimpan lebih banyak detail dan menghasilkan file lebih besar.</span>
-              </label>
-            </div>
+    {:else}
+      <div class="inspector-panels" class:ins-split={split}>
+      <div class="ins-stack" class:ins-split__col={split} hidden={!split && activeToolTab !== "content"}>
+        {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
+        <section class="ins-section" aria-labelledby="reels-headline-heading">
+          <div class="ins-heading">
+            <h3 id="reels-headline-heading">Judul</h3>
+            <button type="button" class="ins-mini-button" on:click={toggleBoldSelection} title="Tebalkan kata yang dipilih dengan **kata**"><strong>B</strong> Tebalkan</button>
           </div>
-        </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- CENTER & RIGHT 7 COLS: Live Interactive Canvas Preview Card -->
-    <div class="reels-preview order-first min-w-0 lg:order-none lg:col-span-7 lg:self-stretch">
-      <div data-preview-panel data-fit-container class="canva-preview-panel bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-3 sm:p-4 shadow-xs gap-3 flex flex-col items-stretch">
-        <!-- Live Preview Card Header -->
-        <div class="reels-preview-heading w-full flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10 pb-3">
-          <div class="flex items-center gap-2">
-            <span class="font-bold uppercase tracking-wider text-neutral-900 dark:text-white">Live Render</span>
-
-          </div>
-          <div class="flex items-center gap-2">
-            {#if fullscreenAvailable}
-              <button type="button" class="reels-fullscreen min-h-11 rounded-lg border border-neutral-300 px-2.5 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10" aria-pressed={isFullscreen} on:click={toggleFullscreen}>{isFullscreen ? 'Kembali' : 'Layar penuh'}</button>
-            {/if}
-            {#if config.aspectRatio === "9:16"}
-              <button
-                type="button"
-                aria-pressed={showSafeZone}
-                on:click={() => (showSafeZone = !showSafeZone)}
-                class="min-h-11 rounded-lg border border-neutral-300 px-2.5 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10"
-              >
-                {showSafeZone ? "Sembunyikan ruler" : "Ruler caption"}
-              </button>
-            {/if}
-            <span class="reels-preview-dimensions font-mono text-neutral-500 dark:text-neutral-400 font-semibold">{config.aspectRatio === '9:16' ? '1080 × 1920 (9:16)' : config.aspectRatio === '4:5' ? '1080 × 1350 (4:5)' : '1080 × 1080 (1:1)'}</span>
-          </div>
-        </div>
-
-        <!-- Media Player & Play Control -->
-        {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle)}
-          <div class="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              on:click={togglePlayVideo}
-              class="min-h-11 px-4 py-1.5 rounded-full text-xs font-extrabold bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-            >
-              <Icon name={isPlaying ? "pause" : "play"} size={13} class="text-white dark:text-black" />
-              <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
+          <textarea
+            bind:this={headlineInputEl}
+            rows="3"
+            aria-labelledby="reels-headline-heading"
+            bind:value={config.headline}
+            on:input={triggerAutoSave}
+            placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
+            class="ins-input font-semibold"
+          ></textarea>
+          <p class="ins-hint">Pilih kata lalu tekan Tebalkan, atau tulis **kata**.</p>
+          {#if aiHeadline && aiHeadline !== config.headline}
+            <button type="button" class="ins-suggestion" on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}>
+              <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
             </button>
-            <span class="text-xs text-neutral-500 dark:text-slate-400 font-mono">
-              {currentAsset.duration ? `${Math.round(currentAsset.duration)}s` : ''} • {currentAsset.width}x{currentAsset.height}
-            </span>
-            {#if content?.sourceUrl}
-              <button type="button" on:click={checkBetterSource} class="rounded border border-neutral-300 px-2 py-1 text-[10px] font-semibold hover:bg-neutral-50 dark:border-white/20 dark:hover:bg-white/10">
-                Cek kualitas sumber
-              </button>
-            {/if}
+          {/if}
+          <label class="ins-label">
+            <span class="ins-label-row"><span>Ukuran judul</span><span class="ins-value">{config.headlineSize}px</span></span>
+            <input type="range" min="36" max="90" step="2" bind:value={config.headlineSize} on:input={triggerAutoSave} class="ins-range" />
+          </label>
+          <div class="ins-label">
+            <span id="reels-headline-color">Warna judul</span>
+            <div class="seg" role="group" aria-labelledby="reels-headline-color">
+              {#each headlineColors as color}
+                <button type="button" aria-pressed={config.headlineColor === color.hex} on:click={() => { config.headlineColor = color.hex; triggerAutoSave(); }}>
+                  <span class="color-dot" style:background={color.hex}></span>{color.name}
+                </button>
+              {/each}
+            </div>
           </div>
-          {#if upgradeMessage}<div class="text-xs text-neutral-500 dark:text-slate-400">{upgradeMessage}</div>{/if}
+          <details class="ins-details">
+            <summary>Lanjutan</summary>
+            <div>
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Jarak baris</span><span class="ins-value">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span></span>
+                <input type="range" min="0.85" max="1.60" step="0.02" bind:value={config.headlineLineHeight} on:input={triggerAutoSave} class="ins-range" />
+              </label>
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Jarak huruf</span><span class="ins-value">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span></span>
+                <input type="range" min="-3.0" max="4.0" step="0.1" bind:value={config.headlineLetterSpacing} on:input={triggerAutoSave} class="ins-range" />
+              </label>
+            </div>
+          </details>
+        </section>
+
+        <section class="ins-section">
+          <div class="ins-heading">
+            <h3>Kategori</h3>
+            <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
+          </div>
+          <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder="Contoh: Know Your Culture, Anime" class="ins-input font-semibold" />
+          <p class="ins-hint">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
+        </section>
+
+        <section class="ins-section">
+          <label class="ins-check"><input type="checkbox" bind:checked={config.showSubtitle} on:change={triggerAutoSave} />Tampilkan rangkuman</label>
+          {#if config.showSubtitle}
+            <textarea rows="3" aria-label="Rangkuman" bind:value={config.subtitle} on:input={triggerAutoSave} placeholder="Rangkuman narasi atau kutipan penting…" class="ins-input"></textarea>
+          {/if}
+        </section>
+
+        <section class="ins-section">
+          <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
+          <label class="ins-label">Sumber / hak cipta
+            <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="ins-input" />
+          </label>
+          {#if aiCopyright && aiCopyright !== config.source}
+            <button type="button" class="ins-suggestion" on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
+              <span>Saran AI: {aiCopyright}</span><strong>Pakai</strong>
+            </button>
+          {/if}
+          <label class="ins-label">Tagline redaksi
+            <input type="text" bind:value={config.taglineCopy} on:input={triggerAutoSave} placeholder="Contoh: MOKULTUR NEWS" class="ins-input" />
+            <span class="ins-hint">Teks kecil pada bar berita, bila template memakainya.</span>
+          </label>
+        </section>
+      </div>
+
+
+      <div class="ins-stack reels-media-panel" class:ins-split__col={split} hidden={!split && activeToolTab !== "media"}>
+        {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
+        {#if isReelsCard(config.layoutStyle)}
+          <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
 
-        {#if isPopCultureReel(config.layoutStyle)}
-          <div class="w-full max-w-sm space-y-2 rounded-xl border border-neutral-200 p-3 dark:border-white/10">
-            <label class="block text-xs">Foto inset (opsional)
-              <select bind:value={config.secondaryImage} on:change={triggerAutoSave} class="w-full rounded border p-2 bg-white text-black">
+        <section class="ins-section reels-media">
+          <div class="ins-heading"><h3>Media sumber</h3><span class="ins-hint">{sourceAssets.length} file</span></div>
+          {#if sourceAssets.length === 0}
+            <p class="ins-hint">Belum ada media. Tambahkan link atau unggah file di tab Sumber.</p>
+          {:else}
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {#each sourceAssets as a}
+                <button type="button" class="choice" aria-pressed={currentAsset?.id === a.id} on:click={() => { config.mediaAssetId = a.id; triggerAutoSave(); }}>
+                  <Icon name={a.type === 'video' ? 'film' : 'image'} size={18} />
+                  <span class="min-w-0 flex-1"><strong>{a.originalFilename || a.id}</strong><small>{a.type === 'video' ? 'Video' : 'Gambar'}{a.width ? ` · ${a.width}×${a.height}` : ''}{a.duration ? ` · ${Math.round(a.duration)} dtk` : ''}</small></span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+          {#if isPopCultureReel(config.layoutStyle)}
+            <label class="ins-label">Foto inset (opsional)
+              <select bind:value={config.secondaryImage} on:change={triggerAutoSave} class="ins-input">
                 <option value="">Tanpa inset</option>
                 {#each sourceAssets.filter(a => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
               </select>
             </label>
             {#each ['cropX', 'cropY', ...(config.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
-              <label class="block text-xs">{key.startsWith('secondary') ? 'Inset' : 'Media utama'} — posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}
-                <input type="range" min="0" max="100" value={(config as any)[key]} on:input={(e) => { (config as any)[key] = Number(e.currentTarget.value); triggerAutoSave(); }} class="w-full" />
+              <label class="ins-label">
+                <span class="ins-label-row"><span>{key.startsWith('secondary') ? 'Inset' : 'Media utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}</span><span class="ins-value">{(config as any)[key]}%</span></span>
+                <input type="range" min="0" max="100" value={(config as any)[key]} on:input={(e) => { (config as any)[key] = Number(e.currentTarget.value); triggerAutoSave(); }} class="ins-range" />
               </label>
             {/each}
-          </div>
+          {/if}
+        </section>
+
+        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle)}
+          <section class="ins-section">
+            <div class="ins-heading"><h3>Bingkai video</h3></div>
+            <div class="ins-label">
+              <span id="reels-media-fit">Latar</span>
+              <div class="seg" role="group" aria-labelledby="reels-media-fit">
+                {#each mediaFitOptions as option}
+                  <button type="button" aria-pressed={config.mediaFit === option.value} title={option.hint} on:click={() => { config.mediaFit = option.value; triggerAutoSave(); }}>{option.label}</button>
+                {/each}
+              </div>
+            </div>
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Posisi vertikal</span><span class="ins-value">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
+              <input type="range" min="-250" max="250" step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="ins-range" />
+            </label>
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Ukuran video</span><span class="ins-value">{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
+              <input type="range" min="0.5" max="1.5" step="0.05" bind:value={config.mediaScale} on:input={triggerAutoSave} class="ins-range" />
+            </label>
+            {#if config.mediaFit === "blur-backdrop"}
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="ins-value">{config.blurIntensity}px</span></span>
+                <input type="range" min="5" max="40" step="5" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="ins-range" />
+              </label>
+            {/if}
+          </section>
+
+          <section class="ins-section">
+            <div class="ins-heading"><h3>Badge kategori</h3><span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span></div>
+            <div class="ins-label">
+              <span class="ins-label-row"><span>Warna latar</span><span class="ins-value">{config.categoryBg}</span></span>
+              <div class="swatches" role="group" aria-label="Warna latar badge">
+                {#each colorPalette as col}
+                  <button type="button" class="swatch" aria-label={col.name} aria-pressed={config.categoryBg === col.hex} title={col.name} on:click={() => { config.categoryBg = col.hex; triggerAutoSave(); }}><span style:background={col.hex}></span></button>
+                {/each}
+                <input type="color" class="swatch-input" aria-label="Warna latar badge lain" bind:value={config.categoryBg} on:input={triggerAutoSave} />
+              </div>
+            </div>
+            <div class="ins-label">
+              <span id="reels-badge-text">Warna teks</span>
+              <div class="seg" role="group" aria-labelledby="reels-badge-text">
+                {#each badgeTextColors as color}
+                  <button type="button" aria-pressed={config.categoryColor === color.hex} on:click={() => { config.categoryColor = color.hex; triggerAutoSave(); }}><span class="color-dot" style:background={color.hex}></span>{color.name}</button>
+                {/each}
+              </div>
+            </div>
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Ukuran badge</span><span class="ins-value">{Math.round((config.badgeScale || 1.0) * 100)}%</span></span>
+              <input type="range" min="0.35" max="1.5" step="0.05" bind:value={config.badgeScale} on:input={triggerAutoSave} class="ins-range" />
+            </label>
+          </section>
+
+          {#if config.layoutStyle === "split"}
+            <section class="ins-section">
+              <div class="ins-heading"><h3>Kartu editorial</h3><span class="ins-value">{config.cardBg || "#0F172A"}</span></div>
+              <div class="swatches" role="group" aria-label="Warna kartu editorial">
+                {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
+                  <button type="button" class="swatch" aria-label={`Warna kartu ${cardColor}`} aria-pressed={config.cardBg === cardColor} on:click={() => { config.cardBg = cardColor; triggerAutoSave(); }}><span style:background={cardColor}></span></button>
+                {/each}
+                <input type="color" class="swatch-input" bind:value={config.cardBg} aria-label="Warna kartu editorial lain" on:input={triggerAutoSave} />
+              </div>
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Posisi vertikal kartu</span><span class="ins-value">{Number(config.cardOffsetY || 0)}px</span></span>
+                <input type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="ins-range" />
+                <span class="ins-hint">Nilai positif menurunkan kartu.</span>
+              </label>
+            </section>
+          {/if}
+
+          <section class="ins-section">
+            <div class="ins-heading"><h3>Logo</h3></div>
+            <label class="ins-label">Logo atas
+              <select class="ins-input" bind:value={config.logoType} on:change={triggerAutoSave}>
+                <option value="dual">Mokultur + Ngobrolin</option>
+                <option value="mokultur">Mokultur</option>
+                <option value="ngobrolin">Ngobrolin Kultur</option>
+                <option value="custom">Unggah logo sendiri</option>
+                <option value="none">Tanpa logo</option>
+              </select>
+            </label>
+            {#if config.logoType === "custom"}
+              <div class="upload-box">
+                {#if config.customLogoUrl}
+                  <img src={config.customLogoUrl} alt="Logo terpasang" class="h-8 max-w-[120px] object-contain" />
+                  <button type="button" class="ins-mini-button" on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}>Hapus</button>
+                {/if}
+                <label class="ins-mini-button cursor-pointer">
+                  <Icon name="image" size={14} />{isUploadingBranding ? "Mengunggah…" : config.customLogoUrl ? "Ganti logo" : "Pilih file logo"}
+                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "logo")} class="sr-only" />
+                </label>
+                <span class="ins-hint">PNG transparan atau WebP.</span>
+              </div>
+              {#if brandingUploadError}<p class="ins-hint" role="alert">{brandingUploadError}</p>{/if}
+            {/if}
+            {#if config.logoType !== "none"}
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Ukuran logo</span><span class="ins-value">{Math.round((config.logoScale || 0.8) * 100)}%</span></span>
+                <input type="range" min="0.4" max="1.6" step="0.05" bind:value={config.logoScale} on:input={triggerAutoSave} class="ins-range" />
+              </label>
+              <div class="ins-label">
+                <span id="reels-logo-position">Posisi logo</span>
+                <div class="seg" role="group" aria-labelledby="reels-logo-position">
+                  {#each [{ value: "left", label: "Kiri" }, { value: "center", label: "Tengah" }, { value: "right", label: "Kanan" }] as position}
+                    <button type="button" aria-pressed={config.logoPosition === position.value} on:click={() => { config.logoPosition = position.value; triggerAutoSave(); }}>{position.label}</button>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+          </section>
+
+          <section class="ins-section">
+            <div class="ins-heading"><h3>Footer</h3></div>
+            <label class="ins-label">Isi footer
+              <select class="ins-input" bind:value={config.footerType} on:change={triggerAutoSave}>
+                <option value="official-socials">Gambar media sosial resmi</option>
+                <option value="logo-single">Logo Mokultur</option>
+                <option value="text">Teks watermark</option>
+                <option value="custom">Unggah gambar sendiri</option>
+                <option value="none">Tanpa footer</option>
+              </select>
+            </label>
+            {#if config.footerType === "text"}
+              <label class="ins-label">Teks watermark
+                <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder="@mokultur" class="ins-input" />
+              </label>
+            {/if}
+            {#if config.footerType === "custom"}
+              <div class="upload-box">
+                <label class="ins-mini-button cursor-pointer">
+                  <Icon name="image" size={14} />{config.customFooterUrl ? "Ganti gambar footer" : "Pilih gambar footer"}
+                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "footer")} class="sr-only" />
+                </label>
+              </div>
+            {/if}
+            {#if config.footerType !== "none"}
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Ukuran footer</span><span class="ins-value">{Math.round((config.watermarkScale || 1.0) * 100)}%</span></span>
+                <input type="range" min="0.4" max="1.8" step="0.05" bind:value={config.watermarkScale} on:input={triggerAutoSave} class="ins-range" />
+              </label>
+            {/if}
+          </section>
         {/if}
+
+        {#if isPopCultureReel(config.layoutStyle)}
+          <section class="ins-section">
+            <EditorialStyleControls value={config.editorialStyle} showSource={true} showSourceInput={false} source={config.source} on:change={(event) => { config.editorialStyle = event.detail; triggerAutoSave(); }} />
+          </section>
+        {/if}
+
+        {#if !isReelsCard(config.layoutStyle)}
+          <details class="ins-details">
+            <summary>Lanjutan · kualitas ekspor</summary>
+            <div>
+              <label class="ins-label">Kecepatan encoding
+                <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="ins-input">
+                  <option value="fast">Cepat</option>
+                  <option value="medium">Seimbang</option>
+                  <option value="slow">Kualitas lebih tinggi</option>
+                </select>
+              </label>
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Detail gambar</span><span class="ins-value">{exportDetailLabel(config.exportQuality.crf)}</span></span>
+                <input type="range" min="16" max="28" step="1" value={44 - Number(config.exportQuality.crf)} on:input={(e) => { config.exportQuality.crf = 44 - Number(e.currentTarget.value); triggerAutoSave(); }} class="ins-range" aria-label="Detail gambar" />
+                <span class="ins-hint">Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar.</span>
+              </label>
+            </div>
+          </details>
+        {/if}
+      </div>
+      </div>
+    {/if}
+  </svelte:fragment>
+
+  <svelte:fragment slot="preview">
+    <div class="reels-preview-heading">
+      {#if renderState === "rendered"}
+        <span class="render-chip" data-state="rendered" title={`Render siap · ${renderFormat}`}><Icon name="check-circle" size={14} />Render siap</span>
+      {:else if renderState === "stale"}
+        <span class="render-chip" data-state="stale" title="Desain berubah sejak render terakhir"><Icon name="refresh" size={14} />Perlu render ulang</span>
+      {:else if renderState === "rendering"}
+        <span class="render-chip" data-state="rendering">Merender…</span>
+      {:else if renderState === "failed"}
+        <span class="render-chip" data-state="failed">Render gagal</span>
+      {:else}
+        <span class="reels-preview-dimensions">{dimensionLabel}</span>
+      {/if}
+      {#if config.aspectRatio === "9:16"}
+        <button type="button" class="ins-mini-button reels-ruler" aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption Instagram" on:click={() => (showSafeZone = !showSafeZone)}>
+          <Icon name="safe-zone" size={14} /><span>Ruler caption</span>
+        </button>
+      {/if}
+    </div>
+
+    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+      <div class="reels-play-row">
+        <button type="button" on:click={togglePlayVideo} class="ins-mini-button">
+          <Icon name={isPlaying ? "pause" : "play"} size={14} />
+          <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
+        </button>
+        <span class="ins-hint tabular-nums">{currentAsset.duration ? `${Math.round(currentAsset.duration)} dtk · ` : ''}{currentAsset.width}×{currentAsset.height}</span>
+      </div>
+    {/if}
+
+
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} />
         {:else}
@@ -1755,13 +1187,24 @@
             </div>
           {/if}
         {:else}
-          <!-- Empty Canvas Placeholder -->
-          <div class="absolute inset-0 bg-[#0D0F14] flex flex-col items-center justify-center text-slate-500 p-6 text-center">
-            <div class="mb-3 text-slate-500">
-              <Icon name="assets" size={36} />
+          <!-- Empty media: keep the template visible and mark only the media slot. -->
+          {#if config.layoutStyle === "mokultur-white"}
+            {@const vTop = (360 + Math.round(config.mediaOffsetY || 0)) / 3}
+            {@const vWidth = Math.min(1050, Math.round(1008 * (config.mediaScale || 1))) / 3}
+            {@const vHeight = Math.min(650, Math.round(570 * (config.mediaScale || 1))) / 3}
+            <div class="absolute inset-0 bg-white"></div>
+            <div class="absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center gap-1 border border-dashed border-neutral-400 bg-neutral-100 text-neutral-500 text-center" style="top: {vTop}px; width: {vWidth}px; height: {vHeight}px; border-radius: {44 / 3}px;">
+              <Icon name="film" size={20} />
+              <span class="text-[9px] font-semibold">Belum ada media</span>
             </div>
-            <span class="text-xs">Pilih media dari aset atau unggah video/foto</span>
-          </div>
+          {:else}
+            <div class="absolute inset-0 bg-[#0D0F14] flex flex-col items-center justify-center text-slate-500 p-6 text-center">
+              <div class="mb-3 text-slate-500">
+                <Icon name="film" size={36} />
+              </div>
+              <span class="text-xs">Belum ada media. Tambahkan di tab Sumber.</span>
+            </div>
+          {/if}
         {/if}
 
         <!-- 3. Dynamic News Overlay Layer -->
@@ -2201,104 +1644,31 @@
         {/if}
       </ScaledPreview>
       {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
-        <div class="w-full space-y-2">
-          <div class="flex flex-wrap justify-center gap-2 items-center text-xs text-neutral-600 dark:text-slate-300">
-            <button type="button" class="min-h-11 px-3 rounded-lg border border-neutral-300 dark:border-white/20 hover:bg-neutral-100 dark:hover:bg-white/10" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}>Awal video</button>
-            <output class="tabular-nums">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>
-          </div>
-          <label class="block text-xs text-neutral-600 dark:text-slate-300">Posisi playback<input aria-label="Posisi playback" class="w-full min-h-11 accent-black dark:accent-white" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
+        <div class="classic-scrubber playback-bar">
+          <button type="button" on:click={togglePlayVideo} class="ins-mini-button" aria-label={isPlaying ? "Pause" : "Putar Video"} title={isPlaying ? "Pause" : "Putar video"}><Icon name={isPlaying ? "pause" : "play"} size={14} /></button>
+          <button type="button" class="ins-mini-button" aria-label="Awal video" title="Kembali ke awal video" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}><Icon name="refresh" size={14} /></button>
+          <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
+          <output class="playback-bar__time">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>
         </div>
       {/if}
       {/if}
-      </div>
-    </div>
-      <!-- Render Status & Output Player (satu baris di bawah preview, tanpa pemutar besar) -->
-      <div class="reels-results mt-4 w-full space-y-3">
-      {#if pendingRender}
-        <div class="w-full rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#12151C]" aria-live="polite">
-          <p class="text-xs font-bold text-neutral-900 dark:text-white">Render selesai di perangkat</p>
-          <p class="mt-1 text-[11px] leading-relaxed text-neutral-500 dark:text-slate-400">Pilih apakah file diunduh atau disimpan sebagai aset render Mokusocial.</p>
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender} class="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10"><Icon name="download" size={14} /> Unduh ke perangkat</button>
-            <button type="button" on:click={() => onUploadPendingRender?.()} disabled={isRendering || !onUploadPendingRender} class="min-h-11 rounded-xl bg-black px-3 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-neutral-200"><Icon name="upload" size={14} /> Upload ke Mokusocial</button>
-          </div>
-        </div>
-      {/if}
-      {#if output?.status === "rendered" || renderedVideoAsset}
-        <div class="w-full p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <Icon name="check-circle" size={16} class="shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span class="text-xs font-bold text-neutral-900 dark:text-white">Render siap ({renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"} 1080x1920)</span>
-            <span class="flex-1"></span>
-            <div class="flex items-center gap-2">
-            {#if renderedVideoAsset}
-              <a
-                href="/api/storage/{renderedVideoAsset.storageKey}?download=1&amp;filename={encodeURIComponent(renderedVideoAsset.originalFilename || 'video.mp4')}"
-                download={renderedVideoAsset.originalFilename || "news-reel.mp4"}
-                class="px-2.5 py-1 rounded bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-colors"
-              >
-                <Icon name="download" size={13} />
-                <span>Unduh {renderedVideoAsset.mimeType === "video/webm" ? "WebM" : "MP4"}</span>
-              </a>
-            {/if}
-            {#if onOpenPublishing}
-              <button type="button" on:click={onOpenPublishing} class="min-h-9 rounded-lg border border-neutral-300 px-2.5 text-[11px] font-bold text-neutral-800 hover:bg-neutral-100 dark:border-white/20 dark:text-white dark:hover:bg-white/10"><Icon name="upload" size={13} /> Upload / publish</button>
-            {/if}
-            </div>
-          </div>
-
-        </div>
-      {/if}
-      </div>
-</div>
-</div>
+  </svelte:fragment>
+</StudioShell>
 
 <style>
-  .reels-primary-body[hidden] { display: none; }
-  .reels-media[hidden] { display: none; }
-  .reels-media-heading { display: none; }
-  .reels-template-select { max-width: 15rem; width: 100%; min-height: 2rem; margin-top: .25rem; border: 1px solid var(--dashboard-line); border-radius: .375rem; background: var(--dashboard-surface); color: var(--dashboard-ink); font-size: .75rem; padding-inline: .375rem; }
-  .reels-primary-body { padding-top: 1rem; }
-  .reels-studio:fullscreen { box-sizing: border-box; width: 100%; height: 100dvh !important; padding: .75rem; background: var(--dashboard-bg); overflow: auto; }
-  .reels-results { grid-column: 1 / -1; order: -1; }
-  @media (min-width: 1024px) {
-    .reels-results { order: 1; }
-  }
-  @media (min-width: 1200px) and (min-height: 680px) {
-    .reels-studio { height: var(--workspace-height); min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(320px, 28vw, 420px); grid-template-rows: auto minmax(0, 1fr) auto; gap: .75rem; }
-    .reels-toolbar-stack { grid-column: 1 / 3; grid-row: 1; min-width: 0; max-height: min(12rem, 30dvh); overflow-y: auto; }
-    .reels-primary { grid-column: 1; grid-row: 2; }
-    .reels-media { grid-column: 2; grid-row: 2; }
-    .reels-studio > :global(*) { margin-block: 0; }
-    .reels-toolbar { flex-direction: row; flex-wrap: wrap; padding: .75rem; gap: .75rem; flex-shrink: 0; }
-    .reels-toolbar-description { display: none; }
-    .reels-toolbar > div:first-child > div:last-child { display: flex; align-items: center; gap: .75rem; }
-    .reels-toolbar > div:first-child > div:first-child { display: none; }
-    .reels-template-select { margin: 0; min-height: 2rem !important; }
-    .reels-toolbar h2 { font-size: .875rem; }
-    .reels-workspace { display: contents; }
-    .reels-controls { display: contents; }
-    .reels-primary, .reels-media { min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); overflow: hidden; }
-    .reels-media[hidden] { display: flex; }
-    .reels-primary-body[hidden] { display: block; }
-    .reels-controls > * { margin: 0; }
-    .reels-tool-tabs { flex-shrink: 0; border: 0; border-bottom: 1px solid var(--dashboard-line); border-radius: 0; padding: .375rem; }
-    .reels-tool-tabs button { min-height: 2.75rem; }
-    .reels-media-tab { display: none; }
-    .reels-media-heading { display: flex; align-items: center; min-height: 3.5rem; padding: .75rem 1rem; font-size: .75rem; font-weight: 700; border-bottom: 1px solid var(--dashboard-line); }
-    .reels-primary-body, .reels-media-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .75rem; }
-    .reels-primary-body > :global(div), .reels-media-body > :global(div) { padding: .25rem; border: 0; box-shadow: none; border-radius: 0; }
-    .reels-preview { grid-column: 3; grid-row: 1 / 4; order: 0; display: flex; flex-direction: column; min-height: 0; gap: .75rem; }
-    .reels-preview-heading { flex-wrap: nowrap; padding-bottom: .5rem; }
-    .reels-preview-heading button { min-height: 2rem; }
-    .reels-preview-dimensions { display: none; }
-    .canva-preview-panel :global(button) { min-height: 2rem; }
-    .canva-preview-panel :global(input[type="range"]) { min-height: 1.5rem; }
-    .canva-preview-panel :global(.reels-playback-meta) { display: none; }
-    .canva-preview-panel { flex: 1; min-height: 0; overflow-y: auto; gap: .5rem; padding: .75rem; }
-    .reels-results { grid-column: 1 / 3; grid-row: 3; max-height: 7rem; overflow-y: auto; margin: 0; }
-    .reels-results > div { padding: .5rem .75rem; border-radius: .75rem; }
-    .reels-results:empty { display: none; }
+  .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; }
+  .reels-preview-heading :global(.render-chip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .reels-preview-dimensions { color: var(--dashboard-muted); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .reels-play-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem; }
+  .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--dashboard-surface-alt); color: var(--dashboard-ink-soft); }
+  .badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--dashboard-line-strong); border-radius: .75rem; }
+  /* Phones: one row of playback buttons; the scrubber needs a wider screen. */
+  @media (max-width: 767px) {
+    .reels-ruler span { display: none; }
+    .reels-play-row,
+    :global(.canva-preview-panel .playback-bar__range),
+    :global(.canva-preview-panel .playback-bar__time) { display: none; }
   }
 
   @font-face {

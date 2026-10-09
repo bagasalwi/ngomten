@@ -4,6 +4,8 @@ import { writeFile, unlink, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
+// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole('tab', { name: 'Edit', exact: true }).click(); };
 test("Create identity, carousel workspace, and non-sticky downloads work across viewports", async () => {
   const root = resolve("apps/web"), prefix = "editor-validation";
   const files: string[] = [];
@@ -72,6 +74,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].content.heading).toBe('Judul yang diperbarui terbaru');
     const art = page.frameLocator('.carousel-preview iframe');
     await art.locator('h1').filter({hasText:'Judul yang diperbarui terbaru'}).waitFor();
+    // Typography lives with the other look controls in Media & Gaya.
+    await openPanel(page, 'Media & Gaya');
     await page.getByLabel('Ukuran judul',{exact:true}).fill('84');
     await page.getByLabel('Perataan judul',{exact:true}).selectOption('right');
     await page.getByLabel('Warna judul',{exact:true}).fill('#a32332');
@@ -86,8 +90,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.reload();
     await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
     expect(await page.locator('#slide-field-4').inputValue()).toBe('Judul yang diperbarui terbaru');
+    await openPanel(page, 'Media & Gaya');
     expect(await page.getByLabel('Ukuran judul',{exact:true}).inputValue()).toBe('84');
-    await page.getByRole('button',{name:'Media & Gaya',exact:true}).click();
     await page.getByLabel('Gambar utama: posisi horizontal').fill('70');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].content.cropX).toBe(70);
@@ -97,13 +101,14 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].styleOverrides.mediaFit).toBe('contain');
     expect(fixture.slides[1].styleOverrides.backgroundColor).toBe('#F2EDE3');
     expect(await page.getByLabel('Warna kanvas',{exact:true}).inputValue()).toBe('#f2ede3');
+    await page.getByRole('tab',{name:'Template',exact:true}).click();
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_cinema_images');
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="cinema"'));
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_notes_images');
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="notes"'));
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_news_poster_images');
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="news-poster"'));
-    await page.getByRole('button',{name:'Teks',exact:true}).click();
+    await openPanel(page, 'Media & Gaya');
     await page.getByLabel('Warna penekanan',{exact:true}).fill('#235d92');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].styleOverrides.headline.emphasisColor).toBe('#235D92');
@@ -114,6 +119,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].styleOverrides.headline.fontFamily).toBe('barlow-condensed');
     expect(fixture.slides[1].styleOverrides.headline.fontWeight).toBe(700);
     await page.getByLabel('Background kotak pada penekanan',{exact:true}).check();
+    await page.locator('summary').filter({hasText:'Lanjutan · jarak baris'}).click();
     expect(Number(await page.getByLabel('Line height judul',{exact:true}).getAttribute('min'))).toBe(0.8);
     await page.getByLabel('Jarak antarbaris',{exact:true}).fill('-12');
 
@@ -144,6 +150,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].styleOverrides.category).toMatchObject({color:'#FFFFFF',backgroundColor:'#151515',backgroundRadius:100,backgroundEnabled:true,textAlign:'right'});
     await page.reload();
     await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
+    await openPanel(page, 'Media & Gaya');
     await page.locator('summary').filter({hasText:'Kategori'}).click();
     expect(await page.getByRole('button',{name:'Tema kategori Gelap',exact:true}).getAttribute('aria-pressed')).toBe('true');
     await page.getByLabel('Sudut kategori',{exact:true}).fill('20');
@@ -166,17 +173,24 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByRole('button',{name:'Pindahkan halaman 3 sebelumnya',exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card')[1]?.classList.contains('is-selected'));
     expect(fixture.slides.find((s:any)=>s.id==='duplicate').position).toBe(2);
-    await page.getByRole('button',{name:'Hapus slide aktif',exact:true}).click();
+    // Deleting asks for confirmation, from the menu or from the selected card.
+    page.on('dialog', (dialog: any) => dialog.accept());
+    await page.getByRole('button',{name:'Opsi carousel',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Hapus halaman ini'}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card').length===2);
+    await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
     await page.getByRole('button',{name:'Hapus halaman 2',exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card').length===1);
     expect(await page.getByRole('button',{name:'Hapus halaman 1',exact:true}).isDisabled()).toBe(true);
-    expect(await page.getByRole('button',{name:'Hapus slide aktif',exact:true}).isDisabled()).toBe(true);
+    await page.getByRole('button',{name:'Opsi carousel',exact:true}).click();
+    expect(await page.getByRole('menuitem',{name:'Hapus halaman ini'}).count()).toBe(0);
+    await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Pilih halaman 1',exact:true}).click();
-    await page.getByRole('button',{name:'Teks',exact:true}).click();
+    await openPanel(page, 'Media & Gaya');
     await page.getByLabel('Zoom kanvas').selectOption('1.5');
     await page.locator('summary').filter({hasText:'Kategori'}).evaluate((el:HTMLElement) => { (el.parentElement as HTMLDetailsElement).open = true; });
-    expect(await page.locator('.carousel-preview').evaluate((e:HTMLElement)=>getComputedStyle(e).position)).toBe('static');
+    // At desktop size the preview sits in the one-screen workspace, not a sticky overlay.
+    expect(await page.locator('.carousel-artboard').evaluate((e:HTMLElement)=>getComputedStyle(e.parentElement as HTMLElement).position)).toBe('static');
     await mkdir('docs/validation/editor-workspace',{recursive:true});
     for(const [width,height] of [[1920,1080],[1440,1000],[1024,768],[768,1024],[414,896],[375,812],[320,740]]) {
       await page.setViewportSize({width,height}); await page.locator('.carousel-preview').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
@@ -218,7 +232,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.setViewportSize({width:1280,height:720});
     await page.locator('[data-preview-panel]').waitFor(); await page.waitForTimeout(300);
     const panel=page.locator('[data-preview-panel]');
-    expect(await panel.evaluate((e:HTMLElement)=>getComputedStyle(e).position)).toBe('static');
+    expect(['static','relative']).toContain(await panel.evaluate((e:HTMLElement)=>getComputedStyle(e).position));
     const before=await panel.boundingBox();
     await page.getByRole('button',{name:'Unduh ke perangkat',exact:true}).scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);

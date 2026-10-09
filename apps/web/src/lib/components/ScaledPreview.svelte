@@ -46,9 +46,13 @@
         const measure = () => {
           const style = getComputedStyle(panel);
           containerWidth = panel.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-          fittedToPanel = window.innerWidth >= fitFrom;
+          // A panel with a fixed height opts in through `--fit-bounded: 1`
+          // (StudioShell sets it on phones and on the desktop workspace).
+          const declaredBound = style.getPropertyValue('--fit-bounded').trim() === '1';
+          fittedToPanel = window.innerWidth >= fitFrom || declaredBound;
           if (fittedToPanel) {
-            const children = Array.from(panel.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0);
+            // Absolutely positioned overlays (e.g. a status chip) take no layout space.
+            const children = Array.from(panel.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0 && getComputedStyle(el).position !== 'absolute');
             const chromeHeight = children.filter(el => el !== outer).reduce((height, el) => {
               const css = getComputedStyle(el);
               return height + el.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
@@ -58,8 +62,8 @@
             // Use document position so normal scrolling never resizes a non-sticky card.
             const panelTop = Math.max(0, panel.getBoundingClientRect().top + window.scrollY);
             const reservedTop = panelTop < window.innerHeight * 0.6 ? panelTop : 80;
-            const boundedWorkspace = panel.hasAttribute('data-fit-container')
-              && window.matchMedia('(min-width: 1200px) and (min-height: 680px)').matches;
+            const boundedWorkspace = declaredBound || (panel.hasAttribute('data-fit-container')
+              && window.matchMedia('(min-width: 1200px) and (min-height: 680px)').matches);
             const availableHeight = boundedWorkspace
               ? panel.getBoundingClientRect().height - chromeHeight
               : window.innerHeight - reservedTop - 16 - chromeHeight;

@@ -93,24 +93,14 @@
     {#if showSafeZone}<div aria-hidden="true" style="position:absolute;inset:100px 90px 240px 28px;border:3px dashed #F1FF32;pointer-events:none"></div>{/if}
     </div>
   </ScaledPreview>
-  <div class="w-full space-y-2">
-    <div class="flex flex-wrap justify-center gap-2 items-center text-xs text-neutral-600 dark:text-slate-300">
-    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} class="reels-play-toggle min-h-11 px-4 py-1.5 rounded-full text-xs font-extrabold bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50" on:click={toggle} disabled={!asset}>
-      <Icon name={playing ? 'pause' : 'play'} size={13} class="text-white dark:text-black" />
-      <span class="reels-play-label">{playing ? 'Pause' : 'Putar Video'}</span>
+  <div class="playback-bar">
+    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class="ins-mini-button reels-play-toggle" on:click={toggle} disabled={!asset}>
+      <Icon name={playing ? 'pause' : 'play'} size={14} />
     </button>
-    <span class="reels-playback-meta text-xs text-neutral-500 dark:text-slate-400 font-mono">{Number(duration).toFixed(1)}s{asset ? ` • ${asset.width}x${asset.height}` : ''}</span>
-
-      <button type="button" class="min-h-11 px-3 rounded-lg border border-neutral-300 dark:border-white/20 hover:bg-neutral-100 dark:hover:bg-white/10 disabled:opacity-50" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
-      <output class="tabular-nums">{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</output>
-    </div>
-    <label class="block text-xs text-neutral-600 dark:text-slate-300">Posisi playback<input aria-label="Posisi playback" class="w-full min-h-11 accent-black dark:accent-white" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
-    {#if issue}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{issue}</p>{/if}
+    <button type="button" class="ins-mini-button" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
+    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
+    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
+  {#if issue}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{issue}</p>{/if}
 
-<style>
-  @media (min-width: 1200px) and (min-height: 680px) {
-    .reels-play-toggle { width: 2rem; padding-inline: 0; justify-content: center; }
-    .reels-play-label { display: none; }
-  }
-</style>
+

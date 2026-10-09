@@ -21,6 +21,8 @@ export const POST: RequestHandler = async ({ params, locals }) => {
   if (!output) throw error(404, "Output not found");
   if (manifest.outputUpdatedAt && new Date(output.updatedAt).toISOString() !== manifest.outputUpdatedAt) {
     await db.update(schema.renders).set({ status: "failed", terminalReason: "stale_revision", error: "Output changed while rendering" }).where(eq(schema.renders.id, attempt.id));
+    // Release the output so the editor offers a fresh render instead of a stuck "rendering" state.
+    await db.update(schema.contentOutputs).set({ status: "ready", updatedAt: new Date() }).where(and(eq(schema.contentOutputs.id, attempt.outputId), eq(schema.contentOutputs.status, "rendering")));
     throw error(409, "Output changed while rendering; start a new render");
   }
 

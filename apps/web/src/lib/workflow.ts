@@ -29,6 +29,45 @@ export function getWorkflowProgress(content: ContentLike, outputs: OutputLike[] 
   };
 }
 
+/**
+ * True only while the worker is actually preparing this content. A manually
+ * created content can stay in "draft" forever once it has outputs, so "draft"
+ * only counts as processing before any output exists.
+ */
+export function isContentProcessing(content: ContentLike, outputs: OutputLike[] = []): boolean {
+  const status = content.contentStatus || "";
+  if (getWorkflowStage(content, outputs) === "rendered") return false;
+  if (["ingesting", "ingested", "preparing"].includes(status)) return true;
+  return status === "draft" && outputs.length === 0;
+}
+
+export type OutputRenderState = "idle" | "rendering" | "rendered" | "stale" | "failed";
+
+/**
+ * Editing a rendered output moves it back to "ready" on the server while the
+ * previous render asset stays attached. That combination is a stale render:
+ * the old file can still be downloaded, but it no longer matches the design.
+ */
+export function getOutputRenderState(output: (OutputLike & { type?: string | null }) | null | undefined, hasRenderAsset: boolean, isRendering = false): OutputRenderState {
+  if (isRendering) return "rendering";
+  // Videos render on the worker, so their stored status is authoritative.
+  // Carousels render in the browser tab that started them; a stored
+  // "rendering" without a live render here means it was interrupted.
+  if (output?.status === "rendering" && output?.type !== "carousel") return "rendering";
+  if (output?.status === "rendered" && hasRenderAsset) return "rendered";
+  if (hasRenderAsset) return "stale";
+  if (output?.status === "failed") return "failed";
+  return "idle";
+}
+
+export const outputStatusLabel: Record<OutputRenderState, string> = {
+  idle: "Belum dirender",
+  rendering: "Merender",
+  rendered: "Siap diunduh",
+  stale: "Perlu render ulang",
+  failed: "Render gagal",
+};
+
 export const workflowStageLabel: Record<WorkflowStage, string> = {
   draft: "Draft",
   generated: "Generated",
