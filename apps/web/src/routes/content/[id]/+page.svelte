@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from "$lib/modal";
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
@@ -584,7 +585,7 @@
   {#if existingSourceNotice}
     <div class="editor-notice" role="status">
       <span>Sumber ini sudah punya content. Workspace yang ada dibuka tanpa membuat duplikat.</span>
-      <button type="button" on:click={() => (existingSourceNotice = false)} class="ins-mini-button" aria-label="Tutup pemberitahuan"><Icon name="close" size={16} /></button>
+      <button type="button" on:click={() => (existingSourceNotice = false)} class="btn btn-sm btn-outline-secondary" aria-label="Tutup pemberitahuan"><Icon name="close" size={16} /></button>
     </div>
   {/if}
 
@@ -602,7 +603,7 @@
         <p class="editor-notice__title">{content.contentStatus === "ingest_failed" ? "Sumber belum berhasil diimpor." : "Content belum berhasil diproses."}</p>
         <p class="editor-notice__body">{auditLogs.find((entry: any) => entry.eventType === (content.contentStatus === "ingest_failed" ? "content.import_failed" : "content.processing_failed"))?.details?.message || "Pastikan link mengarah ke video publik yang masih tersedia, lalu coba lagi."}</p>
       </div>
-      <button type="button" on:click={retryPreparation} disabled={isRetryingPreparation} class="ins-mini-button">{isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}</button>
+      <button type="button" on:click={retryPreparation} disabled={isRetryingPreparation} class="btn btn-sm btn-outline-secondary">{isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}</button>
     </div>
   {:else if content.contentStatus === "caption_failed"}
     <div class="editor-notice editor-notice--error" role="alert">
@@ -611,9 +612,9 @@
         <p class="editor-notice__body">{["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context ? "Deskripsi video tidak tersedia. Tambahkan konteks di tab Caption untuk membuat caption." : "Studio tetap bisa dipakai. Coba lagi untuk mengisi judul dan hak cipta dari AI."}</p>
       </div>
       {#if ["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context}
-        <button type="button" on:click={() => (activeTab = "caption")} class="ins-mini-button">Tambah konteks</button>
+        <button type="button" on:click={() => (activeTab = "caption")} class="btn btn-sm btn-outline-secondary">Tambah konteks</button>
       {:else}
-        <button type="button" on:click={retryPreparation} disabled={isRetryingPreparation} class="ins-mini-button">{isRetryingPreparation ? "Menjadwalkan…" : "Buat caption lagi"}</button>
+        <button type="button" on:click={retryPreparation} disabled={isRetryingPreparation} class="btn btn-sm btn-outline-secondary">{isRetryingPreparation ? "Menjadwalkan…" : "Buat caption lagi"}</button>
       {/if}
     </div>
   {/if}
@@ -648,9 +649,9 @@
       <button type="button" class="output-chip" aria-haspopup="dialog" on:click={() => (showOutputSheet = true)}>
         <Icon name={currentOutput.type === "carousel" ? "assets" : "film"} size={15} />
         <span class="output-pill__text"><strong>{outputLabels.get(currentOutput.id)}</strong><small>{outputMetas.get(currentOutput.id)} · {outputStatusLabel[state]}</small></span>
-        <span class="status-dot" data-state={state} aria-hidden="true"></span>
+        <span class="output-dot" data-state={state} aria-hidden="true"></span>
         <Icon name="chevron-down" size={15} />
-        <span class="sr-only">Ganti output ({outputs.length})</span>
+        <span class="visually-hidden">Ganti output ({outputs.length})</span>
       </button>
     {/if}
   </div>
@@ -663,7 +664,7 @@
           <Icon name="templates" size={28} />
           <h2>Belum ada output</h2>
           <p>{isAutoProcessing ? "Output dibuat otomatis setelah sumber selesai diproses." : "Buat reel atau carousel untuk mulai mendesain."}</p>
-          {#if !isAutoProcessing}<button type="button" class="ins-mini-button" on:click={openCreateOutput}><Icon name="plus" size={15} />Tambah output</button>{/if}
+          {#if !isAutoProcessing}<button type="button" class="btn btn-sm btn-outline-secondary" on:click={openCreateOutput}><Icon name="plus" size={15} />Tambah output</button>{/if}
         </div>
       {:else}
         {#if currentOutput}
@@ -734,9 +735,9 @@
             <section class="output-caption-preview" aria-labelledby="caption-preview-heading">
               <div class="output-caption-preview__head">
                 <h2 id="caption-preview-heading">Caption</h2>
-                <div class="flex flex-wrap gap-2">
-                  <button type="button" class="ins-mini-button" on:click={copyCaption}><Icon name="copy" size={14} />{copyFeedback ? "Tersalin" : "Salin caption"}</button>
-                  <button type="button" class="ins-mini-button" on:click={() => (activeTab = "caption")}>Ubah caption</button>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" on:click={copyCaption}><Icon name="copy" size={14} />{copyFeedback ? "Tersalin" : "Salin caption"}</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => (activeTab = "caption")}>Ubah caption</button>
                 </div>
               </div>
               <p class="caption-text">{currentCaption.renderedContent}</p>
@@ -752,39 +753,39 @@
         <div class="editor-card__head">
           <div>
             <h2 id="caption-engine-heading">Buat caption dengan AI</h2>
-            <p class="ins-hint">Caption dibuat dari konteks editorial di bawah, memakai model yang dipilih di Pengaturan.</p>
+            <p class="form-hint">Caption dibuat dari konteks editorial di bawah, memakai model yang dipilih di Pengaturan.</p>
           </div>
         </div>
 
         <div class="editor-subcard">
           <WorkIdentityFields bind:value={workIdentity} disabled={identitySaving || isGeneratingCaption} />
-          <div class="flex flex-wrap items-center gap-3">
-            <button type="button" on:click={saveIdentity} disabled={identitySaving || isGeneratingCaption} class="ins-mini-button">{identitySaving ? "Menyimpan…" : "Simpan identitas"}</button>
-            {#if identityMessage}<p class="ins-hint" class:text-red-600={identityError} role="status">{identityMessage}</p>{/if}
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <button type="button" on:click={saveIdentity} disabled={identitySaving || isGeneratingCaption} class="btn btn-sm btn-outline-secondary">{identitySaving ? "Menyimpan…" : "Simpan identitas"}</button>
+            {#if identityMessage}<p class="form-hint" class:text-danger={identityError} role="status">{identityMessage}</p>{/if}
           </div>
         </div>
 
         <label class="ins-label">Konteks &amp; sudut pandang editorial
-          <textarea rows="3" bind:value={captionContext} placeholder="Contoh: sudut pandang pemberitaan, analisis fenomena, konteks audiens…" class="ins-input"></textarea>
+          <textarea rows="3" bind:value={captionContext} placeholder="Contoh: sudut pandang pemberitaan, analisis fenomena, konteks audiens…" class="form-control"></textarea>
         </label>
         <label class="ins-check"><input type="checkbox" bind:checked={captionEditorialPrimary} /><span>Utamakan konteks ini sebagai arah caption</span></label>
 
         <div class="ins-label">
           <span>Catatan tambahan</span>
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Contoh catatan">
+          <div class="d-flex flex-wrap gap-2" role="group" aria-label="Contoh catatan">
             {#each captionPresets as preset}
-              <button type="button" class="ins-mini-button" on:click={() => (captionCustomNotes = preset.text)}><Icon name="plus" size={13} />{preset.label}</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => (captionCustomNotes = preset.text)}><Icon name="plus" size={13} />{preset.label}</button>
             {/each}
           </div>
-          <textarea rows="3" bind:value={captionCustomNotes} placeholder="Misalnya: gaya bahasa santai, poin yang harus ditekankan, atau ajakan interaksi tertentu." class="ins-input"></textarea>
+          <textarea rows="3" bind:value={captionCustomNotes} placeholder="Misalnya: gaya bahasa santai, poin yang harus ditekankan, atau ajakan interaksi tertentu." class="form-control"></textarea>
         </div>
 
         <details class="ins-details">
           <summary>Lanjutan</summary>
           <div>
             <label class="ins-label">Kata pemicu caption
-              <input type="text" bind:value={captionTrigger} class="ins-input" />
-              <span class="ins-hint">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
+              <input type="text" bind:value={captionTrigger} class="form-control" />
+              <span class="form-hint">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
             </label>
           </div>
         </details>
@@ -802,26 +803,26 @@
           <div class="editor-card__head">
             <div>
               <h2 id="caption-version-heading">Caption versi {captions.length - activeCaptionIndex}</h2>
-              <p class="ins-hint">{new Date(currentCaption.createdAt).toLocaleString("id-ID")}</p>
+              <p class="form-hint">{new Date(currentCaption.createdAt).toLocaleString("id-ID")}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
               {#if captions.length > 1}
-                <label class="sr-only" for="caption-version">Pilih versi caption</label>
-                <select id="caption-version" class="ins-input caption-version-select" bind:value={activeCaptionIndex} disabled={isEditingCaption}>
+                <label class="visually-hidden" for="caption-version">Pilih versi caption</label>
+                <select id="caption-version" class="form-select caption-version-select" bind:value={activeCaptionIndex} disabled={isEditingCaption}>
                   {#each captions as caption, index}<option value={index}>Versi {captions.length - index}</option>{/each}
                 </select>
               {/if}
               {#if isEditingCaption}
                 <button type="button" on:click={handleSaveCaptionEdit} class="editor-primary">Simpan perubahan</button>
-                <button type="button" on:click={() => (isEditingCaption = false)} class="ins-mini-button">Batal</button>
+                <button type="button" on:click={() => (isEditingCaption = false)} class="btn btn-sm btn-outline-secondary">Batal</button>
               {:else}
-                <button type="button" on:click={() => (isEditingCaption = true)} class="ins-mini-button"><Icon name="edit" size={14} />Ubah</button>
-                <button type="button" on:click={copyCaption} class="ins-mini-button"><Icon name="copy" size={14} />{copyFeedback ? "Tersalin" : "Salin"}</button>
+                <button type="button" on:click={() => (isEditingCaption = true)} class="btn btn-sm btn-outline-secondary"><Icon name="edit" size={14} />Ubah</button>
+                <button type="button" on:click={copyCaption} class="btn btn-sm btn-outline-secondary"><Icon name="copy" size={14} />{copyFeedback ? "Tersalin" : "Salin"}</button>
               {/if}
             </div>
           </div>
           {#if isEditingCaption}
-            <textarea bind:value={editableCaptionText} rows="16" aria-label="Isi caption" class="ins-input caption-text"></textarea>
+            <textarea bind:value={editableCaptionText} rows="16" aria-label="Isi caption" class="form-control caption-text"></textarea>
           {:else}
             <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
           {/if}
@@ -832,7 +833,7 @@
             <div class="editor-card__head">
               <div>
                 <h2 id="caption-facts-heading">Sumber fakta</h2>
-                <p class="ins-hint">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari pencarian web` : ""}</p>
+                <p class="form-hint">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari pencarian web` : ""}</p>
               </div>
             </div>
             <dl class="fact-list">
@@ -852,7 +853,7 @@
               <div class="ins-label">
                 <span>Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
                 {#each captionMeta.copyrightSuggestions as suggestion}
-                  <button type="button" class="ins-suggestion" disabled={currentCaption.renderedContent.includes(suggestion)} on:click={() => applyCopyrightSuggestion(suggestion)}>
+                  <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" disabled={currentCaption.renderedContent.includes(suggestion)} on:click={() => applyCopyrightSuggestion(suggestion)}>
                     <span>{suggestion}</span><strong>{currentCaption.renderedContent.includes(suggestion) ? "Terpakai" : "Pakai"}</strong>
                   </button>
                 {/each}
@@ -867,7 +868,7 @@
                       <li><a href={source.uri} target="_blank" rel="noreferrer">{source.title}<Icon name="external-link" size={11} /></a></li>
                     {/each}
                   </ul>
-                  {#if captionMeta.webQueries?.length}<p class="ins-hint">Kata kunci: {captionMeta.webQueries.join(" · ")}</p>{/if}
+                  {#if captionMeta.webQueries?.length}<p class="form-hint">Kata kunci: {captionMeta.webQueries.join(" · ")}</p>{/if}
                 </div>
               </details>
             {/if}
@@ -898,7 +899,7 @@
       <section class="editor-card" aria-labelledby="assets-heading">
         <div class="editor-card__head"><h2 id="assets-heading">Media ({assets.length})</h2></div>
         {#if assets.length === 0}
-          <p class="ins-hint">Belum ada media yang diunduh.</p>
+          <p class="form-hint">Belum ada media yang diunduh.</p>
         {:else}
           <div class="asset-grid">
             {#each assets as asset}
@@ -933,14 +934,14 @@
           <div>
             <h3 class="ins-title">Output</h3>
             {#if outputs.length === 0}
-              <p class="ins-hint">Belum ada output.</p>
+              <p class="form-hint">Belum ada output.</p>
             {:else}
               <ul class="overview-outputs">
                 {#each outputs as out}
                   {@const state = outputStates.get(out.id) || "idle"}
                   <li>
                     <button type="button" on:click={() => { selectOutput(out.id); activeTab = "outputs"; }}>
-                      <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
+                      <span class="min-w-0 text-truncate">{outputLabels.get(out.id)}</span>
                       <span class="render-chip" data-state={state === "idle" ? "rendering" : state}>{outputStatusLabel[state]}</span>
                     </button>
                   </li>
@@ -951,7 +952,7 @@
           <div>
             <h3 class="ins-title">Progres render</h3>
             <p class="overview-progress"><strong>{workflow.renderedCount}</strong> dari {workflow.outputCount} output siap diunduh</p>
-            <p class="ins-hint">Tahap Rendered tercapai saat semua output sudah dirender.</p>
+            <p class="form-hint">Tahap Rendered tercapai saat semua output sudah dirender.</p>
           </div>
         </div>
       </section>
@@ -961,13 +962,13 @@
     <section class="editor-card" aria-labelledby="activity-heading">
       <div class="editor-card__head"><h2 id="activity-heading">Riwayat aktivitas</h2></div>
       {#if auditLogs.length === 0}
-        <p class="ins-hint">Belum ada aktivitas yang dicatat.</p>
+        <p class="form-hint">Belum ada aktivitas yang dicatat.</p>
       {:else}
         <ol class="activity-list">
           {#each auditLogs as log}
             <li>
               <code>{log.eventType}</code>
-              <span class="ins-hint">{log.entityType}</span>
+              <span class="form-hint">{log.entityType}</span>
               <time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID")}</time>
             </li>
           {/each}
@@ -990,38 +991,39 @@
   {/if}
 </div>
 
-<!-- Mobile output switcher -->
-{#if showOutputSheet}
-  <div class="sheet-backdrop sheet-backdrop--center" role="presentation" on:click|self={() => (showOutputSheet = false)}>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="output-sheet-title">
-      <div class="sheet__head">
-        <h2 id="output-sheet-title">Pilih output</h2>
-        <button type="button" class="ins-mini-button" aria-label="Tutup" on:click={() => (showOutputSheet = false)}><Icon name="close" size={16} /></button>
-      </div>
+<!-- Output switcher -->
+<dialog class="app-dialog app-dialog--sheet" aria-labelledby="output-sheet-title" use:modal={showOutputSheet} on:close={() => (showOutputSheet = false)}>
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 class="modal-title" id="output-sheet-title">Pilih output</h2>
+      <button type="button" class="btn-close" aria-label="Tutup" on:click={() => (showOutputSheet = false)}></button>
+    </div>
+    <div class="modal-body">
       <div class="sheet__list">
         {#each outputs as out (out.id)}
           {@const state = outputStates.get(out.id) || "idle"}
           <button type="button" class="choice" aria-pressed={selectedOutputId === out.id} on:click={() => selectOutput(out.id)}>
             <Icon name={out.type === "carousel" ? "assets" : "film"} size={18} />
-            <span class="min-w-0 flex-1"><strong>{outputLabels.get(out.id)}</strong><small>{outputMetas.get(out.id)} · {outputStatusLabel[state]}</small></span>
-            <span class="status-dot" data-state={state} aria-hidden="true"></span>
+            <span class="min-w-0 flex-fill"><strong>{outputLabels.get(out.id)}</strong><small>{outputMetas.get(out.id)} · {outputStatusLabel[state]}</small></span>
+            <span class="output-dot" data-state={state} aria-hidden="true"></span>
           </button>
         {/each}
       </div>
-      <button type="button" class="ins-mini-button w-full" on:click={openCreateOutput}><Icon name="plus" size={15} />Tambah output</button>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-secondary w-100" on:click={openCreateOutput}><Icon name="plus" size={15} class="me-2" />Tambah output</button>
     </div>
   </div>
-{/if}
+</dialog>
 
 <!-- Create output -->
-{#if showCreateOutputModal}
-  <div class="sheet-backdrop sheet-backdrop--center" role="presentation" on:click|self={() => (showCreateOutputModal = false)}>
-    <div class="sheet create-output" role="dialog" aria-modal="true" aria-labelledby="create-output-title">
-    <form class="contents" on:submit|preventDefault={handleCreateOutput}>
-      <div class="sheet__head">
-        <h2 id="create-output-title">Tambah output</h2>
-        <button type="button" class="ins-mini-button" aria-label="Tutup" on:click={() => (showCreateOutputModal = false)}><Icon name="close" size={16} /></button>
-      </div>
+<dialog class="app-dialog app-dialog--sheet" aria-labelledby="create-output-title" use:modal={showCreateOutputModal} on:close={() => (showCreateOutputModal = false)}>
+  <form class="modal-content" on:submit|preventDefault={handleCreateOutput}>
+    <div class="modal-header">
+      <h2 class="modal-title" id="create-output-title">Tambah output</h2>
+      <button type="button" class="btn-close" aria-label="Tutup" on:click={() => (showCreateOutputModal = false)}></button>
+    </div>
+    <div class="modal-body ins-section">
       <div class="ins-label">
         <span id="new-output-type">Jenis</span>
         <div class="seg" role="group" aria-labelledby="new-output-type">
@@ -1030,7 +1032,7 @@
         </div>
       </div>
       <label class="ins-label">Template
-        <select bind:value={newOutputTemplate} class="ins-input">
+        <select bind:value={newOutputTemplate} class="form-select">
           {#if availableTemplates.length > 0}
             {#each availableTemplates as template}<option value={template.id}>{template.name}</option>{/each}
           {:else}
@@ -1039,70 +1041,69 @@
         </select>
       </label>
       <label class="ins-label">Nama (opsional)
-        <input type="text" bind:value={newOutputName} placeholder={newOutputType === "carousel" ? "Instagram Carousel" : "Instagram Reel"} class="ins-input" />
+        <input type="text" bind:value={newOutputName} placeholder={newOutputType === "carousel" ? "Instagram Carousel" : "Instagram Reel"} class="form-control" />
       </label>
-      {#if createOutputError}<p class="ins-hint text-red-600" role="alert">{createOutputError}</p>{/if}
-      <div class="sheet__foot">
-        <button type="button" on:click={() => (showCreateOutputModal = false)} class="ins-mini-button">Batal</button>
-        <button type="submit" class="editor-primary" disabled={isCreatingOutput}>{isCreatingOutput ? "Membuat…" : "Buat output"}</button>
-      </div>
-    </form>
+      {#if createOutputError}<p class="text-danger small mb-0" role="alert">{createOutputError}</p>{/if}
     </div>
-  </div>
-{/if}
+    <div class="modal-footer">
+      <button type="button" on:click={() => (showCreateOutputModal = false)} class="btn btn-outline-secondary">Batal</button>
+      <button type="submit" class="btn btn-primary" disabled={isCreatingOutput}>{isCreatingOutput ? "Membuat…" : "Buat output"}</button>
+    </div>
+  </form>
+</dialog>
 
 <style>
   /* Hallmark · genre: editorial · macrostructure: workbench · tone: warm operational · anchor hue: terracotta */
-  .editor-page { display: flex; min-width: 0; flex-direction: column; gap: .875rem; color: var(--dashboard-ink); }
+  .editor-page { display: flex; min-width: 0; flex-direction: column; gap: .875rem; color: var(--tblr-body-color); }
   .editor-page.has-dock { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
   @media (min-width: 768px) { .editor-page.has-dock { padding-bottom: 0; } }
 
-  .editor-page :where(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
-  .editor-page :global(input), .editor-page :global(textarea), .editor-page :global(select) { caret-color: var(--dashboard-accent); }
-  .editor-page :global(::selection) { background: var(--dashboard-accent-soft); color: var(--dashboard-ink); }
+  .editor-page :where(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+  .editor-page :global(input), .editor-page :global(textarea), .editor-page :global(select) { caret-color: var(--tblr-primary); }
+  .editor-page :global(::selection) { background: var(--tblr-primary-lt); color: var(--tblr-body-color); }
   .editor-page :global(button:disabled) { cursor: not-allowed; }
 
   /* Header */
   .editor-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back . menu" "title title title" "stage stage stage"; align-items: center; gap: .35rem .75rem; }
-  .editor-back { grid-area: back; display: inline-flex; min-height: 2.75rem; align-items: center; gap: .35rem; padding-inline: .25rem; color: var(--dashboard-muted); font-size: .8125rem; font-weight: 650; text-decoration: none; }
-  .editor-back:hover { color: var(--dashboard-ink); }
-  .editor-title { grid-area: title; display: -webkit-box; overflow: hidden; color: var(--dashboard-ink); font-size: clamp(1.35rem, 2.4vw, 1.85rem); font-weight: 850; letter-spacing: -.025em; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: balance; overflow-wrap: anywhere; }
+  .editor-back { grid-area: back; display: inline-flex; min-height: 2.75rem; align-items: center; gap: .35rem; padding-inline: .25rem; color: var(--tblr-secondary-color); font-size: .8125rem; font-weight: 650; text-decoration: none; }
+  .editor-back:hover { color: var(--tblr-body-color); }
+  .editor-title { grid-area: title; display: -webkit-box; overflow: hidden; color: var(--tblr-body-color); font-size: clamp(1.35rem, 2.4vw, 1.85rem); font-weight: 850; letter-spacing: -.025em; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: balance; overflow-wrap: anywhere; }
   .editor-header__menu { grid-area: menu; justify-self: end; }
   .stage-stepper { grid-area: stage; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-  .stage-step { display: inline-flex; min-height: 1.85rem; align-items: center; gap: .35rem; padding: .2rem .65rem .2rem .3rem; border-radius: 999px; color: var(--dashboard-muted); font-size: .75rem; font-weight: 700; }
-  .stage-step + .stage-step::before { content: ""; width: .85rem; height: 1px; margin-right: .3rem; margin-left: -.3rem; background: var(--dashboard-line-strong); }
-  .stage-step__dot { display: inline-grid; width: 1.25rem; height: 1.25rem; place-items: center; border: 1.5px solid var(--dashboard-line-strong); border-radius: 999px; }
-  .stage-step.is-done { color: var(--dashboard-ink-soft); }
-  .stage-step.is-done .stage-step__dot { border-color: var(--dashboard-ink-soft); background: var(--dashboard-ink-soft); color: var(--dashboard-surface); }
-  .stage-step.is-current { background: var(--dashboard-surface); color: var(--dashboard-ink); box-shadow: inset 0 0 0 1px var(--dashboard-line); }
-  .stage-step.is-current .stage-step__dot { border-color: var(--dashboard-ink); }
-  .stage-step.is-current[data-stage="generated"] .stage-step__dot { border-color: var(--dashboard-status-generated); background: var(--dashboard-status-generated); }
-  .stage-step.is-current[data-stage="rendered"] { background: color-mix(in srgb, var(--dashboard-status-rendered) 12%, var(--dashboard-surface)); color: var(--dashboard-status-rendered); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dashboard-status-rendered) 35%, transparent); }
-  .stage-step.is-current[data-stage="rendered"] .stage-step__dot { border-color: var(--dashboard-status-rendered); background: var(--dashboard-status-rendered); color: #fff; }
+  .stage-step { display: inline-flex; min-height: 1.85rem; align-items: center; gap: .35rem; padding: .2rem .65rem .2rem .3rem; border-radius: 999px; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 700; }
+  .stage-step + .stage-step::before { content: ""; width: .85rem; height: 1px; margin-right: .3rem; margin-left: -.3rem; background: var(--tblr-border-color-active); }
+  .stage-step__dot { display: inline-grid; width: 1.25rem; height: 1.25rem; place-items: center; border: 1.5px solid var(--tblr-border-color-active); border-radius: 999px; }
+  .stage-step.is-done { color: var(--tblr-body-color); }
+  .stage-step.is-done .stage-step__dot { border-color: var(--tblr-body-color); background: var(--tblr-body-color); color: var(--tblr-bg-surface); }
+  .stage-step.is-current { background: var(--tblr-bg-surface); color: var(--tblr-body-color); box-shadow: inset 0 0 0 1px var(--tblr-border-color); }
+  .stage-step.is-current .stage-step__dot { border-color: var(--tblr-body-color); }
+  .stage-step.is-current[data-stage="generated"] .stage-step__dot { border-color: var(--tblr-blue); background: var(--tblr-blue); }
+  .stage-step.is-current[data-stage="rendered"] { background: color-mix(in srgb, var(--tblr-green) 12%, var(--tblr-bg-surface)); color: var(--tblr-green); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tblr-green) 35%, transparent); }
+  .stage-step.is-current[data-stage="rendered"] .stage-step__dot { border-color: var(--tblr-green); background: var(--tblr-green); color: #fff; }
   @media (min-width: 900px) {
     .editor-header { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "back title stage menu"; gap: .75rem; }
     .editor-title { -webkit-line-clamp: 1; line-clamp: 1; font-size: clamp(1.15rem, 1.6vw, 1.5rem); }
   }
 
   /* Notices */
-  .editor-notice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; border: 1px solid var(--dashboard-line); border-radius: .85rem; background: var(--dashboard-surface); color: var(--dashboard-ink-soft); font-size: .875rem; }
+  .editor-notice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; border: 1px solid var(--tblr-border-color); border-radius: .85rem; background: var(--tblr-bg-surface); color: var(--tblr-body-color); font-size: .875rem; }
   .editor-notice--processing { justify-content: flex-start; }
-  .editor-notice--error { border-color: var(--dashboard-accent); }
-  .editor-notice__title { color: var(--dashboard-ink); font-weight: 700; }
-  .editor-notice__body { margin-top: .15rem; color: var(--dashboard-muted); font-size: .8125rem; }
+  .editor-notice--error { border-color: var(--tblr-primary); }
+  .editor-notice__title { color: var(--tblr-body-color); font-weight: 700; }
+  .editor-notice__body { margin-top: .15rem; color: var(--tblr-secondary-color); font-size: .8125rem; }
   .editor-spinner { width: 1rem; height: 1rem; flex-shrink: 0; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: editor-spin .8s linear infinite; }
   @keyframes editor-spin { to { transform: rotate(360deg); } }
   @media (max-width: 640px) { .editor-notice { flex-direction: column; align-items: stretch; } .editor-notice--processing { flex-direction: row; } }
 
   /* Main tabs */
-  .editor-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--dashboard-line); }
-  .editor-tab { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .4rem; color: var(--dashboard-muted); font-size: .875rem; font-weight: 700; box-shadow: inset 0 -2px transparent; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease); }
-  .editor-tab:hover { color: var(--dashboard-ink); }
-  .editor-tab[aria-selected="true"] { color: var(--dashboard-ink); box-shadow: inset 0 -2px var(--dashboard-ink); }
-  .editor-tab__count { min-width: 1.35rem; padding: .05rem .35rem; border-radius: 999px; background: var(--dashboard-surface-alt); color: var(--dashboard-ink-soft); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .editor-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--tblr-border-color); }
+  .editor-tab { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .4rem; color: var(--tblr-secondary-color); font-size: .875rem; font-weight: 700; box-shadow: inset 0 -2px transparent; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease); }
+  .editor-tab:hover { color: var(--tblr-body-color); }
+  .editor-tab[aria-selected="true"] { color: var(--tblr-body-color); box-shadow: inset 0 -2px var(--tblr-body-color); }
+  .editor-tab__count { min-width: 1.35rem; padding: .05rem .35rem; border-radius: 999px; background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); font-size: .75rem; font-variant-numeric: tabular-nums; }
   @media (min-width: 768px) { .editor-tabs { display: flex; gap: .25rem; } .editor-tab { padding-inline: 1rem; } }
-  .editor-subpage-back { display: inline-flex; min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .4rem; color: var(--dashboard-ink-soft); font-size: .875rem; font-weight: 650; }
-  .editor-subpage-back:hover { color: var(--dashboard-ink); }
+  .editor-subpage-back { display: inline-flex; min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .4rem; color: var(--tblr-body-color); font-size: .875rem; font-weight: 650; }
+  .editor-subpage-back:hover { color: var(--tblr-body-color); }
   .editor-panel { min-width: 0; }
   .editor-panel:focus { outline: none; }
 
@@ -1110,117 +1111,99 @@
   .editor-nav .output-chip { justify-self: start; }
   @media (min-width: 1200px) {
     .editor-page { gap: .625rem; }
-    .editor-nav { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid var(--dashboard-line); }
+    .editor-nav { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid var(--tblr-border-color); }
     .editor-nav .editor-tabs { flex-shrink: 0; border-bottom: 0; }
     .editor-nav .output-chip { align-self: center; }
   }
 
   /* Output switcher (only with 2+ outputs): sized to its content. */
   .outputs-workspace { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
-  .editor-mode { display: inline-flex; align-self: flex-start; gap: .25rem; padding: .25rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); }
-  .editor-mode button { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .375rem; padding: .375rem .875rem; border: 0; border-radius: .5rem; background: transparent; color: var(--dashboard-ink-soft); font-size: .8125rem; font-weight: 700; cursor: pointer; }
-  .editor-mode button:hover { background: var(--dashboard-surface-alt); color: var(--dashboard-ink); }
-  .editor-mode button[aria-pressed="true"] { background: var(--dashboard-ink); color: var(--dashboard-surface); }
-  .editor-mode button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 1px; }
-  .output-chip { display: inline-flex; min-width: 0; max-width: min(24rem, 100%); min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .55rem; padding: .3rem .7rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); color: var(--dashboard-ink); text-align: left; }
-  .output-chip:hover { border-color: var(--dashboard-line-strong); }
+  .editor-mode { display: inline-flex; align-self: flex-start; gap: .25rem; padding: .25rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); }
+  .editor-mode button { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .375rem; padding: .375rem .875rem; border: 0; border-radius: .5rem; background: transparent; color: var(--tblr-body-color); font-size: .8125rem; font-weight: 700; cursor: pointer; }
+  .editor-mode button:hover { background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
+  .editor-mode button[aria-pressed="true"] { background: var(--tblr-body-color); color: var(--tblr-bg-surface); }
+  .editor-mode button:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
+  .output-chip { display: inline-flex; min-width: 0; max-width: min(24rem, 100%); min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .55rem; padding: .3rem .7rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); color: var(--tblr-body-color); text-align: left; }
+  .output-chip:hover { border-color: var(--tblr-border-color-active); }
   .output-pill__text { display: grid; min-width: 0; line-height: 1.2; }
   .output-pill__text strong { overflow: hidden; font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  .output-pill__text small { overflow: hidden; color: var(--dashboard-muted); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
-  .status-dot { width: .6rem; height: .6rem; flex-shrink: 0; border-radius: 999px; background: var(--dashboard-line-strong); }
-  .status-dot[data-state="rendered"] { background: var(--dashboard-status-rendered); }
-  .status-dot[data-state="stale"] { background: #C98A1E; }
-  .status-dot[data-state="rendering"] { background: var(--dashboard-status-generated); animation: dot-pulse 1.2s ease-in-out infinite; }
-  .status-dot[data-state="failed"] { background: var(--dashboard-accent); }
+  .output-pill__text small { overflow: hidden; color: var(--tblr-secondary-color); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+  .output-dot { width: .6rem; height: .6rem; flex-shrink: 0; border-radius: 999px; background: var(--tblr-border-color-active); }
+  .output-dot[data-state="rendered"] { background: var(--tblr-green); }
+  .output-dot[data-state="stale"] { background: #C98A1E; }
+  .output-dot[data-state="rendering"] { background: var(--tblr-blue); animation: dot-pulse 1.2s ease-in-out infinite; }
+  .output-dot[data-state="failed"] { background: var(--tblr-primary); }
   @keyframes dot-pulse { 50% { opacity: .35; } }
 
   /* Caption preview (hidden on the one-screen desktop workspace) */
-  .output-caption-preview { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); }
+  .output-caption-preview { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
   .output-caption-preview__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
   .output-caption-preview h2 { font-size: .9375rem; font-weight: 750; }
   .output-caption-preview .caption-text { max-height: 12rem; overflow-y: auto; }
   @media (min-width: 1200px) and (min-height: 680px) { .output-caption-preview { display: none; } }
-  .caption-text { color: var(--dashboard-ink-soft); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .caption-text--full { padding: 1rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface-alt); }
+  .caption-text { color: var(--tblr-body-color); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .caption-text--full { padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface-secondary); }
   textarea.caption-text { font-family: inherit; }
 
   /* Cards for caption / source / overview */
   .editor-stack { display: grid; gap: 1rem; }
-  .editor-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); }
+  .editor-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-  .editor-card__head h2 { color: var(--dashboard-ink); font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
+  .editor-card__head h2 { color: var(--tblr-body-color); font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
   .editor-card__foot { display: flex; justify-content: flex-end; }
-  .editor-subcard { display: grid; gap: .75rem; padding: 1rem; border-radius: .85rem; background: var(--dashboard-surface-alt); }
-  .editor-primary { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; padding: .55rem 1.1rem; border-radius: .75rem; background: var(--dashboard-accent); color: var(--dashboard-accent-ink); font-size: .875rem; font-weight: 750; }
-  .editor-primary:hover:not(:disabled) { background: var(--dashboard-focus); }
+  .editor-subcard { display: grid; gap: .75rem; padding: 1rem; border-radius: .85rem; background: var(--tblr-bg-surface-secondary); }
+  .editor-primary { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; padding: .55rem 1.1rem; border-radius: .75rem; background: var(--tblr-primary); color: var(--tblr-primary-fg); font-size: .875rem; font-weight: 750; }
+  .editor-primary:hover:not(:disabled) { background: var(--tblr-primary); }
   .editor-primary:disabled { opacity: .6; }
   .caption-version-select { width: auto; min-width: 7rem; }
   @media (max-width: 640px) { .editor-card { padding: 1rem; } .editor-card__foot .editor-primary { width: 100%; } }
 
   .fact-list { display: grid; gap: .35rem; }
-  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: .65rem; background: var(--dashboard-surface-alt); }
-  .fact-row dt { color: var(--dashboard-muted); font-size: .75rem; font-weight: 650; }
+  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: .65rem; background: var(--tblr-bg-surface-secondary); }
+  .fact-row dt { color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 650; }
   .fact-row dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; min-width: 0; }
-  .fact-value { min-width: 0; color: var(--dashboard-ink); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
+  .fact-value { min-width: 0; color: var(--tblr-body-color); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
   .fact-origin { flex-shrink: 0; font-size: .75rem; font-weight: 650; }
-  .fact-origin[data-tone="ok"] { color: var(--dashboard-status-rendered); }
-  .fact-origin[data-tone="warn"] { color: #8A5A12; }
-  :global(.dark) .fact-origin[data-tone="warn"] { color: #F2C46D; }
+  .fact-origin[data-tone="ok"] { color: var(--tblr-green); }
+  .fact-origin[data-tone="warn"] { color: light-dark(#8A5A12, #F2C46D); }
   .fact-origin a { display: inline-flex; align-items: center; gap: .2rem; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .web-sources { display: grid; gap: .3rem; }
-  .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--dashboard-ink); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
+  .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--tblr-body-color); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
   .source-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
-  .source-facts > div { padding: .75rem; border-radius: .75rem; background: var(--dashboard-surface-alt); }
-  .source-facts dt { color: var(--dashboard-muted); font-size: .75rem; font-weight: 650; }
-  .source-facts dd { margin-top: .2rem; color: var(--dashboard-ink); font-size: .9375rem; font-weight: 700; overflow-wrap: anywhere; }
-  .source-link { display: inline-flex; align-items: center; gap: .3rem; color: var(--dashboard-ink); font-size: .8125rem; text-decoration: underline; text-underline-offset: 3px; }
+  .source-facts > div { padding: .75rem; border-radius: .75rem; background: var(--tblr-bg-surface-secondary); }
+  .source-facts dt { color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 650; }
+  .source-facts dd { margin-top: .2rem; color: var(--tblr-body-color); font-size: .9375rem; font-weight: 700; overflow-wrap: anywhere; }
+  .source-link { display: inline-flex; align-items: center; gap: .3rem; color: var(--tblr-body-color); font-size: .8125rem; text-decoration: underline; text-underline-offset: 3px; }
   .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .75rem; }
-  .asset-card { overflow: hidden; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface-alt); }
-  .asset-card__media { display: grid; height: 7.5rem; place-items: center; overflow: hidden; color: var(--dashboard-muted); background: var(--dashboard-line); }
+  .asset-card { overflow: hidden; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface-secondary); }
+  .asset-card__media { display: grid; height: 7.5rem; place-items: center; overflow: hidden; color: var(--tblr-secondary-color); background: var(--tblr-border-color); }
   .asset-card__media img { width: 100%; height: 100%; object-fit: cover; }
   .asset-card figcaption { display: grid; gap: .15rem; padding: .55rem .65rem; }
   .asset-card figcaption strong { overflow: hidden; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
-  .asset-card figcaption span { color: var(--dashboard-muted); font-size: .75rem; }
+  .asset-card figcaption span { color: var(--tblr-secondary-color); font-size: .75rem; }
 
   .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem; }
   .overview-grid > div { display: grid; align-content: start; gap: .5rem; }
   .overview-outputs { display: grid; gap: .35rem; }
-  .overview-outputs button { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .65rem; border-radius: .65rem; background: var(--dashboard-surface-alt); font-size: .8125rem; font-weight: 650; text-align: left; }
-  .overview-progress { color: var(--dashboard-ink-soft); font-size: .875rem; }
-  .overview-progress strong { color: var(--dashboard-ink); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .overview-outputs button { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .65rem; border-radius: .65rem; background: var(--tblr-bg-surface-secondary); font-size: .8125rem; font-weight: 650; text-align: left; }
+  .overview-progress { color: var(--tblr-body-color); font-size: .875rem; }
+  .overview-progress strong { color: var(--tblr-body-color); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
   .activity-list { display: grid; gap: .4rem; }
-  .activity-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; padding: .6rem .75rem; border-radius: .65rem; background: var(--dashboard-surface-alt); font-size: .8125rem; }
-  .activity-list code { color: var(--dashboard-ink); font-size: .75rem; font-weight: 700; overflow-wrap: anywhere; }
-  .activity-list time { margin-left: auto; color: var(--dashboard-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .activity-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; padding: .6rem .75rem; border-radius: .65rem; background: var(--tblr-bg-surface-secondary); font-size: .8125rem; }
+  .activity-list code { color: var(--tblr-body-color); font-size: .75rem; font-weight: 700; overflow-wrap: anywhere; }
+  .activity-list time { margin-left: auto; color: var(--tblr-secondary-color); font-size: .75rem; font-variant-numeric: tabular-nums; }
 
-  .editor-empty { display: grid; justify-items: center; gap: .6rem; padding: 3rem 1rem; border: 1px dashed var(--dashboard-line-strong); border-radius: 1rem; color: var(--dashboard-muted); text-align: center; }
-  .editor-empty h2 { color: var(--dashboard-ink); font-size: 1.05rem; font-weight: 800; }
+  .editor-empty { display: grid; justify-items: center; gap: .6rem; padding: 3rem 1rem; border: 1px dashed var(--tblr-border-color-active); border-radius: 1rem; color: var(--tblr-secondary-color); text-align: center; }
+  .editor-empty h2 { color: var(--tblr-body-color); font-size: 1.05rem; font-weight: 800; }
   .editor-empty p { max-width: 28rem; font-size: .875rem; }
 
   /* Mobile dock */
-  .editor-action-dock { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; gap: .5rem; padding: .65rem .85rem max(.65rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--dashboard-line); background: color-mix(in srgb, var(--dashboard-surface) 94%, transparent); backdrop-filter: blur(16px); }
-  .dock-secondary { display: inline-flex; min-width: 4.25rem; min-height: 3rem; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); color: var(--dashboard-ink); font-size: .75rem; font-weight: 700; }
+  .editor-action-dock { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; gap: .5rem; padding: .65rem .85rem max(.65rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--tblr-border-color); background: color-mix(in srgb, var(--tblr-bg-surface) 94%, transparent); backdrop-filter: blur(16px); }
+  .dock-secondary { display: inline-flex; min-width: 4.25rem; min-height: 3rem; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); color: var(--tblr-body-color); font-size: .75rem; font-weight: 700; }
   @media (min-width: 768px) { .editor-action-dock { display: none; } }
 
-  /* Sheets & dialogs */
-  .sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--dashboard-focus-surface) 55%, transparent); backdrop-filter: blur(4px); }
-  .sheet { display: grid; width: 100%; max-height: 85dvh; gap: 1rem; overflow-y: auto; padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom)); border-radius: 1.25rem 1.25rem 0 0; background: var(--dashboard-surface); color: var(--dashboard-ink); box-shadow: 0 -12px 40px rgba(0,0,0,.18); animation: sheet-up 220ms cubic-bezier(.16, 1, .3, 1); }
-  .sheet__head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-  .sheet__head h2 { font-size: 1.05rem; font-weight: 800; }
   .sheet__list { display: grid; gap: .4rem; }
-  .sheet__foot { display: flex; justify-content: flex-end; gap: .5rem; padding-top: .25rem; }
-  @media (min-width: 640px) {
-    .sheet-backdrop--center { align-items: center; padding: 1rem; }
-    .sheet-backdrop--center .sheet { max-width: 28rem; border-radius: 1.25rem; animation-name: sheet-in; }
-  }
-  @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
-  @keyframes sheet-in { from { transform: scale(.97); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .sheet, .editor-spinner, .status-dot { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .editor-spinner, .output-dot { animation: none !important; } }
 
-  /* Legacy Tailwind surfaces inside shared controls → editorial tokens. Selected
-     states use ink, so terracotta stays unique to the primary action. */
-  .editor-page :global(.bg-white:not(.canva-preview-canvas *):not(.carousel-preview *)) { background-color: var(--dashboard-surface); }
-  .editor-page :global([class*="bg-[#0B0D11]"]:not(.canva-preview-canvas *)) { background-color: var(--dashboard-surface-alt); }
-  .editor-page :global(button.bg-black:not(.canva-preview-canvas *)) { background-color: var(--dashboard-ink) !important; color: var(--dashboard-surface) !important; }
 </style>

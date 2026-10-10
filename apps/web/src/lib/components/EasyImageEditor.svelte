@@ -192,7 +192,7 @@
             </button>
           {/each}
         </div>
-        <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" on:change={upload} />
+        <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" on:change={upload} />
         {#if uploadError}<p class="easy-error" role="alert">{uploadError}</p>{/if}
         {#if c.image}
           <label class="easy-range">
@@ -204,21 +204,21 @@
 
       <label class="easy-field">
         <span class="easy-label"><h3>Kategori</h3><span class="easy-hint">Pisahkan dengan koma</span></span>
-        <input class="ins-input" type="text" value={c.badge || ""} placeholder="Contoh: Event, Anime" on:input={(event) => setField("badge", event.currentTarget.value)} />
+        <input class="form-control" type="text" value={c.badge || ""} placeholder="Contoh: Event, Anime" on:input={(event) => setField("badge", event.currentTarget.value)} />
       </label>
 
       <div class="easy-field">
         <div class="easy-label">
           <label for="easy-title"><h3>Judul</h3></label>
-          <button type="button" class="ins-mini-button title-case-button" on:click={() => { const next = capitalizeWords(String(c.title || "")); if (next !== c.title) setField("title", next, 0); }}>Aa Kapital</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary title-case-button" on:click={() => { const next = capitalizeWords(String(c.title || "")); if (next !== c.title) setField("title", next, 0); }}>Aa Kapital</button>
         </div>
-        <textarea id="easy-title" class="ins-input font-semibold" rows="3" value={c.title || ""} placeholder="Tulis judul di sini" on:input={(event) => setField("title", event.currentTarget.value)}></textarea>
+        <textarea id="easy-title" class="form-control fw-semibold" rows="3" value={c.title || ""} placeholder="Tulis judul di sini" on:input={(event) => setField("title", event.currentTarget.value)}></textarea>
         <span class="easy-hint">Tulis **kata** untuk penekanan.</span>
       </div>
 
       <label class="easy-field">
         <span class="easy-label"><h3>Sumber</h3></span>
-        <input class="ins-input" type="text" value={c.source || ""} placeholder="© Pemilik karya / sumber media" on:input={(event) => setField("source", event.currentTarget.value)} />
+        <input class="form-control" type="text" value={c.source || ""} placeholder="© Pemilik karya / sumber media" on:input={(event) => setField("source", event.currentTarget.value)} />
       </label>
 
       {#if isSingleImage}
@@ -229,8 +229,8 @@
           </div>
           {#if c.showByline !== false}
             <div class="easy-byline">
-              <input class="ins-input" type="text" aria-label="Awalan byline" value={c.bylinePrefix ?? "Oleh"} placeholder="Oleh" on:input={(event) => setField("bylinePrefix", event.currentTarget.value)} />
-              <input class="ins-input" type="text" aria-label="Nama penulis" value={c.author || ""} placeholder={userName || "Nama penulis"} on:input={(event) => setField("author", event.currentTarget.value)} />
+              <input class="form-control" type="text" aria-label="Awalan byline" value={c.bylinePrefix ?? "Oleh"} placeholder="Oleh" on:input={(event) => setField("bylinePrefix", event.currentTarget.value)} />
+              <input class="form-control" type="text" aria-label="Nama penulis" value={c.author || ""} placeholder={userName || "Nama penulis"} on:input={(event) => setField("author", event.currentTarget.value)} />
             </div>
           {/if}
         </div>
@@ -238,7 +238,7 @@
 
       <label class="easy-field">
         <span class="easy-label"><h3>Footer</h3></span>
-        <select class="ins-input" value={slide.styleOverrides?.footerType || ""} on:change={(event) => setStyle("footerType", event.currentTarget.value || undefined)}>
+        <select class="form-select" value={slide.styleOverrides?.footerType || ""} on:change={(event) => setStyle("footerType", event.currentTarget.value || undefined)}>
           <option value="">Bawaan template</option>
           <option value="official-socials">Gambar media sosial resmi</option>
           <option value="logo-single">Logo Mokultur</option>
@@ -250,7 +250,7 @@
       <section class="easy-field easy-ai" aria-labelledby="easy-ai-title">
         <div class="easy-label">
           <h3 id="easy-ai-title">Caption AI</h3>
-          <button type="button" class="ui-button ui-button--quiet easy-ai__button" on:click={generateCaption} disabled={isGenerating || (!String(c.title || "").trim() && !c.image)}>
+          <button type="button" class="btn btn-outline-secondary easy-ai__button" on:click={generateCaption} disabled={isGenerating || (!String(c.title || "").trim() && !c.image)}>
             <Icon name={isGenerating ? "refresh" : "sparkles"} size={15} class={isGenerating ? "is-spinning" : ""} />{isGenerating ? "Membuat caption…" : latestCaption ? "Buat ulang" : "Generate caption"}
           </button>
         </div>
@@ -263,16 +263,16 @@
           {#if (suggestedTitle && suggestedTitle !== c.title) || (suggestedSource && suggestedSource !== c.source)}
             <div class="easy-suggestions">
               {#if suggestedTitle && suggestedTitle !== c.title}
-                <button type="button" class="ins-suggestion" on:click={() => setField("title", suggestedTitle, 0)}><span>Judul: {suggestedTitle}</span><strong>Pakai</strong></button>
+                <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => setField("title", suggestedTitle, 0)}><span>Judul: {suggestedTitle}</span><strong>Pakai</strong></button>
               {/if}
               {#if suggestedSource && suggestedSource !== c.source}
-                <button type="button" class="ins-suggestion" on:click={() => setField("source", suggestedSource, 0)}><span>Sumber: {suggestedSource}</span><strong>Pakai</strong></button>
+                <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => setField("source", suggestedSource, 0)}><span>Sumber: {suggestedSource}</span><strong>Pakai</strong></button>
               {/if}
             </div>
           {/if}
           <div class="easy-caption">
             <p>{latestCaption.renderedContent}</p>
-            <button type="button" class="ins-mini-button" on:click={copyCaption}><Icon name={copied ? "check" : "copy"} size={14} />{copied ? "Tersalin" : "Salin"}</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" on:click={copyCaption}><Icon name={copied ? "check" : "copy"} size={14} />{copied ? "Tersalin" : "Salin"}</button>
           </div>
         {/if}
       </section>
@@ -282,38 +282,38 @@
 
 <style>
   .easy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 1.25rem; align-items: start; min-width: 0; }
-  .easy-preview { position: sticky; top: 5rem; display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface-alt); }
+  .easy-preview { position: sticky; top: 5rem; display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface-secondary); }
   .easy-preview__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .875rem; }
   .easy-preview__canvas { display: flex; justify-content: center; min-width: 0; }
-  .easy-save { color: var(--dashboard-muted); font-size: .75rem; font-weight: 600; }
-  .easy-save[data-state="saved"] { color: var(--dashboard-status-rendered); }
-  .easy-save[data-state="error"] { color: var(--dashboard-accent); }
-  .easy-form { display: grid; gap: 1.25rem; min-width: 0; padding: 1rem 1rem 2.5rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); }
-  .easy-action { display: grid; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--dashboard-line); }
+  .easy-save { color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; }
+  .easy-save[data-state="saved"] { color: var(--tblr-green); }
+  .easy-save[data-state="error"] { color: var(--tblr-primary); }
+  .easy-form { display: grid; gap: 1.25rem; min-width: 0; padding: 1rem 1rem 2.5rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
+  .easy-action { display: grid; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--tblr-border-color); }
   /* Phones already have the page's bottom dock for render; keep only the hint here. */
   @media (max-width: 767px) { .easy-action__slot { display: none; } .easy-action:not(:has(.easy-hint)) { display: none; } }
   .easy-field { display: grid; gap: .5rem; min-width: 0; }
   .easy-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
   .easy-label h3 { margin: 0; font-size: .875rem; font-weight: 750; }
-  .easy-hint { margin: 0; color: var(--dashboard-muted); font-size: .75rem; line-height: 1.45; }
-  .easy-error { margin: 0; color: var(--dashboard-accent); font-size: .8125rem; }
+  .easy-hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.45; }
+  .easy-error { margin: 0; color: var(--tblr-primary); font-size: .8125rem; }
   .easy-images { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
   .easy-upload, .easy-thumb { flex: 0 0 auto; width: 4.5rem; height: 4.5rem; border-radius: .625rem; cursor: pointer; }
-  .easy-upload { display: grid; place-content: center; justify-items: center; gap: .125rem; border: 1px dashed var(--dashboard-line-strong); background: var(--dashboard-surface-alt); color: var(--dashboard-ink-soft); font-size: .6875rem; font-weight: 700; }
-  .easy-upload:hover { border-color: var(--dashboard-ink); }
-  .easy-thumb { overflow: hidden; padding: 0; border: 2px solid transparent; background: var(--dashboard-surface-alt); }
+  .easy-upload { display: grid; place-content: center; justify-items: center; gap: .125rem; border: 1px dashed var(--tblr-border-color-active); background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); font-size: .6875rem; font-weight: 700; }
+  .easy-upload:hover { border-color: var(--tblr-body-color); }
+  .easy-thumb { overflow: hidden; padding: 0; border: 2px solid transparent; background: var(--tblr-bg-surface-secondary); }
   .easy-thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .easy-thumb[aria-pressed="true"] { border-color: var(--dashboard-accent); }
-  .easy-upload:focus-visible, .easy-thumb:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
-  .easy-range { display: grid; gap: .25rem; color: var(--dashboard-muted); font-size: .75rem; }
-  .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--dashboard-accent); }
+  .easy-thumb[aria-pressed="true"] { border-color: var(--tblr-primary); }
+  .easy-upload:focus-visible, .easy-thumb:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+  .easy-range { display: grid; gap: .25rem; color: var(--tblr-secondary-color); font-size: .75rem; }
+  .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--tblr-primary); }
   .easy-byline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: .5rem; }
-  .easy-ai { padding-top: 1rem; border-top: 1px solid var(--dashboard-line); }
+  .easy-ai { padding-top: 1rem; border-top: 1px solid var(--tblr-border-color); }
   .easy-ai__button { min-height: 2.5rem; padding-inline: .75rem; }
   .easy-ai__button :global(.is-spinning) { animation: easy-spin 900ms linear infinite; }
   @keyframes easy-spin { to { transform: rotate(360deg); } }
   .easy-suggestions { display: grid; gap: .5rem; }
-  .easy-caption { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface-alt); }
+  .easy-caption { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface-secondary); }
   .easy-caption p { margin: 0; max-height: 16rem; overflow-y: auto; font-size: .8125rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .easy-caption button { justify-self: start; }
 

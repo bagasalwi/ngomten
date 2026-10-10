@@ -9,4 +9,8 @@
   });
 </script>
 
-<iframe title="Preview template Mokultur" sandbox="allow-scripts" srcdoc={previewHtml} class="h-full w-full border-0"></iframe>
+<iframe title="Preview template Mokultur" sandbox="allow-scripts" srcdoc={previewHtml} class="editorial-preview-frame"></iframe>
+
+<style>
+  .editorial-preview-frame { display: block; width: 100%; height: 100%; border: 0; }
+</style>

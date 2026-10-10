@@ -82,10 +82,12 @@
 
     <aside class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
       {#if visibleTabs.length > 1}
-        <div class="studio-tabs" role="tablist" aria-label="Bagian pengaturan">
+        <div class="nav nav-tabs nav-fill studio-tabs" role="tablist" aria-label="Bagian pengaturan">
           {#each visibleTabs as tab, index (tab.id)}
             <button
               type="button"
+              class="nav-link"
+              class:active={selectedTabId === tab.id}
               role="tab"
               id={`studio-tab-${uid}-${tab.id}`}
               aria-selected={selectedTabId === tab.id}
@@ -106,17 +108,17 @@
 
 <style>
   .studio { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
-  .studio:fullscreen { box-sizing: border-box; height: 100dvh; padding: .75rem; overflow: auto; background: var(--dashboard-bg); }
+  .studio:fullscreen { box-sizing: border-box; height: 100dvh; padding: .75rem; overflow: auto; background: var(--tblr-body-bg); }
 
   /* Toolbar: template · format/pager · save status · menu + primary action, in that order everywhere. */
   .studio-toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
-    padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--dashboard-line); border-radius: 1rem;
-    background: var(--dashboard-surface);
+    padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem;
+    background: var(--tblr-bg-surface);
   }
   .studio-toolbar__lead { display: flex; min-width: 0; align-items: center; gap: .5rem; }
   .studio-toolbar__format { display: flex; align-items: center; gap: .5rem; }
-  .studio-toolbar__status { display: flex; min-width: 0; flex: 1; align-items: center; color: var(--dashboard-muted); font-size: .75rem; }
+  .studio-toolbar__status { display: flex; min-width: 0; flex: 1; align-items: center; color: var(--tblr-secondary-color); font-size: .75rem; }
   .studio-toolbar__actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
   .studio-toolbar__primary { display: flex; }
   .studio-toolbar__primary:empty { display: none; }
@@ -129,19 +131,14 @@
   .studio-stage__toggle { display: none; }
   .studio-preview {
     display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
-    padding: .75rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface-alt);
+    padding: .75rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface-secondary);
   }
   .studio-preview[hidden] { display: none; }
 
-  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); }
-  .studio-tabs { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border-bottom: 1px solid var(--dashboard-line); }
-  .studio-tabs button {
-    min-height: 3rem; padding: .5rem .75rem; color: var(--dashboard-muted);
-    font-size: .8125rem; font-weight: 650; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease);
-  }
-  .studio-tabs button:hover { color: var(--dashboard-ink); }
-  .studio-tabs button[aria-selected="true"] { color: var(--dashboard-ink); box-shadow: inset 0 -2px var(--dashboard-ink); }
-  .studio-tabs button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: -2px; border-radius: .5rem; }
+  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
+  .studio-tabs { flex-wrap: nowrap; padding-inline: .5rem; }
+  .studio-tabs .nav-link { min-height: 3rem; padding: .5rem .75rem; font-size: .8125rem; font-weight: 650; white-space: nowrap; }
+  .studio-tabs .nav-link:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: -2px; }
   /* Extra room at the end so the last control never sits against the panel edge. */
   .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
   .studio-inspector__body:focus { outline: none; }
@@ -153,14 +150,14 @@
     .studio-toolbar__primary { display: none; }
     .studio-stage {
       position: sticky; top: var(--app-topbar-height, 4.25rem); z-index: 20; gap: .5rem;
-      margin-inline: -1rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--dashboard-bg) 96%, transparent);
-      backdrop-filter: blur(12px); border-bottom: 1px solid var(--dashboard-line);
+      margin-inline: -1rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--tblr-body-bg) 96%, transparent);
+      backdrop-filter: blur(12px); border-bottom: 1px solid var(--tblr-border-color);
     }
     .studio-stage__toggle {
       position: absolute; top: 1rem; right: 1.5rem; z-index: 2;
       display: inline-flex; min-width: 2.75rem; min-height: 2.75rem; align-items: center; justify-content: center; gap: .35rem;
-      border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface);
-      color: var(--dashboard-ink-soft); font-size: .8125rem; font-weight: 650;
+      border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface);
+      color: var(--tblr-body-color); font-size: .8125rem; font-weight: 650;
     }
     .studio-stage.is-collapsed .studio-stage__toggle { position: static; align-self: stretch; border-style: dashed; }
     .studio-preview { --fit-bounded: 1; height: min(46dvh, 27rem); padding: .5rem 3.5rem .5rem .5rem; }
@@ -201,6 +198,7 @@
     .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
     /* Split: the editor's two columns scroll on their own. */
     .studio-inspector.is-split .studio-inspector__body { display: flex; padding: 0; overflow: hidden; }
-    .studio-inspector.is-split .studio-tabs { grid-auto-columns: max-content; padding-inline: .5rem; }
+    .studio-inspector.is-split .studio-tabs { justify-content: flex-start; }
+    .studio-inspector.is-split .studio-tabs .nav-item, .studio-inspector.is-split .studio-tabs .nav-link { flex: 0 0 auto; }
   }
 </style>

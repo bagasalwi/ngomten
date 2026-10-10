@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from "$lib/modal";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, resolveEditorialStyles, slideEditorialCopy } from "@mokusocial/template-engine";
@@ -376,7 +377,7 @@
         <button type="button" aria-label="Halaman berikutnya" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
       </div>
     {:else}
-      <span class="ins-hint">1080 × 1350</span>
+      <span class="form-hint">1080 × 1350</span>
     {/if}
   </svelte:fragment>
 
@@ -418,7 +419,7 @@
     {#if pendingRender}
       <div class="studio-notice" data-tone="error" aria-live="polite">
         <span>Hasil render belum tersimpan ke Mokusocial. Unduh file ini agar tidak hilang.</span>
-        <button type="button" class="ins-mini-button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
       </div>
     {/if}
   </svelte:fragment>
@@ -428,10 +429,10 @@
       <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideTypeLabel(currentSlide.templateSlideType)}` : ""}</span>
       {#if !isComposition && currentSlide}
         <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
-          <button type="button" class="ins-mini-button" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
-          <button type="button" class="ins-mini-button" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat"><Icon name="copy" size={14} /></button>
-          <button type="button" class="ins-mini-button" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
-          <button type="button" class="ins-mini-button" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat"><Icon name="copy" size={14} /></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
         </div>
       {/if}
       {#if renderState === "rendered"}
@@ -441,15 +442,15 @@
       {:else if renderState === "rendering"}
         <span class="render-chip" data-state="rendering">Merender…</span>
       {/if}
-      <label class="carousel-zoom"><span class="sr-only">Zoom kanvas</span>
-        <select aria-label="Zoom kanvas" bind:value={carouselZoom} class="ins-input">
+      <label class="carousel-zoom"><span class="visually-hidden">Zoom kanvas</span>
+        <select aria-label="Zoom kanvas" bind:value={carouselZoom} class="form-select">
           <option value={0.75}>Kecil</option>
           <option value={1}>Pas</option>
           <option value={1.5}>Besar</option>
         </select>
       </label>
     </div>
-    <ScaledPreview ratio="4 / 5" maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview rounded-xl {LIGHT_TEMPLATES.includes(output?.templateId) ? 'bg-white text-black' : 'bg-[#0C0E12] text-white'} border border-neutral-200 dark:border-white/10 p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none">
+    <ScaledPreview ratio="4 / 5" maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
       {#if currentSlide}
         {#if design}
           <div class="absolute inset-0">
@@ -553,15 +554,15 @@
   <svelte:fragment slot="inspector">
     {#if activePanel === "template"}
       <section class="ins-section carousel-template-panel" aria-labelledby="carousel-template-heading">
-        <div class="ins-heading"><h3 id="carousel-template-heading">Template {currentImageMode === "single" ? "gambar" : "carousel"}</h3><span class="ins-hint">{carouselTemplateOptions.length} desain</span></div>
-        <p class="ins-hint">Mengganti template tidak menghapus teks, gambar, atau urutan halaman.</p>
+        <div class="ins-heading"><h3 id="carousel-template-heading">Template {currentImageMode === "single" ? "gambar" : "carousel"}</h3><span class="form-hint">{carouselTemplateOptions.length} desain</span></div>
+        <p class="form-hint">Mengganti template tidak menghapus teks, gambar, atau urutan halaman.</p>
         <label for="carousel-template-select" class="ins-label">Pilih template
-          <select id="carousel-template-select" value={output.templateId || ""} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="ins-input">
+          <select id="carousel-template-select" value={output.templateId || ""} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="form-select">
             {#each carouselTemplateOptions as template}<option value={template.id}>{template.label}</option>{/each}
           </select>
         </label>
-        {#if isChangingCarouselTemplate}<p class="ins-hint" role="status"><Icon name="refresh" size={12} class="animate-spin" /> Menerapkan template…</p>{/if}
-        {#if carouselTemplateMessage}<p class="ins-hint" class:text-red-600={carouselTemplateError} role="status">{carouselTemplateMessage}</p>{/if}
+        {#if isChangingCarouselTemplate}<p class="form-hint" role="status"><Icon name="refresh" size={12} class="is-spinning" /> Menerapkan template…</p>{/if}
+        {#if carouselTemplateMessage}<p class="form-hint" class:text-danger={carouselTemplateError} role="status">{carouselTemplateMessage}</p>{/if}
         <div class="template-reference-grid">
           {#each carouselTemplateOptions as template}
             <button type="button" class="template-reference" aria-label={`Gunakan ${template.label}`} aria-pressed={output.templateId === template.id} disabled={isChangingCarouselTemplate} on:click={() => selectCarouselTemplate(template.id)}>
@@ -579,38 +580,38 @@
         <div class="ins-stack carousel-text-fields" class:ins-split__col={split} hidden={!split && activePanel !== "text"}>
           {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
           <section class="ins-section">
-            <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="ins-hint">{slideTypeLabel(currentSlide.templateSlideType)}</span></div>
+            <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="form-hint">{slideTypeLabel(currentSlide.templateSlideType)}</span></div>
             {#if currentSlide.templateSlideType === "cover"}
               <label for="slide-field-1" class="ins-label">{isComposition ? "Kategori berita" : "Kategori"}
-                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="ins-input" />
-                <span class="ins-hint">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
+                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="form-control" />
+                <span class="form-hint">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
               </label>
               <div class="ins-label">
-                <span class="ins-label-row"><label for="slide-field-2">Judul</label><button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("title")}>Aa Kapital</button></span>
-                <textarea id="slide-field-2" rows="3" value={currentSlide.content.title || ""} on:input={(event) => updateSlideField("title", event.currentTarget.value)} class="ins-input font-semibold"></textarea>
-                <span class="ins-hint">Enter untuk baris baru. Tulis **kata** untuk penekanan tebal.</span>
+                <span class="ins-label-row"><label for="slide-field-2">Judul</label><button type="button" class="btn btn-sm btn-outline-secondary title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("title")}>Aa Kapital</button></span>
+                <textarea id="slide-field-2" rows="3" value={currentSlide.content.title || ""} on:input={(event) => updateSlideField("title", event.currentTarget.value)} class="form-control font-semibold"></textarea>
+                <span class="form-hint">Enter untuk baris baru. Tulis **kata** untuk penekanan tebal.</span>
               </div>
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label">Fakta singkat
-                  <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="ins-input"></textarea>
-                  <span class="ins-hint">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
+                  <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="form-control"></textarea>
+                  <span class="form-hint">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
                 </label>
               {/if}
               <label for="slide-field-3" class="ins-label">{isComposition ? "Ringkasan" : "Subjudul"}
-                <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="ins-input"></textarea>
+                <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="form-control"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "textImage"}
               <div class="ins-label">
-                <span class="ins-label-row"><label for="slide-field-4">Judul halaman</label><button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("heading")}>Aa Kapital</button></span>
-                <input id="slide-field-4" type="text" value={currentSlide.content.heading || ""} on:input={(event) => updateSlideField("heading", event.currentTarget.value)} class="ins-input font-semibold" />
+                <span class="ins-label-row"><label for="slide-field-4">Judul halaman</label><button type="button" class="btn btn-sm btn-outline-secondary title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("heading")}>Aa Kapital</button></span>
+                <input id="slide-field-4" type="text" value={currentSlide.content.heading || ""} on:input={(event) => updateSlideField("heading", event.currentTarget.value)} class="form-control font-semibold" />
               </div>
               <label for="slide-field-5" class="ins-label">Isi
-                <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="ins-input"></textarea>
+                <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="form-control"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "fullImage"}
-              <p class="ins-hint">Foto penuh 4:5 tanpa layout editorial. Overlay tetap mati sampai Anda membutuhkannya.</p>
+              <p class="form-hint">Foto penuh 4:5 tanpa layout editorial. Overlay tetap mati sampai Anda membutuhkannya.</p>
               <label class="ins-label">Overlay
-                <select value={currentSlide.content.overlay || "none"} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="ins-input">
+                <select value={currentSlide.content.overlay || "none"} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="form-select">
                   <option value="none">Tanpa overlay</option>
                   <option value="headline">Judul</option>
                   <option value="credit">Kredit sumber</option>
@@ -619,26 +620,26 @@
               </label>
               {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
                 <div class="ins-label">
-                  <span class="ins-label-row"><label for="slide-overlay-headline">Judul overlay</label><button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("headline")}>Aa Kapital</button></span>
-                  <textarea id="slide-overlay-headline" rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="ins-input"></textarea>
+                  <span class="ins-label-row"><label for="slide-overlay-headline">Judul overlay</label><button type="button" class="btn btn-sm btn-outline-secondary title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("headline")}>Aa Kapital</button></span>
+                  <textarea id="slide-overlay-headline" rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="form-control"></textarea>
                 </div>
               {/if}
             {:else if currentSlide.templateSlideType === "quote"}
               <label for="slide-field-7" class="ins-label">Kutipan
-                <textarea id="slide-field-7" rows="3" value={currentSlide.content.quote || ""} on:input={(event) => updateSlideField("quote", event.currentTarget.value)} class="ins-input italic"></textarea>
+                <textarea id="slide-field-7" rows="3" value={currentSlide.content.quote || ""} on:input={(event) => updateSlideField("quote", event.currentTarget.value)} class="form-control italic"></textarea>
               </label>
               <label for="slide-field-8" class="ins-label">Pembicara
-                <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="ins-input" />
+                <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="form-control" />
               </label>
               <label for="slide-field-9" class="ins-label">Konteks / judul karya
-                <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="ins-input" />
+                <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="form-control" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
               <label for="slide-field-10" class="ins-label">Ajakan
-                <textarea id="slide-field-10" rows="2" value={currentSlide.content.cta || ""} on:input={(event) => updateSlideField("cta", event.currentTarget.value)} class="ins-input"></textarea>
+                <textarea id="slide-field-10" rows="2" value={currentSlide.content.cta || ""} on:input={(event) => updateSlideField("cta", event.currentTarget.value)} class="form-control"></textarea>
               </label>
               <label for="slide-field-11" class="ins-label">Akun media sosial
-                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} class="ins-input" />
+                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} class="form-control" />
               </label>
             {/if}
           </section>
@@ -652,14 +653,14 @@
               {#if currentSlide.content.showByline !== false}
                 <div class="byline-fields">
                   <label for="slide-byline-prefix" class="ins-label">Awalan
-                    <input id="slide-byline-prefix" type="text" value={currentSlide.content.bylinePrefix ?? "Oleh"} on:input={(event) => updateSlideField("bylinePrefix", event.currentTarget.value)} placeholder="Oleh" class="ins-input" />
+                    <input id="slide-byline-prefix" type="text" value={currentSlide.content.bylinePrefix ?? "Oleh"} on:input={(event) => updateSlideField("bylinePrefix", event.currentTarget.value)} placeholder="Oleh" class="form-control" />
                   </label>
                   <label for="slide-byline-author" class="ins-label">Nama penulis
-                    <input id="slide-byline-author" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} placeholder="Nama penulis" class="ins-input" />
+                    <input id="slide-byline-author" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} placeholder="Nama penulis" class="form-control" />
                   </label>
                 </div>
                 {#if currentUserName && currentSlide.content.author !== currentUserName}
-                  <button type="button" class="ins-suggestion" on:click={() => updateSlideField("author", currentUserName)}><span>Nama akun: {currentUserName}</span><strong>Pakai</strong></button>
+                  <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => updateSlideField("author", currentUserName)}><span>Nama akun: {currentUserName}</span><strong>Pakai</strong></button>
                 {/if}
               {/if}
             </section>
@@ -668,10 +669,10 @@
           {#if currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section">
               <label for="slide-field-6" class="ins-label">Sumber / hak cipta
-                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="ins-input" />
+                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="form-control" />
               </label>
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && captions[0].structuredContent.copyright[0] !== currentSlide.content.source}
-                <button type="button" class="ins-suggestion" on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
+                <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
                   <span>Saran AI: {captions[0].structuredContent.copyright[0]}</span><strong>Pakai</strong>
                 </button>
               {/if}
@@ -694,45 +695,45 @@
               ] as slot, slotIndex}
                 <div class="media-slot">
                   <div class="ins-label-row"><span class="ins-label">{slot.label}</span>
-                    <span class="flex gap-1">
-                      {#if slotIndex > 0}<button type="button" class="ins-mini-button" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? "image" : "secondaryImage")}><Icon name="chevron-left" size={14} /></button>{/if}
-                      {#if slotIndex < 2}<button type="button" class="ins-mini-button" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? "secondaryImage" : "tertiaryImage")}><Icon name="chevron-right" size={14} /></button>{/if}
+                    <span class="d-flex gap-1">
+                      {#if slotIndex > 0}<button type="button" class="btn btn-sm btn-outline-secondary" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? "image" : "secondaryImage")}><Icon name="chevron-left" size={14} /></button>{/if}
+                      {#if slotIndex < 2}<button type="button" class="btn btn-sm btn-outline-secondary" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? "secondaryImage" : "tertiaryImage")}><Icon name="chevron-right" size={14} /></button>{/if}
                     </span>
                   </div>
                   <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker(slot.key)}>
-                    <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content[slot.key], slot.empty)}</span><Icon name="chevron-right" size={14} />
+                    <Icon name="image" size={16} /><span class="min-w-0 flex-fill text-truncate">{assetName(currentSlide.content[slot.key], slot.empty)}</span><Icon name="chevron-right" size={14} />
                   </button>
                   {#if currentSlide.content[slot.key]}
                     {#each ["X", "Y"] as axis}
                       {@const cropKey = `${slot.key === "image" ? "crop" : slot.key.replace("Image", "Crop")}${axis}`}
                       <label class="ins-label">
-                        <span class="ins-label-row"><span>Posisi {axis === "X" ? "horizontal" : "vertikal"}</span><span class="ins-value">{currentSlide.content[cropKey] ?? 50}%</span></span>
-                        <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="ins-range" />
+                        <span class="ins-label-row"><span>Posisi {axis === "X" ? "horizontal" : "vertikal"}</span><span class="badge bg-secondary-lt tabular-nums">{currentSlide.content[cropKey] ?? 50}%</span></span>
+                        <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="form-range" />
                       </label>
                     {/each}
                   {/if}
                 </div>
               {/each}
-              <p class="ins-hint">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
+              <p class="form-hint">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
             {:else}
               <div class="media-slot">
                 <span class="ins-label">Gambar utama</span>
                 <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker("image")}>
-                  <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content.image, "Pilih atau unggah gambar")}</span><Icon name="chevron-right" size={14} />
+                  <Icon name="image" size={16} /><span class="min-w-0 flex-fill text-truncate">{assetName(currentSlide.content.image, "Pilih atau unggah gambar")}</span><Icon name="chevron-right" size={14} />
                 </button>
               </div>
               {#if design === "spotlight"}
                 <div class="media-slot">
                   <span class="ins-label">Foto inset (opsional)</span>
                   <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker("secondaryImage")}>
-                    <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content.secondaryImage, "Pilih foto inset")}</span><Icon name="chevron-right" size={14} />
+                    <Icon name="image" size={16} /><span class="min-w-0 flex-fill text-truncate">{assetName(currentSlide.content.secondaryImage, "Pilih foto inset")}</span><Icon name="chevron-right" size={14} />
                   </button>
                 </div>
               {/if}
               {#each ["cropX", "cropY", ...(currentSlide.content.secondaryImage ? ["secondaryCropX", "secondaryCropY"] : [])] as key}
                 <label class="ins-label">
-                  <span class="ins-label-row"><span>{key.startsWith("secondary") ? "Inset" : "Gambar utama"}: posisi {key.endsWith("X") ? "horizontal" : "vertikal"}</span><span class="ins-value">{currentSlide.content[key] ?? 50}%</span></span>
-                  <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="ins-range" />
+                  <span class="ins-label-row"><span>{key.startsWith("secondary") ? "Inset" : "Gambar utama"}: posisi {key.endsWith("X") ? "horizontal" : "vertikal"}</span><span class="badge bg-secondary-lt tabular-nums">{currentSlide.content[key] ?? 50}%</span></span>
+                  <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="form-range" />
                 </label>
               {/each}
             {/if}
@@ -767,26 +768,26 @@
   </svelte:fragment>
 </StudioShell>
 
-{#if showAssetPickerModal}
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" on:click|self={() => (showAssetPickerModal = false)}>
-    <div class="asset-picker" role="dialog" aria-modal="true" aria-labelledby="asset-picker-title">
-      <div class="flex items-center justify-between gap-3">
-        <h3 id="asset-picker-title" class="text-base font-bold">Pilih gambar untuk halaman {slideIndex + 1}</h3>
-        <button type="button" on:click={() => (showAssetPickerModal = false)} class="ins-mini-button" aria-label="Tutup pemilih gambar"><Icon name="close" size={16} /></button>
-      </div>
+<dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby="asset-picker-title" use:modal={showAssetPickerModal} on:close={() => (showAssetPickerModal = false)}>
+  <div class="modal-content asset-picker">
+    <div class="modal-header">
+      <h3 id="asset-picker-title" class="modal-title">Pilih gambar untuk halaman {slideIndex + 1}</h3>
+      <button type="button" class="btn-close" on:click={() => (showAssetPickerModal = false)} aria-label="Tutup pemilih gambar"></button>
+    </div>
+    <div class="modal-body asset-picker__body">
       <div class="asset-picker__upload">
         <div>
-          <p class="text-sm font-bold">Unggah gambar baru</p>
-          <p class="ins-hint">JPG, PNG, atau WebP · maksimal 20 MB</p>
+          <p class="fw-bold mb-0">Unggah gambar baru</p>
+          <p class="form-hint">JPG, PNG, atau WebP · maksimal 20 MB</p>
         </div>
-        <button type="button" class="ins-mini-button" disabled={isUploadingAsset} on:click={() => assetUploadInput?.click()}>
+        <button type="button" class="btn btn-sm btn-outline-secondary" disabled={isUploadingAsset} on:click={() => assetUploadInput?.click()}>
           <Icon name="image" size={15} /><span>{isUploadingAsset ? "Mengunggah…" : "Unggah gambar"}</span>
         </button>
-        <input bind:this={assetUploadInput} class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadContentAsset} />
+        <input bind:this={assetUploadInput} class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadContentAsset} />
       </div>
-      {#if assetUploadError}<p class="text-sm font-medium text-red-700" role="alert">{assetUploadError}</p>{/if}
+      {#if assetUploadError}<p class="text-danger small mb-0" role="alert">{assetUploadError}</p>{/if}
       {#if imageAssets.length === 0}
-        <p class="py-8 text-center text-sm text-neutral-500">Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini.</p>
+        <p class="py-5 text-center text-secondary mb-0">Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini.</p>
       {:else}
         <div class="asset-picker__grid" aria-label="Daftar gambar content">
           {#each imageAssets as ast}
@@ -810,32 +811,32 @@
       {/if}
     </div>
   </div>
-{/if}
+</dialog>
 
 <style>
   .byline-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
   .carousel-pager { grid-auto-columns: auto; align-items: center; }
-  .carousel-pager__count { min-width: 3.25rem; color: var(--dashboard-ink); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
+  .carousel-pager__count { min-width: 3.25rem; color: var(--tblr-body-color); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
   .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-  .carousel-preview-title { flex: 1; min-width: 0; overflow: hidden; color: var(--dashboard-ink); font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-preview-title { flex: 1; min-width: 0; overflow: hidden; color: var(--tblr-body-color); font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .carousel-zoom select { width: auto; min-width: 6rem; padding-block: .4rem; font-size: .8125rem; }
 
   /* Filmstrip: one horizontal strip under the canvas at every size. */
   .carousel-filmstrip { min-width: 0; }
   .carousel-slide-list { display: flex; gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
-  .carousel-slide-card { flex: 0 0 6.25rem; display: grid; align-content: start; gap: .25rem; min-width: 0; padding: .25rem; border: 1px solid var(--dashboard-line); border-radius: .65rem; background: var(--dashboard-surface); scroll-snap-align: start; }
-  .carousel-slide-card.is-selected { border-color: var(--dashboard-ink); box-shadow: inset 0 0 0 1px var(--dashboard-ink); }
+  .carousel-slide-card { flex: 0 0 6.25rem; display: grid; align-content: start; gap: .25rem; min-width: 0; padding: .25rem; border: 1px solid var(--tblr-border-color); border-radius: .65rem; background: var(--tblr-bg-surface); scroll-snap-align: start; }
+  .carousel-slide-card.is-selected { border-color: var(--tblr-body-color); box-shadow: inset 0 0 0 1px var(--tblr-body-color); }
   .carousel-slide-select { display: grid; gap: .3rem; width: 100%; text-align: left; border-radius: .45rem; }
-  .carousel-slide-select:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
-  .carousel-slide-card__thumb { display: grid; aspect-ratio: 4 / 5; place-items: center; overflow: hidden; border-radius: .4rem; background: var(--dashboard-surface-alt); color: var(--dashboard-muted); }
+  .carousel-slide-select:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+  .carousel-slide-card__thumb { display: grid; aspect-ratio: 4 / 5; place-items: center; overflow: hidden; border-radius: .4rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-secondary-color); }
   .carousel-slide-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
   .carousel-thumbnail { width: 100%; height: 100%; pointer-events: none; }
-  .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--dashboard-ink-soft); font-size: .75rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--tblr-body-color); font-size: .75rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
   .carousel-slide-actions { display: flex; gap: .25rem; }
-  .carousel-slide-actions :global(.ins-mini-button) { padding-inline: .5rem; }
+  .carousel-slide-actions :global(.btn) { padding-inline: .5rem; }
   .carousel-add-tile { flex: 0 0 6.25rem; display: grid; align-content: stretch; gap: .35rem; }
-  .carousel-add-tile button { display: grid; min-height: 2.75rem; place-items: center; align-content: center; gap: .25rem; padding: .5rem; border: 1px dashed var(--dashboard-line-strong); border-radius: .65rem; color: var(--dashboard-ink-soft); font-size: .75rem; font-weight: 650; text-align: center; }
-  .carousel-add-tile button:hover { border-style: solid; background: var(--dashboard-surface); color: var(--dashboard-ink); }
+  .carousel-add-tile button { display: grid; min-height: 2.75rem; place-items: center; align-content: center; gap: .25rem; padding: .5rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .65rem; color: var(--tblr-body-color); font-size: .75rem; font-weight: 650; text-align: center; }
+  .carousel-add-tile button:hover { border-style: solid; background: var(--tblr-bg-surface); color: var(--tblr-body-color); }
 
   /* Phones: a compact strip so the sticky stage leaves room for editing. */
   @media (max-width: 767px) {
@@ -854,23 +855,23 @@
     .carousel-add-tile { grid-auto-rows: 1fr; }
   }
   .template-reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .65rem; }
-  .template-reference { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--dashboard-line); border-radius: .65rem; background: var(--dashboard-surface-alt); text-align: left; }
-  .template-reference:hover { border-color: var(--dashboard-line-strong); }
-  .template-reference[aria-pressed="true"] { border-color: var(--dashboard-ink); box-shadow: inset 0 0 0 1px var(--dashboard-ink); }
-  .template-reference strong { color: var(--dashboard-ink); font-size: .75rem; }
+  .template-reference { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--tblr-border-color); border-radius: .65rem; background: var(--tblr-bg-surface-secondary); text-align: left; }
+  .template-reference:hover { border-color: var(--tblr-border-color-active); }
+  .template-reference[aria-pressed="true"] { border-color: var(--tblr-body-color); box-shadow: inset 0 0 0 1px var(--tblr-body-color); }
+  .template-reference strong { color: var(--tblr-body-color); font-size: .75rem; }
   .template-reference-art { min-width: 0; pointer-events: none; }
   .media-slot { display: grid; gap: .5rem; }
   .media-slot-button { width: 100%; }
 
-  .asset-picker { display: flex; width: min(42rem, 100%); max-height: min(46rem, 92dvh); flex-direction: column; gap: 1rem; padding: 1.25rem; border: 1px solid var(--dashboard-line); border-radius: 1rem; background: var(--dashboard-surface); color: var(--dashboard-ink); box-shadow: var(--dashboard-shadow); }
-  .asset-picker__upload { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border: 1px dashed var(--dashboard-line-strong); border-radius: .85rem; background: var(--dashboard-surface-alt); }
+  .asset-picker { max-height: min(46rem, 92dvh); }
+  .asset-picker__body { display: flex; min-height: 0; flex-direction: column; gap: 1rem; }
+  .asset-picker__upload { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .85rem; background: var(--tblr-bg-surface-secondary); }
   .asset-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .65rem; overflow-y: auto; padding: .2rem; }
-  .asset-picker__asset { overflow: hidden; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface-alt); text-align: left; }
-  .asset-picker__asset:hover, .asset-picker__asset.is-selected { border-color: var(--dashboard-ink); }
-  .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--dashboard-focus-surface); }
-  .asset-picker__asset span { display: block; overflow: hidden; padding: .45rem; color: var(--dashboard-ink); font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .asset-picker__asset { overflow: hidden; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface-secondary); text-align: left; }
+  .asset-picker__asset:hover, .asset-picker__asset.is-selected { border-color: var(--tblr-body-color); }
+  .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--tblr-dark); }
+  .asset-picker__asset span { display: block; overflow: hidden; padding: .45rem; color: var(--tblr-body-color); font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 640px) {
-    .asset-picker { padding: 1rem; }
     .asset-picker__upload { align-items: flex-start; flex-direction: column; }
   }
 </style>

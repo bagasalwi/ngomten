@@ -178,7 +178,7 @@
   });
 </script>
 
-  <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 bg-black select-none">
+  <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host preview-host--dark">
     <!-- Keep export coordinates intact inside Classic White's 360px preview shell. -->
     <div bind:this={stage} style="position:absolute;left:0;top:0;width:1080px;height:1920px;transform:scale(0.3333333333);transform-origin:top left">
     <div style="position:absolute;inset:0;background:{c.mediaBg};overflow:hidden">
@@ -219,20 +219,20 @@
     </div>
   </ScaledPreview>
   <div class="playback-bar">
-    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class="ins-mini-button reels-play-toggle" on:click={toggle} disabled={!asset}>
+    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class="btn btn-sm btn-outline-secondary reels-play-toggle" on:click={toggle} disabled={!asset}>
       <Icon name={playing ? 'pause' : 'play'} size={14} />
     </button>
     {#if isVideo}
-      <button type="button" class="ins-mini-button" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}>
+      <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}>
         <Icon name={$previewMuted ? 'volume-off' : 'volume'} size={14} />
       </button>
     {/if}
-    <button type="button" class="ins-mini-button" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
-    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
-    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
+    <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
+    <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
+    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="visually-hidden"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
   <p class="drag-hint">Geser kartu, logo, atau video langsung di preview.</p>
-  {#if issue}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{issue}</p>{/if}
+  {#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
 
 <style>
   /* Coordinates are export pixels (1080 × 1920); the stage is scaled to fit. */
@@ -253,6 +253,6 @@
   .drag-layer:hover .drag-grip, .drag-layer:focus-visible .drag-grip { opacity: 1; }
   .drag-layer.is-dragging .drag-grip { opacity: 0; }
   .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: #F1FF32; opacity: .7; pointer-events: none; }
-  .drag-hint { margin: 0; color: var(--dashboard-muted); font-size: .75rem; text-align: center; }
+  .drag-hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; text-align: center; }
   @media (hover: none) { .drag-grip { opacity: .85; } }
 </style>

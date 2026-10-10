@@ -682,7 +682,7 @@
     {#if playbackError}
       <div role="alert" class="studio-notice" data-tone="error">
         <span>{playbackError}</span>
-        <button type="button" class="ins-mini-button" aria-label="Tutup pesan" on:click={() => (playbackError = "")}><Icon name="close" size={14} /></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Tutup pesan" on:click={() => (playbackError = "")}><Icon name="close" size={14} /></button>
       </div>
     {/if}
     {#if defaultSaveSuccess}<p role="status" class="studio-notice" data-tone="success">Default template tersimpan untuk output baru.</p>{/if}
@@ -692,7 +692,7 @@
     {#if pendingRender}
       <div class="studio-notice" data-tone="error" aria-live="polite">
         <span>Hasil render belum tersimpan ke Mokusocial. Unduh file ini agar tidak hilang.</span>
-        <button type="button" class="ins-mini-button" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
       </div>
     {/if}
   </svelte:fragment>
@@ -701,17 +701,17 @@
     {#if activeToolTab === "presets"}
       <div class="ins-stack">
         <div class="ins-section">
-          <div class="ins-heading"><h3>Template reels</h3><span class="ins-hint">{presets.length} pilihan</span></div>
-          <p class="ins-hint">Mengganti template mempertahankan judul, kategori, sumber, dan media.</p>
-          <div class="grid gap-2">
+          <div class="ins-heading"><h3>Template reels</h3><span class="form-hint">{presets.length} pilihan</span></div>
+          <p class="form-hint">Mengganti template mempertahankan judul, kategori, sumber, dan media.</p>
+          <div class="d-grid gap-2">
             {#each presets as p}
               <button type="button" class="choice" aria-pressed={isActivePreset(p)} on:click={() => applyPreset(p)}>
                 <span class="preset-icon" aria-hidden="true">
                   {#if isReelsCard(p.id)}
-                    <span class="relative block w-6 h-10 bg-neutral-700 rounded-sm overflow-hidden"><span class="absolute top-1 left-1.5 right-1.5 h-1 bg-[#F1FF32]"></span><span class="absolute bottom-1.5 left-0.5 right-0.5 h-3 rounded bg-white"></span></span>
+                    <span class="preset-mini"><span class="preset-mini__badge"></span><span class="preset-mini__card"></span></span>
                   {:else}<Icon name={p.icon} size={20} />{/if}
                 </span>
-                <span class="min-w-0 flex-1"><strong>{p.name}</strong><small>{p.desc}</small></span>
+                <span class="min-w-0 flex-fill"><strong>{p.name}</strong><small>{p.desc}</small></span>
                 {#if isActivePreset(p)}<Icon name="check-circle" size={18} />{/if}
               </button>
             {/each}
@@ -726,9 +726,9 @@
         <section class="ins-section" aria-labelledby="reels-headline-heading">
           <div class="ins-heading">
             <h3 id="reels-headline-heading">Judul</h3>
-            <span class="flex gap-2">
-              <button type="button" class="ins-mini-button title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(config.headline || ""); if (next !== config.headline) { config.headline = next; triggerAutoSave(); } }}>Aa Kapital</button>
-              <button type="button" class="ins-mini-button" on:click={toggleBoldSelection} title="Tebalkan kata yang dipilih dengan **kata**"><strong>B</strong> Tebalkan</button>
+            <span class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary title-case-button" title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(config.headline || ""); if (next !== config.headline) { config.headline = next; triggerAutoSave(); } }}>Aa Kapital</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" on:click={toggleBoldSelection} title="Tebalkan kata yang dipilih dengan **kata**"><strong>B</strong> Tebalkan</button>
             </span>
           </div>
           <textarea
@@ -738,17 +738,17 @@
             bind:value={config.headline}
             on:input={triggerAutoSave}
             placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
-            class="ins-input font-semibold"
+            class="form-control fw-semibold"
           ></textarea>
-          <p class="ins-hint">Pilih kata lalu tekan Tebalkan, atau tulis **kata**.</p>
+          <p class="form-hint">Pilih kata lalu tekan Tebalkan, atau tulis **kata**.</p>
           {#if aiHeadline && aiHeadline !== config.headline}
-            <button type="button" class="ins-suggestion" on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}>
+            <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}>
               <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
             </button>
           {/if}
           <label class="ins-label">
-            <span class="ins-label-row"><span>Ukuran judul</span><span class="ins-value">{config.headlineSize}px</span></span>
-            <input type="range" min="36" max="90" step="2" bind:value={config.headlineSize} on:input={triggerAutoSave} class="ins-range" />
+            <span class="ins-label-row"><span>Ukuran judul</span><span class="badge bg-secondary-lt tabular-nums">{config.headlineSize}px</span></span>
+            <input type="range" min="36" max="90" step="2" bind:value={config.headlineSize} on:input={triggerAutoSave} class="form-range" />
           </label>
           <div class="ins-label">
             <span id="reels-headline-color">Warna judul</span>
@@ -764,12 +764,12 @@
             <summary>Lanjutan</summary>
             <div>
               <label class="ins-label">
-                <span class="ins-label-row"><span>Jarak baris</span><span class="ins-value">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span></span>
-                <input type="range" min="0.85" max="1.60" step="0.02" bind:value={config.headlineLineHeight} on:input={triggerAutoSave} class="ins-range" />
+                <span class="ins-label-row"><span>Jarak baris</span><span class="badge bg-secondary-lt tabular-nums">{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span></span>
+                <input type="range" min="0.85" max="1.60" step="0.02" bind:value={config.headlineLineHeight} on:input={triggerAutoSave} class="form-range" />
               </label>
               <label class="ins-label">
-                <span class="ins-label-row"><span>Jarak huruf</span><span class="ins-value">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span></span>
-                <input type="range" min="-3.0" max="4.0" step="0.1" bind:value={config.headlineLetterSpacing} on:input={triggerAutoSave} class="ins-range" />
+                <span class="ins-label-row"><span>Jarak huruf</span><span class="badge bg-secondary-lt tabular-nums">{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span></span>
+                <input type="range" min="-3.0" max="4.0" step="0.1" bind:value={config.headlineLetterSpacing} on:input={triggerAutoSave} class="form-range" />
               </label>
             </div>
           </details>
@@ -780,30 +780,30 @@
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
           </div>
-          <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder="Contoh: Know Your Culture, Anime" class="ins-input font-semibold" />
-          <p class="ins-hint">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
+          <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder="Contoh: Know Your Culture, Anime" class="form-control fw-semibold" />
+          <p class="form-hint">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
         </section>
 
         <section class="ins-section">
           <label class="ins-check"><input type="checkbox" bind:checked={config.showSubtitle} on:change={triggerAutoSave} />Tampilkan rangkuman</label>
           {#if config.showSubtitle}
-            <textarea rows="3" aria-label="Rangkuman" bind:value={config.subtitle} on:input={triggerAutoSave} placeholder="Rangkuman narasi atau kutipan penting…" class="ins-input"></textarea>
+            <textarea rows="3" aria-label="Rangkuman" bind:value={config.subtitle} on:input={triggerAutoSave} placeholder="Rangkuman narasi atau kutipan penting…" class="form-control"></textarea>
           {/if}
         </section>
 
         <section class="ins-section">
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
-            <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="ins-input" />
+            <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="form-control" />
           </label>
           {#if aiCopyright && aiCopyright !== config.source}
-            <button type="button" class="ins-suggestion" on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
+            <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
               <span>Saran AI: {aiCopyright}</span><strong>Pakai</strong>
             </button>
           {/if}
           <label class="ins-label">Tagline redaksi
-            <input type="text" bind:value={config.taglineCopy} on:input={triggerAutoSave} placeholder="Contoh: MOKULTUR NEWS" class="ins-input" />
-            <span class="ins-hint">Teks kecil pada bar berita, bila template memakainya.</span>
+            <input type="text" bind:value={config.taglineCopy} on:input={triggerAutoSave} placeholder="Contoh: MOKULTUR NEWS" class="form-control" />
+            <span class="form-hint">Teks kecil pada bar berita, bila template memakainya.</span>
           </label>
         </section>
       </div>
@@ -816,7 +816,7 @@
           <section class="ins-section">
             <div class="ins-heading">
               <h3>Bingkai video</h3>
-              <button type="button" class="ins-mini-button" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && !config.mediaOffsetY} on:click={() => { config.mediaScale = 1; config.mediaOffsetX = 0; config.mediaOffsetY = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && !config.mediaOffsetY} on:click={() => { config.mediaScale = 1; config.mediaOffsetX = 0; config.mediaOffsetY = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
             </div>
             <div class="ins-label">
               <span id="reels-card-media-fit">Latar</span>
@@ -828,53 +828,53 @@
             </div>
             {#if config.mediaFit === "blur-backdrop"}
               <label class="ins-label">
-                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="ins-value">{config.blurIntensity}px</span></span>
-                <input type="range" min="0" max="40" step="1" value={config.blurIntensity} on:input={(e) => { config.blurIntensity = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="badge bg-secondary-lt tabular-nums">{config.blurIntensity}px</span></span>
+                <input type="range" min="0" max="40" step="1" value={config.blurIntensity} on:input={(e) => { config.blurIntensity = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="form-range" />
               </label>
             {/if}
             <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran video</span><span class="ins-value">{Math.round((config.mediaScale ?? 1) * 100)}%</span></span>
-              <input type="range" min="0.35" max="2" step="0.05" value={config.mediaScale ?? 1} on:input={(e) => { config.mediaScale = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+              <span class="ins-label-row"><span>Ukuran video</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((config.mediaScale ?? 1) * 100)}%</span></span>
+              <input type="range" min="0.35" max="2" step="0.05" value={config.mediaScale ?? 1} on:input={(e) => { config.mediaScale = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="form-range" />
             </label>
             <label class="ins-label">
-              <span class="ins-label-row"><span>Posisi horizontal</span><span class="ins-value">{config.mediaOffsetX > 0 ? `+${config.mediaOffsetX}` : config.mediaOffsetX || 0}px</span></span>
-              <input type="range" min="-540" max="540" step="5" value={config.mediaOffsetX || 0} on:input={(e) => { config.mediaOffsetX = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+              <span class="ins-label-row"><span>Posisi horizontal</span><span class="badge bg-secondary-lt tabular-nums">{config.mediaOffsetX > 0 ? `+${config.mediaOffsetX}` : config.mediaOffsetX || 0}px</span></span>
+              <input type="range" min="-540" max="540" step="5" value={config.mediaOffsetX || 0} on:input={(e) => { config.mediaOffsetX = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="form-range" />
             </label>
             <label class="ins-label">
-              <span class="ins-label-row"><span>Posisi vertikal</span><span class="ins-value">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY || 0}px</span></span>
-              <input type="range" min="-960" max="960" step="5" value={config.mediaOffsetY || 0} on:input={(e) => { config.mediaOffsetY = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+              <span class="ins-label-row"><span>Posisi vertikal</span><span class="badge bg-secondary-lt tabular-nums">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY || 0}px</span></span>
+              <input type="range" min="-960" max="960" step="5" value={config.mediaOffsetY || 0} on:input={(e) => { config.mediaOffsetY = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="form-range" />
             </label>
-            <p class="ins-hint">Atau geser video, kartu, dan logo langsung di preview.</p>
+            <p class="form-hint">Atau geser video, kartu, dan logo langsung di preview.</p>
           </section>
           <ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
 
         <section class="ins-section reels-media">
-          <div class="ins-heading"><h3>Media sumber</h3><span class="ins-hint">{sourceAssets.length} file</span></div>
+          <div class="ins-heading"><h3>Media sumber</h3><span class="form-hint">{sourceAssets.length} file</span></div>
           {#if sourceAssets.length === 0}
-            <p class="ins-hint">Belum ada media. Tambahkan link atau unggah file di tab Sumber.</p>
+            <p class="form-hint">Belum ada media. Tambahkan link atau unggah file di tab Sumber.</p>
           {:else}
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="asset-choices">
               {#each sourceAssets as a}
                 <button type="button" class="choice" aria-pressed={currentAsset?.id === a.id} on:click={() => { config.mediaAssetId = a.id; triggerAutoSave(); }}>
                   <Icon name={a.type === 'video' ? 'film' : 'image'} size={18} />
-                  <span class="min-w-0 flex-1"><strong>{a.originalFilename || a.id}</strong><small>{a.type === 'video' ? 'Video' : 'Gambar'}{a.width ? ` · ${a.width}×${a.height}` : ''}{a.duration ? ` · ${Math.round(a.duration)} dtk` : ''}</small></span>
+                  <span class="min-w-0 flex-fill"><strong>{a.originalFilename || a.id}</strong><small>{a.type === 'video' ? 'Video' : 'Gambar'}{a.width ? ` · ${a.width}×${a.height}` : ''}{a.duration ? ` · ${Math.round(a.duration)} dtk` : ''}</small></span>
                 </button>
               {/each}
             </div>
           {/if}
           {#if isPopCultureReel(config.layoutStyle)}
             <label class="ins-label">Foto inset (opsional)
-              <select bind:value={config.secondaryImage} on:change={triggerAutoSave} class="ins-input">
+              <select bind:value={config.secondaryImage} on:change={triggerAutoSave} class="form-select">
                 <option value="">Tanpa inset</option>
                 {#each sourceAssets.filter(a => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
               </select>
             </label>
             {#each ['cropX', 'cropY', ...(config.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
               <label class="ins-label">
-                <span class="ins-label-row"><span>{key.startsWith('secondary') ? 'Inset' : 'Media utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}</span><span class="ins-value">{(config as any)[key]}%</span></span>
-                <input type="range" min="0" max="100" value={(config as any)[key]} on:input={(e) => { (config as any)[key] = Number(e.currentTarget.value); triggerAutoSave(); }} class="ins-range" />
+                <span class="ins-label-row"><span>{key.startsWith('secondary') ? 'Inset' : 'Media utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}</span><span class="badge bg-secondary-lt tabular-nums">{(config as any)[key]}%</span></span>
+                <input type="range" min="0" max="100" value={(config as any)[key]} on:input={(e) => { (config as any)[key] = Number(e.currentTarget.value); triggerAutoSave(); }} class="form-range" />
               </label>
             {/each}
           {/if}
@@ -884,7 +884,7 @@
           <section class="ins-section">
             <div class="ins-heading">
               <h3>Bingkai video</h3>
-              <button type="button" class="ins-mini-button" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
             </div>
             <!-- Classic White always renders on a white canvas, so it has no backdrop choice. -->
             {#if config.layoutStyle !== "mokultur-white"}
@@ -898,21 +898,21 @@
               </div>
             {/if}
             {#if config.mediaFit === "cover" && config.layoutStyle !== "mokultur-white"}
-              <p class="ins-hint">Mode Penuh memenuhi seluruh layar. Pilih Blur atau Polos untuk mengatur ukuran dan posisi video.</p>
+              <p class="form-hint">Mode Penuh memenuhi seluruh layar. Pilih Blur atau Polos untuk mengatur ukuran dan posisi video.</p>
             {:else}
             <label class="ins-label">
-              <span class="ins-label-row"><span>Posisi vertikal</span><span class="ins-value">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
-              <input type="range" min="-250" max="250" step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="ins-range" />
+              <span class="ins-label-row"><span>Posisi vertikal</span><span class="badge bg-secondary-lt tabular-nums">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
+              <input type="range" min="-250" max="250" step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="form-range" />
             </label>
             <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran video</span><span class="ins-value">{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
-              <input type="range" min="0.5" max="1.5" step="0.05" bind:value={config.mediaScale} on:input={triggerAutoSave} class="ins-range" />
+              <span class="ins-label-row"><span>Ukuran video</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
+              <input type="range" min="0.5" max="1.5" step="0.05" bind:value={config.mediaScale} on:input={triggerAutoSave} class="form-range" />
             </label>
             {/if}
             {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
               <label class="ins-label">
-                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="ins-value">{config.blurIntensity}px</span></span>
-                <input type="range" min="5" max="40" step="1" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="ins-range" />
+                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="badge bg-secondary-lt tabular-nums">{config.blurIntensity}px</span></span>
+                <input type="range" min="5" max="40" step="1" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="form-range" />
               </label>
             {/if}
           </section>
@@ -920,7 +920,7 @@
           <section class="ins-section">
             <div class="ins-heading"><h3>Badge kategori</h3><span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span></div>
             <div class="ins-label">
-              <span class="ins-label-row"><span>Warna latar</span><span class="ins-value">{config.categoryBg}</span></span>
+              <span class="ins-label-row"><span>Warna latar</span><span class="badge bg-secondary-lt tabular-nums">{config.categoryBg}</span></span>
               <div class="swatches" role="group" aria-label="Warna latar badge">
                 {#each colorPalette as col}
                   <button type="button" class="swatch" aria-label={col.name} aria-pressed={config.categoryBg === col.hex} title={col.name} on:click={() => { config.categoryBg = col.hex; triggerAutoSave(); }}><span style:background={col.hex}></span></button>
@@ -937,14 +937,14 @@
               </div>
             </div>
             <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran badge</span><span class="ins-value">{Math.round((config.badgeScale || 1.0) * 100)}%</span></span>
-              <input type="range" min="0.35" max="1.5" step="0.05" bind:value={config.badgeScale} on:input={triggerAutoSave} class="ins-range" />
+              <span class="ins-label-row"><span>Ukuran badge</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((config.badgeScale || 1.0) * 100)}%</span></span>
+              <input type="range" min="0.35" max="1.5" step="0.05" bind:value={config.badgeScale} on:input={triggerAutoSave} class="form-range" />
             </label>
           </section>
 
           {#if config.layoutStyle === "split"}
             <section class="ins-section">
-              <div class="ins-heading"><h3>Kartu editorial</h3><span class="ins-value">{config.cardBg || "#0F172A"}</span></div>
+              <div class="ins-heading"><h3>Kartu editorial</h3><span class="badge bg-secondary-lt tabular-nums">{config.cardBg || "#0F172A"}</span></div>
               <div class="swatches" role="group" aria-label="Warna kartu editorial">
                 {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
                   <button type="button" class="swatch" aria-label={`Warna kartu ${cardColor}`} aria-pressed={config.cardBg === cardColor} on:click={() => { config.cardBg = cardColor; triggerAutoSave(); }}><span style:background={cardColor}></span></button>
@@ -952,9 +952,9 @@
                 <input type="color" class="swatch-input" bind:value={config.cardBg} aria-label="Warna kartu editorial lain" on:input={triggerAutoSave} />
               </div>
               <label class="ins-label">
-                <span class="ins-label-row"><span>Posisi vertikal kartu</span><span class="ins-value">{Number(config.cardOffsetY || 0)}px</span></span>
-                <input type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="ins-range" />
-                <span class="ins-hint">Nilai positif menurunkan kartu.</span>
+                <span class="ins-label-row"><span>Posisi vertikal kartu</span><span class="badge bg-secondary-lt tabular-nums">{Number(config.cardOffsetY || 0)}px</span></span>
+                <input type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="form-range" />
+                <span class="form-hint">Nilai positif menurunkan kartu.</span>
               </label>
             </section>
           {/if}
@@ -962,7 +962,7 @@
           <section class="ins-section">
             <div class="ins-heading"><h3>Logo</h3></div>
             <label class="ins-label">Logo atas
-              <select class="ins-input" bind:value={config.logoType} on:change={triggerAutoSave}>
+              <select class="form-select" bind:value={config.logoType} on:change={triggerAutoSave}>
                 <option value="dual">Mokultur + Ngobrolin</option>
                 <option value="mokultur">Mokultur</option>
                 <option value="ngobrolin">Ngobrolin Kultur</option>
@@ -974,20 +974,20 @@
               <div class="upload-box">
                 {#if config.customLogoUrl}
                   <img src={config.customLogoUrl} alt="Logo terpasang" class="h-8 max-w-[120px] object-contain" />
-                  <button type="button" class="ins-mini-button" on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}>Hapus</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}>Hapus</button>
                 {/if}
-                <label class="ins-mini-button cursor-pointer">
+                <label class="btn btn-sm btn-outline-secondary cursor-pointer">
                   <Icon name="image" size={14} />{isUploadingBranding ? "Mengunggah…" : config.customLogoUrl ? "Ganti logo" : "Pilih file logo"}
-                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "logo")} class="sr-only" />
+                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "logo")} class="visually-hidden" />
                 </label>
-                <span class="ins-hint">PNG transparan atau WebP.</span>
+                <span class="form-hint">PNG transparan atau WebP.</span>
               </div>
-              {#if brandingUploadError}<p class="ins-hint" role="alert">{brandingUploadError}</p>{/if}
+              {#if brandingUploadError}<p class="form-hint" role="alert">{brandingUploadError}</p>{/if}
             {/if}
             {#if config.logoType !== "none"}
               <label class="ins-label">
-                <span class="ins-label-row"><span>Ukuran logo</span><span class="ins-value">{Math.round((config.logoScale || 0.8) * 100)}%</span></span>
-                <input type="range" min="0.4" max="1.6" step="0.05" bind:value={config.logoScale} on:input={triggerAutoSave} class="ins-range" />
+                <span class="ins-label-row"><span>Ukuran logo</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((config.logoScale || 0.8) * 100)}%</span></span>
+                <input type="range" min="0.4" max="1.6" step="0.05" bind:value={config.logoScale} on:input={triggerAutoSave} class="form-range" />
               </label>
               <div class="ins-label">
                 <span id="reels-logo-position">Posisi logo</span>
@@ -1003,7 +1003,7 @@
           <section class="ins-section">
             <div class="ins-heading"><h3>Footer</h3></div>
             <label class="ins-label">Isi footer
-              <select class="ins-input" bind:value={config.footerType} on:change={triggerAutoSave}>
+              <select class="form-select" bind:value={config.footerType} on:change={triggerAutoSave}>
                 <option value="official-socials">Gambar media sosial resmi</option>
                 <option value="logo-single">Logo Mokultur</option>
                 <option value="text">Teks watermark</option>
@@ -1013,21 +1013,21 @@
             </label>
             {#if config.footerType === "text"}
               <label class="ins-label">Teks watermark
-                <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder="@mokultur" class="ins-input" />
+                <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder="@mokultur" class="form-control" />
               </label>
             {/if}
             {#if config.footerType === "custom"}
               <div class="upload-box">
-                <label class="ins-mini-button cursor-pointer">
+                <label class="btn btn-sm btn-outline-secondary cursor-pointer">
                   <Icon name="image" size={14} />{config.customFooterUrl ? "Ganti gambar footer" : "Pilih gambar footer"}
-                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "footer")} class="sr-only" />
+                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "footer")} class="visually-hidden" />
                 </label>
               </div>
             {/if}
             {#if config.footerType !== "none"}
               <label class="ins-label">
-                <span class="ins-label-row"><span>Ukuran footer</span><span class="ins-value">{Math.round((config.watermarkScale || 1.0) * 100)}%</span></span>
-                <input type="range" min="0.4" max="1.8" step="0.05" bind:value={config.watermarkScale} on:input={triggerAutoSave} class="ins-range" />
+                <span class="ins-label-row"><span>Ukuran footer</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((config.watermarkScale || 1.0) * 100)}%</span></span>
+                <input type="range" min="0.4" max="1.8" step="0.05" bind:value={config.watermarkScale} on:input={triggerAutoSave} class="form-range" />
               </label>
             {/if}
           </section>
@@ -1044,16 +1044,16 @@
             <summary>Lanjutan · kualitas ekspor</summary>
             <div>
               <label class="ins-label">Kecepatan encoding
-                <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="ins-input">
+                <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="form-select">
                   <option value="fast">Cepat</option>
                   <option value="medium">Seimbang</option>
                   <option value="slow">Kualitas lebih tinggi</option>
                 </select>
               </label>
               <label class="ins-label">
-                <span class="ins-label-row"><span>Detail gambar</span><span class="ins-value">{exportDetailLabel(config.exportQuality.crf)}</span></span>
-                <input type="range" min="16" max="28" step="1" value={44 - Number(config.exportQuality.crf)} on:input={(e) => { config.exportQuality.crf = 44 - Number(e.currentTarget.value); triggerAutoSave(); }} class="ins-range" aria-label="Detail gambar" />
-                <span class="ins-hint">Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar.</span>
+                <span class="ins-label-row"><span>Detail gambar</span><span class="badge bg-secondary-lt tabular-nums">{exportDetailLabel(config.exportQuality.crf)}</span></span>
+                <input type="range" min="16" max="28" step="1" value={44 - Number(config.exportQuality.crf)} on:input={(e) => { config.exportQuality.crf = 44 - Number(e.currentTarget.value); triggerAutoSave(); }} class="form-range" aria-label="Detail gambar" />
+                <span class="form-hint">Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar.</span>
               </label>
             </div>
           </details>
@@ -1077,7 +1077,7 @@
         <span class="reels-preview-dimensions">{dimensionLabel}</span>
       {/if}
       {#if config.aspectRatio === "9:16"}
-        <button type="button" class="ins-mini-button reels-ruler" aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption Instagram" on:click={() => (showSafeZone = !showSafeZone)}>
+        <button type="button" class="btn btn-sm btn-outline-secondary reels-ruler" aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption Instagram" on:click={() => (showSafeZone = !showSafeZone)}>
           <Icon name="safe-zone" size={14} /><span>Ruler caption</span>
         </button>
       {/if}
@@ -1085,12 +1085,12 @@
 
     {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
-        <button type="button" on:click={togglePlayVideo} class="ins-mini-button">
+        <button type="button" on:click={togglePlayVideo} class="btn btn-sm btn-outline-secondary">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
           <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
         </button>
-        <button type="button" class="ins-mini-button" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
-        <span class="ins-hint tabular-nums">{currentAsset.duration ? `${Math.round(currentAsset.duration)} dtk · ` : ''}{currentAsset.width}×{currentAsset.height}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
+        <span class="form-hint tabular-nums">{currentAsset.duration ? `${Math.round(currentAsset.duration)} dtk · ` : ''}{currentAsset.width}×{currentAsset.height}</span>
       </div>
     {/if}
 
@@ -1103,7 +1103,7 @@
           ratio={config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'}
           baseWidth={360}
           fitPanel={true}
-          class="canva-preview-canvas overflow-hidden rounded-2xl shadow-xl border border-neutral-300 dark:border-white/20 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-black'} select-none"
+          class="canva-preview-canvas preview-host {config.layoutStyle === 'mokultur-white' ? 'preview-host--light' : 'preview-host--dark'}"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
         {#if isPopCultureReel(config.layoutStyle)}
@@ -1409,7 +1409,7 @@
               {/if}
             </div>
             <div class="bg-[#1E293B] px-3 py-1.5 rounded-b-xl flex items-center justify-between text-[9px] font-mono text-slate-300">
-              <span class="truncate">{config.source}</span>
+              <span class="text-truncate">{config.source}</span>
               <span class="text-red-400 font-bold flex items-center gap-1.5 font-mono">
                 <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
                 <span>{config.taglineCopy || "LIVE UPDATE"}</span>
@@ -1473,7 +1473,7 @@
               </p>
             {/if}
             <div class="flex items-center justify-between pt-2 border-t border-white/10 text-[9px] text-slate-400 font-mono">
-              <span class="truncate">{config.source}</span>
+              <span class="text-truncate">{config.source}</span>
               <span class="font-bold text-slate-300">{config.taglineCopy || "MOKULTUR PERSPEKTIF"}</span>
             </div>
           </div>
@@ -1557,7 +1557,7 @@
                 {config.subtitle}
               </p>
             {/if}
-            <div class="text-[9px] font-mono drop-shadow pt-1 truncate" style="color: #94A3B8;">
+            <div class="text-[9px] font-mono drop-shadow pt-1 text-truncate" style="color: #94A3B8;">
               {config.source}
             </div>
           </div>
@@ -1640,7 +1640,7 @@
               </p>
             {/if}
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400 {config.showSubtitle && config.subtitle ? 'pt-1.5 border-t border-white/10' : ''}">
-              <span class="truncate">{config.source}</span>
+              <span class="text-truncate">{config.source}</span>
               <span class="font-bold text-slate-200">{config.taglineCopy || "MOKULTUR NEWS"}</span>
             </div>
           </div>
@@ -1696,10 +1696,10 @@
       </ScaledPreview>
       {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
         <div class="classic-scrubber playback-bar">
-          <button type="button" on:click={togglePlayVideo} class="ins-mini-button" aria-label={isPlaying ? "Pause" : "Putar Video"} title={isPlaying ? "Pause" : "Putar video"}><Icon name={isPlaying ? "pause" : "play"} size={14} /></button>
-          <button type="button" class="ins-mini-button" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
-          <button type="button" class="ins-mini-button" aria-label="Awal video" title="Kembali ke awal video" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}><Icon name="refresh" size={14} /></button>
-          <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
+          <button type="button" on:click={togglePlayVideo} class="btn btn-sm btn-outline-secondary" aria-label={isPlaying ? "Pause" : "Putar Video"} title={isPlaying ? "Pause" : "Putar video"}><Icon name={isPlaying ? "pause" : "play"} size={14} /></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Awal video" title="Kembali ke awal video" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}><Icon name="refresh" size={14} /></button>
+          <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
           <output class="playback-bar__time">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>
         </div>
       {/if}
@@ -1710,11 +1710,16 @@
 <style>
   .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; }
   .reels-preview-heading :global(.render-chip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .reels-preview-dimensions { color: var(--dashboard-muted); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .reels-preview-dimensions { color: var(--tblr-secondary-color); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; }
   .reels-play-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem; }
-  .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--dashboard-surface-alt); color: var(--dashboard-ink-soft); }
+  .preset-mini { position: relative; display: block; width: 1.5rem; height: 2.5rem; overflow: hidden; border-radius: .125rem; background: #404040; }
+  .preset-mini__badge { position: absolute; top: .25rem; right: .375rem; left: .375rem; height: .25rem; background: #F1FF32; }
+  .preset-mini__card { position: absolute; right: .125rem; bottom: .375rem; left: .125rem; height: .75rem; border-radius: .25rem; background: #fff; }
+  .asset-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  @media (min-width: 576px) { .asset-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
   .badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--dashboard-line-strong); border-radius: .75rem; }
+  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .75rem; }
   /* Phones: one row of playback buttons; the scrubber needs a wider screen. */
   @media (max-width: 767px) {
     .reels-ruler span { display: none; }

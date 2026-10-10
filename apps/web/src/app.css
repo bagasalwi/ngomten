@@ -7,6 +7,7 @@
 @custom-variant dark (&:where([data-bs-theme="dark"], [data-bs-theme="dark"] *));
 
 @import "./studio.css";
+@import "./preview-utilities.css";
 /* TRANSITION ONLY — Tailwind's `.collapse` utility (visibility: collapse) must not hide Bootstrap collapses. */
 .collapse, .collapsing { visibility: visible; }
 
@@ -75,6 +76,8 @@ html, body { overflow-x: clip; }
 
 .is-spinning { animation: app-spin 900ms linear infinite; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
+.min-w-0 { min-width: 0; }
+.d-contents { display: contents; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }
 

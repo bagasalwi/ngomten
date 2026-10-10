@@ -97,13 +97,18 @@
 <!-- Outer = ukuran tampil (logis × skala); inner = kanvas logis yang diskalakan -->
 <div
   bind:this={outer}
-  class="relative mx-auto shrink-0"
+  class="scaled-outer"
   style="width: {baseWidth * scale}px; max-width: 100%; height: {baseHeight * scale}px; visibility: {measured ? 'visible' : 'hidden'};"
 >
   <div
-    class="absolute left-0 top-0 origin-top-left {className}"
+    class="scaled-inner {className}"
     style="width: {baseWidth}px; height: {baseHeight}px; transform: scale({scale});"
   >
     <slot />
   </div>
 </div>
+
+<style>
+  .scaled-outer { position: relative; flex-shrink: 0; margin-inline: auto; }
+  .scaled-inner { position: absolute; left: 0; top: 0; transform-origin: top left; }
+</style>
