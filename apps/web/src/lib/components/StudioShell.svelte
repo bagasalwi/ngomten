@@ -152,7 +152,7 @@
     .studio-toolbar__status { flex: 1; }
     .studio-toolbar__primary { display: none; }
     .studio-stage {
-      position: sticky; top: 4.25rem; z-index: 20; gap: .5rem;
+      position: sticky; top: var(--app-topbar-height, 4.25rem); z-index: 20; gap: .5rem;
       margin-inline: -1rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--dashboard-bg) 96%, transparent);
       backdrop-filter: blur(12px); border-bottom: 1px solid var(--dashboard-line);
     }

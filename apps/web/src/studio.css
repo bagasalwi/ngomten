@@ -149,3 +149,14 @@ textarea.ins-input { line-height: 1.45; resize: vertical; }
 .ui-empty .ui-button { margin-top: .5rem; }
 
 @media (prefers-reduced-motion: reduce) { .ui-button { transition: none; } }
+
+/* Native <dialog> painted as a Tabler modal: focus trap and Escape come from the browser,
+   the look from .modal-content. Add .app-dialog--sheet for a bottom sheet on phones. */
+dialog.app-dialog { margin: auto; inset: 0; width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; background: transparent; color: var(--tblr-body-color); overflow: visible; }
+dialog.app-dialog--lg { width: min(44rem, calc(100vw - 2rem)); }
+dialog.app-dialog::backdrop { background: rgba(0, 0, 0, .5); backdrop-filter: blur(2px); }
+dialog.app-dialog .modal-content { max-height: calc(100dvh - 2rem); overflow: auto; box-shadow: var(--tblr-shadow-lg, 0 24px 48px rgba(0, 0, 0, .25)); }
+@media (max-width: 575.98px) {
+  dialog.app-dialog--sheet { width: 100vw; max-width: none; margin: auto 0 0; max-height: 92dvh; }
+  dialog.app-dialog--sheet .modal-content { border-radius: 1rem 1rem 0 0; }
+}

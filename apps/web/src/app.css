@@ -7,6 +7,8 @@
 @custom-variant dark (&:where([data-bs-theme="dark"], [data-bs-theme="dark"] *));
 
 @import "./studio.css";
+/* TRANSITION ONLY — Tailwind's `.collapse` utility (visibility: collapse) must not hide Bootstrap collapses. */
+.collapse, .collapsing { visibility: visible; }
 
 :root {
   /* Brand: terracotta primary, Inter type. Tabler derives every tint/shade from --tblr-primary. */
