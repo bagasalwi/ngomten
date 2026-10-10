@@ -65,7 +65,7 @@
 /* Playback: one row under the canvas so a narrow preview column keeps its height. */
 .playback-bar { display: flex; min-width: 0; align-items: center; justify-content: center; gap: .4rem; }
 .playback-bar__range { display: flex; min-width: 4rem; flex: 1; align-items: center; }
-.playback-bar__range input { width: 100%; min-height: 2.75rem; accent-color: var(--tblr-primary); cursor: pointer; }
+.playback-bar__range input { width: 100%; min-height: 2.25rem; accent-color: var(--tblr-primary); cursor: pointer; }
 .playback-bar__time { flex-shrink: 0; color: var(--tblr-secondary-color); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Toolbar pieces. */

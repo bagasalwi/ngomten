@@ -479,7 +479,7 @@
             <button type="button" class="btn-close" on:click={() => (deleteSuccessMessage = "")} aria-label="Tutup"></button>
           </div>
         {/if}
-        <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+        <div class="d-flex flex-column align-items-start gap-3">
           <div>
             <h3 class="h4 mb-1">Hapus Semua Konten (Reset Content Library)</h3>
             <p class="text-secondary small mb-0">Menghapus seluruh rekaman konten, output video &amp; carousel, AI caption, riwayat publikasi, dan file media lokal.</p>

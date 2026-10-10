@@ -1,15 +1,8 @@
 /* Tabler UI 1.6.1 (Bootstrap 5 bundled) is the design system; Mokultur's brand sits on top via tokens. */
 @import "@tabler/core/dist/css/tabler.min.css";
 
-/* TRANSITION ONLY — removed in the final cleanup once every page is on Tabler.
-   Tailwind utilities live in @layer, so unlayered Tabler rules win on any conflict. */
-@import "tailwindcss";
-@custom-variant dark (&:where([data-bs-theme="dark"], [data-bs-theme="dark"] *));
-
 @import "./studio.css";
 @import "./preview-utilities.css";
-/* TRANSITION ONLY — Tailwind's `.collapse` utility (visibility: collapse) must not hide Bootstrap collapses. */
-.collapse, .collapsing { visibility: visible; }
 
 :root {
   /* Brand: terracotta primary, Inter type. Tabler derives every tint/shade from --tblr-primary. */
@@ -32,28 +25,8 @@
   /* Shell metrics shared with the studio (sticky stage offset on phones). */
   --app-topbar-height: 3.5rem;
 
-  /* TRANSITION ONLY — aliases so untouched scoped CSS keeps rendering. Deleted in the final cleanup. */
-  --font-mono: var(--tblr-font-monospace);
+  /* Motion curve shared by the studio and editor transitions. */
   --ease-out: cubic-bezier(.2, .8, .2, 1);
-  --dashboard-bg: var(--tblr-body-bg);
-  --dashboard-surface: var(--tblr-bg-surface);
-  --dashboard-surface-alt: var(--tblr-bg-surface-secondary);
-  --dashboard-ink: var(--tblr-body-color);
-  --dashboard-ink-soft: color-mix(in srgb, var(--tblr-body-color) 85%, var(--tblr-secondary-color));
-  --dashboard-muted: var(--tblr-secondary-color);
-  --dashboard-line: var(--tblr-border-color);
-  --dashboard-line-strong: var(--tblr-border-color-active);
-  --dashboard-accent: var(--tblr-primary);
-  --dashboard-accent-ink: var(--tblr-primary-fg);
-  --dashboard-accent-soft: color-mix(in srgb, var(--tblr-primary) 14%, transparent);
-  --dashboard-focus: var(--tblr-primary);
-  --dashboard-focus-surface: light-dark(#181715, #0B0B0A);
-  --dashboard-focus-ink: light-dark(#FFFCF7, #F7F2E9);
-  --dashboard-on-ink-accent: #FFB39A;
-  --dashboard-on-ink-muted: light-dark(#D8D1C5, #8A837A);
-  --dashboard-status-generated: var(--tblr-blue);
-  --dashboard-status-rendered: var(--tblr-green);
-  --dashboard-shadow: var(--tblr-box-shadow);
 }
 
 html, body { overflow-x: clip; }

@@ -33,7 +33,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
   {#if mode === 'login'}<Login data={{redirectTo:'/dashboard'}} form={null}/>
   {:else if mode === 'settings'}<Settings data={{socialAccounts:[],envConfig:{publicAppUrl:'http://localhost'},aiConfig:{}}} />
   {:else if mode === 'catalog'}<Catalog data={{templates:data.templates}} />
-  {:else if mode === 'dashboard'}<Dashboard data={{stats:{totalContent:0,drafts:0,generated:0,rendered:0},contents:[],recentJobs:[]}} />
+  {:else if mode === 'dashboard'}<Dashboard data={{contents:[],counts:{all:0,draft:0,generated:0,rendered:0},renderedOutputs:0,activeJobs:0,recentJobs:[]}} />
   {:else if mode === 'assets'}<Assets data={{assets:[]}} />
   {:else if mode === 'create'}<Create />
   {:else if mode === 'video'}<CanvaEditor content={data.content} output={{id:'video',type:'video',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}} assets={data.assets} pendingRender={{type:'video'}} onDownloadPendingRender={async () => { (window as any).__download = true; }} onUploadPendingRender={async () => {}} onSave={async () => {}} onRender={async () => {}} />
@@ -41,7 +41,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
   </Layout>`);
   await write('ts', `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);
   await write('html', `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/${prefix}.ts"></script></body></html>`);
-  await write('vite.ts', `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; import tailwindcss from '@tailwindcss/vite'; export default defineConfig({publicDir:'static', plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{'$lib':${JSON.stringify(resolve(root,'src/lib'))},'$app/navigation':${JSON.stringify(resolve(root,`${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root,`${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:3138,strictPort:true}});`);
+  await write('vite.ts', `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; export default defineConfig({publicDir:'static', plugins:[svelte({configFile:false})],resolve:{alias:{'$lib':${JSON.stringify(resolve(root,'src/lib'))},'$app/navigation':${JSON.stringify(resolve(root,`${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root,`${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:3138,strictPort:true}});`);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", `${prefix}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({headless:true, ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH}:{}), args:['--no-sandbox']});
   const errors: string[] = [];
@@ -195,11 +195,11 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     for(const [width,height] of [[1920,1080],[1440,1000],[1024,768],[768,1024],[414,896],[375,812],[320,740]]) {
       await page.setViewportSize({width,height}); await page.locator('.carousel-preview').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      expect(await page.locator('.app-main').evaluate((el:HTMLElement)=>el.getBoundingClientRect().width)).toBe(width);
+      expect(await page.evaluate(()=>{const w=document.querySelector('.page-wrapper') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:`docs/validation/editor-workspace/carousel-${width}.png`,fullPage:true});
     }
-    await page.evaluate(()=>document.documentElement.classList.add('dark'));
+    await page.evaluate(()=>document.documentElement.setAttribute('data-bs-theme','dark'));
     await page.screenshot({path:'docs/validation/editor-workspace/carousel-dark.png',fullPage:true});
     // Creation sends the same identity for every transport.
     await page.goto(`http://localhost:3138/${prefix}.html?mode=create`);
@@ -246,7 +246,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
       for (const width of [1920,375]) {
         await page.setViewportSize({width,height:1080});
         await page.waitForTimeout(100);
-        expect(await page.locator('.app-main').evaluate((el:HTMLElement)=>el.getBoundingClientRect().width)).toBe(width);
+        expect(await page.evaluate(()=>{const w=document.querySelector('.page-wrapper') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
         if (['create','settings','catalog','login'].includes(mode)) await page.screenshot({path:`docs/validation/editor-workspace/${mode}-${width}.png`,fullPage:true});
       }

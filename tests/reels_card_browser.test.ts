@@ -17,7 +17,7 @@ test("Reels editor persists customization and scrubs the card independently of t
   const htmlPath = resolve(root, "reels-validation.html");
   const scriptPath = resolve(root, "reels-validation.ts");
   const vitePath = resolve(root, "reels-validation.vite.ts");
-  await writeFile(vitePath, `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:3137,strictPort:true}});`);
+  await writeFile(vitePath, `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; export default defineConfig({publicDir:"static",plugins:[svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:3137,strictPort:true}});`);
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/reels-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';
@@ -86,7 +86,7 @@ test("Reels editor persists customization and scrubs the card independently of t
     await mkdir("docs/validation/editor-workspace/reels", { recursive: true });
     for (const [name, width, height, dark] of [["desktop", 1440, 1100, false], ["mobile", 390, 844, false], ["mobile-dark", 390, 844, true]] as const) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(dark => document.documentElement.classList.toggle('dark', dark), dark);
+      await page.evaluate(dark => document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light'), dark);
       await page.waitForTimeout(200);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.evaluate(() => { window.scrollTo(0, 0); const panel = document.querySelector(".canva-preview-panel"); if (panel) panel.scrollTop = 0; });
@@ -95,7 +95,7 @@ test("Reels editor persists customization and scrubs the card independently of t
     // Repeat seeking, pause, replay and loop against a real HTML video clock.
     // The scrubber is a wide-screen control; phones keep the play buttons only.
     await page.setViewportSize({ width: 1440, height: 1100 });
-    await page.evaluate(() => document.documentElement.classList.remove('dark'));
+    await page.evaluate(() => document.documentElement.setAttribute('data-bs-theme', 'light'));
     await page.evaluate(() => { localStorage.setItem('use-video', '1'); localStorage.removeItem('reels-config'); });
     await page.reload();
     await page.waitForFunction(() => { const v = document.querySelector('video'); return v && v.readyState >= 2; });

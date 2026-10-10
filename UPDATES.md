@@ -20,6 +20,17 @@ Kami telah mengimplementasikan seluruh pembaruan sesuai instruksi:
 
 ---
 
+## 0. Refactor UI ke Tabler 1.6.1 (Oktober 2026)
+
+Seluruh antarmuka web (`apps/web`) dipindahkan dari Tailwind + CSS kustom ke **Tabler UI 1.6.1** (`@tabler/core`, Bootstrap 5 bundled) dengan ikon `@tabler/icons-svelte`.
+
+- **Shell**: sidebar vertikal Tabler (`.navbar-vertical`), terlipat jadi ikon saja di workspace editor; tema gelap lewat `data-bs-theme` (kunci localStorage `theme` tetap). Navigasi bawah di ponsel dipertahankan.
+- **Brand**: terracotta `#B7442B` sebagai `--tblr-primary`, font Inter, permukaan krem via `light-dark()`. Token `--dashboard-*` dihapus; semua CSS memakai `--tblr-*`.
+- **Halaman**: login, dashboard, konten, buat konten, template, aset, jobs, publishing, caption profiles, users, settings memakai komponen Tabler (card, table, list-group, status, empty, form-*). Semua overlay memakai `<dialog>` native + `.modal-content` (`src/lib/modal.ts`).
+- **Studio**: chrome editor (inspector, tab, menu, tombol render) memakai Tabler; grid satu layar `StudioShell`, `ScaledPreview`, dan mock-up preview tidak berubah secara piksel (utilitas mock-up dipindah ke `src/preview-utilities.css`, bingkai preview ke `.preview-host`).
+- **Tanpa Tailwind**: `tailwindcss` dan `@tailwindcss/vite` dihapus dari dependensi dan `vite.config.ts`. Tidak ada JS Bootstrap yang diimpor; state dropdown/collapse/tab dikelola Svelte.
+- **Verifikasi**: `bun run check` (svelte-check), `bun run build`, tes browser `compact_workspace`, `editor_workspace`, `reels_card`, dan sapuan screenshot `apps/web/scripts/ui-screenshots.ts` terhadap server preview `apps/web/scripts/preview.sh` (port 3006).
+
 ## 1. Perubahan & Fitur Utama
 
 ### A. Template Mokultur Classic White Reels (`packages/template-engine` & `apps/video-renderer`)

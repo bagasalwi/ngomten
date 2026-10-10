@@ -231,7 +231,6 @@
     <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
     <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="visually-hidden"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
-  <p class="drag-hint">Geser kartu, logo, atau video langsung di preview.</p>
   {#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
 
 <style>
@@ -253,6 +252,5 @@
   .drag-layer:hover .drag-grip, .drag-layer:focus-visible .drag-grip { opacity: 1; }
   .drag-layer.is-dragging .drag-grip { opacity: 0; }
   .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: #F1FF32; opacity: .7; pointer-events: none; }
-  .drag-hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; text-align: center; }
   @media (hover: none) { .drag-grip { opacity: .85; } }
 </style>

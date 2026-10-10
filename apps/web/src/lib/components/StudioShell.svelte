@@ -71,7 +71,7 @@
     <div class="studio-stage" class:is-collapsed={!previewOpen}>
       <button type="button" class="studio-stage__toggle" aria-expanded={previewOpen} aria-label={previewOpen ? "Sembunyikan preview" : "Tampilkan preview"} on:click={() => (previewOpen = !previewOpen)}>
         <Icon name={previewOpen ? "chevron-up" : "chevron-down"} size={16} />
-        <span class:sr-only={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
+        <span class:visually-hidden={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
       </button>
       <div class="studio-preview {previewClass}" data-preview-panel data-fit-container hidden={!previewOpen}>
         <slot name="preview" />

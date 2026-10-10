@@ -23,6 +23,7 @@ Gunakan reverse proxy (Nginx, Caddy, atau load balancer) untuk TLS dan domain pu
 - `yt-dlp` untuk fallback download media X.
 - Chromium yang dapat dijalankan Playwright. Jika browser tidak berada di lokasi default, set `CHROME_PATH`.
 - Direktori storage persisten, atau bucket S3-compatible.
+- Browser pengguna dashboard: Chrome/Edge 119+, Safari 16.4+, atau Firefox 128+ (UI memakai Tabler 1.6 dengan `light-dark()` dan relative color CSS).
 
 Contoh instalasi dependency OS (Ubuntu/Debian):
 
