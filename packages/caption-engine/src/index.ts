@@ -181,6 +181,68 @@ export interface WebGrounding {
   queries: string[];
 }
 
+/**
+ * Web search through the AI proxy's `/v1/search` endpoint (OmniRoute: Tavily, Serper, …),
+ * run before the AI call so every model gets sourced results, not only Gemini.
+ * Fail-soft: any error or empty result returns undefined and the caption carries on.
+ */
+export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000): Promise<WebGrounding | undefined> {
+  const q = query.replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!q || !apiKey) return undefined;
+  const root = apiBase.replace(/\/+$/, "").replace(/\/v1$/, "");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${root}/v1/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ query: q, max_results: 6 }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as any;
+    const results: any[] = Array.isArray(body?.results) ? body.results : [];
+    const sources: WebGrounding["sources"] = [];
+    const supports: WebGrounding["supports"] = [];
+    for (const r of results) {
+      const uri = String(r?.url ?? "").trim();
+      if (!/^https?:\/\//.test(uri) || sources.some((s) => s.uri === uri)) continue;
+      const text = String(r?.snippet ?? r?.content ?? "").replace(/\s+/g, " ").trim().slice(0, 700);
+      sources.push({ title: String(r?.title ?? "Sumber web").slice(0, 200), uri });
+      if (text) supports.push({ text, sourceIndices: [sources.length - 1] });
+    }
+    if (!sources.length) return undefined;
+    return { supportedText: supports.map((s) => s.text), sources, supports, queries: [q] };
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Prompt block listing pre-searched results, numbered so the model can lean on them. */
+export function formatSearchResultsForPrompt(web: WebGrounding): string {
+  const lines = web.sources.map((source, i) => {
+    const snippet = web.supports.find((s) => s.sourceIndices.includes(i))?.text ?? "";
+    return `[${i + 1}] ${source.title} (${source.uri})${snippet ? `\n${snippet}` : ""}`;
+  });
+  return ["HASIL PENCARIAN WEB (sumber fakta; pakai hanya yang relevan dengan konteks, jangan menyebut nomor sumber di caption):", ...lines].join("\n\n");
+}
+
+/** Combines native grounding (Gemini) with pre-searched results; native sources stay first. */
+export function mergeWebGrounding(a?: WebGrounding, b?: WebGrounding): WebGrounding | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  const sources = [...a.sources];
+  const supports = [...a.supports];
+  for (const [i, source] of b.sources.entries()) {
+    let index = sources.findIndex((s) => s.uri === source.uri);
+    if (index === -1) { sources.push(source); index = sources.length - 1; }
+    for (const support of b.supports.filter((s) => s.sourceIndices.includes(i))) supports.push({ text: support.text, sourceIndices: [index] });
+  }
+  return { supportedText: supports.map((s) => s.text), sources, supports, queries: [...a.queries, ...b.queries] };
+}
+
 /** True for providers that accept the Google Search tool through the chat-completions API. */
 export function supportsWebSearch(model: string): boolean {
   return /gemini/i.test(model);
@@ -617,7 +679,9 @@ export class CaptionEngine {
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
     const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
     const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.7;
-    const webSearch = cfg.webSearch !== false && supportsWebSearch(model);
+    const searchEnabled = cfg.webSearch !== false;
+    // Native Google Search grounding (Gemini only); unchanged from before.
+    const webSearch = searchEnabled && supportsWebSearch(model);
     // Thinking models (Gemini) spend part of max_tokens on reasoning; keep room for the caption.
     const configuredMax = typeof cfg.maxTokens === "number" ? cfg.maxTokens : 4096;
     const maxTokens = webSearch ? Math.max(configuredMax, 4096) : configuredMax;
@@ -628,11 +692,17 @@ export class CaptionEngine {
     const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
     const notes = [...new Set([input.additionalInstruction, input.customNotes].map((n) => n?.trim()).filter(Boolean))];
 
+    // Every model: search first through the proxy, so facts come with sources.
+    const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? context.slice(0, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
+    const searched = searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery) : undefined;
+    const hasWeb = webSearch || !!searched;
+
     const userPrompt = [
       `Konteks editorial (arah utama caption, pertahankan maknanya): ${context}`,
       input.sourceText && input.sourceText !== context ? `Teks sumber: ${input.sourceText}` : "",
-      formatFactsForPrompt(facts, { withEditorialBlock: !webSearch && !!fill.fallback, webSearch }),
-      !webSearch && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
+      formatFactsForPrompt(facts, { withEditorialBlock: !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched }),
+      searched ? formatSearchResultsForPrompt(searched) : "",
+      !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
       notes.length ? `Catatan khusus (gaya/angle saja, bukan sumber fakta): ${notes.join(" ")}` : "",
     ].filter(Boolean).join("\n\n");
 
@@ -670,7 +740,7 @@ export class CaptionEngine {
       const content = data?.choices?.[0]?.message?.content;
       if (!content || typeof content !== "string") return null;
 
-      return { caption: this.parseAICaption(content, context), webGrounding: webSearch ? parseWebGrounding(data) : undefined };
+      return { caption: this.parseAICaption(content, context), webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
       return null;

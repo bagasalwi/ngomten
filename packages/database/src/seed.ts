@@ -204,6 +204,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
 
   // 3c. News templates
   const newsTemplates = [
+    { id: "tmpl_mokultur_single_image", name: "Mokultur Single Image", slug: "mokultur-single-image", type: "carousel" as const },
     { id: "tmpl_mokultur_news_poster_images", name: "Mokultur News Poster", slug: "mokultur-news-poster-images", type: "carousel" as const },
     { id: "tmpl_mokultur_cinema_images", name: "Mokultur Cinema", slug: "mokultur-cinema-images", type: "carousel" as const },
     { id: "tmpl_mokultur_notes_images", name: "Mokultur Editorial Notes", slug: "mokultur-notes-images", type: "carousel" as const },

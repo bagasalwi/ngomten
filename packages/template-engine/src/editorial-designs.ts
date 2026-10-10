@@ -1,15 +1,17 @@
+import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "pop-culture-spotlight" | "culture-collage";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
 export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
+  { id: "tmpl_mokultur_single_image", name: "Mokultur Single Image", design: "single-image", allowedModes: ["single"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_news_poster_images", name: "Mokultur News Poster", design: "news-poster", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
@@ -19,6 +21,18 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   { id: "tmpl_mokultur_notes_images", name: "Mokultur Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_carousel_mokultur_v1", name: "Mokultur Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
 ];
+/** Templates that easy mode can start from: any image design that renders a single image. */
+export const EASY_IMAGE_TEMPLATES = IMAGE_DESIGNS.filter((definition) => definition.allowedModes.includes("single"));
+export function easyImageTemplate(id: unknown): ImageDesignDefinition | undefined {
+  return EASY_IMAGE_TEMPLATES.find((definition) => definition.id === id);
+}
+/** Empty cover for easy mode: the template's placeholder until the five fields are filled. */
+export function easyCoverContent(design: ImageDesignDefinition["design"], author = ""): Record<string, unknown> {
+  return {
+    badge: "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
+    ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
+  };
+}
 export const POP_CULTURE_REELS = [
   { id: "pop-culture-spotlight", name: "Pop Culture Spotlight", desc: "Video besar, panel editorial gelap, dan foto inset lingkaran." },
   { id: "culture-collage", name: "Culture Collage", desc: "Kanvas kuning, bingkai media bertumpuk, dan strip judul hitam." },
@@ -29,7 +43,7 @@ export function isPopCultureReel(value: string): value is "pop-culture-spotlight
 export function editorialOutputDefaults(slug?: string): Record<string, unknown> {
   return getBuiltInTemplateDefaults(slug);
 }
-export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | undefined {
+export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | undefined {
   return IMAGE_DESIGNS.find(d => d.id === id)?.design;
 }
 export function resolveEditorialAsset<T extends { id: string; type: string; storageKey: string }>(reference: string | undefined, owned: T[]): T | undefined {
@@ -90,6 +104,10 @@ export interface EditorialInput {
   headline?: string; category?: string; summary?: string; source?: string; facts?: string;
   imageUrl?: string; secondaryImageUrl?: string; tertiaryImageUrl?: string; videoUrl?: string;
   logoUrl?: string; footerUrl?: string;
+  /** Byline name ("Oleh <author>"); empty hides the byline. */
+  author?: string; bylinePrefix?: string;
+  /** Second brand logo (Ngobrolin Kultur) for the double-logo option. */
+  logoAltUrl?: string;
   cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number; tertiaryCropX?: number; tertiaryCropY?: number;
   style?: EditorialStyleOverrides | Record<string, any>;
   /** Transparent primary media window for FFmpeg compositing. */
@@ -156,7 +174,7 @@ export function renderEditorialHtml(input: EditorialInput): string {
     ${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style></head><body><main data-adaptive-canvas data-design="${esc(input.design)}">
     ${white && styles.logoVisible ? `<div class="header-logo logo" style="${headerLogoPosition};transform:scale(${styles.logoScale});transform-origin:${logoPosition}"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
     <div class="adaptive-frame" data-adaptive-frame data-media-max="${mediaMax}" data-media-min="${mediaMin}" data-headline-min="28">${textFirst ? `${copy}${media}` : `${media}${copy}`}</div>
-    ${white ? `<div class="footer"><img src="${esc(input.footerUrl || "/logos/footer-mokultur.png")}" alt="Instagram @mokultur · mokultur.com · TikTok @mokultur"></div>` : ""}
+    ${white ? `<div class="footer" style="left:4.63cqw;right:4.63cqw;width:auto;height:auto">${editorialFooterHtml(styles, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.15, styles.source.color)}</div>` : ""}
     </main>${adaptiveImageLayoutScript()}${editorialHighlightScript(styles)}</body></html>`;
   }
 

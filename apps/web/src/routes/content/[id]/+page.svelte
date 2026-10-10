@@ -7,6 +7,7 @@
   import { onMount, tick } from "svelte";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
+  import EasyImageEditor from "$lib/components/EasyImageEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import MoreMenu from "$lib/components/MoreMenu.svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -238,6 +239,18 @@
   // --- Rendering ---
   let canvaEditor: any;
   let carouselEditor: any;
+  let easyEditor: any;
+  let easyBlockReason = "";
+  /** Image outputs open in easy mode when created from a template; the toggle keeps the choice per output. */
+  let editorModeOverride: Record<string, "easy" | "full"> = {};
+  $: editorMode = currentOutput?.type === "carousel" ? (editorModeOverride[currentOutput.id] || (currentOutput.config?.editorMode === "easy" ? "easy" : "full")) : "full";
+  async function setEditorMode(next: "easy" | "full") {
+    if (!currentOutput || editorMode === next) return;
+    if (editorMode === "easy") await easyEditor?.pendingSave();
+    else await carouselEditor?.pendingSave();
+    editorModeOverride = { ...editorModeOverride, [currentOutput.id]: next };
+    await handleSaveOutputConfig({ ...(currentOutput.config || {}), editorMode: next }).catch(() => undefined);
+  }
   let isRendering = false;
   let renderingOutputId = "";
   let renderStatusMessage = "";
@@ -249,7 +262,7 @@
   async function runRender() {
     if (!currentOutput || isRendering) return;
     if (currentOutput.type === "video" && canvaEditor) return canvaEditor.renderSavedOutput();
-    if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
+    if (currentOutput.type === "carousel") await (editorMode === "easy" ? easyEditor : carouselEditor)?.pendingSave();
     return handleRenderOutput();
   }
 
@@ -462,7 +475,7 @@
   const originLabel: Record<string, { label: string; tone: string }> = {
     verified: { label: "Terverifikasi", tone: "ok" },
     grounded_source: { label: "Dari teks sumber", tone: "ok" },
-    web_grounded: { label: "Google Search", tone: "ok" },
+    web_grounded: { label: "Pencarian web", tone: "ok" },
     research_unverified: { label: "Riset, belum pasti", tone: "warn" },
     editorial_fallback: { label: "Tidak terverifikasi", tone: "warn" },
   };
@@ -655,6 +668,20 @@
       {:else}
         {#if currentOutput}
           {#if currentOutput.type === "carousel"}
+            <div class="editor-mode" role="group" aria-label="Mode editor">
+              <button type="button" aria-pressed={editorMode === "easy"} on:click={() => setEditorMode("easy")}><Icon name="zap" size={14} />Mudah</button>
+              <button type="button" aria-pressed={editorMode === "full"} on:click={() => setEditorMode("full")}><Icon name="sliders" size={14} />Lengkap</button>
+            </div>
+          {/if}
+          {#if currentOutput.type === "carousel" && editorMode === "easy"}
+            {#key currentOutput.id}
+              <EasyImageEditor bind:this={easyEditor} bind:data bind:blockReason={easyBlockReason} output={currentOutput} userName={$page.data.user?.name || $page.data.user?.username || ""}>
+                <svelte:fragment slot="action">
+                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing || !!easyBlockReason} blockedReason={easyBlockReason || "Tunggu sampai sumber selesai diproses"} onRender={runRender} />
+                </svelte:fragment>
+              </EasyImageEditor>
+            {/key}
+          {:else if currentOutput.type === "carousel"}
             {#key currentOutput.id}
               <CarouselEditor
                 bind:this={carouselEditor}
@@ -703,7 +730,7 @@
             {/key}
           {/if}
 
-          {#if currentCaption}
+          {#if currentCaption && editorMode !== "easy"}
             <section class="output-caption-preview" aria-labelledby="caption-preview-heading">
               <div class="output-caption-preview__head">
                 <h2 id="caption-preview-heading">Caption</h2>
@@ -805,7 +832,7 @@
             <div class="editor-card__head">
               <div>
                 <h2 id="caption-facts-heading">Sumber fakta</h2>
-                <p class="ins-hint">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari Google Search` : ""}</p>
+                <p class="ins-hint">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari pencarian web` : ""}</p>
               </div>
             </div>
             <dl class="fact-list">
@@ -953,7 +980,7 @@
   <!-- Mobile action dock: the next production step in thumb reach. -->
   {#if activeTab === "outputs" && currentOutput}
     <div class="editor-action-dock">
-      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} />
+      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} blocked={isAutoProcessing || (editorMode === "easy" && !!easyBlockReason)} blockedReason={editorMode === "easy" && easyBlockReason ? easyBlockReason : "Tunggu sampai sumber selesai diproses"} onRender={runRender} />
       {#if currentCaption}
         <button type="button" class="dock-secondary" on:click={copyCaption} aria-label={copyFeedback ? "Caption tersalin" : "Salin caption"}>
           <Icon name={copyFeedback ? "check" : "copy"} size={18} /><span>{copyFeedback ? "Tersalin" : "Caption"}</span>
@@ -1090,6 +1117,11 @@
 
   /* Output switcher (only with 2+ outputs): sized to its content. */
   .outputs-workspace { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
+  .editor-mode { display: inline-flex; align-self: flex-start; gap: .25rem; padding: .25rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); }
+  .editor-mode button { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .375rem; padding: .375rem .875rem; border: 0; border-radius: .5rem; background: transparent; color: var(--dashboard-ink-soft); font-size: .8125rem; font-weight: 700; cursor: pointer; }
+  .editor-mode button:hover { background: var(--dashboard-surface-alt); color: var(--dashboard-ink); }
+  .editor-mode button[aria-pressed="true"] { background: var(--dashboard-ink); color: var(--dashboard-surface); }
+  .editor-mode button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 1px; }
   .output-chip { display: inline-flex; min-width: 0; max-width: min(24rem, 100%); min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .55rem; padding: .3rem .7rem; border: 1px solid var(--dashboard-line); border-radius: .75rem; background: var(--dashboard-surface); color: var(--dashboard-ink); text-align: left; }
   .output-chip:hover { border-color: var(--dashboard-line-strong); }
   .output-pill__text { display: grid; min-width: 0; line-height: 1.2; }

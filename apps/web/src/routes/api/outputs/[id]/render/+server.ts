@@ -89,6 +89,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     slides: slides.map((slide) => ({ id: slide.id, position: slide.position, templateSlideType: slide.templateSlideType, content: slide.content, styleOverrides: slide.styleOverrides })),
     sources: sourceAssets.map((asset) => ({ id: asset.id, type: asset.type, mimeType: asset.mimeType, url: storage.getUrl(asset.storageKey), width: asset.width, height: asset.height, duration: asset.duration })),
     logoUrl: "/logos/logo-mokultur.png",
+    logoAltUrl: "/logos/logo-ngobrolin.png",
     footerUrl: "/logos/footer-mokultur.png",
     limits: { maxArtifactBytes: output.type === ContentType.VIDEO ? 300 * 1024 * 1024 : 25 * 1024 * 1024, maxVideoDurationSeconds: 180 },
   };

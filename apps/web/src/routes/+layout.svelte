@@ -3,6 +3,9 @@
   import { navigating, page } from "$app/stores";
   import { onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import ShortcutHelp from "$lib/components/ShortcutHelp.svelte";
+  import { goto } from "$app/navigation";
+  import { GO_TARGETS, QUICK_ACTIONS, isTypingTarget } from "$lib/shortcuts";
   import type { LayoutData } from "./$types";
 
   export let data: LayoutData;
@@ -27,9 +30,9 @@
     : navItems;
 
   $: mobilePrimaryNav = [
+    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
     { label: "Content", href: "/content", icon: "content" },
     { label: "Create", href: "/content/new", icon: "plus" },
-    { label: "Assets", href: "/assets", icon: "assets" },
   ];
 
   let menuOpen = false;
@@ -54,9 +57,40 @@
   $: isCreateActive = activePathname === "/content/new";
   $: isMoreActive = !mobilePrimaryNav.some((item) => isMobileActive(item.href));
 
+  let shortcutHelp: ShortcutHelp;
+  let pendingGo = 0;
+
+  /** Single-key shortcuts. Off in the studio (it owns its keys), while typing, and under any open dialog. */
+  function handleShortcut(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isAuthPage || isContentWorkspace || menuOpen || isTypingTarget(event.target)) return;
+    if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+    const key = event.key.toLowerCase();
+    if (pendingGo && Date.now() - pendingGo < 1200) {
+      pendingGo = 0;
+      if (GO_TARGETS[key]) { event.preventDefault(); void goto(GO_TARGETS[key]); }
+      return;
+    }
+    if (event.key === "?") { event.preventDefault(); shortcutHelp?.open(); return; }
+    if (event.key === "/") {
+      event.preventDefault();
+      const search = document.getElementById("content-search");
+      if (search) search.focus();
+      else void goto("/content?focus=search");
+      return;
+    }
+    if (key === "g") { pendingGo = Date.now(); return; }
+    if (key === "n") { event.preventDefault(); void goto("/content/new"); return; }
+    if (activePathname === "/dashboard" || activePathname === "/content") {
+      const action = QUICK_ACTIONS.find((item) => item.key === key);
+      if (action) { event.preventDefault(); void goto(action.href); }
+    }
+  }
+
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
+      else handleShortcut(event);
     };
     window.addEventListener("keydown", onKeydown);
 
@@ -160,7 +194,7 @@
 
         <button bind:this={menuButton} type="button" class:app-menu-button--active={menuOpen || isMoreActive} class="app-menu-button" aria-expanded={menuOpen} aria-controls="mobile-navigation" on:click={() => setMenuOpen(!menuOpen)}>
           <span>{menuOpen ? "Close" : "Menu"}</span>
-          <Icon name={menuOpen ? "x" : "settings"} size={15} />
+          <Icon name={menuOpen ? "close" : "settings"} size={15} />
         </button>
       </div>
     </header>
@@ -170,7 +204,7 @@
       <div id="mobile-navigation" class="app-menu-panel" role="dialog" aria-modal="true" aria-label="More navigation" tabindex="-1" on:keydown={trapMenuFocus}>
         <div class="app-menu-panel__header">
           <div><span class="app-menu-panel__kicker">Workspace</span><strong>Navigate</strong></div>
-          <button type="button" class="app-icon-button" on:click={() => setMenuOpen(false)} aria-label="Close navigation"><Icon name="x" size={17} /></button>
+          <button type="button" class="app-icon-button" on:click={() => setMenuOpen(false)} aria-label="Close navigation"><Icon name="close" size={17} /></button>
         </div>
         <a href="/content/new" aria-current={isCreateActive ? "page" : undefined} class:app-menu-create--active={isCreateActive} class="app-menu-create"><Icon name="plus" size={16} /> Create content</a>
         <nav class="app-menu-links" aria-label="More navigation links">
@@ -181,6 +215,7 @@
           {/each}
         </nav>
         <div class="app-menu-footer">
+          <button type="button" class="app-menu-setting app-menu-shortcuts" on:click={() => { setMenuOpen(false); shortcutHelp?.open(); }}><Icon name="zap" size={16} /> Pintasan keyboard</button>
           <button type="button" class="app-menu-setting" on:click={toggleTheme}><Icon name={isDark ? "sun" : "moon"} size={16} /> {isDark ? "Switch to light mode" : "Switch to dark mode"}</button>
           {#if currentUser}<a href="/api/auth/logout" class="app-menu-setting"><Icon name="log-out" size={16} /> Log out @{currentUser.username}</a>{/if}
         </div>
@@ -197,6 +232,8 @@
     <main class="app-main" class:app-main--workspace={isContentWorkspace} aria-busy={$navigating ? "true" : undefined}>
       <slot />
     </main>
+
+    <ShortcutHelp bind:this={shortcutHelp} />
 
     {#if !isContentWorkspace}
       <nav class="app-bottom-nav" aria-label="Mobile primary navigation">

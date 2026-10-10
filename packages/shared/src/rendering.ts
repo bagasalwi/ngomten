@@ -37,6 +37,8 @@ export interface ClientRenderManifest {
   slides: ClientRenderSlide[];
   sources: ClientRenderSource[];
   logoUrl?: string;
+  /** Ngobrolin Kultur logo for double-logo designs. */
+  logoAltUrl?: string;
   footerUrl?: string;
   limits: {
     maxArtifactBytes: number;

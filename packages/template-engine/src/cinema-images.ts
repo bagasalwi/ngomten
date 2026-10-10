@@ -1,3 +1,4 @@
+import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
@@ -28,10 +29,12 @@ export function renderCinemaImageHtml(input: EditorialInput): string {
   .copy{display:flex;flex:1;min-height:0;flex-direction:column;gap:1.7cqw;overflow:hidden}.badge{align-self:${style.category.textAlign === "center" ? "center" : style.category.textAlign === "right" ? "flex-end" : "flex-start"};padding:.5cqw 1.1cqw;background:${style.category.backgroundColor};color:${style.category.color};font-family:${font(style.category.fontFamily)};font-size:${(style.category.fontSize || 22) / 10.8}cqw;font-weight:${style.category.fontWeight}}
   h1{margin:0;${typography(style.headline, notes ? 72 : 64)};overflow-wrap:anywhere}h1 strong{font-weight:900}.summary{margin:0;${typography(style.summary, 26)};white-space:pre-wrap;overflow-wrap:anywhere}.source{margin:auto 0 0;padding-top:1.5cqw;font-family:${font(style.source.fontFamily)};font-size:${(style.source.fontSize || 16) / 10.8}cqw;font-weight:${style.source.fontWeight};text-align:${style.source.textAlign};color:${style.source.color};overflow-wrap:anywhere}
   ${notes ? ".copy{order:1}.media{order:2}.brand{border-bottom:.12cqw solid currentColor;padding-bottom:1cqw;height:5cqw}" : ""}
+  main>.mk-footer{order:3}
   ${editorialDecorationCss(style, ".badge")}
   </style></head><body><main data-design="${input.design}">
   ${style.logoVisible ? `<div class="brand"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
   <div class="media">${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual editorial">` : '<span class="missing">Pilih gambar</span>'}</div>
   <section class="copy"><div class="editorial-category-row">${renderCategoryBadges(input.category, "KNOW YOUR CULTURE", "badge")}</div><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}</section>
+  ${editorialFooterHtml(style, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.source.color)}
   </main><script>(async()=>{await document.fonts.ready;const copy=document.querySelector('.copy'),title=document.querySelector('h1');if(${style.headline.autoFit}){let size=parseFloat(getComputedStyle(title).fontSize);const minimum=28*document.querySelector('main').clientWidth/1080;while(copy.scrollHeight>copy.clientHeight+1&&size>minimum){size=Math.max(minimum,size-1);title.style.fontSize=size+'px';}}document.body.dataset.layoutReady='true';})();</script>${editorialHighlightScript(style)}</body></html>`;
 }

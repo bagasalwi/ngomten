@@ -479,3 +479,45 @@ html.light textarea::placeholder {
   .render-chip[data-state="rendering"] { background: var(--dashboard-surface-alt); color: var(--dashboard-ink-soft); }
   .render-chip[data-state="failed"] { background: var(--dashboard-accent-soft); color: var(--dashboard-accent); }
 }
+
+/* Shared dashboard-world primitives for /dashboard and /content. One button,
+   panel, status and key-hint vocabulary instead of page-scoped copies. */
+@layer components {
+  .ui-button {
+    display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem;
+    padding: .625rem 1rem; border: 1px solid transparent; border-radius: .625rem;
+    font-size: .8125rem; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+  .ui-button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
+  .ui-button:disabled { cursor: not-allowed; opacity: .55; }
+  .ui-button--primary { background: var(--dashboard-accent); color: var(--dashboard-accent-ink); }
+  .ui-button--primary:hover { background: color-mix(in srgb, var(--dashboard-accent) 86%, var(--dashboard-ink)); }
+  .ui-button--quiet { border-color: var(--dashboard-line-strong); background: var(--dashboard-surface); color: var(--dashboard-ink); }
+  .ui-button--quiet:hover { border-color: var(--dashboard-ink); }
+  .ui-button--danger { border-color: var(--dashboard-accent); background: var(--dashboard-surface); color: var(--dashboard-accent); }
+  .ui-button--danger:hover { background: var(--dashboard-accent-soft); }
+
+  .ui-panel { min-width: 0; border: 1px solid var(--dashboard-line); border-radius: .875rem; background: var(--dashboard-surface); }
+  .ui-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--dashboard-line); }
+  .ui-panel__head h2 { margin: 0; font-size: 1rem; font-weight: 750; letter-spacing: -.01em; }
+
+  .ui-link { color: var(--dashboard-ink-soft); font-size: .8125rem; font-weight: 700; text-decoration: none; text-underline-offset: .2em; }
+  .ui-link:hover { color: var(--dashboard-accent); text-decoration: underline; }
+  .ui-link:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; border-radius: .25rem; }
+
+  .ui-status { display: inline-flex; align-items: center; gap: .375rem; min-height: 1.5rem; padding: .125rem .5rem; border-radius: 999px; background: var(--dashboard-surface-alt); color: var(--dashboard-muted); font-size: .75rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .ui-status::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
+  .ui-status[data-stage="generated"] { background: color-mix(in srgb, var(--dashboard-status-generated) 12%, transparent); color: var(--dashboard-status-generated); }
+  .ui-status[data-stage="rendered"] { background: color-mix(in srgb, var(--dashboard-status-rendered) 12%, transparent); color: var(--dashboard-status-rendered); }
+  .ui-status[data-stage="failed"] { background: var(--dashboard-accent-soft); color: var(--dashboard-accent); }
+
+  .ui-kbd { display: inline-grid; min-width: 1.5rem; height: 1.5rem; place-items: center; padding: 0 .375rem; border: 1px solid var(--dashboard-line-strong); border-bottom-width: 2px; border-radius: .375rem; background: var(--dashboard-surface-alt); color: var(--dashboard-ink-soft); font-family: inherit; font-size: .6875rem; font-weight: 700; line-height: 1; }
+
+  .ui-empty { display: grid; justify-items: center; gap: .5rem; padding: 3rem 1.25rem; text-align: center; }
+  .ui-empty h3 { margin: 0; font-size: 1rem; font-weight: 750; }
+  .ui-empty p { max-width: 26rem; margin: 0; color: var(--dashboard-muted); font-size: .875rem; line-height: 1.5; }
+  .ui-empty .ui-button { margin-top: .5rem; }
+
+  @media (prefers-reduced-motion: reduce) { .ui-button { transition: none; } }
+}

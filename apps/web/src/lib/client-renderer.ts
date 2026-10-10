@@ -21,6 +21,7 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
       tertiary: sourceUrl(content.tertiaryImage, manifest.sources),
     },
     logoUrl: manifest.logoUrl,
+    logoAltUrl: manifest.logoAltUrl,
     footerUrl: manifest.footerUrl,
     style: mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>),
   });

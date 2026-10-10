@@ -1,10 +1,11 @@
 import { renderNewsPosterHtml } from "./news-poster";
+import { renderSingleImageHtml } from "./single-image";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -26,7 +27,14 @@ export interface ImageSlideInput {
   /** URL gambar yang sudah di-resolve oleh pemanggil (storage URL, route renderer, dsb). */
   images: { primary?: string; secondary?: string; tertiary?: string };
   logoUrl?: string;
+  /** Ngobrolin Kultur logo for designs with a double-logo option. */
+  logoAltUrl?: string;
   footerUrl?: string;
+  /**
+   * Pre-resolved custom footer (the server renderer passes a data URI, since a
+   * relative /api/storage path cannot load inside a captured document).
+   */
+  customFooterUrl?: string;
   style: Record<string, any>;
 }
 
@@ -44,7 +52,11 @@ export function slideEditorialCopy(slideType: string | undefined, content: Recor
  * Menambah template baru cukup di sini, bukan di tiap renderer.
  */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
-  const { design, content: c, images, logoUrl, footerUrl, style } = input;
+  const { design, content: c, images, logoUrl } = input;
+  // A resolved custom footer travels as the footer image, so every design picks it up unchanged.
+  const useResolvedFooter = Boolean(input.customFooterUrl) && input.style?.footerType === "custom";
+  const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
+  const style = useResolvedFooter ? { ...input.style, footerType: "official-socials" } : input.style;
   const { headline, summary } = slideEditorialCopy(input.slideType, c);
 
   if (input.slideType === "fullImage") {
@@ -53,6 +65,8 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
       headline: text(c.headline), source: text(c.source), overlay: c.overlay, style,
     });
   }
+
+  if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, style });
 
   if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, style });
 

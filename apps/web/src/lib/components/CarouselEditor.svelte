@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
+  import { page } from "$app/stores";
   import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, resolveEditorialStyles, slideEditorialCopy } from "@mokusocial/template-engine";
   import type { OutputRenderState } from "$lib/workflow";
   import StudioShell from "./StudioShell.svelte";
@@ -10,6 +11,7 @@
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
   import { capitalizeWords } from "$lib/text";
+  import { editorialInputFor } from "$lib/editorial-input";
 
   /** Page data; slides and assets are updated optimistically through this binding. */
   export let data: any;
@@ -32,6 +34,13 @@
   $: imageAssets = assets.filter((asset: any) => asset.type === "image" && asset.role !== "render");
   $: design = imageDesignForTemplate(output?.templateId);
   $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
+  $: isSingleImage = design === "single-image";
+  $: currentUserName = $page.data?.user?.name || $page.data?.user?.username || "";
+  // Single image: a cover without a byline yet starts with the signed-in user's name.
+  $: if (isSingleImage && currentSlide?.templateSlideType === "cover" && currentSlide.content.author === undefined && currentUserName) {
+    currentSlide.content = { ...currentSlide.content, author: currentUserName, bylinePrefix: currentSlide.content.bylinePrefix ?? "Oleh" };
+    void handleUpdateSlideContent();
+  }
   $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images";
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
   $: carouselTemplateOptions = IMAGE_DESIGNS
@@ -80,19 +89,7 @@
   }
 
   function editorialInput(slide: any) {
-    return {
-      design: design!, slideType: slide.templateSlideType,
-      ...slideEditorialCopy(slide.templateSlideType, slide.content),
-      category: slide.content.badge,
-      source: slide.content.source, facts: slide.content.facts, imageUrl: slideImageUrl(slide),
-      secondaryImageUrl: slideImageUrl({ content: { image: slide.content.secondaryImage } }),
-      tertiaryImageUrl: slideImageUrl({ content: { image: slide.content.tertiaryImage } }),
-      cropX: slide.content.cropX, cropY: slide.content.cropY,
-      secondaryCropX: slide.content.secondaryCropX, secondaryCropY: slide.content.secondaryCropY,
-      tertiaryCropX: slide.content.tertiaryCropX, tertiaryCropY: slide.content.tertiaryCropY,
-      style: { ...output?.config, ...output?.config?.editorialStyle, ...slide.styleOverrides, ...slide.styleOverrides?.editorialStyle },
-      overlay: slide.content.overlay,
-    };
+    return editorialInputFor(design!, slide, output, assets);
   }
 
   // --- Inspector ---
@@ -302,7 +299,15 @@
     isSavingCarouselDefault = true;
     carouselDefaultMessage = "";
     try {
-      await onSaveTemplateDefault(output.templateId, { ...(output.config || {}), ...(currentSlide.styleOverrides || {}) });
+      // Page styles live on the slide as editorial keys (headline, byline, backgroundColor…);
+      // the template default only keeps them under editorialStyle, so nest them there.
+      const { variantId, editorialStyle: nestedStyle, ...pageStyle } = currentSlide.styleOverrides || {};
+      const config = output.config || {};
+      await onSaveTemplateDefault(output.templateId, {
+        ...config,
+        ...(variantId ? { variantId } : {}),
+        editorialStyle: { ...(config.editorialStyle || {}), ...(nestedStyle || {}), ...pageStyle },
+      });
       carouselDefaultMessage = "Default template tersimpan untuk output baru.";
     } catch (error) {
       carouselDefaultMessage = error instanceof Error ? error.message : "Gagal menyimpan default carousel.";
@@ -638,6 +643,28 @@
             {/if}
           </section>
 
+          {#if isSingleImage && currentSlide.templateSlideType === "cover"}
+            <section class="ins-section">
+              <div class="ins-heading">
+                <h3>Byline</h3>
+                <label class="ins-check"><input type="checkbox" checked={currentSlide.content.showByline !== false} on:change={(event) => { currentSlide.content = { ...currentSlide.content, showByline: event.currentTarget.checked }; void handleUpdateSlideContent(); }} />Tampilkan</label>
+              </div>
+              {#if currentSlide.content.showByline !== false}
+                <div class="byline-fields">
+                  <label for="slide-byline-prefix" class="ins-label">Awalan
+                    <input id="slide-byline-prefix" type="text" value={currentSlide.content.bylinePrefix ?? "Oleh"} on:input={(event) => updateSlideField("bylinePrefix", event.currentTarget.value)} placeholder="Oleh" class="ins-input" />
+                  </label>
+                  <label for="slide-byline-author" class="ins-label">Nama penulis
+                    <input id="slide-byline-author" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} placeholder="Nama penulis" class="ins-input" />
+                  </label>
+                </div>
+                {#if currentUserName && currentSlide.content.author !== currentUserName}
+                  <button type="button" class="ins-suggestion" on:click={() => updateSlideField("author", currentUserName)}><span>Nama akun: {currentUserName}</span><strong>Pakai</strong></button>
+                {/if}
+              {/if}
+            </section>
+          {/if}
+
           {#if currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section">
               <label for="slide-field-6" class="ins-label">Sumber / hak cipta
@@ -713,14 +740,14 @@
 
           {#if currentSlide.templateSlideType !== "fullImage"}
             <section class="ins-section">
-              <CarouselDesignControls value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}
 
         <section class="ins-section">
           <EditorialStyleControls
-            showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
+            showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
             showDecorations={true}
             value={currentEditorialControls}
             source={currentSlide.content.source || ""}
@@ -728,6 +755,8 @@
             showCategory={currentSlide.templateSlideType !== "fullImage"}
             showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images"}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
+            showByline={isSingleImage}
+            showFooter={currentSlide.templateSlideType !== "fullImage"}
             adaptiveHeadline={false}
             on:change={(event) => handleUpdateSlideStyle(event.detail)}
           />
@@ -784,6 +813,7 @@
 {/if}
 
 <style>
+  .byline-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
   .carousel-pager { grid-auto-columns: auto; align-items: center; }
   .carousel-pager__count { min-width: 3.25rem; color: var(--dashboard-ink); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
   .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

@@ -1,3 +1,4 @@
+import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
@@ -80,7 +81,6 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   const baseSize = styles.headline.fontSize || 58;
   const headlineSize = !styles.headline.autoFit ? baseSize : rows.length >= 4 ? Math.min(baseSize, 50) : rows.length === 3 ? Math.min(baseSize, 54) : baseSize;
   const logo = esc(input.logoUrl || "/logos/logo-mokultur.png");
-  const footer = esc(input.footerUrl || "/logos/footer-mokultur.png");
   const media = input.imageUrl
     ? `<img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%">`
     : `<div class="missing">Pilih gambar utama</div>`;
@@ -105,7 +105,7 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   dd{margin:0;font-family:${font(styles.headline.fontFamily)};font-size:2.6cqw;font-weight:700;line-height:1.2;color:#050505;overflow-wrap:anywhere}
   .fact:not(:has(dt)){grid-template-columns:1fr}
   .source{margin-top:1.8cqw;font-family:${font(styles.source.fontFamily)};font-size:${(styles.source.fontSize || 16) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${styles.source.textAlign};color:${styles.source.color};overflow-wrap:anywhere}
-  .footer{margin-top:auto;height:2.8cqw;display:flex;justify-content:center}.footer img{height:100%;object-fit:contain}
+  .footer{margin-top:auto;width:100%}
   ${editorialDecorationCss(styles, ".badge")}
   </style></head><body><main>
     <div class="media">${media}${styles.logoVisible ? `<div class="logo"><img src="${logo}" alt="Mokultur"></div>` : ""}</div>
@@ -114,7 +114,7 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
       <h1>${formatEditorialText(headline)}</h1>
       ${factMarkup}
       ${source ? `<div class="source">${esc(source)}</div>` : ""}
-      <div class="footer"><img src="${footer}" alt="Instagram @mokultur, mokultur.com, TikTok @mokultur"></div>
+      <div class="footer">${editorialFooterHtml(styles, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 2.8)}</div>
     </section>
   </main><script>document.fonts.ready.then(()=>document.body.dataset.layoutReady="true")</script>${editorialHighlightScript(styles)}</body></html>`;
 }

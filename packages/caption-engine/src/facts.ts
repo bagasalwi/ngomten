@@ -229,7 +229,7 @@ export interface FieldProvenance {
 }
 export type MetadataProvenance = Record<MetadataField | "copyright", FieldProvenance>;
 
-export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBlock?: boolean; webSearch?: boolean } = {}): string {
+export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBlock?: boolean; webSearch?: boolean; searchResults?: boolean } = {}): string {
   const v = (x?: VerifiedFact) => usableFact(x) ?? "TBA";
   const cr = (f.copyright ?? []).map((c) => c.value);
   if (opts.webSearch) {
@@ -244,7 +244,9 @@ export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBloc
       "",
       "ATURAN FAKTA:",
       "- Nilai di atas yang bukan TBA wajib disalin apa adanya.",
-      "- Untuk field TBA, cari lewat Google Search: judul resmi (dan judul Jepang), studio animasi, genre/status, tanggal atau periode rilis, serta pemegang hak cipta resmi (mangaka / penerbit / production committee).",
+      opts.searchResults
+        ? "- Untuk field TBA, ambil dari HASIL PENCARIAN WEB di bawah: judul resmi (dan judul Jepang), studio animasi, genre/status, tanggal atau periode rilis, serta pemegang hak cipta resmi (mangaka / penerbit / production committee)."
+        : "- Untuk field TBA, cari lewat Google Search: judul resmi (dan judul Jepang), studio animasi, genre/status, tanggal atau periode rilis, serta pemegang hak cipta resmi (mangaka / penerbit / production committee).",
       "- Jangan mengarang. Kalau tetap tidak ditemukan, tulis Belum diumumkan, dan jangan tulis baris © yang tidak bisa dipastikan.",
       "- Jika entity type person/studio/company/event, subjek bukan judul anime.",
     ].join("\n");

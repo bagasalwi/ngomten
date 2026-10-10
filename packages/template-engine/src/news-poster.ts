@@ -1,3 +1,4 @@
+import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
@@ -31,6 +32,6 @@ export function renderNewsPosterHtml(input: EditorialInput): string {
   <div class="photo">${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : '<span class="missing">Pilih gambar</span>'}</div>
   ${style.logoVisible ? `<div class="brand"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
   <section class="panel"><div class="editorial-category-row">${renderCategoryBadges(input.category, "MOKULTUR NEWS", "category")}</div><div class="copy"><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}</div>
-  ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}<img class="footer" src="${esc(input.footerUrl || "/logos/footer-mokultur.png")}" alt="Mokultur socials"></section>
+  ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}${editorialFooterHtml(style, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.2, style.source.color)}</section>
   </main><script>(async()=>{try{await document.fonts.ready;const copy=document.querySelector('.copy'),title=document.querySelector('h1');if(${style.headline.autoFit}){let size=parseFloat(getComputedStyle(title).fontSize);const min=28*document.querySelector('main').clientWidth/1080;while(copy.scrollHeight>copy.clientHeight+1&&size>min){size=Math.max(min,size-1);title.style.fontSize=size+'px';}}}finally{document.body.dataset.layoutReady='true';}})();</script>${editorialHighlightScript(style)}</body></html>`;
 }

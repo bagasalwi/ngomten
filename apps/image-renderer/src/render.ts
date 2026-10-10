@@ -6,7 +6,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml, resolveEditorialAsset, templateRegistry } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
 
 let browserInstance: Browser | null = null;
 
@@ -99,6 +99,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     const page = await context.newPage();
     const brand = async (filename: string) => `data:image/png;base64,${(await fs.readFile(new URL(`../../web/static/logos/${filename}`, import.meta.url))).toString("base64")}`;
     const logoUrl = design ? await brand("logo-mokultur.png") : "";
+    const logoAltUrl = design === "single-image" ? await brand("logo-ngobrolin.png") : "";
     const footerUrl = design ? await brand("footer-mokultur.png") : "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);
@@ -112,6 +113,10 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const imageUrl = design ? await resolveImage(slideData.image) : undefined;
       if (design && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const slideStyle = mergeSlideStyle(output.config as Record<string, any>, slide.styleOverrides as Record<string, any>);
+      // Uploaded footers live in storage; serve them through the render route like source images.
+      const customFooter = slideStyle.footerType === "custom" && slideStyle.customFooterUrl && validReelsBrandUrl(slideStyle.customFooterUrl)
+        ? renderAssetUrl(String(slideStyle.customFooterUrl).replace(/^\/api\/storage\//, ""))
+        : undefined;
       const html = design
         ? renderImageSlideHtml({
             design,
@@ -125,7 +130,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               tertiary: design === "news-new" ? await resolveImage(slideData.tertiaryImage) : undefined,
             },
             logoUrl,
+            logoAltUrl,
             footerUrl,
+            customFooterUrl: customFooter,
             style: slideStyle,
           })
         : output.templateId === "tmpl_mokultur_white_images"

@@ -2,7 +2,7 @@
   import EditorialPreview from '$lib/components/EditorialPreview.svelte';
   import ScaledPreview from '$lib/components/ScaledPreview.svelte';
   import Icon from '$lib/components/Icon.svelte';
-  import { imageDesignForTemplate, getBuiltInTemplateDefaults } from '@mokusocial/template-engine';
+  import { imageDesignForTemplate, getBuiltInTemplateDefaults, easyImageTemplate } from '@mokusocial/template-engine';
   export let data;
   $: templates = data.templates || [];
   let filter = 'all';
@@ -26,7 +26,7 @@
         {:else}
           <div class="video-placeholder"><Icon name="film" size={36}/><span>Template video</span><span>{defaults.width || 1080} × {defaults.height || 1920}</span></div>
         {/if}
-        <div class="catalog-copy"><h2>{template.name}</h2><p>{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {defaults.width || 1080} × {defaults.height || 1350}</p><a href="/content/new">Buat konten <Icon name="plus" size={14}/></a></div>
+        <div class="catalog-copy"><h2>{template.name}</h2><p>{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {defaults.width || 1080} × {defaults.height || 1350}</p><a href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}>Buat konten <Icon name="plus" size={14}/></a></div>
       </article>
     {/each}
   </div>

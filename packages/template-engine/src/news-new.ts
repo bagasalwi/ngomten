@@ -1,3 +1,4 @@
+import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
@@ -78,7 +79,6 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
   const source = input.source?.trim() || "";
   const headlineSize = styles.headline.fontSize || 60;
   const logo = escapeEditorialText(input.logoUrl || "/logos/logo-mokultur.png");
-  const footer = escapeEditorialText(input.footerUrl || "/logos/footer-mokultur.png");
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
   ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:${styles.backgroundColor || "#FFFFFF"};color:#050505;container-type:inline-size}main{position:relative;width:100%;height:auto;aspect-ratio:1080/1350;overflow:hidden;background:${styles.backgroundColor || "#FFFFFF"};display:flex;flex-direction:column;--adaptive-media-height:72.5cqw}
   .media{border-radius:${(styles.mediaRadius ?? 0) / 10.8}cqw;position:relative;flex:0 0 var(--adaptive-media-height);height:var(--adaptive-media-height);display:grid;background:#101010;overflow:hidden}.media.count-1{grid-template-columns:1fr}.media.count-2{grid-template-columns:1fr 1fr}.media.count-3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.panel{position:relative;overflow:hidden;border-color:#101010;border-style:solid;border-width:0}.panel img{width:100%;height:100%;display:block;object-fit:${styles.mediaFit}}.count-2 .panel-1{border-right-width:.37cqw}.count-3 .panel-1{grid-row:1/3;border-right-width:.37cqw}.count-3 .panel-2{border-bottom-width:.19cqw}.count-3 .panel-3{border-top-width:.19cqw}.missing{display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.59cqw;grid-column:1/-1;grid-row:1/-1}
@@ -88,7 +88,7 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
   .highlight{max-width:100%;margin-top:1.8%;padding:.46cqw 1.2cqw .56cqw;background:${styles.category.backgroundColor};color:${styles.category.color};font-family:${fontFamily(styles.category.fontFamily)};font-size:${Math.round(styles.category.fontSize || 20) / 10.8}cqw;font-weight:${styles.category.fontWeight};line-height:1.1;letter-spacing:${(styles.category.letterSpacing || 0) / 10.8}cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   h1{width:100%;margin:2.4% 0 0;font-family:${fontFamily(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};color:${styles.headline.color};text-align:${styles.headline.textAlign};overflow-wrap:anywhere}h1 strong{font-weight:900}h1 em{font-style:italic}
   .source{width:94%;margin-top:1.4%;font-family:${fontFamily(styles.source.fontFamily)};font-size:${(styles.source.fontSize || 18) / 10.8}cqw;line-height:1.25;font-weight:${styles.source.fontWeight};color:${styles.source.color};text-align:${styles.source.textAlign};overflow-wrap:anywhere}.summary{width:94%;margin:2.3% 0 0;font-family:${fontFamily(styles.summary.fontFamily)};font-size:${(styles.summary.fontSize || 24) / 10.8}cqw;line-height:${styles.summary.lineHeight};font-weight:${styles.summary.fontWeight};color:${styles.summary.color};text-align:${styles.summary.textAlign};overflow-wrap:anywhere}
-  .footer{width:34%;height:2.78cqw;margin-top:auto}.footer img{width:100%;height:100%;object-fit:contain}
+  .footer{width:100%;margin-top:auto}
   ${editorialDecorationCss(styles, ".highlight")}
   </style></head><body><main data-adaptive-canvas data-adaptive-frame data-media-max="783" data-media-min="548" data-headline-min="28">
     <div class="media count-${count}" data-adaptive-media>${panelMarkup(images)}</div>
@@ -99,7 +99,7 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
       <h1 data-adaptive-headline data-auto-fit="${styles.headline.autoFit}">${formatEditorialText(headline)}</h1>
       ${source ? `<div class="source">${escapeEditorialText(source)}</div>` : ""}
       ${summary ? `<p class="summary">${escapeEditorialText(summary)}</p>` : ""}
-      <div class="footer"><img src="${footer}" alt="Instagram @mokultur, mokultur.com, TikTok @mokultur"></div>
+      <div class="footer">${editorialFooterHtml(styles, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 2.78)}</div>
     </section>
   </main>${adaptiveImageLayoutScript()}${editorialHighlightScript(styles)}</body></html>`;
 }

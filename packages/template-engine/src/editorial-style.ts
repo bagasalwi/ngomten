@@ -1,5 +1,12 @@
 import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
 import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
+import { INTER_FONT_FACE } from "./fonts/inter";
+import { validReelsBrandUrl } from "./reels-card";
+
+export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
+export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
+/** Designs whose layout has always carried the social footer; the rest default to none. */
+const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster"];
 export type EditorialTextAlign = "left" | "center" | "right";
 
 
@@ -13,8 +20,8 @@ export const EDITORIAL_FONT_OPTIONS = [
   { id: "georgia", label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
 ] as const;
 
-/** Loaded inside isolated preview and capture documents when Nunito Sans is selected. */
-export const EDITORIAL_FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap');" + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES;
+/** Loaded inside isolated preview and capture documents. Only Nunito Sans comes from the network. */
+export const EDITORIAL_FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap');" + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
 
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
 
@@ -41,12 +48,29 @@ export interface EditorialStyleOverrides {
   category?: EditorialTextStyle;
   source?: EditorialTextStyle;
   summary?: EditorialTextStyle;
+  byline?: EditorialTextStyle;
   backgroundColor?: string;
   mediaFit?: "cover" | "contain";
   mediaRadius?: number;
   logoScale?: number;
   logoVisible?: boolean;
   logoPosition?: EditorialTextAlign;
+  /** Single image: photo height as a percentage of the canvas. */
+  photoHeight?: number;
+  /** Single image: how far the panel colour fades up into the photo, 0–100. */
+  gradientStrength?: number;
+  /** Single image: headline → source and source → byline spacing, export px. */
+  sourceGap?: number;
+  bylineGap?: number;
+  /** Single image: logo beside the category or over the top of the photo. */
+  logoPlacement?: "inline" | "top";
+  logoVariant?: "mokultur" | "ngobrolin" | "dual";
+  /** Footer, same choices as reels: social image, logo, text, uploaded image, none. */
+  footerType?: EditorialFooterType;
+  customFooterUrl?: string;
+  footerText?: string;
+  footerScale?: number;
+  footerAlign?: EditorialTextAlign;
 }
 
 export interface ResolvedEditorialStyles {
@@ -54,12 +78,24 @@ export interface ResolvedEditorialStyles {
   category: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "backgroundColor" | "textAlign" | "backgroundEnabled" | "backgroundRadius">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
   source: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "textAlign">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
   summary: ResolvedEditorialStyles["headline"];
+  byline: ResolvedEditorialStyles["source"];
   backgroundColor?: string;
   mediaFit: "cover" | "contain";
   mediaRadius?: number;
   logoScale: number;
   logoVisible: boolean;
   logoPosition: EditorialTextAlign;
+  photoHeight: number;
+  gradientStrength: number;
+  sourceGap: number;
+  bylineGap: number;
+  logoPlacement: "inline" | "top";
+  logoVariant: "mokultur" | "ngobrolin" | "dual";
+  footerType: EditorialFooterType;
+  customFooterUrl: string;
+  footerText: string;
+  footerScale: number;
+  footerAlign: EditorialTextAlign;
 }
 
 const defaults = {
@@ -143,19 +179,32 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
   const root = input || {};
   const isWhite = ["classic", "news-new", "fact-card", "notes", "news-poster"].includes(design);
   const poster = design === "news-poster";
+  const single = design === "single-image";
   const foreground = isWhite ? "#000000" : "#faf4e3";
   const sourceColor = isWhite ? "#334155" : "#faf4e3";
   return {
-    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}) }, root, "headline"),
-    category: textStyle(root.category, { ...defaults.category, backgroundRadius: ["classic", "spotlight", "fact-card", "pop-culture-spotlight", "culture-collage"].includes(design) ? 6 : 0, ...(design === "news-new" ? { textAlign: "center" } : {}), ...(poster ? { backgroundColor: "#FFFFFF", textAlign: "center" } : {}) }, root, "category"),
-    source: textStyle(root.source, { ...defaults.source, color: sourceColor, ...(poster ? { textAlign: "center" } : {}) }, root, "source"),
+    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}), ...(single ? { lineHeight: 1.08, letterSpacing: -1.2 } : {}) }, root, "headline"),
+    category: textStyle(root.category, { ...defaults.category, backgroundRadius: ["classic", "spotlight", "fact-card", "pop-culture-spotlight", "culture-collage", "single-image"].includes(design) ? 6 : 0, ...(design === "news-new" ? { textAlign: "center" } : {}), ...(poster ? { backgroundColor: "#FFFFFF", textAlign: "center" } : {}) }, root, "category"),
+    source: textStyle(root.source, { ...defaults.source, color: single ? "#D5D0C3" : sourceColor, ...(poster ? { textAlign: "center" } : {}) }, root, "source"),
+    byline: textStyle(root.byline, { ...defaults.source, fontWeight: 400, color: single ? "#D5D0C3" : sourceColor }, root, "byline"),
     summary: textStyle(root.summary, { ...defaults.headline, fontSize: 24, fontWeight: 500, lineHeight: 1.4, color: isWhite ? "#475569" : "#D5D0C3", ...(poster ? { textAlign: "center", color: "#222222", lineHeight: 1.25 } : {}) }, root, "summary"),
-    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
+    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : single ? "#13151B" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
     mediaFit: root.mediaFit === "contain" ? "contain" : "cover",
     mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 32 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
     logoScale: clamp(root.logoScale, 0.4, 1.8, 1),
     logoVisible: root.logoVisible !== false,
     logoPosition: align(root.logoPosition, "left"),
+    photoHeight: clamp(root.photoHeight, 35, 75, 58),
+    gradientStrength: clamp(root.gradientStrength, 0, 100, 60),
+    sourceGap: clamp(root.sourceGap, 0, 120, 16),
+    bylineGap: clamp(root.bylineGap, 0, 240, 56),
+    logoPlacement: root.logoPlacement === "top" ? "top" : "inline",
+    logoVariant: root.logoVariant === "ngobrolin" || root.logoVariant === "dual" ? root.logoVariant : "mokultur",
+    footerType: EDITORIAL_FOOTER_TYPES.includes(root.footerType) ? root.footerType : FOOTER_BY_DEFAULT.includes(design) ? "official-socials" : "none",
+    customFooterUrl: typeof root.customFooterUrl === "string" && validReelsBrandUrl(root.customFooterUrl) ? root.customFooterUrl : "",
+    footerText: typeof root.footerText === "string" ? root.footerText.slice(0, 60) : "@mokultur",
+    footerScale: clamp(root.footerScale, 0.4, 1.8, 1),
+    footerAlign: align(root.footerAlign, design === "news-new" ? "left" : "center"),
   };
 }
 
@@ -163,7 +212,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || Array.isArray(input)) return "styleOverrides must be an object";
   const value = input as Record<string, any>;
-  for (const key of ["headline", "category", "source", "summary"]) {
+  for (const key of ["headline", "category", "source", "summary", "byline"]) {
     if (value[key] !== undefined && (typeof value[key] !== "object" || Array.isArray(value[key]))) return `${key} style must be an object`;
   }
   if (value.backgroundColor !== undefined && (typeof value.backgroundColor !== "string" || !/^#[0-9a-f]{6}$/i.test(value.backgroundColor))) return "backgroundColor must be a hex color";
@@ -172,7 +221,18 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.logoScale !== undefined && (!Number.isFinite(Number(value.logoScale)) || Number(value.logoScale) < 0.4 || Number(value.logoScale) > 1.8)) return "logoScale must be between 0.4 and 1.8";
   if (value.logoVisible !== undefined && typeof value.logoVisible !== "boolean") return "logoVisible must be boolean";
   if (value.logoPosition !== undefined && !alignments.has(value.logoPosition)) return "logoPosition must be left, center, or right";
-  for (const key of ["headline", "category", "source", "summary"]) {
+  if (value.photoHeight !== undefined && (!Number.isFinite(Number(value.photoHeight)) || Number(value.photoHeight) < 35 || Number(value.photoHeight) > 75)) return "photoHeight must be between 35 and 75";
+  if (value.sourceGap !== undefined && (!Number.isFinite(Number(value.sourceGap)) || Number(value.sourceGap) < 0 || Number(value.sourceGap) > 120)) return "sourceGap must be between 0 and 120";
+  if (value.bylineGap !== undefined && (!Number.isFinite(Number(value.bylineGap)) || Number(value.bylineGap) < 0 || Number(value.bylineGap) > 240)) return "bylineGap must be between 0 and 240";
+  if (value.logoPlacement !== undefined && !["inline", "top"].includes(value.logoPlacement)) return "logoPlacement must be inline or top";
+  if (value.logoVariant !== undefined && !["mokultur", "ngobrolin", "dual"].includes(value.logoVariant)) return "logoVariant is invalid";
+  if (value.footerType !== undefined && !EDITORIAL_FOOTER_TYPES.includes(value.footerType)) return "footerType is invalid";
+  if (value.customFooterUrl !== undefined && !validReelsBrandUrl(value.customFooterUrl)) return "Gunakan gambar footer yang diunggah ke Mokusocial.";
+  if (value.footerText !== undefined && (typeof value.footerText !== "string" || value.footerText.length > 60)) return "footerText must be at most 60 characters";
+  if (value.footerScale !== undefined && (!Number.isFinite(Number(value.footerScale)) || Number(value.footerScale) < 0.4 || Number(value.footerScale) > 1.8)) return "footerScale must be between 0.4 and 1.8";
+  if (value.footerAlign !== undefined && !alignments.has(value.footerAlign)) return "footerAlign must be left, center, or right";
+  if (value.gradientStrength !== undefined && (!Number.isFinite(Number(value.gradientStrength)) || Number(value.gradientStrength) < 0 || Number(value.gradientStrength) > 100)) return "gradientStrength must be between 0 and 100";
+  for (const key of ["headline", "category", "source", "summary", "byline"]) {
     const style = value[key];
     if (!style) continue;
     if (style.fontFamily !== undefined && !fontIds.has(style.fontFamily)) return `${key}.fontFamily is not supported`;

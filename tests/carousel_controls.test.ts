@@ -22,7 +22,7 @@ test('new carousel templates resolve in the registry, defaults, and renderer', (
 });
 
 test('manual title styling is honored across image designs', () => {
-  for(const design of ['classic','spotlight','news-new','fact-card','cinema','notes','news-poster'] as const) {
+  for(const design of ['classic','spotlight','news-new','fact-card','cinema','notes','news-poster','single-image'] as const) {
     const html=renderImageSlideHtml({design,slideType:'cover',content:{title:'Headline',facts:'A: One\nB: Two\nC: Three\nD: Four'},images:{primary:'/image.png'},style:{headline:{fontSize:84,fontWeight:400,lineHeight:1.6,color:'#a32332',textAlign:'right',autoFit:false},mediaFit:'contain'}});
     expect(html).toContain('font-size:7.777777777777778cqw');
     expect(html).toContain('font-weight:400');

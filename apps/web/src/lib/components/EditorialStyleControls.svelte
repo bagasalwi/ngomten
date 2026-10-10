@@ -13,6 +13,35 @@
   export let showDecorations = false;
   export let showSourceInput = true;
   export let showLogo = true;
+  /** Single image: typography for the "Oleh <nama>" byline. */
+  export let showByline = false;
+  /** Image templates: reels-style footer (socials, logo, text, upload, none). */
+  export let showFooter = false;
+
+  let footerUploading = false;
+  let footerUploadError = "";
+  async function uploadFooter(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    footerUploading = true;
+    footerUploadError = "";
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("category", "footer");
+      const response = await fetch("/api/branding/upload", { method: "POST", body: form });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Gagal mengunggah gambar footer.");
+      value = { ...value, footerType: "custom", customFooterUrl: `/api/storage/${body.storageKey}` };
+      dispatch("change", value as EditorialStyleOverrides);
+    } catch (error) {
+      footerUploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar footer.";
+    } finally {
+      footerUploading = false;
+      input.value = "";
+    }
+  }
   export let compact = false;
   export let adaptiveHeadline = false;
 
@@ -22,9 +51,10 @@
     category: { backgroundEnabled: true, backgroundRadius: 0, fontFamily: "inter", fontSize: 24, fontWeight: 700, color: "#000000", backgroundColor: "#F1FF32", textAlign: "left" },
     summary: { fontFamily: "inter", fontSize: 24, fontWeight: 500, color: "#475569", lineHeight: 1.4, letterSpacing: 0, textAlign: "left", autoFit: false },
     source: { fontFamily: "inter", fontSize: 21, fontWeight: 500, color: "#FAF4E3", letterSpacing: 0, textAlign: "left" },
+    byline: { fontFamily: "inter", fontSize: 26, fontWeight: 400, color: "#D5D0C3", letterSpacing: 0, textAlign: "left" },
   };
 
-  function section(name: "headline" | "category" | "source" | "summary", styles: typeof value) {
+  function section(name: "headline" | "category" | "source" | "summary" | "byline", styles: typeof value) {
     const overrides = (styles as any)?.[name] || {};
     return { ...defaults[name], ...Object.fromEntries(Object.entries(overrides).filter(([, item]) => item !== undefined)) };
   }
@@ -33,6 +63,7 @@
   $: category = section("category", value);
   $: summaryStyle = section("summary", value);
   $: sourceStyle = section("source", value);
+  $: bylineStyle = section("byline", value);
 
   const categoryThemes = [
     { id: 'classic', name: 'Classic', color: '#151515', backgroundColor: '#F1FF32', backgroundEnabled: true, backgroundRadius: 8 },
@@ -54,7 +85,7 @@
     dispatch('change', value as EditorialStyleOverrides);
   }
 
-  function setStyle(name: "headline" | "category" | "source" | "summary", key: string, next: any) {
+  function setStyle(name: "headline" | "category" | "source" | "summary" | "byline", key: string, next: any) {
     const current = { ...((value as any)?.[name] || {}) };
     if (name === "headline" && key === "fontSize") current.autoFit = adaptiveHeadline;
     value = { ...value, [name]: { ...current, [key]: next } };
@@ -231,15 +262,70 @@
     </details>
   {/if}
 
+  {#if showByline}
+    <details>
+      <summary class="min-h-11 flex cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 py-3 font-semibold text-neutral-800 dark:border-white/10 dark:text-slate-200"><span>Byline</span><span class="text-xs font-normal text-neutral-500">Oleh …</span></summary>
+      <div class="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
+        <label class="space-y-1">Font
+          <select aria-label="Font byline" value={bylineStyle.fontFamily} on:change={(event) => setStyle("byline", "fontFamily", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white">{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select>
+        </label>
+        <label class="space-y-1">Ukuran (px)<input aria-label="Ukuran byline" type="number" min="10" max="60" step="1" value={bylineStyle.fontSize} on:input={(event) => setStyle("byline", "fontSize", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" /></label>
+        <label class="space-y-1">Ketebalan awalan
+          <select aria-label="Ketebalan byline" value={bylineStyle.fontWeight} on:change={(event) => setStyle("byline", "fontWeight", Number(event.currentTarget.value))} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value={300}>Light</option><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option></select>
+          <span class="block text-xs text-neutral-500">Nama penulis selalu tampil lebih tebal.</span>
+        </label>
+        <label class="space-y-1">Perataan byline<select aria-label="Perataan byline" value={bylineStyle.textAlign} on:change={e => setStyle('byline','textAlign',e.currentTarget.value)} class="min-h-11 w-full rounded-lg border px-2 dark:bg-[#0B0D11]"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label>
+        <HexColorControl label="Warna byline" value={bylineStyle.color} on:change={e => setStyle('byline','color',e.detail)} />
+      </div>
+    </details>
+  {/if}
+
   {#if showLogo}
     <div class="grid grid-cols-1 gap-3 border-t border-neutral-100 pt-3 dark:border-white/10 sm:grid-cols-3">
       <label class="space-y-1">Ukuran logo <span class="font-mono text-neutral-500">{Math.round(Number(value.logoScale ?? 1) * 100)}%</span>
         <input type="range" min="0.4" max="1.8" step="0.05" value={value.logoScale ?? 1} aria-label="Ukuran logo" on:input={(event) => setTop("logoScale", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
       </label>
       <label class="space-y-1">Posisi logo
-        <select value={value.logoPosition || "left"} aria-label="Posisi logo" on:change={(event) => setTop("logoPosition", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value="left">Kiri atas</option><option value="center">Tengah atas</option><option value="right">Kanan atas</option></select>
+        <select value={value.logoPosition || "left"} aria-label="Posisi logo" on:change={(event) => setTop("logoPosition", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white">{#if showByline}<option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>{:else}<option value="left">Kiri atas</option><option value="center">Tengah atas</option><option value="right">Kanan atas</option>{/if}</select>
       </label>
       <label class="flex min-h-11 items-center gap-2"><input type="checkbox" checked={value.logoVisible !== false} on:change={(event) => setTop("logoVisible", event.currentTarget.checked)} class="h-5 w-5 accent-black dark:accent-white" /> Tampilkan logo</label>
+    </div>
+  {/if}
+  {#if showFooter}
+    <div class="grid grid-cols-1 gap-3 border-t border-neutral-100 pt-3 dark:border-white/10 sm:grid-cols-2">
+      <label class="space-y-1 sm:col-span-2">Footer
+        <select aria-label="Isi footer" value={(value as any).footerType || ""} on:change={(event) => setTop("footerType", event.currentTarget.value || undefined)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white">
+          <option value="">Bawaan template</option>
+          <option value="official-socials">Gambar media sosial resmi</option>
+          <option value="logo-single">Logo Mokultur</option>
+          <option value="text">Teks</option>
+          <option value="custom">Unggah gambar sendiri</option>
+          <option value="none">Tanpa footer</option>
+        </select>
+      </label>
+      {#if (value as any).footerType === "text"}
+        <label class="space-y-1 sm:col-span-2">Teks footer
+          <input type="text" maxlength="60" value={(value as any).footerText ?? "@mokultur"} on:input={(event) => setTop("footerText", event.currentTarget.value)} placeholder="@mokultur" class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white" />
+        </label>
+      {/if}
+      {#if (value as any).footerType === "custom"}
+        <div class="flex flex-wrap items-center gap-2 sm:col-span-2">
+          {#if (value as any).customFooterUrl}<img src={(value as any).customFooterUrl} alt="Footer terpasang" class="h-6 max-w-[160px] object-contain" />{/if}
+          <label class="ins-mini-button cursor-pointer">{footerUploading ? "Mengunggah…" : (value as any).customFooterUrl ? "Ganti gambar" : "Pilih gambar footer"}
+            <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="sr-only" on:change={uploadFooter} disabled={footerUploading} />
+          </label>
+          <span class="text-xs text-neutral-500">PNG transparan disarankan.</span>
+          {#if footerUploadError}<p class="w-full text-xs text-red-700" role="alert">{footerUploadError}</p>{/if}
+        </div>
+      {/if}
+      {#if (value as any).footerType !== "none"}
+        <label class="space-y-1">Ukuran footer <span class="font-mono text-neutral-500">{Math.round(Number((value as any).footerScale ?? 1) * 100)}%</span>
+          <input type="range" min="0.4" max="1.8" step="0.05" value={(value as any).footerScale ?? 1} aria-label="Ukuran footer" on:input={(event) => setTop("footerScale", Number(event.currentTarget.value))} class="mt-2 w-full accent-black dark:accent-white" />
+        </label>
+        <label class="space-y-1">Posisi footer
+          <select aria-label="Posisi footer" value={(value as any).footerAlign || "center"} on:change={(event) => setTop("footerAlign", event.currentTarget.value)} class="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-2 text-neutral-900 dark:border-white/20 dark:bg-[#0B0D11] dark:text-white"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
+        </label>
+      {/if}
     </div>
   {/if}
 </div>

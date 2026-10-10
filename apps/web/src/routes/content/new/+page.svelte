@@ -1,14 +1,22 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
+  import { page } from "$app/stores";
+  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, resolveTemplateConfig } from "@mokusocial/template-engine";
   import Icon from "$lib/components/Icon.svelte";
+  import EditorialPreview from "$lib/components/EditorialPreview.svelte";
+  import ScaledPreview from "$lib/components/ScaledPreview.svelte";
 
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import type { WorkIdentity } from "@mokusocial/shared";
   let workIdentity: WorkIdentity = { title: "", entityType: "anime", season: "" };
 
-  let mode: "url" | "upload" | "text" = "url";
+  let mode: "template" | "url" | "upload" | "text" = "url";
+  /** Easy mode: the template a new content starts from, with no source needed. */
+  let easyTemplateId = EASY_IMAGE_TEMPLATES[0]?.id || "";
+  export let data: { templateDefaults?: Record<string, Record<string, any>> } = {};
+  /** Built-in defaults plus the admin-saved default, the same layering a new output gets. */
+  const easyStyle = (id: string) => { const d = resolveTemplateConfig(id, data.templateDefaults?.[id]) as Record<string, any>; return { ...d, ...(d.editorialStyle || {}) }; };
   let sourceUrl = "";
   let sourceText = "";
   let context = "";
@@ -21,6 +29,36 @@
   let errorMessage = "";
   const newsNewTemplateId = "tmpl_mokultur_news_new_images";
   $: imageTemplateOptions = IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(imageMode));
+
+  // Shortcuts deep-link here: ?mode=url|upload|text&imageMode=single|carousel&template=<id>.
+  let appliedSearch: string | null = null;
+  $: if ($page.url.search !== appliedSearch) applySearchParams($page.url.searchParams);
+  function applySearchParams(params: URLSearchParams) {
+    appliedSearch = $page.url.search;
+    const nextMode = params.get("mode");
+    if (nextMode === "template" || nextMode === "url" || nextMode === "upload" || nextMode === "text") mode = nextMode;
+    const easy = EASY_IMAGE_TEMPLATES.find((item) => item.id === params.get("template"));
+    if (mode === "template" && easy) easyTemplateId = easy.id;
+    const nextImageMode = params.get("imageMode");
+    if (nextImageMode === "single" || nextImageMode === "carousel") imageMode = nextImageMode;
+    const template = IMAGE_DESIGNS.find((item) => item.id === params.get("template") && item.allowedModes.includes(imageMode));
+    if (template) imageTemplateId = template.id;
+    else if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
+  }
+
+  async function startFromTemplate() {
+    if (!easyTemplateId) { errorMessage = "Pilih template terlebih dahulu."; return; }
+    isSubmitting = true;
+    try {
+      const response = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceType: "template", imageTemplateId: easyTemplateId }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Gagal membuat konten dari template.");
+      await goto(`/content/${body.content.id}`);
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : "Gagal membuat konten dari template.";
+      isSubmitting = false;
+    }
+  }
 
   function selectMode(nextMode: typeof mode) {
     mode = nextMode;
@@ -51,6 +89,7 @@
 
   async function handleSubmit() {
     errorMessage = "";
+    if (mode === "template") return startFromTemplate();
     if (mode === "url" && !sourceUrl.trim()) {
       errorMessage = "Masukkan link post atau video yang ingin diproses.";
       return;
@@ -128,8 +167,9 @@
   <div class="create-workspace rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-6">
     <fieldset class="create-source-kind">
       <legend class="mb-3 text-sm font-semibold text-neutral-800 dark:text-slate-200">Pilih source content</legend>
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {#each [
+          { key: "template", label: "Pakai template", icon: "templates", description: "Langsung isi gambar, judul, sumber" },
           { key: "url", label: "Post / video link", icon: "video", description: "X, YouTube, TikTok, Facebook" },
           { key: "upload", label: "Upload", icon: "assets", description: "Video, gambar, atau dokumen" },
           { key: "text", label: "Source Text", icon: "captions", description: "Materi editorial tertulis" },
@@ -150,7 +190,22 @@
     </fieldset>
 
     <div class="create-source space-y-4">
-      {#if mode === "url"}
+      {#if mode === "template"}
+        <fieldset>
+          <legend class="mb-1.5 text-sm font-semibold text-neutral-800 dark:text-slate-200">Pilih template</legend>
+          <p class="mb-3 text-xs text-neutral-500 dark:text-slate-400">Tanpa link atau konteks. Template terbuka dengan placeholder, lalu isi gambar, kategori, judul, sumber, dan byline.</p>
+          <div class="easy-templates">
+            {#each EASY_IMAGE_TEMPLATES as template (template.id)}
+              <button type="button" class="easy-template" aria-pressed={easyTemplateId === template.id} on:click={() => (easyTemplateId = template.id)} on:dblclick={startFromTemplate}>
+                <span class="easy-template__preview" aria-hidden="true">
+                  <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{ design: template.design, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
+                </span>
+                <span class="easy-template__name">{template.name}</span>
+              </button>
+            {/each}
+          </div>
+        </fieldset>
+      {:else if mode === "url"}
         <div>
           <label for="sourceUrl" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">Link post atau video</label>
           <input id="sourceUrl" type="url" bind:value={sourceUrl} placeholder="https://www.youtube.com/watch?v=..." class="w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white" />
@@ -202,6 +257,7 @@
         </div>
       {/if}
 
+      {#if mode !== "template"}
       <div>
         <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <label for="context" class="text-sm font-semibold text-neutral-800 dark:text-slate-200">Editorial Context &amp; Angle</label>
@@ -210,19 +266,20 @@
         <textarea id="context" bind:value={context} rows="4" placeholder="Sudut pandang, fokus cerita, dan konteks yang harus dipahami AI…" class="w-full rounded-lg border border-neutral-300 bg-white p-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white"></textarea>
         <p class="mt-1.5 text-xs leading-relaxed text-neutral-500 dark:text-slate-400">AI Caption dimulai segera setelah source tersimpan. Video akan menyiapkan draft Studio &amp; Reels tanpa auto-render.</p>
       </div>
+      {/if}
     </div>
 
-    <aside class="create-identity"><WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} /></aside>
+    {#if mode !== "template"}<aside class="create-identity"><WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} /></aside>{/if}
 
     <div class="create-submit flex flex-col-reverse gap-3 border-t border-neutral-200 pt-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
       <a href="/content" class="btn-secondary text-center text-sm">Cancel</a>
       <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn-primary min-h-11 justify-center text-sm disabled:cursor-not-allowed disabled:opacity-[0.55]" aria-busy={isSubmitting}>
         {#if isSubmitting}
           <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-          <span>Menyimpan source…</span>
+          <span>{mode === "template" ? "Menyiapkan template…" : "Menyimpan source…"}</span>
         {:else}
           <Icon name="sparkles" size={16} />
-          <span>Create Content</span>
+          <span>{mode === "template" ? "Mulai dengan template ini" : "Create Content"}</span>
         {/if}
       </button>
     </div>
@@ -230,6 +287,13 @@
 </div>
 
 <style>
+  .easy-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .75rem; }
+  .easy-template { display: grid; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--dashboard-line, #e5e5e5); border-radius: .75rem; background: var(--dashboard-surface-alt, #fafafa); text-align: left; cursor: pointer; }
+  .easy-template:hover { border-color: var(--dashboard-line-strong, #a3a3a3); }
+  .easy-template[aria-pressed="true"] { border-color: var(--dashboard-ink, #000); box-shadow: 0 0 0 1px var(--dashboard-ink, #000); }
+  .easy-template:focus-visible { outline: 2px solid var(--dashboard-focus, #000); outline-offset: 2px; }
+  .easy-template__preview { display: block; overflow: hidden; border-radius: .5rem; pointer-events: none; }
+  .easy-template__name { font-size: .8125rem; font-weight: 700; line-height: 1.25; }
   .create-workspace { display: grid; gap: 1.5rem; min-width: 0; }
   .create-source, .create-identity { min-width: 0; }
   @media (min-width: 1100px) {
