@@ -5,7 +5,8 @@
   export let section: "style" | "media" | "timing" = "style";
   const dispatch = createEventDispatcher();
   $: config = resolveReelsCard(value);
-  $: fields = REELS_CARD_FIELDS.filter(f => section === "media" ? f.group === "Media" : f.group !== "Media");
+  // Horizontal media offset lives with size and position in the editor's "Bingkai video" section.
+  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && (section === "media" ? f.group === "Media" : f.group !== "Media"));
   $: groups = [...new Set(fields.map(f => f.group))];
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
 </script>

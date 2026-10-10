@@ -142,7 +142,8 @@
   .studio-tabs button:hover { color: var(--dashboard-ink); }
   .studio-tabs button[aria-selected="true"] { color: var(--dashboard-ink); box-shadow: inset 0 -2px var(--dashboard-ink); }
   .studio-tabs button:focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: -2px; border-radius: .5rem; }
-  .studio-inspector__body { min-width: 0; padding: 1rem; }
+  /* Extra room at the end so the last control never sits against the panel edge. */
+  .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
   .studio-inspector__body:focus { outline: none; }
 
   /* Phones: the preview stays in view while editing, below the app bar. */
@@ -166,7 +167,7 @@
     .studio-stage :global(.studio-results) { display: none; }
     .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: min(38dvh, 22rem); }
     .studio-inspector { border-radius: 1rem; }
-    .studio-inspector__body { padding: .875rem; }
+    .studio-inspector__body { padding: .875rem .875rem 2rem; }
   }
 
   /* Tablet: preview beside the inspector, page scrolls naturally. */

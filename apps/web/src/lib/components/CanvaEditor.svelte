@@ -13,6 +13,7 @@
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import type { OutputRenderState } from "$lib/workflow";
+  import { previewMuted } from "$lib/preview-sound";
 
   const sourceLabelByType: Record<string, string> = {
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
@@ -367,6 +368,8 @@
   let showSafeZone = false;
   let isPlaying = false;
   let videoEl: HTMLVideoElement | null = null;
+  // Preview sound follows this device; the rendered file always keeps its audio.
+  $: if (videoEl) videoEl.muted = $previewMuted;
   let classicTime = 0;
   let classicDuration = 0;
   let headlineInputEl: HTMLTextAreaElement | null = null;
@@ -810,6 +813,39 @@
         {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <section class="ins-section">
+            <div class="ins-heading">
+              <h3>Bingkai video</h3>
+              <button type="button" class="ins-mini-button" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && !config.mediaOffsetY} on:click={() => { config.mediaScale = 1; config.mediaOffsetX = 0; config.mediaOffsetY = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
+            </div>
+            <div class="ins-label">
+              <span id="reels-card-media-fit">Latar</span>
+              <div class="seg" role="group" aria-labelledby="reels-card-media-fit">
+                {#each mediaFitOptions as option}
+                  <button type="button" aria-pressed={config.mediaFit === option.value} title={option.hint} on:click={() => { config.mediaFit = option.value; triggerAutoSave(); }}>{option.label}</button>
+                {/each}
+              </div>
+            </div>
+            {#if config.mediaFit === "blur-backdrop"}
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="ins-value">{config.blurIntensity}px</span></span>
+                <input type="range" min="0" max="40" step="1" value={config.blurIntensity} on:input={(e) => { config.blurIntensity = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+              </label>
+            {/if}
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Ukuran video</span><span class="ins-value">{Math.round((config.mediaScale ?? 1) * 100)}%</span></span>
+              <input type="range" min="0.35" max="2" step="0.05" value={config.mediaScale ?? 1} on:input={(e) => { config.mediaScale = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+            </label>
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Posisi horizontal</span><span class="ins-value">{config.mediaOffsetX > 0 ? `+${config.mediaOffsetX}` : config.mediaOffsetX || 0}px</span></span>
+              <input type="range" min="-540" max="540" step="5" value={config.mediaOffsetX || 0} on:input={(e) => { config.mediaOffsetX = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+            </label>
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Posisi vertikal</span><span class="ins-value">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY || 0}px</span></span>
+              <input type="range" min="-960" max="960" step="5" value={config.mediaOffsetY || 0} on:input={(e) => { config.mediaOffsetY = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="ins-range" />
+            </label>
+            <p class="ins-hint">Atau geser video, kartu, dan logo langsung di preview.</p>
+          </section>
           <ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
@@ -846,15 +882,24 @@
 
         {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle)}
           <section class="ins-section">
-            <div class="ins-heading"><h3>Bingkai video</h3></div>
-            <div class="ins-label">
-              <span id="reels-media-fit">Latar</span>
-              <div class="seg" role="group" aria-labelledby="reels-media-fit">
-                {#each mediaFitOptions as option}
-                  <button type="button" aria-pressed={config.mediaFit === option.value} title={option.hint} on:click={() => { config.mediaFit = option.value; triggerAutoSave(); }}>{option.label}</button>
-                {/each}
-              </div>
+            <div class="ins-heading">
+              <h3>Bingkai video</h3>
+              <button type="button" class="ins-mini-button" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
             </div>
+            <!-- Classic White always renders on a white canvas, so it has no backdrop choice. -->
+            {#if config.layoutStyle !== "mokultur-white"}
+              <div class="ins-label">
+                <span id="reels-media-fit">Latar</span>
+                <div class="seg" role="group" aria-labelledby="reels-media-fit">
+                  {#each mediaFitOptions as option}
+                    <button type="button" aria-pressed={config.mediaFit === option.value} title={option.hint} on:click={() => { config.mediaFit = option.value; triggerAutoSave(); }}>{option.label}</button>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if config.mediaFit === "cover" && config.layoutStyle !== "mokultur-white"}
+              <p class="ins-hint">Mode Penuh memenuhi seluruh layar. Pilih Blur atau Polos untuk mengatur ukuran dan posisi video.</p>
+            {:else}
             <label class="ins-label">
               <span class="ins-label-row"><span>Posisi vertikal</span><span class="ins-value">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
               <input type="range" min="-250" max="250" step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="ins-range" />
@@ -863,10 +908,11 @@
               <span class="ins-label-row"><span>Ukuran video</span><span class="ins-value">{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
               <input type="range" min="0.5" max="1.5" step="0.05" bind:value={config.mediaScale} on:input={triggerAutoSave} class="ins-range" />
             </label>
-            {#if config.mediaFit === "blur-backdrop"}
+            {/if}
+            {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
               <label class="ins-label">
                 <span class="ins-label-row"><span>Kekuatan blur latar</span><span class="ins-value">{config.blurIntensity}px</span></span>
-                <input type="range" min="5" max="40" step="5" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="ins-range" />
+                <input type="range" min="5" max="40" step="1" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="ins-range" />
               </label>
             {/if}
           </section>
@@ -1043,13 +1089,14 @@
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
           <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
         </button>
+        <button type="button" class="ins-mini-button" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
         <span class="ins-hint tabular-nums">{currentAsset.duration ? `${Math.round(currentAsset.duration)} dtk · ` : ''}{currentAsset.width}×{currentAsset.height}</span>
       </div>
     {/if}
 
 
         {#if isReelsCard(config.layoutStyle)}
-          <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} />
+          <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview
@@ -1650,6 +1697,7 @@
       {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
         <div class="classic-scrubber playback-bar">
           <button type="button" on:click={togglePlayVideo} class="ins-mini-button" aria-label={isPlaying ? "Pause" : "Putar Video"} title={isPlaying ? "Pause" : "Putar video"}><Icon name={isPlaying ? "pause" : "play"} size={14} /></button>
+          <button type="button" class="ins-mini-button" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
           <button type="button" class="ins-mini-button" aria-label="Awal video" title="Kembali ke awal video" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}><Icon name="refresh" size={14} /></button>
           <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
           <output class="playback-bar__time">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>

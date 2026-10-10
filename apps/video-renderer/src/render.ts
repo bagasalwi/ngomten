@@ -459,7 +459,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             ].join(";");
           } else if (mediaFit === "blur-backdrop") {
             filterComplex = [
-              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},boxblur=25:5[bg]`,
+              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},boxblur=${Math.max(5, Math.min(blurIntensity, 40))}:5[bg]`,
               `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2:flags=lanczos[fg]`,
               `[bg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,

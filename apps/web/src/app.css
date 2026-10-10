@@ -447,7 +447,7 @@ html.light textarea::placeholder {
 
   /* Split inspector (desktop): Teks and Media & Gaya side by side, each scrolling on its own. */
   .ins-split { display: grid; flex: 1; min-width: 0; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ins-split__col { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 1rem 1.25rem; }
+  .ins-split__col { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
   .ins-split__col + .ins-split__col { border-left: 1px solid var(--dashboard-line); }
   .ins-split__title { position: sticky; top: 0; z-index: 1; margin: 0 -1rem -.5rem; padding: .85rem 1rem .6rem; border-bottom: 1px solid var(--dashboard-line); background: var(--dashboard-surface); color: var(--dashboard-muted); font-size: .75rem; font-weight: 750; letter-spacing: .02em; }
 
