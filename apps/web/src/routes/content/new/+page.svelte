@@ -150,136 +150,137 @@
   }
 </script>
 
-<div class="w-full min-w-0 space-y-6">
-  <div>
-    <h1 class="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">Create Content</h1>
-    <p class="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-600 dark:text-slate-400">
-      Tambahkan satu source. AI Caption dibuat otomatis; jika source berisi video, draft Studio &amp; Reels juga langsung disiapkan.
-    </p>
-  </div>
+<svelte:head><title>Create Content · Mokusocial</title></svelte:head>
 
-  {#if errorMessage}
-    <div class="rounded-xl border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-900 dark:border-white/20 dark:bg-white/10 dark:text-white" role="alert" aria-live="polite">
-      {errorMessage}
-    </div>
-  {/if}
+<div class="page-header mb-3">
+  <h1 class="page-title">Create Content</h1>
+  <p class="text-secondary mb-0">Tambahkan satu source. AI Caption dibuat otomatis; jika source berisi video, draft Studio &amp; Reels juga langsung disiapkan.</p>
+</div>
 
-  <div class="create-workspace rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#12151C] sm:p-6">
+{#if errorMessage}
+  <div class="alert alert-danger" role="alert" aria-live="polite">{errorMessage}</div>
+{/if}
+
+<div class="card">
+  <div class="card-body create-workspace">
     <fieldset class="create-source-kind">
-      <legend class="mb-3 text-sm font-semibold text-neutral-800 dark:text-slate-200">Pilih source content</legend>
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <legend class="form-label">Pilih source content</legend>
+      <div class="row g-2">
         {#each [
           { key: "template", label: "Pakai template", icon: "templates", description: "Langsung isi gambar, judul, sumber" },
           { key: "url", label: "Post / video link", icon: "video", description: "X, YouTube, TikTok, Facebook" },
           { key: "upload", label: "Upload", icon: "assets", description: "Video, gambar, atau dokumen" },
           { key: "text", label: "Source Text", icon: "captions", description: "Materi editorial tertulis" },
         ] as option}
-          <button
-            type="button"
-            aria-pressed={mode === option.key}
-            on:click={() => selectMode(option.key as typeof mode)}
-            class="min-w-0 min-h-11 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white {mode === option.key
-              ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-              : 'border-neutral-200 bg-neutral-50 text-neutral-900 hover:border-neutral-400 dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:hover:border-white/30'}"
-          >
-            <span class="flex items-center gap-2 text-sm font-bold"><Icon name={option.icon} size={16} />{option.label}</span>
-            <span class="mt-1 block text-xs opacity-70">{option.description}</span>
-          </button>
+          <div class="col-6 col-xl-3">
+            <button type="button" aria-pressed={mode === option.key} class="btn btn-outline-secondary w-100 h-100 text-start d-block source-kind" class:active={mode === option.key} on:click={() => selectMode(option.key as typeof mode)}>
+              <span class="d-flex align-items-center gap-2 fw-bold"><Icon name={option.icon} size={16} />{option.label}</span>
+              <span class="d-block small opacity-75 mt-1">{option.description}</span>
+            </button>
+          </div>
         {/each}
       </div>
     </fieldset>
 
-    <div class="create-source space-y-4">
+    <div class="create-source vstack gap-3">
       {#if mode === "template"}
         <fieldset>
-          <legend class="mb-1.5 text-sm font-semibold text-neutral-800 dark:text-slate-200">Pilih template</legend>
-          <p class="mb-3 text-xs text-neutral-500 dark:text-slate-400">Tanpa link atau konteks. Template terbuka dengan placeholder, lalu isi gambar, kategori, judul, sumber, dan byline.</p>
-          <div class="easy-templates">
+          <legend class="form-label mb-1">Pilih template</legend>
+          <p class="form-hint mb-3">Tanpa link atau konteks. Template terbuka dengan placeholder, lalu isi gambar, kategori, judul, sumber, dan byline.</p>
+          <div class="row row-cards g-2">
             {#each EASY_IMAGE_TEMPLATES as template (template.id)}
-              <button type="button" class="easy-template" aria-pressed={easyTemplateId === template.id} on:click={() => (easyTemplateId = template.id)} on:dblclick={startFromTemplate}>
-                <span class="easy-template__preview" aria-hidden="true">
-                  <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{ design: template.design, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
-                </span>
-                <span class="easy-template__name">{template.name}</span>
-              </button>
+              <div class="col-6 col-sm-4 col-lg-3">
+                <button type="button" class="card card-sm card-link w-100 h-100 text-start easy-template" aria-pressed={easyTemplateId === template.id} class:is-selected={easyTemplateId === template.id} on:click={() => (easyTemplateId = template.id)} on:dblclick={startFromTemplate}>
+                  <span class="card-body p-2 d-block">
+                    <span class="easy-template__preview d-block" aria-hidden="true">
+                      <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{ design: template.design, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
+                    </span>
+                    <strong class="d-block mt-2 small">{template.name}</strong>
+                  </span>
+                </button>
+              </div>
             {/each}
           </div>
         </fieldset>
       {:else if mode === "url"}
         <div>
-          <label for="sourceUrl" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">Link post atau video</label>
-          <input id="sourceUrl" type="url" bind:value={sourceUrl} placeholder="https://www.youtube.com/watch?v=..." class="w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white" />
-          <p class="mt-1.5 text-xs text-neutral-600 dark:text-slate-400">Gunakan link publik ke satu post atau video. Playlist, live stream, dan konten privat belum didukung.</p>
+          <label for="sourceUrl" class="form-label">Link post atau video</label>
+          <input id="sourceUrl" type="url" bind:value={sourceUrl} placeholder="https://www.youtube.com/watch?v=..." class="form-control" />
+          <div class="form-hint">Gunakan link publik ke satu post atau video. Playlist, live stream, dan konten privat belum didukung.</div>
         </div>
       {:else if mode === "upload"}
         <div>
-          <label for="sourceFile" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">File source</label>
-          <input id="sourceFile" type="file" multiple accept="video/*,image/*,.pdf" on:change={handleFileChange} class="block w-full rounded-lg border border-neutral-300 bg-white p-2.5 text-base text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-black file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white dark:border-white/10 dark:bg-[#0B0D11] dark:text-slate-300 dark:file:bg-white dark:file:text-black" />
-          <p class="mt-1.5 text-xs text-neutral-500 dark:text-slate-400">Pilih satu gambar untuk Gambar Tunggal atau beberapa gambar untuk Carousel. File yang sama akan membuka content existing.</p>
+          <label for="sourceFile" class="form-label">File source</label>
+          <input id="sourceFile" type="file" multiple accept="video/*,image/*,.pdf" on:change={handleFileChange} class="form-control" />
+          <div class="form-hint">Pilih satu gambar untuk Gambar Tunggal atau beberapa gambar untuk Carousel. File yang sama akan membuka content existing.</div>
           {#if sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/"))}
-            <div class="mt-4 space-y-3 rounded-xl border border-neutral-200 p-3 dark:border-white/10">
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {#each previewUrls as url, index}
-                  <div class="overflow-hidden rounded-lg border border-neutral-200 dark:border-white/10">
-                    <img src={url} alt={`Preview gambar ${index + 1}`} class="aspect-square w-full object-cover" />
-                    <div class="px-2 py-1 text-[10px] text-neutral-500">{index + 1}. {sourceFiles[index]?.name}</div>
+            <div class="card card-sm mt-3">
+              <div class="card-body vstack gap-3">
+                <div class="row g-2">
+                  {#each previewUrls as url, index}
+                    <div class="col-6 col-sm-3">
+                      <div class="card card-sm">
+                        <img src={url} alt={`Preview gambar ${index + 1}`} class="card-img-top ratio-1x1 object-cover" />
+                        <div class="card-body p-2 text-secondary small text-truncate">{index + 1}. {sourceFiles[index]?.name}</div>
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+                <div class="row g-3">
+                  <div class="col-sm-6">
+                    <label class="form-label" for="image-mode">Output</label>
+                    <select id="image-mode" value={imageMode} on:change={handleImageModeChange} class="form-select">
+                      <option value="single">Gambar Tunggal</option>
+                      <option value="carousel">Carousel</option>
+                    </select>
                   </div>
-                {/each}
+                  <div class="col-sm-6">
+                    <label class="form-label" for="image-template">Template gambar</label>
+                    <select id="image-template" bind:value={imageTemplateId} class="form-select">
+                      {#each imageTemplateOptions as template}
+                        <option value={template.id}>{template.name}</option>
+                      {/each}
+                    </select>
+                  </div>
+                </div>
+                {#if imageMode === 'carousel'}
+                  <div class="form-hint">Carousel dapat berisi satu atau lebih slide. Setiap gambar menjadi satu slide.</div>
+                {/if}
+                {#if imageTemplateId === newsNewTemplateId}
+                  <div class="form-hint">Satu hingga tiga gambar akan disusun menjadi satu desain. Urutan panel dan crop dapat diatur setelah draft dibuat.</div>
+                {/if}
               </div>
-              <div class="grid gap-3 sm:grid-cols-2">
-                <label class="text-xs font-semibold text-neutral-700 dark:text-slate-300">Output
-                  <select value={imageMode} on:change={handleImageModeChange} class="mt-1 block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
-                    <option value="single">Gambar Tunggal</option>
-                    <option value="carousel">Carousel</option>
-                  </select>
-                </label>
-                <label class="text-xs font-semibold text-neutral-700 dark:text-slate-300">Template gambar
-                  <select bind:value={imageTemplateId} class="mt-1 block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0B0D11] dark:text-white">
-                    {#each imageTemplateOptions as template}
-                      <option value={template.id}>{template.name}</option>
-                    {/each}
-                  </select>
-                </label>
-              </div>
-              {#if imageMode === 'carousel'}
-                <p class="text-xs leading-relaxed text-neutral-500 dark:text-slate-400">Carousel dapat berisi satu atau lebih slide. Setiap gambar menjadi satu slide.</p>
-              {/if}
-              {#if imageTemplateId === newsNewTemplateId}
-                <p class="text-xs leading-relaxed text-neutral-500 dark:text-slate-400">Satu hingga tiga gambar akan disusun menjadi satu desain. Urutan panel dan crop dapat diatur setelah draft dibuat.</p>
-              {/if}
             </div>
           {/if}
         </div>
       {:else}
         <div>
-          <label for="sourceText" class="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-slate-200">Source text</label>
-          <textarea id="sourceText" bind:value={sourceText} rows="6" placeholder="Tempel materi, kutipan, atau catatan sumber…" class="w-full rounded-lg border border-neutral-300 bg-white p-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white"></textarea>
+          <label for="sourceText" class="form-label">Source text</label>
+          <textarea id="sourceText" bind:value={sourceText} rows="6" placeholder="Tempel materi, kutipan, atau catatan sumber…" class="form-control"></textarea>
         </div>
       {/if}
 
       {#if mode !== "template"}
       <div>
-        <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-          <label for="context" class="text-sm font-semibold text-neutral-800 dark:text-slate-200">Editorial Context &amp; Angle</label>
-          <span class="text-xs text-neutral-500 dark:text-slate-400">{mode === "upload" ? "Wajib untuk upload" : "Opsional"}</span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <label for="context" class="form-label mb-0">Editorial Context &amp; Angle</label>
+          <span class="form-hint mt-0">{mode === "upload" ? "Wajib untuk upload" : "Opsional"}</span>
         </div>
-        <textarea id="context" bind:value={context} rows="4" placeholder="Sudut pandang, fokus cerita, dan konteks yang harus dipahami AI…" class="w-full rounded-lg border border-neutral-300 bg-white p-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-black focus:outline-none dark:border-white/10 dark:bg-[#0B0D11] dark:text-white dark:focus:border-white"></textarea>
-        <p class="mt-1.5 text-xs leading-relaxed text-neutral-500 dark:text-slate-400">AI Caption dimulai segera setelah source tersimpan. Video akan menyiapkan draft Studio &amp; Reels tanpa auto-render.</p>
+        <textarea id="context" bind:value={context} rows="4" placeholder="Sudut pandang, fokus cerita, dan konteks yang harus dipahami AI…" class="form-control mt-2"></textarea>
+        <div class="form-hint">AI Caption dimulai segera setelah source tersimpan. Video akan menyiapkan draft Studio &amp; Reels tanpa auto-render.</div>
       </div>
       {/if}
     </div>
 
     {#if mode !== "template"}<aside class="create-identity"><WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} /></aside>{/if}
 
-    <div class="create-submit flex flex-col-reverse gap-3 border-t border-neutral-200 pt-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-      <a href="/content" class="btn-secondary text-center text-sm">Cancel</a>
-      <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn-primary min-h-11 justify-center text-sm disabled:cursor-not-allowed disabled:opacity-[0.55]" aria-busy={isSubmitting}>
+    <div class="create-submit d-flex flex-column-reverse flex-sm-row align-items-sm-center justify-content-sm-between gap-2 border-top pt-3">
+      <a href="/content" class="btn btn-link link-secondary">Cancel</a>
+      <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn btn-primary" aria-busy={isSubmitting}>
         {#if isSubmitting}
-          <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-          <span>{mode === "template" ? "Menyiapkan template…" : "Menyimpan source…"}</span>
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{mode === "template" ? "Menyiapkan template…" : "Menyimpan source…"}
         {:else}
-          <Icon name="sparkles" size={16} />
-          <span>{mode === "template" ? "Mulai dengan template ini" : "Create Content"}</span>
+          <Icon name="sparkles" size={16} class="me-1" />{mode === "template" ? "Mulai dengan template ini" : "Create Content"}
         {/if}
       </button>
     </div>
@@ -287,18 +288,16 @@
 </div>
 
 <style>
-  .easy-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .75rem; }
-  .easy-template { display: grid; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--dashboard-line, #e5e5e5); border-radius: .75rem; background: var(--dashboard-surface-alt, #fafafa); text-align: left; cursor: pointer; }
-  .easy-template:hover { border-color: var(--dashboard-line-strong, #a3a3a3); }
-  .easy-template[aria-pressed="true"] { border-color: var(--dashboard-ink, #000); box-shadow: 0 0 0 1px var(--dashboard-ink, #000); }
-  .easy-template:focus-visible { outline: 2px solid var(--dashboard-focus, #000); outline-offset: 2px; }
-  .easy-template__preview { display: block; overflow: hidden; border-radius: .5rem; pointer-events: none; }
-  .easy-template__name { font-size: .8125rem; font-weight: 700; line-height: 1.25; }
+  .source-kind { white-space: normal; }
+  .easy-template { border-width: 1px; }
+  .easy-template.is-selected { border-color: var(--tblr-primary); box-shadow: 0 0 0 1px var(--tblr-primary); }
+  .easy-template__preview { overflow: hidden; border-radius: .375rem; pointer-events: none; }
+  .object-cover { object-fit: cover; aspect-ratio: 1; }
   .create-workspace { display: grid; gap: 1.5rem; min-width: 0; }
   .create-source, .create-identity { min-width: 0; }
   @media (min-width: 1100px) {
     .create-workspace { grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr); gap: 2rem; }
     .create-source-kind, .create-submit { grid-column: 1 / -1; }
-    .create-identity { border-left: 1px solid var(--dashboard-line); padding-left: 2rem; }
+    .create-identity { padding-left: 2rem; border-left: 1px solid var(--tblr-border-color); }
   }
 </style>

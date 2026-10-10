@@ -165,22 +165,22 @@
 
           <div class="navbar-footer app-sidebar-footer">
             <a href="/content/new" class="btn btn-primary w-100 app-sidebar-create" aria-current={isCreateActive ? "page" : undefined} title="New content">
-              <Icon name="plus" size={16} /><span class="nav-link-title">New content</span>
+              <Icon name="plus" size={16} /><span class="app-sidebar-label">New content</span>
             </a>
             <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={toggleTheme} title={isDark ? "Switch to light mode" : "Switch to dark mode"} aria-label="Toggle theme">
-              <Icon name={isDark ? "sun" : "moon"} size={16} /><span class="nav-link-title">{isDark ? "Light mode" : "Dark mode"}</span>
+              <Icon name={isDark ? "sun" : "moon"} size={16} /><span class="app-sidebar-label">{isDark ? "Light mode" : "Dark mode"}</span>
             </button>
             <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={() => { setMenuOpen(false); shortcutHelp?.open(); }} title="Pintasan keyboard">
-              <Icon name="zap" size={16} /><span class="nav-link-title">Pintasan keyboard</span>
+              <Icon name="zap" size={16} /><span class="app-sidebar-label">Pintasan keyboard</span>
             </button>
             {#if currentUser}
               <a href="/api/auth/logout" class="btn btn-ghost-secondary w-100 justify-content-start app-sidebar-user" title={`Log out @${currentUser.username}`}>
                 <span class="avatar avatar-xs">{initials}</span>
-                <span class="nav-link-title text-truncate">@{currentUser.username}</span>
-                <Icon name="log-out" size={16} class="ms-auto nav-link-title" />
+                <span class="app-sidebar-label text-truncate">@{currentUser.username}</span>
+                <Icon name="log-out" size={16} class="ms-auto app-sidebar-label" />
               </a>
             {:else}
-              <a href="/login" class="btn btn-ghost-secondary w-100 justify-content-start"><Icon name="user" size={16} /><span class="nav-link-title">Log in</span></a>
+              <a href="/login" class="btn btn-ghost-secondary w-100 justify-content-start"><Icon name="user" size={16} /><span class="app-sidebar-label">Log in</span></a>
             {/if}
           </div>
         </div>
@@ -231,6 +231,8 @@
 
   .app-sidebar-footer { display: grid; gap: .25rem; padding: 1rem; }
   .app-sidebar-user .avatar { flex: 0 0 auto; }
+  /* Folded (icon-only) sidebar hides the footer labels, same as Tabler does for nav titles. */
+  @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-sidebar-footer :global(.app-sidebar-label) { display: none; } }
 
   /* Phones and tablets: the sidebar becomes a sticky top bar; the menu drops below it. */
   @media (max-width: 991.98px) {

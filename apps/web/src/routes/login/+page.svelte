@@ -44,119 +44,80 @@
   <title>Login — Mokusocial</title>
 </svelte:head>
 
-<div class="min-h-screen bg-neutral-50 dark:bg-[#09090b] text-neutral-900 dark:text-neutral-100 flex flex-col justify-center items-center p-4 transition-colors">
-  <!-- Auth Container -->
-  <div class="w-full max-w-md">
-    <!-- Brand Header -->
-    <div class="text-center mb-8">
-      <div class="inline-flex items-center justify-center h-14 w-14 bg-black text-white dark:bg-white dark:text-black rounded-2xl font-black text-2xl shadow-sm mb-4">
-        M
-      </div>
-      <h1 class="text-2xl font-black tracking-tight uppercase">Mokusocial</h1>
-      <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1 uppercase tracking-widest font-mono">
-        Editorial Production & Publishing System
-      </p>
-    </div>
-
-    <!-- Login Card -->
-    <div class="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-      <div class="mb-6">
-        <h2 class="text-lg font-bold text-neutral-900 dark:text-white">Masuk ke Akun Anda</h2>
-        <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-          Masukkan kredensial resmi editorial untuk mengakses dashboard.
-        </p>
+<div class="page page-center">
+  <div class="container container-tight py-4">
+    <div class="login-layout">
+      <div class="login-brand text-center">
+        <span class="login-brand__mark" aria-hidden="true">M</span>
+        <h1 class="login-brand__title">Mokusocial</h1>
+        <p class="text-secondary font-monospace small text-uppercase mb-0">Editorial Production &amp; Publishing System</p>
       </div>
 
-      {#if clientError || form?.error}
-        <div class="mb-5 p-3.5 bg-neutral-100 dark:bg-neutral-800/70 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs font-medium text-neutral-800 dark:text-neutral-200 flex items-center gap-2.5">
-          <Icon name="x-circle" size={16} class="shrink-0 text-black dark:text-white" />
-          <span>{clientError || form?.error}</span>
-        </div>
-      {/if}
+      <div class="card card-md login-form">
+        <div class="card-body">
+          <h2 class="h2 mb-1">Masuk ke Akun Anda</h2>
+          <p class="text-secondary mb-4">Masukkan kredensial resmi editorial untuk mengakses dashboard.</p>
 
-      <form on:submit={handleDirectSubmit} method="POST" class="space-y-4">
-        <input type="hidden" name="redirectTo" value={data.redirectTo} />
-
-        <!-- Username Input -->
-        <div>
-          <label for="username" class="block text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400 mb-1.5">
-            Username
-          </label>
-          <div class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400">
-              <Icon name="user" size={16} />
+          {#if clientError || form?.error}
+            <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+              <Icon name="x-circle" size={18} />
+              <div>{clientError || form?.error}</div>
             </div>
-            <input
-              id="username"
-              name="username"
-              type="text"
-              required
-              bind:value={username}
-              placeholder="bagasalwi"
-              autocomplete="username"
-              class="w-full pl-10 pr-4 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:border-black dark:focus:border-white focus:ring-1 focus:ring-black dark:focus:ring-white outline-none transition-all font-mono"
-            />
-          </div>
-        </div>
+          {/if}
 
-        <!-- Password Input -->
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label for="password" class="block text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-              Password
-            </label>
-          </div>
-          <div class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400">
-              <Icon name="lock" size={16} />
+          <form on:submit={handleDirectSubmit} method="POST">
+            <input type="hidden" name="redirectTo" value={data.redirectTo} />
+
+            <div class="mb-3">
+              <label for="username" class="form-label">Username</label>
+              <div class="input-icon">
+                <span class="input-icon-addon"><Icon name="user" size={18} /></span>
+                <input id="username" name="username" type="text" required bind:value={username} placeholder="bagasalwi" autocomplete="username" class="form-control font-monospace" />
+              </div>
             </div>
-            <input
-              id="password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              required
-              bind:value={password}
-              placeholder="••••••••••••"
-              autocomplete="current-password"
-              class="w-full pl-10 pr-11 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:border-black dark:focus:border-white focus:ring-1 focus:ring-black dark:focus:ring-white outline-none transition-all font-mono"
-            />
-            <button
-              type="button"
-              on:click={() => (showPassword = !showPassword)}
-              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 focus:outline-none"
-              tabindex="-1"
-              aria-label="Toggle password visibility"
-            >
-              <Icon name={showPassword ? "eye-off" : "eye"} size={16} />
-            </button>
-          </div>
-        </div>
 
-        <!-- Submit Button -->
-        <div class="pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            class="w-full py-3 px-4 bg-black hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-black font-bold text-sm rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {#if isSubmitting}
-              <Icon name="refresh" size={16} class="animate-spin" />
-              <span>Memverifikasi...</span>
-            {:else}
-              <Icon name="lock" size={16} />
-              <span>Masuk ke Dashboard</span>
-            {/if}
-          </button>
-        </div>
-      </form>
-    </div>
+            <div class="mb-3">
+              <label for="password" class="form-label">Password</label>
+              <div class="input-group input-group-flat">
+                <span class="input-group-text"><Icon name="lock" size={18} /></span>
+                <input id="password" name="password" type={showPassword ? "text" : "password"} required bind:value={password} placeholder="••••••••••••" autocomplete="current-password" class="form-control font-monospace" />
+                <button type="button" class="btn btn-icon btn-ghost-secondary" on:click={() => (showPassword = !showPassword)} aria-label="Toggle password visibility" aria-pressed={showPassword} title={showPassword ? "Sembunyikan password" : "Tampilkan password"}>
+                  <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+                </button>
+              </div>
+            </div>
 
-    <!-- Security Footer -->
-    <div class="mt-8 text-center">
-      <p class="text-[11px] text-neutral-400 dark:text-neutral-500 flex items-center justify-center gap-1.5">
-        <Icon name="shield" size={12} />
-        <span>Akses Terenkripsi & Sesi Terproteksi SHA-256</span>
+            <div class="form-footer">
+              <button type="submit" disabled={isSubmitting} class="btn btn-primary w-100" aria-busy={isSubmitting}>
+                {#if isSubmitting}
+                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memverifikasi...
+                {:else}
+                  <Icon name="lock" size={16} class="me-2" />Masuk ke Dashboard
+                {/if}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <p class="login-footer text-secondary small text-center d-flex align-items-center justify-content-center gap-2 mb-0">
+        <Icon name="shield" size={14} />Akses Terenkripsi &amp; Sesi Terproteksi SHA-256
       </p>
     </div>
   </div>
 </div>
+
+<style>
+  .login-layout { display: grid; gap: 1.5rem; }
+  .login-brand__mark { display: inline-grid; width: 3.5rem; height: 3.5rem; place-items: center; margin-bottom: 1rem; border-radius: 1rem; background: var(--tblr-primary); color: var(--tblr-primary-fg); font-size: 1.5rem; font-weight: 900; }
+  .login-brand__title { margin: 0 0 .25rem; font-size: 1.5rem; font-weight: 900; letter-spacing: -.02em; text-transform: uppercase; }
+  .login-form { min-width: 0; }
+  /* Wide screens: brand on the left, form on the right, both centred on the same axis. */
+  @media (min-width: 900px) {
+    .page-center > .container { max-width: 64rem; }
+    .login-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem; }
+    .login-brand { grid-row: 1 / 3; padding: 3rem; border-right: 1px solid var(--tblr-border-color); text-align: left; }
+    .login-brand__title { font-size: clamp(2rem, 4vw, 3.5rem); }
+    .login-footer { grid-column: 2; }
+  }
+</style>

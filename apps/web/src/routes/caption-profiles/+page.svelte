@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
+  import { modal } from "$lib/modal";
 
   export let data;
   let profiles = [...data.profiles];
@@ -89,227 +90,114 @@
   }
 </script>
 
-<div class="space-y-6">
-  <!-- Page Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Caption Profiles</h1>
-      <p class="text-xs text-neutral-500 dark:text-slate-400 mt-1">
-        Aturan penulisan caption terstruktur, pendeteksi trigger keyword, dan format prompt AI.
-      </p>
-    </div>
-  </div>
+<svelte:head><title>Caption Profiles · Mokusocial</title></svelte:head>
 
-  <!-- Profiles List -->
-  <div class="space-y-6">
-    {#each profiles as prof}
-      <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-sm transition-all">
-        <!-- Header Info & Actions -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-100 dark:border-white/5 pb-4">
-          <div class="space-y-1.5">
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] font-mono uppercase bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-white px-2.5 py-0.5 rounded-full font-bold">
-                Trigger: {prof.trigger}
-              </span>
-              <span class="text-xs font-mono text-neutral-400 dark:text-slate-500">
-                {prof.language.toUpperCase()} &bull; v{prof.version}
-              </span>
-            </div>
-            <h2 class="text-lg font-bold text-neutral-900 dark:text-white">{prof.name}</h2>
-          </div>
-
-          <button
-            type="button"
-            on:click={() => openEditModal(prof)}
-            class="px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 hover:bg-neutral-100 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-900 dark:text-white text-xs font-bold transition-all flex items-center gap-2 self-start sm:self-center shadow-xs"
-          >
-            <Icon name="pen" size={13} />
-            <span>Edit Profile</span>
-          </button>
-        </div>
-
-        <p class="text-xs text-neutral-600 dark:text-slate-300 leading-relaxed">{prof.description}</p>
-
-        <!-- Stored System Prompt Display -->
-        <div class="border-t border-neutral-100 dark:border-white/5 pt-4">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold text-neutral-700 dark:text-slate-400 uppercase tracking-wider">
-              Stored System Prompt
-            </span>
-            <span class="text-[10px] font-mono text-neutral-400 dark:text-slate-500">
-              {prof.systemPrompt.length} karakter
-            </span>
-          </div>
-          <pre class="bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-200 dark:border-white/5 rounded-xl p-4 font-mono text-xs text-neutral-800 dark:text-slate-300 whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto">{prof.systemPrompt}</pre>
-        </div>
-
-        <!-- Additional Instructions Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 text-xs">
-          <div class="bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/70 dark:border-white/5 p-3 rounded-xl">
-            <div class="text-[10px] font-bold uppercase text-neutral-500 dark:text-slate-400 mb-1">Format Instruction</div>
-            <div class="text-neutral-700 dark:text-slate-300 text-[11px] leading-relaxed">{prof.formatInstruction || "-"}</div>
-          </div>
-          <div class="bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/70 dark:border-white/5 p-3 rounded-xl">
-            <div class="text-[10px] font-bold uppercase text-neutral-500 dark:text-slate-400 mb-1">Style Instruction</div>
-            <div class="text-neutral-700 dark:text-slate-300 text-[11px] leading-relaxed">{prof.styleInstruction || "-"}</div>
-          </div>
-          <div class="bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/70 dark:border-white/5 p-3 rounded-xl">
-            <div class="text-[10px] font-bold uppercase text-neutral-500 dark:text-slate-400 mb-1">Footer Instruction</div>
-            <div class="text-neutral-700 dark:text-slate-300 text-[11px] leading-relaxed">{prof.footerInstruction || "-"}</div>
-          </div>
-        </div>
-      </div>
-    {/each}
-  </div>
+<div class="page-header mb-3">
+  <h1 class="page-title">Caption Profiles</h1>
+  <p class="text-secondary mb-0">Aturan penulisan caption terstruktur, pendeteksi trigger keyword, dan format prompt AI.</p>
 </div>
 
-<!-- EDIT CAPTION PROFILE MODAL -->
-{#if showEditModal && editingProfile}
-  <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden transition-all">
-      <!-- Modal Header -->
-      <div class="px-6 py-4 border-b border-neutral-200 dark:border-white/10 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="p-2 rounded-lg bg-neutral-100 dark:bg-white/5 text-neutral-900 dark:text-white">
-            <Icon name="pen" size={16} />
-          </div>
+<div class="row row-cards g-3">
+  {#each profiles as prof (prof.id)}
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header flex-wrap gap-2">
           <div>
-            <h3 class="text-sm font-bold text-neutral-900 dark:text-white">Edit Caption Profile</h3>
-            <p class="text-[11px] text-neutral-500 dark:text-slate-400">Ubah aturan sistem AI dan trigger prompt</p>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-secondary-lt font-monospace text-uppercase">Trigger: {prof.trigger}</span>
+              <span class="text-secondary small font-monospace">{prof.language.toUpperCase()} &bull; v{prof.version}</span>
+            </div>
+            <h2 class="card-title mb-0">{prof.name}</h2>
+          </div>
+          <div class="card-actions ms-auto">
+            <button type="button" class="btn btn-outline-secondary btn-sm" on:click={() => openEditModal(prof)}><Icon name="pen" size={14} class="me-1" />Edit Profile</button>
           </div>
         </div>
-        <button
-          type="button"
-          on:click={closeEditModal}
-          class="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/5 text-base transition-colors"
-        >
-          &times;
-        </button>
+        <div class="card-body">
+          <p class="text-secondary">{prof.description}</p>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="subheader mb-0">Stored System Prompt</span>
+            <span class="text-secondary small font-monospace">{prof.systemPrompt.length} karakter</span>
+          </div>
+          <pre class="profile-prompt">{prof.systemPrompt}</pre>
+          <div class="row g-3 mt-1">
+            {#each [["Format Instruction", prof.formatInstruction], ["Style Instruction", prof.styleInstruction], ["Footer Instruction", prof.footerInstruction]] as [label, value]}
+              <div class="col-md-4">
+                <div class="card card-sm bg-surface-secondary h-100"><div class="card-body">
+                  <div class="subheader">{label}</div>
+                  <div class="small">{value || "-"}</div>
+                </div></div>
+              </div>
+            {/each}
+          </div>
+        </div>
       </div>
+    </div>
+  {/each}
+</div>
 
-      <!-- Modal Body (Scrollable) -->
-      <div class="px-6 py-5 overflow-y-auto space-y-4 text-xs flex-1">
-        {#if saveError}
-          <div class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 font-medium">
-            {saveError}
-          </div>
-        {/if}
-
-        {#if saveSuccessMessage}
-          <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-2">
-            <span>&check;</span>
-            <span>{saveSuccessMessage}</span>
-          </div>
-        {/if}
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Nama Profile</label>
-            <input
-              type="text"
-              bind:value={formName}
-              placeholder="Contoh: MOKULTUR CAPTION"
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Bahasa</label>
-            <input
-              type="text"
-              bind:value={formLanguage}
-              placeholder="id / en"
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Trigger Keyword</label>
-            <input
-              type="text"
-              bind:value={formTrigger}
-              placeholder="Contoh: MOKULTUR CAPTION"
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white font-mono uppercase"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Deskripsi Singkat</label>
-            <input
-              type="text"
-              bind:value={formDescription}
-              placeholder="Deskripsi kegunaan profil"
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white"
-            />
-          </div>
-        </div>
-
+<dialog class="app-dialog app-dialog--lg" use:modal={showEditModal && !!editingProfile} on:close={closeEditModal} aria-labelledby="edit-profile-title">
+  {#if editingProfile}
+    <div class="modal-content">
+      <div class="modal-header">
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300">System Prompt AI</label>
-            <span class="text-[10px] text-neutral-400 dark:text-slate-500 font-mono">Digunakan oleh AI Caption Engine</span>
-          </div>
-          <textarea
-            rows="10"
-            bind:value={formSystemPrompt}
-            placeholder="Tulis instruksi sistem lengkap di sini..."
-            class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl p-3.5 font-mono text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white leading-relaxed resize-y"
-          ></textarea>
+          <h3 class="modal-title" id="edit-profile-title">Edit Caption Profile</h3>
+          <div class="text-secondary small">Ubah aturan sistem AI dan trigger prompt</div>
         </div>
+        <button type="button" class="btn-close" on:click={closeEditModal} aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        {#if saveError}<div class="alert alert-danger" role="alert">{saveError}</div>{/if}
+        {#if saveSuccessMessage}<div class="alert alert-success" role="status"><Icon name="check" size={16} class="me-1" />{saveSuccessMessage}</div>{/if}
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div>
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Format Instruction</label>
-            <textarea
-              rows="3"
-              bind:value={formFormatInstruction}
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl p-2.5 text-[11px] text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white resize-none"
-            ></textarea>
+        <div class="row g-3">
+          <div class="col-sm-8">
+            <label class="form-label" for="profile-name">Nama Profile</label>
+            <input id="profile-name" type="text" class="form-control" bind:value={formName} placeholder="Contoh: MOKULTUR CAPTION" />
           </div>
-          <div>
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Style Instruction</label>
-            <textarea
-              rows="3"
-              bind:value={formStyleInstruction}
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl p-2.5 text-[11px] text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white resize-none"
-            ></textarea>
+          <div class="col-sm-4">
+            <label class="form-label" for="profile-language">Bahasa</label>
+            <input id="profile-language" type="text" class="form-control" bind:value={formLanguage} placeholder="id / en" />
           </div>
-          <div>
-            <label class="block font-semibold text-neutral-700 dark:text-slate-300 mb-1">Footer Instruction</label>
-            <textarea
-              rows="3"
-              bind:value={formFooterInstruction}
-              class="w-full bg-neutral-50 dark:bg-[#0B0D11] border border-neutral-300 dark:border-white/10 rounded-xl p-2.5 text-[11px] text-neutral-900 dark:text-white focus:outline-none focus:border-black dark:focus:border-white resize-none"
-            ></textarea>
+          <div class="col-sm-6">
+            <label class="form-label" for="profile-trigger">Trigger Keyword</label>
+            <input id="profile-trigger" type="text" class="form-control font-monospace text-uppercase" bind:value={formTrigger} placeholder="Contoh: MOKULTUR CAPTION" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="profile-description">Deskripsi Singkat</label>
+            <input id="profile-description" type="text" class="form-control" bind:value={formDescription} placeholder="Deskripsi kegunaan profil" />
+          </div>
+          <div class="col-12">
+            <div class="d-flex align-items-center justify-content-between">
+              <label class="form-label" for="profile-system-prompt">System Prompt AI</label>
+              <span class="form-hint">Digunakan oleh AI Caption Engine</span>
+            </div>
+            <textarea id="profile-system-prompt" rows="10" class="form-control font-monospace" bind:value={formSystemPrompt} placeholder="Tulis instruksi sistem lengkap di sini..."></textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="profile-format">Format Instruction</label>
+            <textarea id="profile-format" rows="3" class="form-control" bind:value={formFormatInstruction}></textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="profile-style">Style Instruction</label>
+            <textarea id="profile-style" rows="3" class="form-control" bind:value={formStyleInstruction}></textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="profile-footer">Footer Instruction</label>
+            <textarea id="profile-footer" rows="3" class="form-control" bind:value={formFooterInstruction}></textarea>
           </div>
         </div>
       </div>
-
-      <!-- Modal Footer -->
-      <div class="px-6 py-4 border-t border-neutral-200 dark:border-white/10 bg-neutral-50/50 dark:bg-white/[0.02] flex items-center justify-end gap-3">
-        <button
-          type="button"
-          on:click={closeEditModal}
-          class="px-4 py-2 rounded-xl border border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-white/5 font-semibold text-xs transition-colors"
-          disabled={isSaving}
-        >
-          Batal
-        </button>
-        <button
-          type="button"
-          on:click={handleSaveProfile}
-          class="btn-primary text-xs px-5 py-2 flex items-center gap-2"
-          disabled={isSaving}
-        >
-          {#if isSaving}
-            <div class="w-3.5 h-3.5 border-2 border-white/30 dark:border-black/30 border-t-white dark:border-t-black rounded-full animate-spin"></div>
-            <span>Menyimpan...</span>
-          {:else}
-            <Icon name="check" size={13} />
-            <span>Simpan Perubahan</span>
-          {/if}
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" on:click={closeEditModal} disabled={isSaving}>Batal</button>
+        <button type="button" class="btn btn-primary ms-auto" on:click={handleSaveProfile} disabled={isSaving}>
+          {#if isSaving}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Menyimpan...{:else}<Icon name="check" size={14} class="me-1" />Simpan Perubahan{/if}
         </button>
       </div>
     </div>
-  </div>
-{/if}
+  {/if}
+</dialog>
+
+<style>
+  .profile-prompt { color: var(--tblr-body-color); max-height: 20rem; overflow-y: auto; padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); background: var(--tblr-bg-surface-secondary); font-size: .8125rem; line-height: 1.6; white-space: pre-wrap; }
+</style>
