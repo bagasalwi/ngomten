@@ -333,10 +333,12 @@
           </div>
         </div>
 
-        <label class="form-check form-switch card card-sm card-body mb-0">
+        <div class="card card-sm"><div class="card-body">
+          <label class="form-check form-switch mb-0">
           <input type="checkbox" bind:checked={aiFormData.webSearch} class="form-check-input" />
           <span class="form-check-label"><strong class="d-block">Riset dengan pencarian web</strong><span class="text-secondary">AI mencari studio, tanggal rilis, dan pemegang hak cipta di internet sebelum menulis. Fakta yang punya sumber dipakai di caption, dan sumbernya tampil di tab Caption.</span></span>
         </label>
+        </div></div>
 
         <div class="border-top pt-3">
           <button type="button" on:click={() => (showSystemPrompt = !showSystemPrompt)} aria-expanded={showSystemPrompt} class="btn btn-ghost-secondary w-100 justify-content-between text-start text-wrap">
