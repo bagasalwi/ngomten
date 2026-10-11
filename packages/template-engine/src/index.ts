@@ -19,6 +19,7 @@ import { MOKULTUR_FACT_CARD_IMAGES } from "./fact-card";
 export * from "./editorial-designs";
 export * from "./editorial-style";
 export * from "./template-defaults";
+export * from "./brand-kit";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {
