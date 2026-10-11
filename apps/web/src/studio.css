@@ -94,6 +94,8 @@
    Add .app-dialog--sheet for a bottom sheet on phones. */
 dialog.app-dialog { margin: auto; inset: 0; width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; background: transparent; color: var(--tblr-body-color); overflow: visible; }
 dialog.app-dialog--lg { width: min(44rem, calc(100vw - 2rem)); }
+/* Tabler scopes its modal tokens to .modal; a native <dialog> needs them too, or .modal-content is transparent and unpadded. */
+dialog.app-dialog { --tblr-modal-padding: 1.5rem; --tblr-modal-color: var(--tblr-body-color); --tblr-modal-bg: var(--tblr-bg-surface); --tblr-modal-border-color: var(--tblr-border-color); --tblr-modal-border-width: var(--tblr-border-width); --tblr-modal-border-radius: var(--tblr-border-radius-lg); --tblr-modal-inner-border-radius: calc(var(--tblr-border-radius-lg) - var(--tblr-border-width)); --tblr-modal-header-padding: 1.5rem; --tblr-modal-header-border-color: var(--tblr-border-color); --tblr-modal-header-border-width: var(--tblr-border-width); --tblr-modal-title-line-height: 1.4285714286; --tblr-modal-footer-gap: .75rem; --tblr-modal-footer-bg: var(--tblr-bg-surface-tertiary); --tblr-modal-footer-border-color: var(--tblr-border-color); --tblr-modal-footer-border-width: var(--tblr-border-width); }
 dialog.app-dialog::backdrop { background: rgba(0, 0, 0, .5); backdrop-filter: blur(2px); }
 dialog.app-dialog .modal-content { max-height: calc(100dvh - 2rem); overflow: auto; box-shadow: var(--tblr-shadow-lg, 0 24px 48px rgba(0, 0, 0, .25)); }
 @media (max-width: 575.98px) {
