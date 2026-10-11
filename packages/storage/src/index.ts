@@ -1,14 +1,30 @@
 import fs from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 
 export interface StorageProvider {
   put(storageKey: string, data: Buffer | Uint8Array | string, contentType?: string): Promise<{ storageKey: string; size: number }>;
+  putFile(storageKey: string, filePath: string, contentType?: string): Promise<StoredFileInfo>;
   get(storageKey: string): Promise<Buffer>;
+  getStream(storageKey: string, range?: StorageByteRange): Promise<StoredFileStream>;
   delete(storageKey: string): Promise<void>;
   getUrl(storageKey: string): string;
   exists(storageKey: string): Promise<boolean>;
   getSize(storageKey: string): Promise<number>;
+}
+
+export interface StorageByteRange {
+  start: number;
+  end: number;
+}
+
+export interface StoredFileStream {
+  body: ReadableStream<Uint8Array>;
+  /** Number of bytes in this response, including when a range is requested. */
+  size: number;
+  contentType?: string;
 }
 
 export interface StoredFileInfo {
@@ -66,6 +82,22 @@ export class LocalStorageProvider implements StorageProvider {
     const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
     await fs.writeFile(filePath, buffer);
     return { storageKey, size: buffer.length };
+  }
+
+  async putFile(storageKey: string, sourcePath: string, _contentType?: string): Promise<StoredFileInfo> {
+    const filePath = this.getFilePath(storageKey);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.copyFile(sourcePath, filePath);
+    return { storageKey, size: (await fs.stat(filePath)).size };
+  }
+
+  async getStream(storageKey: string, range?: StorageByteRange): Promise<StoredFileStream> {
+    const filePath = this.getFilePath(storageKey);
+    const stats = await fs.stat(filePath);
+    return {
+      body: Readable.toWeb(createReadStream(filePath, range)) as ReadableStream<Uint8Array>,
+      size: range ? Math.max(0, Math.min(range.end + 1, stats.size) - range.start) : stats.size,
+    };
   }
 
   async get(storageKey: string): Promise<Buffer> {
@@ -169,6 +201,37 @@ export class S3StorageProvider implements StorageProvider {
       })
     );
     return { storageKey, size: buffer.length };
+  }
+
+  async putFile(storageKey: string, filePath: string, contentType?: string): Promise<StoredFileInfo> {
+    const { size } = await fs.stat(filePath);
+    const body = createReadStream(filePath);
+    try {
+      await this.client.send(new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+        Body: body,
+        ContentLength: size,
+        ContentType: contentType || "application/octet-stream",
+      }));
+      return { storageKey, size };
+    } finally {
+      body.destroy();
+    }
+  }
+
+  async getStream(storageKey: string, range?: StorageByteRange): Promise<StoredFileStream> {
+    const response = await this.client.send(new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: storageKey,
+      ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+    }));
+    if (!response.Body) throw new Error(`Storage object ${storageKey} has no body`);
+    return {
+      body: response.Body.transformToWebStream() as ReadableStream<Uint8Array>,
+      size: Number(response.ContentLength || 0),
+      contentType: response.ContentType,
+    };
   }
 
   async get(storageKey: string): Promise<Buffer> {

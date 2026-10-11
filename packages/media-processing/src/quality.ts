@@ -37,3 +37,19 @@ export function rankVideoFormats(formats: VideoFormatCandidate[]): VideoFormatCa
     return (b.bitrate ?? 0) - (a.bitrate ?? 0);
   });
 }
+
+/** Bound both input decoding and output encoding; zero would enable FFmpeg auto-threading. */
+export function applyFfmpegResourceLimits(args: string[], env: Record<string, string | undefined> = process.env): string[] {
+  const positiveThreads = (value: string | undefined, fallback: number) => {
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed >= 1 ? Math.min(parsed, 16) : fallback;
+  };
+  const threads = String(positiveThreads(env.FFMPEG_THREADS, 2));
+  const filters = String(positiveThreads(env.FFMPEG_FILTER_THREADS, 1));
+  const bounded = ["-filter_threads", filters, "-filter_complex_threads", filters];
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] === "-i" || index === args.length - 1) bounded.push("-threads", threads);
+    bounded.push(args[index]);
+  }
+  return bounded;
+}

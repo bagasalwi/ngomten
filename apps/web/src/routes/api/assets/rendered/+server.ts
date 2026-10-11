@@ -5,6 +5,7 @@ import { db, schema } from "@mokusocial/database";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
+import { invalidateAssetInventory } from "$lib/server/asset-inventory";
 
 function authError(error: unknown) {
   return error instanceof Error && error.message === "FORBIDDEN"
@@ -117,6 +118,7 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
     }
   }
 
+  invalidateAssetInventory();
   return json({
     success: failures.length === 0,
     deletedFileCount,

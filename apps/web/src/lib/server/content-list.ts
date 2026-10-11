@@ -1,6 +1,6 @@
 import { db, schema } from "@mokusocial/database";
-import { desc, inArray, like, or } from "drizzle-orm";
-import { getWorkflowProgress, getWorkflowStage, type WorkflowStage } from "$lib/workflow";
+import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import type { WorkflowStage } from "$lib/workflow";
 
 export type StageFilter = WorkflowStage | "all";
 export const STAGE_FILTERS: StageFilter[] = ["all", "draft", "generated", "rendered"];
@@ -16,48 +16,57 @@ export interface ContentListQuery {
   limit?: number;
 }
 
-/**
- * Stage depends on each content's outputs, so filtering and counting happen
- * over light rows (id, status) before loading the full rows for one page.
- * Counts always cover the whole library (narrowed by search), never just a page.
- */
-export async function listContents({ stage = "all", q = "", offset = 0, limit = 24 }: ContentListQuery = {}) {
+/** Aggregate in SQL; only one bounded page crosses into application memory. */
+export function buildContentListQueries({ stage = "all", q = "", offset = 0, limit = 24 }: ContentListQuery = {}) {
   const term = q.trim().slice(0, 120);
-  const pattern = `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
-  const light = await db
-    .select({ id: schema.contents.id, contentStatus: schema.contents.contentStatus })
-    .from(schema.contents)
-    .where(term ? or(like(schema.contents.title, pattern), like(schema.contents.context, pattern)) : undefined)
-    .orderBy(desc(schema.contents.createdAt));
-
-  const ids = light.map((row) => row.id);
-  const outputRows = ids.length
-    ? await db.select({ contentId: schema.contentOutputs.contentId, status: schema.contentOutputs.status }).from(schema.contentOutputs).where(inArray(schema.contentOutputs.contentId, ids))
-    : [];
-  const outputsByContent = new Map<string, { status: string | null }[]>();
-  for (const row of outputRows) outputsByContent.set(row.contentId, [...(outputsByContent.get(row.contentId) || []), row]);
-
-  const counts: Record<StageFilter, number> = { all: light.length, draft: 0, generated: 0, rendered: 0 };
-  const matching: string[] = [];
-  for (const row of light) {
-    const rowStage = getWorkflowStage(row, outputsByContent.get(row.id) || []);
-    counts[rowStage] += 1;
-    if (stage === "all" || rowStage === stage) matching.push(row.id);
-  }
-
-  const pageIds = matching.slice(offset, offset + limit);
-  const fullRows = pageIds.length ? await db.select().from(schema.contents).where(inArray(schema.contents.id, pageIds)) : [];
-  const byId = new Map(fullRows.map((row) => [row.id, row]));
-  const contents = pageIds.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [{ ...row, ...getWorkflowProgress(row, outputsByContent.get(id) || []) }] : [];
-  });
-
+  // Explicit escape character works with and without MySQL NO_BACKSLASH_ESCAPES.
+  const pattern = `%${term.replace(/[!%_]/g, (ch) => `!${ch}`)}%`;
+  const search = term ? sql`(${schema.contents.title} like ${pattern} escape '!' or ${schema.contents.context} like ${pattern} escape '!')` : undefined;
+  const outputTotals = db.select({
+    contentId: schema.contentOutputs.contentId,
+    outputCount: sql<number>`count(*)`.as("output_count"),
+    renderedCount: sql<number>`sum(case when ${schema.contentOutputs.status} collate utf8mb4_bin = 'rendered' then 1 else 0 end)`.as("rendered_count"),
+  }).from(schema.contentOutputs).groupBy(schema.contentOutputs.contentId).as("output_totals");
+  const outputCount = sql<number>`coalesce(${outputTotals.outputCount}, 0)`;
+  const renderedCount = sql<number>`coalesce(${outputTotals.renderedCount}, 0)`;
+  // Keep precedence synchronized with getWorkflowStage: all rendered wins even for drafts.
+  const workflowStage = sql<WorkflowStage>`case
+    when ${outputCount} > 0 and ${renderedCount} = ${outputCount} then 'rendered'
+    when coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft') collate utf8mb4_bin in
+      ('draft', 'ingesting', 'ingested', 'preparing', 'ingest_failed', 'processing_failed', 'caption_failed') then 'draft'
+    else 'generated' end`;
+  const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
+  const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 24;
+  const join = eq(schema.contents.id, outputTotals.contentId);
   return {
-    contents,
-    counts,
-    total: matching.length,
-    nextOffset: offset + contents.length,
-    hasMore: offset + contents.length < matching.length,
+    offset: safeOffset,
+    page: db.select({
+      ...getTableColumns(schema.contents),
+      stage: workflowStage.as("stage"),
+      outputCount: outputCount.mapWith(Number).as("outputCount"),
+      renderedCount: renderedCount.mapWith(Number).as("renderedCount"),
+    }).from(schema.contents).leftJoin(outputTotals, join)
+      .where(and(search, stage === "all" ? undefined : eq(workflowStage, stage)))
+      .orderBy(desc(schema.contents.createdAt), desc(schema.contents.id))
+      .limit(safeLimit).offset(safeOffset),
+    counts: db.select({ stage: workflowStage.as("stage"), total: sql<number>`count(*)`.mapWith(Number).as("total") })
+      .from(schema.contents).leftJoin(outputTotals, join).where(search).groupBy(workflowStage),
   };
+}
+
+export async function listContents(query: ContentListQuery = {}) {
+  const queries = buildContentListQueries(query);
+  const [rows, countRows] = await Promise.all([queries.page, queries.counts]);
+  const counts: Record<StageFilter, number> = { all: 0, draft: 0, generated: 0, rendered: 0 };
+  for (const row of countRows) {
+    counts[row.stage] = row.total;
+    counts.all += row.total;
+  }
+  const contents = rows.map((row) => ({
+    ...row,
+    isProcessing: ["ingesting", "preparing", "rendering"].includes(row.contentStatus || ""),
+  }));
+  const total = counts[query.stage || "all"];
+  const nextOffset = queries.offset + contents.length;
+  return { contents, counts, total, nextOffset, hasMore: nextOffset < total };
 }

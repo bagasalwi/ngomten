@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import ffprobeInstaller from "@ffprobe-installer/ffprobe";
 import { parseVideoLink } from "@mokusocial/shared";
 export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
@@ -49,6 +51,36 @@ export interface DownloadVideoResult {
   media: DownloadedXMedia[];
 }
 
+export interface DownloadedMediaFile extends Omit<DownloadedXMedia, "buffer"> {
+  filePath: string;
+  size: number;
+}
+
+export interface DownloadVideoFileResult extends Omit<DownloadVideoResult, "media"> {
+  media: DownloadedMediaFile[];
+  /** Release temporary files after storing or processing every media item. */
+  cleanup(): Promise<void>;
+}
+
+export interface DownloadXFilesResult extends Omit<DownloadXResult, "media"> {
+  media: DownloadedMediaFile[];
+  cleanup(): Promise<void>;
+}
+
+export interface DownloadedRemoteMediaFile {
+  filePath: string;
+  size: number;
+  filename: string;
+  contentType: string;
+  cleanup(): Promise<void>;
+}
+
+async function bufferMediaFiles(media: DownloadedMediaFile[]): Promise<DownloadedXMedia[]> {
+  return Promise.all(media.map(async ({ filePath, size, ...item }) => ({
+    ...item, buffer: await fs.readFile(filePath),
+  })));
+}
+
 export class VideoImportRejection extends Error {
   constructor(message: string) {
     super(message);
@@ -66,10 +98,19 @@ function ytDlpPath(): string {
 
 export class MediaProcessingService {
   async downloadVideoFromUrl(url: string): Promise<DownloadVideoResult> {
+    const { cleanup, media, ...result } = await this.downloadVideoFileFromUrl(url);
+    try {
+      return { ...result, media: await bufferMediaFiles(media) };
+    } finally { await cleanup(); }
+  }
+
+  /** Caller must invoke result.cleanup() in a finally block after consuming the files. */
+  async downloadVideoFileFromUrl(url: string): Promise<DownloadVideoFileResult> {
     const source = parseVideoLink(url);
     if (!source || source.platform === "x") throw new VideoImportRejection("Link video tidak didukung.");
     url = source.url;
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-video-"));
+    const cleanup = () => fs.rm(tempDir, { recursive: true, force: true });
     const binary = ytDlpPath();
     const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", "node:/usr/bin/node"];
     try {
@@ -106,13 +147,15 @@ export class MediaProcessingService {
       const description = typeof metadata.description === "string" ? metadata.description.trim().slice(0, 12_000) : "";
       const usableTitle = /^TikTok video #\d+$/i.test(title) ? "" : title;
       return {
+        cleanup,
         externalId,
         title,
         text: [usableTitle, description].filter(Boolean).join("\n\n"),
         authorName: typeof metadata.uploader === "string" ? metadata.uploader : undefined,
         media: [{
           type: "video",
-          buffer: await fs.readFile(downloadedPath),
+          filePath: downloadedPath,
+          size: stat.size,
           filename: `video-${externalId || "source"}-${Date.now()}${extension}`.replace(/[^a-zA-Z0-9._-]/g, "_"),
           contentType: extension === ".webm" ? "video/webm" : extension === ".mov" ? "video/quicktime" : extension === ".mkv" ? "video/x-matroska" : "video/mp4",
           width: probed.width,
@@ -121,8 +164,9 @@ export class MediaProcessingService {
           metadata: { provider: "yt-dlp", sourceUrl: url, byteSize: stat.size, probe: probed },
         }],
       };
-    } finally {
-      await fs.rm(tempDir, { recursive: true, force: true });
+    } catch (error) {
+      await cleanup();
+      throw error;
     }
   }
 
@@ -166,6 +210,13 @@ export class MediaProcessingService {
    * Download highest resolution media from X / Twitter URL using yt-dlp and direct fallbacks
    */
   async downloadMediaFromX(url: string): Promise<DownloadXResult> {
+    const { cleanup, media, ...result } = await this.downloadMediaFilesFromX(url);
+    try {
+      return { ...result, media: await bufferMediaFiles(media) };
+    } finally { await cleanup(); }
+  }
+
+  async downloadMediaFilesFromX(url: string): Promise<DownloadXFilesResult> {
     const trimmed = url.trim();
     const match = trimmed.match(/(?:twitter\.com|x\.com)\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
     const username = match ? match[1] : "twitter_user";
@@ -174,146 +225,158 @@ export class MediaProcessingService {
     let tweetText = "";
     let authorName = username;
     let authorUsername = username;
-    const media: DownloadedXMedia[] = [];
-    let metadata: Record<string, any> = {};
-
-    // 1. Fetch metadata from fxtwitter
+    const media: DownloadedMediaFile[] = [];
+    const cleanups: Array<() => Promise<void>> = [];
+    const cleanup = async () => { await Promise.all(cleanups.map((release) => release())); };
     try {
-      const fxRes = await fetch(`https://api.fxtwitter.com/${username}/status/${tweetId}`, {
-        headers: { "User-Agent": "Mokusocial/1.0" },
-      });
-      if (fxRes.ok) {
-        const data = (await fxRes.json()) as any;
-        if (data.tweet) {
-          tweetText = data.tweet.text || "";
-          authorName = data.tweet.author?.name || username;
-          authorUsername = data.tweet.author?.screen_name || username;
-          metadata = {
-            likes: data.tweet.likes,
-            retweets: data.tweet.retweets,
-            replies: data.tweet.replies,
-            createdAt: data.tweet.created_at,
-          };
+      let metadata: Record<string, any> = {};
 
-          // Try downloading videos from fxtwitter metadata if available
-          if (data.tweet.media?.videos && data.tweet.media.videos.length > 0) {
-            for (let i = 0; i < data.tweet.media.videos.length; i++) {
-              const vid = data.tweet.media.videos[i];
-              try {
-                const dl = await this.downloadRemoteMedia(vid.url);
-                const probed = await this.probeMedia(dl.buffer, "mp4");
-                media.push({
-                  type: "video",
-                  buffer: dl.buffer,
-                  filename: `x-video-${tweetId}-${i + 1}.mp4`,
-                  contentType: dl.contentType || "video/mp4",
-                  width: probed.width ?? vid.width,
-                  height: probed.height ?? vid.height,
-                  duration: probed.duration ?? vid.duration,
-                  metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: vid.url, probe: probed },
-                });
-              } catch (dlErr) {
-                console.warn("Failed to download video from fxtwitter URL, will try yt-dlp", dlErr);
-              }
-            }
-          }
-
-          // If photos are present, download each in highest resolution (?name=orig)
-          if (data.tweet.media?.photos && data.tweet.media.photos.length > 0) {
-            for (let i = 0; i < data.tweet.media.photos.length; i++) {
-              const photo = data.tweet.media.photos[i];
-              let photoUrl = photo.url;
-              if (photoUrl.includes("pbs.twimg.com") && !photoUrl.includes("name=orig")) {
-                const parsed = new URL(photoUrl);
-                parsed.searchParams.set("name", "orig");
-                photoUrl = parsed.toString();
-              }
-              try {
-                const dl = await this.downloadRemoteMedia(photoUrl);
-                const probed = await this.probeMedia(dl.buffer, "jpg");
-                media.push({
-                  type: "image",
-                  buffer: dl.buffer,
-                  filename: `x-photo-${tweetId}-${i + 1}.jpg`,
-                  contentType: dl.contentType,
-                  width: probed.width ?? photo.width,
-                  height: probed.height ?? photo.height,
-                  metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: photoUrl, probe: probed },
-                });
-              } catch (err) {
-                console.warn("Failed to download photo from X", photoUrl, err);
-              }
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.warn("fxtwitter metadata fetch error:", err);
-    }
-
-    // 2. If no video was found via the API, try yt-dlp. Photos should not
-    // prevent a video fallback, and a direct API failure must not lose media.
-    if (!media.some((item) => item.type === "video")) {
-      const tmpDir = path.join(os.tmpdir(), `ytdl-${Date.now()}`);
-      await fs.mkdir(tmpDir, { recursive: true });
-      const outTemplate = path.join(tmpDir, "%(id)s.%(ext)s");
-
+      // 1. Fetch metadata from fxtwitter
       try {
-        await this.runCommand(ytDlpPath(), [
-          "-f",
-          "bestvideo+bestaudio/best",
-          "-S",
-          "res,fps,br",
-          "--merge-output-format",
-          "mp4",
-          "--no-playlist",
-          "--no-warnings",
-          "-o",
-          outTemplate,
-          trimmed,
-        ]);
+        const fxRes = await fetch(`https://api.fxtwitter.com/${username}/status/${tweetId}`, {
+          headers: { "User-Agent": "Mokusocial/1.0" },
+          signal: AbortSignal.timeout(90_000),
+        });
+        if (fxRes.ok) {
+          const data = (await fxRes.json()) as any;
+          if (data.tweet) {
+            tweetText = data.tweet.text || "";
+            authorName = data.tweet.author?.name || username;
+            authorUsername = data.tweet.author?.screen_name || username;
+            metadata = {
+              likes: data.tweet.likes,
+              retweets: data.tweet.retweets,
+              replies: data.tweet.replies,
+              createdAt: data.tweet.created_at,
+            };
 
-        const files = await fs.readdir(tmpDir);
-        for (const file of files) {
-          const filePath = path.join(tmpDir, file);
-          const stat = await fs.stat(filePath);
-          if (stat.isFile()) {
-            const buffer = await fs.readFile(filePath);
-            const ext = path.extname(file).toLowerCase();
-            const isVid = [".mp4", ".mov", ".webm", ".mkv"].includes(ext);
-            const probed = await this.probeMedia(filePath, ext.replace(".", ""));
-            const stat = await fs.stat(filePath);
-            media.push({
-              type: isVid ? "video" : "image",
-              buffer,
-              filename: `x-dl-${tweetId}-${file}`,
-              contentType: isVid ? this.mimeForExtension(ext) : this.mimeForExtension(ext),
-              width: probed.width,
-              height: probed.height,
-              duration: probed.duration,
-              metadata: {
-                provider: "yt-dlp",
-                sourceUrl: trimmed,
-                byteSize: stat.size,
-                probe: probed,
-              },
-            });
+            // Try downloading videos from fxtwitter metadata if available
+            if (data.tweet.media?.videos && data.tweet.media.videos.length > 0) {
+              for (let i = 0; i < data.tweet.media.videos.length; i++) {
+                const vid = data.tweet.media.videos[i];
+                try {
+                  const dl = await this.downloadRemoteMediaFile(vid.url);
+                  cleanups.push(dl.cleanup);
+                  const probed = await this.probeMedia(dl.filePath, "mp4");
+                  media.push({
+                    type: "video",
+                    filePath: dl.filePath,
+                    size: dl.size,
+                    filename: `x-video-${tweetId}-${i + 1}.mp4`,
+                    contentType: dl.contentType || "video/mp4",
+                    width: probed.width ?? vid.width,
+                    height: probed.height ?? vid.height,
+                    duration: probed.duration ?? vid.duration,
+                    metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: vid.url, probe: probed },
+                  });
+                } catch (dlErr) {
+                  console.warn("Failed to download video from fxtwitter URL, will try yt-dlp", dlErr);
+                }
+              }
+            }
+
+            // If photos are present, download each in highest resolution (?name=orig)
+            if (data.tweet.media?.photos && data.tweet.media.photos.length > 0) {
+              for (let i = 0; i < data.tweet.media.photos.length; i++) {
+                const photo = data.tweet.media.photos[i];
+                let photoUrl = photo.url;
+                if (photoUrl.includes("pbs.twimg.com") && !photoUrl.includes("name=orig")) {
+                  const parsed = new URL(photoUrl);
+                  parsed.searchParams.set("name", "orig");
+                  photoUrl = parsed.toString();
+                }
+                try {
+                  const dl = await this.downloadRemoteMediaFile(photoUrl);
+                  cleanups.push(dl.cleanup);
+                  const probed = await this.probeMedia(dl.filePath, "jpg");
+                  media.push({
+                    type: "image",
+                    filePath: dl.filePath,
+                    size: dl.size,
+                    filename: `x-photo-${tweetId}-${i + 1}.jpg`,
+                    contentType: dl.contentType,
+                    width: probed.width ?? photo.width,
+                    height: probed.height ?? photo.height,
+                    metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: photoUrl, probe: probed },
+                  });
+                } catch (err) {
+                  console.warn("Failed to download photo from X", photoUrl, err);
+                }
+              }
+            }
           }
         }
-      } catch (ytErr) {
-        console.warn("yt-dlp attempt finished:", ytErr);
-      } finally {
-        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      } catch (err) {
+        console.warn("fxtwitter metadata fetch error:", err);
       }
-    }
 
-    return {
-      tweetText: tweetText || `X Post from @${username}`,
-      authorName,
-      authorUsername,
-      media,
-      metadata,
-    };
+      // 2. If no video was found via the API, try yt-dlp. Photos should not
+      // prevent a video fallback, and a direct API failure must not lose media.
+      if (!media.some((item) => item.type === "video")) {
+        const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-x-"));
+        cleanups.push(() => fs.rm(tmpDir, { recursive: true, force: true }));
+        const outTemplate = path.join(tmpDir, "%(id)s.%(ext)s");
+
+        try {
+          await this.runBoundedYtDlp(ytDlpPath(), [
+            "--ignore-config", "--max-filesize", "300M",
+            "-f",
+            "bestvideo+bestaudio/best",
+            "-S",
+            "res,fps,br",
+            "--merge-output-format",
+            "mp4",
+            "--no-playlist",
+            "--no-warnings",
+            "-o",
+            outTemplate,
+            trimmed,
+          ], tmpDir, 15 * 60_000);
+
+          const files = await fs.readdir(tmpDir);
+          for (const file of files) {
+            const filePath = path.join(tmpDir, file);
+            const stat = await fs.stat(filePath);
+            if (stat.isFile()) {
+              if (stat.size === 0 || stat.size > MAX_VIDEO_BYTES) throw new VideoImportRejection("Video terlalu besar atau kosong. Batas impor adalah 300 MB.");
+              const ext = path.extname(file).toLowerCase();
+              const isVid = [".mp4", ".mov", ".webm", ".mkv"].includes(ext);
+              const probed = await this.probeMedia(filePath, ext.replace(".", ""));
+              media.push({
+                type: isVid ? "video" : "image",
+                filePath,
+                size: stat.size,
+                filename: `x-dl-${tweetId}-${file}`,
+                contentType: isVid ? this.mimeForExtension(ext) : this.mimeForExtension(ext),
+                width: probed.width,
+                height: probed.height,
+                duration: probed.duration,
+                metadata: {
+                  provider: "yt-dlp",
+                  sourceUrl: trimmed,
+                  byteSize: stat.size,
+                  probe: probed,
+                },
+              });
+            }
+          }
+        } catch (ytErr) {
+          console.warn("yt-dlp attempt finished:", ytErr);
+        }
+      }
+
+      return {
+        cleanup,
+        tweetText: tweetText || `X Post from @${username}`,
+        authorName,
+        authorUsername,
+        media,
+        metadata,
+      };
+    } catch (error) {
+      await cleanup();
+      throw error;
+    }
   }
 
   /**
@@ -324,36 +387,57 @@ export class MediaProcessingService {
     contentType: string;
     filename: string;
   }> {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-    });
+    const result = await this.downloadRemoteMediaFile(url);
+    try {
+      return { buffer: await fs.readFile(result.filePath), contentType: result.contentType, filename: result.filename };
+    } finally { await result.cleanup(); }
+  }
 
+  async downloadRemoteMediaFile(url: string): Promise<DownloadedRemoteMediaFile> {
+    const signal = AbortSignal.timeout(15 * 60_000);
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+      signal,
+    });
     if (!res.ok) {
+      await res.body?.cancel();
       throw new Error(`Failed to download media from ${url}: ${res.status} ${res.statusText}`);
     }
-
+    if (Number(res.headers.get("content-length")) > MAX_VIDEO_BYTES) {
+      await res.body?.cancel();
+      throw new VideoImportRejection("Media terlalu besar. Batas impor adalah 300 MB.");
+    }
+    if (!res.body) throw new Error("Media response has no body");
     const contentType = res.headers.get("content-type") || "application/octet-stream";
-    const arrayBuffer = await res.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // derive filename
     let filename = path.basename(new URL(url).pathname);
     if (!filename || filename.length < 3) {
-      const ext = contentType.includes("png")
-        ? "png"
-        : contentType.includes("jpeg") || contentType.includes("jpg")
-        ? "jpg"
-        : contentType.includes("mp4")
-        ? "mp4"
-        : contentType.includes("webp")
-        ? "webp"
-        : "bin";
+      const ext = contentType.includes("png") ? "png"
+        : contentType.includes("jpeg") || contentType.includes("jpg") ? "jpg"
+        : contentType.includes("mp4") ? "mp4" : contentType.includes("webp") ? "webp" : "bin";
       filename = `media-${Date.now()}.${ext}`;
     }
-
-    return { buffer, contentType, filename };
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-remote-"));
+    const cleanup = () => fs.rm(tempDir, { recursive: true, force: true });
+    const filePath = path.join(tempDir, `source${path.extname(filename) || ".bin"}`);
+    let size = 0;
+    try {
+      await pipeline(
+        Readable.fromWeb(res.body as import("node:stream/web").ReadableStream),
+        new Transform({
+          transform(chunk, _encoding, callback) {
+            size += chunk.length;
+            callback(size > MAX_VIDEO_BYTES
+              ? new VideoImportRejection("Media terlalu besar. Batas impor adalah 300 MB.") : null, chunk);
+          },
+        }),
+        fsSync.createWriteStream(filePath),
+        { signal },
+      );
+      return { filePath, size, filename, contentType, cleanup };
+    } catch (error) {
+      await cleanup();
+      throw error;
+    }
   }
 
   /** Probe media with structured ffprobe output, retaining an ffmpeg fallback. */

@@ -1,11 +1,14 @@
 import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
 import { isReelsCard, resolveReelsCard, validateReelsCard } from "@mokusocial/template-engine";
-import { spawn } from "node:child_process";
+import { runRenderProcess } from "./process";
+import { copyStoredMediaToFile } from "./source-file";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { chromium, type Browser } from "playwright";
+import type { BrowserContext } from "playwright";
+import { acquireRenderBrowser, renderBrowserPool, withBrowserContext } from "../../image-renderer/src/browser";
+import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import { getStorageProvider, StoragePath, LocalStorageProvider } from "@mokusocial/storage";
 import { renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 import { resolveVideoExportQuality } from "@mokusocial/media-processing";
@@ -81,28 +84,6 @@ function getMokulturLogos(): { mokultur: string; ngobrolin: string; footer: stri
     ngobrolin: cachedNgobrolinLogoDataUri || "",
     footer: cachedFooterLogoDataUri || "",
   };
-}
-
-let browserInstance: Browser | null = null;
-
-async function getBrowser(): Promise<Browser> {
-  if (!browserInstance) {
-    const chromePath =
-      process.env.CHROME_PATH ||
-      (await fs.access("/usr/bin/google-chrome").then(() => "/usr/bin/google-chrome").catch(() => undefined));
-
-    browserInstance = await chromium.launch({
-      headless: true,
-      executablePath: chromePath,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage",
-        "--disable-gpu",
-      ],
-    });
-  }
-  return browserInstance;
 }
 
 export interface RenderVideoResult {
@@ -262,7 +243,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         tmpMediaInput = storage.getAbsoluteFilePath(targetAsset.storageKey);
       } else {
         tmpMediaInput = path.join(tmpDir, `input-media${ext}`);
-        await fs.writeFile(tmpMediaInput, await storage.get(targetAsset.storageKey));
+        await copyStoredMediaToFile(storage, targetAsset.storageKey, tmpMediaInput);
       }
 
       isVideoMedia = targetAsset.type === "video" || [".mp4", ".mov", ".webm", ".mkv"].includes(ext);
@@ -273,20 +254,10 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
       if (isVideoMedia) {
         // Probe actual stream duration, including clips shorter than three seconds.
-        mediaDuration = await new Promise<number>((resolve, reject) => {
-          const proc = spawn("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", tmpMediaInput!]);
-          let result = "";
-          proc.stdout.on("data", chunk => result += chunk);
-          proc.on("error", reject);
-          proc.on("close", code => {
-            try {
-              const probe = JSON.parse(result);
-              const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
-              if (code !== 0 || !Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
-              resolve(Math.min(duration, 180));
-            } catch (error) { reject(error); }
-          });
-        });
+        const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", tmpMediaInput!], { timeoutMs: 30_000 }));
+        const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
+        if (!Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
+        mediaDuration = Math.min(duration, 180);
       } else mediaDuration = config.mediaDuration;
       const issue = validateReelsCard(config, mediaDuration);
       if (issue) throw new Error(issue);
@@ -302,7 +273,12 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     const secondaryImageUrl = insetAsset ? renderAssetUrl(insetAsset.storageKey) : undefined;
     if (isPopCultureReel(layoutStyle) && !tmpMediaInput) throw new Error("Pilih media utama sebelum render.");
     if (isReelsCard(layoutStyle)) {
-      await captureReelsCard(await getBrowser(), config, storage, tmpOverlayPng, tmpCardPng);
+      const lease = await acquireRenderBrowser();
+      try {
+        await captureReelsCard(lease.browser, config, storage, tmpOverlayPng, tmpCardPng);
+      } finally {
+        await lease.release();
+      }
     } else {
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
@@ -343,24 +319,23 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       videoHeight: targetH,
     });
 
-    const browser = await getBrowser();
-    const page = await browser.newPage({
-      viewport: { width, height },
-      deviceScaleFactor: 1,
+    await withBrowserContext(renderBrowserPool, {
+      viewport: { width, height }, deviceScaleFactor: 1,
+    }, async (context: BrowserContext) => {
+      const page = await context.newPage();
+      await routeRenderAssets(page, storage);
+      await page.setContent(overlayHtml, { waitUntil: "networkidle" });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(Array.from(document.images).map(img => img.decode()));
+      });
+      await page.screenshot({ path: tmpOverlayPng, omitBackground: true });
     });
-    await routeRenderAssets(page, storage);
-    await page.setContent(overlayHtml, { waitUntil: "networkidle" });
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      await Promise.all(Array.from(document.images).map(img => img.decode()));
-    });
-    await page.screenshot({ path: tmpOverlayPng, omitBackground: true });
-    await page.close();
 
     }
 
     // 5. Build FFmpeg Filtergraph & Execute
-    await new Promise<void>((resolve, reject) => {
+    {
       let args: string[] = ["-y"];
 
       if (isReelsCard(layoutStyle)) {
@@ -532,19 +507,11 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         );
       }
 
-      const proc = spawn("ffmpeg", args);
-      let stderr = "";
-      proc.stderr.on("data", (d) => (stderr += d.toString()));
-      proc.on("close", (code) => {
-        if (code === 0) resolve();
-        else reject(new Error(`FFmpeg failed with code ${code}: ${stderr}`));
-      });
-      proc.on("error", reject);
-    });
+      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) ? args : applyFfmpegResourceLimits(args));
+    }
 
-    const fileBuffer = await fs.readFile(tmpOut);
     const storageKey = StoragePath.videoOutput(output.contentId, outputId, version, "mp4");
-    await storage.put(storageKey, fileBuffer, "video/mp4");
+    await storage.putFile(storageKey, tmpOut, "video/mp4");
 
     // Save MediaAsset
     const assetId = `ast_${Date.now()}_vid_${Math.random().toString(36).slice(2, 5)}`;

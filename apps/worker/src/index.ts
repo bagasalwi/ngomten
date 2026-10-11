@@ -1,4 +1,4 @@
-import { db, schema, getAiConfig } from "@mokusocial/database";
+import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
 import { eq, and, lte, sql } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
 import { sourceAdapters } from "@mokusocial/source-adapters";
@@ -15,32 +15,46 @@ import {
 } from "@mokusocial/caption-engine";
 import { getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
-import { createHash } from "node:crypto";
+import { closeRenderBrowser } from "../../image-renderer/src/browser";
+import { setTimeout as sleep } from "node:timers/promises";
+import { QueuePollSchedule } from "./polling";
+import { sha256File } from "./media-file";
 
 export class JobWorker {
   private isRunning: boolean = false;
   private pollIntervalMs: number;
+  private idleAbort: AbortController | null = null;
 
   constructor(pollIntervalMs: number = 2000) {
     this.pollIntervalMs = pollIntervalMs;
   }
 
   async start(): Promise<void> {
+    if (this.isRunning) return;
     this.isRunning = true;
+    const idleAbort = this.idleAbort = new AbortController();
+    const schedule = new QueuePollSchedule(this.pollIntervalMs, Number(process.env.WORKER_MAX_IDLE_MS || 10000));
     console.log(`[JobWorker] Background worker started. Polling every ${this.pollIntervalMs}ms...`);
 
     while (this.isRunning) {
+      let processed = false;
       try {
-        await this.processNextJob();
+        processed = await this.processNextJob();
       } catch (err) {
         console.error("[JobWorker] Error in job processing loop:", err);
       }
-      await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
+      const delay = schedule.next(processed);
+      if (delay && this.isRunning) {
+        await sleep(delay, undefined, { signal: idleAbort.signal }).catch((error) => {
+          if (error.name !== "AbortError") throw error;
+        });
+      }
     }
   }
 
   stop(): void {
     this.isRunning = false;
+    this.idleAbort?.abort();
     console.log("[JobWorker] Background worker stopping...");
   }
 
@@ -170,101 +184,111 @@ export class JobWorker {
         const isVideoPlatform = ["youtube", "tiktok", "facebook"].includes(content.sourceType);
 
         if (content.sourceUrl) {
-          let importedVideo: Awaited<ReturnType<typeof mediaProcessingService.downloadVideoFromUrl>> | null = null;
-          if (isVideoPlatform) {
-            if (assets.length === 0 || forceRefresh) importedVideo = await mediaProcessingService.downloadVideoFromUrl(content.sourceUrl);
-            sourceResult = {
-              platform: content.sourceType,
-              externalId: importedVideo?.externalId || content.sourceExternalId,
-              url: content.sourceUrl,
-              text: importedVideo?.text || content.sourceText || "",
-              media: [],
-            };
-          } else {
-            const adapter = sourceAdapters.resolve(content.sourceUrl);
-            sourceResult = await adapter.fetch(content.sourceUrl);
-          }
-          await db
-            .update(schema.contents)
-            .set({
-              sourceExternalId: sourceResult.externalId || null,
-              sourceText: sourceResult.text || content.sourceText,
-              ...(importedVideo?.title && !content.sourceText ? { title: importedVideo.title } : {}),
-              contentStatus: ContentStatus.INGESTED,
-              updatedAt: new Date(),
-            })
-            .where(eq(schema.contents.id, contentId));
-
-          if (assets.length === 0 || forceRefresh) {
-            let downloaded: Array<any> = importedVideo?.media || [];
-            if (/twitter\.com|x\.com/i.test(content.sourceUrl)) {
-              try {
-                downloaded = (await mediaProcessingService.downloadMediaFromX(content.sourceUrl)).media || [];
-              } catch (error) {
-                console.warn("[JobWorker] Direct X download failed; using adapter media fallback", error);
-              }
-            }
-
-            if (downloaded.length > 0) {
-              for (let index = 0; index < downloaded.length; index++) {
-                const media = downloaded[index];
-                const sourceChecksum = createHash("sha256").update(media.buffer).digest("hex");
-                if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
-                const storageKey = StoragePath.sourceMedia(contentId, media.filename);
-                await storage.put(storageKey, media.buffer, media.contentType);
-                await db.insert(schema.mediaAssets).values({
-                  id: `ast_${Date.now()}_x_${index}`,
-                  contentId,
-                  role: "source",
-                  type: media.type,
-                  mimeType: media.contentType,
-                  storageKey,
-                  originalFilename: media.filename,
-                  width: media.width || null,
-                  height: media.height || null,
-                  duration: media.duration || null,
-                  metadata: {
-                    ...(media.metadata || {}),
-                    sourceChecksum,
-                    byteSize: media.buffer.length,
-                    importedAt: new Date().toISOString(),
-                  },
-                });
-              }
+          let importedVideo: Awaited<ReturnType<typeof mediaProcessingService.downloadVideoFileFromUrl>> | null = null;
+          let importedX: Awaited<ReturnType<typeof mediaProcessingService.downloadMediaFilesFromX>> | null = null;
+          try {
+            if (isVideoPlatform) {
+              if (assets.length === 0 || forceRefresh) importedVideo = await mediaProcessingService.downloadVideoFileFromUrl(content.sourceUrl);
+              sourceResult = {
+                platform: content.sourceType,
+                externalId: importedVideo?.externalId || content.sourceExternalId,
+                url: content.sourceUrl,
+                text: importedVideo?.text || content.sourceText || "",
+                media: [],
+              };
             } else {
-              for (let index = 0; index < (sourceResult.media || []).length; index++) {
-                const media = sourceResult.media[index];
-                const downloadedMedia = await mediaProcessingService.downloadRemoteMedia(media.url);
-                const sourceChecksum = createHash("sha256").update(downloadedMedia.buffer).digest("hex");
-                if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
-                const probed = await mediaProcessingService.probeMedia(
-                  downloadedMedia.buffer,
-                  media.type === "video" ? "mp4" : "jpg"
-                );
-                const storageKey = StoragePath.sourceMedia(contentId, downloadedMedia.filename);
-                await storage.put(storageKey, downloadedMedia.buffer, downloadedMedia.contentType);
-                await db.insert(schema.mediaAssets).values({
-                  id: `ast_${Date.now()}_src_${index}`,
-                  contentId,
-                  role: "source",
-                  type: media.type,
-                  mimeType: downloadedMedia.contentType,
-                  storageKey,
-                  originalFilename: downloadedMedia.filename,
-                  width: probed.width ?? media.width ?? null,
-                  height: probed.height ?? media.height ?? null,
-                  duration: probed.duration ?? null,
-                  metadata: {
-                    provider: "source-adapter",
-                    sourceUrl: media.url,
-                    sourceChecksum,
-                    byteSize: downloadedMedia.buffer.length,
-                    importedAt: new Date().toISOString(),
-                    probe: probed,
-                  },
-                });
+              const adapter = sourceAdapters.resolve(content.sourceUrl);
+              sourceResult = await adapter.fetch(content.sourceUrl);
+            }
+            await db
+              .update(schema.contents)
+              .set({
+                sourceExternalId: sourceResult.externalId || null,
+                sourceText: sourceResult.text || content.sourceText,
+                ...(importedVideo?.title && !content.sourceText ? { title: importedVideo.title } : {}),
+                contentStatus: ContentStatus.INGESTED,
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.contents.id, contentId));
+
+            if (assets.length === 0 || forceRefresh) {
+              let downloaded: Array<any> = importedVideo?.media || [];
+              if (/twitter\.com|x\.com/i.test(content.sourceUrl)) {
+                try {
+                  importedX = await mediaProcessingService.downloadMediaFilesFromX(content.sourceUrl);
+                  downloaded = importedX.media || [];
+                } catch (error) {
+                  console.warn("[JobWorker] Direct X download failed; using adapter media fallback", error);
+                }
+              }
+
+              if (downloaded.length > 0) {
+                for (let index = 0; index < downloaded.length; index++) {
+                  const media = downloaded[index];
+                  const sourceChecksum = await sha256File(media.filePath);
+                  if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
+                  const storageKey = StoragePath.sourceMedia(contentId, media.filename);
+                  await storage.putFile(storageKey, media.filePath, media.contentType);
+                  await db.insert(schema.mediaAssets).values({
+                    id: `ast_${Date.now()}_x_${index}`,
+                    contentId,
+                    role: "source",
+                    type: media.type,
+                    mimeType: media.contentType,
+                    storageKey,
+                    originalFilename: media.filename,
+                    width: media.width || null,
+                    height: media.height || null,
+                    duration: media.duration || null,
+                    metadata: {
+                      ...(media.metadata || {}),
+                      sourceChecksum,
+                      byteSize: media.size,
+                      importedAt: new Date().toISOString(),
+                    },
+                  });
+                }
+              } else {
+                for (let index = 0; index < (sourceResult.media || []).length; index++) {
+                  const media = sourceResult.media[index];
+                  const downloadedMedia = await mediaProcessingService.downloadRemoteMediaFile(media.url);
+                  try {
+                    const sourceChecksum = await sha256File(downloadedMedia.filePath);
+                    if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
+                    const probed = await mediaProcessingService.probeMedia(
+                      downloadedMedia.filePath,
+                      media.type === "video" ? "mp4" : "jpg"
+                    );
+                    const storageKey = StoragePath.sourceMedia(contentId, downloadedMedia.filename);
+                    await storage.putFile(storageKey, downloadedMedia.filePath, downloadedMedia.contentType);
+                    await db.insert(schema.mediaAssets).values({
+                      id: `ast_${Date.now()}_src_${index}`,
+                      contentId,
+                      role: "source",
+                      type: media.type,
+                      mimeType: downloadedMedia.contentType,
+                      storageKey,
+                      originalFilename: downloadedMedia.filename,
+                      width: probed.width ?? media.width ?? null,
+                      height: probed.height ?? media.height ?? null,
+                      duration: probed.duration ?? null,
+                      metadata: {
+                        provider: "source-adapter",
+                        sourceUrl: media.url,
+                        sourceChecksum,
+                        byteSize: downloadedMedia.size,
+                        importedAt: new Date().toISOString(),
+                        probe: probed,
+                      },
+                    });
+                  } finally {
+                    await downloadedMedia.cleanup();
+                  }
+                }
               }
             }
+          } finally {
+            await Promise.all([importedVideo?.cleanup(), importedX?.cleanup()]);
           }
         }
 
@@ -686,8 +710,16 @@ export const jobWorker = new JobWorker(
 
 // If executed directly as script, start polling
 if (import.meta.main) {
+  const stop = () => jobWorker.stop();
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
   jobWorker.start().catch((err) => {
     console.error("Worker fatal error:", err);
-    process.exit(1);
+    process.exitCode = 1;
+  }).finally(async () => {
+    process.removeListener("SIGTERM", stop);
+    process.removeListener("SIGINT", stop);
+    await closeRenderBrowser();
+    await poolConnection.end();
   });
 }

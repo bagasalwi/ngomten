@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
-import { chromium, type Browser } from "playwright";
+import type { Browser } from "playwright";
+import { acquireRenderBrowser } from "./browser";
+export { resetRenderBrowser as closeBrowser } from "./browser";
 import { renderSlideHtml } from "./templates/mokultur-editorial";
 import { renderClassicWhiteSlideHtml } from "./templates/mokultur-white";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
@@ -7,35 +9,6 @@ import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { renderAssetUrl, routeRenderAssets } from "./asset-route";
 import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
-
-let browserInstance: Browser | null = null;
-
-async function getBrowser(): Promise<Browser> {
-  if (!browserInstance) {
-    const chromePath =
-      process.env.CHROME_PATH ||
-      (await fs.access("/usr/bin/google-chrome").then(() => "/usr/bin/google-chrome").catch(() => undefined));
-
-    browserInstance = await chromium.launch({
-      headless: true,
-      executablePath: chromePath,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage",
-        "--disable-gpu",
-      ],
-    });
-  }
-  return browserInstance;
-}
-
-export async function closeBrowser(): Promise<void> {
-  if (browserInstance) {
-    await browserInstance.close();
-    browserInstance = null;
-  }
-}
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -88,13 +61,14 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
   const height = dimensions?.height || 1350;
   const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
   const sourceAssetMap = new Map(sourceAssets.map((asset) => [asset.id, storage.getUrl(asset.storageKey)]));
+  let lease: Awaited<ReturnType<typeof acquireRenderBrowser>> | undefined;
   let context: Awaited<ReturnType<Browser["newContext"]>> | undefined;
 
   const renderedFiles: RenderCarouselResult["slideFiles"] = [];
 
   try {
-    const browser = await getBrowser();
-    context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+    lease = await acquireRenderBrowser();
+    context = await lease.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
     await routeRenderAssets(context, storage);
     const page = await context.newPage();
     const brand = async (filename: string) => `data:image/png;base64,${(await fs.readFile(new URL(`../../web/static/logos/${filename}`, import.meta.url))).toString("base64")}`;
@@ -242,6 +216,6 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
 
     throw err;
   } finally {
-    await context?.close();
+    try { await context?.close(); } finally { await lease?.release(); }
   }
 }

@@ -1,7 +1,7 @@
 import type { PageServerLoad } from "./$types";
 import { error } from "@sveltejs/kit";
 import { db, schema } from "@mokusocial/database";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, inArray } from "drizzle-orm";
 
 export const load: PageServerLoad = async ({ params }) => {
   const [content] = await db
@@ -18,10 +18,11 @@ export const load: PageServerLoad = async ({ params }) => {
     .where(eq(schema.contentOutputs.contentId, params.id))
     .orderBy(desc(schema.contentOutputs.createdAt));
 
-  // Load slides for all carousel outputs
+  // Only load slides belonging to this content; empty output IDs produce no rows.
   const slides = await db
     .select()
     .from(schema.carouselSlides)
+    .where(inArray(schema.carouselSlides.outputId, outputs.map((output) => output.id)))
     .orderBy(asc(schema.carouselSlides.position));
 
   const assets = await db

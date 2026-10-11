@@ -7,6 +7,7 @@ import {
   boolean,
   json,
   float,
+  index,
 } from "drizzle-orm/mysql-core";
 
 // 1. users
@@ -36,7 +37,7 @@ export const contents = mysqlTable("contents", {
   createdBy: varchar("created_by", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [index("contents_created_idx").on(table.createdAt, table.id)]);
 
 // 3. templates (must be declared before content_outputs if referenced)
 export const templates = mysqlTable("templates", {
@@ -68,7 +69,7 @@ export const contentOutputs = mysqlTable("content_outputs", {
   activeRenderId: varchar("active_render_id", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [index("outputs_content_status_idx").on(table.contentId, table.status)]);
 
 // 5. media_assets
 export const mediaAssets = mysqlTable("media_assets", {
@@ -89,7 +90,11 @@ export const mediaAssets = mysqlTable("media_assets", {
   duration: float("duration"),
   metadata: json("metadata").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("assets_created_idx").on(table.createdAt, table.id),
+  index("assets_role_created_idx").on(table.role, table.createdAt, table.id),
+  index("assets_render_position_idx").on(table.renderId, table.position),
+]);
 
 // 6. carousel_slides
 export const carouselSlides = mysqlTable("carousel_slides", {
@@ -103,7 +108,7 @@ export const carouselSlides = mysqlTable("carousel_slides", {
   styleOverrides: json("style_overrides").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [index("slides_output_position_idx").on(table.outputId, table.position)]);
 
 // 7. renders
 export const renders = mysqlTable("renders", {
@@ -244,7 +249,7 @@ export const jobs = mysqlTable("jobs", {
   completedAt: timestamp("completed_at"),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [index("jobs_status_scheduled_idx").on(table.status, table.scheduledAt)]);
 
 // 15. audit_logs
 export const auditLogs = mysqlTable("audit_logs", {

@@ -1,18 +1,19 @@
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
   import Icon from "$lib/components/Icon.svelte";
   export let data;
-  let filter = "all";
+  $: filter = data.filter || "all";
   let deletingId: string | null = null;
   let deletingAllRendered = false;
-  let assets = [...(data.assets || [])];
-  let totalStorageCount = data.totalStorageCount || 0;
-  let totalStorageBytes = data.totalStorageBytes || 0;
-  let renderedCount = data.renderedCount || 0;
-  let renderedAssetCount = data.renderedAssetCount || 0;
-  let localCount = data.localCount || 0;
-  let renderedFileCount = data.renderedFileCount || 0;
-  let renderedFileBytes = data.renderedFileBytes || 0;
-  $: filteredAssets = assets.filter((asset) => filter === "rendered" ? asset.role === "render" : filter === "local" ? asset.role !== "render" : filter === "missing" ? !asset.isStored : true);
+  $: assets = [...(data.assets || [])];
+  $: totalStorageCount = data.totalStorageCount || 0;
+  $: totalStorageBytes = data.totalStorageBytes || 0;
+  $: renderedCount = data.renderedCount || 0;
+  $: renderedAssetCount = data.renderedAssetCount || 0;
+  $: localCount = data.localCount || 0;
+  $: renderedFileCount = data.renderedFileCount || 0;
+  $: renderedFileBytes = data.renderedFileBytes || 0;
+  $: filteredAssets = assets;
   const formatDate = (value: string | Date) => new Date(value).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
   const formatBytes = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -29,13 +30,7 @@
     try {
       const response = await fetch(`/api/assets/${asset.id}`, { method: "DELETE" });
       if (!response.ok) throw new Error((await response.json()).error || "Gagal menghapus asset.");
-      assets = assets.filter((item) => item.id !== asset.id);
-      if (asset.isStored) {
-        totalStorageCount -= 1;
-        totalStorageBytes -= asset.sizeBytes || 0;
-        if (asset.role === "render") renderedCount -= 1;
-        else localCount -= 1;
-      }
+      await invalidateAll();
     } catch (err: any) {
       alert(err.message || "Gagal menghapus asset.");
     } finally {
@@ -54,16 +49,7 @@
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Failed to delete rendered files.");
 
-      const deletedIds = new Set<string>(result.deletedAssetIds || []);
-      const removedAssets = assets.filter((asset) => deletedIds.has(asset.id));
-      assets = assets.filter((asset) => !deletedIds.has(asset.id));
-      const removedStoredAssets = removedAssets.filter((asset) => asset.isStored);
-      totalStorageCount = Math.max(0, totalStorageCount - removedStoredAssets.length);
-      totalStorageBytes = Math.max(0, totalStorageBytes - removedStoredAssets.reduce((total, asset) => total + (asset.sizeBytes || 0), 0));
-      renderedCount = Math.max(0, renderedCount - removedStoredAssets.filter((asset) => asset.role === "render").length);
-      renderedAssetCount = Math.max(0, renderedAssetCount - removedAssets.filter((asset) => asset.role === "render").length);
-      renderedFileCount = Math.max(0, renderedFileCount - (result.deletedFileCount || 0));
-      renderedFileBytes = Math.max(0, renderedFileBytes - (result.deletedBytes || 0));
+      await invalidateAll();
 
       const summary = `${result.deletedFileCount || 0} files deleted (${formatBytes(result.deletedBytes || 0)}).`;
       alert(result.failedCount ? `${summary} ${result.failedCount} files could not be deleted.` : summary);
@@ -93,8 +79,8 @@
   {#each [[totalStorageCount, "available"], [formatBytes(totalStorageBytes), "total size"], [renderedCount, "rendered"], [localCount, "source & local"]] as [value, label]}
     <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body py-2"><div class="h3 mb-0 tabular-nums">{value}</div><div class="text-secondary small">{label}</div></div></div></div>
   {/each}
-  {#if totalStorageCount !== assets.length}
-    <div class="col-6 col-md-3"><div class="card card-sm border-danger"><div class="card-body py-2"><div class="h3 mb-0 text-danger tabular-nums">{assets.length - totalStorageCount}</div><div class="text-secondary small">missing records</div></div></div></div>
+  {#if data.missingCount > 0}
+    <div class="col-6 col-md-3"><div class="card card-sm border-danger"><div class="card-body py-2"><div class="h3 mb-0 text-danger tabular-nums">{data.missingCount}</div><div class="text-secondary small">missing records</div></div></div></div>
   {/if}
 </div>
 
@@ -102,7 +88,7 @@
   <div class="card-header flex-wrap gap-2">
     <div>
       <h2 id="assets-results-title" class="card-title mb-0">Storage inventory</h2>
-      <div class="text-secondary small">{filteredAssets.length} files shown</div>
+      <div class="text-secondary small">{filteredAssets.length} of {data.total} files shown · Storage totals refresh every minute</div>
     </div>
     <div class="card-actions d-flex flex-wrap gap-2 ms-auto" role="group" aria-label="Filter assets">
       {#if data.canDeleteRendered && (renderedFileCount > 0 || renderedAssetCount > 0)}
@@ -113,7 +99,7 @@
       {/if}
       <div class="btn-group">
         {#each [{ id: "all", label: "All" }, { id: "rendered", label: "Rendered" }, { id: "local", label: "Source & local" }, { id: "missing", label: "Missing" }] as option}
-          <button type="button" class="btn btn-outline-secondary btn-sm" class:active={filter === option.id} aria-pressed={filter === option.id} on:click={() => (filter = option.id)}>{option.label}</button>
+          <a class="btn btn-outline-secondary btn-sm" class:active={filter === option.id} aria-current={filter === option.id ? "page" : undefined} href={`?filter=${option.id}`}>{option.label}</a>
         {/each}
       </div>
     </div>
@@ -151,6 +137,15 @@
           </div>
         {/each}
       </div>
+    </div>
+  {/if}
+  {#if data.pages > 1}
+    <div class="card-footer d-flex align-items-center justify-content-between">
+      <span class="text-secondary small">Page {data.page} of {data.pages}</span>
+      <nav class="btn-list" aria-label="Asset pages">
+        {#if data.page > 1}<a class="btn btn-outline-secondary btn-sm" href={`?filter=${filter}&page=${data.page - 1}`}>Previous</a>{/if}
+        {#if data.page < data.pages}<a class="btn btn-outline-secondary btn-sm" href={`?filter=${filter}&page=${data.page + 1}`}>Next</a>{/if}
+      </nav>
     </div>
   {/if}
 </section>

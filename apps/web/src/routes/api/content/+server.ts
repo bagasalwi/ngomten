@@ -17,9 +17,8 @@ export const GET: RequestHandler = async ({ url }) => {
     const offset = Math.max(Math.floor(Number(url.searchParams.get("offset")) || 0), 0);
     return json(await listContents({ stage, q, offset, limit: Math.min(Math.floor(requestedLimit), 50) }));
   }
-  // Unpaginated callers get the whole filtered library.
-  const all = await listContents({ stage, q, offset: 0, limit: Number.MAX_SAFE_INTEGER });
-  return json({ ...all, hasMore: false });
+  // Default to a bounded page; clients can continue using nextOffset/hasMore.
+  return json(await listContents({ stage, q, offset: 0, limit: 24 }));
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {

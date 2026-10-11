@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
-import { parseByteRange } from "$lib/http-range";
+import { getStorageProvider } from "@mokusocial/storage";
+import { storageResponse } from "$lib/server/storage-response";
 import path from "node:path";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -27,46 +27,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
     ? { "Content-Disposition": `attachment; filename="${downloadFilename.ascii}"; filename*=UTF-8''${downloadFilename.encoded}` }
     : {};
 
-  // Local storage: stream langsung dari disk. File tidak pernah dimuat utuh ke RAM,
-  // jadi memutar video 300 MB tidak lagi memakan 300 MB per request.
-  // S3: tetap pakai jalur buffer lama.
-  // Bun.file() = Blob lazy berbasis disk; runtime produksi adalah Bun (lihat mokusocial-web.service).
-  const bunFile = (globalThis as any).Bun?.file as ((p: string) => Blob) | undefined;
-  const body: Blob = storage instanceof LocalStorageProvider && bunFile
-    ? bunFile(storage.getAbsoluteFilePath(filePath))
-    : new Blob([new Uint8Array(await storage.get(filePath))]);
-  const totalLength = body.size;
-
-  const isVideo = contentType === "video/mp4" || contentType === "video/webm";
-  const range = isVideo ? parseByteRange(request.headers.get("range"), totalLength) : null;
-
-  if (range === "unsatisfiable") {
-    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${totalLength}` } });
-  }
-
-  if (range) {
-    const chunk = body.slice(range.start, range.end + 1);
-    return new Response(chunk, {
-      status: 206,
-      headers: {
-        "Content-Range": `bytes ${range.start}-${range.end}/${totalLength}`,
-        "Accept-Ranges": "bytes",
-        "Content-Length": String(range.end - range.start + 1),
-        "Content-Type": contentType,
-        ...disposition,
-      },
-    });
-  }
-
-  return new Response(body, {
-    headers: {
-      "Content-Type": contentType,
-      "Content-Length": String(totalLength),
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=86400",
-      ...disposition,
-    },
-  });
+  return storageResponse(storage, filePath, contentType, request.headers.get("range"), disposition);
 };
 
 function getDownloadFilename(request: Request): { ascii: string; encoded: string } | null {

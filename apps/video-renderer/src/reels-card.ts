@@ -1,3 +1,4 @@
+import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
 import type { StorageProvider } from "@mokusocial/storage";
 import fs from "node:fs/promises";
@@ -55,5 +56,5 @@ export function reelsCardFfmpegArgs(input: string, isVideo: boolean, logo: strin
   args.push("-filter_complex", reelsCardVideoFilter(config, duration), "-map", "[out]", "-map", isVideo ? "0:a?" : "3:a",
     "-t", String(duration), "-c:v", "libx264", "-preset", preset, "-crf", String(crf), "-pix_fmt", "yuv420p", "-r", "30",
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output);
-  return args;
+  return applyFfmpegResourceLimits(args);
 }
