@@ -251,6 +251,28 @@ export const jobs = mysqlTable("jobs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [index("jobs_status_scheduled_idx").on(table.status, table.scheduledAt)]);
 
+// 14b. transcripts — timed text for auto subtitles (speech) and music lyrics.
+export const transcripts = mysqlTable("transcripts", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  /** Source media asset the timings belong to. */
+  assetId: varchar("asset_id", { length: 128 }),
+  kind: varchar("kind", { length: 32 }).notNull(), // 'speech' | 'lyrics'
+  status: varchar("status", { length: 32 }).default("pending").notNull(), // 'pending' | 'ready' | 'failed'
+  language: varchar("language", { length: 16 }),
+  provider: varchar("provider", { length: 64 }),
+  model: varchar("model", { length: 128 }),
+  /** TimedLine[] from @mokusocial/shared. */
+  lines: json("lines").$type<Record<string, any>[]>(),
+  /** SongInfo for lyrics; free-form engine details for speech. */
+  details: json("details").$type<Record<string, any>>(),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [index("transcripts_content_kind_idx").on(table.contentId, table.kind)]);
+
 // 15. audit_logs
 export const auditLogs = mysqlTable("audit_logs", {
   id: varchar("id", { length: 128 }).primaryKey(),

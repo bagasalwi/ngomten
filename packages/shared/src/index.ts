@@ -4,3 +4,4 @@ export * from "./rendering";
 export * from "./schemas";
 export * from "./video-links";
 export * from "./work-identity";
+export * from "./timed-text";

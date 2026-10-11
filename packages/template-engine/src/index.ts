@@ -5,6 +5,7 @@ import { MOKULTUR_SINGLE_IMAGE } from "./single-image";
 export * from "./cinema-images";
 import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
+export * from "./timed-text";
 import { REELS_CARD_DEFAULTS, REELS_CARD_ID, REELS_CARD_SLUG } from "./reels-card";
 import type { CarouselSlide } from "@mokusocial/shared";
 export * from "./classic-white";
