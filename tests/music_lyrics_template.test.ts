@@ -1,3 +1,4 @@
+import { getLibassFontsDir } from "../apps/video-renderer/src/libass-fonts";
 import { expect, test } from "bun:test";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -137,7 +138,8 @@ test("writeMusicLyricsAss writes clip lines and returns the libass filter, or no
   const dir = await mkdtemp(join(tmpdir(), "music-lyrics-"));
   const assPath = join(dir, "lyrics.ass");
   const filter = await writeMusicLyricsAss(config, 8, assPath);
-  expect(filter).toBe(`ass='${assPath}'`);
+  const fontsDir = await getLibassFontsDir();
+  expect(filter).toBe(`ass='${assPath}'${fontsDir ? `:fontsdir='${fontsDir}'` : ""}`);
   const doc = await readFile(assPath, "utf8");
   expect(doc).toContain("Title: 夜に駆ける");
   expect(doc).toContain("Dialogue: 0,0:00:01.00,0:00:03.00");
