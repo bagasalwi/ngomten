@@ -4,9 +4,22 @@ import { db, schema } from "@mokusocial/database";
 import { buildImageSourceKey, buildSourceKey, contentEngine, inferMediaType, isSupportedImageBytes, validateImageDraftIntent } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, parseVideoLink, WorkIdentitySchema } from "@mokusocial/shared";
-import { count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, easyCoverContent, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { listContents, parseStage } from "$lib/server/content-list";
+import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
+import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest } from "$lib/server/output-plan";
+
+/** Optional "Buat juga" plan; absent means the default single output, exactly as before. */
+async function readOutputRequests(raw: unknown): Promise<OutputRequest[] | null> {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const parsed = parseOutputRequests(raw);
+  if (parsed.error !== undefined) throw error(400, parsed.error);
+  const inactive = await db.select({ id: schema.templates.id }).from(schema.templates)
+    .where(and(inArray(schema.templates.id, parsed.requests.map((request) => request.templateId)), eq(schema.templates.isActive, false)));
+  if (inactive.length) throw error(400, "Template yang dipilih sedang tidak aktif.");
+  return parsed.requests;
+}
 
 export const GET: RequestHandler = async ({ url }) => {
   const requestedLimit = Number(url.searchParams.get("limit"));
@@ -38,9 +51,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const sourceFiles = repeatedFiles.length > 0 ? repeatedFiles : legacyFile instanceof File && legacyFile.size > 0 ? [legacyFile] : [];
     const context = String(form.get("context") || "").trim();
     const sourceText = String(form.get("sourceText") || "").trim();
-    const imageMode = String(form.get("imageMode") || "");
+    const outputRequests = await readOutputRequests(form.get("outputs"));
+    const imageRequest = outputRequests?.find((request) => request.format !== "video");
+    const imageMode = imageRequest?.format || String(form.get("imageMode") || "");
     const variantId = String(form.get("variantId") || "classic");
-    const imageTemplateId = String(form.get("imageTemplateId") || "tmpl_mokultur_white_images");
+    const imageTemplateId = imageRequest?.templateId || String(form.get("imageTemplateId") || "tmpl_mokultur_white_images");
     const isImageBatch = sourceFiles.length > 0 && sourceFiles.every((file) => inferMediaType(file.type, file.name) === "image");
     if (sourceFiles.length > 1 && !isImageBatch) throw error(400, "Beberapa file harus semuanya berupa gambar.");
     const effectiveImageMode = imageMode || (sourceFiles.length > 1 ? "carousel" : "single");
@@ -51,7 +66,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       throw error(400, "Maksimal 10 gambar, 20 MB per gambar, dan 100 MB total.");
     }
     if (isImageBatch) {
-      const intentError = validateImageDraftIntent({ imageMode: effectiveImageMode as any, variantId, imageTemplateId, sourceAssetIds: sourceFiles.map((_, index) => String(index)) });
+      const fileIds = sourceFiles.map((_, index) => String(index));
+      const intents = outputRequests
+        ? outputRequests.filter((request) => request.format !== "video").map((request) => ({ imageMode: request.format as "single" | "carousel", imageTemplateId: request.templateId, sourceAssetIds: sourceIdsForRequest(request, fileIds) }))
+        : [{ imageMode: effectiveImageMode as any, imageTemplateId, sourceAssetIds: fileIds }];
+      const intentError = intents.map((intent) => validateImageDraftIntent({ ...intent, variantId: variantId as any })).find(Boolean);
       if (intentError) throw error(400, intentError);
     }
     if (!context && !sourceText) {
@@ -104,12 +123,19 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       }
       shouldProcess = true;
     }
+    let requestedOutputs: Array<{ id: string; type: string }> = [];
+    const planFor = (sourceAssetIds: string[], videoAssetId?: string) => buildRequestedOutputInputs({
+      contentId: result.content.id, requests: outputRequests!, title: result.content.title, summary: context || sourceText || "",
+      author: currentUser?.name || currentUser?.username || "", sourceAssetIds, videoAssetId,
+    });
     if (isImageBatch) {
       const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, result.content.id));
       const sourceAssetIds = assets.filter((asset) => asset.role === "source").sort((a, b) => Number(a.metadata?.sourceOrder ?? 0) - Number(b.metadata?.sourceOrder ?? 0)).map((asset) => asset.id);
       const imageTemplateIds = IMAGE_DESIGNS.map((template) => template.id as string);
       const existingImageOutput = (await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, result.content.id))).find((output) => imageTemplateIds.includes(output.templateId || ""));
-      if (!existingImageOutput) {
+      if (outputRequests && result.created) {
+        requestedOutputs = await createRequestedOutputs(planFor(sourceAssetIds), (input) => contentEngine.createOutput(input));
+      } else if (!existingImageOutput) {
         const [imageTemplate] = await db.select().from(schema.templates).where(eq(schema.templates.id, imageTemplateId)).limit(1);
         if (!imageTemplate) {
           const definition = templateRegistry.get(imageTemplateId);
@@ -126,45 +152,21 @@ export const POST: RequestHandler = async ({ request, locals }) => {
             isActive: true,
           }).catch(() => {});
         }
-        const isNewsNew = imageTemplateId === "tmpl_mokultur_news_new_images";
-        const initialNewsContent = {
-          badge: "MOKULTUR NEWS",
-          title: result.content.title,
-          subtitle: context || sourceText || "",
-          source: "",
-          image: sourceAssetIds[0],
-          secondaryImage: sourceAssetIds[1] || "",
-          tertiaryImage: sourceAssetIds[2] || "",
-          cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
-        };
-        const slides = isNewsNew
-          ? [{ templateSlideType: "cover" as const, content: initialNewsContent, styleOverrides: { variantId } }]
-          : sourceAssetIds.map((assetId, index) => ({
-              templateSlideType: index === 0 ? "cover" as const : "textImage" as const,
-              content: index === 0
-                ? { badge: "KULTUR", title: result.content.title, image: assetId, source: "", ...(imageTemplateId === "tmpl_mokultur_single_image" ? { author: currentUser?.name || currentUser?.username || "", bylinePrefix: "Oleh" } : {}) }
-                : { badge: "KULTUR", heading: result.content.title, body: context || sourceText || "", image: assetId, source: "" },
-              styleOverrides: { variantId },
-            }));
-        await contentEngine.createOutput({
-          contentId: result.content.id,
-          type: "carousel",
-          name: `${effectiveImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${IMAGE_DESIGNS.find((template) => template.id === imageTemplateId)?.name || "Template Gambar"}`,
-          templateId: imageTemplateId,
-          config: {
-            imageMode: effectiveImageMode, imageTemplateId, variantId, sourceAssetIds,
-            autoGenerated: true, aiSynced: false, aspectRatio: "4:5",
-            ...(isNewsNew ? { autoSeed: initialNewsContent } : {}),
-          },
-          initialSlides: slides,
-        });
+        await contentEngine.createOutput(buildImageOutputInput({
+          contentId: result.content.id, imageMode: effectiveImageMode as "single" | "carousel", imageTemplateId, variantId, sourceAssetIds,
+          title: result.content.title, summary: context || sourceText || "", author: currentUser?.name || currentUser?.username || "",
+        }));
       }
+    } else if (outputRequests && result.created) {
+      const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, result.content.id));
+      const videoAsset = assets.find((asset) => asset.role === "source" && asset.type === "video");
+      requestedOutputs = await createRequestedOutputs(planFor([], videoAsset?.id), (input) => contentEngine.createOutput(input));
     }
     if (shouldProcess) {
       await contentEngine.enqueueJob(JobType.CONTENT_PROCESS, { contentId: result.content.id });
     }
 
-    return json(result, { status: result.created ? 201 : 200 });
+    return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
   }
 
   const body = await request.json().catch(() => ({}));
@@ -208,6 +210,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (sourceType === "text" && !body.sourceText?.trim()) {
     throw error(400, "Source text is required");
   }
+  const outputRequests = await readOutputRequests(body.outputs);
   const result = await contentEngine.createContent({
     sourceType: videoLink?.platform || sourceType,
     workIdentity: identity?.success ? identity.data : undefined,
@@ -215,9 +218,19 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     sourceText: body.sourceText,
     context: body.context,
     createdBy: currentUser.id,
+    // With a plan, outputs exist before the worker looks for them.
+    enqueueProcessing: !outputRequests,
   });
+  let requestedOutputs: Array<{ id: string; type: string }> = [];
+  if (outputRequests && result.created) {
+    requestedOutputs = await createRequestedOutputs(buildRequestedOutputInputs({
+      contentId: result.content.id, requests: outputRequests, title: result.content.title,
+      summary: String(body.context || body.sourceText || "").trim(), author: currentUser?.name || currentUser?.username || "",
+    }), (input) => contentEngine.createOutput(input));
+    await contentEngine.enqueueJob(JobType.CONTENT_PROCESS, { contentId: result.content.id });
+  }
 
-  return json(result, { status: result.created ? 201 : 200 });
+  return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
 };
 
 export const DELETE: RequestHandler = async () => {

@@ -96,7 +96,8 @@
 
   // --- Outputs ---
   let selectedOutputId = "";
-  $: if (!selectedOutputId && outputs.length > 0) selectedOutputId = outputs[0].id;
+  // ?output=<id> opens a specific output, e.g. the first one requested on /content/new.
+  $: if (!selectedOutputId && outputs.length > 0) selectedOutputId = (outputs.find((o) => o.id === $page.url.searchParams.get("output")) || outputs[0]).id;
   $: currentOutput = outputs.find((o) => o.id === selectedOutputId);
 
   function renderFilesFor(output: any, allAssets: any[]) {

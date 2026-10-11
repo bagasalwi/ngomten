@@ -1,7 +1,7 @@
 export type WorkflowStage = "draft" | "generated" | "rendered";
 
 type ContentLike = { contentStatus?: string | null };
-type OutputLike = { status?: string | null };
+type OutputLike = { status?: string | null; config?: Record<string, any> | null };
 
 const draftStatuses = new Set([
   "draft",
@@ -32,13 +32,14 @@ export function getWorkflowProgress(content: ContentLike, outputs: OutputLike[] 
 /**
  * True only while the worker is actually preparing this content. A manually
  * created content can stay in "draft" forever once it has outputs, so "draft"
- * only counts as processing before any output exists.
+ * only counts as processing before any output exists, or while every output
+ * is one requested on /content/new and still waiting for the worker.
  */
 export function isContentProcessing(content: ContentLike, outputs: OutputLike[] = []): boolean {
   const status = content.contentStatus || "";
   if (getWorkflowStage(content, outputs) === "rendered") return false;
   if (["ingesting", "ingested", "preparing"].includes(status)) return true;
-  return status === "draft" && outputs.length === 0;
+  return status === "draft" && outputs.every((output) => output.config?.requestedAtCreate === true);
 }
 
 export type OutputRenderState = "idle" | "rendering" | "rendered" | "stale" | "failed";
