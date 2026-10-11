@@ -121,6 +121,14 @@ Validasi koneksi tanpa mengubah data:
 bun --env-file=.env -e 'import { poolConnection } from "./packages/database/src/client.ts"; await poolConnection.query("SELECT 1"); console.log("database ok"); await poolConnection.end();'
 ```
 
+### Sumber otomatis (`/sources`)
+
+Migration aditif `packages/database/drizzle/0013_source_monitors.sql` membuat tabel `source_monitors` dan `source_monitor_items` (`CREATE TABLE IF NOT EXISTS`, aman diulang). Sebelum migration ini dijalankan, halaman `/sources` hanya menampilkan pemberitahuan dan worker melewati bootstrap poll.
+
+- Worker menjalankan job `source-monitor.poll` yang menjadwalkan dirinya sendiri (paling lambat tiap 5 menit, hanya selama ada sumber aktif).
+- YouTube (feed RSS resmi), RSS/Atom, dan X (lewat API publik FxTwitter) aktif tanpa konfigurasi.
+- TikTok butuh yt-dlp 2025 ke atas (build 2024.04.09 di `/usr/bin` gagal membaca profil). Pasang yt-dlp terbaru (mis. `.tools/yt-dlp-2026.08.19` atau `YT_DLP_PATH`), lalu set `SOURCE_MONITOR_TIKTOK=1` di `.env` dan restart web + worker.
+
 `bun run db:seed` hanya ditujukan untuk database baru/non-production dan tidak boleh dijalankan pada database production yang sudah berisi data.
 
 ## 6. Build dan start

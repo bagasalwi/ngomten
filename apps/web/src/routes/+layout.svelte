@@ -18,6 +18,7 @@
   const navItems = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
     { label: "Content", href: "/content", icon: "content" },
+    { label: "Sumber otomatis", href: "/sources", icon: "sources" },
     { label: "Templates", href: "/templates", icon: "templates" },
     { label: "Caption Profiles", href: "/caption-profiles", icon: "captions" },
     { label: "Assets", href: "/assets", icon: "assets" },
