@@ -691,6 +691,12 @@ export class JobWorker {
         break;
       }
 
+      case JobType.MEDIA_TRANSCRIBE: {
+        const { handleMediaTranscribe, createTranscribeDeps } = await import("./transcribe");
+        await handleMediaTranscribe(payload as any, await createTranscribeDeps());
+        break;
+      }
+
       case JobType.PUBLICATION_INSTAGRAM:
       case JobType.PUBLICATION_FACEBOOK:
       case JobType.PUBLICATION_TIKTOK: {

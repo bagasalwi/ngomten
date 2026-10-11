@@ -47,6 +47,21 @@ export interface SongInfo {
   clipOffsetSeconds?: number;
 }
 
+/** Scripts written without spaces between words (CJK, kana, Thai…). */
+const NO_SPACE_SCRIPT = /[\u0E00-\u0E7F\u3000-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
+
+/** True when two adjacent words should be separated by a space when joined into a line. */
+export function needsSpaceBetween(left: string, right: string): boolean {
+  if (!left || !right || /\s$/.test(left) || /^\s/.test(right)) return false;
+  if (/^[,.!?;:%)\]}…、。！？」』）]/.test(right)) return false;
+  return !(NO_SPACE_SCRIPT.test(left.slice(-1)) || NO_SPACE_SCRIPT.test(right[0]));
+}
+
+/** Join word texts into a line, adding spaces only where the script uses them. */
+export function joinWords(words: { text: string }[]): string {
+  return words.reduce((line, word) => line + (needsSpaceBetween(line, word.text) ? " " : "") + word.text, "").trim();
+}
+
 /** Keep lines that overlap [from, to) and rebase them so `from` becomes 0. */
 export function sliceTimedLines(lines: TimedLine[], from: number, to: number): TimedLine[] {
   return lines
@@ -99,6 +114,8 @@ export interface MediaTranscribePayload {
   assetId?: string;
   /** Language hint, e.g. "id", "en", "ja"; omit for auto-detect. */
   language?: string;
+  /** Transcribe again even when a ready transcript exists for the asset. */
+  force?: boolean;
 }
 
 /** Payload of the `lyrics.resolve` job (JobType.LYRICS_RESOLVE). */

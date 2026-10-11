@@ -1,4 +1,5 @@
-import type { TimedLine } from "@mokusocial/shared";
+// Direct module import: the shared index pulls node-only modules into browser bundles.
+import { needsSpaceBetween, type TimedLine } from "../../shared/src/timed-text";
 
 /**
  * ASS (Advanced SubStation Alpha) documents for burned-in subtitles and lyrics.
@@ -106,7 +107,8 @@ function lineBody(line: TimedLine, style: TimedTextStyle, opts: TimedTextOptions
       const duration = Math.max(1, Math.round((word.end - word.start) * 100));
       cursor = word.end;
       const lead = gap > 0.01 ? `{\\k${Math.round(gap * 100)}}` : "";
-      const spacer = index < line.words!.length - 1 && !/\s$/.test(word.text) ? " " : "";
+      const next = line.words![index + 1];
+      const spacer = next && needsSpaceBetween(word.text, next.text) ? " " : "";
       return `${lead}{\\kf${duration}}${escapeAssText(upper(word.text))}${spacer}`;
     }).join("");
   } else if (opts.karaoke) {

@@ -15,6 +15,7 @@
     "@mokusocial/video-renderer": "workspace:*",
     "@mokusocial/caption-engine": "workspace:*",
     "@mokusocial/content-engine": "workspace:*",
-    "@mokusocial/publishing": "workspace:*"
+    "@mokusocial/publishing": "workspace:*",
+    "@mokusocial/transcription": "workspace:*"
   }
 }
