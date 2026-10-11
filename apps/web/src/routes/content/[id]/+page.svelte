@@ -117,6 +117,12 @@
       : `slide-${String(index + 1).padStart(2, "0")}.png`);
     return { href: `/api/storage/${asset.storageKey}?download=1&filename=${encodeURIComponent(filename)}`, filename };
   });
+  $: currentCoverAsset = currentOutput?.type === "video" && currentRenderAssets[0]
+    ? assets.find((asset) => asset.outputId === currentOutput.id && asset.role === "cover" && asset.renderId === currentRenderAssets[0].renderId)
+    : null;
+  $: currentCoverFile = currentCoverAsset
+    ? { href: `/api/storage/${currentCoverAsset.storageKey}?download=1&filename=${encodeURIComponent(currentCoverAsset.originalFilename || "cover.jpg")}`, filename: currentCoverAsset.originalFilename || "cover.jpg" }
+    : null;
   $: currentRenderState = getOutputRenderState(currentOutput, currentRenderFiles.length > 0, isRendering && renderingOutputId === currentOutput?.id);
   $: currentFormatLabel = currentOutput?.type === "video"
     ? (currentRenderAssets[0]?.mimeType === "video/webm" ? "WebM" : "MP4")
@@ -726,7 +732,7 @@
                 onDownloadPendingRender={downloadPendingRender}
               >
                 <svelte:fragment slot="action" let:render>
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} />
+                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} />
                 </svelte:fragment>
               </CanvaEditor>
             {/key}
@@ -914,7 +920,7 @@
                 </div>
                 <figcaption>
                   <strong>{asset.originalFilename || asset.id}</strong>
-                  <span>{asset.role === "render" ? "Hasil render" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
+                  <span>{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
                 </figcaption>
               </figure>
             {/each}

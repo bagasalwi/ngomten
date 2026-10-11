@@ -14,6 +14,8 @@
   import MoreMenu from "./MoreMenu.svelte";
   import type { OutputRenderState } from "$lib/workflow";
   import { previewMuted } from "$lib/preview-sound";
+  import { isRenderedRole } from "$lib/asset-roles";
+  import CoverPicker from "./CoverPicker.svelte";
 
   const sourceLabelByType: Record<string, string> = {
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
@@ -283,6 +285,7 @@
     secondaryCropY: output?.config?.secondaryCropY ?? 50,
   };
 
+  if (output?.config?.cover) config.cover = output.config.cover;
   if (isReelsCard(output?.templateId) || isReelsCard(output?.config?.layoutStyle)) {
     config = { ...config, ...resolveReelsCard({ ...initialDefaults, ...output?.config }) };
   }
@@ -290,9 +293,10 @@
   let saveError = "";
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
 
-  $: sourceAssets = (assets || []).filter((a) => a.role !== "render");
+  $: sourceAssets = (assets || []).filter((a) => !isRenderedRole(a.role));
   $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
+  $: renderedCoverAsset = renderedVideoAsset ? (assets || []).find((a) => a.outputId === output?.id && a.role === "cover" && a.renderId === renderedVideoAsset.renderId) || null : null;
 
   // Select first media asset if not selected
   $: if (!config.mediaAssetId && sourceAssets.length > 0) {
@@ -656,13 +660,16 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
-    {#if fullscreenAvailable || (userRole === "admin" && onSaveDefault) || (content?.sourceUrl && isVideo)}
+    {#if fullscreenAvailable || (userRole === "admin" && onSaveDefault) || (content?.sourceUrl && isVideo) || renderedCoverAsset}
       <MoreMenu label="Opsi studio reels">
         {#if fullscreenAvailable}
           <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>
         {/if}
         {#if content?.sourceUrl && isVideo}
           <button type="button" role="menuitem" on:click={checkBetterSource}><Icon name="search" size={16} />Cek kualitas sumber</button>
+        {/if}
+        {#if renderedCoverAsset}
+          <a role="menuitem" href="/api/storage/{renderedCoverAsset.storageKey}?download=1&filename={encodeURIComponent(renderedCoverAsset.originalFilename || 'cover.jpg')}" download={renderedCoverAsset.originalFilename || "cover.jpg"}><Icon name="image" size={16} />Unduh cover<small>JPEG</small></a>
         {/if}
         {#if userRole === "admin" && onSaveDefault}
           <hr />
@@ -879,6 +886,10 @@
             {/each}
           {/if}
         </section>
+
+        <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? `/api/storage/${currentAsset.storageKey}` : ""} duration={currentAsset?.duration || 0} contentId={content?.id || ""}
+          imageAssets={sourceAssets.filter((a) => a.type === "image")} renderedCover={renderedCoverAsset}
+          on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
         {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle)}
           <section class="ins-section">

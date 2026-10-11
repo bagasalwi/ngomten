@@ -6,6 +6,7 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";
+  import { isRenderedRole } from "$lib/asset-roles";
 
   /**
    * Easy mode: five fields (gambar, kategori, judul, sumber, byline) over the
@@ -21,7 +22,7 @@
   $: design = imageDesignForTemplate(output?.templateId)!;
   $: templateName = IMAGE_DESIGNS.find((item) => item.id === output?.templateId)?.name || "Template";
   $: assets = data.assets || [];
-  $: imageAssets = assets.filter((asset: any) => asset.type === "image" && asset.role !== "render");
+  $: imageAssets = assets.filter((asset: any) => asset.type === "image" && !isRenderedRole(asset.role));
   $: slide = (data.slides || []).filter((item: any) => item.outputId === output.id).sort((a: any, b: any) => a.position - b.position)[0];
   $: c = slide?.content || {};
   $: isSingleImage = design === "single-image";

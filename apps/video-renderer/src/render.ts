@@ -2,6 +2,7 @@ import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
 import { isReelsCard, resolveReelsCard, validateReelsCard } from "@mokusocial/template-engine";
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
+import { createRenderCover, defaultCoverDeps } from "./cover";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -530,6 +531,10 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       height,
       duration: mediaDuration,
     });
+    // Cover JPEG for the video (config.cover); a cover problem never fails the render.
+    await defaultCoverDeps(storage)
+      .then((deps) => createRenderCover({ output, renderId, version, videoPath: tmpOut, durationSeconds: mediaDuration, tmpDir, filenameBase: safeTitle }, deps))
+      .catch((coverError) => console.warn(`[render] Cover for ${outputId} skipped:`, coverError?.message || coverError));
 
     // Update render status
     await db

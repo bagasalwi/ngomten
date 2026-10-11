@@ -13,6 +13,7 @@
   import Icon from "./Icon.svelte";
   import { capitalizeWords } from "$lib/text";
   import { editorialInputFor } from "$lib/editorial-input";
+  import { isRenderedRole } from "$lib/asset-roles";
 
   /** Page data; slides and assets are updated optimistically through this binding. */
   export let data: any;
@@ -32,7 +33,7 @@
 
   $: assets = data.assets || [];
   $: currentSlides = (data.slides || []).filter((s: any) => s.outputId === output.id).sort((a: any, b: any) => a.position - b.position);
-  $: imageAssets = assets.filter((asset: any) => asset.type === "image" && asset.role !== "render");
+  $: imageAssets = assets.filter((asset: any) => asset.type === "image" && !isRenderedRole(asset.role));
   $: design = imageDesignForTemplate(output?.templateId);
   $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
   $: isSingleImage = design === "single-image";

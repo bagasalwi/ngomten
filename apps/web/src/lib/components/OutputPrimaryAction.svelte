@@ -10,6 +10,8 @@
   export let renderLabel = "Render";
   /** Files of the active render, in slide order for carousels. */
   export let files: DownloadFile[] = [];
+  /** Cover image of a rendered video (JPEG 1080 × 1920), offered next to the video download. */
+  export let coverFile: DownloadFile | null = null;
   /** Short format hint shown on the download button, e.g. "MP4" or "4 PNG". */
   export let formatLabel = "";
   /** Progress text reported by the renderer while it runs. */
@@ -58,6 +60,12 @@
         <Icon name="download" size={17} class="me-2" />{downloadText}
       </button>
     {/if}
+    {#if coverFile && variant === "toolbar"}
+      <!-- Icon-only so the studio toolbar keeps room for status and menu. -->
+      <a class="btn btn-outline-secondary btn-icon pa-cover" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)" aria-label="Unduh cover">
+        <Icon name="image" size={17} />
+      </a>
+    {/if}
     {#if variant === "toolbar"}
       <button type="button" class="btn btn-ghost-secondary" on:click={() => onRender()} disabled={blocked} title="Render ulang dengan desain saat ini">
         <Icon name="refresh" size={15} class="me-2" />Render ulang
@@ -93,5 +101,6 @@
   .primary-action--dock { flex: 1; }
   .primary-action--dock :global(.btn) { flex: 1; min-height: 3rem; font-size: .875rem; }
   .primary-action--dock :global(.pa-secondary) { flex: 0 0 auto; }
+  .pa-cover { min-width: 2.5rem; }
   .pa-progress { max-width: 16rem; overflow: hidden; color: var(--tblr-secondary-color); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
 </style>
