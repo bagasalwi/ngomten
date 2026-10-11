@@ -96,12 +96,59 @@ export function escapeAssText(text: string): string {
 
 const ALIGNMENT = { bottom: 2, middle: 5, top: 8 } as const;
 
+/*
+ * libass wraps only at spaces, so Japanese/Chinese/Korean lines (no spaces) run off the
+ * canvas. For those lines we insert balanced hard breaks ourselves; Latin text is left to libass.
+ */
+const CJK_CHAR = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af\uff00-\uffef]/;
+const BREAK_AFTER = /[\s、。，．！？!?」』）)・…,.]$/;
+
+/** Rough advance width in pixels: full-width glyphs ≈ 1em, Latin ≈ 0.56em, space ≈ 0.3em. */
+export function estimateTextWidth(text: string, fontSize: number): number {
+  let em = 0;
+  for (const ch of text) em += CJK_CHAR.test(ch) ? 1 : ch === " " ? 0.3 : 0.56;
+  return em * fontSize;
+}
+
+/** Indices of units that should start a new row so rows are balanced and fit `maxWidth`. */
+export function balancedBreaks(units: string[], fontSize: number, maxWidth: number): Set<number> {
+  const widths = units.map(unit => estimateTextWidth(unit, fontSize));
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const breaks = new Set<number>();
+  if (total <= maxWidth || units.length < 2) return breaks;
+  const rows = Math.ceil(total / maxWidth);
+  const target = total / rows;
+  let acc = 0;
+  for (let i = 0; i < units.length; i++) {
+    if (breaks.size < rows - 1 && acc > 0 && acc + widths[i] / 2 > target * (breaks.size + 1)) {
+      // Prefer breaking just after punctuation or a space within the last few units.
+      let at = i;
+      for (let back = i; back > Math.max(0, i - 4); back--) {
+        if (BREAK_AFTER.test(units[back - 1])) { at = back; break; }
+      }
+      if (at > 0 && !breaks.has(at)) breaks.add(at);
+    }
+    acc += widths[i];
+  }
+  return breaks;
+}
+
+function wrapCjkText(text: string, fontSize: number, maxWidth: number): string {
+  if (!CJK_CHAR.test(text)) return text;
+  const chars = [...text];
+  const breaks = balancedBreaks(chars, fontSize, maxWidth);
+  return breaks.size ? chars.map((ch, i) => (breaks.has(i) ? `\n${ch.trimStart()}` : ch)).join("") : text;
+}
+
 function lineBody(line: TimedLine, style: TimedTextStyle, opts: TimedTextOptions): string {
   const upper = (value: string) => (style.uppercase ? value.toUpperCase() : value);
+  // Usable row width on the canvas, with a little slack for bold glyphs and the outline.
+  const maxWidth = ((opts.width ?? 1080) - 2 * style.marginH) * 0.94;
   let main: string;
   if (opts.karaoke && line.words?.length) {
     // \kf fills each word from SecondaryColour to PrimaryColour over its duration (centiseconds).
     let cursor = line.start;
+    const wordBreaks = CJK_CHAR.test(line.text) ? balancedBreaks(line.words.map(word => word.text), style.fontSize, maxWidth) : new Set<number>();
     main = line.words.map((word, index) => {
       const gap = Math.max(0, word.start - cursor);
       const duration = Math.max(1, Math.round((word.end - word.start) * 100));
@@ -109,13 +156,13 @@ function lineBody(line: TimedLine, style: TimedTextStyle, opts: TimedTextOptions
       const lead = gap > 0.01 ? `{\\k${Math.round(gap * 100)}}` : "";
       const next = line.words![index + 1];
       const spacer = next && needsSpaceBetween(word.text, next.text) ? " " : "";
-      return `${lead}{\\kf${duration}}${escapeAssText(upper(word.text))}${spacer}`;
+      return `${wordBreaks.has(index) ? "\\N" : ""}${lead}{\\kf${duration}}${escapeAssText(upper(word.text))}${spacer}`;
     }).join("");
   } else if (opts.karaoke) {
     // No word timings: fill the whole line across its duration.
-    main = `{\\kf${Math.max(1, Math.round((line.end - line.start) * 100))}}${escapeAssText(upper(line.text))}`;
+    main = `{\\kf${Math.max(1, Math.round((line.end - line.start) * 100))}}${escapeAssText(wrapCjkText(upper(line.text), style.fontSize, maxWidth))}`;
   } else {
-    main = escapeAssText(upper(line.text));
+    main = escapeAssText(wrapCjkText(upper(line.text), style.fontSize, maxWidth));
   }
   const secondarySize = Math.round(style.fontSize * style.secondaryScale);
   const secondary = (value: string) =>

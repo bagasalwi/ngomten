@@ -30,3 +30,21 @@ test("buildAssDocument writes karaoke fills and secondary lines", () => {
   expect(doc).toContain("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\kf50}Hello {\\k50}{\\kf100}world");
   expect(doc).toContain("Halo dunia");
 });
+
+test("long Japanese lines get balanced hard breaks; short and Latin lines are left to libass", async () => {
+  const { buildAssDocument } = await import("../packages/template-engine/src/timed-text");
+  const long = "脳みその中から「やめろ馬鹿」と喚くモラリティ";
+  const doc = buildAssDocument([{ start: 0, end: 2, text: long }], { fontSize: 72, marginH: 90 }, {});
+  const body = doc.split("\n").find(l => l.startsWith("Dialogue"))!.split(",,").pop()!;
+  expect(body).toContain("\\N");
+  const rows = body.split("\\N");
+  expect(rows).toHaveLength(2);
+  expect(rows.join("")).toBe(long);
+  expect(Math.abs(rows[0].length - rows[1].length)).toBeLessThanOrEqual(4);
+  const short = buildAssDocument([{ start: 0, end: 2, text: "駄目駄目駄目" }], { fontSize: 72, marginH: 90 }, {});
+  expect(short).not.toContain("駄目\\N");
+  const latin = buildAssDocument([{ start: 0, end: 2, text: "a very long english line ".repeat(6) }], { fontSize: 72, marginH: 90 }, {});
+  expect(latin.split("\n").find(l => l.startsWith("Dialogue"))).not.toContain("\\N");
+  const karaoke = buildAssDocument([{ start: 0, end: 4, text: long, words: [{ start: 0, end: 1, text: "脳みその中から" }, { start: 1, end: 2, text: "「やめろ馬鹿」と" }, { start: 2, end: 3, text: "喚く" }, { start: 3, end: 4, text: "モラリティ" }] }], { fontSize: 72, marginH: 90 }, { karaoke: true });
+  expect(karaoke).toMatch(/\\N\{\\kf\d+\}/);
+});
