@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 export * from "./image-content";
+export * from "./source-monitors";
 
 export interface ContentSourceInput {
   sourceType: "x" | "upload" | "text" | string;
@@ -87,6 +88,9 @@ export function inferMediaType(mimeType: string, filename: string): "video" | "i
   }
   return "document";
 }
+
+/** Invalid create request; HTTP callers map it to 400. */
+export class ContentInputError extends Error {}
 
 export function getContentCompletionStatus(input: {
   hasVideo: boolean;
@@ -205,6 +209,44 @@ export class ContentEngine {
     }
 
     return { content, created: true };
+  }
+
+  /**
+   * Link or text content, validated the same way for every caller: POST /api/content
+   * ("Dari link" / text) and the source monitor worker.
+   */
+  async createFromSource(input: {
+    sourceType?: unknown;
+    sourceUrl?: unknown;
+    sourceText?: unknown;
+    context?: unknown;
+    workIdentity?: WorkIdentity;
+    createdBy: string;
+    sourceKey?: string;
+    title?: string;
+  }) {
+    const sourceType = input.sourceType === "manual" ? "text" : typeof input.sourceType === "string" && input.sourceType ? input.sourceType : "x";
+    if (!["x", "url", "text"].includes(sourceType)) {
+      throw new ContentInputError("sourceType must be url, x, text, or a multipart upload");
+    }
+    const videoLink = sourceType === "url" || sourceType === "x" ? parseVideoLink(input.sourceUrl as string) : null;
+    if ((sourceType === "url" || sourceType === "x") && (!videoLink || (sourceType === "x" && videoLink.platform !== "x"))) {
+      throw new ContentInputError("Masukkan link post atau video publik dari X, YouTube, TikTok, atau Facebook.");
+    }
+    const sourceText = typeof input.sourceText === "string" ? input.sourceText : undefined;
+    if (sourceType === "text" && !sourceText?.trim()) {
+      throw new ContentInputError("Source text is required");
+    }
+    return this.createContent({
+      sourceType: videoLink?.platform || sourceType,
+      workIdentity: input.workIdentity,
+      sourceUrl: videoLink?.url,
+      sourceText,
+      context: typeof input.context === "string" ? input.context : undefined,
+      createdBy: input.createdBy,
+      ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
+      ...(input.title ? { title: input.title } : {}),
+    });
   }
 
   private identityRows(contentId: string, identity: WorkIdentity) {

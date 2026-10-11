@@ -91,7 +91,7 @@ export class VideoImportRejection extends Error {
 const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 const MAX_VIDEO_DURATION = 20 * 60;
 
-function ytDlpPath(): string {
+export function ytDlpPath(): string {
   const paths = [process.env.YT_DLP_PATH, path.resolve(process.cwd(), ".tools/yt-dlp-2026.08.19"), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
   return paths.find((candidate) => candidate && (candidate === "yt-dlp" || fsSync.existsSync(candidate))) || "yt-dlp";
 }
