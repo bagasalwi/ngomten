@@ -249,7 +249,7 @@
             </small>
           </a>
           <span class="status status-{stageColor[content.stage] || 'secondary'}">{stageLabel[content.stage] || content.stage}</span>
-          <button type="button" class="btn btn-icon btn-ghost-danger" on:click={() => deleteOne(content.id, content.title)} disabled={deletingId === content.id} aria-label={`Hapus ${content.title}`} title="Hapus konten">
+          <button type="button" class="btn btn-icon btn-ghost-secondary content-item__delete" on:click={() => deleteOne(content.id, content.title)} disabled={deletingId === content.id} aria-label={`Hapus ${content.title}`} title="Hapus konten">
             <Icon name={deletingId === content.id ? "refresh" : "trash"} size={16} class={deletingId === content.id ? "is-spinning" : ""} />
           </button>
         </li>
@@ -265,16 +265,24 @@
 
 <style>
   .content-search__clear { pointer-events: auto; }
-  .stage-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .stage-tabs .nav-link { white-space: nowrap; }
-  .content-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; }
+  /* Stage filter: selected state in ink like every other selected control; terracotta stays on "Buat konten". */
+  .stage-tabs { flex-wrap: nowrap; gap: .25rem; overflow-x: auto; scrollbar-width: none; }
+  .stage-tabs .nav-link { min-height: 2.25rem; padding: .375rem .75rem; color: var(--tblr-secondary-color); font-weight: 600; white-space: nowrap; }
+  .stage-tabs .nav-link:hover { background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
+  .stage-tabs .nav-link.active { background: var(--tblr-body-color); color: var(--tblr-bg-surface); }
+  .stage-tabs .nav-link.active .badge { background: color-mix(in srgb, var(--tblr-bg-surface) 18%, transparent) !important; color: inherit !important; }
+
+  .content-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; padding-block: .625rem; }
   .content-item.active-row { background: var(--tblr-bg-surface-secondary); }
-  .content-item__main { display: grid; min-width: 0; gap: .125rem; padding: .25rem 0; }
+  .content-item__main { display: grid; min-width: 0; gap: .125rem; }
   .content-item__main:hover strong { color: var(--tblr-primary); }
   .content-item__main .small { max-width: 70ch; }
+  /* Delete is a quiet secondary action; it only turns red when pointed at. */
+  .content-item__delete { color: var(--tblr-secondary-color); }
+  .content-item__delete:hover, .content-item__delete:focus-visible { background: var(--tblr-danger-lt); color: var(--tblr-danger); }
   @media (max-width: 575.98px) {
-    .content-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .content-item { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: .375rem; }
     .content-item .status { grid-column: 2; justify-self: start; }
-    .content-item .btn-icon { grid-column: 3; grid-row: 1 / span 2; }
+    .content-item__delete { grid-column: 3; grid-row: 1 / span 2; }
   }
 </style>

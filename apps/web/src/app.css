@@ -43,6 +43,7 @@ html, body { overflow-x: clip; }
 
 /* Phones: 16px inputs stop iOS zooming; every tap target is at least 44px. */
 @media (max-width: 767px) {
+  :root { --tblr-page-padding-y: 1rem; }
   :where(input, textarea, select) { font-size: 16px; }
   .btn:not(.btn-sm), .form-control, .form-select, .nav-link, .dropdown-item, .list-group-item-action { min-height: 2.75rem; }
   .btn-sm { min-height: 2.25rem; }

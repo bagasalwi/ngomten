@@ -25,10 +25,11 @@
     {/each}
   </nav>
 {:else}
-  <nav class="btn-list flex-nowrap overflow-auto quick-strip" aria-label={label}>
+  <nav class="quick-strip" aria-label={label}>
+    <span class="quick-strip__label">{label}</span>
     {#each QUICK_ACTIONS as action (action.id)}
-      <a class="btn btn-outline-secondary flex-shrink-0" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
-        <Icon name={action.icon} size={16} class="me-1" />{action.label}<kbd class="quick-key ms-2" aria-hidden="true">{action.key.toUpperCase()}</kbd>
+      <a class="btn btn-sm btn-ghost-secondary quick-strip__item" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
+        <Icon name={action.icon} size={15} />{action.label}<kbd class="quick-key quick-key--sm" aria-hidden="true">{action.key.toUpperCase()}</kbd>
       </a>
     {/each}
   </nav>
@@ -36,8 +37,15 @@
 
 <style>
   .min-w-0 { min-width: 0; }
-  .quick-strip { scrollbar-width: none; }
+  /* Compact strip: one quiet toolbar row, scrolls sideways on phones with a fade at the edge. */
+  .quick-strip { display: flex; align-items: center; gap: .25rem; overflow-x: auto; padding: .25rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius-lg, .5rem); background: var(--tblr-bg-surface); scrollbar-width: none; }
   .quick-strip::-webkit-scrollbar { display: none; }
+  .quick-strip__label { flex-shrink: 0; padding-inline: .5rem .25rem; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; white-space: nowrap; }
+  .quick-strip__item { flex-shrink: 0; gap: .375rem; color: var(--tblr-body-color); font-weight: 600; }
+  .quick-key.quick-key--sm { min-width: 1.25rem; height: 1.25rem; font-size: .6875rem; }
+  @media (max-width: 575.98px) {
+    .quick-strip { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  }
   .quick-key { display: inline-grid; min-width: 1.5rem; height: 1.5rem; place-items: center; padding: 0 .375rem; border: 1px solid var(--tblr-border-color-active); border-bottom-width: 2px; border-radius: .375rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-secondary-color); font-family: inherit; font-size: .6875rem; font-weight: 700; line-height: 1; }
   /* Phones and touch screens have no keyboard: drop the key hints. */
   @media (max-width: 575.98px), (hover: none) { .quick-key { display: none; } }

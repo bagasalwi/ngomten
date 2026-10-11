@@ -136,8 +136,15 @@
   .studio-preview[hidden] { display: none; }
 
   .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
-  .studio-tabs { flex-wrap: nowrap; padding-inline: .5rem; }
-  .studio-tabs .nav-link { min-height: 3rem; padding: .5rem .75rem; font-size: .8125rem; font-weight: 650; white-space: nowrap; }
+  /* Same language as the page tabs (Desain · Caption · Sumber): no boxes, an ink underline marks the active tab. */
+  .studio-tabs { flex-wrap: nowrap; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .studio-tabs .nav-link {
+    min-height: 3rem; margin: 0; padding: .5rem .75rem; border: 0; border-radius: 0; background: transparent;
+    color: var(--tblr-secondary-color); font-size: .8125rem; font-weight: 650; white-space: nowrap;
+    box-shadow: inset 0 -2px transparent; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease);
+  }
+  .studio-tabs .nav-link:hover { color: var(--tblr-body-color); }
+  .studio-tabs .nav-link.active { background: transparent; color: var(--tblr-body-color); box-shadow: inset 0 -2px var(--tblr-body-color); }
   .studio-tabs .nav-link:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: -2px; }
   /* Extra room at the end so the last control never sits against the panel edge. */
   .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
