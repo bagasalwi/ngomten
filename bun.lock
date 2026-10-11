@@ -47,6 +47,7 @@
         "@mokusocial/source-adapters": "workspace:*",
         "@mokusocial/storage": "workspace:*",
         "@mokusocial/template-engine": "workspace:*",
+        "@mokusocial/transcription": "workspace:*",
         "@mokusocial/video-renderer": "workspace:*",
         "@tabler/core": "1.6.1",
         "@tabler/icons-svelte": "^3.49.0",
@@ -77,6 +78,7 @@
         "@mokusocial/shared": "workspace:*",
         "@mokusocial/source-adapters": "workspace:*",
         "@mokusocial/storage": "workspace:*",
+        "@mokusocial/transcription": "workspace:*",
         "@mokusocial/video-renderer": "workspace:*",
       },
     },
@@ -152,6 +154,14 @@
       "name": "@mokusocial/template-engine",
       "version": "1.0.0",
       "dependencies": {
+        "@mokusocial/shared": "workspace:*",
+      },
+    },
+    "packages/transcription": {
+      "name": "@mokusocial/transcription",
+      "version": "1.0.0",
+      "dependencies": {
+        "@mokusocial/database": "workspace:*",
         "@mokusocial/shared": "workspace:*",
       },
     },
@@ -316,6 +326,8 @@
     "@mokusocial/storage": ["@mokusocial/storage@workspace:packages/storage"],
 
     "@mokusocial/template-engine": ["@mokusocial/template-engine@workspace:packages/template-engine"],
+
+    "@mokusocial/transcription": ["@mokusocial/transcription@workspace:packages/transcription"],
 
     "@mokusocial/video-renderer": ["@mokusocial/video-renderer@workspace:apps/video-renderer"],
 

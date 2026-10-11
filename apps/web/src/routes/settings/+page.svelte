@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
   import { modal } from "$lib/modal";
+  import TranscriptionSettingsCard from "$lib/components/TranscriptionSettingsCard.svelte";
   export let data;
   let { socialAccounts, envConfig, aiConfig } = data;
   const defaultMetaGraphApiVersion = envConfig?.metaGraphApiVersion || "v26.0";
@@ -362,6 +363,8 @@
         </button>
       </div>
     </section>
+
+    <div class="mt-3"><TranscriptionSettingsCard config={data.transcriptionConfig} localModels={data.whisperModels} /></div>
   </div>
 
   <div class="col-12 col-xxl-4 vstack gap-3">

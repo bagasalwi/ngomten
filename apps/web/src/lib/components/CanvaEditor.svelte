@@ -14,6 +14,9 @@
   import MoreMenu from "./MoreMenu.svelte";
   import type { OutputRenderState } from "$lib/workflow";
   import { previewMuted } from "$lib/preview-sound";
+  import SubtitleControls from "./SubtitleControls.svelte";
+  import SubtitleOverlay from "./SubtitleOverlay.svelte";
+  import { subtitleBlock } from "$lib/subtitles";
 
   const sourceLabelByType: Record<string, string> = {
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
@@ -266,6 +269,7 @@
     cardOffsetY: output?.config?.cardOffsetY !== undefined ? Number(output?.config?.cardOffsetY) : Number(initialDefaults.cardOffsetY ?? 0),
     editorialStyle: output?.config?.editorialStyle || {},
     exportQuality: output?.config?.exportQuality || { crf: 20, preset: "medium" },
+    subtitles: output?.config?.subtitles || { enabled: false, style: {}, offsetSeconds: 0 },
 
     // Universal Logo, Copy & Footer State
     logoType: output?.config?.logoType || (output?.config?.layoutStyle === "mokultur-white" ? "dual" : "mokultur"),
@@ -287,6 +291,9 @@
     config = { ...config, ...resolveReelsCard({ ...initialDefaults, ...output?.config }) };
   }
   let cardPreviewIssue = "";
+  // Auto subtitles: resolved lines (edited copy or transcript) and the row being edited.
+  let subtitleLines: any[] = [];
+  let pinnedSubtitle: any = null;
   let saveError = "";
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
 
@@ -1039,6 +1046,9 @@
           </section>
         {/if}
 
+        <SubtitleControls value={config.subtitles} contentId={content.id} assetId={currentAsset?.id ?? null} {isVideo} bind:lines={subtitleLines}
+          on:change={e => { config.subtitles = e.detail; triggerAutoSave(); }} on:focusline={e => (pinnedSubtitle = e.detail)} />
+
         {#if !isReelsCard(config.layoutStyle)}
           <details class="ins-details">
             <summary>Lanjutan · kualitas ekspor</summary>
@@ -1704,6 +1714,7 @@
         </div>
       {/if}
       {/if}
+      {#if isVideo}<SubtitleOverlay block={subtitleBlock(config.subtitles)} lines={subtitleLines} video={videoEl} pinned={pinnedSubtitle} />{/if}
   </svelte:fragment>
 </StudioShell>
 
