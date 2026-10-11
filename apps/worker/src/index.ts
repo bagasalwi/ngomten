@@ -19,6 +19,7 @@ import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
 import { QueuePollSchedule } from "./polling";
 import { sha256File } from "./media-file";
+import { runLyricsResolveJob } from "./lyrics";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -688,6 +689,11 @@ export class JobWorker {
             updatedAt: new Date(),
           })
           .where(eq(schema.contents.id, contentId));
+        break;
+      }
+
+      case JobType.LYRICS_RESOLVE: {
+        await runLyricsResolveJob(payload as any);
         break;
       }
 

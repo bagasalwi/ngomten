@@ -72,6 +72,7 @@
         "@mokusocial/content-engine": "workspace:*",
         "@mokusocial/database": "workspace:*",
         "@mokusocial/image-renderer": "workspace:*",
+        "@mokusocial/lyrics": "workspace:*",
         "@mokusocial/media-processing": "workspace:*",
         "@mokusocial/publishing": "workspace:*",
         "@mokusocial/shared": "workspace:*",
@@ -107,6 +108,13 @@
       },
       "devDependencies": {
         "drizzle-kit": "^0.30.1",
+      },
+    },
+    "packages/lyrics": {
+      "name": "@mokusocial/lyrics",
+      "version": "1.0.0",
+      "dependencies": {
+        "@mokusocial/shared": "workspace:*",
       },
     },
     "packages/media-processing": {
@@ -304,6 +312,8 @@
     "@mokusocial/database": ["@mokusocial/database@workspace:packages/database"],
 
     "@mokusocial/image-renderer": ["@mokusocial/image-renderer@workspace:apps/image-renderer"],
+
+    "@mokusocial/lyrics": ["@mokusocial/lyrics@workspace:packages/lyrics"],
 
     "@mokusocial/media-processing": ["@mokusocial/media-processing@workspace:packages/media-processing"],
 

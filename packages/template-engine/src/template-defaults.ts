@@ -1,5 +1,6 @@
 import { validateEditorialStyleOverrides } from "./editorial-style";
 import { REELS_CARD_DEFAULTS, REELS_CARD_FIELDS, isReelsCard, validateReelsCard } from "./reels-card";
+import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusicLyrics } from "./music-lyrics";
 export type TemplateDesignConfig = Record<string, unknown>;
 
 const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
@@ -8,6 +9,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_mokultur_cinema_images: "mokultur-cinema-images",
   tmpl_mokultur_notes_images: "mokultur-notes-images",
   tmpl_mokultur_reels_card: "mokultur-reels-card",
+  tmpl_mokultur_music_lyrics: "mokultur-music-lyrics",
   tmpl_mokultur_white_reels: "mokultur-white",
   tmpl_mokultur_white_images: "mokultur-white-images",
   tmpl_mokultur_spotlight_images: "mokultur-spotlight-images",
@@ -30,6 +32,8 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "mokultur-cinema-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", editorialStyle: { headline: { fontSize: 64, fontWeight: 700, color: "#FAF4E3", autoFit: true }, category: { backgroundColor: "#F1FF32" }, backgroundColor: "#13151B", mediaRadius: 20 } },
   "mokultur-notes-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", editorialStyle: { headline: { fontFamily: "georgia", fontSize: 72, fontWeight: 400, color: "#22211F", autoFit: true }, category: { backgroundColor: "#DED3BD", color: "#22211F" }, source: { color: "#57534E" }, backgroundColor: "#F2EDE3", mediaRadius: 0 } },
   "mokultur-reels-card": REELS_CARD_DEFAULTS,
+  // Song text, credit and lyrics are per output; only the design is a template default.
+  "mokultur-music-lyrics": Object.fromEntries(Object.entries(MUSIC_LYRICS_DEFAULTS).filter(([key]) => !["songTitle", "songArtist", "songAlbum", "creditLine", "lyrics", "lyricsOffsetSeconds"].includes(key))),
   "mokultur-white": {
     width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white",
     category: "Know Your Culture, Anime", categoryBg: "#F1FF32", categoryColor: "#000000",
@@ -83,6 +87,8 @@ export const TEMPLATE_DEFAULT_KEYS = [
   "subtitleColor", "mediaFit", "mediaScale", "mediaOffsetY", "blurIntensity", "logoType",
   "customLogoUrl", "logoScale", "logoPosition", "badgeScale", "watermarkScale", "showSubtitle",
   "footerType", "customFooterUrl", "cardBg", "cardOffsetY", "editorialStyle",
+  ...MUSIC_LYRICS_FIELDS.filter(f => f.key !== "mediaDuration").map(f => f.key),
+  "badge", "lyricsVisible", "lyricsKaraoke", "lyricsShowRomanized", "lyricsShowTranslation",
 ] as const;
 
 export function templateSlug(templateIdOrSlug?: string): string | undefined {
@@ -120,6 +126,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "config must be an object";
   const value = input as TemplateDesignConfig;
   if (isReelsCard(value.layoutStyle)) { const issue = validateReelsCard(value); if (issue) return issue; }
+  if (isMusicLyrics(value.layoutStyle)) { const issue = validateMusicLyrics(value); if (issue) return issue; }
   for (const key of Object.keys(value)) {
     if (key === "__proto__" || key === "constructor" || key === "prototype") return "unsupported config key";
   }
@@ -127,7 +134,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   const enumFields: Record<string, string[]> = {
     aspectRatio: ["9:16", "4:5", "1:1"],
     mediaFit: ["contain", "cover", "blur-backdrop"],
-    layoutStyle: ["mokultur-reels-card", "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
+    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
     logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"],
     logoPosition: ["left", "center", "right"],
     footerType: ["official-socials", "logo-single", "text", "custom", "none"],
