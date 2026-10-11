@@ -8,13 +8,15 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
 
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
+  import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
+  import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
   let workIdentity: WorkIdentity = { title: "", entityType: "anime", season: "" };
 
   let mode: "template" | "url" | "upload" | "text" = "url";
   /** Easy mode: the template a new content starts from, with no source needed. */
   let easyTemplateId = EASY_IMAGE_TEMPLATES[0]?.id || "";
-  export let data: { templateDefaults?: Record<string, Record<string, any>> } = {};
+  export let data: { templateDefaults?: Record<string, Record<string, any>>; inactiveTemplateIds?: string[] } = {};
   /** Built-in defaults plus the admin-saved default, the same layering a new output gets. */
   const easyStyle = (id: string) => { const d = resolveTemplateConfig(id, data.templateDefaults?.[id]) as Record<string, any>; return { ...d, ...(d.editorialStyle || {}) }; };
   let sourceUrl = "";
@@ -28,7 +30,30 @@
   let isSubmitting = false;
   let errorMessage = "";
   const newsNewTemplateId = "tmpl_mokultur_news_new_images";
-  $: imageTemplateOptions = IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(imageMode));
+
+  // "Buat juga": the outputs this source starts with. Untouched, it is exactly the single default output.
+  $: sourceKind = (mode === "url" ? "video"
+    : mode === "upload" && sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/")) ? "image"
+    : mode === "upload" && sourceFiles.some((file) => file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) ? "video"
+    : "none") as OutputSourceKind;
+  $: defaultPlan = defaultOutputPlan(sourceKind, imageMode, imageTemplateId);
+  let outputPlan: OutputRequest[] = [];
+  let planTouched = false;
+  let planKind = "";
+  $: if (`${mode}:${sourceKind}` !== planKind) { planKind = `${mode}:${sourceKind}`; planTouched = false; }
+  $: if (!planTouched) outputPlan = defaultPlan;
+  $: showOutputPlan = mode === "url" || mode === "text" || (mode === "upload" && sourceFiles.length > 0);
+  $: singleTemplate = IMAGE_DESIGNS.find((template) => template.id === outputPlan.find((request) => request.format === "single")?.templateId);
+  $: planNotes = sourceKind === "image"
+    ? (singleTemplate && sourceFiles.length > (singleTemplate.maxSingleSources || 1) ? { single: `Memakai ${singleTemplate.maxSingleSources || 1} gambar pertama.` } : {})
+    : { carousel: "Gambar dipilih di editor setelah source siap.", single: "Gambar dipilih di editor setelah source siap." };
+  function changeOutputPlan(next: OutputRequest[]) {
+    outputPlan = next;
+    planTouched = true;
+    // The first image output also drives the upload's image hints and legacy fields.
+    const image = next.find((request) => request.format !== "video");
+    if (sourceKind === "image" && image) { imageMode = image.format as typeof imageMode; imageTemplateId = image.templateId; }
+  }
 
   // Shortcuts deep-link here: ?mode=url|upload|text&imageMode=single|carousel&template=<id>.
   let appliedSearch: string | null = null;
@@ -73,18 +98,6 @@
     if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
   }
 
-  function handleImageModeChange(event: Event) {
-    const nextMode = (event.currentTarget as HTMLSelectElement).value as typeof imageMode;
-    if (nextMode === "single" && sourceFiles.length > 3) {
-      errorMessage = "Mokultur News New menerima maksimal 3 gambar untuk satu output.";
-      return;
-    }
-    imageMode = nextMode;
-    errorMessage = "";
-    if (imageMode === "single" && sourceFiles.length > 1) imageTemplateId = newsNewTemplateId;
-    if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
-  }
-
   onMount(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)));
 
   async function handleSubmit() {
@@ -106,7 +119,11 @@
       errorMessage = "Editorial Context wajib untuk upload agar AI memahami isi media.";
       return;
     }
-    if (mode === "upload" && imageMode === "single" && imageTemplateId === newsNewTemplateId && sourceFiles.length > 3) {
+    // Only send a plan the user changed, so the default path stays exactly as before.
+    const orderedPlan = orderOutputRequests(outputPlan);
+    const requestedOutputs = orderedPlan.length > 0 && (planTouched || !sameOutputRequests(orderedPlan, defaultPlan)) ? orderedPlan : undefined;
+    // A requested single image uses the first images it can hold; only the default path rejects extras.
+    if (!requestedOutputs && mode === "upload" && imageMode === "single" && imageTemplateId === newsNewTemplateId && sourceFiles.length > 3) {
       errorMessage = "Mokultur News New menerima maksimal 3 gambar untuk satu output.";
       return;
     }
@@ -126,6 +143,7 @@
           form.set("variantId", variantId);
           form.set("imageTemplateId", imageTemplateId);
         }
+        if (requestedOutputs) form.set("outputs", JSON.stringify(requestedOutputs));
         body = form;
       } else {
         headers = { "Content-Type": "application/json" };
@@ -135,13 +153,16 @@
           sourceUrl: mode === "url" ? sourceUrl.trim() : undefined,
           sourceText: mode === "text" ? sourceText.trim() : undefined,
           context: context.trim() || undefined,
+          outputs: requestedOutputs,
         });
       }
 
       const response = await fetch("/api/content", { method: "POST", headers, body });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Content gagal dibuat.");
-      await goto(`/content/${result.content.id}${result.created ? "" : "?existing=1"}`);
+      const query = new URLSearchParams(result.created ? {} : { existing: "1" });
+      if (result.outputs?.[0]?.id) query.set("output", result.outputs[0].id);
+      await goto(`/content/${result.content.id}${query.size ? `?${query}` : ""}`);
     } catch (error: any) {
       errorMessage = error?.message || "Content gagal dibuat. Coba lagi.";
     } finally {
@@ -226,27 +247,10 @@
                     </div>
                   {/each}
                 </div>
-                <div class="row g-3">
-                  <div class="col-sm-6">
-                    <label class="form-label" for="image-mode">Output</label>
-                    <select id="image-mode" value={imageMode} on:change={handleImageModeChange} class="form-select">
-                      <option value="single">Gambar Tunggal</option>
-                      <option value="carousel">Carousel</option>
-                    </select>
-                  </div>
-                  <div class="col-sm-6">
-                    <label class="form-label" for="image-template">Template gambar</label>
-                    <select id="image-template" bind:value={imageTemplateId} class="form-select">
-                      {#each imageTemplateOptions as template}
-                        <option value={template.id}>{template.name}</option>
-                      {/each}
-                    </select>
-                  </div>
-                </div>
-                {#if imageMode === 'carousel'}
+                {#if outputPlan.some((request) => request.format === "carousel")}
                   <div class="form-hint">Carousel dapat berisi satu atau lebih slide. Setiap gambar menjadi satu slide.</div>
                 {/if}
-                {#if imageTemplateId === newsNewTemplateId}
+                {#if outputPlan.some((request) => request.templateId === newsNewTemplateId)}
                   <div class="form-hint">Satu hingga tiga gambar akan disusun menjadi satu desain. Urutan panel dan crop dapat diatur setelah draft dibuat.</div>
                 {/if}
               </div>
@@ -258,6 +262,10 @@
           <label for="sourceText" class="form-label">Source text</label>
           <textarea id="sourceText" bind:value={sourceText} rows="6" placeholder="Tempel materi, kutipan, atau catatan sumber…" class="form-control"></textarea>
         </div>
+      {/if}
+
+      {#if showOutputPlan}
+        <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} inactiveTemplateIds={data.inactiveTemplateIds || []} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
       {/if}
 
       {#if mode !== "template"}

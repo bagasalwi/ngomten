@@ -5,3 +5,4 @@ export * from "./schemas";
 export * from "./video-links";
 export * from "./work-identity";
 export * from "./timed-text";
+export * from "./output-cover";

@@ -1,6 +1,7 @@
 import { db, schema } from "@mokusocial/database";
 import { asc, gt } from "drizzle-orm";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
+import { isRenderedRole } from "../asset-roles";
 
 const INVENTORY_TTL_MS = 60_000;
 const SCAN_BATCH_SIZE = 200;
@@ -39,11 +40,11 @@ export async function scanAssetInventory(
     if (!batch.length) break;
     for (const asset of await inspectAssets(batch, storage)) {
       totals.totalAssetCount++;
-      if (asset.role === "render") totals.renderedAssetCount++;
+      if (isRenderedRole(asset.role)) totals.renderedAssetCount++;
       if (asset.isStored) {
         totals.totalStorageCount++;
         totals.totalStorageBytes += asset.sizeBytes;
-        if (asset.role === "render") totals.renderedCount++;
+        if (isRenderedRole(asset.role)) totals.renderedCount++;
         else totals.localCount++;
       } else missing.push({ id: asset.id, createdAt: asset.createdAt });
     }

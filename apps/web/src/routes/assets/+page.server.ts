@@ -1,7 +1,8 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider } from "@mokusocial/storage";
-import { count, desc, eq, inArray, ne } from "drizzle-orm";
+import { count, desc, inArray, notInArray } from "drizzle-orm";
+import { RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 import { getAssetInventory, getRenderedInventory, inspectAssets } from "$lib/server/asset-inventory";
 
 const PAGE_SIZE = 48;
@@ -10,7 +11,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const filter = ["all", "rendered", "local", "missing"].includes(url.searchParams.get("filter") || "")
     ? url.searchParams.get("filter")! : "all";
   const inventory = await getAssetInventory();
-  const roleFilter = filter === "rendered" ? eq(schema.mediaAssets.role, "render") : filter === "local" ? ne(schema.mediaAssets.role, "render") : undefined;
+  const renderedRoles = [...RENDERED_ASSET_ROLES];
+  const roleFilter = filter === "rendered" ? inArray(schema.mediaAssets.role, renderedRoles) : filter === "local" ? notInArray(schema.mediaAssets.role, renderedRoles) : undefined;
   const total = filter === "missing" ? inventory.missingIds.length
     : (await db.select({ total: count() }).from(schema.mediaAssets).where(roleFilter))[0].total;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

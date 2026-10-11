@@ -6,6 +6,7 @@ import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
 import { invalidateAssetInventory } from "$lib/server/asset-inventory";
+import { isRenderedRole, RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 
 function authError(error: unknown) {
   return error instanceof Error && error.message === "FORBIDDEN"
@@ -55,12 +56,12 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
 
   const assets = await db.select({ id: schema.mediaAssets.id, role: schema.mediaAssets.role, storageKey: schema.mediaAssets.storageKey })
     .from(schema.mediaAssets);
-  const renderAssets = assets.filter((asset) => asset.role === "render");
+  const renderAssets = assets.filter((asset) => isRenderedRole(asset.role));
   const renderAssetsByKey = new Map<string, string[]>();
   const nonRenderKeys = new Set<string>();
 
   for (const asset of assets) {
-    if (asset.role !== "render") {
+    if (!isRenderedRole(asset.role)) {
       nonRenderKeys.add(asset.storageKey);
       continue;
     }
@@ -109,7 +110,7 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
 
     try {
       await db.delete(schema.mediaAssets).where(and(
-        eq(schema.mediaAssets.role, "render"),
+        inArray(schema.mediaAssets.role, [...RENDERED_ASSET_ROLES]),
         inArray(schema.mediaAssets.id, assetIds),
       ));
       deletedAssetIds.push(...assetIds);

@@ -3,6 +3,7 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
 import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, mergeIncomingLyrics } from "@mokusocial/template-engine";
+import { validateCoverConfig } from "@mokusocial/shared";
 
 export const GET: RequestHandler = async ({ params }) => {
   const [output] = await db
@@ -55,6 +56,8 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
   const body = await request.json();
   const styleError = validateEditorialStyleOverrides(body.config?.editorialStyle);
   if (styleError) return json({ error: styleError }, { status: 400 });
+  const coverError = validateCoverConfig(body.config?.cover);
+  if (coverError) return json({ error: coverError }, { status: 400 });
 
   const [existing] = await db
     .select({ templateId: schema.contentOutputs.templateId, status: schema.contentOutputs.status, type: schema.contentOutputs.type, config: schema.contentOutputs.config })

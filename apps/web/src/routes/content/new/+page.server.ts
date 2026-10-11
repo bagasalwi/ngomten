@@ -9,7 +9,10 @@ export const load: PageServerLoad = async () => {
     .select({ id: schema.templates.id, defaultConfig: schema.templates.defaultConfig, isActive: schema.templates.isActive })
     .from(schema.templates)
     .where(inArray(schema.templates.id, EASY_IMAGE_TEMPLATES.map((template) => template.id)));
+  // "Buat juga" hides templates an admin switched off.
+  const inactive = await db.select({ id: schema.templates.id, isActive: schema.templates.isActive }).from(schema.templates);
   return {
     templateDefaults: Object.fromEntries(rows.filter((row) => row.isActive).map((row) => [row.id, row.defaultConfig || {}])) as Record<string, Record<string, any>>,
+    inactiveTemplateIds: inactive.filter((row) => !row.isActive).map((row) => row.id),
   };
 };

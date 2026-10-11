@@ -224,6 +224,8 @@ export class ContentEngine {
     createdBy: string;
     sourceKey?: string;
     title?: string;
+    /** false when the caller creates outputs first and enqueues processing itself. */
+    enqueueProcessing?: boolean;
   }) {
     const sourceType = input.sourceType === "manual" ? "text" : typeof input.sourceType === "string" && input.sourceType ? input.sourceType : "x";
     if (!["x", "url", "text"].includes(sourceType)) {
@@ -246,6 +248,7 @@ export class ContentEngine {
       createdBy: input.createdBy,
       ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
       ...(input.title ? { title: input.title } : {}),
+      ...(input.enqueueProcessing === false ? { enqueueProcessing: false } : {}),
     });
   }
 

@@ -125,7 +125,7 @@
                 <span class="badge position-absolute top-0 start-0 m-2 w-auto h-auto {asset.isStored ? 'bg-green-lt' : 'bg-red-lt'}">{asset.isStored ? "Stored" : "Missing"}</span>
               </div>
               <div class="card-body d-flex flex-column gap-1 p-2">
-                <div class="d-flex justify-content-between text-secondary small text-uppercase"><span class:text-green={asset.role === "render"} class="fw-bold">{asset.role === "render" ? "Rendered" : asset.role}</span><span>{asset.type}</span></div>
+                <div class="d-flex justify-content-between text-secondary small text-uppercase"><span class:text-green={asset.role === "render" || asset.role === "cover"} class="fw-bold">{asset.role === "render" ? "Rendered" : asset.role === "cover" ? "Cover" : asset.role}</span><span>{asset.type}</span></div>
                 <strong class="text-truncate" title={asset.originalFilename || asset.id}>{asset.originalFilename || asset.id}</strong>
                 <span class="text-secondary small">{asset.isStored ? `${formatBytes(asset.sizeBytes)} · ` : ""}{formatDate(asset.createdAt)}</span>
                 <div class="btn-list flex-nowrap mt-auto pt-1">
