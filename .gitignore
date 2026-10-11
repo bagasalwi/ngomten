@@ -40,3 +40,4 @@ apps/worker/storage/
 .gemini/
 .tempmediaStorage/
 .tools/
+.env.preview
