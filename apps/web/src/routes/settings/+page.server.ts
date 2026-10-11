@@ -1,12 +1,17 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema, getAiConfig, toPublicAiConfig } from "@mokusocial/database";
+import { getTranscriptionConfig, toPublicTranscriptionConfig } from "@mokusocial/database";
+import { listLocalWhisperModels } from "@mokusocial/transcription";
 
 export const load: PageServerLoad = async () => {
   const [socialAccounts, aiConfig] = await Promise.all([db.select().from(schema.socialAccounts), getAiConfig()]);
+  const [transcriptionConfig, whisperModels] = await Promise.all([getTranscriptionConfig(), listLocalWhisperModels().catch(() => [])]);
 
   return {
     socialAccounts,
     aiConfig: toPublicAiConfig(aiConfig),
+    transcriptionConfig: toPublicTranscriptionConfig(transcriptionConfig),
+    whisperModels,
     envConfig: {
       storageDriver: process.env.STORAGE_DRIVER || "local",
       metaGraphApiVersion: process.env.META_GRAPH_API_VERSION || "v26.0",

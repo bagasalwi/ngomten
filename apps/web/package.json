@@ -19,6 +19,7 @@
     "@mokusocial/source-adapters": "workspace:*",
     "@mokusocial/storage": "workspace:*",
     "@mokusocial/template-engine": "workspace:*",
+    "@mokusocial/transcription": "workspace:*",
     "@mokusocial/video-renderer": "workspace:*",
     "@tabler/core": "1.6.1",
     "@tabler/icons-svelte": "^3.49.0",

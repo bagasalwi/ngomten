@@ -4,6 +4,7 @@ import { captureMusicLyrics, musicLyricsDuration, prepareMusicLyricsRender } fro
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
 import { createRenderCover, defaultCoverDeps } from "./cover";
+import { applySubtitles } from "./subtitles";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -525,6 +526,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         );
       }
 
+      // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
+      if (!isMusicLyrics(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
       await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) ? args : applyFfmpegResourceLimits(args));
     }
 
