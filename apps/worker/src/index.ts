@@ -20,6 +20,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { QueuePollSchedule } from "./polling";
 import { sha256File } from "./media-file";
 import { bootstrapSourceMonitorPoll, createSourceMonitorPollDeps, runSourceMonitorPoll } from "./source-monitor";
+import { runLyricsResolveJob } from "./lyrics";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -696,6 +697,11 @@ export class JobWorker {
 
       case JobType.SOURCE_MONITOR_POLL: {
         await runSourceMonitorPoll(createSourceMonitorPollDeps());
+        break;
+      }
+
+      case JobType.LYRICS_RESOLVE: {
+        await runLyricsResolveJob(payload as any);
         break;
       }
 

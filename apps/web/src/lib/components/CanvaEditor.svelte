@@ -4,6 +4,10 @@
   import { REELS_CARD_DEFAULTS, isReelsCard, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
+  import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@mokusocial/template-engine";
+  import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
+  import MusicLyricsControls from "./MusicLyricsControls.svelte";
+  import MusicLyricsPreview from "./MusicLyricsPreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -54,6 +58,7 @@
   // Presets
   const presets = [
     { ...REELS_CARD_DEFAULTS, id: "mokultur-reels-card", name: "Mokultur Reels Card", icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
+    { ...MUSIC_LYRICS_DEFAULTS, id: "mokultur-music-lyrics", name: "Mokultur Music", icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
       templateId: "tmpl_mokultur_white_reels",
@@ -288,6 +293,9 @@
   if (isReelsCard(output?.templateId) || isReelsCard(output?.config?.layoutStyle)) {
     config = { ...config, ...resolveReelsCard({ ...initialDefaults, ...output?.config }) };
   }
+  if (isMusicLyrics(output?.templateId) || isMusicLyrics(output?.config?.layoutStyle)) {
+    config = { ...config, ...resolveMusicLyrics({ ...initialDefaults, ...output?.config }) };
+  }
   let cardPreviewIssue = "";
   let saveError = "";
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
@@ -453,6 +461,14 @@
       triggerAutoSave();
       return;
     }
+    if (isMusicLyrics(preset.layoutStyle)) {
+      const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
+      // Song, credit and lyrics stay with this output when switching back and forth.
+      const keep = Object.fromEntries(["songTitle", "songArtist", "songAlbum", "creditLine", "lyrics", "lyricsOffsetSeconds", "badge"].filter(key => config[key] !== undefined).map(key => [key, config[key]]));
+      config = { ...config, ...MUSIC_LYRICS_DEFAULTS, ...stored, ...keep, mediaAssetId: config.mediaAssetId, variantId: "classic" };
+      triggerAutoSave();
+      return;
+    }
     config.layoutStyle = preset.layoutStyle;
     config.variantId = (preset as any).variantId || "classic";
     if (!config.category) config.category = preset.category;
@@ -551,6 +567,10 @@
       saveError = validateReelsCard(config) || "";
       if (saveError) return;
     }
+    if (isMusicLyrics(config.layoutStyle)) {
+      saveError = validateMusicLyrics(config) || "";
+      if (saveError) return;
+    }
     saveTimeout = setTimeout(async () => {
       isSaving = true;
       try {
@@ -583,6 +603,13 @@
   export async function renderSavedOutput() {
     if (isReelsCard(config.layoutStyle)) {
       const issue = validateReelsCard(config) || cardPreviewIssue;
+      if (issue) { saveError = issue; return; }
+      clearTimeout(saveTimeout);
+      try { await onSave(config, activeTemplateId); saveError = ""; }
+      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
+    }
+    if (isMusicLyrics(config.layoutStyle)) {
+      const issue = validateMusicLyrics(config, { forRender: true }) || cardPreviewIssue;
       if (issue) { saveError = issue; return; }
       clearTimeout(saveTimeout);
       try { await onSave(config, activeTemplateId); saveError = ""; }
@@ -647,7 +674,7 @@
         <button
           type="button"
           aria-pressed={config.aspectRatio === option.value}
-          disabled={option.value !== "9:16" && isReelsCard(config.layoutStyle)}
+          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle))}
           title={option.hint}
           on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
         >{option.value}</button>
@@ -735,6 +762,9 @@
       <div class="inspector-panels" class:ins-split={split}>
       <div class="ins-stack" class:ins-split__col={split} hidden={!split && activeToolTab !== "content"}>
         {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
+        {#if isMusicLyrics(config.layoutStyle)}
+          <MusicLyricsPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else}
         <section class="ins-section" aria-labelledby="reels-headline-heading">
           <div class="ins-heading">
             <h3 id="reels-headline-heading">Judul</h3>
@@ -818,6 +848,7 @@
             <span class="form-hint">Teks kecil pada bar berita, bila template memakainya.</span>
           </label>
         </section>
+        {/if}
       </div>
 
 
@@ -861,6 +892,10 @@
           <ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
+        {#if isMusicLyrics(config.layoutStyle)}
+          <MusicLyricsControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <MusicLyricsControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {/if}
 
         <section class="ins-section reels-media">
           <div class="ins-heading"><h3>Media sumber</h3><span class="form-hint">{sourceAssets.length} file</span></div>
@@ -892,7 +927,7 @@
           {/if}
         </section>
 
-        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle)}
+        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle)}
           <section class="ins-section">
             <div class="ins-heading">
               <h3>Bingkai video</h3>
@@ -1095,7 +1130,7 @@
       {/if}
     </div>
 
-    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
         <button type="button" on:click={togglePlayVideo} class="btn btn-sm btn-outline-secondary">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
@@ -1109,6 +1144,8 @@
 
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isMusicLyrics(config.layoutStyle)}
+          <MusicLyricsPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview

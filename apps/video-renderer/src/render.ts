@@ -1,5 +1,6 @@
 import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
-import { isReelsCard, resolveReelsCard, validateReelsCard } from "@mokusocial/template-engine";
+import { isReelsCard, resolveReelsCard, validateReelsCard, isMusicLyrics, resolveMusicLyrics, validateMusicLyrics } from "@mokusocial/template-engine";
+import { captureMusicLyrics, musicLyricsDuration, prepareMusicLyricsRender } from "./music-lyrics";
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
 import fs from "node:fs/promises";
@@ -157,7 +158,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   });
 
   const rawConfig = (output.config || {}) as Record<string, any>;
-  const config = isReelsCard(output.templateId) || isReelsCard(rawConfig.layoutStyle) ? resolveReelsCard(rawConfig) : rawConfig;
+  const config = isReelsCard(output.templateId) || isReelsCard(rawConfig.layoutStyle) ? resolveReelsCard(rawConfig)
+    : isMusicLyrics(output.templateId) || isMusicLyrics(rawConfig.layoutStyle) ? resolveMusicLyrics(rawConfig) : rawConfig;
   const builtInDefaults = getBuiltInTemplateDefaults(config.layoutStyle || output.templateId);
   const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
   const layoutStyle = config.layoutStyle || "headline-top";
@@ -262,6 +264,12 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       const issue = validateReelsCard(config, mediaDuration);
       if (issue) throw new Error(issue);
     }
+    if (isMusicLyrics(layoutStyle)) {
+      if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
+      mediaDuration = await musicLyricsDuration(tmpMediaInput, isVideoMedia, config);
+      const issue = validateMusicLyrics(config, { duration: mediaDuration, forRender: true });
+      if (issue) throw new Error(issue);
+    }
 
     // Resolve custom logo and footer as base64 data URIs if provided
     const customLogoDataUri = customLogoUrl && !isReelsCard(layoutStyle) ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
@@ -276,6 +284,13 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       const lease = await acquireRenderBrowser();
       try {
         await captureReelsCard(lease.browser, config, storage, tmpOverlayPng, tmpCardPng);
+      } finally {
+        await lease.release();
+      }
+    } else if (isMusicLyrics(layoutStyle)) {
+      const lease = await acquireRenderBrowser();
+      try {
+        await captureMusicLyrics(lease.browser, config, tmpOverlayPng);
       } finally {
         await lease.release();
       }
@@ -340,6 +355,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
       if (isReelsCard(layoutStyle)) {
         args = reelsCardFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpCardPng, tmpOut, config, mediaDuration, exportCrf, exportPreset);
+      } else if (isMusicLyrics(layoutStyle)) {
+        args = await prepareMusicLyricsRender({ input: tmpMediaInput!, isVideo: isVideoMedia, overlay: tmpOverlayPng, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset });
       } else if (tmpMediaInput) {
         if (isVideoMedia) {
           // Input 0: Video
@@ -507,7 +524,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         );
       }
 
-      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) ? args : applyFfmpegResourceLimits(args));
+      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) ? args : applyFfmpegResourceLimits(args));
     }
 
     const storageKey = StoragePath.videoOutput(output.contentId, outputId, version, "mp4");

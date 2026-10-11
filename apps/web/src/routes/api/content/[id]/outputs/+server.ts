@@ -1,4 +1,4 @@
-import { isReelsCard, validateReelsCard } from "@mokusocial/template-engine";
+import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics } from "@mokusocial/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
@@ -24,6 +24,10 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
   if (isReelsCard(body.templateId) || isReelsCard(body.config?.layoutStyle)) {
     const issue = validateReelsCard(body.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isMusicLyrics(body.templateId) || isMusicLyrics(body.config?.layoutStyle)) {
+    const issue = validateMusicLyrics(body.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
   }
   const output = await contentEngine.createOutput({
