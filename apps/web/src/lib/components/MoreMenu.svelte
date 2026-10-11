@@ -66,6 +66,9 @@
   /* Bootstrap positions .dropdown-menu with JS; place it with CSS instead. */
   .more-menu .dropdown-menu { position: absolute; top: calc(100% + .35rem); min-width: 15rem; max-width: min(20rem, calc(100vw - 2rem)); }
   .more-menu.dropup .dropdown-menu { top: auto; bottom: calc(100% + .35rem); }
+  /* Bootstrap aligns .dropdown-menu-end only through Popper ([data-bs-popper]); without its JS, anchor the edge here. */
+  .more-menu .dropdown-menu { left: 0; right: auto; }
+  .more-menu .dropdown-menu.dropdown-menu-end { left: auto; right: 0; }
   .more-menu :global([role="menuitem"]) { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 0; background: transparent; color: var(--tblr-body-color); font-size: .8125rem; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
   .more-menu :global([role="menuitem"]:hover), .more-menu :global([role="menuitem"]:focus-visible) { background: var(--tblr-bg-surface-secondary); outline: none; }
   .more-menu :global([role="menuitem"][disabled]) { opacity: .5; cursor: not-allowed; }
