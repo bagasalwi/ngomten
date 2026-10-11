@@ -82,7 +82,7 @@
 
     <aside class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
       {#if visibleTabs.length > 1}
-        <div class="nav nav-tabs nav-fill studio-tabs" role="tablist" aria-label="Bagian pengaturan">
+        <div class="nav nav-tabs studio-tabs" role="tablist" aria-label="Bagian pengaturan">
           {#each visibleTabs as tab, index (tab.id)}
             <button
               type="button"
@@ -137,7 +137,10 @@
 
   .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
   /* Same language as the page tabs (Desain · Caption · Sumber): no boxes, an ink underline marks the active tab. */
-  .studio-tabs { flex-wrap: nowrap; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .studio-tabs { flex-wrap: nowrap; justify-content: flex-start; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .studio-tabs .nav-link { flex: 0 0 auto; }
+  /* Phones: tabs share the width like the page tabs above them. */
+  @media (max-width: 767.98px) { .studio-tabs .nav-link { flex: 1 1 0; justify-content: center; } }
   .studio-tabs .nav-link {
     min-height: 3rem; margin: 0; padding: .5rem .75rem; border: 0; border-radius: 0; background: transparent;
     color: var(--tblr-secondary-color); font-size: .8125rem; font-weight: 650; white-space: nowrap;
@@ -205,7 +208,5 @@
     .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
     /* Split: the editor's two columns scroll on their own. */
     .studio-inspector.is-split .studio-inspector__body { display: flex; padding: 0; overflow: hidden; }
-    .studio-inspector.is-split .studio-tabs { justify-content: flex-start; }
-    .studio-inspector.is-split .studio-tabs .nav-item, .studio-inspector.is-split .studio-tabs .nav-link { flex: 0 0 auto; }
   }
 </style>
