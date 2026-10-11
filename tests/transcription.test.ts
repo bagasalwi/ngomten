@@ -198,3 +198,17 @@ describe("transcription settings", () => {
     expect(mergeTranscriptionConfig(current, { apiBaseUrl: "https://api.openai.com/v1", apiKey: "sk-new" }).apiKey).toBe("sk-new");
   });
 });
+
+test("hallucinated repetitions from music/silence are dropped, normal speech is kept", async () => {
+  const { isHallucinatedText, cleanTranscriptLines } = await import("../packages/transcription/src/parse");
+  expect(isHallucinatedText("DANI DANI DANI DANI DANI DANI DANI DANI!")).toBe(true);
+  expect(isHallucinatedText("අපින්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්න්")).toBe(true);
+  expect(isHallucinatedText("Hirayasumi tayang Januari 2027 di layar kaca.")).toBe(false);
+  expect(isHallucinatedText("俺と西宮が初めて会ったのは、小学校の時だった。")).toBe(false);
+  expect(isHallucinatedText("Thank you.")).toBe(false);
+  const kept = cleanTranscriptLines([
+    { start: 0, end: 2, text: "DANI DANI DANI DANI DANI DANI DANI DANI!" },
+    { start: 2, end: 4, text: "We need to talk about tomorrow." },
+  ]);
+  expect(kept.map(l => l.text)).toEqual(["We need to talk about tomorrow."]);
+});

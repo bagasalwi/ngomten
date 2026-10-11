@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { joinWords, needsSpaceBetween, type TimedLine, type TimedWord } from "@mokusocial/shared";
 
 /**
@@ -149,10 +150,23 @@ const NON_SPEECH_LINE = /^[\s♪♫🎵🎶]*([[(（【][^\])）】]{0,40}[\])�
 const SPEAKER_LABEL = /^\s*[[(（][^\])）]{1,16}[\])）]\s*/;
 
 /** Drop non-speech cue lines and leading speaker labels; keep words in sync with the text. */
+/**
+ * Whisper hallucinates on music and silence: long runs of one syllable ("DANI DANI DANI…",
+ * "න්න්න්න්…"). Like OpenAI's Whisper, treat text whose gzip compression ratio exceeds 2.4
+ * as non-speech; also catch a single character repeated many times in a row.
+ */
+export function isHallucinatedText(text: string): boolean {
+  const compact = text.replace(/\s+/g, " ").trim();
+  if (/(.{1,4}?)\1{7,}/u.test(compact.replace(/\s/g, ""))) return true;
+  const bytes = new TextEncoder().encode(compact);
+  if (bytes.length < 24) return false;
+  return bytes.length / gzipSync(bytes).length > 2.4;
+}
+
 export function cleanTranscriptLines(lines: TimedLine[]): TimedLine[] {
   const cleaned: TimedLine[] = [];
   for (const line of lines) {
-    if (NON_SPEECH_LINE.test(line.text)) continue;
+    if (NON_SPEECH_LINE.test(line.text) || isHallucinatedText(line.text)) continue;
     let text = line.text.replace(/[♪♫🎵🎶]/g, "").replace(/\s+/g, " ").trim().replace(/^[,.;:、。]+\s*/, "");
     const label = SPEAKER_LABEL.exec(text);
     if (label && text.length > label[0].length) text = text.slice(label[0].length).trim();

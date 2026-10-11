@@ -68,7 +68,8 @@
       if (transcript?.status === "pending") pollTimer = setTimeout(loadTranscript, 4000);
       else if (awaitingResult && transcript) {
         awaitingResult = false;
-        if (transcript.status === "ready") emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
+        // A video with only music or silence comes back ready but empty: keep subtitles off.
+        if (transcript.status === "ready" && transcript.lines?.length) emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
       }
     } catch {
       pollTimer = setTimeout(loadTranscript, 8000);
@@ -158,6 +159,8 @@
       <p class="form-hint mb-0" role="status">Audio sedang ditranskripsi di server. Biasanya selesai dalam 1–2 menit per menit video; halaman ini diperbarui otomatis.</p>
     {:else if requestError || transcript?.status === "failed"}
       <p class="form-hint text-danger mb-0" role="alert">{requestError || transcript?.error || "Transkripsi gagal."}</p>
+    {:else if transcript?.status === "ready" && !transcript.lines?.length}
+      <p class="form-hint mb-0" role="status">Tidak ada ucapan yang terdeteksi di video ini (hanya musik atau suara latar), jadi subtitle tidak dibuat.</p>
     {:else if transcript?.status === "ready"}
       <p class="form-hint mb-0">Transkrip {transcript.language ? transcript.language.toUpperCase() : ""} · {transcript.provider === "whisper-local" ? "whisper.cpp" : "API"} {transcript.model || ""}. Periksa ejaan sebelum render.</p>
     {/if}
