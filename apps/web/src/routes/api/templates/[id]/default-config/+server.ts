@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
 import {
-  isReelsCard, validateReelsCard,
+  isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics,
   pickTemplateDefaultConfig,
   resolveTemplateConfig,
   validateTemplateDefaultConfig,
@@ -40,6 +40,10 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   const defaultConfig = resolveTemplateConfig(template.slug, template.defaultConfig || {}, designConfig);
   if (isReelsCard(template.id)) {
     const issue = validateReelsCard(defaultConfig);
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isMusicLyrics(template.id)) {
+    const issue = validateMusicLyrics(defaultConfig);
     if (issue) return json({ error: issue }, { status: 400 });
   }
   try {
