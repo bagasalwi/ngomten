@@ -119,6 +119,8 @@ describe("POST /api/content with outputs", () => {
   const fakeDb: Record<string, unknown> = { select: () => chain(() => inactiveRows), insert: () => ({ values: async () => undefined }) };
   const fakeEngine: Record<string, unknown> = {
     createContent: async (input: any) => { calls.createContent.push(input); return { content: { id: "cnt_new", title: "YouTube Video abc" }, created: true }; },
+    // The endpoint goes through the shared validation entry point (also used by source monitors).
+    createFromSource: async (input: any) => fakeEngine.createContent({ ...input, enqueueProcessing: input.enqueueProcessing ?? true }),
     createOutput: async (input: any) => { calls.createOutput.push(input); return { id: `out_${calls.createOutput.length}`, type: input.type, name: input.name }; },
     enqueueJob: async (...args: any[]) => { calls.enqueueJob.push(args); return { id: "job_1" }; },
   };
