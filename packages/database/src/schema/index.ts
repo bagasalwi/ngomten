@@ -291,3 +291,14 @@ export const appSettings = mysqlTable("app_settings", {
   description: text("description"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+// 17. brand_kits — saved colour, font, logo and footer presets (BrandKit in @mokusocial/template-engine).
+export const brandKits = mysqlTable("brand_kits", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  name: varchar("name", { length: 128 }).notNull(),
+  isDefault: boolean("is_default").default(false).notNull(),
+  config: json("config").$type<Record<string, any>>().notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

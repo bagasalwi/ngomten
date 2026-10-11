@@ -6,6 +6,8 @@
   import type { OutputRenderState } from "$lib/workflow";
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
+  import BrandKitApply from "./BrandKitApply.svelte";
+  import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
@@ -317,6 +319,35 @@
     }
   }
 
+  // --- Brand kit: output editorialStyle plus every page that has its own style; one undo ---
+  let brandKitPicker: BrandKitApply;
+  async function saveSlideStyles(styles: Map<string, any>) {
+    data = { ...data, slides: (data.slides || []).map((slide: any) => styles.has(slide.id) ? { ...slide, styleOverrides: styles.get(slide.id) } : slide) };
+    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+      for (const [slideId, styleOverrides] of styles) {
+        const response = await fetch(`/api/slides/${slideId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
+        if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
+      }
+    });
+    await slideContentSave;
+  }
+  async function applyBrandKitToCarousel(kit: BrandKitRecord) {
+    await slideContentSave.catch(() => undefined);
+    const beforeConfig = output.config || {};
+    const afterConfig = { ...beforeConfig, editorialStyle: applyBrandKit("editorial", beforeConfig.editorialStyle || {}, kit.config, { design }) };
+    // Pages without their own style inherit the output's editorialStyle, so they need no write.
+    const pages = currentSlides.filter((slide: any) => Object.keys(slide.styleOverrides || {}).some((key) => key !== "variantId"));
+    const before = new Map<string, any>(pages.map((slide: any) => [slide.id, slide.styleOverrides]));
+    const after = new Map<string, any>(pages.map((slide: any) => [slide.id, applyBrandKitToSlideStyle(beforeConfig.editorialStyle, slide.styleOverrides, kit.config, design)]));
+    await saveSlideStyles(after);
+    await onSaveOutputConfig(afterConfig);
+    return async () => {
+      const current = new Map<string, any>(currentSlides.filter((slide: any) => after.has(slide.id)).map((slide: any) => [slide.id, revertBrandKit(slide.styleOverrides || {}, before.get(slide.id), after.get(slide.id))]));
+      await saveSlideStyles(current);
+      await onSaveOutputConfig(revertBrandKit(output.config || {}, beforeConfig, afterConfig));
+    };
+  }
+
   // --- Asset picker ---
   let showAssetPickerModal = false;
   let assetPickerSlot = "image";
@@ -401,6 +432,7 @@
           <button type="button" role="menuitem" disabled={Boolean(deletingSlideId)} on:click={() => handleDeleteSlide(currentSlide.id)}><Icon name="trash" size={16} />Hapus halaman ini</button>
         {/if}
       {/if}
+      <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
       {#if userRole === "admin"}
         {#if !isComposition}<hr />{/if}
         <button type="button" role="menuitem" disabled={isSavingCarouselDefault} on:click={saveCarouselDefault}><Icon name="templates" size={16} />{isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
@@ -415,6 +447,7 @@
   <svelte:fragment slot="notices">
     {#if notice}<p role="alert" class="studio-notice" data-tone="error">{notice}</p>{/if}
     {#if carouselDefaultMessage}<p role="status" class="studio-notice">{carouselDefaultMessage}</p>{/if}
+    <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToCarousel} />
     {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
     {#if pendingRender}
       <div class="studio-notice" data-tone="error" aria-live="polite">

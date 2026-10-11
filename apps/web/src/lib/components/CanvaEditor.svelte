@@ -12,6 +12,8 @@
   import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
+  import BrandKitApply from "./BrandKitApply.svelte";
+  import { applyBrandKit, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import type { OutputRenderState } from "$lib/workflow";
   import { previewMuted } from "$lib/preview-sound";
 
@@ -567,6 +569,16 @@
 
   onDestroy(() => clearTimeout(saveTimeout));
 
+  // Brand kit: applied through the same autosave; the picker keeps one undo.
+  let brandKitPicker: BrandKitApply;
+  async function applyBrandKitToVideo(kit: BrandKitRecord) {
+    const before = config;
+    const after = applyBrandKit(isReelsCard(config.layoutStyle) ? "reels-card" : "video", config, kit.config);
+    config = after;
+    triggerAutoSave();
+    return () => { config = revertBrandKit(config, before, after); triggerAutoSave(); };
+  }
+
   /** Saves pending edits, then renders. Exported so the mobile dock can call it. */
   export async function renderSavedOutput() {
     if (isReelsCard(config.layoutStyle)) {
@@ -656,20 +668,19 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
-    {#if fullscreenAvailable || (userRole === "admin" && onSaveDefault) || (content?.sourceUrl && isVideo)}
-      <MoreMenu label="Opsi studio reels">
+    <MoreMenu label="Opsi studio reels">
         {#if fullscreenAvailable}
           <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>
         {/if}
         {#if content?.sourceUrl && isVideo}
           <button type="button" role="menuitem" on:click={checkBetterSource}><Icon name="search" size={16} />Cek kualitas sumber</button>
         {/if}
+        <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
         {#if userRole === "admin" && onSaveDefault}
           <hr />
           <button type="button" role="menuitem" disabled={isSavingDefault} on:click={saveAsDefault}><Icon name="templates" size={16} />{isSavingDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
         {/if}
       </MoreMenu>
-    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="action">
@@ -688,6 +699,7 @@
     {#if defaultSaveSuccess}<p role="status" class="studio-notice" data-tone="success">Default template tersimpan untuk output baru.</p>{/if}
     {#if defaultSaveError}<p role="alert" class="studio-notice" data-tone="error">{defaultSaveError}</p>{/if}
     {#if upgradeMessage}<p role="status" class="studio-notice">{upgradeMessage}</p>{/if}
+    <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToVideo} />
     {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
     {#if pendingRender}
       <div class="studio-notice" data-tone="error" aria-live="polite">
