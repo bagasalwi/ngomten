@@ -2,6 +2,7 @@ import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
 import { isReelsCard, resolveReelsCard, validateReelsCard } from "@mokusocial/template-engine";
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
+import { applySubtitles } from "./subtitles";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -507,6 +508,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         );
       }
 
+      args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
       await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) ? args : applyFfmpegResourceLimits(args));
     }
 
