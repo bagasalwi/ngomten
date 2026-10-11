@@ -6,6 +6,9 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
+  import BrandKitApply from "./BrandKitApply.svelte";
+  import { applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
 
   /**
    * Easy mode: five fields (gambar, kategori, judul, sumber, byline) over the
@@ -88,6 +91,23 @@
     queue({ styleOverrides }, 0);
   }
 
+  // --- Brand kit: written to this slide's style through the same debounced save; one undo ---
+  let brandKitPicker: BrandKitApply;
+  async function applyBrandKitToSlide(kit: BrandKitRecord) {
+    if (!slide) throw new Error("Slide belum tersedia.");
+    const slideId = slide.id;
+    const before = slide.styleOverrides || {};
+    const after = applyBrandKitToSlideStyle(output?.config?.editorialStyle, before, kit.config, design);
+    patchLocal({ styleOverrides: after });
+    queue({ styleOverrides: after }, 0);
+    return () => {
+      if (slide?.id !== slideId) return;
+      const styleOverrides = revertBrandKit(slide.styleOverrides || {}, before, after);
+      patchLocal({ styleOverrides });
+      queue({ styleOverrides }, 0);
+    };
+  }
+
   // --- Image ---
   let uploadInput: HTMLInputElement;
   let isUploading = false;
@@ -165,7 +185,9 @@
     <div class="easy-preview__head">
       <strong>{templateName}</strong>
       <span class="easy-save" data-state={saveStatus}>{saveStatus === "saving" ? "Menyimpan…" : saveStatus === "saved" ? "Tersimpan" : saveStatus === "error" ? "Belum tersimpan" : "Tersimpan otomatis"}</span>
+      <MoreMenu label="Opsi gambar"><button type="button" role="menuitem" disabled={!slide} on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button></MoreMenu>
     </div>
+    <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToSlide} />
     {#if previewInput}
       <div class="easy-preview__canvas">
         <ScaledPreview baseWidth={360} ratio="4 / 5"><EditorialPreview input={previewInput} /></ScaledPreview>
@@ -285,7 +307,7 @@
   .easy-preview { position: sticky; top: 5rem; display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface-secondary); }
   .easy-preview__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .875rem; }
   .easy-preview__canvas { display: flex; justify-content: center; min-width: 0; }
-  .easy-save { color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; }
+  .easy-save { margin-left: auto; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; }
   .easy-save[data-state="saved"] { color: var(--tblr-green); }
   .easy-save[data-state="error"] { color: var(--tblr-primary); }
   .easy-form { display: grid; gap: 1.25rem; min-width: 0; padding: 1rem 1rem 2.5rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }

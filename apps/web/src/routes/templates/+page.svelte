@@ -18,6 +18,9 @@
       <p class="text-secondary mb-0">Pilih komposisi untuk cerita Anda. Sesuaikan teks, gambar, dan gaya di editor konten.</p>
     </div>
     <div class="col-12 col-sm-auto">
+      <a class="btn btn-outline-secondary w-100" href="/templates/brand-kits"><Icon name="palette" size={16} class="me-1" />Brand kit</a>
+    </div>
+    <div class="col-12 col-sm-auto">
       <label class="form-label" for="template-filter">Format</label>
       <select id="template-filter" class="form-select" aria-label="Filter format template" bind:value={filter}>
         <option value="all">Semua format</option>
