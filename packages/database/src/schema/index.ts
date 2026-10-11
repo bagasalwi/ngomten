@@ -8,6 +8,7 @@ import {
   json,
   float,
   index,
+  uniqueIndex,
 } from "drizzle-orm/mysql-core";
 
 // 1. users
@@ -302,3 +303,45 @@ export const brandKits = mysqlTable("brand_kits", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+// 18. source_monitors — watched channels/feeds/accounts that create Draft content automatically.
+export const sourceMonitors = mysqlTable("source_monitors", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  label: varchar("label", { length: 255 }).notNull(),
+  kind: varchar("kind", { length: 32 }).notNull(), // 'youtube' | 'rss' | 'x' | 'tiktok'
+  /** Normalized handle, channel id or feed URL. */
+  target: varchar("target", { length: 1024 }).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  intervalMinutes: int("interval_minutes").default(60).notNull(),
+  /** { maxPerRun, backfill, context, shortsOnly, includeReplies, channelId } */
+  options: json("options").$type<Record<string, any>>().notNull(),
+  nextCheckAt: timestamp("next_check_at"),
+  lastCheckedAt: timestamp("last_checked_at"),
+  /** Newest item publish time observed so far. */
+  lastSeenAt: timestamp("last_seen_at"),
+  lastError: text("last_error"),
+  /** Set after the first successful fetch marked the existing items as seen. */
+  initializedAt: timestamp("initialized_at"),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [index("source_monitors_active_next_idx").on(table.isActive, table.nextCheckAt)]);
+
+// 19. source_monitor_items — every feed item a monitor has seen (de-duplication + history).
+export const sourceMonitorItems = mysqlTable("source_monitor_items", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  monitorId: varchar("monitor_id", { length: 128 })
+    .references(() => sourceMonitors.id, { onDelete: "cascade" })
+    .notNull(),
+  itemKey: varchar("item_key", { length: 255 }).notNull(),
+  url: text("url"),
+  title: varchar("title", { length: 512 }),
+  publishedAt: timestamp("published_at"),
+  status: varchar("status", { length: 32 }).notNull(), // 'seen' | 'created' | 'existing' | 'skipped' | 'failed'
+  contentId: varchar("content_id", { length: 128 }).references(() => contents.id, { onDelete: "set null" }),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("source_monitor_items_monitor_key_idx").on(table.monitorId, table.itemKey),
+  index("source_monitor_items_monitor_status_idx").on(table.monitorId, table.status),
+]);

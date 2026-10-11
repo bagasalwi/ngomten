@@ -244,6 +244,7 @@
             {#if content.context}<span class="d-block text-secondary small text-truncate">{content.context}</span>{/if}
             <small class="text-secondary">
               <span class="text-capitalize">{content.sourceType}</span>
+              {#if content.createdBy?.startsWith("srcmon:")}· <span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}
               · {content.outputCount ? `${content.renderedCount}/${content.outputCount} output rendered` : "Belum ada output"}
               · <time datetime={new Date(content.updatedAt || content.createdAt).toISOString()}>{formatDate(content.updatedAt || content.createdAt)}</time>
             </small>

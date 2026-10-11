@@ -53,6 +53,7 @@
   import IconPointFilled from "@tabler/icons-svelte/icons/point-filled";
   import IconRefresh from "@tabler/icons-svelte/icons/refresh";
   import IconRocket from "@tabler/icons-svelte/icons/rocket";
+  import IconRss from "@tabler/icons-svelte/icons/rss";
   import IconSearch from "@tabler/icons-svelte/icons/search";
   import IconSend from "@tabler/icons-svelte/icons/send";
   import IconSettings from "@tabler/icons-svelte/icons/settings";
@@ -108,6 +109,7 @@
     "external-link": IconExternalLink, maximize: IconMaximize, info: IconInfoCircle,
     volume: IconVolume, "volume-off": IconVolumeOff, move: IconArrowsMove,
     activity: IconActivity,
+    rss: IconRss, sources: IconRss,
   };
 </script>
 

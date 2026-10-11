@@ -19,6 +19,7 @@ import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
 import { QueuePollSchedule } from "./polling";
 import { sha256File } from "./media-file";
+import { bootstrapSourceMonitorPoll, createSourceMonitorPollDeps, runSourceMonitorPoll } from "./source-monitor";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -35,6 +36,8 @@ export class JobWorker {
     const idleAbort = this.idleAbort = new AbortController();
     const schedule = new QueuePollSchedule(this.pollIntervalMs, Number(process.env.WORKER_MAX_IDLE_MS || 10000));
     console.log(`[JobWorker] Background worker started. Polling every ${this.pollIntervalMs}ms...`);
+    // Resume the source monitor chain (no-op until a monitor exists or before migration 0013).
+    await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
 
     while (this.isRunning) {
       let processed = false;
@@ -688,6 +691,11 @@ export class JobWorker {
             updatedAt: new Date(),
           })
           .where(eq(schema.contents.id, contentId));
+        break;
+      }
+
+      case JobType.SOURCE_MONITOR_POLL: {
+        await runSourceMonitorPoll(createSourceMonitorPollDeps());
         break;
       }
 

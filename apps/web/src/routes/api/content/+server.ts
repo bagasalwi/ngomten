@@ -1,9 +1,9 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { buildImageSourceKey, buildSourceKey, contentEngine, inferMediaType, isSupportedImageBytes, validateImageDraftIntent } from "@mokusocial/content-engine";
+import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, validateImageDraftIntent } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { JobType, parseVideoLink, WorkIdentitySchema } from "@mokusocial/shared";
+import { JobType, WorkIdentitySchema } from "@mokusocial/shared";
 import { count, desc, eq } from "drizzle-orm";
 import { IMAGE_DESIGNS, easyCoverContent, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { listContents, parseStage } from "$lib/server/content-list";
@@ -197,24 +197,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
-  const sourceType = body.sourceType === "manual" ? "text" : body.sourceType || "x";
-  if (!["x", "url", "text"].includes(sourceType)) {
-    throw error(400, "sourceType must be url, x, text, or a multipart upload");
-  }
-  const videoLink = sourceType === "url" || sourceType === "x" ? parseVideoLink(body.sourceUrl) : null;
-  if ((sourceType === "url" || sourceType === "x") && (!videoLink || (sourceType === "x" && videoLink.platform !== "x"))) {
-    throw error(400, "Masukkan link post atau video publik dari X, YouTube, TikTok, atau Facebook.");
-  }
-  if (sourceType === "text" && !body.sourceText?.trim()) {
-    throw error(400, "Source text is required");
-  }
-  const result = await contentEngine.createContent({
-    sourceType: videoLink?.platform || sourceType,
+  const result = await contentEngine.createFromSource({
+    sourceType: body.sourceType,
     workIdentity: identity?.success ? identity.data : undefined,
-    sourceUrl: videoLink?.url,
+    sourceUrl: body.sourceUrl,
     sourceText: body.sourceText,
     context: body.context,
     createdBy: currentUser.id,
+  }).catch((cause) => {
+    if (cause instanceof ContentInputError) throw error(400, cause.message);
+    throw cause;
   });
 
   return json(result, { status: result.created ? 201 : 200 });
