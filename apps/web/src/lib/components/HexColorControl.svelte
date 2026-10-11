@@ -37,4 +37,6 @@
 
 <style>
   .min-w-0 { min-width: 0; }
+  /* Keep the swatch a fixed square; the hex field takes the rest of the row. */
+  .input-group .form-control-color { flex: 0 0 2.75rem; width: 2.75rem; padding: .25rem; }
 </style>

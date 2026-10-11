@@ -31,6 +31,10 @@
 
 html, body { overflow-x: clip; }
 
+/* Bare <button>s (custom tabs, tiles, chips) start unstyled; any class (.btn, .nav-link, …) wins
+   because :where() has zero specificity. */
+:where(button) { padding: 0; border: 0; background: transparent; color: inherit; }
+
 /* One focus ring for the whole app; Tabler's box-shadow ring is too faint on cream. */
 :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--tblr-primary);

@@ -313,18 +313,18 @@
 
   {#if showLogo}
     <div class="esc-group row g-3">
-      <div class="col-sm-4">
+      <div class="col-12">
         <label class="ins-label">
           <span class="ins-label-row"><span>Ukuran logo</span><span class="badge bg-secondary-lt tabular-nums">{Math.round(Number(value.logoScale ?? 1) * 100)}%</span></span>
           <input type="range" class="form-range" min="0.4" max="1.8" step="0.05" value={value.logoScale ?? 1} aria-label="Ukuran logo" on:input={(event) => setTop("logoScale", Number(event.currentTarget.value))} />
         </label>
       </div>
-      <div class="col-sm-4">
+      <div class="col-6">
         <label class="ins-label">Posisi logo
           <select class="form-select" value={value.logoPosition || "left"} aria-label="Posisi logo" on:change={(event) => setTop("logoPosition", event.currentTarget.value)}>{#if showByline}<option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>{:else}<option value="left">Kiri atas</option><option value="center">Tengah atas</option><option value="right">Kanan atas</option>{/if}</select>
         </label>
       </div>
-      <div class="col-sm-4 d-flex align-items-end">
+      <div class="col-6 d-flex align-items-end">
         <label class="form-check mb-0"><input type="checkbox" class="form-check-input" checked={value.logoVisible !== false} on:change={(event) => setTop("logoVisible", event.currentTarget.checked)} /><span class="form-check-label">Tampilkan logo</span></label>
       </div>
     </div>
