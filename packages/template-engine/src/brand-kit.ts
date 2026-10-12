@@ -9,6 +9,7 @@
 import { EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, type EditorialFontId, type EditorialFooterType, type EditorialTextAlign } from "./editorial-style";
 import { isPopCultureReel, imageDesignForTemplate } from "./editorial-designs";
 import { REELS_CARD_DEFAULTS, isReelsCard, resolveReelsCard, validReelsBrandUrl } from "./reels-card";
+import { isHighlight } from "./highlight";
 
 export type BrandKitLogoVariant = "mokultur" | "ngobrolin" | "dual" | "custom";
 export const BRAND_KIT_LOGO_VARIANTS: BrandKitLogoVariant[] = ["mokultur", "ngobrolin", "dual", "custom"];
@@ -65,12 +66,13 @@ export interface BrandKitRecord {
 
 /**
  * - `reels-card`: Mokultur Reels Card video overlay (flat REELS_CARD_FIELDS keys).
+ * - `highlight`: Mokultur Highlight (flat HIGHLIGHT_FIELDS keys).
  * - `video`: Classic White and the older video layouts (flat keys), plus the pop-culture
  *   reels, whose look lives in `editorialStyle`.
  * - `editorial`: image/carousel EditorialStyleOverrides (output `editorialStyle` or a slide's styleOverrides).
  * - `easy-image`: the easy editor's single slide styleOverrides; same mapping as `editorial`.
  */
-export type BrandKitFamily = "reels-card" | "video" | "editorial" | "easy-image";
+export type BrandKitFamily = "reels-card" | "highlight" | "video" | "editorial" | "easy-image";
 
 export const BRAND_KIT_LIMITS = { nameMax: 80, scaleMin: 0.4, scaleMax: 1.8, radiusMax: 50, footerTextMax: 60 } as const;
 
@@ -181,7 +183,11 @@ const FOOTER_DESIGNS = ["classic", "news-new", "fact-card", "cinema", "notes", "
 
 /** Which family an output belongs to, or null when no kit mapping exists. */
 export function brandKitFamilyFor(output: { type?: string; templateId?: string | null; config?: Record<string, any> | null }): BrandKitFamily | null {
-  if (output.type === "video") return isReelsCard(output.templateId) || isReelsCard(output.config?.layoutStyle) ? "reels-card" : "video";
+  if (output.type === "video") {
+    if (isReelsCard(output.templateId) || isReelsCard(output.config?.layoutStyle)) return "reels-card";
+    if (isHighlight(output.templateId) || isHighlight(output.config?.layoutStyle)) return "highlight";
+    return "video";
+  }
   if (output.type === "carousel") return output.config?.editorMode === "easy" ? "easy-image" : "editorial";
   return null;
 }
@@ -246,6 +252,28 @@ function applyReelsCard(config: Record<string, any>, kit: BrandKit): Record<stri
   return next;
 }
 
+/**
+ * Highlight: the per-line headline boxes are the Mokultur badge look, so they follow the kit's
+ * category colours (the kit's accent is the editorial emphasis red, which would turn the neon
+ * boxes red). Canvas ← background; Mokultur logos ← logo variant; an uploaded kit logo becomes
+ * the partner logo. Headline/label text, footer and video framing stay as they are.
+ */
+function applyHighlight(config: Record<string, any>, kit: BrandKit): Record<string, any> {
+  const next: Record<string, any> = { ...config };
+  next.headlineColor = kit.categoryText;
+  next.headlineBoxColor = kit.categoryBackground;
+  next.labelBarColor = kit.categoryBackground;
+  next.canvasBg = kit.background;
+  const headline = REELS_FONT_BY_ID[kit.headlineFont];
+  if (headline) next.headlineFont = headline;
+  const body = REELS_FONT_BY_ID[kit.bodyFont];
+  if (body) next.labelFont = body;
+  if (kit.logo.variant === "custom") {
+    if (kit.logo.customUrl) next.partnerLogoUrl = kit.logo.customUrl;
+  } else next.logoType = kit.logo.variant;
+  return next;
+}
+
 function applyVideo(config: Record<string, any>, kit: BrandKit): Record<string, any> {
   const layout = String(config.layoutStyle || "");
   if (isPopCultureReel(layout)) {
@@ -304,12 +332,13 @@ export function revertBrandKit(current: Record<string, any>, before: Record<stri
 
 /**
  * Returns a new config with the kit's style applied. `config` is:
- * - reels-card / video: the output config;
+ * - reels-card / highlight / video: the output config;
  * - editorial / easy-image: EditorialStyleOverrides (pass `design` to skip keys that design ignores).
  */
 export function applyBrandKit(family: BrandKitFamily, config: Record<string, any> | null | undefined, kit: BrandKit, options: { design?: string } = {}): Record<string, any> {
   const base = isObject(config) ? config : {};
   if (family === "reels-card") return applyReelsCard(base, kit);
+  if (family === "highlight") return applyHighlight(base, kit);
   if (family === "video") return applyVideo(base, kit);
   return applyEditorial(base, kit, options.design);
 }

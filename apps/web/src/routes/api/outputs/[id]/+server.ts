@@ -2,7 +2,7 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, mergeIncomingLyrics } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, mergeIncomingLyrics, isHighlight, validateHighlight } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 
 export const GET: RequestHandler = async ({ params }) => {
@@ -73,6 +73,10 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
   if (isMusicLyrics(body.templateId || existing.templateId) || isMusicLyrics(body.config?.layoutStyle)) {
     if (body.config) body.config = mergeIncomingLyrics(existing.config, body.config);
     const issue = validateMusicLyrics(body.config || existing.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isHighlight(body.templateId || existing.templateId) || isHighlight(body.config?.layoutStyle)) {
+    const issue = validateHighlight(body.config || existing.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
   }
 

@@ -8,6 +8,8 @@ export * from "./reels-card";
 export * from "./timed-text";
 export * from "./music-lyrics";
 import { MUSIC_LYRICS_ID, MUSIC_LYRICS_SLUG } from "./music-lyrics";
+export * from "./highlight";
+import { HIGHLIGHT_ID, HIGHLIGHT_SLUG } from "./highlight";
 import { REELS_CARD_DEFAULTS, REELS_CARD_ID, REELS_CARD_SLUG } from "./reels-card";
 import type { CarouselSlide } from "@mokusocial/shared";
 export * from "./classic-white";
@@ -431,6 +433,7 @@ export class TemplateRegistry {
   private templates: Map<string, TemplateDefinition> = new Map([
     [REELS_CARD_SLUG, { id: REELS_CARD_ID, slug: REELS_CARD_SLUG, name: "Mokultur Reels Card", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     [MUSIC_LYRICS_SLUG, { id: MUSIC_LYRICS_ID, slug: MUSIC_LYRICS_SLUG, name: "Mokultur Music", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
+    [HIGHLIGHT_SLUG, { id: HIGHLIGHT_ID, slug: HIGHLIGHT_SLUG, name: "Mokultur Highlight", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ["mokultur-white", MOKULTUR_WHITE_REEL],
     ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
     ["mokultur-news-poster-images", MOKULTUR_NEWS_POSTER_IMAGES],

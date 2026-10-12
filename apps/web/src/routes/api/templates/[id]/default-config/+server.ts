@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
 import {
-  isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics,
+  isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isHighlight, validateHighlight,
   pickTemplateDefaultConfig,
   resolveTemplateConfig,
   validateTemplateDefaultConfig,
@@ -44,6 +44,10 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   }
   if (isMusicLyrics(template.id)) {
     const issue = validateMusicLyrics(defaultConfig);
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isHighlight(template.id)) {
+    const issue = validateHighlight(defaultConfig);
     if (issue) return json({ error: issue }, { status: 400 });
   }
   try {

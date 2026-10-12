@@ -10,7 +10,7 @@ import {
   type ContentTypeValue,
   parseVideoLink,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicLyrics, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicLyrics, isHighlight, validateHighlight, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -352,6 +352,9 @@ export class ContentEngine {
     if (isReelsCard(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
       throw new Error("Template Reels Card harus aktif dan menggunakan output video.");
     }
+    if (isHighlight(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
+      throw new Error("Template Mokultur Highlight harus aktif dan menggunakan output video.");
+    }
     const templateConfig = template ? resolveTemplateConfig(template.slug, storedTemplateConfig) : {};
     const output = {
       id,
@@ -369,6 +372,10 @@ export class ContentEngine {
     output.config = await this.withDefaultBrandKit(output);
     if (isReelsCard(output.templateId) || isReelsCard(output.config.layoutStyle)) {
       const issue = validateReelsCard(output.config);
+      if (issue) throw new Error(issue);
+    }
+    if (isHighlight(output.templateId) || isHighlight(output.config.layoutStyle)) {
+      const issue = validateHighlight(output.config);
       if (issue) throw new Error(issue);
     }
     await db.insert(schema.contentOutputs).values(output);
