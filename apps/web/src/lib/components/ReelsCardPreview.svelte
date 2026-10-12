@@ -162,6 +162,8 @@
   }
 
   onMount(() => {
+    // The server-rendered iframe can finish loading before hydration attaches on:load; measure now then.
+    if (iframe?.contentDocument?.body?.childElementCount) loaded();
     let frame = 0, last = performance.now();
     const tick = (now: number) => {
       if (playing) {

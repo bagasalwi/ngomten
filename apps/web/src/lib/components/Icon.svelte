@@ -50,6 +50,7 @@
   import IconPlayerPauseFilled from "@tabler/icons-svelte/icons/player-pause-filled";
   import IconPlayerPlayFilled from "@tabler/icons-svelte/icons/player-play-filled";
   import IconPlus from "@tabler/icons-svelte/icons/plus";
+  import IconMinus from "@tabler/icons-svelte/icons/minus";
   import IconPointFilled from "@tabler/icons-svelte/icons/point-filled";
   import IconRefresh from "@tabler/icons-svelte/icons/refresh";
   import IconRocket from "@tabler/icons-svelte/icons/rocket";
@@ -101,7 +102,7 @@
     message: IconMessageCircle, comment: IconMessageCircle,
     share: IconShare, music: IconMusic, audio: IconMusic, inbox: IconInbox,
     "check-circle": IconCircleCheck, "x-circle": IconCircleX,
-    plus: IconPlus, clock: IconClock, lock: IconLock, user: IconUser, users: IconUsers,
+    plus: IconPlus, minus: IconMinus, clock: IconClock, lock: IconLock, user: IconUser, users: IconUsers,
     eye: IconEye, "eye-off": IconEyeOff,
     "log-out": IconLogout, logout: IconLogout,
     trash: IconTrash, "trash-2": IconTrash, delete: IconTrash,

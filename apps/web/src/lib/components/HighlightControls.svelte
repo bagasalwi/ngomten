@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { highlightSelection, partForGroup } from "$lib/highlight-selection";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@mokusocial/template-engine";
   import HexColorControl from "./HexColorControl.svelte";
@@ -41,7 +42,7 @@
 </script>
 
 {#if section === "style"}
-  <section class="ins-section" aria-labelledby="hl-partner-heading">
+  <section class="ins-section" aria-labelledby="hl-partner-heading" on:focusin={() => highlightSelection.set("logo")}>
     <div class="ins-heading"><h3 id="hl-partner-heading">Logo partner</h3></div>
     <div class="upload-box">
       {#if config.partnerLogoUrl}
@@ -75,7 +76,7 @@
 {/snippet}
 
 {#if section === "media"}
-  <section class="ins-section" aria-labelledby="hl-frame-heading">
+  <section class="ins-section" aria-labelledby="hl-frame-heading" on:focusin={() => highlightSelection.set("media")}>
     <div class="ins-heading">
       <h3 id="hl-frame-heading">Bingkai video</h3>
       <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan zoom dan posisi video" disabled={!framingChanged} on:click={() => patch({ mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: 0 })}><Icon name="refresh" size={13} />Reset</button>
@@ -83,13 +84,13 @@
     <div class="row g-2">
       {#each fields as field (field.key)}{@render control(field)}{/each}
     </div>
-    <p class="form-hint">Atau geser video, judul, label, dan logo langsung di preview.</p>
+    <p class="form-hint">Atau geser video, judul, label, dan logo langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil.</p>
   </section>
 {:else}
   <div class="ins-section">
     <div class="ins-heading"><h3>Gaya highlight</h3></div>
     {#each groups as group}
-      <details class="ins-details" open={group === 'Judul' || group === 'Label'}>
+      <details class="ins-details" open={group === 'Judul' || group === 'Label'} on:focusin={() => { const part = partForGroup(group); if (part) highlightSelection.set(part); }}>
         <summary>{groupTitles[group] || group}</summary>
         <div class="row g-2">
           {#each fields.filter(f => f.group === group) as field (field.key)}{@render control(field)}{/each}

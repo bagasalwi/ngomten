@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { highlightSelection } from "$lib/highlight-selection";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_TEXT_LIMITS } from "@mokusocial/template-engine";
   import { capitalizeWords } from "$lib/text";
@@ -43,7 +44,7 @@
   $: suggestionShown = suggestion && (suggestion.line1 !== value.labelLine1 || suggestion.line2 !== value.labelLine2);
 </script>
 
-<section class="ins-section" aria-labelledby="hl-headline-heading">
+<section class="ins-section" aria-labelledby="hl-headline-heading" on:focusin={() => highlightSelection.set("headline")}>
   <div class="ins-heading">
     <h3 id="hl-headline-heading">Judul</h3>
     <span class="d-flex gap-2">
@@ -62,7 +63,7 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="hl-label-heading">
+<section class="ins-section" aria-labelledby="hl-label-heading" on:focusin={() => highlightSelection.set("label")}>
   <div class="ins-heading">
     <h3 id="hl-label-heading">Label di video</h3>
     <button type="button" class="btn btn-sm btn-outline-secondary" disabled={!outputId || suggesting} on:click={suggestLabel} title="Kenali artis dan judul lagu dari sumber, caption, dan audio">

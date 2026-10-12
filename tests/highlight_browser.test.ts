@@ -117,6 +117,40 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     await page.keyboard.press("ArrowUp");
     await page.waitForFunction((top: number) => JSON.parse(localStorage.getItem("highlight-config") || "{}").headlineTop === top - 10, afterDrag.headlineTop);
 
+    // Selecting the headline shows corner handles and the size bar; dragging a corner resizes it.
+    expect(await page.getByRole("toolbar", { name: "Ukuran judul" }).isVisible()).toBe(true);
+    const sizeBefore = (await stored(page)).headlineSize;
+    const corner = page.locator(".sel-handle--se");
+    await corner.waitFor();
+    const cb = (await corner.boundingBox())!;
+    await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cb.x + cb.width / 2 + 40, cb.y + cb.height / 2 + 25, { steps: 6 });
+    // Live: the overlay follows before release.
+    expect(Number.parseFloat(await frame.locator("#hl-headline").evaluate((el: HTMLElement) => el.style.fontSize || "0"))).toBeGreaterThan(sizeBefore);
+    await page.mouse.up();
+    await page.waitForFunction((before: number) => JSON.parse(localStorage.getItem("highlight-config") || "{}").headlineSize > before, sizeBefore);
+    const grown = (await stored(page)).headlineSize;
+    expect(grown).toBeLessThanOrEqual(120);
+    // The bar's − button steps the same key back down (2 px).
+    await page.getByRole("button", { name: "Perkecil judul" }).click();
+    await page.waitForFunction((g: number) => JSON.parse(localStorage.getItem("highlight-config") || "{}").headlineSize === g - 2, grown);
+    // Keyboard: + on the focused element.
+    await handle.focus();
+    await page.keyboard.press("+");
+    await page.waitForFunction((g: number) => JSON.parse(localStorage.getItem("highlight-config") || "{}").headlineSize === g, grown);
+    // Back to the original size with "−" so the rest of the layout stays as the later steps expect.
+    for (let size = grown; size > sizeBefore; size -= 2) {
+      await page.keyboard.press("-");
+      await page.waitForFunction((target: number) => JSON.parse(localStorage.getItem("highlight-config") || "{}").headlineSize === target, size - 2);
+      await handle.focus();
+    }
+    // Focusing a related inspector field selects that element; Escape clears the selection.
+    await page.getByRole("textbox", { name: "Baris 1 · artis" }).focus();
+    await page.getByRole("toolbar", { name: "Ukuran label" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("toolbar").waitFor({ state: "detached" });
+
     // Partner logo upload (Media & Gaya), shown after the Mokultur logos.
     await openPanel(page, "Media & Gaya");
     await page.getByLabel("Unggah logo partner").setInputFiles(partnerPath);
