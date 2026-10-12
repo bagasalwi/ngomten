@@ -88,7 +88,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     await dialog.getByRole("button", { name: "Tambah sumber", exact: true }).click();
     await page.getByText(/Mokultur dipantau\. 15 post terbaca/).waitFor();
     const create = requests.find((entry) => entry.method === "POST" && entry.path === "/api/source-monitors");
-    expect(create?.body).toEqual({ kind: "youtube", target: "@mokultur", label: "", intervalMinutes: 30, options: { maxPerRun: 3, context: "", shortsOnly: true, includeReplies: false, backfill: true } });
+    expect(create?.body).toEqual({ kind: "youtube", target: "@mokultur", label: "", intervalMinutes: 30, options: { maxPerRun: 3, context: "", outputs: [], shortsOnly: true, includeReplies: false, backfill: true } });
 
     // Cek sekarang, pause and delete.
     await page.locator(".source-row").first().getByRole("button", { name: "Cek sekarang" }).click();

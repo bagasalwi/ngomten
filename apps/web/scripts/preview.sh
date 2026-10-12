@@ -5,7 +5,11 @@
 # Without it, the preview web server reads the production .env and no worker is started.
 ENV_FILE=.env; [ -f ~/mokusocial/.env.preview ] && ENV_FILE=.env.preview
 cd ~/mokusocial/apps/web && MOKUSOCIAL_BUILD_DIR=build-preview ~/.bun/bin/bun run build >/tmp/preview-build.log 2>&1 || { tail -5 /tmp/preview-build.log; exit 1; }
-pkill -f "build-preview/index.js" 2>/dev/null; pkill -f "preview-worker-marker" 2>/dev/null; sleep 0.5
+# Stop the previous preview: the SvelteKit server ignores SIGTERM while connections stay open,
+# so escalate to SIGKILL (otherwise every rebuild leaves an orphan holding memory).
+for pattern in "[b]uild-preview/index.js" "[p]review-worker-marker"; do
+  pkill -f "$pattern" 2>/dev/null; for _ in 1 2 3 4 5 6; do pgrep -f "$pattern" >/dev/null || break; sleep 0.5; done; pkill -9 -f "$pattern" 2>/dev/null
+done
 cd ~/mokusocial && (PORT=3006 HOST=127.0.0.1 ORIGIN=http://127.0.0.1:3006 nohup ~/.bun/bin/bun --env-file=$ENV_FILE apps/web/build-preview/index.js >/tmp/preview.log 2>&1 &)
 if [ "$ENV_FILE" = .env.preview ]; then
   (nohup ~/.bun/bin/bun --env-file=.env.preview apps/worker/src/index.ts preview-worker-marker >/tmp/preview-worker.log 2>&1 &)

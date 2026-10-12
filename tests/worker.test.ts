@@ -1,16 +1,19 @@
 import { dbTestsAllowed } from "./helpers/db-guard";
 import { describe, expect, it } from "bun:test";
-import { db, schema } from "../packages/database/src";
-import { contentEngine } from "../packages/content-engine/src";
-import { jobWorker } from "../apps/worker/src";
+// Database modules load only when this suite may run: other test files replace
+// @mokusocial/database with stubs for the whole run, and the worker imports it at load time.
+const allowed = dbTestsAllowed("RUN_WORKER_DB_TESTS");
+const { db, schema } = allowed ? await import("../packages/database/src") : ({} as typeof import("../packages/database/src"));
+const { contentEngine } = allowed ? await import("../packages/content-engine/src") : ({} as typeof import("../packages/content-engine/src"));
+const { jobWorker } = allowed ? await import("../apps/worker/src") : ({} as typeof import("../apps/worker/src"));
 import { eq, and } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus, Platform } from "../packages/shared/src";
 
 import { beforeEach } from "bun:test";
 
-describe.skipIf(!dbTestsAllowed("RUN_WORKER_DB_TESTS"))("Background Job Queue & End-to-End Workflow Worker (Sections 42-45, 90)", () => {
+describe.skipIf(!allowed)("Background Job Queue & End-to-End Workflow Worker (Sections 42-45, 90)", () => {
   beforeEach(async () => {
-    if (!dbTestsAllowed("RUN_WORKER_DB_TESTS")) return;
+    if (!allowed) return;
     await db.delete(schema.jobs);
   });
   it("processes source ingest, metadata resolution, caption generation, carousel render, and approved publication", async () => {
