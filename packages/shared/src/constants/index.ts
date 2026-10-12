@@ -82,6 +82,7 @@ export const JobType = {
   CAPTION_GENERATE: "caption.generate",
   METADATA_RESOLVE: "metadata.resolve",
   MEDIA_TRANSCRIBE: "media.transcribe",
+  MEDIA_FRAMES: "media.frames",
   LYRICS_RESOLVE: "lyrics.resolve",
   SOURCE_MONITOR_POLL: "source-monitor.poll",
   PUBLICATION_INSTAGRAM: "publication.instagram",

@@ -13,7 +13,7 @@ import {
   factsFromMetadataRows,
   formatCaptionCategory,
 } from "@mokusocial/caption-engine";
-import { getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
+import { contentEngine, getContentCompletionStatus, selectPrimaryVideo } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -22,6 +22,7 @@ import { sha256File } from "./media-file";
 import { bootstrapSourceMonitorPoll, createSourceMonitorPollDeps, runSourceMonitorPoll } from "./source-monitor";
 import { runLyricsResolveJob } from "./lyrics";
 import { workerLanes, type WorkerLane } from "./lanes";
+import { ensureVideoFrames } from "./video-frames";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -505,6 +506,21 @@ export class JobWorker {
           }
         }
 
+        // Video contents get representative frames so carousels/single images made from them
+        // (now or later via "Tambah output") start with pictures instead of empty slots.
+        if (primaryVideo) {
+          try {
+            const frameIds = await ensureVideoFrames(contentId, primaryVideo);
+            if (frameIds.length) {
+              for (const output of existingOutputs.filter((item) => item.type === "carousel")) {
+                await contentEngine.fillImageSlotsFromFrames(output.id);
+              }
+            }
+          } catch (error: any) {
+            console.warn("[JobWorker] Video frame extraction skipped:", error?.message || error);
+          }
+        }
+
         if (!primaryVideo && sourceImages.length > 0 && !hasRequestedOutputs && !existingOutputs.some((output) => Boolean(imageDesignForTemplate(output.templateId || "")))) {
           await db.insert(schema.templates).values({
             id: "tmpl_mokultur_white_images",
@@ -713,6 +729,18 @@ export class JobWorker {
 
       case JobType.SOURCE_MONITOR_POLL: {
         await runSourceMonitorPoll(createSourceMonitorPollDeps());
+        break;
+      }
+
+      case JobType.MEDIA_FRAMES: {
+        // Frames for a video content processed before frame extraction existed.
+        const contentId = String(payload.contentId || "");
+        const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, contentId));
+        const video = selectPrimaryVideo(assets);
+        if (video && (await ensureVideoFrames(contentId, video)).length) {
+          const outputs = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId));
+          for (const output of outputs.filter((item) => item.type === "carousel")) await contentEngine.fillImageSlotsFromFrames(output.id);
+        }
         break;
       }
 

@@ -16,6 +16,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 export * from "./image-content";
 export * from "./source-monitors";
+export * from "./image-slots";
+import { fillEmptyImageSlots } from "./image-slots";
 
 export interface ContentSourceInput {
   sourceType: "x" | "upload" | "text" | string;
@@ -103,6 +105,25 @@ export function getContentCompletionStatus(input: {
 
 export class ContentEngine {
   // 1. Audit Logging helper (Section 75)
+  /**
+   * Put the content's video frames (media role "frame") into empty image slots of one
+   * carousel/single-image output. Returns how many slides changed; never overwrites a slot.
+   */
+  async fillImageSlotsFromFrames(outputId: string): Promise<number> {
+    const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, outputId)).limit(1);
+    if (!output || output.type !== ContentType.CAROUSEL) return 0;
+    const frames = await db.select().from(schema.mediaAssets)
+      .where(and(eq(schema.mediaAssets.contentId, output.contentId), eq(schema.mediaAssets.role, "frame")));
+    if (!frames.length) return 0;
+    const frameIds = frames.sort((a, b) => Number(a.metadata?.order ?? 0) - Number(b.metadata?.order ?? 0)).map((frame) => frame.id);
+    const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, outputId));
+    const changes = fillEmptyImageSlots(slides.map((slide) => ({ ...slide, content: (slide.content || {}) as Record<string, unknown> })), frameIds);
+    for (const { slide, content } of changes) {
+      await db.update(schema.carouselSlides).set({ content, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));
+    }
+    return changes.length;
+  }
+
   async logAudit(
     eventType: string,
     entityType: string,
@@ -353,6 +374,15 @@ export class ContentEngine {
         }
       } else {
         await this.initDefaultCarouselSlides(id, template?.slug || "mokultur-editorial-v1");
+      }
+      // Outputs added to a video content start with its frames instead of empty image slots.
+      // Older video contents have no frames yet: the worker extracts them, then fills the slots.
+      const filled = await this.fillImageSlotsFromFrames(id).catch((error) => { console.warn("[ContentEngine] Frame fill skipped:", error?.message || error); return -1; });
+      if (filled === 0) {
+        const media = await db.select({ role: schema.mediaAssets.role, type: schema.mediaAssets.type }).from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, input.contentId));
+        if (media.some((asset) => asset.role === "source" && asset.type === "video") && !media.some((asset) => asset.role === "frame")) {
+          await this.enqueueJob(JobType.MEDIA_FRAMES, { contentId: input.contentId }).catch(() => undefined);
+        }
       }
     }
 

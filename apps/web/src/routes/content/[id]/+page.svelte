@@ -920,7 +920,7 @@
                 </div>
                 <figcaption>
                   <strong>{asset.originalFilename || asset.id}</strong>
-                  <span>{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
+                  <span>{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "frame" ? "Frame video" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
                 </figcaption>
               </figure>
             {/each}

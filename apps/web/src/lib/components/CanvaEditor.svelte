@@ -310,7 +310,9 @@
   let saveError = "";
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
 
-  $: sourceAssets = (assets || []).filter((a) => !isRenderedRole(a.role));
+  // Video frames (role "frame") are cover candidates, not media for the reel itself.
+  $: sourceAssets = (assets || []).filter((a) => !isRenderedRole(a.role) && a.role !== "frame");
+  $: coverImageAssets = (assets || []).filter((a) => a.type === "image" && !isRenderedRole(a.role));
   $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
   $: renderedCoverAsset = renderedVideoAsset ? (assets || []).find((a) => a.outputId === output?.id && a.role === "cover" && a.renderId === renderedVideoAsset.renderId) || null : null;
@@ -942,7 +944,7 @@
         </section>
 
         <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? `/api/storage/${currentAsset.storageKey}` : ""} duration={currentAsset?.duration || 0} contentId={content?.id || ""}
-          imageAssets={sourceAssets.filter((a) => a.type === "image")} renderedCover={renderedCoverAsset}
+          imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
         {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle)}

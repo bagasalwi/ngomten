@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises";
 import ffprobeInstaller from "@ffprobe-installer/ffprobe";
 import { parseVideoLink } from "@mokusocial/shared";
 export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
+export * from "./video-frames";
 
 export interface MediaMetadata {
   width?: number;
