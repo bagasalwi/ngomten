@@ -92,6 +92,16 @@ export class VideoImportRejection extends Error {
 const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 const MAX_VIDEO_DURATION = 20 * 60;
 
+/**
+ * Optional browser impersonation for sites that block data-centre requests (TikTok).
+ * Needs a yt-dlp build with curl_cffi (the standalone `yt-dlp_linux`), so it is opt-in:
+ * YT_DLP_IMPERSONATE=chrome.
+ */
+export function ytDlpImpersonateArgs(env: Record<string, string | undefined> = process.env): string[] {
+  const target = (env.YT_DLP_IMPERSONATE || "").trim();
+  return /^[a-z0-9][a-z0-9.:-]{0,40}$/i.test(target) ? ["--impersonate", target] : [];
+}
+
 export function ytDlpPath(): string {
   const paths = [process.env.YT_DLP_PATH, path.resolve(process.cwd(), ".tools/yt-dlp-2026.08.19"), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
   return paths.find((candidate) => candidate && (candidate === "yt-dlp" || fsSync.existsSync(candidate))) || "yt-dlp";
@@ -113,7 +123,7 @@ export class MediaProcessingService {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-video-"));
     const cleanup = () => fs.rm(tempDir, { recursive: true, force: true });
     const binary = ytDlpPath();
-    const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", "node:/usr/bin/node"];
+    const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", "node:/usr/bin/node", ...ytDlpImpersonateArgs()];
     try {
       const metadataOutput = await this.runBoundedYtDlp(binary, [
         ...commonArgs, "--dump-single-json", "--skip-download", url,
@@ -320,7 +330,7 @@ export class MediaProcessingService {
 
         try {
           await this.runBoundedYtDlp(ytDlpPath(), [
-            "--ignore-config", "--max-filesize", "300M",
+            "--ignore-config", "--max-filesize", "300M", ...ytDlpImpersonateArgs(),
             "-f",
             "bestvideo+bestaudio/best",
             "-S",

@@ -35,3 +35,11 @@ describe("public post and video links", () => {
     ]) expect(parseVideoLink(url)).toBeNull();
   });
 });
+
+test("yt-dlp impersonation is opt-in and only accepts a plain target name", async () => {
+  const { ytDlpImpersonateArgs } = await import("../packages/media-processing/src/index");
+  expect(ytDlpImpersonateArgs({})).toEqual([]);
+  expect(ytDlpImpersonateArgs({ YT_DLP_IMPERSONATE: "chrome" })).toEqual(["--impersonate", "chrome"]);
+  expect(ytDlpImpersonateArgs({ YT_DLP_IMPERSONATE: "chrome-136:macos-15" })).toEqual(["--impersonate", "chrome-136:macos-15"]);
+  expect(ytDlpImpersonateArgs({ YT_DLP_IMPERSONATE: "chrome --exec rm" })).toEqual([]);
+});
