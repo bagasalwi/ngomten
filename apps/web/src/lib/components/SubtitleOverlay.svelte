@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onMount } from "svelte";
   import { needsSpaceBetween, type TimedLine } from "@mokusocial/shared/src/timed-text";
   import { activeSubtitleLine, subtitleStyle, ASS_TO_CSS_FONT, type SubtitleBlock } from "$lib/subtitles";
 
@@ -42,10 +42,14 @@
     }
   }
 
-  onMount(() => { frame = requestAnimationFrame(tick); });
-  onDestroy(() => {
-    cancelAnimationFrame(frame);
-    overlay?.remove();
+  // Cleanup lives in onMount's return: onDestroy also runs during server rendering, where
+  // cancelAnimationFrame does not exist (that crashed /content/[id] with a 500).
+  onMount(() => {
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      overlay?.remove();
+    };
   });
 
   $: style = subtitleStyle(block);
