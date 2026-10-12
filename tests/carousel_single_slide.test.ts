@@ -1,6 +1,7 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { expect, test } from "bun:test";
 
-test.skipIf(process.env.RUN_CAROUSEL_DB_TESTS !== "1")("one-slide carousel renders, can return to one slide, and cannot delete its last slide", async () => {
+test.skipIf(!dbTestsAllowed("RUN_CAROUSEL_DB_TESTS"))("one-slide carousel renders, can return to one slide, and cannot delete its last slide", async () => {
   const { db, schema } = await import("../packages/database/src");
   const { eq, inArray } = await import("drizzle-orm");
   const { contentEngine } = await import("../packages/content-engine/src");

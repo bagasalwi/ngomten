@@ -1,3 +1,4 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { expect, test } from "bun:test";
 import { WorkIdentitySchema, workIdentityValues, workIdentityFromMetadata } from "../packages/shared/src/work-identity";
 import { factsFromMetadataRows } from "../packages/caption-engine/src/facts";
@@ -17,7 +18,7 @@ test("general topics and empty identity do not retain stale season information",
   expect(WorkIdentitySchema.safeParse({ title: "a".repeat(513) }).success).toBe(false);
 });
 
-test.skipIf(process.env.RUN_IDENTITY_DB_TESTS !== "1")("creation, duplicate reuse, editing and clearing retain exactly the intended facts", async () => {
+test.skipIf(!dbTestsAllowed("RUN_IDENTITY_DB_TESTS"))("creation, duplicate reuse, editing and clearing retain exactly the intended facts", async () => {
   const { db, schema } = await import("../packages/database/src");
   const { eq } = await import("drizzle-orm");
   const { contentEngine } = await import("../packages/content-engine/src");

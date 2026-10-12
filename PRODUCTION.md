@@ -263,5 +263,8 @@ Uji alur end-to-end dengan satu source kecil:
 - Backup MariaDB dan storage secara terjadwal; keduanya diperlukan untuk recovery content.
 - Gunakan satu worker aktif per database kecuali memang sudah menguji concurrency/locking job.
 - Saat deploy: backup → pull release → `bun install --frozen-lockfile` → migration (jika ada) → `bun run build` → restart web dan worker.
+- Sebelum deploy: `apps/web/scripts/preview.sh` (build + preview di port 3006, lalu smoke test SSR otomatis). Jangan deploy kalau muncul `SMOKE FAILED`.
+- Setelah restart: `cd apps/web && SMOKE_URL=https://mokusocial.mokultur.com bun --env-file=../../.env scripts/smoke.ts` harus `N/N pages OK` (hanya request GET).
+- Tes yang menulis ke database (`worker`, `canva_workflow`, `render`, dan tes `RUN_*_DB_TESTS` lainnya) hanya jalan bila flag-nya `=1` **dan** `DATABASE_URL` menunjuk database bernama `…_test` atau `…_preview`, mis. `RUN_WORKER_DB_TESTS=1 bun --env-file=.env.preview test tests/worker.test.ts`. Terhadap database produksi tes ini selalu dilewati.
 - Jika build gagal, jangan restart service yang sedang sehat. Jika runtime gagal, kembalikan release code dan restore backup database hanya bila migration sudah mengubah data secara tidak kompatibel.
 - Set `MOCK_PUBLISHING` hanya untuk staging/test; jangan mengaktifkannya di production.

@@ -1,3 +1,4 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { describe, expect, it } from "bun:test";
 import { db, schema } from "../packages/database/src";
 import { contentEngine } from "../packages/content-engine/src";
@@ -6,7 +7,7 @@ import { renderVideo } from "../apps/video-renderer/src";
 import { getStorageProvider } from "../packages/storage/src";
 import { eq } from "drizzle-orm";
 
-describe("Carousel & Video Rendering Pipeline (Sections 21-28)", () => {
+describe.skipIf(!dbTestsAllowed("RUN_RENDER_DB_TESTS"))("Carousel & Video Rendering Pipeline (Sections 21-28)", () => {
   it("renders a 4-slide carousel to PNG images using Playwright", async () => {
     // 1. Create a content
     const { content } = await contentEngine.createContent({

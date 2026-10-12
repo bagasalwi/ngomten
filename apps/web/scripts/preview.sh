@@ -11,3 +11,5 @@ if [ "$ENV_FILE" = .env.preview ]; then
   (nohup ~/.bun/bin/bun --env-file=.env.preview apps/worker/src/index.ts preview-worker-marker >/tmp/preview-worker.log 2>&1 &)
 fi
 timeout 60 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:3006/login; do sleep 1; done' && echo "preview up on 3006 (env: $ENV_FILE)"
+# Server-render every main page and editor once per template; a failure here means do not deploy.
+cd ~/mokusocial/apps/web && ~/.bun/bin/bun --env-file=../../$ENV_FILE scripts/smoke.ts || echo "SMOKE FAILED: fix before deploying"

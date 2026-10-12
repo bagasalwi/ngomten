@@ -1,3 +1,4 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { describe, expect, it } from "bun:test";
 import { db, schema } from "../packages/database/src";
 import { contentEngine } from "../packages/content-engine/src";
@@ -7,8 +8,9 @@ import { JobType, JobStatus, ContentStatus, Platform } from "../packages/shared/
 
 import { beforeEach } from "bun:test";
 
-describe("Background Job Queue & End-to-End Workflow Worker (Sections 42-45, 90)", () => {
+describe.skipIf(!dbTestsAllowed("RUN_WORKER_DB_TESTS"))("Background Job Queue & End-to-End Workflow Worker (Sections 42-45, 90)", () => {
   beforeEach(async () => {
+    if (!dbTestsAllowed("RUN_WORKER_DB_TESTS")) return;
     await db.delete(schema.jobs);
   });
   it("processes source ingest, metadata resolution, caption generation, carousel render, and approved publication", async () => {

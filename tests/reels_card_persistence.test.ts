@@ -1,7 +1,8 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { expect, test } from "bun:test";
 
 // Explicit opt-in: this test creates and removes only its own database fixtures.
-test.skipIf(process.env.RUN_REELS_DB_TESTS !== "1")("Reels output creation and API saves persist config and reject invalid timing", async () => {
+test.skipIf(!dbTestsAllowed("RUN_REELS_DB_TESTS"))("Reels output creation and API saves persist config and reject invalid timing", async () => {
   const { db, schema } = await import("../packages/database/src");
   const { eq } = await import("drizzle-orm");
   const { contentEngine } = await import("../packages/content-engine/src");
@@ -37,7 +38,7 @@ test.skipIf(process.env.RUN_REELS_DB_TESTS !== "1")("Reels output creation and A
   }
 });
 
-test.skipIf(process.env.RUN_REELS_DB_TESTS !== "1")("shared defaults remain admin-only, versioned, and free of output content", async () => {
+test.skipIf(!dbTestsAllowed("RUN_REELS_DB_TESTS"))("shared defaults remain admin-only, versioned, and free of output content", async () => {
   const { db, schema } = await import("../packages/database/src");
   const { eq } = await import("drizzle-orm");
   const { REELS_CARD_DEFAULTS } = await import("../packages/template-engine/src");

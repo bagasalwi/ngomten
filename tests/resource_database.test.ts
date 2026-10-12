@@ -1,10 +1,11 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { expect, test } from "bun:test";
 import { db, schema } from "../packages/database/src";
 import { eq, inArray } from "drizzle-orm";
 import { listContents } from "../apps/web/src/lib/server/content-list";
 import { load } from "../apps/web/src/routes/content/[id]/+page.server";
 
-test.skipIf(process.env.RUN_RESOURCE_DB_TESTS !== "1")("MariaDB paginates workflow stages and scopes content slides", async () => {
+test.skipIf(!dbTestsAllowed("RUN_RESOURCE_DB_TESTS"))("MariaDB paginates workflow stages and scopes content slides", async () => {
   const token = `resource_${Date.now()}`;
   const ids = [`${token}_a`, `${token}_b`, `${token}_c`];
   const outputs = ids.map(id => `${id}_out`);

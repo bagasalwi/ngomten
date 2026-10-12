@@ -1,3 +1,4 @@
+import { dbTestsAllowed } from "./helpers/db-guard";
 import { describe, it, expect, beforeAll } from "bun:test";
 import { db, schema } from "../packages/database/src";
 import { mediaProcessingService } from "../packages/media-processing/src";
@@ -6,7 +7,7 @@ import { captionEngine } from "../packages/caption-engine/src";
 import { eq } from "drizzle-orm";
 import { getStorageProvider, StoragePath } from "../packages/storage/src";
 
-describe("Canva-Style News Video & Custom Notes Workflow", () => {
+describe.skipIf(!dbTestsAllowed("RUN_CANVA_DB_TESTS"))("Canva-Style News Video & Custom Notes Workflow", () => {
   const contentId = `cnt_canva_test_${Date.now()}`;
   const outputId = `out_news_reel_${Date.now()}`;
 
