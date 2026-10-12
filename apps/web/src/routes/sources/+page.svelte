@@ -2,6 +2,8 @@
   import { onDestroy, tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { modal } from "$lib/modal";
+  import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
+  import { OUTPUT_FORMATS, templatesForFormat, type OutputRequest } from "$lib/output-formats";
 
   export let data;
 
@@ -13,7 +15,7 @@
     lastSeenAt: string | Date | null; lastError: string | null; initializedAt: string | Date | null;
     createdAt: string | Date; counts: { created: number; failed: number; lastCreatedAt: string | Date | null };
   };
-  type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
+  type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; outputs: OutputRequest[]; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
 
   const KIND_META: Record<Kind, { label: string; icon: string; targetLabel: string; placeholder: string; hint: string }> = {
     youtube: { label: "YouTube", icon: "youtube", targetLabel: "Channel YouTube", placeholder: "@mokultur atau https://www.youtube.com/@…", hint: "Handle, link channel, atau ID channel (UC…). Dibaca dari feed RSS resmi YouTube." },
@@ -46,7 +48,7 @@
   $: meta = KIND_META[form.kind];
 
   function emptyForm(): Form {
-    return { kind: "youtube", target: "", label: "", intervalMinutes: 60, maxPerRun: 3, context: "", shortsOnly: false, includeReplies: false, backfill: false };
+    return { kind: "youtube", target: "", label: "", intervalMinutes: 60, maxPerRun: 3, context: "", outputs: [], shortsOnly: false, includeReplies: false, backfill: false };
   }
 
   function intervalLabel(minutes: number): string {
@@ -110,12 +112,20 @@
     targetInput?.focus();
   }
 
+  function outputSummary(outputs: OutputRequest[]) {
+    return outputs.map((output) => {
+      const format = OUTPUT_FORMATS.find((item) => item.id === output.format)?.label || output.format;
+      const template = templatesForFormat(output.format).find((item) => item.id === output.templateId)?.name;
+      return template ? `${format} (${template})` : format;
+    }).join(" · ");
+  }
+
   async function openEdit(monitor: Monitor) {
     editing = monitor;
     const options = monitor.options || {};
     form = {
       kind: monitor.kind, target: displayTarget(monitor), label: monitor.label, intervalMinutes: monitor.intervalMinutes,
-      maxPerRun: options.maxPerRun || 3, context: options.context || "", shortsOnly: Boolean(options.shortsOnly),
+      maxPerRun: options.maxPerRun || 3, context: options.context || "", outputs: Array.isArray(options.outputs) ? options.outputs : [], shortsOnly: Boolean(options.shortsOnly),
       includeReplies: Boolean(options.includeReplies), backfill: false,
     };
     formError = "";
@@ -137,7 +147,7 @@
       label: form.label,
       intervalMinutes: Number(form.intervalMinutes),
       options: {
-        maxPerRun: Number(form.maxPerRun), context: form.context, shortsOnly: form.shortsOnly,
+        maxPerRun: Number(form.maxPerRun), context: form.context, outputs: form.outputs, shortsOnly: form.shortsOnly,
         includeReplies: form.includeReplies, ...(editing ? {} : { backfill: form.backfill }),
       },
     };
@@ -290,6 +300,9 @@
               <span class="status status-{badge.tone}">{badge.label}</span>
             </div>
             <div class="text-secondary small font-monospace text-truncate" title={displayTarget(monitor)}>{KIND_META[monitor.kind]?.label} · {displayTarget(monitor)}{monitor.options?.shortsOnly ? " · Shorts" : ""}</div>
+            {#if monitor.options?.outputs?.length}
+              <div class="text-secondary small">Output: {outputSummary(monitor.options.outputs)}</div>
+            {/if}
             <div class="text-secondary small tabular-nums">
               {intervalLabel(monitor.intervalMinutes)} · Dicek {ago(monitor.lastCheckedAt)} · {monitor.counts?.created || 0} konten dibuat{#if monitor.counts?.lastCreatedAt}, terakhir {ago(monitor.counts.lastCreatedAt)}{/if}
             </div>
@@ -383,6 +396,11 @@
           <label class="form-label" for="source-context">Konteks editorial (opsional)</label>
           <textarea id="source-context" class="form-control" rows="2" maxlength="2000" bind:value={form.context} placeholder="Contoh: Berita anime musim gugur untuk Mokultur"></textarea>
           <div class="form-hint">Ditambahkan ke setiap konten. Membantu caption AI saat deskripsi sumber kosong.</div>
+        </div>
+        <div class="col-12">
+          <OutputFormatPicker value={form.outputs} minSelected={0} legend="Output otomatis (opsional)"
+            hint="Output yang langsung dibuat untuk setiap konten dari sumber ini. Kosongkan untuk memakai draft bawaan (Reels Classic White untuk video)."
+            on:change={(event) => (form.outputs = event.detail)} />
         </div>
         {#if !editing}
           <div class="col-12">

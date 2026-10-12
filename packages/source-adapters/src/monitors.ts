@@ -30,6 +30,28 @@ export interface MonitorOptions {
   includeReplies?: boolean;
   /** YouTube: resolved UC… channel id, cached after the first lookup. */
   channelId?: string;
+  /** Outputs created with every new content, like "Buat juga" ({ format, templateId }). */
+  outputs?: MonitorOutputRequest[];
+}
+
+export interface MonitorOutputRequest {
+  format: "video" | "carousel" | "single";
+  templateId: string;
+}
+
+/** Keep well-formed, one-per-format output requests (template fit is checked by the web API). */
+export function normalizeMonitorOutputs(raw: unknown): MonitorOutputRequest[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const outputs: MonitorOutputRequest[] = [];
+  for (const item of raw.slice(0, 3)) {
+    const format = (item as any)?.format, templateId = (item as any)?.templateId;
+    if (!["video", "carousel", "single"].includes(format) || seen.has(format)) continue;
+    if (typeof templateId !== "string" || !/^tmpl_[a-z0-9_]{2,100}$/.test(templateId)) continue;
+    seen.add(format);
+    outputs.push({ format, templateId });
+  }
+  return outputs;
 }
 
 export interface FeedItem {
@@ -126,6 +148,7 @@ export function normalizeMonitorOptions(raw: unknown, kind: string): MonitorOpti
     ...(kind === "youtube" && value.shortsOnly === true ? { shortsOnly: true } : {}),
     ...(kind === "x" && value.includeReplies === true ? { includeReplies: true } : {}),
     ...(kind === "youtube" && typeof value.channelId === "string" && YT_CHANNEL_ID.test(value.channelId) ? { channelId: value.channelId } : {}),
+    ...(normalizeMonitorOutputs(value.outputs).length ? { outputs: normalizeMonitorOutputs(value.outputs) } : {}),
   };
 }
 

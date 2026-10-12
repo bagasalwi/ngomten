@@ -16,6 +16,7 @@ export const VIDEO_OUTPUT_TEMPLATES: ReadonlyArray<{ id: string; name: string }>
   { id: REELS_CARD_ID, name: "Mokultur Reels Card" },
   { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight" },
   { id: "tmpl_culture_collage_reels", name: "Culture Collage" },
+  { id: "tmpl_mokultur_music_lyrics", name: "Mokultur Music" },
 ];
 
 /** The templates the app already starts each format with (worker reel, upload image default). */

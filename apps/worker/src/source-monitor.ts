@@ -1,3 +1,6 @@
+import { JobType } from "@mokusocial/shared";
+import { buildRequestedOutputInputs, createRequestedOutputs } from "../../web/src/lib/server/output-plan";
+import type { MonitorOutputRequest } from "@mokusocial/source-adapters";
 /**
  * `source-monitor.poll`: a self-rescheduling job that checks due source monitors, creates
  * Draft content for new items and keeps exactly one pending poll job while any monitor is active.
@@ -29,7 +32,7 @@ import { ytDlpPath } from "@mokusocial/media-processing";
 export interface SourceMonitorPollDeps {
   store: SourceMonitorStore;
   fetchItems(monitor: SourceMonitor): Promise<MonitorFetchResult>;
-  createContent(request: ContentRequest & { createdBy: string }): Promise<{ content: { id: string }; created: boolean }>;
+  createContent(request: ContentRequest & { createdBy: string; outputs?: MonitorOutputRequest[] }): Promise<{ content: { id: string }; created: boolean }>;
   now(): Date;
 }
 
@@ -73,7 +76,7 @@ export async function checkSourceMonitor(monitor: SourceMonitor, deps: SourceMon
       }
       try {
         const request = itemToContentRequest(monitor.kind, item, options);
-        const created = await deps.createContent({ ...request, createdBy: sourceMonitorCreator(monitor.id) });
+        const created = await deps.createContent({ ...request, createdBy: sourceMonitorCreator(monitor.id), ...(options.outputs?.length ? { outputs: options.outputs } : {}) });
         rows.push(itemRow(monitor.id, item, created.created ? "created" : "existing", { contentId: created.content.id }));
         if (created.created) result.created++;
         else result.existing++;
@@ -159,7 +162,32 @@ export function createSourceMonitorPollDeps(): SourceMonitorPollDeps {
   return {
     store: createSourceMonitorStore(),
     fetchItems: (monitor) => fetchMonitorItems(monitor, { fetch, runYtDlp: tiktok ? (args) => runYtDlp(args) : undefined }),
-    createContent: (request) => contentEngine.createFromSource(request),
+    createContent: (request) => createMonitorContent(request),
     now: () => new Date(),
   };
+}
+
+/**
+ * Create a monitored item. With per-source outputs it follows the "Buat juga" flow: the content
+ * is stored without processing, the chosen outputs are created, then processing starts once.
+ */
+export async function createMonitorContent(
+  request: ContentRequest & { createdBy: string; outputs?: MonitorOutputRequest[] },
+  engine: Pick<typeof contentEngine, "createFromSource" | "createOutput" | "enqueueJob"> = contentEngine,
+) {
+  const { outputs, ...contentRequest } = request;
+  if (!outputs?.length) return engine.createFromSource(contentRequest);
+  const result = await engine.createFromSource({ ...contentRequest, enqueueProcessing: false });
+  if (!result.created) return result;
+  try {
+    const inputs = buildRequestedOutputInputs({
+      contentId: result.content.id, requests: outputs, title: result.content.title,
+      summary: String(contentRequest.context || contentRequest.sourceText || "").trim(), author: "Mokultur",
+    });
+    await createRequestedOutputs(inputs, (input) => engine.createOutput(input as any));
+  } finally {
+    // Even if an output could not be created, the content must still be processed.
+    await engine.enqueueJob(JobType.CONTENT_PROCESS, { contentId: result.content.id });
+  }
+  return result;
 }

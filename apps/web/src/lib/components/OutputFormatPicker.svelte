@@ -11,6 +11,8 @@
   export let disabled = false;
   /** Extra hint per format, e.g. that a single image uses the first upload. */
   export let notes: Partial<Record<OutputFormat, string>> = {};
+  export let legend = "Buat juga";
+  export let hint = "Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.";
 
   const dispatch = createEventDispatcher<{ change: OutputRequest[] }>();
   $: options = OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, inactiveTemplateIds) }));
@@ -36,8 +38,8 @@
 </script>
 
 <fieldset class="output-plan" {disabled}>
-  <legend class="form-label mb-1">Buat juga</legend>
-  <p class="form-hint mt-0 mb-2">Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.</p>
+  <legend class="form-label mb-1">{legend}</legend>
+  <p class="form-hint mt-0 mb-2">{hint}</p>
   <div class="output-plan__grid">
     {#each options as option (option.id)}
       {@const selected = value.find((request) => request.format === option.id)}

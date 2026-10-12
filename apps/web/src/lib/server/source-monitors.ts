@@ -1,3 +1,4 @@
+import { parseOutputRequests } from "$lib/output-formats";
 import { createSourceMonitorStore, ensureSourceMonitorPoll, type SourceMonitor } from "@mokusocial/content-engine";
 import {
   MONITOR_KINDS,
@@ -51,6 +52,15 @@ export function parseMonitorInput(body: any, existing?: SourceMonitor | null): M
   const options = normalizeMonitorOptions({ ...previous, ...(body?.options && typeof body.options === "object" ? body.options : {}) }, kind);
   // The cached channel id belongs to the old target.
   if (existing && target !== existing.target) delete options.channelId;
+  // Outputs per source follow the "Buat juga" rules; an empty list means the default draft.
+  if (body?.options && Array.isArray(body.options.outputs)) {
+    if (body.options.outputs.length === 0) delete options.outputs;
+    else {
+      const parsed = parseOutputRequests(body.options.outputs);
+      if (parsed.error) throw new MonitorInputError(parsed.error);
+      options.outputs = parsed.requests;
+    }
+  }
   return {
     kind,
     target,
