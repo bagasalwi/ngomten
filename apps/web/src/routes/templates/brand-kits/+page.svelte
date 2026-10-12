@@ -165,7 +165,7 @@
     <div class="col">
       <a class="brand-kit-back" href="/templates"><Icon name="arrow-left" size={15} />Template</a>
       <h1 class="page-title">Brand kit</h1>
-      <p class="text-secondary mb-0">Simpan warna, font, logo, footer, dan gaya kategori, lalu terapkan ke output mana pun dari menu editor.</p>
+      <p class="text-secondary mb-0">Simpan warna, font, logo, footer, dan gaya kategori, lalu terapkan ke output mana pun dari menu editor. Brand kit <strong>default</strong> otomatis dipakai untuk output baru.</p>
     </div>
     {#if canEdit}
       <div class="col-12 col-sm-auto d-flex flex-wrap gap-2">
@@ -323,7 +323,7 @@
             {/if}
           </fieldset>
 
-          <label class="form-check mb-0"><input class="form-check-input" type="checkbox" bind:checked={isDefault} /><span class="form-check-label">Jadikan brand kit default</span></label>
+          <label class="form-check mb-0"><input class="form-check-input" type="checkbox" bind:checked={isDefault} /><span class="form-check-label">Jadikan brand kit default</span><span class="form-hint d-block">Brand kit default otomatis dipakai untuk setiap output baru (kecuali Mokultur Music). Output yang sudah ada tidak berubah.</span></label>
         </div>
 
         <aside class="brand-kit-form__preview" aria-label="Contoh tampilan">

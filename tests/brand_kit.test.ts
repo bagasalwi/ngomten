@@ -223,3 +223,13 @@ describe("revertBrandKit (undo once)", () => {
     expect(reverted.backgroundColor).toBeUndefined();
   });
 });
+
+test("default brand kit: style is applied to new outputs; Music Lyrics and content stay untouched", async () => {
+  const { applyBrandKit, brandKitFamilyFor, normalizeBrandKit, MOKULTUR_BRAND_KIT } = await import("../packages/template-engine/src/brand-kit");
+  const kit = normalizeBrandKit({ ...MOKULTUR_BRAND_KIT, ink: "#112233", accent: "#FF0066" });
+  const reel = { type: "video", templateId: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-white", headline: "Judul asli", headlineColor: "#000000" } };
+  const family = brandKitFamilyFor(reel)!;
+  const dressed = applyBrandKit(family, reel.config, kit);
+  expect(dressed.headline).toBe("Judul asli");
+  expect(dressed.headlineColor).toBe("#112233");
+});

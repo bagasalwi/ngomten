@@ -10,7 +10,7 @@ import {
   type ContentTypeValue,
   parseVideoLink,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicLyrics, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -122,6 +122,27 @@ export class ContentEngine {
       await db.update(schema.carouselSlides).set({ content, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));
     }
     return changes.length;
+  }
+
+  /**
+   * Dress a new output in the default brand kit (Templates → Brand kit → "default").
+   * Style keys only; content is never touched. Music Lyrics keeps its own song-card look.
+   * Without a default kit (or before migration 0014) the config is returned unchanged.
+   */
+  async withDefaultBrandKit<T extends { type: string; templateId?: string | null; config: Record<string, any> }>(output: T): Promise<Record<string, any>> {
+    if (isMusicLyrics(output.templateId) || isMusicLyrics(output.config?.layoutStyle)) return output.config;
+    const family = brandKitFamilyFor(output);
+    if (!family) return output.config;
+    let kit: BrandKit | null = null;
+    try {
+      const [record] = await db.select().from(schema.brandKits).where(eq(schema.brandKits.isDefault, true)).limit(1);
+      if (record && !validateBrandKit(record.config)) kit = normalizeBrandKit(record.config as BrandKit);
+      if (!kit) return output.config;
+      return { ...applyBrandKit(family, output.config, kit, { design: brandKitDesignFor(output.templateId) }), brandKitId: record.id };
+    } catch (error: any) {
+      console.warn("[ContentEngine] Default brand kit not applied:", error?.message || error);
+      return output.config;
+    }
   }
 
   async logAudit(
@@ -345,6 +366,7 @@ export class ContentEngine {
       updatedAt: new Date(),
     };
 
+    output.config = await this.withDefaultBrandKit(output);
     if (isReelsCard(output.templateId) || isReelsCard(output.config.layoutStyle)) {
       const issue = validateReelsCard(output.config);
       if (issue) throw new Error(issue);
