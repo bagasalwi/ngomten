@@ -1,5 +1,5 @@
 import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
-import { eq, and, lte, sql } from "drizzle-orm";
+import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
 import { sourceAdapters } from "@mokusocial/source-adapters";
 import { mediaProcessingService, VideoImportRejection } from "@mokusocial/media-processing";
@@ -21,14 +21,24 @@ import { QueuePollSchedule } from "./polling";
 import { sha256File } from "./media-file";
 import { bootstrapSourceMonitorPoll, createSourceMonitorPollDeps, runSourceMonitorPoll } from "./source-monitor";
 import { runLyricsResolveJob } from "./lyrics";
+import { workerLanes, type WorkerLane } from "./lanes";
 
 export class JobWorker {
   private isRunning: boolean = false;
   private pollIntervalMs: number;
   private idleAbort: AbortController | null = null;
+  private lane: WorkerLane;
 
-  constructor(pollIntervalMs: number = 2000) {
+  constructor(pollIntervalMs: number = 2000, lane: WorkerLane = { name: "main", bootstrap: true }) {
     this.pollIntervalMs = pollIntervalMs;
+    this.lane = lane;
+  }
+
+  /** WHERE clause restricting claims to this lane's job types. */
+  private laneFilter() {
+    if (this.lane.include?.length) return inArray(schema.jobs.type, this.lane.include);
+    if (this.lane.exclude?.length) return notInArray(schema.jobs.type, this.lane.exclude);
+    return undefined;
   }
 
   async start(): Promise<void> {
@@ -36,9 +46,9 @@ export class JobWorker {
     this.isRunning = true;
     const idleAbort = this.idleAbort = new AbortController();
     const schedule = new QueuePollSchedule(this.pollIntervalMs, Number(process.env.WORKER_MAX_IDLE_MS || 10000));
-    console.log(`[JobWorker] Background worker started. Polling every ${this.pollIntervalMs}ms...`);
+    console.log(`[JobWorker] Background worker started (lane: ${this.lane.name}). Polling every ${this.pollIntervalMs}ms...`);
     // Resume the source monitor chain (no-op until a monitor exists or before migration 0013).
-    await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
+    if (this.lane.bootstrap) await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
 
     while (this.isRunning) {
       let processed = false;
@@ -59,7 +69,7 @@ export class JobWorker {
   stop(): void {
     this.isRunning = false;
     this.idleAbort?.abort();
-    console.log("[JobWorker] Background worker stopping...");
+    console.log(`[JobWorker] Background worker stopping (lane: ${this.lane.name})...`);
   }
 
   async processNextJob(): Promise<boolean> {
@@ -71,7 +81,8 @@ export class JobWorker {
         .where(
           and(
             eq(schema.jobs.status, JobStatus.PENDING),
-            lte(schema.jobs.scheduledAt, new Date())
+            lte(schema.jobs.scheduledAt, new Date()),
+            this.laneFilter()
           )
         )
         .orderBy(schema.jobs.scheduledAt)
@@ -729,18 +740,21 @@ export class JobWorker {
   }
 }
 
-export const jobWorker = new JobWorker(
-  parseInt(process.env.WORKER_POLL_INTERVAL_MS || "2000", 10)
-);
+const pollMs = parseInt(process.env.WORKER_POLL_INTERVAL_MS || "2000", 10);
+const lanes = workerLanes(process.env.WORKER_MEDIA_LANE !== "0");
+export const jobWorkers = lanes.map((lane) => new JobWorker(pollMs, lane));
+/** Main-lane worker (kept for callers that expect a single worker). */
+export const jobWorker = jobWorkers[0];
 
 // If executed directly as script, start polling
 if (import.meta.main) {
-  const stop = () => jobWorker.stop();
+  const stop = () => jobWorkers.forEach((worker) => worker.stop());
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
-  jobWorker.start().catch((err) => {
+  Promise.all(jobWorkers.map((worker) => worker.start())).catch((err) => {
     console.error("Worker fatal error:", err);
     process.exitCode = 1;
+    stop();
   }).finally(async () => {
     process.removeListener("SIGTERM", stop);
     process.removeListener("SIGINT", stop);
