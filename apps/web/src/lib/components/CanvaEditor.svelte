@@ -8,6 +8,10 @@
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
   import MusicLyricsControls from "./MusicLyricsControls.svelte";
   import MusicLyricsPreview from "./MusicLyricsPreview.svelte";
+  import { HIGHLIGHT_DEFAULTS, isHighlight, validateHighlight, resolveHighlight } from "@mokusocial/template-engine";
+  import HighlightPanel from "./HighlightPanel.svelte";
+  import HighlightControls from "./HighlightControls.svelte";
+  import HighlightPreview from "./HighlightPreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -64,6 +68,7 @@
   const presets = [
     { ...REELS_CARD_DEFAULTS, id: "mokultur-reels-card", name: "Mokultur Reels Card", icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
     { ...MUSIC_LYRICS_DEFAULTS, id: "mokultur-music-lyrics", name: "Mokultur Music", icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
+    { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: "Mokultur Highlight", icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
       templateId: "tmpl_mokultur_white_reels",
@@ -303,6 +308,10 @@
   if (isMusicLyrics(output?.templateId) || isMusicLyrics(output?.config?.layoutStyle)) {
     config = { ...config, ...resolveMusicLyrics({ ...initialDefaults, ...output?.config }) };
   }
+  if (isHighlight(output?.templateId) || isHighlight(output?.config?.layoutStyle)) {
+    // Generic fallbacks above (footer "text", logo "mokultur"…) do not apply to this layout.
+    config = { ...config, ...resolveHighlight({ ...initialDefaults, ...output?.config }) };
+  }
   let cardPreviewIssue = "";
   // Auto subtitles: resolved lines (edited copy or transcript) and the row being edited.
   let subtitleLines: any[] = [];
@@ -482,6 +491,15 @@
       triggerAutoSave();
       return;
     }
+    if (isHighlight(preset.layoutStyle)) {
+      const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
+      // Headline, label, source and media stay with this output when switching back and forth.
+      const keep = Object.fromEntries(["labelLine1", "labelLine2"].filter(key => config[key] !== undefined).map(key => [key, config[key]]));
+      config = { ...config, ...HIGHLIGHT_DEFAULTS, ...stored, ...keep,
+        headline: config.headline, source: config.source, mediaAssetId: config.mediaAssetId, variantId: "classic" };
+      triggerAutoSave();
+      return;
+    }
     config.layoutStyle = preset.layoutStyle;
     config.variantId = (preset as any).variantId || "classic";
     if (!config.category) config.category = preset.category;
@@ -584,6 +602,10 @@
       saveError = validateMusicLyrics(config) || "";
       if (saveError) return;
     }
+    if (isHighlight(config.layoutStyle)) {
+      saveError = validateHighlight(config) || "";
+      if (saveError) return;
+    }
     saveTimeout = setTimeout(async () => {
       isSaving = true;
       try {
@@ -606,7 +628,7 @@
   let brandKitPicker: BrandKitApply;
   async function applyBrandKitToVideo(kit: BrandKitRecord) {
     const before = config;
-    const after = applyBrandKit(isReelsCard(config.layoutStyle) ? "reels-card" : "video", config, kit.config);
+    const after = applyBrandKit(isReelsCard(config.layoutStyle) ? "reels-card" : isHighlight(config.layoutStyle) ? "highlight" : "video", config, kit.config);
     config = after;
     triggerAutoSave();
     return () => { config = revertBrandKit(config, before, after); triggerAutoSave(); };
@@ -623,6 +645,13 @@
     }
     if (isMusicLyrics(config.layoutStyle)) {
       const issue = validateMusicLyrics(config, { forRender: true }) || cardPreviewIssue;
+      if (issue) { saveError = issue; return; }
+      clearTimeout(saveTimeout);
+      try { await onSave(config, activeTemplateId); saveError = ""; }
+      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
+    }
+    if (isHighlight(config.layoutStyle)) {
+      const issue = validateHighlight(config) || cardPreviewIssue;
       if (issue) { saveError = issue; return; }
       clearTimeout(saveTimeout);
       try { await onSave(config, activeTemplateId); saveError = ""; }
@@ -687,7 +716,7 @@
         <button
           type="button"
           aria-pressed={config.aspectRatio === option.value}
-          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle))}
+          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle) || isHighlight(config.layoutStyle))}
           title={option.hint}
           on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
         >{option.value}</button>
@@ -764,6 +793,8 @@
                 <span class="preset-icon" aria-hidden="true">
                   {#if isReelsCard(p.id)}
                     <span class="preset-mini"><span class="preset-mini__badge"></span><span class="preset-mini__card"></span></span>
+                  {:else if isHighlight(p.id)}
+                    <span class="preset-mini preset-mini--highlight"><span class="preset-mini__line"></span><span class="preset-mini__line preset-mini__line--short"></span><span class="preset-mini__video"></span></span>
                   {:else}<Icon name={p.icon} size={20} />{/if}
                 </span>
                 <span class="min-w-0 flex-fill"><strong>{p.name}</strong><small>{p.desc}</small></span>
@@ -780,6 +811,8 @@
         {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
         {#if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isHighlight(config.layoutStyle)}
+          <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <section class="ins-section" aria-labelledby="reels-headline-heading">
           <div class="ins-heading">
@@ -912,6 +945,10 @@
           <MusicLyricsControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <MusicLyricsControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
+        {#if isHighlight(config.layoutStyle)}
+          <HighlightControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <HighlightControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {/if}
 
         <section class="ins-section reels-media">
           <div class="ins-heading"><h3>Media sumber</h3><span class="form-hint">{sourceAssets.length} file</span></div>
@@ -947,7 +984,7 @@
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
-        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle)}
+        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isHighlight(config.layoutStyle)}
           <section class="ins-section">
             <div class="ins-heading">
               <h3>Bingkai video</h3>
@@ -1112,7 +1149,7 @@
             on:change={e => { config.subtitles = e.detail; triggerAutoSave(); }} on:focusline={e => (pinnedSubtitle = e.detail)} />
         {/if}
 
-        {#if !isReelsCard(config.layoutStyle)}
+        {#if !isReelsCard(config.layoutStyle) && !isHighlight(config.layoutStyle)}
           <details class="ins-details">
             <summary>Lanjutan · kualitas ekspor</summary>
             <div>
@@ -1156,7 +1193,7 @@
       {/if}
     </div>
 
-    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isHighlight(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
         <button type="button" on:click={togglePlayVideo} class="btn btn-sm btn-outline-secondary">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
@@ -1172,6 +1209,8 @@
           <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isHighlight(config.layoutStyle)}
+          <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview
@@ -1791,6 +1830,10 @@
   .preset-mini { position: relative; display: block; width: 1.5rem; height: 2.5rem; overflow: hidden; border-radius: .125rem; background: #404040; }
   .preset-mini__badge { position: absolute; top: .25rem; right: .375rem; left: .375rem; height: .25rem; background: #F1FF32; }
   .preset-mini__card { position: absolute; right: .125rem; bottom: .375rem; left: .125rem; height: .75rem; border-radius: .25rem; background: #fff; }
+  .preset-mini--highlight { display: flex; flex-direction: column; align-items: center; gap: .125rem; padding-top: .4rem; background: #fff; box-shadow: inset 0 0 0 1px var(--tblr-border-color); }
+  .preset-mini__line { width: 1.125rem; height: .2rem; background: #F1FF32; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+  .preset-mini__line--short { width: .75rem; }
+  .preset-mini__video { width: 100%; height: .85rem; margin-top: .125rem; background: #404040; }
   .asset-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   @media (min-width: 576px) { .asset-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
