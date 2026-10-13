@@ -754,7 +754,7 @@
 <svelte:head>
   {#if isClassicWhite}
     <!-- Classic White badges use the renderer's Nunito Sans so the preview wraps like the video. -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@700&display=swap" />
+    <link rel="stylesheet" href="/fonts/google/nunito-sans-700.css" />
   {/if}
 </svelte:head>
 
