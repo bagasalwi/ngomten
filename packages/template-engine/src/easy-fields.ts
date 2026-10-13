@@ -1,0 +1,186 @@
+/**
+ * Easy mode ("Mode mudah"): per template, the few fields a creator should touch, with labels and
+ * limits. The easy review page renders exactly these, in this order; everything else (colours,
+ * fonts, positions, footer…) stays on the workspace's template default and brand, and is changed
+ * in the full editor ("Edit lanjutan").
+ *
+ * Video templates edit the output config; image templates edit the slide content. For slides,
+ * `headline` and `summary` are logical keys: they map onto the slide type's own text keys
+ * (title/subtitle on a cover, heading/body on a text slide…), see easySlideKey().
+ * A template without a declaration falls back to headline + caption (EASY_FALLBACK_FIELDS).
+ * Browser-safe: used by the web UI and the unit tests.
+ */
+import { HIGHLIGHT_ID, HIGHLIGHT_TEXT_LIMITS } from "./highlight";
+import { MUSIC_LYRICS_ID } from "./music-lyrics";
+import { REELS_CARD_ID } from "./reels-card";
+import { CLASSIC_WHITE_REELS_ID, CLASSIC_WHITE_SIZES } from "./classic-white-reels";
+import { IMAGE_DESIGNS } from "./editorial-designs";
+
+export type EasyFieldKind = "text" | "textarea" | "toggle" | "framing" | "image";
+
+/** A one-tap media size for Classic White: a mediaScale, or the template default ("default"). */
+export interface EasyFramingPreset { id: string; label: string; hint: string; mediaScale: number | "default" }
+
+export interface EasyField {
+  /** Output config key (video) or slide content key (image; "headline"/"summary" are logical, see easySlideKey). */
+  key: string;
+  label: string;
+  kind: EasyFieldKind;
+  /** Character limit for text kinds (enforced by the input, checked against the template validators in tests). */
+  maxLength?: number;
+  rows?: number;
+  placeholder?: string;
+  hint?: string;
+  /** Supports **bold** emphasis (the input offers a "Tebalkan" button). */
+  bold?: boolean;
+  /** Boolean key shown as a "Tampilkan" switch next to the text; the text shows only while it is on. */
+  toggleKey?: string;
+  /** The toggle's value when the key is unset. */
+  toggleDefault?: boolean;
+  /** Offers the AI caption's headline or copyright line as a one-tap suggestion. */
+  suggest?: "headline" | "copyright";
+  /** Canvas element this field edits (Classic White), so focusing it selects the element in the preview. */
+  part?: "headline" | "badge" | "source" | "media";
+  /** Framing presets (kind "framing"). */
+  presets?: readonly EasyFramingPreset[];
+}
+
+export interface EasyTemplateFields {
+  /** Where the values live: the output config (video) or the slide content (image). */
+  target: "config" | "slide";
+  fields: readonly EasyField[];
+  /** False when the template has no declaration and uses the fallback. */
+  declared: boolean;
+}
+
+export const EASY_TEXT_LIMITS = { headline: 200, category: 60, source: 160, summary: 400, author: 80, facts: 400 } as const;
+
+/** Classic White video sizes: the template default (full width), medium and small. */
+export const CLASSIC_WHITE_FRAMING: readonly EasyFramingPreset[] = [
+  { id: "default", label: "Penuh", hint: "Ukuran bawaan template", mediaScale: "default" },
+  { id: "medium", label: "Sedang", hint: "Video sedikit lebih kecil", mediaScale: 0.9 },
+  { id: "small", label: "Kecil", hint: "Lebih banyak ruang untuk judul", mediaScale: 0.7 },
+];
+
+const headline = (extra: Partial<EasyField> = {}): EasyField => ({
+  key: "headline", label: "Judul", kind: "textarea", rows: 3, maxLength: EASY_TEXT_LIMITS.headline, bold: true, suggest: "headline",
+  placeholder: "Tulis judul di sini", hint: "Tulis **kata** untuk menebalkan.", ...extra,
+});
+const category = (extra: Partial<EasyField> = {}): EasyField => ({
+  key: "category", label: "Kategori", kind: "text", maxLength: EASY_TEXT_LIMITS.category, placeholder: "Contoh: Anime, Event", hint: "Pisahkan dengan koma.", ...extra,
+});
+const source = (extra: Partial<EasyField> = {}): EasyField => ({
+  key: "source", label: "Sumber", kind: "text", maxLength: EASY_TEXT_LIMITS.source, suggest: "copyright", placeholder: "© Pemilik karya / sumber media", ...extra,
+});
+const summary = (extra: Partial<EasyField> = {}): EasyField => ({
+  key: "subtitle", label: "Ringkasan", kind: "textarea", rows: 3, maxLength: EASY_TEXT_LIMITS.summary, placeholder: "Satu atau dua kalimat penjelas", ...extra,
+});
+
+/** Video templates (output config). */
+const VIDEO_FIELDS: Record<string, readonly EasyField[]> = {
+  [CLASSIC_WHITE_REELS_ID]: [
+    headline({ part: "headline" }),
+    category({ part: "badge" }),
+    source({ part: "source", label: "Kredit sumber" }),
+    { key: "mediaScale", label: "Ukuran video", kind: "framing", part: "media", presets: CLASSIC_WHITE_FRAMING, hint: "Geser atau tarik sudut video di preview untuk mengatur sendiri." },
+  ],
+  [REELS_CARD_ID]: [
+    headline(),
+    category(),
+    summary({ label: "Subjudul", toggleKey: "showSubtitle", toggleDefault: false }),
+    source({ label: "Kredit", toggleKey: "showSource", toggleDefault: true }),
+  ],
+  [HIGHLIGHT_ID]: [
+    headline({ maxLength: HIGHLIGHT_TEXT_LIMITS.headline, hint: "Setiap baris tampil di kotak sendiri. Tulis **kata** untuk menebalkan.", placeholder: "Baris pertama\nBaris kedua" }),
+    { key: "labelLine1", label: "Label baris 1 · artis", kind: "text", maxLength: HIGHLIGHT_TEXT_LIMITS.labelLine1, placeholder: "Contoh: Frederic" },
+    { key: "labelLine2", label: "Label baris 2 · lagu", kind: "text", maxLength: HIGHLIGHT_TEXT_LIMITS.labelLine2, placeholder: "Contoh: Oddloop", hint: "Kosongkan kedua baris untuk menyembunyikan label." },
+  ],
+  [MUSIC_LYRICS_ID]: [
+    { key: "songTitle", label: "Judul lagu", kind: "text", maxLength: 200, placeholder: "Contoh: Oddloop" },
+    { key: "songArtist", label: "Artis", kind: "text", maxLength: 200, placeholder: "Contoh: Frederic" },
+    { key: "creditLine", label: "Kredit lagu", kind: "text", maxLength: 240, placeholder: "© Label · Lirik: LRCLIB", hint: "Wajib diisi sebelum render." },
+    { key: "lyricsVisible", label: "Tampilkan lirik", kind: "toggle", toggleDefault: true },
+  ],
+  tmpl_pop_culture_spotlight_reels: [headline(), category(), summary({ toggleKey: "showSubtitle", toggleDefault: true }), source()],
+  tmpl_culture_collage_reels: [headline(), category(), summary({ toggleKey: "showSubtitle", toggleDefault: true }), source()],
+};
+
+const imageField = (label = "Gambar"): EasyField => ({ key: "image", label, kind: "image", hint: "Klik gambar lain untuk mengganti." });
+const badge = (extra: Partial<EasyField> = {}) => category({ key: "badge", ...extra });
+const slideHeadline = (extra: Partial<EasyField> = {}) => headline({ suggest: "headline", ...extra });
+const slideSource = () => source();
+const slideSummary = (extra: Partial<EasyField> = {}) => summary({ key: "summary", ...extra });
+
+/** Image templates (slide content), by design. */
+const IMAGE_FIELDS_BY_DESIGN: Record<string, readonly EasyField[]> = {
+  classic: [imageField(), badge(), slideHeadline(), slideSource()],
+  spotlight: [imageField(), badge(), slideHeadline(), slideSource()],
+  "news-new": [imageField("Gambar utama"), badge({ label: "Sorotan" }), slideHeadline(), slideSummary(), slideSource()],
+  "fact-card": [imageField(), badge(), slideHeadline(), { key: "facts", label: "Fakta", kind: "textarea", rows: 4, maxLength: EASY_TEXT_LIMITS.facts, placeholder: "Judul: …\nStudio: …\nTayang: …", hint: "Satu fakta per baris: Label: Isi." }, slideSource()],
+  cinema: [imageField(), badge(), slideHeadline(), slideSummary(), slideSource()],
+  notes: [imageField(), badge(), slideHeadline(), slideSummary(), slideSource()],
+  "news-poster": [imageField(), badge(), slideHeadline(), slideSummary(), slideSource()],
+  "single-image": [imageField(), badge(), slideHeadline(), slideSource(), { key: "author", label: "Byline", kind: "text", maxLength: EASY_TEXT_LIMITS.author, toggleKey: "showByline", toggleDefault: true, placeholder: "Nama penulis" }],
+};
+
+/** Headline + caption for templates without a declaration. */
+export const EASY_FALLBACK_FIELDS: Record<"config" | "slide", readonly EasyField[]> = {
+  config: [headline({ suggest: "headline" }), summary({ label: "Keterangan", toggleKey: "showSubtitle", toggleDefault: true })],
+  slide: [slideHeadline(), slideSummary({ label: "Keterangan" })],
+};
+
+/** Every template with its own easy fields (template id → fields). */
+export const EASY_FIELDS: Record<string, readonly EasyField[]> = {
+  ...VIDEO_FIELDS,
+  ...Object.fromEntries(IMAGE_DESIGNS.map((design) => [design.id, IMAGE_FIELDS_BY_DESIGN[design.design]]).filter(([, fields]) => Boolean(fields))),
+};
+
+/**
+ * The easy fields for a template. `kind` decides the fallback when the template has none:
+ * "video" outputs edit the config, "carousel" (image) outputs edit slides.
+ */
+export function easyFieldsFor(templateId: string | null | undefined, kind: "video" | "carousel"): EasyTemplateFields {
+  const target = kind === "video" ? "config" : "slide";
+  const declared = templateId ? EASY_FIELDS[templateId] : undefined;
+  return declared ? { target, fields: declared, declared: true } : { target, fields: EASY_FALLBACK_FIELDS[target], declared: false };
+}
+
+/** The slide content keys behind the logical "headline" and "summary" (same mapping as slideEditorialCopy). */
+export function slideTextKeys(slideType: string | undefined): { headline: string; summary: string } {
+  const headline = slideType === "textImage" ? "heading" : slideType === "quote" ? "quote" : slideType === "closing" ? "cta" : slideType === "fullImage" ? "headline" : "title";
+  const summary = slideType === "textImage" ? "body" : slideType === "quote" ? "note" : slideType === "closing" ? "handle" : "subtitle";
+  return { headline, summary };
+}
+
+/** The slide content key an easy field writes for a slide type. */
+export function easySlideKey(field: Pick<EasyField, "key">, slideType: string | undefined): string {
+  if (field.key === "headline" || field.key === "summary") return slideTextKeys(slideType)[field.key];
+  return field.key;
+}
+
+/** The fields that mean something on a slide type: a full-image slide has no badge or summary, etc. */
+export function easyFieldsForSlide(fields: readonly EasyField[], slideType: string | undefined): EasyField[] {
+  const allowed: Record<string, string[]> = {
+    fullImage: ["image", "headline", "source"],
+    quote: ["headline", "summary"],
+    closing: ["headline", "summary"],
+  };
+  const keys = slideType ? allowed[slideType] : undefined;
+  return keys ? fields.filter((field) => keys.includes(field.key)) : [...fields];
+}
+
+/** The concrete config patch of a framing preset; "default" uses the resolved template default. */
+export function easyFramingPatch(preset: EasyFramingPreset, defaults: Record<string, any> = {}): Record<string, number> {
+  if (preset.mediaScale === "default") {
+    return { mediaScale: Number(defaults.mediaScale ?? CLASSIC_WHITE_SIZES.media.fallback), mediaOffsetY: Number(defaults.mediaOffsetY ?? 0), mediaOffsetX: 0 };
+  }
+  return { mediaScale: preset.mediaScale };
+}
+
+/** The preset the config currently matches (by its visible size), or "" when the video was sized by hand. */
+export function easyFramingCurrent(presets: readonly EasyFramingPreset[], config: Record<string, any>, defaults: Record<string, any> = {}): string {
+  // Above the cap every scale draws the same frame, so compare the drawn size.
+  const shown = (value: unknown) => Math.min(Number(value ?? CLASSIC_WHITE_SIZES.media.fallback), CLASSIC_WHITE_SIZES.media.max);
+  const current = shown(config.mediaScale);
+  return presets.find((preset) => Math.abs(shown(easyFramingPatch(preset, defaults).mediaScale) - current) < 0.001)?.id || "";
+}
