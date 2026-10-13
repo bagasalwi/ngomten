@@ -1,13 +1,15 @@
 /**
  * Screenshots a representative subset of the parity cases (record-mokultur-baseline.ts renderAll)
  * to PNG, so a before/after pair can be compared pixel for pixel:
- *   bun tests/helpers/capture-brand-pngs.ts <outDir>
+ *   bun tests/helpers/capture-brand-pngs.ts <outDir> [mokultur|seputarotaku|empty]
+ * (The first version, run on the hard-coded Mokultur code, wrote the "before" set; Mokultur's brand
+ * from migration 0017 must reproduce it byte for byte.)
  * Needs Chromium (CHROME_PATH / PLAYWRIGHT_BROWSERS_PATH as for the browser tests).
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { renderAll } from "./record-mokultur-baseline";
+import { brandByName, renderAll } from "./record-mokultur-baseline";
 
 const { chromium } = createRequire(new URL("../../apps/web/package.json", import.meta.url))("playwright");
 
@@ -22,9 +24,10 @@ export const PNG_CASES = [
 
 if (import.meta.main) {
   const outDir = process.argv[2];
-  if (!outDir) throw new Error("usage: capture-brand-pngs.ts <outDir>");
+  const which = process.argv[3] ?? "mokultur";
+  if (!outDir) throw new Error("usage: capture-brand-pngs.ts <outDir> [brand]");
   await fs.mkdir(outDir, { recursive: true });
-  const rendered = await renderAll();
+  const rendered = await renderAll(brandByName(which));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   try {
     for (const name of PNG_CASES) {
@@ -42,5 +45,5 @@ if (import.meta.main) {
   } finally {
     await browser.close();
   }
-  console.log(`captured ${PNG_CASES.length} PNGs in ${outDir}`);
+  console.log(`captured ${PNG_CASES.length} ${which} PNGs in ${outDir}`);
 }
