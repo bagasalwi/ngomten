@@ -286,7 +286,7 @@
   .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--tblr-primary); }
   .easy-pages { display: grid; gap: .4rem; }
   .easy-pages__label { font-size: .875rem; font-weight: 700; }
-  .easy-pages__seg { grid-auto-columns: minmax(2.75rem, max-content); justify-content: start; overflow-x: auto; }
+  .easy-pages__seg { justify-self: start; max-width: 100%; grid-auto-columns: minmax(2.75rem, max-content); overflow-x: auto; }
   .easy-pages__seg button { min-height: 2.75rem; }
 
   @media (max-width: 900px) {

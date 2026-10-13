@@ -182,7 +182,7 @@
   {#if errorMessage}<div class="alert alert-danger mb-0" role="alert">{errorMessage}</div>{/if}
 
   <div class="easy-submit">
-    <p class="form-hint m-0 easy-submit__hint">Video diunduh, ditranskrip, lalu caption ditulis AI. Biasanya 1–2 menit.</p>
+    <p class="form-hint m-0 easy-submit__hint">Sumber diambil, lalu AI menulis caption dan desain disiapkan. Biasanya 1–2 menit.</p>
     <button type="submit" class="btn btn-primary btn-lg easy-submit__button" disabled={isSubmitting || !ready} aria-busy={isSubmitting}>
       {#if isSubmitting}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{isUpload ? "Mengunggah…" : "Menyimpan…"}{:else}<Icon name="sparkles" size={18} class="me-1" />Mulai{/if}
     </button>
