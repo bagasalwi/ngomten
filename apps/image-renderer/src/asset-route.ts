@@ -1,8 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright";
 import { LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
 
 /** Origin palsu; request ke sini dilayani langsung dari storage oleh Playwright. */
 export const RENDER_ASSET_ORIGIN = "http://mokusocial-render.invalid";
+
+/** The self-hosted Google font files (scripts/mirror-google-fonts.ts), as the app serves them at /fonts/google/. */
+export const GOOGLE_FONTS_DIR = fileURLToPath(new URL("../../web/static/fonts/google", import.meta.url));
+const FONT_PATH = /^\/fonts\/google\/((?:s\/[a-z0-9]+\/v\d+\/[A-Za-z0-9_-]+\.woff2)|[a-z0-9-]+\.css)$/;
 
 export function renderAssetUrl(storageKey: string): string {
   return `${RENDER_ASSET_ORIGIN}/${storageKey.split("/").map(encodeURIComponent).join("/")}`;
@@ -15,6 +22,14 @@ export function renderAssetUrl(storageKey: string): string {
 export async function routeRenderAssets(context: BrowserContext | Page, storage: StorageProvider): Promise<void> {
   await context.route(`${RENDER_ASSET_ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
+    // Overlay pages link /fonts/google/... on this origin (news-overlay.ts fontOrigin): served from disk,
+    // with CORS because the about:blank page loads them cross-origin.
+    const font = FONT_PATH.exec(url.pathname);
+    if (font) {
+      const file = path.join(GOOGLE_FONTS_DIR, font[1]);
+      await route.fulfill(fs.existsSync(file) ? { path: file, headers: { "Access-Control-Allow-Origin": "*" } } : { status: 404, body: "" });
+      return;
+    }
     const storageKey = url.pathname.slice(1).split("/").map(decodeURIComponent).join("/");
     // Tolak traversal; key storage tidak pernah berisi "..".
     if (!storageKey || storageKey.split("/").includes("..") || !(await storage.exists(storageKey))) {

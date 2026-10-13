@@ -15,7 +15,7 @@ import type { BrowserContext } from "playwright";
 import { acquireRenderBrowser, renderBrowserPool, withBrowserContext } from "../../image-renderer/src/browser";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import { getStorageProvider, StoragePath, LocalStorageProvider } from "@mokusocial/storage";
-import { renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
+import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 import { resolveVideoExportQuality } from "@mokusocial/media-processing";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc } from "drizzle-orm";
@@ -231,7 +231,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       logoUrl: brandFiles.primaryLogo, brand, overlay: true,
       secondaryCropX: config.secondaryCropX as number, secondaryCropY: config.secondaryCropY as number,
       style: { ...config, ...(config.editorialStyle || {}) },
-    }) : generateNewsOverlayHtml(newsOverlayOptions(news, customLogoDataUri, customFooterDataUri, brandFiles));
+    }) : generateNewsOverlayHtml({ ...newsOverlayOptions(news, customLogoDataUri, customFooterDataUri, brandFiles), fontOrigin: RENDER_ASSET_ORIGIN });
 
     await withBrowserContext(renderBrowserPool, {
       viewport: { width, height }, deviceScaleFactor: 1,
