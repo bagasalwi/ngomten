@@ -1,0 +1,12 @@
+Music lyric fonts (lyricsFontFamily), SIL Open Font License 1.1 (see <Name>-LICENSE.txt).
+Built by scripts/build-lyrics-fonts.py from the official google/fonts repository
+(github.com/google/fonts, ofl/<family>/): static Regular (400) and Bold (700) instances
+(variable fonts instantiated with fontTools), Japanese families subset to Latin, kana,
+CJK punctuation and the Windows-31J kanji, win metrics aligned to hhea. The same build
+writes the WOFF2 copies the editor preview loads (apps/web/static/fonts/lyrics).
+  NotoSansJP     ofl/notosansjp/NotoSansJP[wght].ttf
+  NotoSerifJP    ofl/notoserifjp/NotoSerifJP[wght].ttf
+  MPLUSRounded1c ofl/mplusrounded1c/MPLUSRounded1c-{Regular,Bold}.ttf (licence: github.com/coz-m/MPLUS_FONTS OFL.txt)
+  ZenMaruGothic  ofl/zenmarugothic/ZenMaruGothic-{Regular,Bold}.ttf
+  Poppins        ofl/poppins/Poppins-{Regular,Bold}.ttf
+  Oswald         ofl/oswald/Oswald[wght].ttf

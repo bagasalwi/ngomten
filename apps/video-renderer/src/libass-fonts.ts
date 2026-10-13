@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-/** Bundled static Inter TTFs (SIL OFL 1.1, see fonts/Inter-LICENSE.txt). */
+/**
+ * Bundled static TTFs (SIL OFL 1.1, see fonts/*-LICENSE.txt): Inter, plus the Music lyric fonts
+ * (fonts/LYRICS-FONTS.txt) that the editor preview loads as WOFF2 built from the same files.
+ */
 export const BUNDLED_LIBASS_FONTS_DIR = fileURLToPath(new URL("../fonts", import.meta.url));
 
 let cached: Promise<string | undefined> | undefined;
@@ -17,8 +20,9 @@ async function hasFontFiles(dir: string): Promise<boolean> {
 /**
  * Directory of fonts libass should load when burning ASS subtitles/lyrics
  * (pass to `assFilter(path, fontsDir)` from @mokusocial/template-engine).
- * libass cannot read .woff2, so this holds static Inter TTFs (Regular, SemiBold, Bold,
- * ExtraBold, Black); system fontconfig still supplies fallbacks such as Japanese glyphs.
+ * libass cannot read .woff2 and handles variable fonts poorly, so this holds static TTFs: Inter
+ * (Regular, SemiBold, Bold, ExtraBold, Black) and Regular + Bold of each lyric font. Fonts here
+ * are matched by name only; glyphs a font lacks (Japanese in Inter) still come from fontconfig.
  * `LIBASS_FONTS_DIR` overrides the bundled directory. Returns undefined when no font
  * files are found, so libass falls back to system fonts instead of failing the render.
  */
