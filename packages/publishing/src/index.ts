@@ -50,6 +50,13 @@ export function supportsOutput(platform: PlatformValue, outputType: ContentTypeV
   return false;
 }
 
+/** The publishing account's TikTok profile: metadata.username/handle, else its display name, without "@". */
+function tiktokProfileUrl(socialAccount: any): string {
+  const meta = (socialAccount?.metadata || {}) as Record<string, any>;
+  const handle = String(meta.username || meta.handle || socialAccount?.displayName || "").trim().replace(/^@+/, "").replace(/\s+/g, "");
+  return handle ? `https://www.tiktok.com/@${encodeURIComponent(handle)}` : "https://www.tiktok.com";
+}
+
 export interface PublishOptions {
   socialAccount?: any | null;
   publicBaseUrl?: string;
@@ -95,7 +102,7 @@ export class InstagramPublisher implements Publisher {
       }
     }
 
-    const igUserId = socialAccount?.externalAccountId || "ig_mokultur_official";
+    const igUserId = socialAccount?.externalAccountId || "ig_account_unset";
     // Support both graph.instagram.com and graph.facebook.com
     const apiBaseUrl =
       pubSettings.apiBaseUrl ||
@@ -103,8 +110,8 @@ export class InstagramPublisher implements Publisher {
       process.env.INSTAGRAM_API_BASE_URL ||
       `https://graph.instagram.com/${process.env.META_GRAPH_API_VERSION || "v26.0"}`;
 
-    // Extract collaborators (e.g. ["ngobrolinkultur"])
-    // Clean leading @ if user typed @ngobrolinkultur
+    // Extract collaborators (e.g. ["partner_account"])
+    // Clean leading @ if user typed @partner_account
     const rawCollabs: string[] =
       pubSettings.collaborators ||
       pubSettings.collaborator ||
@@ -309,7 +316,7 @@ export class FacebookPublisher implements Publisher {
   ): Promise<PublishResult> {
     const socialAccount = options?.socialAccount;
     const accountMeta = (socialAccount?.metadata || {}) as Record<string, any>;
-    const pageId = socialAccount?.externalAccountId || accountMeta.pageId || "fb_mokultur_official";
+    const pageId = socialAccount?.externalAccountId || accountMeta.pageId || "fb_page_unset";
 
     let token = "";
     if (socialAccount?.credentialData) {
@@ -333,7 +340,7 @@ export class FacebookPublisher implements Publisher {
 
     if (isMock) {
       const externalId = `fb_post_${Date.now()}`;
-      const publishedUrl = `https://facebook.com/mokultur/posts/${externalId}`;
+      const publishedUrl = `https://facebook.com/${pageId}/posts/${externalId}`;
       return {
         success: true,
         externalPostId: externalId,
@@ -423,7 +430,7 @@ export class TikTokPublisher implements Publisher {
 
     if (isMock) {
       const externalId = `tt_video_${Date.now()}`;
-      const publishedUrl = `https://tiktok.com/@mokultur/video/${externalId}`;
+      const publishedUrl = `${tiktokProfileUrl(socialAccount)}/video/${externalId}`;
       return {
         success: true,
         externalPostId: externalId,
@@ -467,7 +474,7 @@ export class TikTokPublisher implements Publisher {
       return {
         success: true,
         externalPostId: publishId,
-        publishedUrl: `https://www.tiktok.com/@mokultur`,
+        publishedUrl: tiktokProfileUrl(socialAccount),
         metadata: {
           platform: "tiktok",
           publishId,

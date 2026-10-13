@@ -1044,7 +1044,7 @@
           {#if availableTemplates.length > 0}
             {#each availableTemplates as template}<option value={template.id}>{template.name}</option>{/each}
           {:else}
-            <option value={newOutputType === "carousel" ? "mokultur-editorial-v1" : "tmpl_mokultur_white_reels"}>{newOutputType === "carousel" ? "Mokultur Editorial V1" : "Mokultur Classic White Reels"}</option>
+            <option value={newOutputType === "carousel" ? "mokultur-editorial-v1" : "tmpl_mokultur_white_reels"}>{newOutputType === "carousel" ? "Editorial V1" : "Classic White (Reels)"}</option>
           {/if}
         </select>
       </label>

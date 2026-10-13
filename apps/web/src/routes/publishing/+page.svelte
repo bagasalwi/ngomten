@@ -104,7 +104,7 @@
               <div class="col-md-6"><label class="form-label" for="acc-name">Nama tampilan</label><input id="acc-name" class="form-control" bind:value={formData.displayName} /></div>
               <div class="col-md-6"><label class="form-label" for="acc-ext">ID akun / halaman</label><input id="acc-ext" class="form-control font-monospace" bind:value={formData.externalAccountId} /></div>
               {#if account.platform === "instagram"}
-                <div class="col-md-6"><label class="form-label" for="acc-collab">Kolaborator default</label><input id="acc-collab" class="form-control font-monospace" bind:value={formData.defaultCollaborators} placeholder="ngobrolinkultur" /></div>
+                <div class="col-md-6"><label class="form-label" for="acc-collab">Kolaborator default</label><input id="acc-collab" class="form-control font-monospace" bind:value={formData.defaultCollaborators} placeholder="akun_partner" /></div>
               {/if}
               <div class="col-12"><label class="form-label" for="acc-token">Access token baru</label><input id="acc-token" type="password" class="form-control font-monospace" bind:value={formData.token} placeholder="Kosongkan jika tidak diubah" autocomplete="off" /></div>
               <div class="col-12 d-flex justify-content-end gap-2">

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
   isCaptionTrigger,
-  renderMokulturCaption,
-  validateMokulturCaption,
+  renderStructuredCaption,
+  validateStructuredCaption,
   normalizeCaptionText,
   captionEngine,
 } from "../packages/caption-engine/src";
-import { supportsOutput, publishingCoordinator, InstagramPublisher, resolvePublicMediaUrl } from "../packages/publishing/src";
+import { supportsOutput, publishingCoordinator, InstagramPublisher, FacebookPublisher, TikTokPublisher, resolvePublicMediaUrl } from "../packages/publishing/src";
 import { Platform, ContentType } from "../packages/shared/src";
 import { LocalStorageProvider, StoragePath } from "../packages/storage/src";
 import { XSourceAdapter, UploadSourceAdapter } from "../packages/source-adapters/src";
@@ -48,7 +48,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
       renderedCaption: "",
     };
 
-    const val = validateMokulturCaption(validCaption);
+    const val = validateStructuredCaption(validCaption);
     expect(val.isValid).toBe(true);
     expect(val.errors).toHaveLength(0);
   });
@@ -66,7 +66,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
       renderedCaption: "",
     };
 
-    const val = validateMokulturCaption(invalidCaption, { disclaimer: MOKULTUR_DISCLAIMER });
+    const val = validateStructuredCaption(invalidCaption, { disclaimer: MOKULTUR_DISCLAIMER });
     expect(val.isValid).toBe(false);
     expect(val.errors.some((e) => e.includes("Secara Analitis"))).toBe(true);
     expect(val.errors.some((e) => e.includes("Disclaimer must exactly match"))).toBe(true);
@@ -89,7 +89,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
       expect(tag).toBe(tag.toLowerCase());
     }
 
-    const val = validateMokulturCaption(res, { disclaimer: MOKULTUR_DISCLAIMER });
+    const val = validateStructuredCaption(res, { disclaimer: MOKULTUR_DISCLAIMER });
     expect(val.isValid).toBe(true);
   });
 });
@@ -148,6 +148,19 @@ describe("Publishing & Safety Enforcement (Section 53 & 58)", () => {
     expect(res.metadata?.apiBaseUrl).toBe("https://graph.instagram.com/v20.0");
     expect(res.metadata?.collaborators).toEqual(["ngobrolinkultur"]);
     expect(res.publishedUrl).toContain("instagram.com/p/");
+  });
+
+  it("simulated Facebook/TikTok posts link to the publishing account, not to a fixed media", async () => {
+    const publication: any = { id: "pub_test", platform: "tiktok" };
+    const tiktok = await new TikTokPublisher().publish(publication, ["https://example.invalid/v.mp4"], "caption", {
+      socialAccount: { platform: "tiktok", displayName: "Seputar Otaku", externalAccountId: "tt_1", credentialData: "mock_tt", metadata: { username: "@seputarotaku" } },
+    });
+    expect(tiktok.publishedUrl).toStartWith("https://www.tiktok.com/@seputarotaku/video/");
+    const facebook = await new FacebookPublisher().publish({ ...publication, platform: "facebook" }, ["https://example.invalid/i.png"], "caption", {
+      socialAccount: { platform: "facebook", displayName: "Seputar Otaku", externalAccountId: "fb_page_42", credentialData: "mock_fb", metadata: {} },
+    });
+    expect(facebook.publishedUrl).toStartWith("https://facebook.com/fb_page_42/posts/");
+    expect(`${tiktok.publishedUrl} ${facebook.publishedUrl}`).not.toMatch(/mokultur/i);
   });
 });
 
