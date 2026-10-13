@@ -38,6 +38,9 @@
 -- (The two pop-culture templates and the workspace_templates rows 0017 added may stay: the old code
 -- creates the same template rows on first use and treats every template as enabled.)
 
+-- The default prompt below contains "©" and "—": read this file as UTF-8 whatever the client default.
+SET NAMES utf8mb4;
+
 -- Guard: stop before any change when 0017 was already applied (a duplicate column name fails).
 ALTER TABLE `workspaces` ADD COLUMN `brand` json NULL AFTER `slug`;
 ALTER TABLE `caption_profiles` ADD COLUMN `disclaimer` text NULL AFTER `footer_instruction`;

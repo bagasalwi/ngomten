@@ -15,7 +15,7 @@ import { createSessionToken } from "../src/lib/server/auth";
 const BASE = (process.env.SMOKE_URL || "http://127.0.0.1:3006").replace(/\/$/, "");
 const CONTENT_PAGES = Number(process.env.SMOKE_CONTENT_PAGES || 25);
 const ROUTES = ["/dashboard", "/content", "/content/new", "/content/new?mode=template", "/sources", "/templates",
-  "/templates/brand-kits", "/caption-profiles", "/assets", "/jobs", "/publishing", "/settings", "/users", "/workspaces"];
+  "/templates/brand-kits", "/brand", "/template-bank", "/caption-profiles", "/assets", "/jobs", "/publishing", "/settings", "/users", "/workspaces"];
 /** Routes that intentionally redirect. */
 const EXPECTED_REDIRECTS: Record<string, string> = {};
 
