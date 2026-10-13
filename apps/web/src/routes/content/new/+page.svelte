@@ -8,14 +8,19 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
 
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
+  import EasyCreate from "$lib/components/EasyCreate.svelte";
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
   let workIdentity: WorkIdentity = { title: "", entityType: "anime", season: "" };
 
-  let mode: "template" | "url" | "upload" | "text" = "url";
-  /** Easy mode: the template a new content starts from, with no source needed. */
-  export let data: { templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[] } = {};
+  /** Easy mode ("Mode mudah", the default for creators) first; the other modes are the full options. */
+  export let data: {
+    templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[];
+    easyTemplates?: Array<{ id: string; name: string; type: string; defaultConfig?: Record<string, any> | null }>;
+    templateUses?: Record<string, number>; editorMode?: "easy" | "full";
+  } = {};
+  let mode: "easy" | "template" | "url" | "upload" | "text" = data.editorMode === "easy" ? "easy" : "url";
   // Easy mode offers the workspace's enabled single-image templates, under its names and in its order.
   $: easyTemplates = (data.workspaceTemplates || []).filter((row) => row.isActive)
     .map((row) => ({ row, template: EASY_IMAGE_TEMPLATES.find((item) => item.id === row.id) }))
@@ -67,7 +72,7 @@
   function applySearchParams(params: URLSearchParams) {
     appliedSearch = $page.url.search;
     const nextMode = params.get("mode");
-    if (nextMode === "template" || nextMode === "url" || nextMode === "upload" || nextMode === "text") mode = nextMode;
+    if (nextMode === "easy" || nextMode === "template" || nextMode === "url" || nextMode === "upload" || nextMode === "text") mode = nextMode;
     const easy = easyTemplates.find((item) => item.id === params.get("template"));
     if (mode === "template" && easy) easyTemplateId = easy.id;
     const nextImageMode = params.get("imageMode");
@@ -179,9 +184,24 @@
 
 <svelte:head><title>Create Content · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
-  <h1 class="page-title">Create Content</h1>
-  <p class="text-secondary mb-0">Tambahkan satu source. AI Caption dibuat otomatis; jika source berisi video, draft Studio &amp; Reels juga langsung disiapkan.</p>
+{#if mode === "easy"}
+<div class="easy-page">
+<div class="create-header">
+  <div>
+    <h1 class="page-title">Buat konten</h1>
+    <p class="text-secondary mb-0">Tempel link atau unggah file, pilih format, lalu mulai. Caption dan desain disiapkan otomatis.</p>
+  </div>
+  <a href="/content/new?mode=url" class="btn btn-outline-secondary create-header__switch"><Icon name="sliders" size={16} class="me-1" />Semua opsi</a>
+</div>
+<EasyCreate workspaceTemplates={data.workspaceTemplates || []} templates={data.easyTemplates || []} templateUses={data.templateUses || {}} />
+</div>
+{:else}
+<div class="create-header">
+  <div>
+    <h1 class="page-title">Create Content</h1>
+    <p class="text-secondary mb-0">Tambahkan satu source. AI Caption dibuat otomatis; jika source berisi video, draft Studio &amp; Reels juga langsung disiapkan.</p>
+  </div>
+  <a href="/content/new?mode=easy" class="btn btn-outline-secondary create-header__switch"><Icon name="zap" size={16} class="me-1" />Mode mudah</a>
 </div>
 
 {#if errorMessage}
@@ -301,8 +321,14 @@
     </div>
   </div>
 </div>
+{/if}
 
 <style>
+  .easy-page { max-width: 64rem; }
+  .create-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1rem; }
+  .create-header > div { flex: 1 1 18rem; min-width: 0; }
+  .create-header .page-title { margin-bottom: .25rem; }
+  .create-header__switch { min-height: 2.75rem; }
   .source-kind { white-space: normal; }
   .easy-template { border-width: 1px; }
   .easy-template.is-selected { border-color: var(--tblr-primary); box-shadow: 0 0 0 1px var(--tblr-primary); }
