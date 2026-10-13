@@ -92,5 +92,7 @@
 <style>
   .catalog-preview { pointer-events: none; }
   .template-switch { min-height: 2.75rem; display: flex; align-items: center; gap: .5rem; }
+  /* Toggles select in ink; terracotta stays on the one primary action. */
+  .template-switch .form-check-input:checked { background-color: var(--tblr-body-color); border-color: var(--tblr-body-color); }
   .video-placeholder { height: 332px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; }
 </style>

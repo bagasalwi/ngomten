@@ -88,7 +88,9 @@ export async function createWorkspace(input: { name: string; slug: string }) {
   const id = `ws_${input.slug.replace(/-/g, "_").slice(0, 40)}_${Math.random().toString(36).slice(2, 6)}`;
   const templates = await db.select({ id: schema.templates.id }).from(schema.templates);
   await db.transaction(async (tx) => {
-    await tx.insert(schema.workspaces).values({ id, name: input.name, slug: input.slug, createdAt: now, updatedAt: now });
+    // created_at from the database clock, like the Mokultur row from 0016: workspaces are ordered by
+    // it ("first workspace"), and drizzle writes Date values as UTC while current_timestamp() is local.
+    await tx.insert(schema.workspaces).values({ id, name: input.name, slug: input.slug });
     if (templates.length) {
       await tx.insert(schema.workspaceTemplates).values(templates.map((template, index) => ({
         workspaceId: id, templateId: template.id, defaultConfig: {}, isEnabled: true, sort: index, createdAt: now, updatedAt: now,
