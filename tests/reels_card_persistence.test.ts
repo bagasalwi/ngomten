@@ -15,8 +15,11 @@ test.skipIf(!dbTestsAllowed("RUN_REELS_DB_TESTS"))("Reels output creation and AP
   try {
     const output = await contentEngine.createOutput({ contentId: id, type: "video", name: "Reels validation", templateId: "tmpl_mokultur_reels_card", config: { headline: "Fixture headline" } });
     outputId = output.id;
-    expect(output.config.cardStartSeconds).toBe(0);
-    expect(output.config.cardDurationSeconds).toBe(5);
+    // New outputs start from the workspace's saved Reels Card default (Mokultur may have saved "until the end" = null).
+    const [own] = await db.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.templateId, "tmpl_mokultur_reels_card"));
+    const savedDefault = (own?.defaultConfig || {}) as Record<string, any>;
+    expect(output.config.cardStartSeconds).toBe(savedDefault.cardStartSeconds ?? 0);
+    expect(output.config.cardDurationSeconds).toBe("cardDurationSeconds" in savedDefault ? savedDefault.cardDurationSeconds : 5);
     expect(output.templateVersion).toBeGreaterThanOrEqual(1);
     const patch = (config: unknown) => PATCH({ params: { id: outputId }, locals: workspaceLocals(), request: new Request("http://localhost/api/outputs/test", { method: "PATCH", body: JSON.stringify({ config, templateId: output.templateId }) }) } as any);
     const response = await patch({ ...output.config, cardStartSeconds: 2, cardDurationSeconds: null, cardBg: "#FFEECC", logoOpacity: .7 });
@@ -49,7 +52,7 @@ test.skipIf(!dbTestsAllowed("RUN_REELS_DB_TESTS"))("workspace defaults remain wo
   await db.insert(schema.users).values(user);
   await db.insert(schema.templates).values({ id, slug: id, name: "Disposable Reels defaults fixture", type: "video", renderer: "html", defaultConfig: REELS_CARD_DEFAULTS, schema: {} });
   let role: "admin" | "creator" = "creator";
-  const update = (authenticated: boolean, config: Record<string, unknown>) => PATCH({ params: { id }, locals: workspaceLocals(authenticated ? user : null, role), url: new URL("http://localhost/api/templates/test/default-config"), request: new Request("http://localhost/api/templates/test/default-config", { method: "PATCH", headers: { origin: "http://localhost" }, body: JSON.stringify({ config }) }) } as any);
+  const update = (authenticated: boolean, config: Record<string, unknown>) => (PATCH({ params: { id }, locals: workspaceLocals(authenticated ? user : null, role), url: new URL("http://localhost/api/templates/test/default-config"), request: new Request("http://localhost/api/templates/test/default-config", { method: "PATCH", headers: { origin: "http://localhost" }, body: JSON.stringify({ config }) }) } as any) as Promise<Response>).catch((error: any) => ({ status: error.status }) as Response);
   try {
     expect((await update(false, REELS_CARD_DEFAULTS)).status).toBe(401);
     expect((await update(true, REELS_CARD_DEFAULTS)).status).toBe(403);
