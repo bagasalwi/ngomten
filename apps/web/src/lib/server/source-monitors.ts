@@ -1,5 +1,5 @@
 import { parseOutputRequests } from "$lib/output-formats";
-import { createSourceMonitorStore, ensureSourceMonitorPoll, type SourceMonitor } from "@mokusocial/content-engine";
+import { createSourceMonitorStore, enabledTemplateIds, ensureSourceMonitorPoll, type SourceMonitor } from "@mokusocial/content-engine";
 import {
   MONITOR_KINDS,
   MonitorInputError,
@@ -68,6 +68,14 @@ export function parseMonitorInput(body: any, existing?: SourceMonitor | null): M
     intervalMinutes: body?.intervalMinutes === undefined && existing ? existing.intervalMinutes : normalizeIntervalMinutes(body?.intervalMinutes),
     options,
   };
+}
+
+/** Per-source outputs may only use templates the workspace enabled (and the bank has active). */
+export async function assertMonitorOutputsEnabled(workspaceId: string, input: MonitorInput): Promise<void> {
+  const outputs = input.options.outputs || [];
+  if (!outputs.length) return;
+  const enabled = await enabledTemplateIds(workspaceId);
+  if (outputs.some((output) => !enabled.has(output.templateId))) throw new MonitorInputError("Template yang dipilih sedang tidak aktif di workspace ini.");
 }
 
 /** One quick read so the editor learns about a wrong handle or a non-feed URL right away. */

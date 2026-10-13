@@ -12,12 +12,12 @@ export const OUTPUT_FORMATS: ReadonlyArray<{ id: OutputFormat; label: string; ic
 
 /** Video templates whose built-in defaults produce a complete reel without extra setup. */
 export const VIDEO_OUTPUT_TEMPLATES: ReadonlyArray<{ id: string; name: string }> = [
-  { id: "tmpl_mokultur_white_reels", name: "Mokultur Classic White" },
-  { id: REELS_CARD_ID, name: "Mokultur Reels Card" },
+  { id: "tmpl_mokultur_white_reels", name: "Classic White" },
+  { id: REELS_CARD_ID, name: "Reels Card" },
   { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight" },
   { id: "tmpl_culture_collage_reels", name: "Culture Collage" },
-  { id: "tmpl_mokultur_music_lyrics", name: "Mokultur Music" },
-  { id: HIGHLIGHT_ID, name: "Mokultur Highlight" },
+  { id: "tmpl_mokultur_music_lyrics", name: "Music" },
+  { id: HIGHLIGHT_ID, name: "Highlight" },
 ];
 
 /** The templates the app already starts each format with (worker reel, upload image default). */
@@ -29,14 +29,30 @@ export const DEFAULT_OUTPUT_TEMPLATE: Record<OutputFormat, string> = {
 
 export const MAX_OUTPUT_REQUESTS = OUTPUT_FORMATS.length;
 
-/** Template choices for one format; `inactiveIds` hides templates an admin switched off. */
-export function templatesForFormat(format: OutputFormat, inactiveIds?: Iterable<string> | null): Array<{ id: string; name: string }> {
+/** A template as a workspace offers it (listWorkspaceTemplates): usable when isActive, under its own name. */
+export interface WorkspaceTemplateChoice { id: string; name?: string | null; isActive?: boolean | null }
+
+/**
+ * Template choices for one format. With the workspace's templates, only the ones it enabled (and
+ * the bank has active), under the workspace's names, in its order; possibly none. Without, every
+ * template that fits the format (validation).
+ */
+export function templatesForFormat(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null): Array<{ id: string; name: string }> {
   const all = format === "video"
     ? [...VIDEO_OUTPUT_TEMPLATES]
     : IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(format)).map(({ id, name }) => ({ id, name }));
-  const inactive = new Set(inactiveIds || []);
-  const available = all.filter((template) => !inactive.has(template.id));
-  return available.length ? available : all;
+  if (!workspaceTemplates) return all;
+  return workspaceTemplates
+    .filter((template) => template.isActive)
+    .map((template) => ({ template, fits: all.find((item) => item.id === template.id) }))
+    .filter((entry): entry is { template: WorkspaceTemplateChoice; fits: { id: string; name: string } } => Boolean(entry.fits))
+    .map(({ template, fits }) => ({ id: fits.id, name: template.name || fits.name }));
+}
+
+/** The format's default template when the workspace offers it, else its first one (undefined: none). */
+export function defaultTemplateFor(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null): string | undefined {
+  const choices = templatesForFormat(format, workspaceTemplates);
+  return choices.find((template) => template.id === DEFAULT_OUTPUT_TEMPLATE[format])?.id ?? choices[0]?.id;
 }
 
 export function isTemplateForFormat(format: OutputFormat, templateId: string): boolean {
@@ -80,8 +96,14 @@ export function orderOutputRequests(requests: OutputRequest[]): OutputRequest[] 
 
 /** What a source produces when nobody touches "Buat juga": the worker reel, the upload image draft, or nothing. */
 export type OutputSourceKind = "video" | "image" | "none";
-export function defaultOutputPlan(kind: OutputSourceKind, imageMode: "single" | "carousel" = "single", imageTemplateId = DEFAULT_OUTPUT_TEMPLATE.single): OutputRequest[] {
-  if (kind === "video") return [{ format: "video", templateId: DEFAULT_OUTPUT_TEMPLATE.video }];
-  if (kind === "image") return [{ format: imageMode, templateId: imageTemplateId }];
-  return [];
+export function defaultOutputPlan(kind: OutputSourceKind, imageMode: "single" | "carousel" = "single", imageTemplateId = DEFAULT_OUTPUT_TEMPLATE.single, workspaceTemplates?: WorkspaceTemplateChoice[] | null): OutputRequest[] {
+  if (!workspaceTemplates) {
+    if (kind === "video") return [{ format: "video", templateId: DEFAULT_OUTPUT_TEMPLATE.video }];
+    if (kind === "image") return [{ format: imageMode, templateId: imageTemplateId }];
+    return [];
+  }
+  // Only templates the workspace enabled; a format it offers none for starts without an output.
+  const pick = (format: OutputFormat, preferred?: string) => templatesForFormat(format, workspaceTemplates).some((template) => template.id === preferred) ? preferred : defaultTemplateFor(format, workspaceTemplates);
+  const templateId = kind === "video" ? pick("video", DEFAULT_OUTPUT_TEMPLATE.video) : kind === "image" ? pick(imageMode, imageTemplateId) : undefined;
+  return templateId ? [{ format: kind === "video" ? "video" : imageMode, templateId }] : [];
 }

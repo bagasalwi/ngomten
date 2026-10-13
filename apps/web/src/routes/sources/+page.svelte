@@ -18,7 +18,7 @@
   type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; outputs: OutputRequest[]; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
 
   const KIND_META: Record<Kind, { label: string; icon: string; targetLabel: string; placeholder: string; hint: string }> = {
-    youtube: { label: "YouTube", icon: "youtube", targetLabel: "Channel YouTube", placeholder: "@mokultur atau https://www.youtube.com/@…", hint: "Handle, link channel, atau ID channel (UC…). Dibaca dari feed RSS resmi YouTube." },
+    youtube: { label: "YouTube", icon: "youtube", targetLabel: "Channel YouTube", placeholder: "@namachannel atau https://www.youtube.com/@…", hint: "Handle, link channel, atau ID channel (UC…). Dibaca dari feed RSS resmi YouTube." },
     rss: { label: "RSS / Atom", icon: "rss", targetLabel: "URL feed", placeholder: "https://situs-berita.com/feed", hint: "Link post X/YouTube/TikTok/Facebook di feed diimpor seperti \"Dari link\"; artikel lain jadi konten teks." },
     x: { label: "X", icon: "x", targetLabel: "Akun X", placeholder: "@username", hint: "Post baru dari akun ini. Balasan dan repost dilewati kecuali dicentang." },
     tiktok: { label: "TikTok", icon: "tiktok", targetLabel: "Akun TikTok", placeholder: "@username", hint: "Video baru dari akun publik." },
@@ -115,7 +115,7 @@
   function outputSummary(outputs: OutputRequest[]) {
     return outputs.map((output) => {
       const format = OUTPUT_FORMATS.find((item) => item.id === output.format)?.label || output.format;
-      const template = templatesForFormat(output.format).find((item) => item.id === output.templateId)?.name;
+      const template = (templatesForFormat(output.format, data.workspaceTemplates).find((item) => item.id === output.templateId) || templatesForFormat(output.format).find((item) => item.id === output.templateId))?.name;
       return template ? `${format} (${template})` : format;
     }).join(" · ");
   }
@@ -394,11 +394,11 @@
         {/if}
         <div class="col-12">
           <label class="form-label" for="source-context">Konteks editorial (opsional)</label>
-          <textarea id="source-context" class="form-control" rows="2" maxlength="2000" bind:value={form.context} placeholder="Contoh: Berita anime musim gugur untuk Mokultur"></textarea>
+          <textarea id="source-context" class="form-control" rows="2" maxlength="2000" bind:value={form.context} placeholder="Contoh: Berita anime musim gugur"></textarea>
           <div class="form-hint">Ditambahkan ke setiap konten. Membantu caption AI saat deskripsi sumber kosong.</div>
         </div>
         <div class="col-12">
-          <OutputFormatPicker value={form.outputs} minSelected={0} legend="Output otomatis (opsional)"
+          <OutputFormatPicker value={form.outputs} minSelected={0} legend="Output otomatis (opsional)" workspaceTemplates={data.workspaceTemplates || []}
             hint="Output yang langsung dibuat untuk setiap konten dari sumber ini. Kosongkan untuk memakai draft bawaan (Reels Classic White untuk video)."
             on:change={(event) => (form.outputs = event.detail)} />
         </div>

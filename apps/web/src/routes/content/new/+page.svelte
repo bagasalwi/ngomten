@@ -9,14 +9,20 @@
 
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
-  import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind } from "$lib/output-formats";
+  import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
   let workIdentity: WorkIdentity = { title: "", entityType: "anime", season: "" };
 
   let mode: "template" | "url" | "upload" | "text" = "url";
   /** Easy mode: the template a new content starts from, with no source needed. */
-  let easyTemplateId = EASY_IMAGE_TEMPLATES[0]?.id || "";
-  export let data: { templateDefaults?: Record<string, Record<string, any>>; inactiveTemplateIds?: string[] } = {};
+  export let data: { templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[] } = {};
+  // Easy mode offers the workspace's enabled single-image templates, under its names and in its order.
+  $: easyTemplates = (data.workspaceTemplates || []).filter((row) => row.isActive)
+    .map((row) => ({ row, template: EASY_IMAGE_TEMPLATES.find((item) => item.id === row.id) }))
+    .filter((entry): entry is { row: WorkspaceTemplateChoice; template: (typeof EASY_IMAGE_TEMPLATES)[number] } => Boolean(entry.template))
+    .map(({ row, template }) => ({ ...template, name: row.name || template.name }));
+  let easyTemplateId = "";
+  $: if (!easyTemplates.some((template) => template.id === easyTemplateId)) easyTemplateId = easyTemplates[0]?.id || "";
   /** Built-in defaults plus the admin-saved default, the same layering a new output gets. */
   const easyStyle = (id: string) => { const d = resolveTemplateConfig(id, data.templateDefaults?.[id]) as Record<string, any>; return { ...d, ...(d.editorialStyle || {}) }; };
   let sourceUrl = "";
@@ -36,7 +42,7 @@
     : mode === "upload" && sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/")) ? "image"
     : mode === "upload" && sourceFiles.some((file) => file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) ? "video"
     : "none") as OutputSourceKind;
-  $: defaultPlan = defaultOutputPlan(sourceKind, imageMode, imageTemplateId);
+  $: defaultPlan = defaultOutputPlan(sourceKind, imageMode, imageTemplateId, data.workspaceTemplates || []);
   let outputPlan: OutputRequest[] = [];
   let planTouched = false;
   let planKind = "";
@@ -62,7 +68,7 @@
     appliedSearch = $page.url.search;
     const nextMode = params.get("mode");
     if (nextMode === "template" || nextMode === "url" || nextMode === "upload" || nextMode === "text") mode = nextMode;
-    const easy = EASY_IMAGE_TEMPLATES.find((item) => item.id === params.get("template"));
+    const easy = easyTemplates.find((item) => item.id === params.get("template"));
     if (mode === "template" && easy) easyTemplateId = easy.id;
     const nextImageMode = params.get("imageMode");
     if (nextImageMode === "single" || nextImageMode === "carousel") imageMode = nextImageMode;
@@ -124,7 +130,7 @@
     const requestedOutputs = orderedPlan.length > 0 && (planTouched || !sameOutputRequests(orderedPlan, defaultPlan)) ? orderedPlan : undefined;
     // A requested single image uses the first images it can hold; only the default path rejects extras.
     if (!requestedOutputs && mode === "upload" && imageMode === "single" && imageTemplateId === newsNewTemplateId && sourceFiles.length > 3) {
-      errorMessage = "Mokultur News New menerima maksimal 3 gambar untuk satu output.";
+      errorMessage = "Template News New menerima maksimal 3 gambar untuk satu output.";
       return;
     }
 
@@ -208,8 +214,9 @@
         <fieldset>
           <legend class="form-label mb-1">Pilih template</legend>
           <p class="form-hint mb-3">Tanpa link atau konteks. Template terbuka dengan placeholder, lalu isi gambar, kategori, judul, sumber, dan byline.</p>
+          {#if !easyTemplates.length}<p class="form-hint mb-3" role="note">Belum ada template gambar tunggal yang aktif di workspace ini. Admin workspace bisa menambahkannya dari bank di halaman Template.</p>{/if}
           <div class="row row-cards g-2">
-            {#each EASY_IMAGE_TEMPLATES as template (template.id)}
+            {#each easyTemplates as template (template.id)}
               <div class="col-6 col-sm-4 col-lg-3">
                 <button type="button" class="card card-sm card-link w-100 h-100 text-start easy-template" aria-pressed={easyTemplateId === template.id} class:is-selected={easyTemplateId === template.id} on:click={() => (easyTemplateId = template.id)} on:dblclick={startFromTemplate}>
                   <span class="card-body p-2 d-block">
@@ -265,7 +272,7 @@
       {/if}
 
       {#if showOutputPlan}
-        <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} inactiveTemplateIds={data.inactiveTemplateIds || []} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
+        <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
       {/if}
 
       {#if mode !== "template"}

@@ -1,32 +1,81 @@
 <script lang="ts">
-  import EditorialPreview from '$lib/components/EditorialPreview.svelte';
-  import ScaledPreview from '$lib/components/ScaledPreview.svelte';
+  import TemplatePreview from '$lib/components/TemplatePreview.svelte';
   import Icon from '$lib/components/Icon.svelte';
-  import { imageDesignForTemplate, getBuiltInTemplateDefaults, easyImageTemplate } from '@mokusocial/template-engine';
+  import { modal } from '$lib/modal';
+  import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults } from '@mokusocial/template-engine';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/stores';
   export let data;
-  $: templates = data.templates || [];
-  let toggling = '';
-  let toggleError = '';
 
-  /** Switch a template on or off for this workspace only; the bank and other workspaces keep theirs. */
-  async function setEnabled(templateId: string, isEnabled: boolean) {
-    toggling = templateId;
-    toggleError = '';
+  type Row = { id: string; name: string; bankName: string; displayName: string | null; type: string; isActive: boolean; bankActive: boolean; isEnabled: boolean; sort: number; defaultConfig: Record<string, any> };
+  $: templates = (data.templates || []) as Row[];
+  // This workspace's templates (in its order) and the rest of the bank it may add.
+  $: mine = templates.filter((template) => template.isEnabled);
+  $: addable = templates.filter((template) => !template.isEnabled && template.bankActive);
+
+  let filter = 'all';
+  $: visible = mine.filter((template) => filter === 'all' || template.type === filter);
+  let busy = '';
+  let notice = '';
+  let noticeTone: 'success' | 'error' = 'success';
+
+  async function call(url: string, method: string, body: unknown) {
+    const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || payload.error || 'Permintaan gagal. Coba lagi.');
+    return payload;
+  }
+  async function run(key: string, action: () => Promise<unknown>, success: string) {
+    busy = key;
+    notice = '';
     try {
-      const response = await fetch(`/api/templates/${templateId}/enabled`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isEnabled }) });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || payload.error || 'Template gagal diubah.');
+      await action();
       await invalidateAll();
+      notice = success;
+      noticeTone = 'success';
     } catch (error) {
-      toggleError = error instanceof Error ? error.message : 'Template gagal diubah.';
+      notice = error instanceof Error ? error.message : 'Permintaan gagal.';
+      noticeTone = 'error';
     } finally {
-      toggling = '';
+      busy = '';
     }
   }
-  let filter = 'all';
-  $: visible = templates.filter(t => filter === 'all' || t.type === filter);
+
+  const add = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, 'PATCH', { isEnabled: true }), `“${template.name}” ditambahkan ke workspace.`);
+  const remove = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, 'PATCH', { isEnabled: false }), `“${template.name}” dihapus dari workspace. Output yang sudah ada tetap bisa diedit dan dirender.`);
+  function move(template: Row, step: -1 | 1) {
+    const ids = mine.map((item) => item.id);
+    const index = ids.indexOf(template.id);
+    const target = index + step;
+    if (target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    return run(template.id, () => call('/api/templates/order', 'PUT', { templateIds: ids }), 'Urutan template disimpan.');
+  }
+
+  // Rename (this workspace's display name).
+  let renaming: Row | null = null;
+  let renameDraft = '';
+  let renameError = '';
+  function openRename(template: Row) { renaming = template; renameDraft = template.displayName || ''; renameError = ''; }
+  async function saveRename() {
+    if (!renaming) return;
+    const template = renaming;
+    renameError = '';
+    try {
+      await call(`/api/templates/${template.id}`, 'PATCH', { displayName: renameDraft });
+      renaming = null;
+      await invalidateAll();
+      notice = renameDraft.trim() ? `Nama tampilan disimpan.` : `Nama kembali ke nama bank “${template.bankName}”.`;
+      noticeTone = 'success';
+    } catch (error) {
+      renameError = error instanceof Error ? error.message : 'Nama gagal disimpan.';
+    }
+  }
+
+  let bankOpen = false;
+  let bankFilter = 'all';
+  $: bankVisible = addable.filter((template) => bankFilter === 'all' || template.type === bankFilter);
+  const size = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return `${d.width || 1080} × ${d.height || (template.type === 'video' ? 1920 : 1350)}`; };
 </script>
 
 <svelte:head><title>Template · Mokusocial</title></svelte:head>
@@ -35,64 +84,126 @@
   <div class="row align-items-end g-3">
     <div class="col">
       <h1 class="page-title">Template</h1>
-      <p class="text-secondary mb-0">Template untuk {$page.data.workspace?.name || 'workspace ini'}. Simpan default dari editor konten ("Simpan sebagai default"); default ini hanya berlaku di workspace ini.</p>
+      <p class="text-secondary mb-0">Template yang dipakai {$page.data.workspace?.name || 'workspace ini'}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default desain disimpan dari editor (“Simpan sebagai default”).</p>
     </div>
-    <div class="col-12 col-sm-auto">
-      <a class="btn btn-outline-secondary w-100" href="/templates/brand-kits"><Icon name="palette" size={16} class="me-1" />Brand kit</a>
-    </div>
-    <div class="col-12 col-sm-auto">
-      <label class="form-label" for="template-filter">Format</label>
-      <select id="template-filter" class="form-select" aria-label="Filter format template" bind:value={filter}>
-        <option value="all">Semua format</option>
-        <option value="carousel">Gambar & carousel</option>
-        <option value="video">Video & reels</option>
-      </select>
+    <div class="col-12 col-sm-auto d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary" href="/brand"><Icon name="brand" size={16} class="me-1" />Brand</a>
+      <a class="btn btn-outline-secondary" href="/templates/brand-kits"><Icon name="palette" size={16} class="me-1" />Brand kit</a>
+      <button type="button" class="btn btn-primary" on:click={() => (bankOpen = true)}><Icon name="add-template" size={16} class="me-1" />Tambah dari bank</button>
     </div>
   </div>
 </div>
 
-{#if toggleError}<div class="alert alert-danger" role="alert">{toggleError}</div>{/if}
+{#if notice}<div class="alert {noticeTone === 'error' ? 'alert-danger' : 'alert-success'}" role="status">{notice}</div>{/if}
 
-<div class="row row-cards g-3">
-  {#each visible as template (template.id)}
-    {@const design = imageDesignForTemplate(template.id)}
-    {@const defaults = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }}
-    <div class="col-sm-6 col-lg-4 col-xl-3">
-      <article class="card h-100">
-        {#if design}
-          <div class="card-body bg-surface-secondary catalog-preview" aria-label={`Contoh ${template.name}`}>
-            <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{design, headline:'Cerita di balik layar', category:'KNOW YOUR CULTURE', summary:'Ruang untuk perspektif, detail, dan cerita pilihan Anda.', facts:'Judul: Pilihan Anda\nFormat: Film / anime', style:{...defaults,...defaults.editorialStyle}}} /></ScaledPreview>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <div class="seg" role="group" aria-label="Filter format template">
+    {#each [{ id: 'all', label: 'Semua' }, { id: 'carousel', label: 'Gambar & carousel' }, { id: 'video', label: 'Video & reels' }] as option}
+      <button type="button" aria-pressed={filter === option.id} on:click={() => (filter = option.id)}>{option.label}</button>
+    {/each}
+  </div>
+  <span class="text-secondary small ms-auto tabular-nums">{mine.length} template aktif · {addable.length} lagi di bank</span>
+</div>
+
+{#if visible.length}
+  <div class="row row-cards g-3">
+    {#each visible as template (template.id)}
+      {@const design = imageDesignForTemplate(template.id)}
+      {@const position = mine.findIndex((item) => item.id === template.id)}
+      <div class="col-sm-6 col-lg-4 col-xl-3">
+        <article class="card h-100" aria-label={`Template ${template.name}`}>
+          <div class="card-body bg-surface-secondary catalog-preview"><TemplatePreview {template} /></div>
+          <div class="card-body">
+            <h2 class="card-title mb-1">{template.name}</h2>
+            <p class="text-secondary small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}{#if template.displayName} · bank: {template.bankName}{/if}</p>
+            {#if !template.bankActive}<p class="small text-warning mb-0 mt-1">Dinonaktifkan di bank oleh App Admin; tidak bisa dipilih untuk output baru.</p>{/if}
+          </div>
+          <div class="card-footer vstack gap-2">
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-ghost-secondary btn-icon template-icon" aria-label={`Naikkan ${template.name}`} disabled={position <= 0 || !!busy} on:click={() => move(template, -1)}><Icon name="arrow-up" size={16} /></button>
+              <button type="button" class="btn btn-ghost-secondary btn-icon template-icon" aria-label={`Turunkan ${template.name}`} disabled={position >= mine.length - 1 || !!busy} on:click={() => move(template, 1)}><Icon name="arrow-down" size={16} /></button>
+              <button type="button" class="btn btn-ghost-secondary flex-grow-1" on:click={() => openRename(template)}><Icon name="edit" size={15} class="me-1" />Ganti nama</button>
+              <button type="button" class="btn btn-ghost-secondary btn-icon template-icon template-remove" aria-label={`Hapus ${template.name} dari workspace`} disabled={!!busy} on:click={() => remove(template)}><Icon name="trash" size={16} /></button>
+            </div>
+            <a class="btn btn-outline-secondary w-100" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}>Buat konten <Icon name="plus" size={14} class="ms-1" /></a>
+          </div>
+        </article>
+      </div>
+    {/each}
+  </div>
+{:else}
+  <div class="card">
+    <div class="empty">
+      <div class="empty-icon"><Icon name="templates" size={40} /></div>
+      <p class="empty-title">{mine.length ? 'Tidak ada template untuk format ini' : 'Belum ada template di workspace ini'}</p>
+      <p class="empty-subtitle text-secondary">Tambahkan layout dari bank template. Creator hanya bisa memakai template yang ada di sini.</p>
+      <div class="empty-action"><button type="button" class="btn btn-outline-secondary" on:click={() => (bankOpen = true)}><Icon name="add-template" size={16} class="me-1" />Tambah dari bank</button></div>
+    </div>
+  </div>
+{/if}
+
+{#if bankOpen}
+  <dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby="bank-title" use:modal={bankOpen} on:close={() => (bankOpen = false)}>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="bank-title">Tambah dari bank template</h2>
+        <button type="button" class="btn-close" aria-label="Tutup" on:click={() => (bankOpen = false)}></button>
+      </div>
+      <div class="modal-body">
+        <div class="seg mb-3" role="group" aria-label="Filter format bank">
+          {#each [{ id: 'all', label: 'Semua' }, { id: 'carousel', label: 'Gambar & carousel' }, { id: 'video', label: 'Video & reels' }] as option}
+            <button type="button" aria-pressed={bankFilter === option.id} on:click={() => (bankFilter = option.id)}>{option.label}</button>
+          {/each}
+        </div>
+        {#if bankVisible.length}
+          <div class="row g-3">
+            {#each bankVisible as template (template.id)}
+              <div class="col-sm-6 col-lg-4">
+                <article class="card h-100" aria-label={`Bank ${template.name}`}>
+                  <div class="card-body bg-surface-secondary catalog-preview"><TemplatePreview {template} baseWidth={200} /></div>
+                  <div class="card-body">
+                    <h3 class="card-title mb-1">{template.bankName}</h3>
+                    <p class="text-secondary small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}</p>
+                  </div>
+                  <div class="card-footer"><button type="button" class="btn btn-outline-secondary w-100" disabled={busy === template.id} on:click={() => add(template)}><Icon name="plus" size={15} class="me-1" />{busy === template.id ? 'Menambahkan…' : 'Tambah'}</button></div>
+                </article>
+              </div>
+            {/each}
           </div>
         {:else}
-          <div class="card-body bg-surface-secondary video-placeholder text-secondary">
-            <Icon name="film" size={36} />
-            <span>Template video</span>
-            <span class="small">{defaults.width || 1080} × {defaults.height || 1920}</span>
-          </div>
+          <p class="text-secondary mb-0">Semua template aktif di bank sudah ada di workspace ini.</p>
         {/if}
-        <div class="card-body">
-          <h2 class="card-title mb-1">{template.name}</h2>
-          <p class="text-secondary small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {defaults.width || 1080} × {defaults.height || 1350}</p>
-        </div>
-        <div class="card-footer vstack gap-2">
-          <label class="form-check form-switch mb-0 template-switch">
-            <input class="form-check-input" type="checkbox" checked={template.isEnabled !== false} disabled={toggling === template.id} on:change={(event) => setEnabled(template.id, event.currentTarget.checked)} />
-            <span class="form-check-label">Aktif di workspace ini</span>
-          </label>
-          <a class="btn btn-outline-primary w-100" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}>Buat konten <Icon name="plus" size={14} class="ms-1" /></a>
-        </div>
-      </article>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" on:click={() => (bankOpen = false)}>Selesai</button></div>
     </div>
-  {/each}
-</div>
-{#if !visible.length}
-  <div class="card"><div class="empty"><p class="empty-title">Belum ada template untuk format ini.</p></div></div>
+  </dialog>
+{/if}
+
+{#if renaming}
+  <dialog class="app-dialog" aria-labelledby="rename-title" use:modal={!!renaming} on:close={() => (renaming = null)}>
+    <form class="modal-content" on:submit|preventDefault={saveRename}>
+      <div class="modal-header">
+        <h2 class="modal-title" id="rename-title">Nama template di workspace ini</h2>
+        <button type="button" class="btn-close" aria-label="Tutup" on:click={() => (renaming = null)}></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label" for="template-display-name">Nama tampilan</label>
+        <input id="template-display-name" class="form-control" type="text" maxlength="120" placeholder={renaming.bankName} bind:value={renameDraft} />
+        <p class="form-hint mb-0">Kosongkan untuk memakai nama di bank: “{renaming.bankName}”.</p>
+        {#if renameError}<p class="text-danger small mb-0 mt-2" role="alert">{renameError}</p>{/if}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" on:click={() => (renaming = null)}>Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan nama</button>
+      </div>
+    </form>
+  </dialog>
 {/if}
 
 <style>
   .catalog-preview { pointer-events: none; }
-  .template-switch { min-height: 2.75rem; display: flex; align-items: center; gap: .5rem; }
-  /* Toggles select in ink; terracotta stays on the one primary action. */
-  .template-switch .form-check-input:checked { background-color: var(--tblr-body-color); border-color: var(--tblr-body-color); }
-  .video-placeholder { height: 332px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; }
+  .template-icon { min-width: 2.75rem; min-height: 2.75rem; }
+  /* Quiet destruction: secondary at rest, danger on hover or focus. */
+  .template-remove { color: var(--tblr-secondary-color); }
+  .template-remove:hover, .template-remove:focus-visible { color: var(--tblr-danger); }
 </style>

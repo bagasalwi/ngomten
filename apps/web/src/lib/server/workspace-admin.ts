@@ -2,6 +2,7 @@
 import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { contentEngine } from "@mokusocial/content-engine";
+import { starterCaptionProfileRow } from "./caption-profiles";
 
 export interface WorkspaceMemberRow {
   userId: string;
@@ -89,20 +90,43 @@ export async function membershipsByUser(userIds: string[]) {
   return result;
 }
 
-/** A new workspace: every catalogue template enabled, with empty defaults (code defaults apply). */
+/**
+ * Templates a new workspace starts with (the rest stays one click away in "Tambah dari bank"):
+ * the Classic White reel and the main image designs. They include every format's default
+ * template (output-formats.ts DEFAULT_OUTPUT_TEMPLATE and the worker's automatic drafts), so
+ * "Buat juga", uploads and monitors work from day one, and they need no setup beyond the brand.
+ * Specialised layouts (Reels Card, Music, Highlight, the dark news reels, pop-culture reels,
+ * Cinema/Notes/Spotlight and the first-generation templates) are added when a media wants them.
+ */
+export const DEFAULT_WORKSPACE_TEMPLATE_IDS = [
+  "tmpl_mokultur_white_reels",
+  "tmpl_mokultur_white_images",
+  "tmpl_mokultur_single_image",
+  "tmpl_mokultur_news_poster_images",
+  "tmpl_mokultur_news_new_images",
+  "tmpl_mokultur_fact_card_images",
+] as const;
+
+/**
+ * A new workspace: an empty brand (its admin fills it in on /brand), the neutral starter caption
+ * profile, and the default template set (those active in the bank), with empty defaults.
+ */
 export async function createWorkspace(input: { name: string; slug: string }) {
   const now = new Date();
   const id = `ws_${input.slug.replace(/-/g, "_").slice(0, 40)}_${Math.random().toString(36).slice(2, 6)}`;
-  const templates = await db.select({ id: schema.templates.id }).from(schema.templates);
+  const bank = await db.select({ id: schema.templates.id }).from(schema.templates)
+    .where(and(inArray(schema.templates.id, [...DEFAULT_WORKSPACE_TEMPLATE_IDS]), eq(schema.templates.isActive, true)));
+  const templateIds = DEFAULT_WORKSPACE_TEMPLATE_IDS.filter((templateId) => bank.some((row) => row.id === templateId));
   await db.transaction(async (tx) => {
-    // created_at from the database clock, like the Mokultur row from 0016: workspaces are ordered by
+    // created_at from the database clock, like the first workspace's row from 0016: workspaces are ordered by
     // it ("first workspace"), and drizzle writes Date values as UTC while current_timestamp() is local.
     await tx.insert(schema.workspaces).values({ id, name: input.name, slug: input.slug });
-    if (templates.length) {
-      await tx.insert(schema.workspaceTemplates).values(templates.map((template, index) => ({
-        workspaceId: id, templateId: template.id, defaultConfig: {}, isEnabled: true, sort: index, createdAt: now, updatedAt: now,
+    if (templateIds.length) {
+      await tx.insert(schema.workspaceTemplates).values(templateIds.map((templateId, index) => ({
+        workspaceId: id, templateId, defaultConfig: {}, isEnabled: true, sort: index, createdAt: now, updatedAt: now,
       })));
     }
+    await tx.insert(schema.captionProfiles).values(starterCaptionProfileRow(id, now));
   });
   return { id, name: input.name, slug: input.slug, createdAt: now };
 }

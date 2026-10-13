@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent } from "@mokusocial/content-engine";
+import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema } from "@mokusocial/shared";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
@@ -16,13 +16,14 @@ async function readOutputRequests(raw: unknown, workspaceId: string): Promise<Ou
   if (raw === undefined || raw === null || raw === "") return null;
   const parsed = parseOutputRequests(raw);
   if (parsed.error !== undefined) throw error(400, parsed.error);
-  const inactive = await db.select({ id: schema.templates.id }).from(schema.templates)
-    .where(and(inArray(schema.templates.id, parsed.requests.map((request) => request.templateId)), eq(schema.templates.isActive, false)));
-  if (inactive.length) throw error(400, "Template yang dipilih sedang tidak aktif.");
-  // Templates switched off in this workspace are not offered either.
-  const disabled = await db.select({ id: schema.workspaceTemplates.templateId }).from(schema.workspaceTemplates)
-    .where(and(eq(schema.workspaceTemplates.workspaceId, workspaceId), eq(schema.workspaceTemplates.isEnabled, false), inArray(schema.workspaceTemplates.templateId, parsed.requests.map((request) => request.templateId))));
-  if (disabled.length) throw error(400, "Template yang dipilih sedang tidak aktif.");
+  // Only templates the workspace took from the bank (enabled there) and the bank still has active.
+  const ids = parsed.requests.map((request) => request.templateId);
+  const rows = await db.select({ id: schema.templates.id, isActive: schema.templates.isActive, isEnabled: schema.workspaceTemplates.isEnabled })
+    .from(schema.templates)
+    .innerJoin(schema.workspaceTemplates, and(eq(schema.workspaceTemplates.templateId, schema.templates.id), eq(schema.workspaceTemplates.workspaceId, workspaceId)))
+    .where(inArray(schema.templates.id, ids));
+  const usable = new Set(rows.filter((row) => row.isActive && row.isEnabled).map((row) => row.id));
+  if (ids.some((id) => !usable.has(id))) throw error(400, "Template yang dipilih sedang tidak aktif.");
   return parsed.requests;
 }
 
@@ -130,9 +131,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       shouldProcess = true;
     }
     let requestedOutputs: Array<{ id: string; type: string }> = [];
+    const brand = await workspaceBrand(workspace.id, db);
     const planFor = (sourceAssetIds: string[], videoAssetId?: string) => buildRequestedOutputInputs({
       contentId: result.content.id, requests: outputRequests!, title: result.content.title, summary: context || sourceText || "",
-      author: currentUser?.name || currentUser?.username || "", sourceAssetIds, videoAssetId,
+      author: currentUser?.name || currentUser?.username || "", sourceAssetIds, videoAssetId, brand,
     });
     if (isImageBatch) {
       const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, result.content.id));
@@ -160,7 +162,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
         }
         await contentEngine.createOutput(buildImageOutputInput({
           contentId: result.content.id, imageMode: effectiveImageMode as "single" | "carousel", imageTemplateId, variantId, sourceAssetIds,
-          title: result.content.title, summary: context || sourceText || "", author: currentUser?.name || currentUser?.username || "",
+          title: result.content.title, summary: context || sourceText || "", author: currentUser?.name || currentUser?.username || "", brand,
         }));
       }
     } else if (outputRequests && result.created) {
@@ -227,6 +229,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     requestedOutputs = await createRequestedOutputs(buildRequestedOutputInputs({
       contentId: result.content.id, requests: outputRequests, title: result.content.title,
       summary: String(body.context || body.sourceText || "").trim(), author: currentUser?.name || currentUser?.username || "",
+      brand: await workspaceBrand(workspace.id, db),
     }), (input) => contentEngine.createOutput(input));
     await contentEngine.enqueueJob(JobType.CONTENT_PROCESS, { contentId: result.content.id });
   }

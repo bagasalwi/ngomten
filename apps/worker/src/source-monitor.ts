@@ -13,6 +13,8 @@ import {
   nextPollAt,
   selectDueMonitors,
   sourceMonitorCreator,
+  enabledTemplateIds,
+  workspaceBrand,
   type SourceMonitor,
   type SourceMonitorItemRow,
   type SourceMonitorStore,
@@ -176,14 +178,19 @@ export async function createMonitorContent(
   request: ContentRequest & { workspaceId: string; createdBy: string; outputs?: MonitorOutputRequest[] },
   engine: Pick<typeof contentEngine, "createFromSource" | "createOutput" | "enqueueJob"> = contentEngine,
 ) {
-  const { outputs, ...contentRequest } = request;
+  const { outputs: requested, ...contentRequest } = request;
+  // A template the workspace switched off since the monitor was saved is skipped.
+  const enabled = request.workspaceId ? await enabledTemplateIds(request.workspaceId) : null;
+  const outputs = enabled ? requested?.filter((output) => enabled.has(output.templateId)) : requested;
   if (!outputs?.length) return engine.createFromSource(contentRequest);
   const result = await engine.createFromSource({ ...contentRequest, enqueueProcessing: false });
   if (!result.created) return result;
   try {
+    // The monitor's workspace brand: its byline signs single images, its tagline seeds News New.
+    const brand = await workspaceBrand(request.workspaceId);
     const inputs = buildRequestedOutputInputs({
       contentId: result.content.id, requests: outputs, title: result.content.title,
-      summary: String(contentRequest.context || contentRequest.sourceText || "").trim(), author: "Mokultur",
+      summary: String(contentRequest.context || contentRequest.sourceText || "").trim(), author: brand.byline, brand,
     });
     await createRequestedOutputs(inputs, (input) => engine.createOutput(input as any));
   } finally {

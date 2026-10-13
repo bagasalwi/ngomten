@@ -1,13 +1,14 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import Icon from "./Icon.svelte";
-  import { DEFAULT_OUTPUT_TEMPLATE, OUTPUT_FORMATS, orderOutputRequests, templatesForFormat, type OutputFormat, type OutputRequest } from "$lib/output-formats";
+  import { DEFAULT_OUTPUT_TEMPLATE, OUTPUT_FORMATS, orderOutputRequests, templatesForFormat, type OutputFormat, type OutputRequest, type WorkspaceTemplateChoice } from "$lib/output-formats";
 
   /** Chosen outputs, in display order (Reels, Carousel, Gambar tunggal). */
   export let value: OutputRequest[] = [];
   /** 1 when the source already makes an output by default, so one always stays chosen. */
   export let minSelected = 1;
-  export let inactiveTemplateIds: string[] = [];
+  /** The workspace's templates (listWorkspaceTemplates): only the enabled ones are offered, under their names. */
+  export let workspaceTemplates: WorkspaceTemplateChoice[] | null = null;
   export let disabled = false;
   /** Extra hint per format, e.g. that a single image uses the first upload. */
   export let notes: Partial<Record<OutputFormat, string>> = {};
@@ -15,7 +16,7 @@
   export let hint = "Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.";
 
   const dispatch = createEventDispatcher<{ change: OutputRequest[] }>();
-  $: options = OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, inactiveTemplateIds) }));
+  $: options = OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, workspaceTemplates) }));
 
   function emit(next: OutputRequest[]) {
     value = orderOutputRequests(next);
@@ -45,10 +46,10 @@
       {@const selected = value.find((request) => request.format === option.id)}
       {@const locked = !!selected && value.length <= minSelected}
       <div class="output-plan__item" class:is-selected={!!selected}>
-        <button type="button" class="output-plan__toggle" aria-pressed={!!selected} aria-describedby={locked ? "output-plan-min" : undefined} on:click={() => toggle(option.id, option.templates)}>
+        <button type="button" class="output-plan__toggle" aria-pressed={!!selected} aria-describedby={locked ? "output-plan-min" : undefined} disabled={!selected && !option.templates.length} on:click={() => toggle(option.id, option.templates)}>
           <span class="output-plan__check" aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={14} /></span>
           <Icon name={option.icon} size={18} />
-          <span class="min-w-0"><strong>{option.label}</strong><small>{option.hint}</small></span>
+          <span class="min-w-0"><strong>{option.label}</strong><small>{option.templates.length ? option.hint : "Belum ada template aktif di workspace ini"}</small></span>
         </button>
         {#if selected}
           <label class="output-plan__template">
@@ -82,5 +83,5 @@
   .output-plan__check { display: inline-grid; width: 1.25rem; height: 1.25rem; flex-shrink: 0; place-items: center; border: 1px solid var(--tblr-border-color-active); border-radius: .3rem; color: var(--tblr-secondary-color); }
   .output-plan__toggle[aria-pressed="true"] .output-plan__check { border-color: var(--tblr-body-color); background: var(--tblr-body-color); color: var(--tblr-bg-surface); }
   .output-plan__template { display: block; min-width: 0; margin: 0; }
-  fieldset:disabled .output-plan__toggle { cursor: not-allowed; opacity: .6; }
+  fieldset:disabled .output-plan__toggle, .output-plan__toggle:disabled { cursor: not-allowed; opacity: .6; }
 </style>

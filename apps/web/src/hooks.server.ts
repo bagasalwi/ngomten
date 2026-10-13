@@ -6,7 +6,7 @@ import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } fro
 function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
   if (pathname === NO_WORKSPACE_PATH || pathname.startsWith("/api/auth/")) return true;
   // The App Admin creates the first workspace and its members.
-  return appAdmin && ["/workspaces", "/users", "/settings", "/jobs", "/api/workspaces", "/api/users", "/api/settings", "/api/jobs"]
+  return appAdmin && ["/workspaces", "/users", "/settings", "/jobs", "/template-bank", "/api/workspaces", "/api/users", "/api/settings", "/api/jobs", "/api/template-bank"]
     .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 

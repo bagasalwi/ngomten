@@ -5,7 +5,7 @@ import { listSourceMonitors } from "@mokusocial/content-engine";
 import { MonitorInputError } from "@mokusocial/source-adapters";
 import { and, eq } from "drizzle-orm";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
-import { errorMessage, monitorKinds, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";
+import { assertMonitorOutputsEnabled, errorMessage, monitorKinds, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";
 
 export const GET: RequestHandler = async ({ locals }) => {
   const { workspace } = requireWorkspaceAdmin(locals);
@@ -18,6 +18,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   let input;
   try {
     input = parseMonitorInput(body);
+    await assertMonitorOutputsEnabled(workspace.id, input);
   } catch (error) {
     if (error instanceof MonitorInputError) return json({ error: error.message }, { status: 400 });
     throw error;
