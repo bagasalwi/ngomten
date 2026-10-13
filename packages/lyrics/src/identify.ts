@@ -71,6 +71,24 @@ export function guessSongFromTitle(title: string | null | undefined): SongIdenti
   return null;
 }
 
+/** Words around a song title in headlines and upload titles, never part of the title itself. */
+const TITLE_NOISE = /\b(?:opening|ending|insert song|theme song|ost|op|ed|full(?: version| ver\.?)?|tv size|lyrics?|lirik|official|mv|music video|cover)\b/gi;
+
+/**
+ * A searchable song title from a headline typed into the title field:
+ * "Fatima, Salah Satu Opening Yang Entah Kenapa Feelsnya Ngena banget.." → "Fatima".
+ * Cuts at the first `,` `|` ` - ` `–` `—` `(` `[` `【`, drops noise words and trailing dots.
+ * Returns null when nothing changes or nothing usable is left.
+ */
+export function cleanSongTitle(title: string | null | undefined): string | null {
+  const original = String(title ?? "").replace(/\s+/g, " ").trim();
+  if (!original) return null;
+  const cut = original.split(/\s*(?:[,|，｜(\[【（]|\s-\s|[–—])\s*/)[0];
+  const cleaned = cut.replace(TITLE_NOISE, " ").replace(/[.…。・\s]+$/u, "").replace(/^[\s"'“”「『]+|[\s"'“”」』]+$/gu, "").replace(/\s+/g, " ").trim();
+  if (!cleaned || cleaned === original || !/[\p{L}\p{N}]/u.test(cleaned)) return null;
+  return cleaned;
+}
+
 export function buildIdentifyMessages(context: SongContext, searchResults?: string) {
   const part = (label: string, value?: string | null, max = 600) => (value?.trim() ? `${label}: ${value.trim().slice(0, max)}` : "");
   const user = [

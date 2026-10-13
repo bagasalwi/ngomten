@@ -5,6 +5,7 @@ export * from "./lrclib";
 export * from "./resolve";
 export * from "./text";
 export * from "./translate";
+export * from "./transcript-timing";
 import type { LyricsResolvePayload } from "@mokusocial/shared";
 
 /**

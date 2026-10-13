@@ -1,9 +1,10 @@
 import { sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared";
 import type { LyricsAiConfig } from "./ai";
 import { alignClipToSong, timePlainLyrics, LOW_CONFIDENCE } from "./align";
-import { identifySong, type SongContext, type SongIdentification } from "./identify";
+import { cleanSongTitle, guessSongFromTitle, identifySong, type SongContext, type SongIdentification } from "./identify";
 import { parsePlainLyrics, parseSyncedLyrics, searchLrclib, type LrclibTrack } from "./lrclib";
 import { nameSimilarity } from "./text";
+import { timeTranscriptLyrics } from "./transcript-timing";
 import { addRomanizationAndTranslation } from "./translate";
 
 export type LyricsAlignment = "aligned" | "low_confidence" | "pending_transcript" | "manual" | "transcript_only" | "unsynced" | "none";
@@ -38,6 +39,12 @@ export interface ResolveLyricsInput {
   translate?: boolean;
 }
 
+/**
+ * The typed title found nothing on LRCLIB, but a cleaned title ("Fatima" from a headline) or the
+ * automatic identification did. `typed` is what the editor sent, `used` the title that worked.
+ */
+export interface TitleFallback { typed: string; used: string; via: "cleaned" | "identified" }
+
 export interface ResolveLyricsResult extends LyricsCache {
   identifyConfidence: number;
   identifyMethod: SongIdentification["method"] | "cache" | "none";
@@ -51,6 +58,7 @@ export interface ResolveLyricsResult extends LyricsCache {
   lines: TimedLine[];
   /** Indonesian status message for the editor, if something needs attention. */
   notice?: string;
+  titleFallback?: TitleFallback;
 }
 
 export interface ResolveLyricsDeps {
@@ -61,6 +69,8 @@ export interface ResolveLyricsDeps {
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
+/** A title with headline noise removed, or as it is when there is nothing to remove. */
+const cleanTitle = (title: string) => cleanSongTitle(title) ?? (title.trim() || null);
 
 /** Script-based guess from heard text: kana → ja, hangul → ko, han only → zh. */
 export function detectLanguage(text: string): string | undefined {
@@ -79,7 +89,10 @@ export function composeSongCredit(label?: string, artist?: string): string | und
 function mergeExtras(target: TimedLine[], source: TimedLine[], shift: number): TimedLine[] {
   return target.map(line => {
     const match = source.find(other => other.text === line.text && Math.abs(other.start - (line.start + shift)) < 0.75);
-    return match ? { ...line, romanized: line.romanized ?? match.romanized, translation: line.translation ?? match.translation } : line;
+    if (!match) return line;
+    const romanized = line.romanized ?? match.romanized;
+    const parts = line.romanizedParts ?? (romanized === match.romanized ? match.romanizedParts : undefined);
+    return { ...line, romanized, translation: line.translation ?? match.translation, ...(parts?.length ? { romanizedParts: parts } : {}) };
   });
 }
 
@@ -133,37 +146,85 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
 
   if (identification && !identification.language && heard) identification.language = detectLanguage(heard);
 
-  // 2. Lyrics: cached when the song is unchanged, otherwise LRCLIB.
+  // 2. Lyrics: cached when the song is unchanged, otherwise LRCLIB. A typed title that finds
+  // nothing is retried cleaned (headline → title), then with the automatic identification; the
+  // transcript is used only when all of them fail.
   let fullLines: TimedLine[] = [];
   let plainLines: string[] | undefined;
   let synced = false;
   let lrclibId: number | undefined;
   let found = false;
-  const cacheMatches = !!cache && !!identification && nameSimilarity(cache.song.title, identification.title) === 1
-    && (!identification.artist || nameSimilarity(cache.song.artist, identification.artist) === 1)
-    && (cache.fullLines.length > 0 || !!cache.plainLines?.length);
-  if (cacheMatches && cache && (input.reuseCache || identifyMethod === "manual")) {
-    fullLines = cache.fullLines; plainLines = cache.plainLines; synced = cache.synced; lrclibId = cache.lrclibId; found = cache.song.lyricsSource === "LRCLIB";
-  } else if (identification) {
+  let titleFallback: TitleFallback | undefined;
+  const sameSong = (song: SongInfo, id: SongIdentification) => nameSimilarity(song.title, id.title) === 1 && (!id.artist || nameSimilarity(song.artist, id.artist) === 1);
+  const cacheHasLyrics = !!cache && (cache.fullLines.length > 0 || !!cache.plainLines?.length);
+  const useCache = () => { fullLines = cache!.fullLines; plainLines = cache!.plainLines; synced = cache!.synced; lrclibId = cache!.lrclibId; found = cache!.song.lyricsSource === "LRCLIB"; };
+  const cacheMatches = cacheHasLyrics && !!identification && sameSong(cache!.song, identification);
+  let unreachable = false;
+  const search = async (id: SongIdentification): Promise<LrclibTrack | undefined> => {
     try {
       const tracks = await searchLrclib({
-        title: identification.title, artist: identification.artist || undefined, album: identification.album,
-        altTitles: identification.originalTitle ? [identification.originalTitle] : [], language: identification.language,
+        title: id.title, artist: id.artist || undefined, album: id.album,
+        altTitles: id.originalTitle ? [id.originalTitle] : [], language: id.language,
       }, { fetch: deps.fetch });
-      const track = pickByAlignment(tracks, speech, clipDuration);
-      if (track) {
-        found = true;
-        lrclibId = track.id;
-        if (!identification.album && track.albumName) identification.album = track.albumName;
-        if (track.syncedLyrics) { fullLines = parseSyncedLyrics(track.syncedLyrics); synced = true; }
-        else plainLines = parsePlainLyrics(track.plainLyrics || "");
-      } else notices.push("Lirik lagu ini belum ada di LRCLIB.");
+      return pickByAlignment(tracks, speech, clipDuration);
     } catch {
-      notices.push("LRCLIB tidak dapat dihubungi. Coba lagi nanti.");
+      unreachable = true;
+      return undefined;
     }
+  };
+  const useTrack = (track: LrclibTrack, id: SongIdentification) => {
+    found = true;
+    lrclibId = track.id;
+    if (!id.album && track.albumName) id.album = track.albumName;
+    if (track.syncedLyrics) { fullLines = parseSyncedLyrics(track.syncedLyrics); synced = true; }
+    else plainLines = parsePlainLyrics(track.plainLyrics || "");
+  };
+  if (cacheMatches && cache && (input.reuseCache || identifyMethod === "manual")) {
+    useCache();
+  } else if (identification) {
+    let track = await search(identification);
+    const typed = identification.title;
+    // "Artist - Title" typed as the title, then the title cut out of a headline.
+    const split = track ? null : guessSongFromTitle(typed);
+    const retries: SongIdentification[] = [];
+    if (split && cleanTitle(split.title)) retries.push({ ...identification, title: cleanTitle(split.title)!, artist: identification.artist || split.artist });
+    const cleaned = track ? null : cleanSongTitle(typed);
+    if (cleaned) retries.push({ ...identification, title: cleaned });
+    for (const retry of retries) {
+      if (track || (retry.title === typed && retry.artist === identification.artist)) continue;
+      track = await search(retry);
+      if (track) {
+        identification = retry;
+        if (override) titleFallback = { typed, used: retry.title, via: "cleaned" };
+      }
+    }
+    if (!track && override) {
+      // The editor's title found nothing: what would automatic identification say? A previous run
+      // that found this output's song on LRCLIB counts, otherwise identify from the source.
+      if (cacheHasLyrics && cache!.song.lyricsSource === "LRCLIB" && cache!.song.title && !sameSong(cache!.song, identification)) {
+        identification = { title: cache!.song.title, artist: cache!.song.artist, album: cache!.song.album, label: cache!.song.credit?.replace(/^©\s*/, ""), language: cache!.language, originalTitle: cache!.originalTitle, confidence: 1, method: "manual" };
+        identifyMethod = "cache";
+        titleFallback = { typed: override.title, used: identification.title, via: "identified" };
+        useCache();
+      } else {
+        const auto = await identifySong({ ...input.context, heardLyrics: heard }, deps).catch(() => null);
+        if (auto && !(nameSimilarity(auto.title, identification.title) === 1 && nameSimilarity(auto.artist, identification.artist) === 1)) {
+          if (!auto.language && heard) auto.language = detectLanguage(heard);
+          track = await search(auto);
+          if (track) {
+            identification = auto;
+            identifyMethod = auto.method;
+            titleFallback = { typed: override.title, used: auto.title, via: "identified" };
+          }
+        }
+      }
+    }
+    if (track) useTrack(track, identification);
+    else if (!found) notices.push(unreachable ? "LRCLIB tidak dapat dihubungi. Coba lagi nanti." : "Lirik lagu ini belum ada di LRCLIB.");
   } else {
-    notices.push("Lagu belum dikenali. Isi judul dan artis, lalu tekan Cari lirik.");
+    notices.push("Lagu belum dikenali. Isi judul dan artis, lalu tekan Generate lirik.");
   }
+  if (titleFallback) notices.push(`Judul "${titleFallback.typed}" tidak ditemukan; lirik diambil untuk "${titleFallback.used}".`);
 
   // 3. Place the clip inside the song.
   let lines: TimedLine[] = [];
@@ -196,9 +257,10 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
       notices.push("Lirik ditemukan tanpa timing. Menunggu transkrip klip untuk menyinkronkan.");
     }
   } else if (speech?.length) {
-    lines = speech.map(({ start, end, text, words }) => ({ start, end, text: text.trim(), ...(words?.length ? { words } : {}) }));
+    // Whisper's timing on singing is coarse: start lines at their first sung word, split merged lines.
+    lines = timeTranscriptLyrics(speech);
     alignment = "transcript_only";
-    notices.push("Lirik resmi tidak ditemukan; memakai transkripsi otomatis. Periksa teksnya.");
+    notices.push("Lirik resmi tidak ditemukan; memakai transkripsi otomatis. Teks dan waktunya bisa meleset: periksa tiap baris.");
   } else {
     alignment = "pending_transcript";
   }
@@ -210,7 +272,9 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
     if (synced) {
       fullLines = fullLines.map(line => {
         const match = lines.find(other => other.text === line.text && Math.abs(other.start + offset - line.start) < 0.75);
-        return match ? { ...line, romanized: match.romanized ?? line.romanized, translation: match.translation ?? line.translation } : line;
+        if (!match) return line;
+        const parts = match.romanizedParts ?? (match.romanized === line.romanized ? line.romanizedParts : undefined);
+        return { ...line, romanized: match.romanized ?? line.romanized, translation: match.translation ?? line.translation, ...(parts?.length ? { romanizedParts: parts } : {}) };
       });
     }
   }
@@ -230,5 +294,6 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
     clipOffsetSeconds: round(offset), confidence: round(confidence), alignment, ambiguous,
     lines: lines.map(line => ({ ...line, start: round(line.start), end: round(line.end), ...(line.words ? { words: line.words.map(w => ({ ...w, start: round(w.start), end: round(w.end) })) } : {}) })),
     notice: notices.join(" ") || undefined,
+    ...(titleFallback ? { titleFallback } : {}),
   };
 }
