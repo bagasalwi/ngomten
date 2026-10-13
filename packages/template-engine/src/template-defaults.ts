@@ -2,6 +2,7 @@ import { validateEditorialStyleOverrides } from "./editorial-style";
 import { REELS_CARD_DEFAULTS, REELS_CARD_FIELDS, isReelsCard, validateReelsCard } from "./reels-card";
 import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusicLyrics } from "./music-lyrics";
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
+import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_LAYOUT_FIELDS, MUSIC_OUTPUT_KEYS, isMusicLayout, validateMusicLayout } from "./music-layouts";
 import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 export type TemplateDesignConfig = Record<string, unknown>;
@@ -28,6 +29,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_news_post_portrait: "berita-post-portrait",
   tmpl_carousel_mokultur_v1: "mokultur-editorial-v1",
   tmpl_video_mokultur_v1: "mokultur-reel-v1",
+  ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.id, layout.slug])),
 };
 
 export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
@@ -38,6 +40,8 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "mokultur-reels-card": REELS_CARD_DEFAULTS,
   // Song text, credit and lyrics are per output; only the design is a template default.
   "mokultur-music-lyrics": Object.fromEntries(Object.entries(MUSIC_LYRICS_DEFAULTS).filter(([key]) => !["songTitle", "songArtist", "songAlbum", "creditLine", "lyrics", "lyricsOffsetSeconds"].includes(key))),
+  // Music layouts: like Music, song, credit, lyrics and per-output texts are not template defaults.
+  ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.slug, Object.fromEntries(Object.entries(MUSIC_LAYOUT_DEFAULTS[layout.kind]).filter(([key]) => !(MUSIC_OUTPUT_KEYS as readonly string[]).includes(key)))])),
   // Headline and label text are per output; the design (and the partner logo) is a template default.
   "mokultur-highlight": Object.fromEntries(Object.entries(HIGHLIGHT_DEFAULTS).filter(([key]) => !["headline", "labelLine1", "labelLine2"].includes(key))),
   "mokultur-white": {
@@ -97,6 +101,9 @@ export const TEMPLATE_DEFAULT_KEYS = [
   "badge", "lyricsVisible", "lyricsKaraoke", "lyricsShowRomanized", "lyricsShowTranslation",
   ...HIGHLIGHT_FIELDS.filter(f => !["mediaOffsetX", "mediaOffsetY", "mediaDuration"].includes(f.key)).map(f => f.key),
   "partnerLogoUrl",
+  // Music layouts: their design fields (positions and sizes included, as Classic White's), the lyric font and toggles.
+  ...[...new Set(MUSIC_LAYOUTS.flatMap((layout) => MUSIC_LAYOUT_FIELDS[layout.kind].filter((f) => f.key !== "mediaDuration").map((f) => f.key)))],
+  "lyricsFontFamily", "lyricsKaraokeRomanized", "lyricsRomanizedItalic",
   // Classic White element positions and the source size are design, like the Reels Card's
   // cardX/logoX; mediaOffsetX stays per output (excluded above for the same reason).
   ...CLASSIC_WHITE_LAYOUT_KEYS.filter(key => key !== "mediaOffsetX"),
@@ -143,6 +150,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   if (isReelsCard(value.layoutStyle)) { const issue = validateReelsCard(value); if (issue) return issue; }
   if (isMusicLyrics(value.layoutStyle)) { const issue = validateMusicLyrics(value); if (issue) return issue; }
   if (isHighlight(value.layoutStyle)) { const issue = validateHighlight(value); if (issue) return issue; }
+  if (isMusicLayout(value.layoutStyle)) { const issue = validateMusicLayout(value); if (issue) return issue; }
   { const issue = validateClassicWhiteLayout(value); if (issue) return issue; }
   for (const key of Object.keys(value)) {
     if (key === "__proto__" || key === "constructor" || key === "prototype") return "unsupported config key";
@@ -151,7 +159,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   const enumFields: Record<string, string[]> = {
     aspectRatio: ["9:16", "4:5", "1:1"],
     mediaFit: ["contain", "cover", "blur-backdrop"],
-    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "mokultur-highlight", "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
+    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "mokultur-highlight", ...MUSIC_LAYOUTS.map((layout) => layout.slug), "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
     logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"],
     logoPosition: ["left", "center", "right"],
     footerType: ["official-socials", "logo-single", "text", "custom", "none"],

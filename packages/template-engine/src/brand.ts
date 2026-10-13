@@ -205,6 +205,8 @@ export function brandTemplateDefaults(slug: string | undefined, brand: Workspace
   if (slug === "split-editorial") return { taglineCopy: brandLabel(brand, "PERSPEKTIF") };
   if (slug === "mokultur-reels-card") return { category: brandCategory(brand, "Music") };
   if (slug === "mokultur-music-lyrics") return { badge: brandMusicBadge(brand) };
+  // Music layouts (music-layouts.ts, slugs "music-…"): the brand's highlight is their accent colour.
+  if (slug?.startsWith("music-")) return HEX.test(brand.highlight) ? { accentColor: brand.highlight.toUpperCase() } : {};
   return {};
 }
 

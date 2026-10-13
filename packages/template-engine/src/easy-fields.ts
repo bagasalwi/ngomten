@@ -12,6 +12,7 @@
  */
 import { HIGHLIGHT_ID, HIGHLIGHT_TEXT_LIMITS } from "./highlight";
 import { MUSIC_LYRICS_ID } from "./music-lyrics";
+import { MUSIC_LAYOUTS, MUSIC_LAYOUT_TEXT_LIMITS, type MusicLayoutKind } from "./music-layouts";
 import { REELS_CARD_ID } from "./reels-card";
 import { CLASSIC_WHITE_REELS_ID, CLASSIC_WHITE_SIZES } from "./classic-white-reels";
 import { IMAGE_DESIGNS } from "./editorial-designs";
@@ -76,6 +77,31 @@ const summary = (extra: Partial<EasyField> = {}): EasyField => ({
   key: "subtitle", label: "Ringkasan", kind: "textarea", rows: 3, maxLength: EASY_TEXT_LIMITS.summary, placeholder: "Satu atau dua kalimat penjelas", ...extra,
 });
 
+/**
+ * The music layouts: the song (used to Generate lirik), the credit, and each design's own texts.
+ * Lyrics, romaji and translations are edited in the full editor (translations are typed by hand).
+ */
+function musicLayoutEasyFields(kind: MusicLayoutKind): EasyField[] {
+  const song: EasyField = { key: "songTitle", label: "Judul lagu", kind: "text", maxLength: 200, placeholder: "Contoh: Fatima", hint: "Dipakai untuk Generate lirik: isi judul resmi lagu saja, bukan judul berita." };
+  const artist: EasyField = { key: "songArtist", label: "Artis", kind: "text", maxLength: 200, placeholder: "Contoh: Kanako Itou" };
+  const credit: EasyField = { key: "creditLine", label: "Kredit lagu", kind: "text", maxLength: 240, placeholder: "© Label · Lirik: LRCLIB", hint: "Wajib diisi sebelum render." };
+  const lyrics: EasyField = { key: "lyricsVisible", label: "Tampilkan lirik", kind: "toggle", toggleDefault: true };
+  const extra: Record<MusicLayoutKind, EasyField[]> = {
+    "now-playing": [],
+    "big-lyrics": [],
+    vinyl: [{ key: "cardTitle", label: "Judul atas (opsional)", kind: "text", maxLength: 200, bold: true, placeholder: "Contoh: Opening yang bikin **merinding**", hint: "Tulis **kata** untuk menyorot." }],
+    "anime-credit": [
+      { key: "seriesName", label: "Judul anime / seri", kind: "text", maxLength: MUSIC_LAYOUT_TEXT_LIMITS.seriesName, placeholder: "Contoh: Steins;Gate 0" },
+      { key: "originalTitle", label: "Judul asli lagu (opsional)", kind: "text", maxLength: MUSIC_LAYOUT_TEXT_LIMITS.originalTitle, placeholder: "Contoh: ファティマ", hint: "Ditulis vertikal di kanan. Kosongkan untuk memakai judul lagu." },
+    ],
+    "lyric-meaning": [
+      { key: "cardTitle", label: "Judul (opsional)", kind: "text", maxLength: 200, bold: true, placeholder: "Lagu **Fatima** dari **Kanako Itou**", hint: "Kosongkan untuk memakai \"Lagu (judul) dari (artis)\". Tulis **kata** untuk menebalkan." },
+      { key: "note", label: "Catatan (opsional)", kind: "textarea", rows: 3, maxLength: MUSIC_LAYOUT_TEXT_LIMITS.note, placeholder: "Konteks adegan atau makna baris ini" },
+    ],
+  };
+  return [song, artist, ...extra[kind], credit, lyrics];
+}
+
 /** Video templates (output config). */
 const VIDEO_FIELDS: Record<string, readonly EasyField[]> = {
   [CLASSIC_WHITE_REELS_ID]: [
@@ -102,6 +128,7 @@ const VIDEO_FIELDS: Record<string, readonly EasyField[]> = {
     { key: "creditLine", label: "Kredit lagu", kind: "text", maxLength: 240, placeholder: "© Label · Lirik: LRCLIB", hint: "Wajib diisi sebelum render." },
     { key: "lyricsVisible", label: "Tampilkan lirik", kind: "toggle", toggleDefault: true },
   ],
+  ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.id, musicLayoutEasyFields(layout.kind)])),
   tmpl_pop_culture_spotlight_reels: [headline(), category(), summary({ toggleKey: "showSubtitle", toggleDefault: true }), source()],
   tmpl_culture_collage_reels: [headline(), category(), summary({ toggleKey: "showSubtitle", toggleDefault: true }), source()],
 };
