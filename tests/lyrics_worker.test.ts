@@ -85,3 +85,22 @@ test("a missing song becomes a failed state with an Indonesian message instead o
   expect(state.config.lyrics.error).toContain("LRCLIB");
   expect(state.jobs).toEqual([]);
 });
+
+test("a headline typed as the song title: lyrics found by the cleaned title, the headline stays on the card", async () => {
+  const headline = "夜に駆ける, lagu yang bikin merinding..";
+  // Like LRCLIB: only the real title matches.
+  const strict = async (input: string) => {
+    const url = new URL(input);
+    const title = url.searchParams.get("track_name") ?? url.searchParams.get("q") ?? "";
+    const hit = title === "夜に駆ける" || title === "YOASOBI 夜に駆ける";
+    if (url.pathname === "/api/get") return hit ? lrclib(input) : new Response("{}", { status: 404 });
+    return hit ? lrclib(input) : Response.json([]);
+  };
+  const speech = { status: "ready", lines: [{ start: 1.5, end: 4, text: "さよならだけだった" }, { start: 4.3, end: 7.5, text: "その一言で全てが分かった" }] };
+  const { store, state } = memoryStore({ speech, config: { songTitle: headline, songArtist: "YOASOBI", lyrics: { status: "pending", requestId: "r2", lines: [] } } });
+  await handleLyricsResolve({ contentId: "cnt_1", outputId: "out_1", requestId: "r2", song: { title: headline, artist: "YOASOBI" } }, { store, fetch: strict as any, now });
+  expect(state.config.lyrics).toMatchObject({ status: "ready", alignment: "aligned", titleFallback: { typed: headline, used: "夜に駆ける", via: "cleaned" } });
+  expect(state.config.songTitle).toBe("夜に駆ける");
+  expect(state.config.cardTitle).toBe(headline);
+  expect(state.config.lyrics.lines[0].text).toBe("「さよなら」だけだった");
+});

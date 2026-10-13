@@ -96,8 +96,9 @@ const VIDEO_FIELDS: Record<string, readonly EasyField[]> = {
     { key: "labelLine2", label: "Label baris 2 · lagu", kind: "text", maxLength: HIGHLIGHT_TEXT_LIMITS.labelLine2, placeholder: "Contoh: Oddloop", hint: "Kosongkan kedua baris untuk menyembunyikan label." },
   ],
   [MUSIC_LYRICS_ID]: [
-    { key: "songTitle", label: "Judul lagu", kind: "text", maxLength: 200, placeholder: "Contoh: Oddloop" },
+    { key: "songTitle", label: "Judul lagu", kind: "text", maxLength: 200, placeholder: "Contoh: Oddloop", hint: "Dipakai untuk Generate lirik: isi judul resmi lagu saja, bukan judul berita." },
     { key: "songArtist", label: "Artis", kind: "text", maxLength: 200, placeholder: "Contoh: Frederic" },
+    { key: "cardTitle", label: "Judul di kartu (opsional)", kind: "text", maxLength: 200, placeholder: "Kosongkan untuk memakai judul lagu", hint: "Teks besar di kartu lagu, misalnya judul berita." },
     { key: "creditLine", label: "Kredit lagu", kind: "text", maxLength: 240, placeholder: "© Label · Lirik: LRCLIB", hint: "Wajib diisi sebelum render." },
     { key: "lyricsVisible", label: "Tampilkan lirik", kind: "toggle", toggleDefault: true },
   ],

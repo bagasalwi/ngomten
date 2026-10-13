@@ -35,7 +35,7 @@ describe("easy-mode field registry", () => {
     expect(easyFieldsFor("tmpl_mokultur_white_reels", "video").fields[0].bold).toBe(true);
     expect(keys("tmpl_mokultur_highlight", "video")).toEqual(["headline", "labelLine1", "labelLine2"]);
     expect(keys("tmpl_mokultur_reels_card", "video")).toEqual(["headline", "category", "subtitle", "source"]);
-    expect(keys("tmpl_mokultur_music_lyrics", "video")).toEqual(["songTitle", "songArtist", "creditLine", "lyricsVisible"]);
+    expect(keys("tmpl_mokultur_music_lyrics", "video")).toEqual(["songTitle", "songArtist", "cardTitle", "creditLine", "lyricsVisible"]);
     expect(keys("tmpl_mokultur_single_image", "carousel")).toEqual(["image", "badge", "headline", "source", "author"]);
   });
 

@@ -99,6 +99,7 @@ export async function handleLyricsResolve(payload: LyricsJobPayload, deps: Lyric
       confidence: result.confidence,
       alignment: result.alignment,
       ambiguous: result.ambiguous,
+      ...(result.titleFallback ? { titleFallback: result.titleFallback } : {}),
       notice: waiting && !result.notice ? "Menunggu transkrip klip untuk menyelaraskan lirik." : result.notice,
       ...(empty ? { error: result.notice || "Lirik tidak ditemukan. Periksa judul dan artis." } : {}),
       updatedAt: now().toISOString(),
