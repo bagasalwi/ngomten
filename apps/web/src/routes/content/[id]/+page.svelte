@@ -259,6 +259,8 @@
   let viewMode: EditorMode = data.editorMode === "easy" ? "easy" : "full";
   $: easyView = viewMode === "easy";
   $: editorMode = easyView ? "easy" : "full";
+  /** The easy image editor is the one reporting why a render is blocked (easyBlockReason). */
+  $: imageEasy = easyView && currentOutput?.type === "carousel";
   async function setViewMode(next: EditorMode) {
     if (viewMode === next) return;
     // Image editors are separate components: save pending edits before swapping. The video studio
@@ -1013,7 +1015,7 @@
   <!-- Mobile action dock: the next production step in thumb reach. -->
   {#if activeTab === "outputs" && currentOutput && !showEasyProgress}
     <div class="editor-action-dock">
-      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={easyView ? currentCoverFile : null} coverLabel={easyView ? "Cover" : ""} formatLabel={currentFormatLabel} blocked={isAutoProcessing || (editorMode === "easy" && !!easyBlockReason)} blockedReason={editorMode === "easy" && easyBlockReason ? easyBlockReason : "Tunggu sampai sumber selesai diproses"} onRender={runRender} />
+      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={easyView ? currentCoverFile : null} coverLabel={easyView ? "Cover" : ""} formatLabel={currentFormatLabel} blocked={isAutoProcessing || (imageEasy && !!easyBlockReason)} blockedReason={imageEasy && easyBlockReason ? easyBlockReason : "Tunggu sampai sumber selesai diproses"} onRender={runRender} />
       {#if currentCaption}
         <button type="button" class="dock-secondary" on:click={copyCaption} aria-label={copyFeedback ? "Caption tersalin" : "Salin caption"}>
           <Icon name={copyFeedback ? "check" : "copy"} size={18} /><span>{copyFeedback ? "Tersalin" : "Caption"}</span>
