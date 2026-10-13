@@ -32,6 +32,8 @@ export const workspaces = mysqlTable("workspaces", {
   id: varchar("id", { length: 128 }).primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   slug: varchar("slug", { length: 128 }).notNull().unique(),
+  /** Brand identity (WorkspaceBrand in @mokusocial/template-engine without `name`); null = empty brand. */
+  brand: json("brand").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -84,15 +86,18 @@ export const templates = mysqlTable("templates", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// 3b. workspace_templates — a workspace's template defaults and switch. Replaces
-// templates.default_config inside a workspace; code defaults (resolveTemplateConfig) still apply
-// underneath. A template without a row is enabled with empty defaults.
+// 3b. workspace_templates — the templates a workspace took from the bank (the global `templates`
+// catalogue, managed by the App Admin): its defaults, order, own display name and on/off switch.
+// A template is usable in a workspace when it is active in the bank AND has a row here with
+// is_enabled = true. Code defaults (resolveTemplateConfig) still apply under default_config.
 export const workspaceTemplates = mysqlTable("workspace_templates", {
   workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id, { onDelete: "cascade" }).notNull(),
   templateId: varchar("template_id", { length: 128 }).references(() => templates.id, { onDelete: "cascade" }).notNull(),
   defaultConfig: json("default_config").$type<Record<string, any>>().notNull(),
   isEnabled: boolean("is_enabled").default(true).notNull(),
   sort: int("sort").default(0).notNull(),
+  /** Name this workspace shows for the template; null = the bank name (templates.name). */
+  displayName: varchar("display_name", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
@@ -192,6 +197,8 @@ export const captionProfiles = mysqlTable("caption_profiles", {
   formatInstruction: text("format_instruction").notNull(),
   styleInstruction: text("style_instruction").notNull(),
   footerInstruction: text("footer_instruction").notNull(),
+  /** Fixed closing line before the hashtags (also enforced on parsed captions); null = none. */
+  disclaimer: text("disclaimer"),
   version: int("version").default(1).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),

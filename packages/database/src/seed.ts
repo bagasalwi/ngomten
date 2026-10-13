@@ -1,4 +1,25 @@
-import { db, schema, poolConnection, DEFAULT_WORKSPACE } from "./index";
+import { db, schema, poolConnection } from "./index";
+
+/**
+ * Development seed: the Mokultur workspace as production has it after migrations 0016 and 0017
+ * (brand, caption profile, templates). Mokultur-specific data lives here and in the migrations,
+ * never in the application code.
+ */
+const MOKULTUR_BRAND = {
+  primaryLogoUrl: "/logos/logo-mokultur.png", primaryLogoName: "Mokultur", secondaryLogoUrl: "/logos/logo-ngobrolin.png", secondaryLogoName: "Ngobrolin Kultur",
+  socialFooterUrl: "/logos/footer-mokultur.png", instagram: "@mokultur", website: "mokultur.com", tiktok: "@mokultur", youtube: "", x: "",
+  watermark: "MOKULTUR", byline: "Mokultur", tagline: "MOKULTUR NEWS", category: "Know Your Culture", accent: "#AD171C", ink: "#000000", highlight: "#F1FF32",
+};
+const DEFAULT_WORKSPACE = { id: "ws_mokultur", name: "Mokultur", slug: "mokultur", brand: MOKULTUR_BRAND };
+/** Mokultur's display names for bank templates whose bank name is neutral (0017). */
+const MOKULTUR_TEMPLATE_NAMES: Record<string, string> = {
+  tmpl_carousel_mokultur_v1: "Mokultur Editorial V1", tmpl_video_mokultur_v1: "Mokultur Reel V1",
+  tmpl_mokultur_single_image: "Mokultur Single Image", tmpl_mokultur_news_poster_images: "Mokultur News Poster",
+  tmpl_mokultur_cinema_images: "Mokultur Cinema", tmpl_mokultur_notes_images: "Mokultur Editorial Notes",
+  tmpl_mokultur_reels_card: "Mokultur Reels Card", tmpl_mokultur_white_reels: "Mokultur Classic White Reels (1080x1920)",
+  tmpl_mokultur_white_images: "Mokultur Classic White Images (1080x1350)", tmpl_mokultur_news_new_images: "Mokultur News New",
+  tmpl_mokultur_fact_card_images: "Mokultur Kartu Fakta", tmpl_mokultur_music_lyrics: "Mokultur Music", tmpl_mokultur_highlight: "Mokultur Highlight",
+};
 import { eq } from "drizzle-orm";
 
 async function seed() {
@@ -65,6 +86,7 @@ async function seed() {
     .where(eq(schema.captionProfiles.slug, "mokultur-caption"))
     .limit(1);
 
+  // Exactly the prompt production used before 0017 (DEFAULT_MOKULTUR_SYSTEM_PROMPT).
   const mokulturSystemPrompt = `Saya ingin format ini digunakan jika prompt mengandung trigger "MOKULTUR CAPTION". Formatnya adalah sebagai berikut:
 1. Headline (##): Judul lengkap dengan format menarik & target bagi yang mengerti konteksnya.
 2. Hook: Paragraf pembuka yang menarik dan relate dengan konteksnya.
@@ -113,9 +135,11 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
       description: "Editorial caption tone for Mokultur social media with verified metadata, disclaimer, and 5 hashtags",
       language: "id",
       systemPrompt: mokulturSystemPrompt,
-      formatInstruction: "Markdown ## Headline, Hook, Body, Technical metadata without header, Engagement question, Copyright, Exact Disclaimer, 5 lowercase hashtags",
-      styleInstruction: "Santai, Nostalgik, Modern, Melankolis, Detail, Tidak terlalu formal. Strictly no em dash '—'.",
-      footerInstruction: "This content is for informational and entertainment purposes only.",
+      // The prompt already holds format, style and footer; extra instructions would change it.
+      formatInstruction: "",
+      styleInstruction: "",
+      footerInstruction: "",
+      disclaimer: "This content is for informational and entertainment purposes only.",
       version: 1,
       isActive: true,
     });
@@ -133,7 +157,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
   if (existingCarouselTemplate.length === 0) {
     await db.insert(schema.templates).values({
       id: "tmpl_carousel_mokultur_v1",
-      name: "Mokultur Editorial V1",
+      name: "Editorial V1",
       slug: "mokultur-editorial-v1",
       type: "carousel",
       version: 1,
@@ -189,7 +213,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
   if (existingVideoTemplate.length === 0) {
     await db.insert(schema.templates).values({
       id: "tmpl_video_mokultur_v1",
-      name: "Mokultur Reel V1",
+      name: "Reel V1",
       slug: "mokultur-reel-v1",
       type: "video",
       version: 1,
@@ -216,18 +240,18 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
 
   // 3c. News templates
   const newsTemplates = [
-    { id: "tmpl_mokultur_single_image", name: "Mokultur Single Image", slug: "mokultur-single-image", type: "carousel" as const },
-    { id: "tmpl_mokultur_news_poster_images", name: "Mokultur News Poster", slug: "mokultur-news-poster-images", type: "carousel" as const },
-    { id: "tmpl_mokultur_cinema_images", name: "Mokultur Cinema", slug: "mokultur-cinema-images", type: "carousel" as const },
-    { id: "tmpl_mokultur_notes_images", name: "Mokultur Editorial Notes", slug: "mokultur-notes-images", type: "carousel" as const },
-    { id: "tmpl_mokultur_reels_card", name: "Mokultur Reels Card", slug: "mokultur-reels-card", type: "video" as const },
-    { id: "tmpl_mokultur_white_reels", name: "Mokultur Classic White Reels (1080x1920)", slug: "mokultur-white", type: "video" as const },
-    { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White Images (1080x1350)", slug: "mokultur-white-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
+    { id: "tmpl_mokultur_news_poster_images", name: "News Poster", slug: "mokultur-news-poster-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_cinema_images", name: "Cinema", slug: "mokultur-cinema-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", slug: "mokultur-notes-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_reels_card", name: "Reels Card", slug: "mokultur-reels-card", type: "video" as const },
+    { id: "tmpl_mokultur_white_reels", name: "Classic White (Reels)", slug: "mokultur-white", type: "video" as const },
+    { id: "tmpl_mokultur_white_images", name: "Classic White (Images)", slug: "mokultur-white-images", type: "carousel" as const },
     { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight Images", slug: "mokultur-spotlight-images", type: "carousel" as const },
-    { id: "tmpl_mokultur_news_new_images", name: "Mokultur News New", slug: "mokultur-news-new-images", type: "carousel" as const },
-    { id: "tmpl_mokultur_fact_card_images", name: "Mokultur Kartu Fakta", slug: "mokultur-fact-card-images", type: "carousel" as const },
-    { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight Reels", slug: "pop-culture-spotlight", type: "video" as const },
-    { id: "tmpl_culture_collage_reels", name: "Culture Collage Reels", slug: "culture-collage", type: "video" as const },
+    { id: "tmpl_mokultur_news_new_images", name: "News New", slug: "mokultur-news-new-images", type: "carousel" as const },
+    { id: "tmpl_mokultur_fact_card_images", name: "Kartu Fakta", slug: "mokultur-fact-card-images", type: "carousel" as const },
+    { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight", slug: "pop-culture-spotlight", type: "video" as const },
+    { id: "tmpl_culture_collage_reels", name: "Culture Collage", slug: "culture-collage", type: "video" as const },
     { id: "tmpl_news_headline_atas", name: "Berita: Headline Atas (News Reel)", slug: "berita-headline-atas", type: "video" as const },
     { id: "tmpl_news_breaking_bar", name: "Berita: Breaking News Bar", slug: "breaking-news-bar", type: "video" as const },
     { id: "tmpl_news_split_card", name: "Berita: Split Editorial", slug: "split-editorial", type: "video" as const },
@@ -266,7 +290,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
 
   // 4. Mokultur's template defaults start from the catalogue defaults (as migration 0016 does).
   for (const template of await db.select({ id: schema.templates.id, defaultConfig: schema.templates.defaultConfig }).from(schema.templates)) {
-    await db.insert(schema.workspaceTemplates).values({ workspaceId: DEFAULT_WORKSPACE.id, templateId: template.id, defaultConfig: template.defaultConfig || {}, isEnabled: true })
+    await db.insert(schema.workspaceTemplates).values({ workspaceId: DEFAULT_WORKSPACE.id, templateId: template.id, defaultConfig: template.defaultConfig || {}, isEnabled: true, displayName: MOKULTUR_TEMPLATE_NAMES[template.id] ?? null })
       .onDuplicateKeyUpdate({ set: { templateId: template.id } });
   }
 
