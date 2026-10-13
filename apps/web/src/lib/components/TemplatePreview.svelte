@@ -2,13 +2,15 @@
   /**
    * A small, static example of a template for the template pages: image designs and pop-culture
    * reels through EditorialPreview; Reels Card, Music and Highlight through their own overlay HTML
-   * over a sample frame; the other video layouts as a labelled placeholder. Uses the active
-   * workspace brand (logos, handles), like the editors.
+   * over a sample frame; Classic White and the other flat news layouts through the renderer's own
+   * overlay (generateNewsOverlayHtml) over a sample frame placed where the video goes. Uses the
+   * active workspace brand (logos, handles), like the editors.
    */
   import {
-    brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
+    brandAssets, brandCategory, brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
     renderHighlightHtml, renderMusicLyricsHtml, renderReelsCardHtml, resolveHighlight, resolveMusicLyrics, resolveReelsCard, templateSlug,
   } from "@mokusocial/template-engine";
+  import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@mokusocial/video-renderer/src/news-overlay";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";
@@ -16,6 +18,8 @@
 
   export let template: { id: string; name: string; type: string; defaultConfig?: Record<string, any> | null };
   export let baseWidth = 240;
+  /** Sample texts drawn in the example; the defaults read as a generic post. */
+  export let sample: { headline?: string; category?: string; source?: string } = {};
 
   const workspaceBrand = useWorkspaceBrand();
   const SAMPLE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
@@ -35,7 +39,23 @@
     }
     return "";
   })();
+  // Same origin (still no scripts) so the overlays can load the app's Inter font file.
   $: overlayBackground = isHighlight(template.id) ? "#FFFFFF" : "linear-gradient(160deg,#3D5C65,#BD9B74)";
+  // Classic White and the flat news layouts: the overlay the renderer composites over the clip.
+  // Older news templates carry no layoutStyle in their defaults; the renderer falls back to "headline-top".
+  const NEWS_LAYOUT_BY_ID: Record<string, string> = { tmpl_news_headline_atas: "headline-top", tmpl_news_breaking_bar: "breaking-bottom", tmpl_news_split_card: "split", tmpl_news_cinematic: "cinematic" };
+  $: news = template.type === "video" && !overlay && !reel
+    ? (() => {
+      try {
+        const render = resolveNewsRender({ ...defaults, layoutStyle: defaults.layoutStyle || NEWS_LAYOUT_BY_ID[template.id] || "headline-top", headline: sample.headline || "Cerita **di balik** layar", category: sample.category || brandCategory($workspaceBrand, "Kategori"), source: sample.source || "© Pemilik karya", subtitle: "Ringkasan singkat cerita." }, template.name, template.id, $workspaceBrand);
+        return { render, html: generateNewsOverlayHtml(newsOverlayOptions(render, "", "", brandAssets($workspaceBrand))) };
+      } catch {
+        return null;
+      }
+    })()
+    : null;
+  /** The sample frame: inside the video box on Classic White's white canvas, full bleed elsewhere. */
+  const pct = (value: number, of: number) => `${(value / of) * 100}%`;
 </script>
 
 {#if design}
@@ -44,7 +64,29 @@
   <ScaledPreview {baseWidth} ratio="9 / 16"><EditorialPreview input={{ design: slug as any, headline: "Cerita di balik layar", category: "Pop culture", summary: "Ringkasan singkat.", source: "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if overlay}
   <div class="template-preview-reel" style:background={overlayBackground}>
-    <ScaledPreview baseWidth={1080} ratio="9 / 16"><iframe title={`Contoh ${template.name}`} sandbox="" srcdoc={overlay} class="template-preview-frame"></iframe></ScaledPreview>
+    <ScaledPreview baseWidth={1080} ratio="9 / 16">
+      <div class="template-preview-news">
+        {#if isHighlight(template.id)}
+          {@const highlight = resolveHighlight(defaults)}
+          <!-- The clip sits in the full-width frame under the transparent overlay. -->
+          <img src={SAMPLE} alt="" class="template-preview-media" style:left="0" style:width="100%" style:top={pct(Number(highlight.frameTop), 1920)} style:height={pct(Number(highlight.frameHeight), 1920)} />
+        {/if}
+        <iframe title={`Contoh ${template.name}`} sandbox="allow-same-origin" srcdoc={overlay} class="template-preview-frame"></iframe>
+      </div>
+    </ScaledPreview>
+  </div>
+{:else if news}
+  <div class="template-preview-reel" style:background={news.render.layoutStyle === "mokultur-white" ? "#FFFFFF" : "#11110F"}>
+    <ScaledPreview baseWidth={1080} ratio="9 / 16">
+      <div class="template-preview-news">
+        {#if news.render.layoutStyle === "mokultur-white"}
+          <img src={SAMPLE} alt="" class="template-preview-media" style:left={pct(Math.round((1080 - news.render.targetW) / 2) + news.render.mediaOffsetX, 1080)} style:top={pct(news.render.videoTop, 1920)} style:width={pct(news.render.targetW, 1080)} style:height={pct(news.render.targetH, 1920)} />
+        {:else}
+          <img src={SAMPLE} alt="" class="template-preview-media template-preview-media--bleed" />
+        {/if}
+        <iframe title={`Contoh ${template.name}`} sandbox="allow-same-origin" srcdoc={news.html} class="template-preview-frame"></iframe>
+      </div>
+    </ScaledPreview>
   </div>
 {:else}
   <div class="template-preview-placeholder text-secondary">
@@ -57,5 +99,9 @@
 <style>
   .template-preview-reel { overflow: hidden; }
   .template-preview-frame { display: block; width: 1080px; height: 1920px; border: 0; pointer-events: none; }
+  .template-preview-news { position: relative; width: 1080px; height: 1920px; }
+  .template-preview-news .template-preview-frame { position: absolute; inset: 0; background: transparent; }
+  .template-preview-media { position: absolute; object-fit: cover; }
+  .template-preview-media--bleed { inset: 0; width: 100%; height: 100%; }
   .template-preview-placeholder { display: flex; aspect-ratio: 9 / 16; max-height: 20rem; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; margin: 0 auto; }
 </style>
