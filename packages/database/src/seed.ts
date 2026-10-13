@@ -19,6 +19,9 @@ const MOKULTUR_TEMPLATE_NAMES: Record<string, string> = {
   tmpl_mokultur_reels_card: "Mokultur Reels Card", tmpl_mokultur_white_reels: "Mokultur Classic White Reels (1080x1920)",
   tmpl_mokultur_white_images: "Mokultur Classic White Images (1080x1350)", tmpl_mokultur_news_new_images: "Mokultur News New",
   tmpl_mokultur_fact_card_images: "Mokultur Kartu Fakta", tmpl_mokultur_music_lyrics: "Mokultur Music", tmpl_mokultur_highlight: "Mokultur Highlight",
+  // 0018: the music layouts.
+  tmpl_music_now_playing: "Mokultur Music · Now Playing", tmpl_music_big_lyrics: "Mokultur Music · Lirik Besar", tmpl_music_vinyl: "Mokultur Music · Vinyl",
+  tmpl_music_anime_credit: "Mokultur Music · Anime OP", tmpl_music_lyric_meaning: "Mokultur Music · Arti Lirik",
 };
 import { eq } from "drizzle-orm";
 
@@ -257,6 +260,12 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     { id: "tmpl_news_split_card", name: "Berita: Split Editorial", slug: "split-editorial", type: "video" as const },
     { id: "tmpl_news_cinematic", name: "Berita: Fullscreen Cinematic", slug: "fullscreen-cinematic", type: "video" as const },
     { id: "tmpl_news_post_portrait", name: "Berita: Feed Post 4:5", slug: "berita-post-portrait", type: "carousel" as const },
+    // 0018: the music layouts (their design comes from music-layouts.ts).
+    { id: "tmpl_music_now_playing", name: "Music Now Playing", slug: "music-now-playing", type: "video" as const },
+    { id: "tmpl_music_big_lyrics", name: "Music Big Lyrics", slug: "music-big-lyrics", type: "video" as const },
+    { id: "tmpl_music_vinyl", name: "Music Vinyl", slug: "music-vinyl", type: "video" as const },
+    { id: "tmpl_music_anime_credit", name: "Music Anime Credit", slug: "music-anime-credit", type: "video" as const },
+    { id: "tmpl_music_lyric_meaning", name: "Music Lyric Meaning", slug: "music-lyric-meaning", type: "video" as const },
   ];
 
   for (const nt of newsTemplates) {
@@ -273,8 +282,9 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
         slug: nt.slug,
         type: nt.type,
         version: 1,
-        renderer: nt.type === "video" ? "remotion" : "html",
-        defaultConfig: nt.id === "tmpl_mokultur_white_reels"
+        renderer: nt.type === "video" && !nt.id.startsWith("tmpl_music_") ? "remotion" : "html",
+        defaultConfig: nt.id.startsWith("tmpl_music_") ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: nt.slug }
+          : nt.id === "tmpl_mokultur_white_reels"
           ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white", headlineLetterSpacing: -3, mediaScale: 1.5 }
           : nt.id === "tmpl_news_split_card"
           ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "split", headlineSize: 60, headlineLineHeight: 1.05, mediaFit: "blur-backdrop", mediaScale: 1.4, cardBg: "#0F172A" }
