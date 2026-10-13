@@ -3,6 +3,7 @@ import { REELS_CARD_DEFAULTS, REELS_CARD_FIELDS, isReelsCard, validateReelsCard 
 import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusicLyrics } from "./music-lyrics";
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
 import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_LAYOUT_FIELDS, MUSIC_OUTPUT_KEYS, isMusicLayout, validateMusicLayout } from "./music-layouts";
+import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_DESIGN_FIELDS, REELS_OUTPUT_KEYS, isReelsDesign, validateReelsDesign } from "./reels-designs";
 import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 export type TemplateDesignConfig = Record<string, unknown>;
@@ -30,6 +31,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_carousel_mokultur_v1: "mokultur-editorial-v1",
   tmpl_video_mokultur_v1: "mokultur-reel-v1",
   ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.id, layout.slug])),
+  ...Object.fromEntries(REELS_DESIGNS.map((design) => [design.id, design.slug])),
 };
 
 export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
@@ -42,6 +44,8 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "mokultur-music-lyrics": Object.fromEntries(Object.entries(MUSIC_LYRICS_DEFAULTS).filter(([key]) => !["songTitle", "songArtist", "songAlbum", "creditLine", "lyrics", "lyricsOffsetSeconds"].includes(key))),
   // Music layouts: like Music, song, credit, lyrics and per-output texts are not template defaults.
   ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.slug, Object.fromEntries(Object.entries(MUSIC_LAYOUT_DEFAULTS[layout.kind]).filter(([key]) => !(MUSIC_OUTPUT_KEYS as readonly string[]).includes(key)))])),
+  // Reels Quote / Compare / Facts: quotes, media B, headlines and facts are per output.
+  ...Object.fromEntries(REELS_DESIGNS.map((design) => [design.slug, Object.fromEntries(Object.entries(REELS_DESIGN_DEFAULTS[design.kind]).filter(([key]) => !REELS_OUTPUT_KEYS[design.kind].includes(key)))])),
   // Headline and label text are per output; the design (and the partner logo) is a template default.
   "mokultur-highlight": Object.fromEntries(Object.entries(HIGHLIGHT_DEFAULTS).filter(([key]) => !["headline", "labelLine1", "labelLine2"].includes(key))),
   "mokultur-white": {
@@ -104,6 +108,8 @@ export const TEMPLATE_DEFAULT_KEYS = [
   // Music layouts: their design fields (positions and sizes included, as Classic White's), the lyric font and toggles.
   ...[...new Set(MUSIC_LAYOUTS.flatMap((layout) => MUSIC_LAYOUT_FIELDS[layout.kind].filter((f) => f.key !== "mediaDuration").map((f) => f.key)))],
   "lyricsFontFamily", "lyricsKaraokeRomanized", "lyricsRomanizedItalic",
+  // Reels Quote / Compare / Facts: their design fields (positions and sizes included).
+  ...[...new Set(REELS_DESIGNS.flatMap((design) => REELS_DESIGN_FIELDS[design.kind].filter((f) => f.key !== "mediaDuration").map((f) => f.key)))],
   // Classic White element positions and the source size are design, like the Reels Card's
   // cardX/logoX; mediaOffsetX stays per output (excluded above for the same reason).
   ...CLASSIC_WHITE_LAYOUT_KEYS.filter(key => key !== "mediaOffsetX"),
@@ -151,6 +157,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   if (isMusicLyrics(value.layoutStyle)) { const issue = validateMusicLyrics(value); if (issue) return issue; }
   if (isHighlight(value.layoutStyle)) { const issue = validateHighlight(value); if (issue) return issue; }
   if (isMusicLayout(value.layoutStyle)) { const issue = validateMusicLayout(value); if (issue) return issue; }
+  if (isReelsDesign(value.layoutStyle)) { const issue = validateReelsDesign(value); if (issue) return issue; }
   { const issue = validateClassicWhiteLayout(value); if (issue) return issue; }
   for (const key of Object.keys(value)) {
     if (key === "__proto__" || key === "constructor" || key === "prototype") return "unsupported config key";
@@ -159,7 +166,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   const enumFields: Record<string, string[]> = {
     aspectRatio: ["9:16", "4:5", "1:1"],
     mediaFit: ["contain", "cover", "blur-backdrop"],
-    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "mokultur-highlight", ...MUSIC_LAYOUTS.map((layout) => layout.slug), "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
+    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "mokultur-highlight", ...MUSIC_LAYOUTS.map((layout) => layout.slug), ...REELS_DESIGNS.map((design) => design.slug), "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
     logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"],
     logoPosition: ["left", "center", "right"],
     footerType: ["official-socials", "logo-single", "text", "custom", "none"],

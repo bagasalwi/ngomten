@@ -14,6 +14,10 @@ export * from "./music-layouts-html";
 export * from "./music-layouts-filter";
 import { MUSIC_LYRICS_ID, MUSIC_LYRICS_SLUG } from "./music-lyrics";
 import { MUSIC_LAYOUTS } from "./music-layouts";
+export * from "./reels-designs";
+export * from "./reels-designs-html";
+export * from "./reels-designs-filter";
+import { REELS_DESIGNS } from "./reels-designs";
 export * from "./highlight";
 import { HIGHLIGHT_ID, HIGHLIGHT_SLUG } from "./highlight";
 import { REELS_CARD_ID, REELS_CARD_SLUG } from "./reels-card";
@@ -239,6 +243,7 @@ export class TemplateRegistry {
     [MUSIC_LYRICS_SLUG, { id: MUSIC_LYRICS_ID, slug: MUSIC_LYRICS_SLUG, name: "Music", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     [HIGHLIGHT_SLUG, { id: HIGHLIGHT_ID, slug: HIGHLIGHT_SLUG, name: "Highlight", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ...MUSIC_LAYOUTS.map((layout) => [layout.slug, { id: layout.id, slug: layout.slug, name: layout.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
+    ...REELS_DESIGNS.map((design) => [design.slug, { id: design.id, slug: design.slug, name: design.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["mokultur-white", MOKULTUR_WHITE_REEL],
     ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
     ["mokultur-news-poster-images", MOKULTUR_NEWS_POSTER_IMAGES],

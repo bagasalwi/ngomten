@@ -14,10 +14,11 @@ import { HIGHLIGHT_ID, HIGHLIGHT_TEXT_LIMITS } from "./highlight";
 import { MUSIC_LYRICS_ID } from "./music-lyrics";
 import { MUSIC_LAYOUTS, MUSIC_LAYOUT_TEXT_LIMITS, type MusicLayoutKind } from "./music-layouts";
 import { REELS_CARD_ID } from "./reels-card";
+import { REELS_COMPARE_ID, REELS_FACTS_ID, REELS_QUOTE_ID, REELS_TEXT_LIMITS } from "./reels-designs";
 import { CLASSIC_WHITE_REELS_ID, CLASSIC_WHITE_SIZES } from "./classic-white-reels";
 import { IMAGE_DESIGNS } from "./editorial-designs";
 
-export type EasyFieldKind = "text" | "textarea" | "toggle" | "framing" | "image";
+export type EasyFieldKind = "text" | "textarea" | "toggle" | "framing" | "image" | "facts";
 
 /** A one-tap media size for Classic White: a mediaScale, or the template default ("default"). */
 export interface EasyFramingPreset { id: string; label: string; hint: string; mediaScale: number | "default" }
@@ -129,6 +130,25 @@ const VIDEO_FIELDS: Record<string, readonly EasyField[]> = {
     { key: "lyricsVisible", label: "Tampilkan lirik", kind: "toggle", toggleDefault: true },
   ],
   ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.id, musicLayoutEasyFields(layout.kind)])),
+  // Reels Quote / Compare / Facts: their texts. Picking a subtitle line, media B and the AI drafts are in the full editor.
+  [REELS_QUOTE_ID]: [
+    { key: "quoteText", label: "Kutipan", kind: "textarea", rows: 3, maxLength: REELS_TEXT_LIMITS.quoteText, placeholder: "Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya.", hint: "Pilih baris dari subtitle di Edit lanjutan agar kutipan muncul kata demi kata." },
+    { key: "quoteOriginal", label: "Baris asli (opsional)", kind: "textarea", rows: 2, maxLength: REELS_TEXT_LIMITS.quoteOriginal, placeholder: "Contoh: 明日この街が消えても、夕焼けだけは覚えていたい。" },
+    { key: "quoteCharacter", label: "Karakter", kind: "text", maxLength: REELS_TEXT_LIMITS.quoteCharacter, placeholder: "Contoh: Aoi" },
+    { key: "quoteSeries", label: "Seri", kind: "text", maxLength: REELS_TEXT_LIMITS.quoteSeries, placeholder: "Contoh: Kota Senja" },
+    { key: "quoteEpisode", label: "Episode (opsional)", kind: "text", maxLength: REELS_TEXT_LIMITS.quoteEpisode, placeholder: "Contoh: 7" },
+  ],
+  [REELS_COMPARE_ID]: [
+    headline({ maxLength: REELS_TEXT_LIMITS.headline, placeholder: "Contoh: Trailer 1 vs Trailer 2: **apa yang berubah?**", hint: "Tulis **kata** untuk menyorot." }),
+    { key: "labelA", label: "Label media A", kind: "text", maxLength: REELS_TEXT_LIMITS.labelA, placeholder: "TRAILER 1" },
+    { key: "labelB", label: "Label media B", kind: "text", maxLength: REELS_TEXT_LIMITS.labelB, placeholder: "TRAILER 2", hint: "Media B dipilih atau diunggah di Edit lanjutan (Media & Gaya)." },
+    { key: "caption", label: "Keterangan", kind: "text", maxLength: REELS_TEXT_LIMITS.caption, placeholder: "Contoh: Palet warna lebih gelap, suasana kota jadi malam hari." },
+  ],
+  [REELS_FACTS_ID]: [
+    { key: "factLabel", label: "Label badge", kind: "text", maxLength: REELS_TEXT_LIMITS.factLabel, placeholder: "FAKTA", hint: "Tampil sebagai \"FAKTA #1\", \"FAKTA #2\", dan seterusnya." },
+    { key: "facts", label: "Fakta", kind: "facts", hint: "2–5 fakta. Setiap fakta wajib punya sumber sebelum render." },
+    { key: "showDots", label: "Titik posisi fakta", kind: "toggle", toggleDefault: true },
+  ],
   tmpl_pop_culture_spotlight_reels: [headline(), category(), summary({ toggleKey: "showSubtitle", toggleDefault: true }), source()],
   tmpl_culture_collage_reels: [headline(), category(), summary({ toggleKey: "showSubtitle", toggleDefault: true }), source()],
 };

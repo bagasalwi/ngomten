@@ -207,6 +207,9 @@ export function brandTemplateDefaults(slug: string | undefined, brand: Workspace
   if (slug === "mokultur-music-lyrics") return { badge: brandMusicBadge(brand) };
   // Music layouts (music-layouts.ts, slugs "music-…"): the brand's highlight is their accent colour.
   if (slug?.startsWith("music-")) return HEX.test(brand.highlight) ? { accentColor: brand.highlight.toUpperCase() } : {};
+  // Reels Quote and Reels Compare (reels-designs.ts): their yellow is the brand's highlight colour.
+  if (slug === "reels-quote") return HEX.test(brand.highlight) ? { accentColor: brand.highlight.toUpperCase() } : {};
+  if (slug === "reels-compare") return HEX.test(brand.highlight) ? { highlightColor: brand.highlight.toUpperCase(), labelBBg: brand.highlight.toUpperCase() } : {};
   return {};
 }
 
