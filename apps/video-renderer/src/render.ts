@@ -230,7 +230,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
       logoUrl: brandFiles.primaryLogo, brand, overlay: true,
       secondaryCropX: config.secondaryCropX as number, secondaryCropY: config.secondaryCropY as number,
-      style: { ...config, ...(config.editorialStyle || {}) },
+      style: { ...config, ...(config.editorialStyle || {}) }, fontOrigin: RENDER_ASSET_ORIGIN,
     }) : generateNewsOverlayHtml({ ...newsOverlayOptions(news, customLogoDataUri, customFooterDataUri, brandFiles), fontOrigin: RENDER_ASSET_ORIGIN });
 
     await withBrowserContext(renderBrowserPool, {

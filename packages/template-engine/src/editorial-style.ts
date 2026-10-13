@@ -1,7 +1,8 @@
 import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
 import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 import { INTER_FONT_FACE } from "./fonts/inter";
-import { NUNITO_SANS_FONT_FACES } from "./fonts/nunito-sans";
+import { nunitoSansFontFaces } from "./fonts/nunito-sans";
+export { FONTS_CORS_PATH } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
@@ -22,11 +23,18 @@ export const EDITORIAL_FONT_OPTIONS = [
 ] as const;
 
 /**
- * Loaded inside isolated preview and capture documents, all embedded: sandboxed srcdoc previews and
- * the SVG client export cannot fetch fonts. Nunito Sans keeps Google's @font-face rules (mirrored in
- * apps/web/static/fonts/google/nunito-sans.css) first, where its @import used to be.
+ * The fonts of an editorial document, inline in its first <style>. Lilita One, Barlow Condensed and
+ * Inter are embedded; Nunito Sans keeps Google's @font-face rules (mirrored, see
+ * apps/web/static/fonts/google/nunito-sans.css) where its @import was, with its files on
+ * `${fontOrigin}/fonts-cors/google/`. Previews and the client renderer leave fontOrigin empty (the app
+ * serves that route with CORS, so sandboxed srcdoc frames can load it; the client export inlines the
+ * files); the server renderers pass RENDER_ASSET_ORIGIN, answered from disk by routeRenderAssets.
  */
-export const EDITORIAL_FONT_IMPORT = NUNITO_SANS_FONT_FACES + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+export function editorialFontCss(fontOrigin = ""): string {
+  return nunitoSansFontFaces(fontOrigin) + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+}
+/** editorialFontCss() for the page's own origin. */
+export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
 

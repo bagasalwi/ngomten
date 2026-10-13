@@ -9,7 +9,7 @@ export const RENDER_ASSET_ORIGIN = "http://mokusocial-render.invalid";
 
 /** The self-hosted Google font files (scripts/mirror-google-fonts.ts), as the app serves them at /fonts/google/. */
 export const GOOGLE_FONTS_DIR = fileURLToPath(new URL("../../web/static/fonts/google", import.meta.url));
-const FONT_PATH = /^\/fonts\/google\/((?:s\/[a-z0-9]+\/v\d+\/[A-Za-z0-9_-]+\.woff2)|[a-z0-9-]+\.css)$/;
+const FONT_PATH = /^\/fonts(?:-cors)?\/google\/((?:s\/[a-z0-9]+\/v\d+\/[A-Za-z0-9_-]+\.woff2)|[a-z0-9-]+\.css)$/;
 
 export function renderAssetUrl(storageKey: string): string {
   return `${RENDER_ASSET_ORIGIN}/${storageKey.split("/").map(encodeURIComponent).join("/")}`;
@@ -22,7 +22,8 @@ export function renderAssetUrl(storageKey: string): string {
 export async function routeRenderAssets(context: BrowserContext | Page, storage: StorageProvider): Promise<void> {
   await context.route(`${RENDER_ASSET_ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
-    // Overlay pages link /fonts/google/... on this origin (news-overlay.ts fontOrigin): served from disk,
+    // Overlays link /fonts/google/... and editorial pages load /fonts-cors/google/... on this origin
+    // (fontOrigin in news-overlay.ts and editorialFontCss): served from disk,
     // with CORS because the about:blank page loads them cross-origin.
     const font = FONT_PATH.exec(url.pathname);
     if (font) {

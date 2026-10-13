@@ -2,7 +2,7 @@ import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
-import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos } from "./brand";
 
 export const MOKULTUR_SINGLE_IMAGE = {
@@ -41,7 +41,7 @@ export function renderSingleImageHtml(input: EditorialInput): string {
   const footer = editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.byline.color);
   const badges = input.category?.trim() ? `<div class="editorial-category-row">${renderCategoryBadges(input.category, workspaceBrand.watermark, "category")}</div>` : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${EDITORIAL_FONT_IMPORT}
+  ${editorialFontCss(input.fontOrigin)}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
   main{position:relative;width:100%;aspect-ratio:4/5;background:${bg};overflow:hidden}
   .photo{position:absolute;inset:0 0 auto;height:${photo}cqw;background:#262A33;border-radius:${(style.mediaRadius || 0) / 10.8}cqw;overflow:hidden;display:grid;place-items:center}
