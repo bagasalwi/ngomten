@@ -9,6 +9,8 @@ import {
   float,
   index,
   uniqueIndex,
+  primaryKey,
+  type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
 
 // 1. users
@@ -24,10 +26,33 @@ export const users = mysqlTable("users", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// 2. contents — one row per canonical source
+// 1b. workspaces — one per media (Mokultur, Seputarotaku). The App Admin (users.role "admin")
+// can enter every workspace; other users only the ones they are members of.
+export const workspaces = mysqlTable("workspaces", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 128 }).notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 1c. workspace_members — role "admin" (workspace settings) or "creator" (content only).
+export const workspaceMembers = mysqlTable("workspace_members", {
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id", { length: 128 }).references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }).notNull(),
+  role: varchar("role", { length: 32 }).default("creator").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.workspaceId, table.userId] }),
+  index("workspace_members_user_idx").on(table.userId),
+]);
+
+// 2. contents — one row per canonical source, per workspace
 export const contents = mysqlTable("contents", {
   id: varchar("id", { length: 128 }).primaryKey(),
-  sourceKey: varchar("source_key", { length: 320 }).notNull().unique(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id).notNull(),
+  sourceKey: varchar("source_key", { length: 320 }).notNull(),
   title: varchar("title", { length: 512 }).notNull(),
   sourceType: varchar("source_type", { length: 64 }).notNull(),
   sourceUrl: text("source_url"),
@@ -38,7 +63,11 @@ export const contents = mysqlTable("contents", {
   createdBy: varchar("created_by", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => [index("contents_created_idx").on(table.createdAt, table.id)]);
+}, (table) => [
+  index("contents_created_idx").on(table.createdAt, table.id),
+  uniqueIndex("contents_workspace_source_key_unique").on(table.workspaceId, table.sourceKey),
+  index("contents_workspace_created_idx").on(table.workspaceId, table.createdAt, table.id),
+]);
 
 // 3. templates (must be declared before content_outputs if referenced)
 export const templates = mysqlTable("templates", {
@@ -54,6 +83,22 @@ export const templates = mysqlTable("templates", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+// 3b. workspace_templates — a workspace's template defaults and switch. Replaces
+// templates.default_config inside a workspace; code defaults (resolveTemplateConfig) still apply
+// underneath. A template without a row is enabled with empty defaults.
+export const workspaceTemplates = mysqlTable("workspace_templates", {
+  workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id, { onDelete: "cascade" }).notNull(),
+  templateId: varchar("template_id", { length: 128 }).references(() => templates.id, { onDelete: "cascade" }).notNull(),
+  defaultConfig: json("default_config").$type<Record<string, any>>().notNull(),
+  isEnabled: boolean("is_enabled").default(true).notNull(),
+  sort: int("sort").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.workspaceId, table.templateId] }),
+  index("workspace_templates_template_idx").on(table.templateId),
+]);
 
 // 4. content_outputs
 export const contentOutputs = mysqlTable("content_outputs", {
@@ -137,8 +182,9 @@ export const renders = mysqlTable("renders", {
 // 8. caption_profiles
 export const captionProfiles = mysqlTable("caption_profiles", {
   id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
-  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  slug: varchar("slug", { length: 255 }).notNull(),
   trigger: varchar("trigger", { length: 255 }).notNull(),
   description: text("description"),
   language: varchar("language", { length: 32 }).default("id").notNull(),
@@ -150,7 +196,7 @@ export const captionProfiles = mysqlTable("caption_profiles", {
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [uniqueIndex("caption_profiles_workspace_slug_unique").on(table.workspaceId, table.slug)]);
 
 // 9. captions
 export const captions = mysqlTable("captions", {
@@ -187,6 +233,7 @@ export const contentMetadata = mysqlTable("content_metadata", {
 // 11. social_accounts
 export const socialAccounts = mysqlTable("social_accounts", {
   id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id).notNull(),
   platform: varchar("platform", { length: 64 }).notNull(),
   displayName: varchar("display_name", { length: 255 }).notNull(),
   externalAccountId: varchar("external_account_id", { length: 255 }).notNull(),
@@ -196,7 +243,7 @@ export const socialAccounts = mysqlTable("social_accounts", {
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [index("social_accounts_workspace_idx").on(table.workspaceId)]);
 
 // 12. publications
 export const publications = mysqlTable("publications", {
@@ -239,6 +286,8 @@ export const approvals = mysqlTable("approvals", {
 // 14. jobs
 export const jobs = mysqlTable("jobs", {
   id: varchar("id", { length: 128 }).primaryKey(),
+  /** The content's workspace; null for system jobs (source-monitor.poll). */
+  workspaceId: varchar("workspace_id", { length: 128 }),
   type: varchar("type", { length: 128 }).notNull(),
   status: varchar("status", { length: 64 }).default("pending").notNull(),
   payload: json("payload").$type<Record<string, any>>().notNull(),
@@ -250,7 +299,10 @@ export const jobs = mysqlTable("jobs", {
   completedAt: timestamp("completed_at"),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [index("jobs_status_scheduled_idx").on(table.status, table.scheduledAt)]);
+}, (table) => [
+  index("jobs_status_scheduled_idx").on(table.status, table.scheduledAt),
+  index("jobs_workspace_created_idx").on(table.workspaceId, table.createdAt),
+]);
 
 // 14b. transcripts — timed text for auto subtitles (speech) and music lyrics.
 export const transcripts = mysqlTable("transcripts", {
@@ -296,17 +348,20 @@ export const appSettings = mysqlTable("app_settings", {
 // 17. brand_kits — saved colour, font, logo and footer presets (BrandKit in @mokusocial/template-engine).
 export const brandKits = mysqlTable("brand_kits", {
   id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id).notNull(),
   name: varchar("name", { length: 128 }).notNull(),
   isDefault: boolean("is_default").default(false).notNull(),
   config: json("config").$type<Record<string, any>>().notNull(),
   createdBy: varchar("created_by", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [index("brand_kits_workspace_default_idx").on(table.workspaceId, table.isDefault)]);
 
 // 18. source_monitors — watched channels/feeds/accounts that create Draft content automatically.
 export const sourceMonitors = mysqlTable("source_monitors", {
   id: varchar("id", { length: 128 }).primaryKey(),
+  /** Content created from this monitor lands in this workspace. */
+  workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id).notNull(),
   label: varchar("label", { length: 255 }).notNull(),
   kind: varchar("kind", { length: 32 }).notNull(), // 'youtube' | 'rss' | 'x' | 'tiktok'
   /** Normalized handle, channel id or feed URL. */
@@ -325,7 +380,10 @@ export const sourceMonitors = mysqlTable("source_monitors", {
   createdBy: varchar("created_by", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => [index("source_monitors_active_next_idx").on(table.isActive, table.nextCheckAt)]);
+}, (table) => [
+  index("source_monitors_active_next_idx").on(table.isActive, table.nextCheckAt),
+  index("source_monitors_workspace_idx").on(table.workspaceId, table.createdAt),
+]);
 
 // 19. source_monitor_items — every feed item a monitor has seen (de-duplication + history).
 export const sourceMonitorItems = mysqlTable("source_monitor_items", {

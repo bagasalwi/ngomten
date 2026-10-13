@@ -1,4 +1,4 @@
-import { db, schema, poolConnection } from "./index";
+import { db, schema, poolConnection, DEFAULT_WORKSPACE } from "./index";
 import { eq } from "drizzle-orm";
 
 async function seed() {
@@ -45,6 +45,17 @@ async function seed() {
       role: "admin",
     });
     console.log("Seeded bagasalwi user.");
+  }
+
+  // 1c. The Mokultur workspace; both seeded admins are its admins.
+  const [existingWorkspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, DEFAULT_WORKSPACE.id)).limit(1);
+  if (!existingWorkspace) {
+    await db.insert(schema.workspaces).values({ ...DEFAULT_WORKSPACE });
+    console.log("Seeded Mokultur workspace.");
+  }
+  for (const userId of ["usr_admin", "usr_bagasalwi"]) {
+    await db.insert(schema.workspaceMembers).values({ workspaceId: DEFAULT_WORKSPACE.id, userId, role: "admin" })
+      .onDuplicateKeyUpdate({ set: { role: "admin" } });
   }
 
   // 2. Seed MOKULTUR CAPTION profile (Section 31-34)
@@ -95,6 +106,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
   if (existingProfile.length === 0) {
     await db.insert(schema.captionProfiles).values({
       id: "cap_prof_mokultur",
+      workspaceId: DEFAULT_WORKSPACE.id,
       name: "MOKULTUR CAPTION",
       slug: "mokultur-caption",
       trigger: "MOKULTUR CAPTION",
@@ -251,6 +263,12 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     }
   }
   console.log("Seeded News templates.");
+
+  // 4. Mokultur's template defaults start from the catalogue defaults (as migration 0016 does).
+  for (const template of await db.select({ id: schema.templates.id, defaultConfig: schema.templates.defaultConfig }).from(schema.templates)) {
+    await db.insert(schema.workspaceTemplates).values({ workspaceId: DEFAULT_WORKSPACE.id, templateId: template.id, defaultConfig: template.defaultConfig || {}, isEnabled: true })
+      .onDuplicateKeyUpdate({ set: { templateId: template.id } });
+  }
 
   console.log("Database seeding completed successfully.");
   await poolConnection.end();
