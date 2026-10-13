@@ -326,7 +326,24 @@ describe.skipIf(!allowed)("easy mode end to end (preview database, running serve
 
   test("easy review of an image: fields autosave to the slide, browser render, then download", async () => {
     const { ctx, page, errors } = await context("creator", 1440, 900);
-    await page.goto(`${BASE}/content/${fx.image.contentId}`);
+    // A carousel is edited page by page; each page's text lands on its own slide.
+    const slideContent = async (id: string) => (await mods.db.db.select().from(mods.db.schema.carouselSlides).where(mods.orm.eq(mods.db.schema.carouselSlides.id, id)).limit(1))[0]?.content;
+    await page.goto(`${BASE}/content/${fx.image.contentId}?output=${fx.carousel.outputId}`);
+    await page.locator("#easy-image-headline").waitFor();
+    await page.locator("#easy-image-headline").fill("Sampul carousel **baru**");
+    await page.getByRole("button", { name: "Halaman 2" }).click();
+    expect(await page.getByRole("button", { name: "Halaman 2" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator("#easy-image-headline").inputValue()).toBe("Carousel Frieren musim 2");
+    await page.locator("#easy-image-headline").fill("Halaman dua diperbarui");
+    await until("both pages saved", async () => {
+      const [cover, second] = await Promise.all(fx.carousel.slideIds.map(slideContent));
+      return cover?.title === "Sampul carousel **baru**" && second?.heading === "Halaman dua diperbarui" && second?.title === undefined;
+    });
+    await page.waitForTimeout(600);
+    await shot(page, "13a-carousel-page-2-desktop");
+    await phoneShot(page.url(), "13a-carousel-page-2-phone", async (phone) => { await phone.getByRole("button", { name: "Halaman 2" }).click(); await phone.locator("#easy-image-headline").waitFor(); });
+
+    await page.goto(`${BASE}/content/${fx.image.contentId}?output=${fx.image.outputId}`);
     await page.locator("#easy-image-headline").waitFor();
     const saved = page.waitForResponse((response: any) => response.url().endsWith(`/api/slides/${fx.image.slideId}`) && response.request().method() === "PATCH" && response.status() === 200);
     await page.locator("#easy-image-headline").fill("Poster baru **Frieren** musim 2");

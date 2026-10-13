@@ -23,6 +23,8 @@ export interface EasyFixture {
   admin: { id: string; session: string };
   video: { contentId: string; outputId: string; headline: string };
   image: { contentId: string; outputId: string; slideId: string };
+  /** A two-page Classic White carousel on the image content (cover + text page). */
+  carousel: { outputId: string; slideIds: string[] };
   storageKeys: string[];
   cleanup(): Promise<void>;
 }
@@ -105,6 +107,11 @@ export async function seedEasyFixture(token = `${Date.now().toString(36)}${Math.
     }) as any);
     await db.update(schema.contents).set({ contentStatus: "editing" }).where(eq(schema.contents.id, picture.id));
     const [slide] = await db.select({ id: schema.carouselSlides.id }).from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, imageOutput.id)).limit(1);
+    const carouselOutput = await contentEngine.createOutput(buildImageOutputInput({
+      contentId: picture.id, imageMode: "carousel", imageTemplateId: "tmpl_mokultur_white_images", sourceAssetIds: [imageAssetId, imageAssetId],
+      title: "Carousel Frieren musim 2", summary: "Halaman kedua",
+    }) as any);
+    const carouselSlides = await db.select({ id: schema.carouselSlides.id }).from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, carouselOutput.id)).orderBy(asc(schema.carouselSlides.position));
 
     return {
       token, workspaceId: workspace.id, storageKeys,
@@ -112,6 +119,7 @@ export async function seedEasyFixture(token = `${Date.now().toString(36)}${Math.
       admin: { id: users.admin, session: session(users.admin, "Admin Easy") },
       video: { contentId: video.id, outputId: videoOutput.id, headline },
       image: { contentId: picture.id, outputId: imageOutput.id, slideId: slide.id },
+      carousel: { outputId: carouselOutput.id, slideIds: carouselSlides.map((row) => row.id) },
       cleanup: () => cleanupEasyFixture(token),
     };
   } finally {
