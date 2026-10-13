@@ -4,6 +4,7 @@
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
+  import { loadLyricsFonts } from "$lib/lyrics-fonts";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { MUSIC_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, musicSelection, onCanvas, type MusicPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
@@ -33,6 +34,9 @@
   $: dispatch('validation', issue);
   $: lines = effectiveLyricLines(c, duration);
   $: lyricsHtml = musicLyricsBlockHtml({ ...c, ...live }, lines, time);
+  // The chosen lyric font is fetched only when this output uses it (after mount: browser only).
+  let mounted = false;
+  $: if (mounted) loadLyricsFonts(c.lyricsFontFamily, lines.flatMap(line => [line.text, line.romanized || "", line.translation || ""]));
   $: musicPlayhead.set(time);
   $: if ($musicSeek !== null) { seek($musicSeek); musicSeek.set(null); }
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
@@ -253,6 +257,7 @@
   }
 
   onMount(() => {
+    mounted = true;
     // The server-rendered iframe can finish loading before hydration attaches on:load; measure now then.
     if (iframe?.contentDocument?.body?.childElementCount) loaded();
     let frame = 0, last = performance.now();

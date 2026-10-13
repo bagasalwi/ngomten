@@ -57,6 +57,19 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
         song: { title: "夜に駆ける", artist: "YOASOBI", album: "THE BOOK", credit: "© Sony Music Entertainment (Japan) Inc.", lyricsSource: "LRCLIB", clipOffsetSeconds: 29.1 } };
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ lyrics: done }) });
     });
+    let romajiRequests = 0;
+    await context.route("**/api/outputs/fixture-output/lyrics/romaji", async route => {
+      romajiRequests++;
+      const texts = JSON.parse(route.request().postData() || "{}").lines as string[];
+      // What the local romanizer answers for these lines (romanizeJapaneseParts).
+      const known: Record<string, { romanized: string; parts: { text: string; romanized: string }[] }> = {
+        "「さよなら」だけだった": { romanized: "\"Sayonara\" dake datta", parts: [{ text: "「さよなら」", romanized: "\"Sayonara\"" }, { text: "だけ", romanized: "dake" }, { text: "だった", romanized: "datta" }] },
+        "その一言で全てが分かった": { romanized: "Sono hitokoto de subete ga wakatta", parts: [{ text: "その", romanized: "Sono" }, { text: "一言", romanized: "hitokoto" }, { text: "で", romanized: "de" }, { text: "全て", romanized: "subete" }, { text: "が", romanized: "ga" }, { text: "分かった", romanized: "wakatta" }] },
+      };
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ romanized: texts.map(text => known[text]?.romanized ?? ""), parts: texts.map(text => known[text]?.parts ?? []), language: "ja" }) });
+    });
+    const fontRequests: string[] = [];
+    await context.route("**/fonts/lyrics/**", async route => { fontRequests.push(route.request().url().split("/").pop()!); await route.continue(); });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", error => { errors.push(error.message); console.log("Browser error:", error.message); });
@@ -108,17 +121,55 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     await page.evaluate(() => (window as any).editor.renderSavedOutput());
     await page.waitForFunction(() => (window as any).renderRequested === true);
 
-    // "Cari lirik" sends the editor's song as a manual override.
-    await page.getByRole("button", { name: "Cari lirik" }).click();
+    // "Generate lirik" sends the editor's song as a manual override; the hint says the title is for that.
+    await page.getByText("Dipakai untuk Generate lirik. Isi judul resmi lagu saja, bukan judul berita.").waitFor();
+    expect(await page.getByRole("button", { name: "Cari lirik" }).count()).toBe(0);
+    await page.getByRole("button", { name: "Generate lirik" }).click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyrics?.status === 'pending');
     expect(requests.at(-1)).toEqual({ title: "夜に駆ける", artist: "YOASOBI" });
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyrics?.status === 'ready', undefined, { timeout: 15000 });
+
+    // The card title is the card's big text; the song title stays for finding lyrics.
+    await page.getByLabel("Judul di kartu (opsional)").fill("Lagu yang bikin merinding");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').cardTitle === 'Lagu yang bikin merinding');
+    await frame.locator("#music-title", { hasText: "Lagu yang bikin merinding" }).waitFor();
+    expect(await page.getByLabel("Judul lagu").inputValue()).toBe("夜に駆ける");
+
+    // Karaoke romaji: romaji made before it gets its word parts from the romanizer, then fills with the line.
+    await page.getByLabel("Karaoke romaji").check();
+    await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyricsKaraokeRomanized === true && c.lyrics.lines[0].romanizedParts?.length === 3; });
+    expect(romajiRequests).toBe(1);
+    await page.getByLabel("Posisi playback").fill("2");
+    await page.waitForFunction(() => document.querySelector('.music-lyrics-layer')?.textContent?.includes('Sayonara'));
+    const fills = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#music-lyrics > span > span')] as HTMLElement[];
+      const state = (row: HTMLElement) => [...row.querySelectorAll(':scope > span')].map((piece) => piece.querySelector('[aria-hidden]') ? "sweep" : (piece as HTMLElement).style.color === "rgb(241, 255, 50)" ? "sung" : "unsung");
+      const visible = (row: HTMLElement) => { const copy = row.cloneNode(true) as HTMLElement; copy.querySelectorAll('[aria-hidden]').forEach((el) => el.remove()); return copy.textContent; };
+      return { main: state(rows[0]), romaji: state(rows[1]), romajiText: visible(rows[1]) };
+    });
+    // Both lines are split by the same romaji parts and morae: the same piece is being sung on each.
+    expect(fills.romajiText).toBe("\"Sayonara\" dake datta");
+    expect(fills.main.filter((state) => state === "sweep")).toHaveLength(1);
+    expect(fills.romaji).toEqual(fills.main);
+    await page.locator(".music-lyrics-layer").screenshot({ path: resolve(shots, "music-karaoke-romaji.png") });
 
     // Style controls live in Media & Gaya.
     const mediaTab = page.getByRole("tab", { name: "Media & Gaya", exact: true });
     if (await mediaTab.count()) await mediaTab.click();
     await page.getByLabel("Ukuran lirik (px)").fill("72");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyricsFontSize === 72);
+
+    // Lyric font: only the chosen font is fetched, and the preview draws the lyrics in it.
+    expect(fontRequests).toEqual([]);
+    await page.getByLabel("Font lirik").selectOption("Noto Sans JP");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyricsFontFamily === 'Noto Sans JP');
+    await page.waitForFunction(() => document.fonts.check("700 40px 'Noto Sans JP'", "夜") && [...document.fonts].some((face) => face.family.replace(/['"]/g, "") === "Noto Sans JP" && face.status === "loaded"), undefined, { timeout: 20000 });
+    expect(await page.locator("#music-lyrics").getAttribute("data-font")).toBe("Noto Sans JP");
+    expect(await page.locator("#music-lyrics").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Noto Sans JP");
+    await page.getByText("Sans serif bersih, huruf Jepang lengkap.").waitFor();
+    expect(await page.locator(".lyrics-font__sample").getAttribute("data-font")).toBe("Noto Sans JP");
+    expect([...new Set(fontRequests)].sort()).toEqual(["NotoSansJP-Bold.woff2", "NotoSansJP-Regular.woff2"]);
+    await page.screenshot({ path: resolve(shots, "music-font-picker.png"), fullPage: true });
 
     for (const [name, width, height] of [["mobile", 375, 812], ["desktop-final", 1440, 1100]] as const) {
       await page.setViewportSize({ width, height });

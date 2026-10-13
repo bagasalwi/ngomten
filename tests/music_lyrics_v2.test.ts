@@ -121,8 +121,8 @@ describe("karaoke romaji timing", () => {
     const html = musicLyricsBlockHtml(config, effectiveLyricLines(config), 2.7);
     // 2.7 s: 夜 and に sung, 駆 sung, け half, る not yet; romaji "kakeru" (2.0–3.4) is half sung.
     expect(html).toContain('<span style="color:#F1FF32;">Yoru </span>');
-    expect(html).toMatch(/background:linear-gradient\(90deg,#F1FF32 50\.0%,#F3F0E9 50\.0%\)[^>]*>kakeru</);
-    expect(html).toMatch(/linear-gradient\(90deg,#F1FF32 75\.0%,#FFFFFF 75\.0%\)[^>]*>け</);
+    expect(html).toContain(`<span style="position:relative;color:#F3F0E9;">kakeru<span aria-hidden="true" data-fill="50.0" style="position:absolute;left:0;top:0;width:50.0%;overflow:hidden;white-space:nowrap;color:#F1FF32;">kakeru</span></span>`);
+    expect(html).toMatch(/color:#FFFFFF;">け<span aria-hidden="true" data-fill="75.0"[^>]*color:#F1FF32;">け</);
     expect(html).toContain('<span style="color:#FFFFFF;">る</span>');
   });
 });

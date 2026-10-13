@@ -24,6 +24,8 @@
   $: confidencePct = typeof lyrics.confidence === "number" ? Math.round(lyrics.confidence * 100) : null;
   $: songOffset = lyrics.song?.clipOffsetSeconds;
   $: canReslice = lyrics.song?.lyricsSource === "LRCLIB" && lyrics.alignment !== "transcript_only";
+  // Timing the editor should check by ear: an unsure alignment, or lyrics heard by the transcriber.
+  $: checkTiming = !pending && (lyrics.alignment === "low_confidence" || lyrics.alignment === "transcript_only");
 
   let requestError = "";
   let busy = false;
@@ -31,9 +33,16 @@
   let romajiNote = "";
   $: hasJapanese = lines.some((line) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(line.text));
   $: missingRomaji = lines.filter((line) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(line.text) && !line.romanized).length;
+  // Romaji made before karaoke romaji has no word parts yet; the romanizer adds them when the romaji is its own.
+  $: missingParts = lines.filter((line) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(line.text) && line.romanized && !line.romanizedParts?.length).length;
+  $: karaokeRomaji = c.lyricsKaraokeRomanized === true;
 
-  /** Fills romaji for Japanese lines that have none (made on the server without AI). */
-  async function fillRomaji() {
+  /**
+   * Fills romaji for Japanese lines that have none (made on the server without AI), with the word
+   * parts karaoke romaji uses. Lines whose romaji is exactly the romanizer's get the parts too;
+   * romaji typed by hand is never replaced. `extra` is saved with the result (a toggle).
+   */
+  async function fillRomaji(extra: Record<string, any> = {}, fill = true) {
     if (!outputId || romajiBusy || !lines.length) return;
     romajiBusy = true;
     romajiNote = "";
@@ -47,20 +56,24 @@
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Romaji belum bisa dibuat.");
       const romanized: string[] = Array.isArray(body.romanized) ? body.romanized : [];
-      let filled = 0;
+      const parts: TimedLine["romanizedParts"][] = Array.isArray(body.parts) ? body.parts : [];
+      let filled = 0, attached = 0;
       // Match by text so edits made while waiting are kept; never overwrite typed romaji.
       const next = lines.map((line) => {
         const at = snapshot.findIndex((old) => old.text === line.text);
         const value = at >= 0 ? romanized[at] : "";
-        if (!value || line.romanized) return line;
-        filled++;
-        return { ...line, romanized: value };
+        const made = at >= 0 && parts[at]?.length ? { romanizedParts: parts[at] } : {};
+        if (!value) return line;
+        if (!line.romanized) { if (!fill) return line; filled++; return { ...line, romanized: value, ...made }; }
+        if (line.romanized === value && !line.romanizedParts?.length && made.romanizedParts) { attached++; return { ...line, ...made }; }
+        return line;
       });
-      if (filled) {
-        emit({ ...value, lyricsShowRomanized: true, lyrics: { ...lyrics, lines: next, edited: true } });
-        romajiNote = `Romaji diisi untuk ${filled} baris. Periksa bacaan yang khas lagu, lalu ubah bila perlu.`;
+      if (filled || attached) {
+        emit({ ...value, lyricsShowRomanized: true, ...extra, lyrics: { ...lyrics, lines: next, edited: true } });
+        romajiNote = filled ? `Romaji diisi untuk ${filled} baris. Periksa bacaan yang khas lagu, lalu ubah bila perlu.` : `Karaoke romaji siap untuk ${attached} baris.`;
       } else {
-        romajiNote = "Tidak ada baris Jepang yang perlu romaji.";
+        if (Object.keys(extra).length) emit({ ...value, ...extra });
+        romajiNote = extra.lyricsKaraokeRomanized || karaokeRomaji ? "Romaji yang diketik sendiri menyala per kata, dibagi rata sepanjang baris." : "Tidak ada baris Jepang yang perlu romaji.";
       }
     } catch (error) {
       romajiNote = error instanceof Error ? error.message : "Romaji belum bisa dibuat.";
@@ -72,14 +85,26 @@
   $: if (manualOffset === null && typeof songOffset === "number") manualOffset = songOffset;
 
   function emit(next: Record<string, any>) { dispatch("change", next); }
+  /** Karaoke romaji on: romaji made before it first gets its word parts, so it fills word by word. */
+  function toggleKaraokeRomaji(on: boolean) {
+    if (on && missingParts && outputId) void fillRomaji({ lyricsKaraokeRomanized: true }, false);
+    else set("lyricsKaraokeRomanized", on);
+  }
+  /** Brings the sync controls into view (low-confidence or transcript-only timing). */
+  function showSync() {
+    const heading = document.getElementById("music-sync-heading");
+    heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    heading?.focus({ preventScroll: true });
+  }
   function set(key: string, next: unknown) { emit({ ...value, [key]: next }); }
   function setLines(next: TimedLine[]) { emit({ ...value, lyrics: { ...lyrics, lines: next, edited: true } }); }
   function updateLine(index: number, patch: Partial<TimedLine>) {
     setLines(lines.map((line, i) => {
       if (i !== index) return line;
       const next = { ...line, ...patch };
-      // Hand-typed text no longer matches the word timings.
-      if (patch.text !== undefined && patch.text !== line.text) delete next.words;
+      // Hand-typed text no longer matches the word timings or the romaji parts; typed romaji its parts.
+      if (patch.text !== undefined && patch.text !== line.text) { delete next.words; delete next.romanizedParts; }
+      if (patch.romanized !== undefined && patch.romanized !== line.romanized) delete next.romanizedParts;
       for (const key of ["romanized", "translation"] as const) if (next[key] === "") delete next[key];
       return next;
     }));
@@ -105,11 +130,11 @@
         body: JSON.stringify({ title: c.songTitle || undefined, artist: c.songArtist || undefined, ...extra }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || body.message || "Pencarian lirik belum bisa dimulai.");
+      if (!res.ok) throw new Error(body.error || body.message || "Generate lirik belum bisa dimulai.");
       emit({ ...value, lyrics: body.lyrics });
       startPolling();
     } catch (error) {
-      requestError = error instanceof Error ? error.message : "Pencarian lirik belum bisa dimulai.";
+      requestError = error instanceof Error ? error.message : "Generate lirik belum bisa dimulai.";
     } finally {
       busy = false;
     }
@@ -152,14 +177,16 @@
 <section class="ins-section" aria-labelledby="music-song-heading" on:focusin={() => musicSelection.set("card")}>
   <div class="ins-heading">
     <h3 id="music-song-heading">Lagu</h3>
-    {#if pending}<span class="status status-blue"><span class="status-dot status-dot-animated"></span>Mencari lirik…</span>
+    {#if pending}<span class="status status-blue"><span class="status-dot status-dot-animated"></span>Membuat lirik…</span>
     {:else if lyrics.status === "failed"}<span class="status status-red">Gagal</span>
     {:else if lines.length}<span class="status status-green">{lines.length} baris</span>{/if}
   </div>
   <p class="form-hint">Tampilkan lirik sesuai durasi klip dan cantumkan sumber.</p>
-  <label class="ins-label">Judul lagu
-    <input type="text" class="form-control" maxlength="200" value={c.songTitle} placeholder="Contoh: 夜に駆ける" on:input={e => set("songTitle", e.currentTarget.value)} />
-  </label>
+  <div class="ins-label">
+    <label for="music-song-title">Judul lagu</label>
+    <input id="music-song-title" type="text" class="form-control" maxlength="200" value={c.songTitle} placeholder="Contoh: 夜に駆ける" aria-describedby="music-song-title-hint" on:input={e => set("songTitle", e.currentTarget.value)} />
+    <span class="form-hint" id="music-song-title-hint">Dipakai untuk Generate lirik. Isi judul resmi lagu saja, bukan judul berita.</span>
+  </div>
   <div class="row g-2">
     <div class="col-12 col-sm-6"><label class="ins-label">Artis
       <input type="text" class="form-control" maxlength="200" value={c.songArtist} placeholder="Contoh: YOASOBI" on:input={e => set("songArtist", e.currentTarget.value)} />
@@ -168,14 +195,27 @@
       <input type="text" class="form-control" maxlength="200" value={c.songAlbum} on:input={e => set("songAlbum", e.currentTarget.value)} />
     </label></div>
   </div>
+  <div class="ins-label">
+    <label for="music-card-title">Judul di kartu (opsional)</label>
+    <input id="music-card-title" type="text" class="form-control" maxlength="200" value={c.cardTitle || ""} placeholder={c.songTitle || "Sama dengan judul lagu"} aria-describedby="music-card-title-hint" on:input={e => set("cardTitle", e.currentTarget.value)} />
+    <span class="form-hint" id="music-card-title-hint">Teks besar di kartu lagu, misalnya judul berita. Kosongkan untuk memakai judul lagu.</span>
+  </div>
   <button type="button" class="btn btn-outline-secondary w-100" disabled={!outputId || busy || pending} on:click={() => request()}>
-    <Icon name="search" size={16} />{pending ? "Mencari lirik…" : "Cari lirik"}
+    <Icon name="sparkles" size={16} />{pending ? "Membuat lirik…" : "Generate lirik"}
   </button>
-  <p class="form-hint mb-0">Kosongkan judul agar lagu dikenali otomatis dari sumber. Lirik diambil dari LRCLIB.</p>
+  <p class="form-hint mb-0">Kosongkan judul lagu agar lagu dikenali otomatis dari sumber. Lirik diambil dari LRCLIB; bila tidak ada, dari transkripsi otomatis.</p>
   {#if requestError}<p role="alert" class="studio-notice" data-tone="error">{requestError}</p>{/if}
   {#if lyrics.status === "failed" && lyrics.error}<p role="alert" class="studio-notice" data-tone="error">{lyrics.error}</p>{/if}
   {#if !pending && lyrics.alignment === "low_confidence"}
-    <p role="status" class="studio-notice music-warning">Sinkron lirik kurang yakin{confidencePct !== null ? ` (${confidencePct}%)` : ""}. Putar preview, lalu geser waktu lirik atau atur posisi klip di lagu.</p>
+    <div role="status" class="studio-notice music-warning">
+      <span>Sinkron lirik kurang yakin{confidencePct !== null ? ` (${confidencePct}%)` : ""}. Putar preview, lalu geser waktu lirik atau atur posisi klip di lagu.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" on:click={showSync}>Periksa waktu</button>
+    </div>
+  {:else if !pending && lyrics.alignment === "transcript_only"}
+    <div role="status" class="studio-notice music-warning">
+      <span>Lirik resmi tidak ditemukan, jadi lirik diambil dari transkripsi otomatis{confidencePct !== null ? ` (yakin ${confidencePct}%)` : ""}. Teks dan waktunya bisa meleset: putar preview, periksa tiap baris, lalu geser waktu lirik. Atau isi judul resmi lagu dan artis, lalu Generate lirik lagi.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" on:click={showSync}>Periksa waktu</button>
+    </div>
   {:else if !pending && lyrics.notice}
     <p role="status" class="studio-notice">{lyrics.notice}</p>
   {/if}
@@ -199,8 +239,9 @@
 
 <section class="ins-section" aria-labelledby="music-sync-heading" on:focusin={() => musicSelection.set("lyrics")}>
   <div class="ins-heading">
-    <h3 id="music-sync-heading">Sinkronisasi</h3>
-    {#if confidencePct !== null && lyrics.alignment !== "manual"}<span class="badge bg-secondary-lt tabular-nums" title="Keyakinan penyelarasan klip dengan lagu">Yakin {confidencePct}%</span>{/if}
+    <h3 id="music-sync-heading" tabindex="-1">Sinkronisasi</h3>
+    {#if checkTiming}<span class="badge bg-yellow-lt tabular-nums" title="Keyakinan penyelarasan klip dengan lagu">Periksa waktu{confidencePct !== null ? ` · ${confidencePct}%` : ""}</span>
+    {:else if confidencePct !== null && lyrics.alignment !== "manual"}<span class="badge bg-secondary-lt tabular-nums" title="Keyakinan penyelarasan klip dengan lagu">Yakin {confidencePct}%</span>{/if}
   </div>
   <div class="ins-label">
     <span class="ins-label-row"><span id="music-offset-label">Geser waktu lirik</span><span class="badge bg-secondary-lt tabular-nums">{fmt(c.lyricsOffsetSeconds || 0)} dtk</span></span>
@@ -232,11 +273,13 @@
     <label class="ins-check"><input type="checkbox" checked={c.lyricsKaraoke} on:change={e => set("lyricsKaraoke", e.currentTarget.checked)} />Karaoke</label>
     <label class="ins-check"><input type="checkbox" checked={c.lyricsShowRomanized} on:change={e => set("lyricsShowRomanized", e.currentTarget.checked)} />Romaji</label>
     <label class="ins-check"><input type="checkbox" checked={c.lyricsShowTranslation} on:change={e => set("lyricsShowTranslation", e.currentTarget.checked)} />Terjemahan</label>
+    <label class="ins-check" title={c.lyricsKaraoke && c.lyricsShowRomanized ? "Romaji ikut menyala bersama lirik" : "Nyalakan Karaoke dan Romaji dulu"}><input type="checkbox" checked={karaokeRomaji} disabled={!c.lyricsKaraoke || !c.lyricsShowRomanized || romajiBusy} on:change={e => toggleKaraokeRomaji(e.currentTarget.checked)} />Karaoke romaji</label>
   </div>
+  {#if karaokeRomaji && c.lyricsKaraoke && c.lyricsShowRomanized}<p class="form-hint mb-0">Romaji menyala per kata bersama liriknya; terjemahan tetap diam.</p>{/if}
   {#if hasJapanese}
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-      <button type="button" class="btn btn-outline-secondary" disabled={romajiBusy || !missingRomaji} on:click={fillRomaji}>
-        {romajiBusy ? "Membuat romaji…" : missingRomaji ? `Isi romaji otomatis (${missingRomaji} baris)` : "Romaji sudah lengkap"}
+      <button type="button" class="btn btn-outline-secondary" disabled={romajiBusy || (!missingRomaji && !(karaokeRomaji && missingParts))} on:click={() => fillRomaji()}>
+        {romajiBusy ? "Membuat romaji…" : missingRomaji ? `Isi romaji otomatis (${missingRomaji} baris)` : karaokeRomaji && missingParts ? `Siapkan karaoke romaji (${missingParts} baris)` : "Romaji sudah lengkap"}
       </button>
     </div>
     {#if romajiNote}<p class="form-hint mb-0 mt-1" role="status">{romajiNote}</p>{/if}
@@ -250,7 +293,7 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" on:click={addLine}><Icon name="plus" size={14} />Tambah baris</button>
   </div>
   {#if !lines.length}
-    <p class="form-hint mb-0">{pending ? "Lirik sedang dicari…" : "Belum ada lirik. Tekan Cari lirik atau tambah baris manual."}</p>
+    <p class="form-hint mb-0">{pending ? "Lirik sedang dibuat…" : "Belum ada lirik. Tekan Generate lirik atau tambah baris manual."}</p>
   {:else}
     <p class="form-hint">Waktu dihitung dari awal video, sebelum geser waktu.</p>
     <ol class="music-lines">
@@ -280,7 +323,9 @@
 </section>
 
 <style>
-  .music-warning { border-color: var(--tblr-yellow); background: color-mix(in srgb, var(--tblr-yellow) 10%, var(--tblr-bg-surface)); }
+  .music-warning { flex-wrap: wrap; border-color: var(--tblr-yellow); background: color-mix(in srgb, var(--tblr-yellow) 10%, var(--tblr-bg-surface)); }
+  .music-warning span { flex: 1 1 14rem; }
+  .music-warning .btn { flex: 0 0 auto; min-height: 2.75rem; }
   .music-nudge button { font-variant-numeric: tabular-nums; }
   .music-lines { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
   .music-line { display: grid; gap: .4rem; padding: .5rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius-lg, .5rem); background: var(--tblr-bg-surface); }

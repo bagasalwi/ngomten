@@ -5,7 +5,7 @@
  */
 // Direct module import: the shared index pulls in Node-only helpers that must stay out of the browser bundle.
 import { needsSpaceBetween, shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
-import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
+import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, estimateTextWidth, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
 import { LYRICS_CJK_FALLBACK, LYRICS_FONT_DEFAULT, isLyricsFontFamily, lyricsCssFamily, lyricsFont } from "./lyrics-fonts";
 import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 
@@ -353,8 +353,20 @@ const spanFill = (span: KaraokeSpan, time: number) => Math.min(1, Math.max(0, (t
 /** One karaoke piece: sung colour, unsung colour, or a left-to-right split while it is being sung. */
 function karaokePiece(html: string, fill: number, base: string, highlight: string): string {
   if (/^\s*$/.test(html)) return html;
-  const split = fill > 0 && fill < 1 ? `background:linear-gradient(90deg,${highlight} ${(fill * 100).toFixed(1)}%,${base} ${(fill * 100).toFixed(1)}%);-webkit-background-clip:text;background-clip:text;-webkit-box-decoration-break:clone;box-decoration-break:clone;` : "";
-  return `<span style="color:${fill >= 1 ? highlight : fill <= 0 ? base : "transparent"};${split}">${html}</span>`;
+  if (fill <= 0 || fill >= 1) return `<span style="color:${fill >= 1 ? highlight : base};">${html}</span>`;
+  // While sung: the unsung text with a highlighted copy on top, cut at the fill. (A gradient
+  // clipped to the text would sit under the outline's text-shadow and turn black.)
+  return `<span style="position:relative;color:${base};">${html}<span aria-hidden="true" data-fill="${(fill * 100).toFixed(1)}" style="position:absolute;left:0;top:0;width:${(fill * 100).toFixed(1)}%;overflow:hidden;white-space:nowrap;color:${highlight};">${html}</span></span>`;
+}
+
+/**
+ * One `\kf` sweep over a whole line: libass fills by x across every row at once, from the left
+ * edge of the widest row to its right edge; rows are centred, so a narrower row starts later.
+ */
+function sweepRows(rows: string[], fill: number, size: number): number[] {
+  const widths = rows.map((row) => Math.max(1, estimateTextWidth(row, size)));
+  const widest = Math.max(...widths);
+  return widths.map((width) => Math.min(1, Math.max(0, (fill * widest - (widest - width) / 2) / width)));
 }
 
 /**
@@ -384,8 +396,16 @@ function lyricsRowsHtml(c: MusicLyricsConfig, line: TimedLine, time: number): st
     const breaks = CJK_CHAR.test(line.text) ? balancedBreaks(units, size, maxWidth) : new Set<number>();
     main = spans.map((span, index) => `${breaks.has(index) ? "<br>" : ""}${karaokePiece(text(upper(span.text)), spanFill(span, time), c.lyricsTextColor, c.lyricsHighlightColor)}`).join("");
   } else if (c.lyricsKaraoke) {
-    // One sweep over the line; libass sweeps every row of it at once, left to right.
-    main = karaokePiece(text(wrapCjkText(upper(line.text), size, maxWidth)), spanFill(line, time), c.lyricsTextColor, c.lyricsHighlightColor);
+    // One sweep over the line. Japanese rows (broken here as in the ASS) fill together like libass;
+    // Latin lines wrap in the browser, so their words fill in turn by character share.
+    const rows = wrapCjkText(upper(line.text), size, maxWidth).split("\n");
+    const fill = spanFill(line, time);
+    if (CJK_CHAR.test(line.text)) {
+      const fills = sweepRows(rows, fill, size);
+      main = rows.map((row, index) => karaokePiece(esc(row), fills[index], c.lyricsTextColor, c.lyricsHighlightColor)).join("<br>");
+    } else {
+      main = karaokeProgress({ ...line, text: upper(line.text), words: undefined }, time).map(({ text: word, fill: share }) => karaokePiece(esc(word), share, c.lyricsTextColor, c.lyricsHighlightColor)).join("");
+    }
   } else {
     main = text(wrapCjkText(upper(line.text), size, maxWidth));
   }
