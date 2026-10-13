@@ -3,6 +3,7 @@
   import { resolveMusicLyrics, composeMusicCredit, mergeIncomingLyrics, activeLyricLine, type MusicLyricsState } from "@mokusocial/template-engine";
   import type { TimedLine } from "@mokusocial/shared";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
+  import { musicSelection } from "$lib/card-reels-edit";
   import Icon from "./Icon.svelte";
   /** Output config (Music template). */
   export let value: Record<string, any>;
@@ -107,7 +108,7 @@
   onDestroy(() => { if (timer) clearTimeout(timer); });
 </script>
 
-<section class="ins-section" aria-labelledby="music-song-heading">
+<section class="ins-section" aria-labelledby="music-song-heading" on:focusin={() => musicSelection.set("card")}>
   <div class="ins-heading">
     <h3 id="music-song-heading">Lagu</h3>
     {#if pending}<span class="status status-blue"><span class="status-dot status-dot-animated"></span>Mencari lirik…</span>
@@ -139,7 +140,7 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-credit-heading">
+<section class="ins-section" aria-labelledby="music-credit-heading" on:focusin={() => musicSelection.set("card")}>
   <div class="ins-heading"><h3 id="music-credit-heading">Sumber &amp; kredit</h3></div>
   <label class="ins-label">Baris kredit (wajib)
     <input type="text" class="form-control" class:is-invalid={creditMissing} aria-invalid={creditMissing} maxlength="240" value={c.creditLine} placeholder="Contoh: © Sony Music Japan · Lirik: LRCLIB" on:input={e => set("creditLine", e.currentTarget.value)} />
@@ -155,7 +156,7 @@
   </label>
 </section>
 
-<section class="ins-section" aria-labelledby="music-sync-heading">
+<section class="ins-section" aria-labelledby="music-sync-heading" on:focusin={() => musicSelection.set("lyrics")}>
   <div class="ins-heading">
     <h3 id="music-sync-heading">Sinkronisasi</h3>
     {#if confidencePct !== null && lyrics.alignment !== "manual"}<span class="badge bg-secondary-lt tabular-nums" title="Keyakinan penyelarasan klip dengan lagu">Yakin {confidencePct}%</span>{/if}
@@ -183,7 +184,7 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-show-heading">
+<section class="ins-section" aria-labelledby="music-show-heading" on:focusin={() => musicSelection.set("lyrics")}>
   <div class="ins-heading"><h3 id="music-show-heading">Tampilan lirik</h3></div>
   <div class="d-flex flex-wrap column-gap-3">
     <label class="ins-check"><input type="checkbox" checked={c.lyricsVisible} on:change={e => set("lyricsVisible", e.currentTarget.checked)} />Tampilkan lirik</label>
@@ -194,7 +195,7 @@
   <p class="form-hint mb-0">Ukuran, warna, dan posisi lirik ada di Media &amp; Gaya.</p>
 </section>
 
-<section class="ins-section" aria-labelledby="music-lines-heading">
+<section class="ins-section" aria-labelledby="music-lines-heading" on:focusin={() => musicSelection.set("lyrics")}>
   <div class="ins-heading">
     <h3 id="music-lines-heading">Baris lirik</h3>
     <button type="button" class="btn btn-sm btn-outline-secondary" on:click={addLine}><Icon name="plus" size={14} />Tambah baris</button>

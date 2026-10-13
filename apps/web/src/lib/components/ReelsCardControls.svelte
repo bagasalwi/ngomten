@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import { REELS_CARD_FIELDS, resolveReelsCard } from "@mokusocial/template-engine";
+  import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
   export let value: Record<string, any>;
   export let section: "style" | "media" | "timing" = "style";
   const dispatch = createEventDispatcher();
@@ -11,7 +12,8 @@
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
 </script>
 
-<div class="ins-section">
+<!-- Focusing a field selects the element it sizes in the preview (the card for timing and text groups). -->
+<div class="ins-section" on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); }}>
   {#if section === "timing"}
     <div class="ins-heading"><h3>Waktu kartu</h3></div>
     <label class="form-check mb-0"><input type="checkbox" class="form-check-input" checked={config.cardVisible} on:change={e => update('cardVisible', e.currentTarget.checked)} /><span class="form-check-label">Tampilkan kartu</span></label>
@@ -23,7 +25,7 @@
     <p class="form-hint">Logo tetap terlihat setelah kartu selesai. Badge, judul, kredit, dan footer mengikuti waktu kartu.</p>
   {:else}
     {#each groups as group}
-      <details class="ins-details" open={group === 'Kartu' || group === 'Media'}>
+      <details class="ins-details" open={group === 'Kartu' || group === 'Media'} on:focusin={() => reelsCardSelection.set(reelsCardPartForGroup(group))}>
         <summary>{group}</summary>
         <div class="row g-2">
           {#each fields.filter(f => f.group === group) as field}

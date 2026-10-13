@@ -39,3 +39,15 @@ export function nudgeStep(event: KeyboardEvent): [number, number] | null {
 /** +/− (also = and _) on a focused element: 1, −1, or 0 for other keys. */
 export const sizeKeyDirection = (event: KeyboardEvent): 1 | -1 | 0 =>
   event.key === "+" || event.key === "=" ? 1 : event.key === "-" || event.key === "_" ? -1 : 0;
+
+/** A corner-handle resize in progress: the size follows the pointer's distance from the element's centre. */
+export type CornerResize = { pointerId: number; cx: number; cy: number; startDist: number; from: number };
+/** Starts a corner resize of `box` (export px in `stage`, which is drawn scaled) from size `from`. */
+export function cornerResizeStart(event: PointerEvent, stage: HTMLElement, box: Box, from: number): CornerResize {
+  const rect = stage.getBoundingClientRect();
+  const k = rect.width / 1080;
+  const cx = rect.left + (box.left + box.width / 2) * k, cy = rect.top + (box.top + box.height / 2) * k;
+  return { pointerId: event.pointerId, cx, cy, startDist: Math.max(8, Math.hypot(event.clientX - cx, event.clientY - cy)), from };
+}
+/** The unclamped size for the pointer's current position. */
+export const cornerResizeValue = (r: CornerResize, event: PointerEvent) => r.from * Math.hypot(event.clientX - r.cx, event.clientY - r.cy) / r.startDist;

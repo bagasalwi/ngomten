@@ -276,6 +276,13 @@ export function karaokeProgress(line: TimedLine, time: number): { text: string; 
 }
 
 /**
+ * CSS font size per ASS font size for Inter. libass sizes a font so its ascent + descent (OS/2
+ * winAscent + winDescent: 1984 + 494 of 2048 units) fill the ASS size, so the glyphs are
+ * 2048 / 2478 of a CSS font-size of the same number, and a line is the ASS size tall.
+ */
+export const ASS_INTER_EM = 2048 / 2478;
+
+/**
  * HTML for the lyric block at `time`, positioned like the ASS style (alignment + margins,
  * outline, optional box, secondary lines). Used by the live preview over the video.
  */
@@ -291,10 +298,12 @@ export function musicLyricsBlockHtml(config: MusicLyricsConfig, lines: TimedLine
   const main = c.lyricsKaraoke
     ? karaokeProgress(line, time).map(({ text, fill }) => /^\s+$/.test(text) ? text : `<span style="color:${fill >= 1 ? c.lyricsHighlightColor : fill <= 0 ? c.lyricsTextColor : "transparent"};${fill > 0 && fill < 1 ? `background:linear-gradient(90deg,${c.lyricsHighlightColor} ${(fill * 100).toFixed(1)}%,${c.lyricsTextColor} ${(fill * 100).toFixed(1)}%);-webkit-background-clip:text;background-clip:text;` : ""}">${esc(upper(text))}</span>`).join(line.words?.length ? " " : "")
     : esc(upper(line.text));
+  // ASS font sizes are libass sizes: the font's ascent + descent, not CSS's em box (see ASS_INTER_EM).
+  const em = (size: number) => Number((size * ASS_INTER_EM).toFixed(2));
   const secondarySize = Math.round(c.lyricsFontSize * c.lyricsSecondaryScale);
-  const secondary = (text?: string) => text ? `<br><span style="font-size:${secondarySize}px;font-weight:400;color:${c.lyricsSecondaryColor}">${esc(text)}</span>` : "";
+  const secondary = (text?: string) => text ? `<br><span style="font-size:${em(secondarySize)}px;font-weight:400;color:${c.lyricsSecondaryColor}">${esc(text)}</span>` : "";
   const vertical = c.lyricsPosition === "top" ? `top:${c.lyricsMarginV}px;` : c.lyricsPosition === "middle" ? "top:50%;transform:translateY(-50%);" : `bottom:${c.lyricsMarginV}px;`;
-  return `<div id="music-lyrics" style="position:absolute;left:${c.lyricsMarginH}px;right:${c.lyricsMarginH}px;${vertical}text-align:center;font:${c.lyricsBold ? 700 : 400} ${c.lyricsFontSize}px/1.2 Inter,sans-serif;color:${c.lyricsTextColor};${outline}overflow-wrap:anywhere"><span style="${box}">${main}${c.lyricsShowRomanized ? secondary(line.romanized) : ""}${c.lyricsShowTranslation ? secondary(line.translation) : ""}</span></div>`;
+  return `<div id="music-lyrics" style="position:absolute;left:${c.lyricsMarginH}px;right:${c.lyricsMarginH}px;${vertical}text-align:center;font:${c.lyricsBold ? 700 : 400} ${em(c.lyricsFontSize)}px/${c.lyricsFontSize}px Inter,sans-serif;color:${c.lyricsTextColor};${outline}overflow-wrap:anywhere"><span style="${box}">${main}${c.lyricsShowRomanized ? secondary(line.romanized) : ""}${c.lyricsShowTranslation ? secondary(line.translation) : ""}</span></div>`;
 }
 
 /** Matches CSS object-fit followed by scale + translation about the canvas centre (as Reels Card). */

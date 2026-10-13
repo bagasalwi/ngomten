@@ -15,10 +15,12 @@
   export let onMove: (event: PointerEvent) => void;
   export let onEnd: (event: PointerEvent) => void;
   export let onKey: (event: KeyboardEvent) => void = () => {};
+  /** Dark canvas (video under the element): the ink outline gets a white halo so it stays visible. */
+  export let halo = false;
   const corners = ["nw", "ne", "sw", "se"] as const;
 </script>
 
-<div class="sel-box" aria-hidden="true" style="left:{box.left}px;top:{box.top}px;width:{box.width}px;height:{box.height}px"></div>
+<div class="sel-box" class:sel-box--halo={halo} aria-hidden="true" style="left:{box.left}px;top:{box.top}px;width:{box.width}px;height:{box.height}px"></div>
 {#each corners as corner (corner)}
   <button type="button" class="sel-handle sel-handle--{corner}" class:is-active={active} aria-label={`Ubah ukuran ${label}: tarik sudut, atau tekan + dan −`}
     style="left:{box.left + (corner.includes('e') ? box.width : 0)}px;top:{box.top + (corner.includes('s') ? box.height : 0)}px"
@@ -33,6 +35,7 @@
 <style>
   /* Solid ink outline plus corner handles (export px; the stage is shown at about 1/3). */
   .sel-box { position: absolute; outline: 5px solid rgba(17, 17, 15, .85); outline-offset: 8px; pointer-events: none; }
+  .sel-box--halo { box-shadow: 0 0 0 4px rgba(255, 255, 255, .9); filter: drop-shadow(0 0 4px rgba(255, 255, 255, .9)); }
   .sel-handle {
     position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0;
     border: 5px solid #11110F; border-radius: 10px; background: #FFFFFF; touch-action: none; pointer-events: auto;

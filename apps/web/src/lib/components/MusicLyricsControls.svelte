@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@mokusocial/template-engine";
+  import { cardReelsPartForGroup, musicSelection } from "$lib/card-reels-edit";
   import HexColorControl from "./HexColorControl.svelte";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
@@ -21,7 +22,7 @@
 </script>
 
 {#if section === "media"}
-  <section class="ins-section">
+  <section class="ins-section" on:focusin={() => musicSelection.set("media")}>
     <div class="ins-heading">
       <h3>Bingkai video</h3>
       <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && config.mediaOffsetY === -260} on:click={() => patch({ mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: -260 })}><Icon name="refresh" size={13} />Reset</button>
@@ -59,7 +60,8 @@
 <div class="ins-section">
   {#if section === "style"}<div class="ins-heading"><h3>Gaya lirik &amp; kartu lagu</h3></div>{/if}
   {#each groups as group}
-    <details class="ins-details" open={group === 'Lirik' || group === 'Media'}>
+    <!-- Focusing a field selects the element it sizes in the preview. -->
+    <details class="ins-details" open={group === 'Lirik' || group === 'Media'} on:focusin={() => musicSelection.set(cardReelsPartForGroup(group))}>
       <summary>{group}</summary>
       <div class="row g-2">
         {#each fields.filter(f => f.group === group) as field (field.key)}

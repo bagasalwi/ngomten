@@ -24,4 +24,6 @@
   .sel-bar__name { font-size: .8125rem; font-weight: 700; }
   .sel-bar__value { min-width: 4.25rem; text-align: center; font-size: .8125rem; font-weight: 600; }
   .sel-bar__hint { color: var(--tblr-secondary-color); font-size: .75rem; }
+  /* Phones: −, + and Selesai are the resize controls, so they get full 44px tap targets. */
+  @media (max-width: 767px) { .sel-bar .btn { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; } }
 </style>
