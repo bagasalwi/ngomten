@@ -98,7 +98,7 @@
   const presets = [
     { ...REELS_CARD_DEFAULTS, ...brandTemplateDefaults("mokultur-reels-card", brand), id: "mokultur-reels-card", name: templateName(REELS_CARD_ID, "Reels Card"), icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
     { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), id: "mokultur-music-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
-    ...MUSIC_LAYOUTS.map((layout) => ({ ...MUSIC_LAYOUT_DEFAULTS[layout.kind], ...brandTemplateDefaults(layout.slug, brand), id: layout.slug, name: templateName(layout.id, layout.name), icon: "music", desc: layout.desc, variantId: "classic" })),
+    ...MUSIC_LAYOUTS.map((layout): Record<string, any> => ({ ...MUSIC_LAYOUT_DEFAULTS[layout.kind], layoutStyle: layout.slug, ...brandTemplateDefaults(layout.slug, brand), id: layout.slug, name: templateName(layout.id, layout.name), icon: "music", desc: layout.desc, variantId: "classic" })),
     { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
