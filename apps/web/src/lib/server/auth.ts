@@ -1,3 +1,4 @@
+import { json } from "@sveltejs/kit";
 import { db, schema } from "@mokusocial/database";
 import { eq, or } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -60,6 +61,23 @@ export async function requireAdmin(user: AuthUser | null): Promise<AuthUser> {
   if (!current) throw new Error("UNAUTHORIZED");
   if (current.role !== "admin") throw new Error("FORBIDDEN");
   return current;
+}
+
+/** The JSON error shape every admin-only endpoint returns: 403 for a non-admin session, 401 otherwise. */
+export function authErrorResponse(error: unknown): Response {
+  return error instanceof Error && error.message === "FORBIDDEN"
+    ? json({ error: "Forbidden" }, { status: 403 })
+    : json({ error: "Unauthorized" }, { status: 401 });
+}
+
+/** Admin-only API guard: null when the session is an admin, else the 401/403 response to return. */
+export async function adminGuard(locals: unknown): Promise<Response | null> {
+  try {
+    await requireAdmin((locals as any)?.user || null);
+    return null;
+  } catch (error) {
+    return authErrorResponse(error);
+  }
 }
 
 export function createSessionToken(user: AuthUser, daysValid = 7): string {

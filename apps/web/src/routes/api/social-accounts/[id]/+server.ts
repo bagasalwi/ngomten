@@ -2,8 +2,12 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
+import { adminGuard } from "$lib/server/auth";
+import { publicSocialAccount } from "$lib/server/social-accounts";
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const [account] = await db
     .select()
     .from(schema.socialAccounts)
@@ -14,28 +18,13 @@ export const GET: RequestHandler = async ({ params }) => {
     throw error(404, "Social account not found");
   }
 
-  // Mask token for security
-  let hasToken = false;
-  let tokenSnippet = "";
-  if (account.credentialData) {
-    hasToken = true;
-    try {
-      const parsed = JSON.parse(account.credentialData);
-      const rawToken = parsed.token || parsed.accessToken || "";
-      tokenSnippet = rawToken ? `${rawToken.slice(0, 6)}...${rawToken.slice(-4)}` : "";
-    } catch {
-      tokenSnippet = `${account.credentialData.slice(0, 6)}...${account.credentialData.slice(-4)}`;
-    }
-  }
-
-  return json({
-    ...account,
-    hasToken,
-    tokenSnippet,
-  });
+  // Credentials never leave the server; the UI only learns whether a token is stored.
+  return json(publicSocialAccount(account));
 };
 
-export const PATCH: RequestHandler = async ({ params, request }) => {
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const [existing] = await db
@@ -99,7 +88,7 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
       .where(eq(schema.socialAccounts.id, params.id))
       .limit(1);
 
-    return json({ success: true, account: updated });
+    return json({ success: true, account: publicSocialAccount(updated) });
   } catch (err: any) {
     return json({ success: false, error: err.message || "Failed to update account" }, { status: 400 });
   }

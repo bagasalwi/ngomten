@@ -6,12 +6,15 @@ import path from "node:path";
 import { getTranscriptionConfig, mergeTranscriptionConfig, originOf, validateTranscriptionConfig } from "@mokusocial/database";
 import { runBoundedProcess, transcribeMedia } from "@mokusocial/transcription";
 import { transcriptionUpdateFromBody } from "$lib/server/transcription";
+import { adminGuard } from "$lib/server/auth";
 
 /**
  * Runs the configured engine (or unsaved form values) on a short generated clip, proving the
  * binary/model or the API endpoint, key and model work end to end.
  */
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const current = await getTranscriptionConfig();
   const body = await request.json().catch(() => ({}));
   const update = transcriptionUpdateFromBody(body);

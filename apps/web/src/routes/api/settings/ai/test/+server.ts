@@ -1,8 +1,11 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { getAiConfig, validateAiConfig } from "@mokusocial/database";
+import { adminGuard } from "$lib/server/auth";
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const current = await getAiConfig();
   const body = await request.json().catch(() => ({}));
 

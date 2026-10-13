@@ -2,8 +2,11 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
+import { adminGuard } from "$lib/server/auth";
 
-export const POST: RequestHandler = async ({ params }) => {
+export const POST: RequestHandler = async ({ params, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const [account] = await db
     .select()
     .from(schema.socialAccounts)

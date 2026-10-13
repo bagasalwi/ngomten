@@ -4,6 +4,7 @@ import { db, schema } from "@mokusocial/database";
 import { getSourceMonitor, recentSourceMonitorItems } from "@mokusocial/content-engine";
 import { MonitorInputError } from "@mokusocial/source-adapters";
 import { and, eq, ne } from "drizzle-orm";
+import { adminGuard } from "$lib/server/auth";
 import { errorMessage, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
@@ -14,7 +15,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 };
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  if (!(locals as any).user?.id) return json({ error: "Unauthorized" }, { status: 401 });
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const existing = await getSourceMonitor(params.id);
   if (!existing) return json({ error: "Sumber tidak ditemukan." }, { status: 404 });
   const body = await request.json().catch(() => null);
@@ -67,7 +69,8 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 };
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {
-  if (!(locals as any).user?.id) return json({ error: "Unauthorized" }, { status: 401 });
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const existing = await getSourceMonitor(params.id);
   if (!existing) return json({ error: "Sumber tidak ditemukan." }, { status: 404 });
   // Items cascade; content created from this monitor stays in the library.

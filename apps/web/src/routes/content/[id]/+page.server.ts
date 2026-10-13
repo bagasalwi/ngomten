@@ -2,6 +2,7 @@ import type { PageServerLoad } from "./$types";
 import { error } from "@sveltejs/kit";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc, asc, inArray } from "drizzle-orm";
+import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
 
 export const load: PageServerLoad = async ({ params }) => {
   const [content] = await db
@@ -61,7 +62,7 @@ export const load: PageServerLoad = async ({ params }) => {
     .orderBy(desc(schema.auditLogs.createdAt));
 
   const templates = await db.select().from(schema.templates);
-  const socialAccounts = await db.select().from(schema.socialAccounts);
+  const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts);
 
   return {
     content,

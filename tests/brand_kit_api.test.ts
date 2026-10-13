@@ -1,23 +1,11 @@
-import { beforeAll, describe, expect, mock, test } from "bun:test";
-import * as realSchema from "../packages/database/src/schema";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { MOKULTUR_BRAND_KIT } from "../packages/template-engine/src";
+import { useFakeDb } from "./helpers/fake-db";
 
 // No real database: the auth lookup reads this user list through a fake query chain.
 let users: Record<string, any>[] = [];
 const queries: string[] = [];
-const chain = (rows: () => any[]) => {
-  const query: any = {};
-  for (const method of ["from", "where", "limit", "orderBy"]) query[method] = () => query;
-  query.then = (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows()).then(resolve, reject);
-  return query;
-};
-const fakeDb = {
-  select: () => { queries.push("select"); return chain(() => users); },
-  insert: () => { throw new Error("unexpected insert"); },
-  update: () => { throw new Error("unexpected update"); },
-  delete: () => { throw new Error("unexpected delete"); },
-};
-mock.module("@mokusocial/database", () => ({ db: fakeDb, schema: realSchema, poolConnection: {} }));
+useFakeDb(() => { queries.push("select"); return users; });
 
 let lib: typeof import("../apps/web/src/lib/server/brand-kits");
 beforeAll(async () => { lib = await import("../apps/web/src/lib/server/brand-kits"); });

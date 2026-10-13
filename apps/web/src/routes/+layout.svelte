@@ -15,20 +15,20 @@
   $: isAuthPage = activePathname === "/login";
   $: isContentWorkspace = /^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new";
 
+  // adminOnly items are hidden for other users; their pages and APIs refuse them on the server too.
   const navItems = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
     { label: "Content", href: "/content", icon: "content" },
-    { label: "Sumber otomatis", href: "/sources", icon: "sources" },
+    { label: "Sumber otomatis", href: "/sources", icon: "sources", adminOnly: true },
     { label: "Templates", href: "/templates", icon: "templates" },
-    { label: "Caption Profiles", href: "/caption-profiles", icon: "captions" },
+    { label: "Caption Profiles", href: "/caption-profiles", icon: "captions", adminOnly: true },
     { label: "Assets", href: "/assets", icon: "assets" },
     { label: "Jobs", href: "/jobs", icon: "jobs" },
-    { label: "Settings", href: "/settings", icon: "settings" },
+    { label: "Settings", href: "/settings", icon: "settings", adminOnly: true },
+    { label: "Users", href: "/users", icon: "users", adminOnly: true },
   ];
 
-  $: visibleNavItems = currentUser?.role === "admin"
-    ? [...navItems, { label: "Users", href: "/users", icon: "users" }]
-    : navItems;
+  $: visibleNavItems = navItems.filter((item) => !item.adminOnly || currentUser?.role === "admin");
 
   const mobilePrimaryNav = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },

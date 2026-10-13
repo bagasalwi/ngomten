@@ -1,8 +1,11 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { getAiConfig, saveAiConfig, toPublicAiConfig } from "@mokusocial/database";
+import { adminGuard } from "$lib/server/auth";
 
-export const GET: RequestHandler = async () => {
+export const GET: RequestHandler = async ({ locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const cfg = await getAiConfig();
   return json({
     success: true,
@@ -10,7 +13,9 @@ export const GET: RequestHandler = async () => {
   });
 };
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const updates: Record<string, any> = {};

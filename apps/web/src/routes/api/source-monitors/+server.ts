@@ -4,6 +4,7 @@ import { db, schema } from "@mokusocial/database";
 import { listSourceMonitors } from "@mokusocial/content-engine";
 import { MonitorInputError } from "@mokusocial/source-adapters";
 import { and, eq } from "drizzle-orm";
+import { adminGuard } from "$lib/server/auth";
 import { errorMessage, monitorKinds, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";
 
 export const GET: RequestHandler = async ({ locals }) => {
@@ -12,8 +13,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const currentUser = (locals as any).user;
-  if (!currentUser?.id) return json({ error: "Unauthorized" }, { status: 401 });
   const body = await request.json().catch(() => null);
   let input;
   try {

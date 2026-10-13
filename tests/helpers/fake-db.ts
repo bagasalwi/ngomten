@@ -1,0 +1,45 @@
+import { afterAll } from "bun:test";
+import { db, schema } from "../../packages/database/src";
+
+/**
+ * Swap the shared drizzle instance's query methods for an in-memory fake, so route handlers can
+ * be called without a database. The methods are patched on the object itself, so every module
+ * that already imported `db` sees the fake no matter which test file loaded it first; they are
+ * restored after the file. Raw SQL throws so nothing can slip through to a real server.
+ */
+export function useFakeDb(rowsFor: (table: unknown) => any[]) {
+  const writes: Array<{ kind: string; table: unknown }> = [];
+  const chain = () => {
+    const query: any = {};
+    let table: unknown;
+    for (const method of ["where", "limit", "orderBy", "groupBy", "leftJoin", "innerJoin", "offset", "as", "for"]) query[method] = () => query;
+    query.from = (value: unknown) => { table = value; return query; };
+    query.then = (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) =>
+      Promise.resolve().then(() => rowsFor(table)).then(resolve, reject);
+    return query;
+  };
+  const write = (kind: string) => (table: unknown) => {
+    writes.push({ kind, table });
+    const query: any = {};
+    for (const method of ["values", "set", "where", "onDuplicateKeyUpdate"]) query[method] = () => query;
+    query.then = (resolve: (value: unknown) => unknown) => Promise.resolve([{ affectedRows: 0 }]).then(resolve);
+    return query;
+  };
+  const fake: Record<string, unknown> = {
+    select: () => chain(),
+    insert: write("insert"),
+    update: write("update"),
+    delete: write("delete"),
+    execute: () => { throw new Error("raw SQL is not available in fake-db tests"); },
+    transaction: async (fn: (tx: unknown) => unknown) => fn(db),
+  };
+  const original: Record<string, unknown> = {};
+  for (const key of Object.keys(fake)) {
+    original[key] = (db as any)[key];
+    (db as any)[key] = fake[key];
+  }
+  afterAll(() => {
+    for (const key of Object.keys(original)) (db as any)[key] = original[key];
+  });
+  return { writes, schema };
+}

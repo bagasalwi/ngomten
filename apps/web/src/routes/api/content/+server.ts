@@ -8,6 +8,7 @@ import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, easyCoverContent, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { listContents, parseStage } from "$lib/server/content-list";
 import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
+import { adminGuard } from "$lib/server/auth";
 import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest } from "$lib/server/output-plan";
 
 /** Optional "Buat juga" plan; absent means the default single output, exactly as before. */
@@ -225,7 +226,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
 };
 
-export const DELETE: RequestHandler = async () => {
+/** "Hapus Semua Konten": App Admin only. */
+export const DELETE: RequestHandler = async ({ locals }) => {
+  const denied = await adminGuard(locals);
+  if (denied) return denied;
   const result = await contentEngine.deleteAllContent();
   return json({
     success: true,
