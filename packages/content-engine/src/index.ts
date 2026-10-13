@@ -18,6 +18,7 @@ export * from "./image-content";
 export * from "./source-monitors";
 export * from "./image-slots";
 export * from "./workspaces";
+export * from "./render-leases";
 import { fillEmptyImageSlots } from "./image-slots";
 import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 

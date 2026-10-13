@@ -2,6 +2,7 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@mokusocial/database";
+import { ACTIVE_RENDER_STATUSES, expireStaleClientRenders } from "@mokusocial/content-engine";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
@@ -37,13 +38,14 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
     return json({ error: "Bulk render cleanup requires local storage" }, { status: 409 });
   }
 
-  const [activeRender] = await db
-    .select({ id: schema.renders.id, status: schema.renders.status })
+  // Browser renders abandoned mid-way (tab closed) never finish on their own; end those first.
+  await expireStaleClientRenders().catch((error) => console.error("Unable to expire stale renders", error));
+  const activeRenders = await db
+    .select({ id: schema.renders.id })
     .from(schema.renders)
-    .where(inArray(schema.renders.status, ["pending", "rendering", "uploading"]))
-    .limit(1);
-  if (activeRender) {
-    return json({ error: "A render is still in progress. Try again after it finishes." }, { status: 409 });
+    .where(inArray(schema.renders.status, [...ACTIVE_RENDER_STATUSES]));
+  if (activeRenders.length) {
+    return json({ error: `Masih ada ${activeRenders.length} render yang sedang berjalan. Coba lagi setelah selesai.` }, { status: 409 });
   }
 
   let renderedFiles;

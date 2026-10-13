@@ -14,7 +14,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { contentEngine, enabledTemplateIds, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -52,7 +52,15 @@ export class JobWorker {
     // Resume the source monitor chain (no-op until a monitor exists or before migration 0013).
     if (this.lane.bootstrap) await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
 
+    let lastRenderSweep = 0;
     while (this.isRunning) {
+      // Main lane: end browser renders whose lease ran out (closed tabs), every 5 minutes.
+      if (this.lane.bootstrap && Date.now() - lastRenderSweep > 5 * 60 * 1000) {
+        lastRenderSweep = Date.now();
+        await expireStaleClientRenders()
+          .then(({ expired, outputsReset }) => { if (expired.length) console.log(`[JobWorker] Expired ${expired.length} abandoned browser render(s); reset ${outputsReset.length} output(s).`); })
+          .catch((error) => console.warn("[JobWorker] Stale render sweep skipped:", error?.message || error));
+      }
       let processed = false;
       try {
         processed = await this.processNextJob();
