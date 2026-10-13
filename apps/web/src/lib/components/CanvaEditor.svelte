@@ -16,6 +16,7 @@
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
   import { classicWhiteMoved, classicWhiteResetPositions, classicWhiteSelection, classicWhiteShownSize, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
+  import { reelsCardSelection } from "$lib/card-reels-edit";
   import { displaySize } from "$lib/element-edit";
   import Icon from "$lib/components/Icon.svelte";
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
@@ -447,9 +448,10 @@
     const x = classicWhiteOffset(view, `${part}OffsetX`), y = classicWhiteOffset(view, `${part}OffsetY`);
     return x || y ? `transform: translate(${x / 3}px, ${y / 3}px);` : "";
   }
-  /** Focusing an inspector field selects its element in the preview (Classic White only). */
+  /** Focusing an inspector field selects its element in the preview (Classic White; the card in Reels Card). */
   function selectClassic(part: ClassicWhitePart) {
     if (isClassicWhite) classicWhiteSelection.set(part);
+    else if (isReelsCard(config.layoutStyle)) reelsCardSelection.set("card");
   }
   function stepClassic(direction: 1 | -1) {
     if (!cwSelected) return;
@@ -972,7 +974,7 @@
         {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
-          <section class="ins-section">
+          <section class="ins-section" on:focusin={() => reelsCardSelection.set("media")}>
             <div class="ins-heading">
               <h3>Bingkai video</h3>
               <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && !config.mediaOffsetY} on:click={() => { config.mediaScale = 1; config.mediaOffsetX = 0; config.mediaOffsetY = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>

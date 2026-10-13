@@ -3,7 +3,11 @@
   import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
+  import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
+  import { REELS_CARD_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, onCanvas, reelsCardSelection, type ReelsCardPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SelectionFrame from "./SelectionFrame.svelte";
+  import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
   export let config: Record<string, any>;
   export let asset: any = null;
@@ -37,9 +41,12 @@
   let live: Record<string, number> = {};
   let cardBox: { left: number; top: number; width: number; height: number } | null = null;
   let logoBox: { left: number; top: number; width: number; height: number } | null = null;
-  $: mediaX = live.mediaOffsetX ?? c.mediaOffsetX;
-  $: mediaY = live.mediaOffsetY ?? c.mediaOffsetY;
-  $: mediaStyle = `position:absolute;inset:0;width:100%;height:100%;object-fit:${c.mediaFit === 'cover' ? 'cover' : 'contain'};transform:translate(${mediaX}px,${mediaY}px) scale(${c.mediaScale});`;
+  // The video box as ffmpeg draws it (fit or fill a canvas box times the scale, centred, offset; not
+  // cropped to that box). Media width / height comes from the file once it loads.
+  let mediaAspect = 0;
+  $: aspect = mediaAspect || (asset?.width && asset?.height ? asset.width / asset.height : 1080 / 1920);
+  $: mediaBox = cardReelsMediaBox({ ...c, ...live }, aspect);
+  $: mediaStyle = `position:absolute;left:${mediaBox.left}px;top:${mediaBox.top}px;width:${mediaBox.width}px;height:${mediaBox.height}px;max-width:none;max-height:none;object-fit:${c.mediaFit === 'cover' ? 'cover' : 'contain'};`;
 
   function setCardVisibility(show: boolean) {
     const card = iframe?.contentDocument?.getElementById('reels-card');
@@ -90,6 +97,9 @@
 
   function startDrag(event: PointerEvent, kind: DragKind) {
     if (event.button !== 0 || !stage) return;
+    // A press on the video selects it; outside the drawn video (the backdrop) it clears the selection.
+    if (kind === "media") select(inside(event, mediaVisible) ? "media" : null);
+    else select(kind);
     // Touch on the video area scrolls the page; only the card and logo grab touch.
     if (kind === "media" && event.pointerType === "touch") return;
     const rect = stage.getBoundingClientRect();
@@ -164,6 +174,72 @@
     }
   }
 
+  // Selection + resize: click an element (or focus its inspector field) to select it, then drag a
+  // corner handle, use −/+ in the bar under the preview, or press + / − on the focused element.
+  // Sizes are the config keys the inspector edits (card width, logo width, video scale).
+  $: selected = $reelsCardSelection;
+  $: logoAspect = logoBox && logoBox.width > 0 ? logoBox.height / logoBox.width : 0;
+  $: specFor = (part: ReelsCardPart): SizeSpec => cardReelsSizeSpec(REELS_CARD_SIZES, c, part, logoAspect);
+  $: selSpec = selected ? specFor(selected) : null;
+  $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
+  $: mediaVisible = asset ? onCanvas(mediaBox) : null;
+  $: selBox = selected === "card" ? (visible ? cardBox : null) : selected === "logo" ? logoBox : selected === "media" ? mediaVisible : null;
+  const select = (part: ReelsCardPart | null) => reelsCardSelection.set(part);
+  const inside = (event: PointerEvent, b: { left: number; top: number; width: number; height: number } | null) => {
+    if (!b || !stage) return false;
+    const rect = stage.getBoundingClientRect(), k = 1080 / rect.width;
+    const x = (event.clientX - rect.left) * k, y = (event.clientY - rect.top) * k;
+    return x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height;
+  };
+
+  /** Write a size straight into the overlay document so the preview follows the pointer, then re-measure. */
+  function applyLiveSize(part: ReelsCardPart, value: number) {
+    const doc = iframe?.contentDocument;
+    if (part === "card") {
+      const el = doc?.getElementById('reels-card');
+      if (el) { el.style.width = `${value}px`; el.style.left = `${cardLeft({ ...c, cardWidth: value })}px`; }
+    } else if (part === "logo") {
+      const el = doc?.getElementById('reels-logo');
+      const width = value * c.logoScale;
+      if (el) { el.style.width = `${width}px`; el.style.left = `${cardReelsLogoLeft(c, width)}px`; }
+    }
+    if (part !== "media") measure();
+  }
+  let resize: (CornerResize & { part: ReelsCardPart; spec: SizeSpec }) | null = null;
+  function startResize(event: PointerEvent) {
+    if (event.button !== 0 || !stage || !selected || !selSpec || !selBox) return;
+    resize = { ...cornerResizeStart(event, stage, selBox, Number(c[selSpec.key])), part: selected, spec: selSpec };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  function moveResize(event: PointerEvent) {
+    if (!resize || event.pointerId !== resize.pointerId) return;
+    const next = cardReelsDragValue(resize.spec, cornerResizeValue(resize, event));
+    live = { [resize.spec.key]: next };
+    applyLiveSize(resize.part, next);
+  }
+  function endResize(event: PointerEvent) {
+    if (!resize || event.pointerId !== resize.pointerId) return;
+    const next = live;
+    resize = null;
+    live = {};
+    if (Object.keys(next).length) dispatch("change", { ...config, ...next });
+  }
+  /** −/+ in the selection bar and the + / − keys on a focused element. */
+  function stepSize(part: ReelsCardPart, direction: 1 | -1) {
+    const spec = specFor(part);
+    const next = cardReelsStepValue(spec, Number(c[spec.key]), direction);
+    if (next !== null) dispatch("change", { ...config, [spec.key]: next });
+  }
+  function keySize(event: KeyboardEvent, part: ReelsCardPart) {
+    const direction = sizeKeyDirection(event);
+    if (!direction) return;
+    event.preventDefault();
+    select(part);
+    stepSize(part, direction);
+  }
+
   onMount(() => {
     // The server-rendered iframe can finish loading before hydration attaches on:load; measure now then.
     if (iframe?.contentDocument?.body?.childElementCount) loaded();
@@ -179,13 +255,17 @@
       last = now; frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); video?.pause(); mirror?.pause(); };
+    return () => { cancelAnimationFrame(frame); video?.pause(); mirror?.pause(); reelsCardSelection.set(null); };
   });
 </script>
 
+<svelte:window on:keydown={e => { if (e.key === "Escape" && selected && !resize) select(null); }} />
+
   <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host preview-host--dark">
     <!-- Keep export coordinates intact inside Classic White's 360px preview shell. -->
-    <div bind:this={stage} style="position:absolute;left:0;top:0;width:1080px;height:1920px;transform:scale(0.3333333333);transform-origin:top left">
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <div bind:this={stage} style="position:absolute;left:0;top:0;width:1080px;height:1920px;transform:scale(0.3333333333);transform-origin:top left"
+      on:pointerdown={e => { if (!(e.target instanceof Element) || !e.target.closest('.drag-layer, .drag-media, .sel-handle')) select(null); }}>
     <div style="position:absolute;inset:0;background:{c.mediaBg};overflow:hidden">
       {#if asset}
         {#if c.mediaFit === 'blur-backdrop'}
@@ -196,9 +276,9 @@
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} src="/api/storage/{asset.storageKey}" playsinline loop style={mediaStyle}
-            on:loadedmetadata={() => { measuredDuration = video.duration; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
+            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
             on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
-        {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
+        {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video atau foto untuk Reels</div>{/if}
     </div>
     <iframe bind:this={iframe} title="Preview Reels Card" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
@@ -208,18 +288,22 @@
         on:pointerdown={e => startDrag(e, 'media')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></div>
     {/if}
     {#if logoBox && !validationIssue}
-      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'logo'} aria-label="Geser logo. Gunakan tombol panah untuk memindahkan."
+      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'logo'} class:is-selected={selected === 'logo'} aria-label="Geser logo. Panah untuk memindahkan, + atau − untuk mengubah ukuran."
         style="left:{logoBox.left}px;top:{logoBox.top}px;width:{logoBox.width}px;height:{logoBox.height}px"
-        on:pointerdown={e => startDrag(e, 'logo')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => nudge(e, 'logo')}></button>
+        on:pointerdown={e => startDrag(e, 'logo')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'logo'); keySize(e, 'logo'); }} on:focus={() => select('logo')}></button>
     {/if}
     {#if cardBox && visible && !validationIssue}
-      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'card'} aria-label="Geser kartu. Gunakan tombol panah untuk memindahkan."
+      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'card'} class:is-selected={selected === 'card'} aria-label="Geser kartu. Panah untuk memindahkan, + atau − untuk mengubah lebar."
         style="left:{cardBox.left}px;top:{cardBox.top}px;width:{cardBox.width}px;height:{cardBox.height}px;border-radius:{c.cardRadius}px"
-        on:pointerdown={e => startDrag(e, 'card')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => nudge(e, 'card')}>
+        on:pointerdown={e => startDrag(e, 'card')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'card'); keySize(e, 'card'); }} on:focus={() => select('card')}>
         <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser kartu</span>
       </button>
     {/if}
     {#if drag?.moved && (drag.kind === 'card' || drag.kind === 'logo')}<div class="center-guide" aria-hidden="true"></div>{/if}
+    {#if selected && selBox && !validationIssue && !drag?.moved}
+      <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={!!resize} halo
+        onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
+    {/if}
     {#if showSafeZone}<div aria-hidden="true" style="position:absolute;inset:100px 90px 240px 28px;border:3px dashed #F1FF32;pointer-events:none"></div>{/if}
     </div>
   </ScaledPreview>
@@ -236,6 +320,10 @@
     <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
     <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="visually-hidden"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
+  {#if selected && selSpec}
+    <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
+      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
+  {/if}
   {#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
 
 <style>
@@ -249,6 +337,7 @@
   }
   .drag-layer:hover, .drag-layer:focus-visible, .drag-layer.is-dragging { outline-color: #F1FF32; }
   .drag-layer.is-dragging { cursor: grabbing; }
+  .drag-layer.is-selected { outline-color: transparent; }
   .drag-grip {
     display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 999px;
     background: rgba(0, 0, 0, .72); color: #fff; font: 700 28px Inter, sans-serif; opacity: 0; pointer-events: none;
