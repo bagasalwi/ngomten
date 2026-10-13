@@ -14,11 +14,18 @@ import { normalizeBrand, EMPTY_BRAND, resolveTemplateConfig, templateSlug } from
  * the baseline; withLegacyGoogleFonts maps their loading back to the recorded Google links.
  */
 const mokultur = mokulturBrandFromMigration();
+/** Drop each page once checked: editorial pages embed ~1.3 MB of fonts, and 962 flattened pages at once would not fit a small box. */
+let released = 0;
+function release(rendered: Record<string, string>, name: string) {
+  delete rendered[name];
+  if (++released % 100 === 0) Bun.gc(true);
+}
 /** Brand leaks: "mokultur"/"ngobrolin" outside template slugs, ignoring the Reels text-footer cases whose own input types "@mokultur". */
-const leaksIn = (rendered: Record<string, string>) => Object.entries(rendered)
-  .filter(([name]) => !/^reels\/[^/]+\/text\//.test(name))
-  .filter(([, html]) => /mokultur|ngobrolin/i.test(html.replace(/mokultur-(white|reels-card|music-lyrics|highlight)/g, "")))
-  .map(([name]) => name);
+const leaksIn = (rendered: Record<string, string>) => Object.keys(rendered).filter((name) => {
+  const html = rendered[name];
+  release(rendered, name);
+  return !/^reels\/[^/]+\/text\//.test(name) && /mokultur|ngobrolin/i.test(html.replace(/mokultur-(white|reels-card|music-lyrics|highlight)/g, ""));
+});
 const sorted = (value: any): any => Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, sorted(value[k])])) : value;
 
 describe("Mokultur render parity", () => {
@@ -26,7 +33,11 @@ describe("Mokultur render parity", () => {
     const rendered = await renderAll(mokultur);
     const expected = (baseline as any).cases as Record<string, { sha256: string; length: number }>;
     expect(Object.keys(rendered).sort()).toEqual(Object.keys(expected).sort());
-    const mismatches = Object.entries(expected).filter(([name, { sha256: hash }]) => sha256(withLegacyGoogleFonts(rendered[name])) !== hash).map(([name]) => name);
+    const mismatches = Object.entries(expected).filter(([name, { sha256: hash }]) => {
+      const same = sha256(withLegacyGoogleFonts(rendered[name])) === hash;
+      release(rendered, name);
+      return !same;
+    }).map(([name]) => name);
     expect(mismatches).toEqual([]);
     expect(Object.keys(expected).length).toBe(962);
   });
@@ -45,8 +56,10 @@ describe("other brands", () => {
   });
 
   test("a filled brand renders its own logos and handles and no Mokultur ones", async () => {
-    const rendered = await renderAll(TEST_BRAND);
-    expect(leaksIn(rendered)).toEqual([]);
+    const all = await renderAll(TEST_BRAND);
+    const rendered = Object.fromEntries(["news/mokultur-white/dual/official-socials/html", "image/single-image/both-logos/full/client", "image/classic/socials/full/server", "reels/dual/official-socials/render",
+      "news/split/empty-copy/html", "news/headline-top/empty-copy/html", "image/news-new/defaults/empty/server", "image/fact-card/defaults/empty/server"].map((name) => [name, all[name]]));
+    expect(leaksIn(all)).toEqual([]);
     const main = Buffer.from((await import("./helpers/mokultur-brand")).TEST_BRAND_FILES["branding/ws_test_seputar/logo_main.svg"]).toString("base64");
     // Server renders embed the uploaded logo; previews link it.
     expect(rendered["news/mokultur-white/dual/official-socials/html"]).toContain(main);
