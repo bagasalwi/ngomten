@@ -2,13 +2,14 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
-import { isJapaneseLine, romanizeJapanese } from "@mokusocial/lyrics";
+import { isJapaneseLine, romanizeJapaneseParts, type RomajiPart } from "@mokusocial/lyrics";
 import { eq } from "drizzle-orm";
 
 /**
  * Romaji for lyric lines, made locally (no AI). Body: { lines: string[] }. Returns
- * { romanized: string[] } in the same order ("" for lines that are not Japanese). Nothing is
- * saved here: the editor merges the result into its lines and autosaves as usual.
+ * { romanized: string[], parts: RomajiPart[][] } in the same order ("" and [] for lines that are
+ * not Japanese); `parts` pair each romaji word with the text it reads, for karaoke romaji. Nothing
+ * is saved here: the editor merges the result into its lines and autosaves as usual.
  */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -23,8 +24,14 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const language = transcript?.language || undefined;
   try {
     const romanized: string[] = [];
-    for (const text of lines as string[]) romanized.push(isJapaneseLine(text, language) ? (await romanizeJapanese(text)).slice(0, 300) : "");
-    return json({ romanized, language: language ?? null });
+    const parts: RomajiPart[][] = [];
+    for (const text of lines as string[]) {
+      const made = isJapaneseLine(text, language) ? await romanizeJapaneseParts(text) : { romanized: "", parts: [] };
+      const fits = made.romanized.length <= 300 && made.parts.length <= 80;
+      romanized.push(made.romanized.slice(0, 300));
+      parts.push(fits ? made.parts : []);
+    }
+    return json({ romanized, parts, language: language ?? null });
   } catch (error) {
     console.error("Romaji failed", error);
     return json({ error: "Romaji belum bisa dibuat. Coba lagi." }, { status: 500 });

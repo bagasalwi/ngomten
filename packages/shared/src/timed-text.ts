@@ -18,6 +18,17 @@ export interface TimedLine {
   translation?: string;
   /** Romanized reading (e.g. romaji) for non-Latin lyrics. */
   romanized?: string;
+  /**
+   * The romanized line word by word, each with the part of `text` it reads (joined `text` = the
+   * line, joined `romanized` with spaces = `romanized`). Lets karaoke highlight the romaji in step
+   * with the line. Dropped when the text or the romaji is edited by hand.
+   */
+  romanizedParts?: RomanizedPart[];
+}
+
+export interface RomanizedPart {
+  text: string;
+  romanized: string;
 }
 
 export type TranscriptKind = "speech" | "lyrics";

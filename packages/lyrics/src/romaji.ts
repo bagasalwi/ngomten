@@ -113,11 +113,22 @@ function tokenRomaji(token: Token): string {
   return KANA.test(reading) ? kanaToRomaji(reading) : reading;
 }
 
-/** Romaji for one Japanese line; "" when the line has nothing to romanize. */
-export async function romanizeJapanese(text: string): Promise<string> {
+/**
+ * One romaji word and the part of the line it reads: "刷り込まれた" → "surikomareta". Joining every
+ * `text` gives the line; joining every `romanized` with spaces gives the romaji line. Karaoke uses
+ * these to highlight the romaji word while its Japanese is sung.
+ */
+export interface RomajiPart { text: string; romanized: string }
+
+const capitalize = (value: string) => value.replace(/^([^A-Za-z]*)([a-z])/, (_, lead: string, letter: string) => lead + letter.toUpperCase());
+
+/** Romaji for one Japanese line with its word parts; "" and no parts when there is nothing to romanize. */
+export async function romanizeJapaneseParts(text: string): Promise<{ romanized: string; parts: RomajiPart[] }> {
   const tokenizer = await loadTokenizer();
   const tokens = tokenizer.tokenize(text);
   let out = "";
+  // Source text and romaji of each space-separated romaji word, in order.
+  const groups: { text: string; raw: string }[] = [];
   let sokuon = false; // a word ending in っ doubles the next word's first consonant (撮っ+た → totta)
   tokens.forEach((token, index) => {
     const surface = token.surface_form;
@@ -126,29 +137,62 @@ export async function romanizeJapanese(text: string): Promise<string> {
     let part = endsSmallTsu ? tokenRomaji({ ...token, reading: reading.slice(0, -1) }) : tokenRomaji(token);
     if (sokuon && /^[b-df-hj-np-tv-z]/i.test(part)) part = (part.startsWith("ch") ? "t" : part[0]) + part;
     sokuon = endsSmallTsu;
-    if (!part) return;
+    if (!part) {
+      if (groups.length) groups[groups.length - 1].text += surface;
+      else groups.push({ text: surface, raw: "" });
+      return;
+    }
     const previous = tokens[index - 1];
     const closingMark = token.pos === "記号" && CLOSING.has(surface);
     const afterOpeningMark = previous?.pos === "記号" && OPENING.has(previous.surface_form);
     const glue = !out || /\s$/.test(out) || closingMark || afterOpeningMark || attaches(token, previous);
     out += glue ? part : ` ${part}`;
+    const startsWord = !groups.length || !glue || /^\s*$/.test(part) || /^\s*$/.test(groups[groups.length - 1].raw);
+    if (startsWord) groups.push({ text: surface, raw: part });
+    else { groups[groups.length - 1].text += surface; groups[groups.length - 1].raw += part; }
   });
-  const clean = out.replace(/\s+/g, " ").replace(/\s+([,.!?])/g, "$1").trim();
-  // Capitalise the first letter (after any opening quote).
-  return clean.replace(/^([^A-Za-z]*)([a-z])/, (_, lead: string, letter: string) => lead + letter.toUpperCase());
+  const romanized = capitalize(out.replace(/\s+/g, " ").replace(/\s+([,.!?])/g, "$1").trim());
+  // Parts without romaji (a lone "・") join the word before them, or the first word.
+  const parts: RomajiPart[] = [];
+  let carry = "";
+  for (const group of groups) {
+    const word = group.raw.replace(/\s+/g, " ").trim();
+    if (!word) { if (parts.length) parts[parts.length - 1].text += group.text; else carry += group.text; continue; }
+    // Punctuation the romaji line glues to the word before it ("ikou!").
+    if (/^[,.!?]+$/.test(word) && parts.length) { parts[parts.length - 1].text += group.text; parts[parts.length - 1].romanized += word; continue; }
+    parts.push({ text: carry + group.text, romanized: word });
+    carry = "";
+  }
+  if (carry && parts.length) parts[parts.length - 1].text += carry;
+  if (parts.length) parts[0].romanized = capitalize(parts[0].romanized);
+  return romanized ? { romanized, parts } : { romanized, parts: [] };
+}
+
+/** Romaji for one Japanese line; "" when the line has nothing to romanize. */
+export async function romanizeJapanese(text: string): Promise<string> {
+  return (await romanizeJapaneseParts(text)).romanized;
 }
 
 /**
- * Fills `romanized` for Japanese lines that lack it. Lines the user already romanized, and
- * non-Japanese lines, are returned unchanged.
+ * Fills `romanized` (and `romanizedParts`, for karaoke) for Japanese lines that lack it. Lines the
+ * user already romanized, and non-Japanese lines, keep their text; with `attachParts`, a line whose
+ * romaji is exactly what this romanizer makes gets its parts added (older outputs).
  */
-export async function addLocalRomaji<T extends { text: string; romanized?: string }>(lines: T[], language?: string, options: { overwrite?: boolean } = {}): Promise<T[]> {
-  if (!lines.some((line) => isJapaneseLine(line.text, language) && (options.overwrite || !line.romanized))) return lines;
+export async function addLocalRomaji<T extends { text: string; romanized?: string; romanizedParts?: RomajiPart[] }>(lines: T[], language?: string, options: { overwrite?: boolean; attachParts?: boolean } = {}): Promise<T[]> {
+  const wanted = (line: T) => isJapaneseLine(line.text, language) && (options.overwrite || !line.romanized || (options.attachParts && !line.romanizedParts?.length));
+  if (!lines.some(wanted)) return lines;
   const out: T[] = [];
   for (const line of lines) {
-    if (!isJapaneseLine(line.text, language) || (line.romanized && !options.overwrite)) { out.push(line); continue; }
-    const romanized = (await romanizeJapanese(line.text)).slice(0, 300);
-    out.push(romanized ? { ...line, romanized } : line);
+    if (!wanted(line)) { out.push(line); continue; }
+    const made = await romanizeJapaneseParts(line.text);
+    const romanized = made.romanized.slice(0, 300);
+    const parts = made.parts.length <= 80 && made.parts.every((part) => part.romanized.length <= 300) ? made.parts : [];
+    if (!romanized) out.push(line);
+    else if (line.romanized && !options.overwrite) out.push(line.romanized === romanized && parts.length ? { ...line, romanizedParts: parts } : line);
+    else {
+      const { romanizedParts: _stale, ...rest } = line;
+      out.push({ ...rest, romanized, ...(parts.length ? { romanizedParts: parts } : {}) } as T);
+    }
   }
   return out;
 }

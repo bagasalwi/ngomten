@@ -46,7 +46,7 @@ export async function addRomanizationAndTranslation(
 ): Promise<TimedLine[]> {
   // Japanese romaji is made locally (no AI): it is reliable, free, and the AI may decline to
   // reproduce whole lyrics. The AI is still asked for translations and for Korean romanization.
-  lines = await addLocalRomaji(lines, song.language).catch((error) => {
+  lines = await addLocalRomaji(lines, song.language, { attachParts: true }).catch((error) => {
     console.warn("[lyrics] Local romaji failed:", error instanceof Error ? error.message : error);
     return lines;
   });
