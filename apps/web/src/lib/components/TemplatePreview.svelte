@@ -9,6 +9,7 @@
   import {
     brandAssets, brandCategory, brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
     renderHighlightHtml, renderMusicLyricsHtml, renderReelsCardHtml, resolveHighlight, resolveMusicLyrics, resolveReelsCard, templateSlug,
+    isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout,
   } from "@mokusocial/template-engine";
   import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@mokusocial/video-renderer/src/news-overlay";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -33,6 +34,8 @@
     try {
       if (isReelsCard(template.id)) return renderReelsCardHtml(resolveReelsCard({ ...defaults, headline: "Cerita **di balik** layar", source: "© Pemilik karya" }, $workspaceBrand), "all", assets);
       if (isMusicLyrics(template.id)) return renderMusicLyricsHtml(resolveMusicLyrics({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", lyrics: { status: "ready", lines: [] } }, $workspaceBrand), assets);
+      // Music layouts: every layer at once, with the sample frame where the clip goes.
+      if (isMusicLayout(template.id)) return renderMusicLayoutHtml(resolveMusicLayout({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", seriesName: "Judul anime", lyrics: { status: "ready", lines: [] } }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, duration: 90 });
       if (isHighlight(template.id)) return renderHighlightHtml(resolveHighlight({ ...defaults, headline: "Momen terbaik\nminggu ini", labelLine1: "Artis", labelLine2: "Lagu" }), assets);
     } catch {
       return "";
