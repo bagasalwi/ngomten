@@ -6,6 +6,7 @@ import {
   pickTemplateDefaultConfig, resolveTemplateConfig, validateClassicWhiteLayout, validateTemplateDefaultConfig,
 } from "../packages/template-engine/src";
 import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
+import { withLegacyGoogleFonts } from "./helpers/legacy-google-fonts";
 
 // Mokultur's workspace brand (migration 0017): the overlay embeds its logos as the worker does.
 const MOKULTUR_FILES = await mokulturFileAssets();
@@ -38,7 +39,8 @@ const CASES: Record<string, Record<string, unknown>> = {
 };
 const ZEROS = { ...Object.fromEntries(CLASSIC_WHITE_LAYOUT_KEYS.map((key) => [key, 0])), sourceScale: 1 };
 
-const normalize = (html: string) => html.replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, "data:IMAGE");
+// Fonts are self-hosted since the baseline; map their link back to the recorded Google one.
+const normalize = (html: string) => withLegacyGoogleFonts(html).replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, "data:IMAGE");
 const sha256 = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex");
 function overlay(raw: Record<string, unknown>) {
   const { __defaults, __customLogo, ...rest } = raw as any;
