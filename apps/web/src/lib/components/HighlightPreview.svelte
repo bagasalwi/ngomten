@@ -3,7 +3,10 @@
   import { renderHighlightHtml, resolveHighlight, highlightOverflow, validateHighlight, highlightFrameHeight, highlightHeadlineLeft, HIGHLIGHT_FIELDS } from "@mokusocial/template-engine";
   import { highlightSelection, type HighlightPart } from "$lib/highlight-selection";
   import { previewMuted } from "$lib/preview-sound";
+  import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SelectionFrame from "./SelectionFrame.svelte";
+  import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
   export let config: Record<string, any>;
   export let asset: any = null;
@@ -29,7 +32,6 @@
 
   // Dragging: live values while a pointer is down, committed to config on release.
   type DragKind = "logo" | "headline" | "label" | "media";
-  type Box = { left: number; top: number; width: number; height: number };
   let drag: { kind: DragKind; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; box: Box | null; moved: boolean } | null = null;
   let live: Record<string, number> = {};
   let boxes: Record<"logo" | "headline" | "label", Box | null> = { logo: null, headline: null, label: null };
@@ -38,11 +40,6 @@
   // Same geometry as the ffmpeg graph: cover the frame, zoom about its centre, then offset.
   $: mediaStyle = `position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translate(${mediaX}px,${mediaY}px) scale(${live.mediaScale ?? c.mediaScale});`;
 
-  function union(rects: DOMRect[]): Box | null {
-    if (!rects.length) return null;
-    const left = Math.min(...rects.map(r => r.left)), top = Math.min(...rects.map(r => r.top));
-    return { left, top, width: Math.max(...rects.map(r => r.right)) - left, height: Math.max(...rects.map(r => r.bottom)) - top };
-  }
   function measure() {
     const doc = iframe?.contentDocument;
     if (!doc) return;
@@ -80,9 +77,6 @@
     } catch { mediaIssue = 'Video tidak dapat diputar. Periksa format media.'; }
   }
 
-  const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)));
-  /** Snap to the canvas centre line when within a few export pixels. */
-  const SNAP = 14;
   const headlineXLimit = () => (1080 - c.headlineWidth) / 2;
 
   /** Next position for one layer after moving it by (dx, dy) export pixels from `from`. */
@@ -158,9 +152,8 @@
 
   // Selection + resize: click an element (or focus its inspector field) to select it, then drag a
   // corner handle or use the bar under the preview. Sizes are the same config keys as the inspector.
-  type SizeSpec = { key: string; label: string; min: number; max: number; step: number; unit: string };
   const field = (key: string) => HIGHLIGHT_FIELDS.find((f: any) => f.key === key) as any;
-  const spec = (key: string, label: string, step: number, unit: string): SizeSpec => ({ key, label, min: field(key)?.min ?? 1, max: field(key)?.max ?? 999, step, unit });
+  const spec = (key: string, label: string, step: number, unit: SizeSpec["unit"]): SizeSpec => ({ key, label, min: field(key)?.min ?? 1, max: field(key)?.max ?? 999, step, unit });
   const SIZES: Record<HighlightPart, SizeSpec> = {
     logo: spec("logoHeight", "Logo", 4, "px"),
     headline: spec("headlineSize", "Judul", 2, "px"),
@@ -171,10 +164,7 @@
   $: selSpec = selected ? SIZES[selected] : null;
   $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
   $: selBox = selected === "media" ? { left: 0, top: c.frameTop, width: 1080, height: frameH } : selected ? boxes[selected] : null;
-  const corners = ["nw", "ne", "sw", "se"] as const;
   const select = (part: HighlightPart | null) => highlightSelection.set(part);
-  const roundTo = (value: number, step: number) => Math.round(value / step) * step;
-  const sizeClamp = (s: SizeSpec, v: number) => Number(Math.min(s.max, Math.max(s.min, roundTo(v, s.step))).toFixed(2));
 
   /** Write a size straight into the overlay document so the preview follows the pointer, then re-measure. */
   function applyLiveSize(part: HighlightPart, value: number) {
@@ -230,7 +220,6 @@
     select(part);
     stepSize(event.key === "+" || event.key === "=" ? 1 : -1);
   }
-  const displaySize = (s: SizeSpec | null, v: number) => !s ? "" : s.unit === "×" ? `${v.toFixed(2)}×` : `${Math.round(v)} px`;
 
   onMount(() => {
     // The server-rendered iframe can finish loading before hydration attaches on:load; measure now then.
@@ -273,17 +262,9 @@
       {/if}
       {#if drag?.moved && drag.kind !== 'label'}<div class="center-guide" aria-hidden="true"></div>{/if}
       {#if selected && selBox && !validationIssue && !drag?.moved}
-        <div class="sel-box" aria-hidden="true" style="left:{selBox.left}px;top:{selBox.top}px;width:{selBox.width}px;height:{selBox.height}px"></div>
-        {#each corners as corner (corner)}
-          <button type="button" class="sel-handle sel-handle--{corner}" class:is-active={resize?.mode === 'corner'} aria-label={`Ubah ukuran ${selSpec?.label.toLowerCase()}: tarik sudut, atau tekan + dan −`}
-            style="left:{selBox.left + (corner.includes('e') ? selBox.width : 0)}px;top:{selBox.top + (corner.includes('s') ? selBox.height : 0)}px"
-            on:pointerdown={e => startResize(e, 'corner')} on:pointermove={moveResize} on:pointerup={endResize} on:pointercancel={endResize} on:keydown={e => selected && keySize(e, selected)}></button>
-        {/each}
-        {#if selected === 'media'}
-          <button type="button" class="sel-handle sel-handle--edge" aria-label="Ubah tinggi bingkai video: tarik ke atas atau ke bawah"
-            style="left:540px;top:{selBox.top + selBox.height}px"
-            on:pointerdown={e => startResize(e, 'frame')} on:pointermove={moveResize} on:pointerup={endResize} on:pointercancel={endResize}></button>
-        {/if}
+        <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={resize?.mode === 'corner'}
+          edge={selected === 'media' ? { left: 540, label: "Ubah tinggi bingkai video: tarik ke atas atau ke bawah" } : null}
+          onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
       {/if}
       {#if showSafeZone}<div aria-hidden="true" class="safe-zone"></div>{/if}
     </div>
@@ -301,14 +282,8 @@
     </div>
   {/if}
   {#if selected && selSpec}
-    <div class="hl-selection" role="toolbar" aria-label={`Ukuran ${selSpec.label.toLowerCase()}`}>
-      <span class="hl-selection__name">{selSpec.label}</span>
-      <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={`Perkecil ${selSpec.label.toLowerCase()}`} disabled={selValue <= selSpec.min} on:click={() => stepSize(-1)}><Icon name="minus" size={14} /></button>
-      <output class="hl-selection__value tabular-nums" aria-live="polite">{displaySize(selSpec, selValue)}</output>
-      <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={`Perbesar ${selSpec.label.toLowerCase()}`} disabled={selValue >= selSpec.max} on:click={() => stepSize(1)}><Icon name="plus" size={14} /></button>
-      {#if selected === 'media'}<span class="hl-selection__hint">Tarik tepi bawah untuk tinggi bingkai</span>{/if}
-      <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" on:click={() => select(null)}>Selesai</button>
-    </div>
+    <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
+      hint={selected === 'media' ? "Tarik tepi bawah untuk tinggi bingkai" : ""} onStep={stepSize} onDone={() => select(null)} />
   {/if}
   {#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
 
@@ -330,21 +305,4 @@
   .drag-layer.is-dragging { cursor: grabbing; }
   .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: rgba(17, 17, 15, .55); pointer-events: none; }
   .safe-zone { position: absolute; inset: 100px 90px 240px 28px; border: 3px dashed #B7442B; pointer-events: none; }
-  /* Selection: solid ink outline plus corner handles (export px; the stage is shown at about 1/3). */
-  .sel-box { position: absolute; outline: 5px solid rgba(17, 17, 15, .85); outline-offset: 8px; pointer-events: none; }
-  .sel-handle {
-    position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0;
-    border: 5px solid #11110F; border-radius: 10px; background: #FFFFFF; touch-action: none;
-  }
-  /* A larger invisible hit area than the visible square, for fingers. */
-  .sel-handle::before { content: ""; position: absolute; inset: -40px; }
-  .sel-handle--nw, .sel-handle--se { cursor: nwse-resize; }
-  .sel-handle--ne, .sel-handle--sw { cursor: nesw-resize; }
-  .sel-handle--edge { width: 120px; height: 36px; margin: -18px 0 0 -60px; border-radius: 18px; cursor: ns-resize; }
-  .sel-handle:focus-visible { outline: 6px solid #B7442B; outline-offset: 6px; }
-  .sel-handle.is-active { background: #F1FF32; }
-  .hl-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); }
-  .hl-selection__name { font-size: .8125rem; font-weight: 700; }
-  .hl-selection__value { min-width: 4.25rem; text-align: center; font-size: .8125rem; font-weight: 600; }
-  .hl-selection__hint { color: var(--tblr-secondary-color); font-size: .75rem; }
 </style>

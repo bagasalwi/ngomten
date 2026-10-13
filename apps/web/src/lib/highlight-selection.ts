@@ -1,4 +1,4 @@
-import { writable } from "svelte/store";
+import { createSelection } from "$lib/element-edit";
 
 /**
  * The Mokultur Highlight element selected for resizing. Shared between the preview (click an
@@ -6,7 +6,7 @@ import { writable } from "svelte/store";
  */
 export type HighlightPart = "logo" | "headline" | "label" | "media";
 
-export const highlightSelection = writable<HighlightPart | null>(null);
+export const highlightSelection = createSelection<HighlightPart>();
 
 /** Which element an inspector field group belongs to. */
 export function partForGroup(group: string): HighlightPart | null {

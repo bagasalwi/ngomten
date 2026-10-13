@@ -12,6 +12,11 @@
   import HighlightPanel from "./HighlightPanel.svelte";
   import HighlightControls from "./HighlightControls.svelte";
   import HighlightPreview from "./HighlightPreview.svelte";
+  import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
+  import SelectionBar from "./SelectionBar.svelte";
+  import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
+  import { classicWhiteMoved, classicWhiteResetPositions, classicWhiteSelection, classicWhiteShownSize, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
+  import { displaySize } from "$lib/element-edit";
   import Icon from "$lib/components/Icon.svelte";
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -299,6 +304,8 @@
     cropY: output?.config?.cropY ?? 50,
     secondaryCropX: output?.config?.secondaryCropX ?? 50,
     secondaryCropY: output?.config?.secondaryCropY ?? 50,
+    // Classic White element positions and the source size, only when this output has them.
+    ...Object.fromEntries(CLASSIC_WHITE_LAYOUT_KEYS.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])),
   };
 
   if (output?.config?.cover) config.cover = output.config.cover;
@@ -404,6 +411,29 @@
   $: if (videoEl) videoEl.muted = $previewMuted;
   let classicTime = 0;
   let classicDuration = 0;
+  // Classic White: config plus the values of an element being dragged or resized in the preview.
+  let cwLive: Record<string, number> = {};
+  $: cw = { ...config, ...cwLive };
+  $: isClassicWhite = config.layoutStyle === "mokultur-white";
+  $: if (!isClassicWhite && Object.keys(cwLive).length) cwLive = {};
+  $: cwMedia = classicWhiteMediaBox(cw);
+  $: cwSelected = isClassicWhite ? $classicWhiteSelection : null;
+  $: cwSelSpec = cwSelected ? classicWhiteSizeSpec(cwSelected) : null;
+  $: cwSelValue = cwSelected ? classicWhiteShownSize(config, cwSelected) : 0;
+  /** An element's offset as a transform in preview pixels (a third of export pixels). */
+  function cwShift(part: "logo" | "badge" | "headline" | "source" | "footer", view: Record<string, any>): string {
+    const x = classicWhiteOffset(view, `${part}OffsetX`), y = classicWhiteOffset(view, `${part}OffsetY`);
+    return x || y ? `transform: translate(${x / 3}px, ${y / 3}px);` : "";
+  }
+  /** Focusing an inspector field selects its element in the preview (Classic White only). */
+  function selectClassic(part: ClassicWhitePart) {
+    if (isClassicWhite) classicWhiteSelection.set(part);
+  }
+  function stepClassic(direction: 1 | -1) {
+    if (!cwSelected) return;
+    const patch = classicWhiteStepPatch(config, cwSelected, direction);
+    if (patch) { config = { ...config, ...patch }; triggerAutoSave(); }
+  }
   let headlineInputEl: HTMLTextAreaElement | null = null;
   let isSaving = false;
   let saveSuccess = false;
@@ -691,6 +721,13 @@
   ];
 </script>
 
+<svelte:head>
+  {#if isClassicWhite}
+    <!-- Classic White badges use the renderer's Nunito Sans so the preview wraps like the video. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@700&display=swap" />
+  {/if}
+</svelte:head>
+
 <StudioShell
   label="Studio reels"
   tabs={inspectorTabs}
@@ -814,7 +851,7 @@
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
-        <section class="ins-section" aria-labelledby="reels-headline-heading">
+        <section class="ins-section" aria-labelledby="reels-headline-heading" on:focusin={() => selectClassic("headline")}>
           <div class="ins-heading">
             <h3 id="reels-headline-heading">Judul</h3>
             <span class="d-flex gap-2">
@@ -866,7 +903,7 @@
           </details>
         </section>
 
-        <section class="ins-section">
+        <section class="ins-section" on:focusin={() => selectClassic("badge")}>
           <div class="ins-heading">
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
@@ -875,18 +912,24 @@
           <p class="form-hint">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
         </section>
 
-        <section class="ins-section">
+        <section class="ins-section" on:focusin={() => selectClassic("headline")}>
           <label class="ins-check"><input type="checkbox" bind:checked={config.showSubtitle} on:change={triggerAutoSave} />Tampilkan rangkuman</label>
           {#if config.showSubtitle}
             <textarea rows="3" aria-label="Rangkuman" bind:value={config.subtitle} on:input={triggerAutoSave} placeholder="Rangkuman narasi atau kutipan penting…" class="form-control"></textarea>
           {/if}
         </section>
 
-        <section class="ins-section">
+        <section class="ins-section" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
             <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="form-control" />
           </label>
+          {#if isClassicWhite}
+            <label class="ins-label">
+              <span class="ins-label-row"><span>Ukuran sumber</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((Number(config.sourceScale) || 1) * 100)}%</span></span>
+              <input type="range" min="0.5" max="2.5" step="0.05" value={Number(config.sourceScale) || 1} on:input={(e) => { config.sourceScale = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="form-range" />
+            </label>
+          {/if}
           {#if aiCopyright && aiCopyright !== config.source}
             <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
               <span>Saran AI: {aiCopyright}</span><strong>Pakai</strong>
@@ -985,10 +1028,19 @@
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
         {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isHighlight(config.layoutStyle)}
-          <section class="ins-section">
+          {#if isClassicWhite}
+            <section class="ins-section">
+              <div class="ins-heading">
+                <h3>Posisi elemen</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal" disabled={!classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0))} on:click={() => { config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) }; triggerAutoSave(); }}><Icon name="refresh" size={13} />Kembalikan posisi</button>
+              </div>
+              <p class="form-hint">Geser logo, video, badge, judul, sumber, dan footer langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil. Panah menggeser 10 px, Alt + panah 1 px.</p>
+            </section>
+          {/if}
+          <section class="ins-section" on:focusin={() => selectClassic("media")}>
             <div class="ins-heading">
               <h3>Bingkai video</h3>
-              <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); if (isClassicWhite) config.mediaOffsetX = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
             </div>
             <!-- Classic White always renders on a white canvas, so it has no backdrop choice. -->
             {#if config.layoutStyle !== "mokultur-white"}
@@ -1006,7 +1058,8 @@
             {:else}
             <label class="ins-label">
               <span class="ins-label-row"><span>Posisi vertikal</span><span class="badge bg-secondary-lt tabular-nums">{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
-              <input type="range" min="-250" max="250" step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="form-range" />
+              <!-- Classic White: the whole canvas height the video can be dragged over. -->
+              <input type="range" min={isClassicWhite ? -360 : -250} max={isClassicWhite ? 1560 - classicWhiteMediaBox(config).height : 250} step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="form-range" />
             </label>
             <label class="ins-label">
               <span class="ins-label-row"><span>Ukuran video</span><span class="badge bg-secondary-lt tabular-nums">{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
@@ -1021,7 +1074,7 @@
             {/if}
           </section>
 
-          <section class="ins-section">
+          <section class="ins-section" on:focusin={() => selectClassic("badge")}>
             <div class="ins-heading"><h3>Badge kategori</h3><span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span></div>
             <div class="ins-label">
               <span class="ins-label-row"><span>Warna latar</span><span class="badge bg-secondary-lt tabular-nums">{config.categoryBg}</span></span>
@@ -1063,7 +1116,7 @@
             </section>
           {/if}
 
-          <section class="ins-section">
+          <section class="ins-section" on:focusin={() => selectClassic("logo")}>
             <div class="ins-heading"><h3>Logo</h3></div>
             <label class="ins-label">Logo atas
               <select class="form-select" bind:value={config.logoType} on:change={triggerAutoSave}>
@@ -1104,7 +1157,7 @@
             {/if}
           </section>
 
-          <section class="ins-section">
+          <section class="ins-section" on:focusin={() => selectClassic("footer")}>
             <div class="ins-heading"><h3>Footer</h3></div>
             <label class="ins-label">Isi footer
               <select class="form-select" bind:value={config.footerType} on:change={triggerAutoSave}>
@@ -1279,12 +1332,10 @@
 
           <!-- 2. Foreground Media Layer (Positioned and Scaled) -->
           {#if config.layoutStyle === "mokultur-white"}
-            {@const vTop = (360 + Math.round(config.mediaOffsetY || 0)) / 3}
-            {@const vWidth = Math.min(1050, Math.round(1008 * (config.mediaScale || 1))) / 3}
-            {@const vHeight = Math.min(650, Math.round(570 * (config.mediaScale || 1))) / 3}
+            <!-- Same frame as the renderer's ffmpeg overlay and SVG mask (classicWhiteMediaBox), at a third. -->
             <div
-              class="absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-auto overflow-hidden border border-black/10 bg-black"
-              data-classic-media style="top: {vTop}px; width: {vWidth}px; height: {vHeight}px; border-radius: {44 / 3}px;"
+              class="absolute flex items-center justify-center overflow-hidden bg-black"
+              data-classic-media style="left: {cwMedia.left / 3}px; top: {cwMedia.top / 3}px; width: {cwMedia.width / 3}px; height: {cwMedia.height / 3}px; border-radius: {44 / 3}px;"
             >
               {#if isVideo}
                 <video
@@ -1307,18 +1358,15 @@
                   class="w-full h-full object-cover"
                 />
               {/if}
-              <!-- Play overlay trigger -->
+              <!-- The renderer's 3 px, 12% black stroke drawn over the clip (not a border around it). -->
+              <div aria-hidden="true" class="absolute inset-0 pointer-events-none" style="border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);"></div>
+              <!-- Play state; the edit layer above takes the click (play/pause) and the drag. -->
               {#if isVideo}
-                <button
-                  type="button"
-                  on:click={togglePlayVideo}
-                  aria-label={isPlaying ? 'Jeda video di kanvas' : 'Putar video di kanvas'}
-                  class="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/10 transition-colors group cursor-pointer"
-                >
-                  <div class="w-10 h-10 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center group-hover:scale-110 transition-transform">
+                <div aria-hidden="true" data-cw-play class="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none">
+                  <div class="w-10 h-10 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center">
                     <Icon name={isPlaying ? "pause" : "play"} size={16} />
                   </div>
-                </button>
+                </div>
               {/if}
             </div>
           {:else if config.mediaFit !== "cover"}
@@ -1354,11 +1402,8 @@
         {:else}
           <!-- Empty media: keep the template visible and mark only the media slot. -->
           {#if config.layoutStyle === "mokultur-white"}
-            {@const vTop = (360 + Math.round(config.mediaOffsetY || 0)) / 3}
-            {@const vWidth = Math.min(1050, Math.round(1008 * (config.mediaScale || 1))) / 3}
-            {@const vHeight = Math.min(650, Math.round(570 * (config.mediaScale || 1))) / 3}
             <div class="absolute inset-0 bg-white"></div>
-            <div class="absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center gap-1 border border-dashed border-neutral-400 bg-neutral-100 text-neutral-500 text-center" style="top: {vTop}px; width: {vWidth}px; height: {vHeight}px; border-radius: {44 / 3}px;">
+            <div class="absolute flex flex-col items-center justify-center gap-1 border border-dashed border-neutral-400 bg-neutral-100 text-neutral-500 text-center" data-classic-media style="left: {cwMedia.left / 3}px; top: {cwMedia.top / 3}px; width: {cwMedia.width / 3}px; height: {cwMedia.height / 3}px; border-radius: {44 / 3}px;">
               <Icon name="film" size={20} />
               <span class="text-[9px] font-semibold">Belum ada media</span>
             </div>
@@ -1376,27 +1421,29 @@
         {#if isPopCultureReel(config.layoutStyle)}
           <!-- Shared preview includes the editorial overlay. -->
         {:else if config.layoutStyle === "mokultur-white"}
-          {@const logoH = Math.round(48 * (config.logoScale || 0.8)) / 3}
-          {@const bScale = config.badgeScale || 1.0}
-          {@const vTop = (360 + Math.round(config.mediaOffsetY || 0)) / 3}
-          {@const vHeight = Math.min(650, Math.round(570 * (config.mediaScale || 1))) / 3}
-          {@const textTop = vTop + vHeight + 8}
-          {@const wmH = Math.round(28 * (config.watermarkScale || 1)) / 3}
+          <!-- Mirrors generateNewsOverlayHtml (apps/video-renderer/src/news-overlay.ts) at a third.
+               Text uses the renderer's metrics: Inter without optical sizing, badges in Nunito Sans.
+               cw = config plus the values of an element being dragged or resized. -->
+          {@const logoH = Math.round(48 * (cw.logoScale || 0.8)) / 3}
+          {@const bScale = Number(cw.badgeScale) || 1.0}
+          {@const textTop = classicWhiteCopyTop(cw) / 3}
+          {@const wmH = Math.round(28 * (cw.watermarkScale || 1)) / 3}
+          {@const sourceType = classicWhiteSourceType(cw)}
 
           <!-- Top Logo (Dual / Single / Custom / None) -->
-          {#if config.logoType !== "none"}
-            <div style="top: {70 / 3}px;" class="absolute inset-x-0 z-20 flex items-center {config.logoPosition === 'left' ? 'justify-start' : config.logoPosition === 'right' ? 'justify-end' : 'justify-center'} pointer-events-none transition-all">
-              {#if config.logoType === "dual"}
+          {#if cw.logoType !== "none"}
+            <div style="top: {70 / 3}px; left: 0; width: 360px; {cwShift('logo', cw)}" data-cw-part="logo" class="absolute z-20 flex items-center {cw.logoPosition === 'left' ? 'justify-start' : cw.logoPosition === 'right' ? 'justify-end' : 'justify-center'} pointer-events-none">
+              {#if cw.logoType === "dual"}
                 <div class="flex items-center" style="gap: {16 / 3}px;">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain transition-all" style="height: {logoH}px;" />
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain transition-all" style="height: {logoH}px;" />
+                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain" style="height: {logoH}px;" />
                 </div>
-              {:else if config.logoType === "mokultur"}
-                <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain transition-all" style="height: {logoH}px;" />
-              {:else if config.logoType === "ngobrolin"}
-                <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain transition-all" style="height: {logoH}px;" />
-              {:else if config.logoType === "custom" && config.customLogoUrl}
-                <img src={config.customLogoUrl} alt="Custom Logo" class="object-contain transition-all" style="height: {logoH}px;" />
+              {:else if cw.logoType === "mokultur"}
+                <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
+              {:else if cw.logoType === "ngobrolin"}
+                <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain" style="height: {logoH}px;" />
+              {:else if cw.logoType === "custom" && cw.customLogoUrl}
+                <img src={cw.customLogoUrl} alt="Custom Logo" class="object-contain" style="height: {logoH}px;" />
               {/if}
             </div>
           {/if}
@@ -1404,15 +1451,15 @@
           <!-- Below Video Section: Category Badges + Inter Headline + Source (Rapat & Rapi) -->
           <div
             class="absolute z-20 flex flex-col items-center text-center gap-1 pointer-events-none"
-            data-classic-copy style="top: {textTop}px; left: {50 / 3}px; right: {50 / 3}px; font-family: Inter, sans-serif;"
+            data-classic-copy style="top: {textTop}px; left: {50 / 3}px; width: {980 / 3}px; font-family: Inter, sans-serif; font-optical-sizing: none;"
           >
             <!-- Category Pills in #F1FF32 (Pill Standar, Bersih Tanpa Shadow / Bukan Italic) -->
-            <div class="flex items-center justify-center flex-wrap" style="gap: {8 / 3}px;">
-              {#each (config.category || "Know Your Culture, Anime").split(/[,/]/) as cat}
+            <div class="flex items-center justify-center flex-wrap" data-cw-part="badge" style="gap: {8 / 3}px; {cwShift('badge', cw)}">
+              {#each (cw.category || "Know Your Culture, Anime").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-bold inline-block"
-                    style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'}; font-size: {Math.round(26 * bScale) / 3}px; line-height: 1.2; padding: {Math.max(3, Math.round(7 * bScale)) / 3}px {Math.max(12, Math.round(24 * bScale)) / 3}px;"
+                    style="font-family: 'Nunito Sans', sans-serif; background-color: {cw.categoryBg || '#F1FF32'}; color: {cw.categoryColor || '#000000'}; font-size: {Math.round(26 * bScale) / 3}px; line-height: 1.2; padding: {Math.max(3, Math.round(7 * bScale)) / 3}px {Math.max(12, Math.round(24 * bScale)) / 3}px;"
                   >
                     {cat.trim()}
                   </span>
@@ -1424,40 +1471,43 @@
             <div class="w-full text-center">
               <h1
                 class="font-['Inter'] text-center tracking-tight"
-                style="color: {config.headlineColor || '#000000'}; font-size: {(config.headlineSize || 64) / 3}px; line-height: {config.headlineLineHeight || 1.14}; letter-spacing: {(config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : -0.8) / 3}px; font-weight: 400; overflow-wrap: anywhere;"
+                data-cw-part="headline"
+                style="margin: 0; color: {cw.headlineColor || '#000000'}; font-size: {(cw.headlineSize || 64) / 3}px; line-height: {cw.headlineLineHeight || 1.14}; letter-spacing: {(cw.headlineLetterSpacing !== undefined ? Number(cw.headlineLetterSpacing) : -0.8) / 3}px; font-weight: 400; overflow-wrap: anywhere; {cwShift('headline', cw)}"
               >
-                {@html renderHeadlineHtml(config.headline, config.headlineColor)}
+                {@html renderHeadlineHtml(cw.headline, cw.headlineColor)}
               </h1>
             </div>
 
-            {#if config.showSubtitle && config.subtitle}
-              <p class="text-[8px] font-medium max-w-[320px] text-center" style="line-height: 1.35; color: {config.subtitleColor || '#475569'};">
-                {config.subtitle}
+            <!-- The summary moves with the headline. -->
+            {#if cw.showSubtitle && cw.subtitle}
+              <p class="text-[8px] font-medium max-w-[320px] text-center" style="line-height: 1.35; color: {cw.subtitleColor || '#475569'}; {cwShift('headline', cw)}">
+                {cw.subtitle}
               </p>
             {/if}
 
-            <!-- Source / Legal line (Based on AI Copyright) -->
-            {#if config.source}
-              <div class="font-['Inter'] font-extrabold uppercase text-center" style="font-size: {16 / 3}px; color: #111827; letter-spacing: {0.8 / 3}px; max-width: {940 / 3}px; margin-top: {2 / 3}px; overflow-wrap: anywhere;">
-                {config.source}
-              </div>
-            {/if}
+            <!-- Source / Legal line (Based on AI Copyright); empty renders as @mokultur, like the video. -->
+            <div class="font-['Inter'] font-extrabold uppercase text-center" data-cw-part="source" style="font-size: {sourceType.fontSize / 3}px; line-height: normal; color: #111827; letter-spacing: {sourceType.letterSpacing / 3}px; max-width: {940 / 3}px; margin-top: {2 / 3}px; overflow-wrap: anywhere; {cwShift('source', cw)}">
+              {cw.source || "@mokultur"}
+            </div>
           </div>
 
           <!-- Bottom Footer Branding (Gambar Footer Mokultur Scalable / Logo / Text) -->
-          {#if config.footerType !== "none"}
-            <div class="absolute bottom-4 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
-              {#if config.footerType === "official-socials"}
-                <img src="/logos/footer-mokultur.png" alt="Mokultur Footer" class="object-contain transition-all" style="height: {wmH}px;" />
-              {:else if config.footerType === "logo-single"}
-                <img src="/logos/logo-mokultur.png" alt="Mokultur Logo" class="object-contain transition-all" style="height: {wmH}px;" />
-              {:else if config.footerType === "custom" && config.customFooterUrl}
-                <img src={config.customFooterUrl} alt="Custom Footer" class="object-contain transition-all" style="height: {wmH}px;" />
-              {:else if config.footerType === "text"}
-                <span class="font-mono font-black text-slate-500 tracking-widest text-[8px] uppercase">{config.watermark || '@mokultur'}</span>
+          {#if cw.footerType !== "none"}
+            <!-- 50 px above the bottom of the 1920 px canvas (the full 640 px box, not the bordered frame). -->
+            <div class="absolute z-20 flex items-end justify-center pointer-events-none text-center" data-cw-part="footer" style="left: 0; top: 0; width: 360px; height: 640px; padding-bottom: {50 / 3}px; {cwShift('footer', cw)}">
+              {#if cw.footerType === "official-socials"}
+                <img src="/logos/footer-mokultur.png" alt="Mokultur Footer" class="object-contain" style="height: {wmH}px;" />
+              {:else if cw.footerType === "logo-single"}
+                <img src="/logos/logo-mokultur.png" alt="Mokultur Logo" class="object-contain" style="height: {wmH}px;" />
+              {:else if cw.footerType === "custom" && cw.customFooterUrl}
+                <img src={cw.customFooterUrl} alt="Custom Footer" class="object-contain" style="height: {wmH}px;" />
+              {:else if cw.footerType === "text"}
+                <span class="font-mono font-black uppercase" style="font-size: {Math.round(20 * (cw.watermarkScale || 1)) / 3}px; letter-spacing: {2 / 3}px; color: #64748B;">{cw.watermark || 'MOKULTUR'}</span>
               {/if}
             </div>
           {/if}
+
+          <ClassicWhiteEditLayer config={config} bind:live={cwLive} on:change={e => { config = e.detail; triggerAutoSave(); }} on:activate={togglePlayVideo} />
 
         {:else if config.layoutStyle === "breaking-bottom"}
           {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
@@ -1816,6 +1866,10 @@
           <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
           <output class="playback-bar__time">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>
         </div>
+      {/if}
+      {#if cwSelected && cwSelSpec}
+        <SelectionBar label={cwSelSpec.label} value={displaySize(cwSelSpec, cwSelValue)} atMin={cwSelValue <= cwSelSpec.min} atMax={cwSelValue >= cwSelSpec.max}
+          onStep={stepClassic} onDone={() => classicWhiteSelection.set(null)} />
       {/if}
       {/if}
       {#if isVideo && !isMusicLyrics(config.layoutStyle)}<SubtitleOverlay block={subtitleBlock(config.subtitles)} lines={subtitleLines} video={videoEl} pinned={pinnedSubtitle} />{/if}
