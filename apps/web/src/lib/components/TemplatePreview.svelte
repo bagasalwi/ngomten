@@ -98,7 +98,8 @@
 
 <style>
   .template-preview-reel { overflow: hidden; }
-  .template-preview-frame { display: block; width: 1080px; height: 1920px; border: 0; pointer-events: none; }
+  /* The overlay documents are light ("normal"); matching it keeps the frame transparent in dark mode. */
+  .template-preview-frame { display: block; width: 1080px; height: 1920px; border: 0; pointer-events: none; color-scheme: normal; }
   .template-preview-news { position: relative; width: 1080px; height: 1920px; }
   .template-preview-news .template-preview-frame { position: absolute; inset: 0; background: transparent; }
   .template-preview-media { position: absolute; object-fit: cover; }

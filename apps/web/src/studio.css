@@ -73,6 +73,9 @@
 .studio-template-button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-template-button small { color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 550; }
 .studio-template-button:hover { border-color: var(--tblr-border-color-active); }
+/* Easy mode names the template without offering to switch it: plain text, not a button. */
+span.studio-template-button { padding-inline: .25rem; border-color: transparent; background: transparent; cursor: default; }
+span.studio-template-button:hover { border-color: transparent; }
 .studio-save { display: inline-flex; align-items: center; gap: .35rem; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .studio-save[data-state="saved"] { color: var(--tblr-green); }
 .studio-save[data-state="error"] { color: var(--tblr-danger); }

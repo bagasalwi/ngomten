@@ -86,7 +86,7 @@
               </label>
             {/if}
             {#if field.bold && shown(field, values)}
-              <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(value); if (next !== value) set(field, next); }}>Aa</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Besarkan huruf awal setiap kata" aria-label="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(value); if (next !== value) set(field, next); }}>Aa</button>
               <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Tebalkan kata yang dipilih dengan **kata**" on:click={() => bold(field)}><strong>B</strong><span class="visually-hidden"> Tebalkan</span></button>
             {/if}
           </span>
