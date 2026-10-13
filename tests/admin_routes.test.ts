@@ -6,8 +6,8 @@ import { useFakeDb } from "./helpers/fake-db";
 
 /**
  * Permission matrix for the protected API routes and pages.
- *   App Admin (users.role "admin"): AI/system settings, delete-all, plus everything a workspace admin can do.
- *   Workspace admin: brand kits, caption profiles, source monitors, social accounts, template defaults.
+ *   App Admin (users.role "admin"): AI/system settings, delete-all, the template bank, plus everything a workspace admin can do.
+ *   Workspace admin: brand, brand kits, caption profiles, source monitors, social accounts, the workspace's templates.
  *   Creator: none of the above (403), nothing written.
  * No real database: the session lookup (users) and stored settings get fixture rows and every
  * other table is empty, so an allowed request runs past the guard and stops at its own
@@ -80,6 +80,12 @@ const cases: Case[] = [
   { level: "appAdmin", name: "POST /api/workspaces/[id]/members", load: () => import("../apps/web/src/routes/api/workspaces/[id]/members/+server"), method: "POST", path: "/api/workspaces/ws_x/members", params: { id: "ws_x" }, body: { userId: "u", role: "creator" } },
   { level: "appAdmin", name: "PATCH /api/workspaces/[id]/members/[userId]", load: () => import("../apps/web/src/routes/api/workspaces/[id]/members/[userId]/+server"), method: "PATCH", path: "/api/workspaces/ws_x/members/u", params: { id: "ws_x", userId: "u" }, body: { role: "admin" } },
   { level: "appAdmin", name: "DELETE /api/workspaces/[id]/members/[userId]", load: () => import("../apps/web/src/routes/api/workspaces/[id]/members/[userId]/+server"), method: "DELETE", path: "/api/workspaces/ws_x/members/u", params: { id: "ws_x", userId: "u" } },
+  { level: "appAdmin", name: "GET /api/template-bank", load: () => import("../apps/web/src/routes/api/template-bank/+server"), method: "GET", path: "/api/template-bank" },
+  { level: "appAdmin", name: "PATCH /api/template-bank/[id]", load: () => import("../apps/web/src/routes/api/template-bank/[id]/+server"), method: "PATCH", path: "/api/template-bank/tmpl_x", params: { id: "tmpl_x" }, body: { isActive: false } },
+  { level: "workspaceAdmin", name: "PUT /api/brand", load: () => import("../apps/web/src/routes/api/brand/+server"), method: "PUT", path: "/api/brand", body: { brand: { accent: "red" } } },
+  { level: "workspaceAdmin", name: "POST /api/caption-profiles", load: () => import("../apps/web/src/routes/api/caption-profiles/+server"), method: "POST", path: "/api/caption-profiles" },
+  { level: "workspaceAdmin", name: "PATCH /api/templates/[id]", load: () => import("../apps/web/src/routes/api/templates/[id]/+server"), method: "PATCH", path: "/api/templates/tmpl_x", params: { id: "tmpl_x" }, body: { displayName: "X" } },
+  { level: "workspaceAdmin", name: "PUT /api/templates/order", load: () => import("../apps/web/src/routes/api/templates/order/+server"), method: "PUT", path: "/api/templates/order", body: { templateIds: [] } },
   { level: "workspaceAdmin", name: "PATCH /api/templates/[id]/default-config", load: () => import("../apps/web/src/routes/api/templates/[id]/default-config/+server"), method: "PATCH", path: "/api/templates/tmpl_x/default-config", params: { id: "tmpl_x" }, body: { config: { headlineSize: 60 } } },
   { level: "workspaceAdmin", name: "PATCH /api/templates/[id]/enabled", load: () => import("../apps/web/src/routes/api/templates/[id]/enabled/+server"), method: "PATCH", path: "/api/templates/tmpl_x/enabled", params: { id: "tmpl_x" }, body: { isEnabled: false } },
   { level: "workspaceAdmin", name: "PATCH /api/caption-profiles/[id]", load: () => import("../apps/web/src/routes/api/caption-profiles/[id]/+server"), method: "PATCH", path: "/api/caption-profiles/cap_x", params: { id: "cap_x" }, body: { name: "X" } },
@@ -158,6 +164,8 @@ describe("protected pages send lower roles to the dashboard", () => {
     ["/settings", "appAdmin", () => import("../apps/web/src/routes/settings/+page.server")],
     ["/users", "appAdmin", () => import("../apps/web/src/routes/users/+page.server")],
     ["/workspaces", "appAdmin", () => import("../apps/web/src/routes/workspaces/+page.server")],
+    ["/template-bank", "appAdmin", () => import("../apps/web/src/routes/template-bank/+page.server")],
+    ["/brand", "workspaceAdmin", () => import("../apps/web/src/routes/brand/+page.server")],
     ["/sources", "workspaceAdmin", () => import("../apps/web/src/routes/sources/+page.server")],
     ["/caption-profiles", "workspaceAdmin", () => import("../apps/web/src/routes/caption-profiles/+page.server")],
     ["/templates", "workspaceAdmin", () => import("../apps/web/src/routes/templates/+page.server")],

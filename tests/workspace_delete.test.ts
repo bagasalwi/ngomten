@@ -66,6 +66,7 @@ describe.skipIf(!allowed)("workspace delete (database)", () => {
     for (const workspace of [doomed, kept].filter(Boolean)) {
       await mods.engine.contentEngine.deleteAllContent(workspace.id, "test").catch(() => undefined);
       await db.delete(schema.brandKits).where(eq(schema.brandKits.workspaceId, workspace.id));
+      await db.delete(schema.captionProfiles).where(eq(schema.captionProfiles.workspaceId, workspace.id));
       await db.delete(schema.auditLogs).where(eq(schema.auditLogs.entityId, workspace.id));
       await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspace.id));
     }
