@@ -7,14 +7,16 @@
 //
 // Read-only: it only issues GET requests. Exits 1 when any page is not HTTP 200.
 // Signs in as an App Admin and walks every workspace (cookie mokusocial_workspace), so each
-// workspace's content pages are requested inside that workspace.
+// workspace's content pages are requested inside that workspace. The per-template editor pages
+// are requested twice: in the full editor (the admin default) and in easy mode ("Mode mudah",
+// cookie mokusocial_editor_mode), and /content/new in both modes too.
 import { db, schema } from "@mokusocial/database";
 import { asc, desc, eq } from "drizzle-orm";
 import { createSessionToken } from "../src/lib/server/auth";
 
 const BASE = (process.env.SMOKE_URL || "http://127.0.0.1:3006").replace(/\/$/, "");
 const CONTENT_PAGES = Number(process.env.SMOKE_CONTENT_PAGES || 25);
-const ROUTES = ["/dashboard", "/content", "/content/new", "/content/new?mode=template", "/sources", "/templates",
+const ROUTES = ["/dashboard", "/content", "/content/new", "/content/new?mode=template", "/content/new?mode=easy", "/sources", "/templates",
   "/templates/brand-kits", "/brand", "/template-bank", "/caption-profiles", "/assets", "/jobs", "/publishing", "/settings", "/users", "/workspaces"];
 /** Routes that intentionally redirect. */
 const EXPECTED_REDIRECTS: Record<string, string> = {};
@@ -27,7 +29,8 @@ const token = createSessionToken({
 }, 0.05);
 
 const workspaces = await db.select({ id: schema.workspaces.id, name: schema.workspaces.name }).from(schema.workspaces).orderBy(asc(schema.workspaces.createdAt));
-const visits: Array<{ workspaceId: string; path: string }> = [];
+const visits: Array<{ workspaceId: string; path: string; easy?: boolean }> = [];
+const EASY_COOKIE = `mokusocial_editor_mode=${encodeURIComponent(`${admin.id}:easy`)}`;
 let templatesCovered = 0;
 for (const workspace of workspaces) {
   const contents = await db.select({ id: schema.contents.id }).from(schema.contents)
@@ -44,23 +47,35 @@ for (const workspace of workspaces) {
     ...contents.map(({ id }) => `/content/${id}`),
     ...[...perTemplate.values()].map(({ id, contentId }) => `/content/${contentId}?output=${id}`),
   ]) visits.push({ workspaceId: workspace.id, path });
+  // Easy mode: the same editor pages through the easy review, and the easy creation flow.
+  for (const path of ["/content/new", ...[...perTemplate.values()].map(({ id, contentId }) => `/content/${contentId}?output=${id}`)]) {
+    visits.push({ workspaceId: workspace.id, path, easy: true });
+  }
 }
 const paths = visits.map((visit) => visit.path);
 
 const failures: string[] = [];
-for (const { workspaceId, path } of visits) {
+let easyPages = 0;
+for (const { workspaceId, path, easy } of visits) {
   try {
-    const response = await fetch(BASE + path, { headers: { cookie: `mokusocial_session=${token}; mokusocial_workspace=${workspaceId}` }, redirect: "manual" });
+    const response = await fetch(BASE + path, { headers: { cookie: `mokusocial_session=${token}; mokusocial_workspace=${workspaceId}${easy ? `; ${EASY_COOKIE}` : ""}` }, redirect: "manual" });
+    if (easy && response.status === 200) {
+      // The easy view must really be the one rendered (editor page or creation form marker).
+      const html = await response.text();
+      if (!/data-editor-mode="easy"|aria-label="Buat konten, mode mudah"/.test(html)) failures.push(`easy view missing ${path} [${workspaceId}]`);
+      else easyPages += 1;
+      continue;
+    }
     const redirectTo = EXPECTED_REDIRECTS[path];
     if (redirectTo) {
       if (response.status < 300 || response.status >= 400 || new URL(response.headers.get("location") || "", BASE).pathname !== redirectTo) failures.push(`${response.status} ${path} (expected redirect to ${redirectTo})`);
-    } else if (response.status !== 200) failures.push(`${response.status} ${path} [${workspaceId}]`);
+    } else if (response.status !== 200) failures.push(`${response.status} ${path}${easy ? " (easy)" : ""} [${workspaceId}]`);
   } catch (error) {
     failures.push(`ERR ${path}: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
-console.log(`[smoke] ${BASE}: ${paths.length - failures.length}/${paths.length} pages OK across ${workspaces.length} workspace(s) (${templatesCovered} template editors covered)`);
+console.log(`[smoke] ${BASE}: ${paths.length - failures.length}/${paths.length} pages OK across ${workspaces.length} workspace(s) (${templatesCovered} template editors covered, ${easyPages} in easy mode)`);
 if (failures.length) {
   console.error(`[smoke] FAILED:\n  ${failures.join("\n  ")}`);
   process.exit(1);
