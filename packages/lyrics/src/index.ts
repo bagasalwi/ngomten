@@ -19,3 +19,4 @@ export interface LyricsJobPayload extends LyricsResolvePayload {
   /** Follow-up run waiting for the speech transcript (count of waits so far). */
   waitForTranscript?: number;
 }
+export * from "./romaji";

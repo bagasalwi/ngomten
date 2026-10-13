@@ -41,7 +41,8 @@ test("synced lyrics + transcript: aligned, sliced to the clip window only, roman
   // Only the lines inside the 12 s window, on the clip timeline (copyright: no full song).
   expect(result.lines.map(l => l.text)).toEqual(["「さよなら」だけだった", "その一言で全てが分かった", "日が沈み出した空と君の姿"]);
   expect(result.lines.every(l => l.start >= 0 && l.end <= 12)).toBe(true);
-  expect(result.lines[0]).toMatchObject({ romanized: "romaji 0", translation: "terjemahan 0" });
+  // Japanese romaji is made locally (the model's "romaji 0" is not used); translation comes from the model.
+  expect(result.lines[0]).toMatchObject({ romanized: "\"Sayonara\" dake datta", translation: "terjemahan 0" });
   // Translation is cached in the song lines for later re-slicing; lines outside the clip stay untranslated.
   expect(result.fullLines.find(l => l.text.startsWith("「さよなら」"))?.translation).toBe("terjemahan 0");
   expect(result.fullLines[0].translation).toBeUndefined();
@@ -89,7 +90,10 @@ test("translation parsing ignores extra/malformed entries and never touches the 
   const fetch = async () => Response.json({ choices: [{ message: { content: '[{"i":0,"r":"herou","t":"Halo"},{"i":1,"r":"kimi no te wo totte","t":"Kuraih tanganmu"}]' } }] });
   const out = await addRomanizationAndTranslation(lines, { title: "t" }, { ai, fetch: fetch as any });
   expect(out[0]).toEqual({ start: 0, end: 1, text: "Hello", translation: "Halo" });
-  expect(out[1]).toMatchObject({ text: "君の手を取って", romanized: "kimi no te wo totte" });
-  // Already Indonesian songs are not sent to the model.
-  expect(await addRomanizationAndTranslation(lines, { language: "id" }, { ai, fetch: (() => { throw new Error("no call"); }) as any })).toBe(lines);
+  // Local romaji wins over the model's ("wo" → Hepburn "o").
+  expect(out[1]).toMatchObject({ text: "君の手を取って", romanized: "Kimi no te o totte", translation: "Kuraih tanganmu" });
+  // Already Indonesian songs are not sent to the model (local romaji still applies to Japanese lines).
+  const indonesian = await addRomanizationAndTranslation(lines, { language: "id" }, { ai, fetch: (() => { throw new Error("no call"); }) as any });
+  expect(indonesian.map(line => line.text)).toEqual(lines.map(line => line.text));
+  expect(indonesian.every(line => !line.translation)).toBe(true);
 });

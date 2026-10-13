@@ -27,6 +27,47 @@
 
   let requestError = "";
   let busy = false;
+  let romajiBusy = false;
+  let romajiNote = "";
+  $: hasJapanese = lines.some((line) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(line.text));
+  $: missingRomaji = lines.filter((line) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(line.text) && !line.romanized).length;
+
+  /** Fills romaji for Japanese lines that have none (made on the server without AI). */
+  async function fillRomaji() {
+    if (!outputId || romajiBusy || !lines.length) return;
+    romajiBusy = true;
+    romajiNote = "";
+    try {
+      const snapshot = lines;
+      const res = await fetch(`/api/outputs/${outputId}/lyrics/romaji`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lines: snapshot.map((line) => line.text) }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Romaji belum bisa dibuat.");
+      const romanized: string[] = Array.isArray(body.romanized) ? body.romanized : [];
+      let filled = 0;
+      // Match by text so edits made while waiting are kept; never overwrite typed romaji.
+      const next = lines.map((line) => {
+        const at = snapshot.findIndex((old) => old.text === line.text);
+        const value = at >= 0 ? romanized[at] : "";
+        if (!value || line.romanized) return line;
+        filled++;
+        return { ...line, romanized: value };
+      });
+      if (filled) {
+        emit({ ...value, lyricsShowRomanized: true, lyrics: { ...lyrics, lines: next, edited: true } });
+        romajiNote = `Romaji diisi untuk ${filled} baris. Periksa bacaan yang khas lagu, lalu ubah bila perlu.`;
+      } else {
+        romajiNote = "Tidak ada baris Jepang yang perlu romaji.";
+      }
+    } catch (error) {
+      romajiNote = error instanceof Error ? error.message : "Romaji belum bisa dibuat.";
+    } finally {
+      romajiBusy = false;
+    }
+  }
   let manualOffset: number | null = null;
   $: if (manualOffset === null && typeof songOffset === "number") manualOffset = songOffset;
 
@@ -192,6 +233,14 @@
     <label class="ins-check"><input type="checkbox" checked={c.lyricsShowRomanized} on:change={e => set("lyricsShowRomanized", e.currentTarget.checked)} />Romaji</label>
     <label class="ins-check"><input type="checkbox" checked={c.lyricsShowTranslation} on:change={e => set("lyricsShowTranslation", e.currentTarget.checked)} />Terjemahan</label>
   </div>
+  {#if hasJapanese}
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+      <button type="button" class="btn btn-outline-secondary" disabled={romajiBusy || !missingRomaji} on:click={fillRomaji}>
+        {romajiBusy ? "Membuat romaji…" : missingRomaji ? `Isi romaji otomatis (${missingRomaji} baris)` : "Romaji sudah lengkap"}
+      </button>
+    </div>
+    {#if romajiNote}<p class="form-hint mb-0 mt-1" role="status">{romajiNote}</p>{/if}
+  {/if}
   <p class="form-hint mb-0">Ukuran, warna, dan posisi lirik ada di Media &amp; Gaya.</p>
 </section>
 

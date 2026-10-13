@@ -4,6 +4,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@mokusocial/shared": "workspace:*"
+    "@mokusocial/shared": "workspace:*",
+    "kuromoji": "0.1.2",
+    "wanakana": "5.3.1"
   }
 }

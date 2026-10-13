@@ -1,6 +1,7 @@
 import type { TimedLine } from "@mokusocial/shared";
 import { chatJson, extractJson, type LyricsAiConfig } from "./ai";
 import { needsRomanization } from "./text";
+import { addLocalRomaji } from "./romaji";
 
 export interface LineExtras { romanized?: string; translation?: string }
 
@@ -43,6 +44,12 @@ export async function addRomanizationAndTranslation(
   song: { title?: string; artist?: string; language?: string },
   deps: { ai?: LyricsAiConfig | null; fetch?: (input: string, init?: RequestInit) => Promise<Response> } = {},
 ): Promise<TimedLine[]> {
+  // Japanese romaji is made locally (no AI): it is reliable, free, and the AI may decline to
+  // reproduce whole lyrics. The AI is still asked for translations and for Korean romanization.
+  lines = await addLocalRomaji(lines, song.language).catch((error) => {
+    console.warn("[lyrics] Local romaji failed:", error instanceof Error ? error.message : error);
+    return lines;
+  });
   if (!deps.ai?.apiKey || song.language === "id") return lines;
   const pending = lines
     .map((line, index) => ({ line, index }))
@@ -52,10 +59,12 @@ export async function addRomanizationAndTranslation(
   for (let start = 0; start < pending.length; start += 30) {
     const batch = pending.slice(start, start + 30);
     const raw = await chatJson(deps.ai, buildTranslateMessages(batch.map(item => item.line.text), song), { fetch: deps.fetch, maxTokens: 4096 });
-    parseTranslation(raw, batch.length).forEach((extras, i) => {
+    const parsed = parseTranslation(raw, batch.length);
+    if (raw && parsed.every((extras) => !extras)) console.warn("[lyrics] AI reply had no line translations (it may have declined).");
+    parsed.forEach((extras, i) => {
       if (!extras) return;
       const target = result[batch[i].index];
-      if (extras.romanized && needsRomanization(target.text)) target.romanized = extras.romanized;
+      if (extras.romanized && needsRomanization(target.text) && !target.romanized) target.romanized = extras.romanized;
       if (extras.translation && extras.translation !== target.text) target.translation = extras.translation;
     });
   }
