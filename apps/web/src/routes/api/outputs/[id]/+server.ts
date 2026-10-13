@@ -2,7 +2,7 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, mergeIncomingLyrics, isHighlight, validateHighlight } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, mergeIncomingLyrics, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 
 export const GET: RequestHandler = async ({ params }) => {
@@ -77,6 +77,12 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
   }
   if (isHighlight(body.templateId || existing.templateId) || isHighlight(body.config?.layoutStyle)) {
     const issue = validateHighlight(body.config || existing.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+
+  // Classic White element positions/sizes: only the move/resize keys are checked, so older configs stay valid.
+  if (isClassicWhiteReels(body.templateId || existing.templateId) || isClassicWhiteReels(body.config?.layoutStyle)) {
+    const issue = validateClassicWhiteLayout(body.config || existing.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
   }
 

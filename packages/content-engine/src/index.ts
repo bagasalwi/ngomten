@@ -10,7 +10,7 @@ import {
   type ContentTypeValue,
   parseVideoLink,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicLyrics, isHighlight, validateHighlight, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicLyrics, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -376,6 +376,10 @@ export class ContentEngine {
     }
     if (isHighlight(output.templateId) || isHighlight(output.config.layoutStyle)) {
       const issue = validateHighlight(output.config);
+      if (issue) throw new Error(issue);
+    }
+    if (isClassicWhiteReels(output.templateId) || isClassicWhiteReels(output.config.layoutStyle)) {
+      const issue = validateClassicWhiteLayout(output.config);
       if (issue) throw new Error(issue);
     }
     await db.insert(schema.contentOutputs).values(output);

@@ -14,6 +14,7 @@ import { REELS_CARD_DEFAULTS, REELS_CARD_ID, REELS_CARD_SLUG } from "./reels-car
 import type { CarouselSlide } from "@mokusocial/shared";
 export * from "./classic-white";
 export * from "./classic-white-layout";
+export * from "./classic-white-reels";
 export * from "./news-new";
 export * from "./fact-card";
 export * from "./image-slide";

@@ -2,6 +2,7 @@ import { validateEditorialStyleOverrides } from "./editorial-style";
 import { REELS_CARD_DEFAULTS, REELS_CARD_FIELDS, isReelsCard, validateReelsCard } from "./reels-card";
 import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusicLyrics } from "./music-lyrics";
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
+import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
 export type TemplateDesignConfig = Record<string, unknown>;
 
 const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
@@ -95,6 +96,9 @@ export const TEMPLATE_DEFAULT_KEYS = [
   "badge", "lyricsVisible", "lyricsKaraoke", "lyricsShowRomanized", "lyricsShowTranslation",
   ...HIGHLIGHT_FIELDS.filter(f => !["mediaOffsetX", "mediaOffsetY", "mediaDuration"].includes(f.key)).map(f => f.key),
   "partnerLogoUrl",
+  // Classic White element positions and the source size are design, like the Reels Card's
+  // cardX/logoX; mediaOffsetX stays per output (excluded above for the same reason).
+  ...CLASSIC_WHITE_LAYOUT_KEYS.filter(key => key !== "mediaOffsetX"),
 ] as const;
 
 export function templateSlug(templateIdOrSlug?: string): string | undefined {
@@ -134,6 +138,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   if (isReelsCard(value.layoutStyle)) { const issue = validateReelsCard(value); if (issue) return issue; }
   if (isMusicLyrics(value.layoutStyle)) { const issue = validateMusicLyrics(value); if (issue) return issue; }
   if (isHighlight(value.layoutStyle)) { const issue = validateHighlight(value); if (issue) return issue; }
+  { const issue = validateClassicWhiteLayout(value); if (issue) return issue; }
   for (const key of Object.keys(value)) {
     if (key === "__proto__" || key === "constructor" || key === "prototype") return "unsupported config key";
   }

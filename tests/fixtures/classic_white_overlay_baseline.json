@@ -1,0 +1,69 @@
+{
+  "_comment": "Recorded from 60d0d24, before Classic White elements could move. Overlay HTML is hashed after replacing embedded base64 images with data:IMAGE; filters are the exact ffmpeg filter_complex strings.",
+  "cases": {
+    "classic-template-defaults": {
+      "htmlSha256": "9afc37c240f9d2c3f3ac3b65098d7694a0ca4abdacc1b8a6fdcca1e3613a1e30",
+      "htmlLength": 4002,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-editor-saved": {
+      "htmlSha256": "bae705574e9111151c0599a5e0b0f33a59a51af6d6378d67153c155a73f93add",
+      "htmlLength": 4000,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=1008:h=570:force_original_aspect_ratio=increase:flags=lanczos,crop=1008:570[scaled];[whitebg][scaled]overlay=(W-w)/2:320[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=1008:h=570:force_original_aspect_ratio=increase:flags=lanczos,crop=1008:570[scaled];[whitebg][scaled]overlay=(W-w)/2:320[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-subtitle": {
+      "htmlSha256": "65ea2fcabd6f1f3979db9f185b8aa4e360c32dda9c999db8facbc636554f5049",
+      "htmlLength": 4168,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-logo-left-text-footer": {
+      "htmlSha256": "cfbda6affd7ce34828081a23eb717a154e3c23c255d4ef2a4ac21f9857cc5c58",
+      "htmlLength": 3986,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=655:h=371:force_original_aspect_ratio=increase:flags=lanczos,crop=655:371[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=655:h=371:force_original_aspect_ratio=increase:flags=lanczos,crop=655:371[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-logo-right-custom": {
+      "htmlSha256": "d5815aa87cd366a017efdd41dbb73b752c93f1ce7d8ed11f7fdae97f4f0fa253",
+      "htmlLength": 3905,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=1050:h=599:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:599[scaled];[whitebg][scaled]overlay=(W-w)/2:365[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=1050:h=599:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:599[scaled];[whitebg][scaled]overlay=(W-w)/2:365[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-none": {
+      "htmlSha256": "57aa1eb0948d434263cab6870668b68fbb78b943a25e71e55c3d654a08d90d7d",
+      "htmlLength": 3536,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=605:h=342:force_original_aspect_ratio=increase:flags=lanczos,crop=605:342[scaled];[whitebg][scaled]overlay=(W-w)/2:610[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=605:h=342:force_original_aspect_ratio=increase:flags=lanczos,crop=605:342[scaled];[whitebg][scaled]overlay=(W-w)/2:610[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-logo-single-ngobrolin": {
+      "htmlSha256": "d1f6306695af3398ffa9392aba181824ef4d389fdf9a6f32f24d33767c697596",
+      "htmlLength": 4324,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "classic-sparse-legacy": {
+      "htmlSha256": "9afc37c240f9d2c3f3ac3b65098d7694a0ca4abdacc1b8a6fdcca1e3613a1e30",
+      "htmlLength": 4002,
+      "filterVideo": "color=c=0xFFFFFF:s=1080x1920:r=30[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]",
+      "filterPhoto": "color=c=0xFFFFFF:s=1080x1920:r=30:d=5[whitebg];[0:v]scale=w=1050:h=650:force_original_aspect_ratio=increase:flags=lanczos,crop=1050:650[scaled];[whitebg][scaled]overlay=(W-w)/2:360[comp];[comp][1:v]overlay=0:0[out]"
+    },
+    "headline-top": {
+      "htmlSha256": "630819bb188f6dadb0d6dbd1bd4e8fa7bcd8c86d4dc70f85cf825999ae6b6170",
+      "htmlLength": 3028
+    },
+    "split": {
+      "htmlSha256": "c0b4a2885b001f69aa9eb720bf7eb3bb6892462f1d1d65d76b897e5a8dab4dc9",
+      "htmlLength": 3113
+    },
+    "breaking-bottom": {
+      "htmlSha256": "9d424c89832ff563f26326cc17f5772b2beea97482209f6f561e96678a20a60c",
+      "htmlLength": 3227
+    },
+    "cinematic": {
+      "htmlSha256": "ce0fc5f54e3cd9658510b1ec00334fdb4eb3ea0757dc20bf57a8bc70de86cb63",
+      "htmlLength": 3037
+    }
+  }
+}
