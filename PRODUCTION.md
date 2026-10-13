@@ -129,6 +129,19 @@ Migration aditif `packages/database/drizzle/0013_source_monitors.sql` membuat ta
 - YouTube (feed RSS resmi), RSS/Atom, dan X (lewat API publik FxTwitter) aktif tanpa konfigurasi.
 - TikTok butuh yt-dlp 2025 ke atas (build 2024.04.09 di `/usr/bin` gagal membaca profil). Pasang yt-dlp terbaru (mis. `.tools/yt-dlp-2026.08.19` atau `YT_DLP_PATH`), lalu set `SOURCE_MONITOR_TIKTOK=1` di `.env` dan restart web + worker.
 
+### Workspace (`0016_workspaces.sql`)
+
+Migration 0016 membuat tabel `workspaces`, `workspace_members` dan `workspace_templates`, menambah `workspace_id` ke `contents`, `brand_kits`, `caption_profiles`, `source_monitors`, `social_accounts` dan `jobs`, lalu memindahkan semua data lama ke workspace `ws_mokultur` ("Mokultur"). Semua user menjadi anggota Mokultur (user `admin` → admin, lainnya → creator) dan default template saat ini disalin ke `workspace_templates`. Jalankan **sekali**, dengan web dan worker berhenti, setelah backup:
+
+```bash
+mysqldump --single-transaction --routines --triggers mokusocial | gzip > backups/mokusocial-before-0016-$(date +%Y%m%d-%H%M%S).sql.gz
+mysql mokusocial < packages/database/drizzle/0016_workspaces.sql
+```
+
+Kode baru membutuhkan migration ini (tanpa tabel `workspaces` semua halaman gagal), jadi urutannya: stop → backup → migration → build → start. SQL rollback ada di header file migration. Bukti migrasi bisa diulang pada salinan data dengan `scripts/verify-0016.ts` (hanya mau berjalan pada database `*_preview`/`*_test`).
+
+File di `/api/storage/...` tetap publik dan tidak dicek per workspace: renderer, crawler sosial dan tag `<img>`/`<video>` memuatnya tanpa sesi. Path berisi ID konten/output yang tidak tercantum di halaman workspace lain, tetapi siapa pun yang memegang URL-nya bisa membukanya.
+
 `bun run db:seed` hanya ditujukan untuk database baru/non-production dan tidak boleh dijalankan pada database production yang sudah berisi data.
 
 ## 6. Build dan start

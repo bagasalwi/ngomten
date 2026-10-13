@@ -304,9 +304,12 @@
   .app-workspace-switcher { position: relative; padding: .75rem 1rem 0; }
   .app-workspace-switcher__button, .app-workspace-switcher__static { min-height: 2.75rem; gap: .5rem; font-weight: 600; }
   .app-workspace-switcher__static { display: flex; align-items: center; padding: 0 .75rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
-  .app-workspace-switcher__button { border: 1px solid var(--tblr-border-color); }
-  .app-workspace-switcher__menu { position: absolute; top: 100%; right: 1rem; left: 1rem; z-index: 1050; margin-top: .25rem; }
-  .app-workspace-switcher__menu :global(.dropdown-item) { display: flex; align-items: center; min-height: 2.75rem; }
+  .app-workspace-switcher__button { border: 1px solid var(--tblr-border-color); color: var(--tblr-body-color); background: var(--tblr-bg-surface); }
+  .app-workspace-switcher__button:hover, .app-workspace-switcher__button[aria-expanded="true"] { border-color: var(--tblr-border-color-active); background: var(--tblr-bg-surface-secondary); }
+  /* Tabler makes dropdowns inside the vertical navbar static; this one floats over the nav. */
+  #sidebar-menu .app-workspace-switcher .app-workspace-switcher__menu { position: absolute; top: 100%; right: 1rem; left: 1rem; z-index: 1050; display: block; min-width: 0; margin-top: .25rem; padding: .25rem 0; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); background: var(--tblr-bg-surface); box-shadow: var(--tblr-box-shadow-dropdown, 0 16px 24px 2px rgba(0, 0, 0, .08)); }
+  #sidebar-menu .app-workspace-switcher__menu :global(.dropdown-item) { display: flex; align-items: center; width: 100%; min-height: 2.75rem; padding-inline: .75rem; color: var(--tblr-body-color); }
+  #sidebar-menu .app-workspace-switcher__menu :global(.dropdown-item:hover) { background: var(--tblr-bg-surface-secondary); }
   @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-workspace-switcher { padding-inline: .5rem; } :global(html[data-bs-sidebar="folded"]) .app-workspace-switcher :global(.app-workspace-switcher__label) { display: none; } }
   .app-sidebar-user .avatar { flex: 0 0 auto; }
   /* Folded (icon-only) sidebar hides the footer labels, same as Tabler does for nav titles. */

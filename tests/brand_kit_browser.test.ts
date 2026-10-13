@@ -22,7 +22,7 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
   const slides = [{ id: "slide-1", outputId: "carousel", position: 1, templateSlideType: "cover", content: { title: "Cerita di balik **layar**", badge: "FILM", image: "image", source: "© Studio" }, styleOverrides: { headline: { fontSize: 72, color: "#000000" } } }];
   const carouselOutput = { id: "carousel", type: "carousel", templateId: "tmpl_mokultur_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel", editorialStyle: {} } };
   await write("nav.ts", "export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async () => {};");
-  await write("stores.ts", 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"admin",name:"Admin"}},url:new URL("http://localhost/templates/brand-kits")});');
+  await write("stores.ts", 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"admin",name:"Admin"},workspaceRole:"admin",workspace:{id:"ws_mokultur",name:"Mokultur",slug:"mokultur"}},url:new URL("http://localhost/templates/brand-kits")});');
   await write("svelte", `<script lang="ts">
     import Layout from './src/routes/+layout.svelte'; import BrandKits from './src/routes/templates/brand-kits/+page.svelte'; import Catalog from './src/routes/templates/+page.svelte';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte'; import CarouselEditor from './src/lib/components/CarouselEditor.svelte'; import EasyImageEditor from './src/lib/components/EasyImageEditor.svelte';

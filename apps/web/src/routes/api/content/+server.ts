@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, validateImageDraftIntent } from "@mokusocial/content-engine";
+import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema } from "@mokusocial/shared";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
@@ -181,6 +181,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (body.sourceType === "template") {
     const template = easyImageTemplate(body.imageTemplateId);
     if (!template) throw error(400, "Template gambar tidak tersedia untuk mode mudah.");
+    if (!(await isTemplateEnabledInWorkspace(workspace.id, template.id))) throw error(400, "Template yang dipilih sedang tidak aktif.");
     const { content } = await contentEngine.createContent({
       workspaceId: workspace.id,
       sourceType: "manual",
