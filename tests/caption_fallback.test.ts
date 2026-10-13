@@ -7,8 +7,8 @@ import {
   captionEngine,
   metadataResolver,
   enforceVerifiedMetadata,
-  renderMokulturCaption,
-  validateMokulturCaption,
+  renderStructuredCaption,
+  validateStructuredCaption,
   buildEditorialFallback,
   usableFact,
   mergeFacts,
@@ -137,7 +137,7 @@ describe("editorial fallback metadata", () => {
       "This content is for informational and entertainment purposes only.",
       "#anime #dandelionhours #mokultur #popculture #update",
     ].join("\n\n"));
-    expect(validateMokulturCaption(r.caption).isValid).toBe(true);
+    expect(validateStructuredCaption(r.caption).isValid).toBe(true);
   });
 
   it("deterministic (no AI) path also fills metadata", async () => {
@@ -193,7 +193,7 @@ describe("verified facts always win", () => {
     expect(provenance.release).toMatchObject({ status: "research_unverified", sourceUrl: "https://example.org/f" });
     expect(out.metadata.genreStatus).toBe("Anime / Pop Culture");
     expect(out.copyright).toEqual(["© Kanehito Yamada, Tsukasa Abe / Shogakukan / Frieren Project"]);
-    expect(out.renderedCaption).toBe(renderMokulturCaption(out));
+    expect(out.renderedCaption).toBe(renderStructuredCaption(out));
   });
 
   it("skips web research entirely when all fields are verified", async () => {

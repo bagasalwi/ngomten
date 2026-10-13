@@ -127,7 +127,7 @@ export interface Caption {
   profileId?: string | null;
   profileVersion?: number | null;
   inputContext?: string | null;
-  structuredContent: MokulturCaptionResult | Record<string, unknown>;
+  structuredContent: StructuredCaption | Record<string, unknown>;
   renderedContent: string;
   generationMetadata?: Record<string, unknown> | null;
   createdBy?: string | null;
@@ -238,18 +238,18 @@ export interface SourceResult {
 }
 
 // Caption engine structured types
-export interface MokulturCaptionMetadata {
+export interface StructuredCaptionMetadata {
   title?: string;
   studio?: string;
   genreStatus?: string;
   release?: string;
 }
 
-export interface MokulturCaptionResult {
+export interface StructuredCaption {
   headline: string;
   hook: string;
   body: string;
-  metadata: MokulturCaptionMetadata;
+  metadata: StructuredCaptionMetadata;
   engagement: string;
   copyright: string[];
   disclaimer: string;

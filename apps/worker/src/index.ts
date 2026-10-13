@@ -8,7 +8,7 @@ import { renderCarousel } from "@mokusocial/image-renderer";
 import { renderVideo } from "@mokusocial/video-renderer";
 import {
   captionEngine,
-  renderMokulturCaption,
+  renderStructuredCaption,
   metadataResolver,
   factsFromMetadataRows,
   formatCaptionCategory,

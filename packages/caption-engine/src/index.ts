@@ -1,5 +1,5 @@
 import type {
-  MokulturCaptionResult,
+  StructuredCaption,
   CaptionGenerationInput,
   CaptionAiConfig,
   ValidationResult,
@@ -275,7 +275,7 @@ export function parseWebGrounding(data: any): WebGrounding | undefined {
 /**
  * Renders a structured caption into its copy-paste text: one blank line between sections.
  */
-export function renderMokulturCaption(value: MokulturCaptionResult): string {
+export function renderStructuredCaption(value: StructuredCaption): string {
   const metadataBlock = [
     `Anime/Film: ${value.metadata.title || "TBA"}`,
     `Studio: ${value.metadata.studio || "TBA"}`,
@@ -306,7 +306,7 @@ export function renderMokulturCaption(value: MokulturCaptionResult): string {
  * Strict validator for a structured caption. `disclaimer` is the profile's closing line; when
  * given, the caption must carry exactly that line.
  */
-export function validateMokulturCaption(caption: MokulturCaptionResult, options: { disclaimer?: string | null } = {}): ValidationResult {
+export function validateStructuredCaption(caption: StructuredCaption, options: { disclaimer?: string | null } = {}): ValidationResult {
   const errors: string[] = [];
 
   // 1. Headline
@@ -464,7 +464,7 @@ export interface ResearchSummary {
 }
 
 export interface CaptionGenerationReport {
-  caption: MokulturCaptionResult;
+  caption: StructuredCaption;
   /** Verified facts only (confidence >= MIN_FACT_CONFIDENCE). Never contains fallbacks. */
   facts: VerifiedFacts;
   warnings: FactWarning[];
@@ -517,11 +517,11 @@ function webBacksCopyright(line: string, web: WebGrounding | undefined): boolean
 /** Deterministically overwrites metadata/copyright in a generated caption.
  *  Priority per field: verified fact > value grounded in source text > research candidate
  *  (unverified) > explicit editorial fallback > "TBA". Verified facts can never be changed by
- *  the model. renderMokulturCaption/the output format is never altered, only the values. */
+ *  the model. renderStructuredCaption/the output format is never altered, only the values. */
 export function enforceVerifiedMetadata(
-  caption: MokulturCaptionResult, facts: VerifiedFacts, groundingText: string,
+  caption: StructuredCaption, facts: VerifiedFacts, groundingText: string,
   fill: MetadataFillOptions = {},
-): { caption: MokulturCaptionResult; warnings: FactWarning[]; provenance: MetadataProvenance; copyrightSuggestions: string[] } {
+): { caption: StructuredCaption; warnings: FactWarning[]; provenance: MetadataProvenance; copyrightSuggestions: string[] } {
   const warnings: FactWarning[] = [];
   const web = fill.webGrounding;
   const nonWork = facts.entityType && !WORK_ENTITY_TYPES.includes(facts.entityType) && facts.entityType !== "general";
@@ -608,7 +608,7 @@ export function enforceVerifiedMetadata(
     }
   }
   const next = { ...caption, metadata, copyright: copyright.map(normalizeCaptionText) };
-  next.renderedCaption = renderMokulturCaption(next);
+  next.renderedCaption = renderStructuredCaption(next);
   return { caption: next, warnings, provenance, copyrightSuggestions };
 }
 
@@ -629,7 +629,7 @@ export function formatFallbackForPrompt(research: VerifiedFacts | undefined, fb:
 }
 
 /** Warnings for placeholder-looking values that slipped past generation (not blocking). */
-export function validateCaptionFacts(c: MokulturCaptionResult): FactWarning[] {
+export function validateCaptionFacts(c: StructuredCaption): FactWarning[] {
   return validateCaptionFactsRaw(
     { title: c.metadata.title, studio: c.metadata.studio, genreStatus: c.metadata.genreStatus, release: c.metadata.release },
     c.copyright,
@@ -647,7 +647,7 @@ export class CaptionEngine {
     return usableFact(hit.facts.title) ?? null;
   }
 
-  async generate(input: CaptionGenerationInput): Promise<MokulturCaptionResult> {
+  async generate(input: CaptionGenerationInput): Promise<StructuredCaption> {
     return (await this.generateDetailed(input)).caption;
   }
 
@@ -701,7 +701,7 @@ export class CaptionEngine {
 
   async generateWithAI(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
-  ): Promise<MokulturCaptionResult | null> {
+  ): Promise<StructuredCaption | null> {
     return (await this.requestAI(input, facts, fill))?.caption ?? null;
   }
 
@@ -709,7 +709,7 @@ export class CaptionEngine {
    *  returned grounding is kept so search-backed facts are not discarded as inventions. */
   async requestAI(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
-  ): Promise<{ caption: MokulturCaptionResult; webGrounding?: WebGrounding } | null> {
+  ): Promise<{ caption: StructuredCaption; webGrounding?: WebGrounding } | null> {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
@@ -787,7 +787,7 @@ export class CaptionEngine {
     }
   }
 
-  private parseAICaption(raw: string, fallbackContext: string, options: { disclaimer: string; hashtag?: string }): MokulturCaptionResult {
+  private parseAICaption(raw: string, fallbackContext: string, options: { disclaimer: string; hashtag?: string }): StructuredCaption {
     const cleaned = normalizeCaptionText(raw.replace(/<think>[\s\S]*?<\/think>/gi, ""));
 
     // 1. Headline: the "## " line, else a short single-line first paragraph.
@@ -837,7 +837,7 @@ export class CaptionEngine {
     const engagement = afterMeta[afterMeta.length - 1]
       || "Bagaimana pandanganmu tentang perkembangan ini? Tulis pendapatmu di kolom komentar.";
 
-    const result: MokulturCaptionResult = {
+    const result: StructuredCaption = {
       headline: normalizeCaptionText(headline),
       hook: normalizeCaptionText(hook),
       body: normalizeCaptionText(body),
@@ -854,7 +854,7 @@ export class CaptionEngine {
       renderedCaption: "",
     };
 
-    result.renderedCaption = renderMokulturCaption(result);
+    result.renderedCaption = renderStructuredCaption(result);
     return result;
   }
 
@@ -911,7 +911,7 @@ export class CaptionEngine {
 
   /** Deterministic synthesis path (used when AI generation is disabled or fails).
    *  Subject is taken only from verified facts, never guessed from free-form context. */
-  private generateDeterministic(input: CaptionGenerationInput, facts: VerifiedFacts): MokulturCaptionResult {
+  private generateDeterministic(input: CaptionGenerationInput, facts: VerifiedFacts): StructuredCaption {
     const context = input.context || input.sourceText || "Karya anime klasik dan eksplorasi identitas diri";
     const subjectTitle = usableFact(facts.title) ?? "karya ini";
     const customNotes = input.customNotes || input.additionalInstruction || "";
@@ -923,7 +923,7 @@ export class CaptionEngine {
     const hashtags = this.generateHashtags(subjectTitle, customNotes, input.brandHashtag);
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
 
-    const result: MokulturCaptionResult = {
+    const result: StructuredCaption = {
       headline: normalizeCaptionText(headline),
       hook: normalizeCaptionText(hook),
       body: normalizeCaptionText(body),
@@ -940,9 +940,9 @@ export class CaptionEngine {
       renderedCaption: "",
     };
 
-    result.renderedCaption = renderMokulturCaption(result);
+    result.renderedCaption = renderStructuredCaption(result);
 
-    const val = validateMokulturCaption(result, { disclaimer: profile.disclaimer });
+    const val = validateStructuredCaption(result, { disclaimer: profile.disclaimer });
     if (!val.isValid) {
       console.warn("Caption generated with validation notices:", val.errors);
     }

@@ -5,7 +5,7 @@ import { db, schema, getAiConfig } from "@mokusocial/database";
 import { workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import {
   captionEngine,
-  validateMokulturCaption,
+  validateStructuredCaption,
   workspaceHashtag,
   validateCaptionFacts,
   factsFromMetadataRows,
@@ -136,7 +136,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     renderedContent: captionResult.renderedCaption,
     generationMetadata: {
       trigger,
-      validation: validateMokulturCaption(captionResult, { disclaimer: profile.disclaimer }),
+      validation: validateStructuredCaption(captionResult, { disclaimer: profile.disclaimer }),
       factsUsed: report.facts,
       factWarnings,
       usedAI: report.usedAI,

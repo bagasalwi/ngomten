@@ -10,7 +10,7 @@ const only = (process.argv[2] || "").split(",").filter(Boolean);
 const [u] = await db.select().from(schema.users).where(eq(schema.users.role, "admin")).limit(1);
 const token = createSessionToken({ id: u.id, username: u.username || u.email.split("@")[0], name: u.name, email: u.email, role: u.role, sessionVersion: u.sessionVersion }, 0.05);
 const [video] = await db.select({ contentId: schema.contentOutputs.contentId }).from(schema.contentOutputs).where(eq(schema.contentOutputs.type, "video")).orderBy(desc(schema.contentOutputs.createdAt)).limit(1);
-const routes: Record<string, string> = { login: "/login", dashboard: "/dashboard", content: "/content", new: "/content/new", "new-template": "/content/new?mode=template", templates: "/templates", assets: "/assets", jobs: "/jobs", publishing: "/publishing", captions: "/caption-profiles", users: "/users", settings: "/settings", single: "/content/cnt_1791612151906_fphq", reels: video ? "/content/" + video.contentId : "/content" };
+const routes: Record<string, string> = { login: "/login", dashboard: "/dashboard", content: "/content", new: "/content/new", "new-template": "/content/new?mode=template", templates: "/templates", brand: "/brand", "template-bank": "/template-bank", assets: "/assets", jobs: "/jobs", publishing: "/publishing", captions: "/caption-profiles", users: "/users", settings: "/settings", single: "/content/cnt_1791612151906_fphq", reels: video ? "/content/" + video.contentId : "/content" };
 mkdirSync(S, { recursive: true });
 const browser = await chromium.launch();
 const errors: string[] = [];
