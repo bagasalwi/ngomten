@@ -68,10 +68,12 @@
     document.getElementById(`easy-template-${next.id}`)?.focus();
   }
 
+  /** API messages are Indonesian already, except a few technical English ones: those get plain text. */
   function friendlyError(message: string | undefined, status: number): string {
+    if (status === 401) return "Sesi Anda berakhir. Muat ulang halaman lalu masuk lagi.";
     if (status === 413) return "File terlalu besar untuk diunggah. Pilih file yang lebih kecil, atau tempel link-nya saja.";
     if (status >= 500) return "Server sedang bermasalah. Coba lagi sebentar lagi.";
-    if (message && !/^[A-Z][a-z]+ [a-z]+ is required/.test(message)) return message;
+    if (message && !/\b(is required|not found|invalid|unsupported)\b/i.test(message)) return message;
     return "Konten belum bisa dibuat. Periksa sumbernya lalu coba lagi.";
   }
 
