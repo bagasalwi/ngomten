@@ -44,6 +44,8 @@ export interface TimedTextOptions {
   karaokeRomanized?: boolean;
   /** Japanese runs are drawn in this family (the style font has no Japanese). */
   cjkFallbackFont?: string;
+  /** The romaji line in italics (`\\i1`). Only set by templates that ask for it. */
+  romanizedItalic?: boolean;
   title?: string;
 }
 
@@ -237,16 +239,16 @@ export function karaokeRomajiSpans(line: TimedLine): KaraokeSpan[] | null {
 }
 
 /** Literal ASS text that keeps one trailing space (escapeAssText trims). */
-const escapeKeepSpace = (text: string) => escapeAssText(text) + (/\s$/.test(text) ? " " : "");
+export const escapeKeepSpace = (text: string) => escapeAssText(text) + (/\s$/.test(text) ? " " : "");
 
 /** Japanese runs in the fallback family, back to the style font after (escaped ASS text). */
-function withCjkFallback(text: string, fallback: string | undefined, base: string): string {
+export function withCjkFallback(text: string, fallback: string | undefined, base: string): string {
   if (!fallback || !CJK_CHAR.test(text)) return text;
   return text.replace(new RegExp(`${CJK_CHAR.source}+`, "g"), (run) => `{\\fn${fallback}}${run}{\\fn${base}}`);
 }
 
 /** `\kf` per span, measured from `from`; silences before a span become `\k`. */
-function karaokeTags(spans: KaraokeSpan[], from: number, render: (span: KaraokeSpan, index: number) => { before?: string; text: string }): string {
+export function karaokeTags(spans: KaraokeSpan[], from: number, render: (span: KaraokeSpan, index: number) => { before?: string; text: string }): string {
   let cursor = from;
   return spans.map((span, index) => {
     const gap = Math.max(0, span.start - cursor);
@@ -290,17 +292,17 @@ function lineBody(line: TimedLine, style: TimedTextStyle, opts: TimedTextOptions
   const secondarySize = Math.round(style.fontSize * style.secondaryScale);
   // After karaoke romaji, `\k0` starts a new (instant) syllable so the translation is not part of
   // the last romaji word's fill (libass sweeps a syllable across all of its glyphs).
-  const secondary = (value: string, afterKaraoke = false) =>
-    `\\N{${afterKaraoke ? "\\k0" : ""}\\fs${secondarySize}\\b0\\1c${toAssColor(style.secondaryColor)}\\2c${toAssColor(style.secondaryColor)}}${fallback(escapeAssText(value))}{\\r}`;
+  const secondary = (value: string, afterKaraoke = false, italic = false) =>
+    `\\N{${afterKaraoke ? "\\k0" : ""}\\fs${secondarySize}\\b0${italic ? "\\i1" : ""}\\1c${toAssColor(style.secondaryColor)}\\2c${toAssColor(style.secondaryColor)}}${fallback(escapeAssText(value))}{\\r}`;
   let body = main;
   const romajiSpans = romajiKaraoke ? karaokeRomajiSpans(line) : null;
   if (romajiSpans) {
     // Its own karaoke timeline: `\kt0` restarts the karaoke clock at the line start, so the romaji
     // fills in step with the line above (\k times otherwise run on after the main line's).
     // Unsung romaji is the secondary colour, sung romaji the highlight colour.
-    body += `\\N{\\fs${secondarySize}\\b0\\1c${toAssColor(style.highlightColor)}\\2c${toAssColor(style.secondaryColor)}\\kt0}`
+    body += `\\N{\\fs${secondarySize}\\b0${opts.romanizedItalic ? "\\i1" : ""}\\1c${toAssColor(style.highlightColor)}\\2c${toAssColor(style.secondaryColor)}\\kt0}`
       + karaokeTags(romajiSpans, line.start, (span) => ({ text: fallback(escapeKeepSpace(span.text)) })) + "{\\r}";
-  } else if (opts.showRomanized && line.romanized) body += secondary(line.romanized);
+  } else if (opts.showRomanized && line.romanized) body += secondary(line.romanized, false, opts.romanizedItalic);
   if (opts.showTranslation && line.translation) body += secondary(line.translation, !!romajiSpans);
   return body;
 }
