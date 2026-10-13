@@ -5,8 +5,14 @@ import { contentEngine } from "@mokusocial/content-engine";
 import { eq } from "drizzle-orm";
 import { validateEditorialStyleOverrides } from "@mokusocial/template-engine";
 
+/** The fields an editor may change; the slide's output and position are server-managed. */
+const EDITABLE_SLIDE_FIELDS = ["content", "styleOverrides", "templateSlideType"] as const;
+
 export const PATCH: RequestHandler = async ({ params, request }) => {
-  const body = await request.json();
+  const raw = await request.json().catch(() => null);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Body harus berupa objek." }, { status: 400 });
+  const body: Record<string, any> = {};
+  for (const key of EDITABLE_SLIDE_FIELDS) if (raw[key] !== undefined) body[key] = raw[key];
   const styleError = validateEditorialStyleOverrides(body.styleOverrides);
   if (styleError) return json({ error: styleError }, { status: 400 });
 

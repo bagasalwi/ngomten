@@ -52,8 +52,16 @@ export const GET: RequestHandler = async ({ params }) => {
   });
 };
 
+/** The fields an editor may change; ids, ownership and render state are server-managed. */
+const EDITABLE_OUTPUT_FIELDS = ["config", "templateId", "name"] as const;
+
 export const PATCH: RequestHandler = async ({ params, request }) => {
-  const body = await request.json();
+  const raw = await request.json().catch(() => null);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Body harus berupa objek." }, { status: 400 });
+  const body: Record<string, any> = {};
+  for (const key of EDITABLE_OUTPUT_FIELDS) if (raw[key] !== undefined) body[key] = raw[key];
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) return json({ error: "Nama output tidak valid." }, { status: 400 });
+  if (body.config !== undefined && (!body.config || typeof body.config !== "object" || Array.isArray(body.config))) return json({ error: "config harus berupa objek." }, { status: 400 });
   const styleError = validateEditorialStyleOverrides(body.config?.editorialStyle);
   if (styleError) return json({ error: styleError }, { status: 400 });
   const coverError = validateCoverConfig(body.config?.cover);

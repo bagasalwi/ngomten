@@ -8,7 +8,7 @@ import { db, schema } from "../../packages/database/src";
  * restored after the file. Raw SQL throws so nothing can slip through to a real server.
  */
 export function useFakeDb(rowsFor: (table: unknown) => any[]) {
-  const writes: Array<{ kind: string; table: unknown }> = [];
+  const writes: Array<{ kind: string; table: unknown; data?: unknown }> = [];
   const chain = () => {
     const query: any = {};
     let table: unknown;
@@ -19,9 +19,11 @@ export function useFakeDb(rowsFor: (table: unknown) => any[]) {
     return query;
   };
   const write = (kind: string) => (table: unknown) => {
-    writes.push({ kind, table });
+    const entry: { kind: string; table: unknown; data?: unknown } = { kind, table };
+    writes.push(entry);
     const query: any = {};
-    for (const method of ["values", "set", "where", "onDuplicateKeyUpdate"]) query[method] = () => query;
+    for (const method of ["where", "onDuplicateKeyUpdate"]) query[method] = () => query;
+    for (const method of ["values", "set"]) query[method] = (data: unknown) => { entry.data = data; return query; };
     query.then = (resolve: (value: unknown) => unknown) => Promise.resolve([{ affectedRows: 0 }]).then(resolve);
     return query;
   };

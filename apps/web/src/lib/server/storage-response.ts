@@ -25,6 +25,9 @@ export async function storageResponse(
       "Content-Length": String(range ? range.end - range.start + 1 : length),
       "Accept-Ranges": "bytes",
       "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      // Uploaded SVGs are served from the app origin: opened directly they must not run scripts.
+      ...(contentType === "image/svg+xml" ? { "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox" } : {}),
       ...(range ? { "Content-Range": `bytes ${range.start}-${range.end}/${length}` } : {}),
       ...disposition,
     },

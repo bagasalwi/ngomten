@@ -6,7 +6,8 @@ import path from "node:path";
 export const POST: RequestHandler = async ({ request }) => {
   const formData = await request.formData();
   const file = formData.get("file") as File | null;
-  const category = (formData.get("category") as string) || "logo";
+  // The category becomes part of the file name: keep it to a short slug so it can never leave branding/.
+  const category = String(formData.get("category") || "logo").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) || "logo";
 
   if (!file) {
     throw error(400, "File gambar diperlukan");
