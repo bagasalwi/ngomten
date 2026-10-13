@@ -19,7 +19,7 @@ export * from "./source-monitors";
 export * from "./image-slots";
 export * from "./workspaces";
 import { fillEmptyImageSlots } from "./image-slots";
-import { workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
+import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 
 export interface ContentSourceInput {
   sourceType: "x" | "upload" | "text" | string;
@@ -374,9 +374,10 @@ export class ContentEngine {
       throw new Error("Template Reels Card harus aktif dan menggunakan output video.");
     }
     if (isHighlight(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
-      throw new Error("Template Mokultur Highlight harus aktif dan menggunakan output video.");
+      throw new Error("Template Highlight harus aktif dan menggunakan output video.");
     }
-    const templateConfig = template ? resolveTemplateConfig(template.slug, storedTemplateConfig) : {};
+    // Brand texts (category, watermark, tagline, music badge) sit under the workspace default.
+    const templateConfig = template ? resolveTemplateConfig(template.slug, storedTemplateConfig, undefined, await workspaceBrand(workspaceId)) : {};
     const output = {
       id,
       contentId: input.contentId,

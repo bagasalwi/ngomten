@@ -153,7 +153,7 @@ describe.skipIf(!allowed)("workspace isolation and roles (database)", () => {
     await db.insert(schema.captions).values({ id: created.captionA, contentId: created.contentA, structuredContent: {}, renderedContent: "A" });
     created.assetA = `ast_iso_${token}`;
     await db.insert(schema.mediaAssets).values({ id: created.assetA, contentId: created.contentA, role: "source", type: "image", mimeType: "image/png", storageKey: `content/${created.contentA}/source/iso.png` });
-    const kit = await mods.brandKits.brandKitService(mods.brandKits.databaseBrandKitStore(wsA.id)).create({ name: `Iso kit ${token}`, config: (await import("../packages/template-engine/src")).MOKULTUR_BRAND_KIT }, users.creatorA.id);
+    const kit = await mods.brandKits.brandKitService(mods.brandKits.databaseBrandKitStore(wsA.id)).create({ name: `Iso kit ${token}`, config: (await import("../packages/template-engine/src")).DEFAULT_BRAND_KIT }, users.creatorA.id);
     created.kitA = kit.kit.id;
     const render = await call(mods.outputRender, "POST", a, { params: { id: created.carouselA } });
     expect(render.status).toBe(200);

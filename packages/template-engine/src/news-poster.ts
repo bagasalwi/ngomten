@@ -3,17 +3,19 @@ import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { EMPTY_BRAND, primaryLogoName } from "./brand";
 
 export const MOKULTUR_NEWS_POSTER_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
   id: "tmpl_mokultur_news_poster_images",
   slug: "mokultur-news-poster-images",
-  name: "Mokultur News Poster",
+  name: "News Poster",
 };
 
 /** Photo-led news poster, shared by live preview and both image exporters. */
 export function renderNewsPosterHtml(input: EditorialInput): string {
   const style = resolveEditorialStyles(input.style, "news-poster");
+  const brand = input.brand || EMPTY_BRAND;
   const font = (id: string) => EDITORIAL_FONT_OPTIONS.find(f => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
   const crop = (value?: number) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50;
   const type = (part: typeof style.headline, size: number) => `font-family:${font(part.fontFamily)};font-size:${(part.fontSize || size) / 10.8}cqw;font-weight:${part.fontWeight};line-height:${part.lineHeight};letter-spacing:${part.letterSpacing / 10.8}cqw;text-align:${part.textAlign};color:${part.color}`;
@@ -30,8 +32,8 @@ export function renderNewsPosterHtml(input: EditorialInput): string {
   ${editorialDecorationCss(style, ".category")}
   </style></head><body><main data-design="news-poster" data-adaptive-frame>
   <div class="photo">${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : '<span class="missing">Pilih gambar</span>'}</div>
-  ${style.logoVisible ? `<div class="brand"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
-  <section class="panel"><div class="editorial-category-row">${renderCategoryBadges(input.category, "MOKULTUR NEWS", "category")}</div><div class="copy"><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}</div>
-  ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}${editorialFooterHtml(style, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.2, style.source.color)}</section>
+  ${style.logoVisible && input.logoUrl ? `<div class="brand"><img src="${esc(input.logoUrl)}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}
+  <section class="panel"><div class="editorial-category-row">${renderCategoryBadges(input.category, brand.tagline, "category")}</div><div class="copy"><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}</div>
+  ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}${editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.2, style.source.color)}</section>
   </main><script>(async()=>{try{await document.fonts.ready;const copy=document.querySelector('.copy'),title=document.querySelector('h1');if(${style.headline.autoFit}){let size=parseFloat(getComputedStyle(title).fontSize);const min=28*document.querySelector('main').clientWidth/1080;while(copy.scrollHeight>copy.clientHeight+1&&size>min){size=Math.max(min,size-1);title.style.fontSize=size+'px';}}}finally{document.body.dataset.layoutReady='true';}})();</script>${editorialHighlightScript(style)}</body></html>`;
 }

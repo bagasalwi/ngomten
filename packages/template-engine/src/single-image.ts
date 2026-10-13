@@ -3,12 +3,13 @@ import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { EMPTY_BRAND, brandLogos } from "./brand";
 
 export const MOKULTUR_SINGLE_IMAGE = {
   ...MOKULTUR_WHITE_IMAGES,
   id: "tmpl_mokultur_single_image",
   slug: "mokultur-single-image",
-  name: "Mokultur Single Image",
+  name: "Single Image",
 };
 
 /**
@@ -31,12 +32,14 @@ export function renderSingleImageHtml(input: EditorialInput): string {
   const author = (input.author || "").trim();
   const prefix = (input.bylinePrefix ?? "Oleh").trim();
   const bg = style.backgroundColor || "#13151B";
-  const mokultur = `<img class="brand" src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur">`;
-  const ngobrolin = `<img class="brand" src="${esc(input.logoAltUrl || "/logos/logo-ngobrolin.png")}" alt="Ngobrolin Kultur">`;
-  const logos = !style.logoVisible ? "" : `<div class="logos">${style.logoVariant === "ngobrolin" ? ngobrolin : style.logoVariant === "dual" ? mokultur + ngobrolin : mokultur}</div>`;
+  const workspaceBrand = input.brand || EMPTY_BRAND;
+  // logoVariant: main logo, second logo or both (brandLogos); a logo the brand lacks is left out.
+  const brandImages = brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant)
+    .map((logo) => `<img class="brand" src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("");
+  const logos = !style.logoVisible || !brandImages ? "" : `<div class="logos">${brandImages}</div>`;
   const onTop = style.logoPlacement === "top";
-  const footer = editorialFooterHtml(style, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.byline.color);
-  const badges = input.category?.trim() ? `<div class="editorial-category-row">${renderCategoryBadges(input.category, "MOKULTUR", "category")}</div>` : "";
+  const footer = editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.byline.color);
+  const badges = input.category?.trim() ? `<div class="editorial-category-row">${renderCategoryBadges(input.category, workspaceBrand.watermark, "category")}</div>` : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
   ${EDITORIAL_FONT_IMPORT}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}

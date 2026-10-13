@@ -64,6 +64,7 @@ export interface EditorialStyleOverrides {
   bylineGap?: number;
   /** Single image: logo beside the category or over the top of the photo. */
   logoPlacement?: "inline" | "top";
+  /** Brand logo: "mokultur" = main logo, "ngobrolin" = second logo, "dual" = both (keys kept for saved outputs; see brand.ts). */
   logoVariant?: "mokultur" | "ngobrolin" | "dual";
   /** Footer, same choices as reels: social image, logo, text, uploaded image, none. */
   footerType?: EditorialFooterType;
@@ -93,7 +94,8 @@ export interface ResolvedEditorialStyles {
   logoVariant: "mokultur" | "ngobrolin" | "dual";
   footerType: EditorialFooterType;
   customFooterUrl: string;
-  footerText: string;
+  /** Text footer copy; undefined = the workspace brand's Instagram handle. */
+  footerText?: string;
   footerScale: number;
   footerAlign: EditorialTextAlign;
 }
@@ -202,7 +204,7 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
     logoVariant: root.logoVariant === "ngobrolin" || root.logoVariant === "dual" ? root.logoVariant : "mokultur",
     footerType: EDITORIAL_FOOTER_TYPES.includes(root.footerType) ? root.footerType : FOOTER_BY_DEFAULT.includes(design) ? "official-socials" : "none",
     customFooterUrl: typeof root.customFooterUrl === "string" && validReelsBrandUrl(root.customFooterUrl) ? root.customFooterUrl : "",
-    footerText: typeof root.footerText === "string" ? root.footerText.slice(0, 60) : "@mokultur",
+    footerText: typeof root.footerText === "string" ? root.footerText.slice(0, 60) : undefined,
     footerScale: clamp(root.footerScale, 0.4, 1.8, 1),
     footerAlign: align(root.footerAlign, design === "news-new" ? "left" : "center"),
   };

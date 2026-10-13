@@ -1,11 +1,12 @@
 /**
- * "Mokultur Music" reels template: video, logo, a song card with a required credit line,
+ * "Music" reels template: video, logo, a song card with a required credit line,
  * and time-synced lyrics burned in with libass (ASS). Browser-safe: shared by the editor
  * preview, the API validation, the worker and the renderer. All geometry is export pixels.
  */
 // Direct module import: the shared index pulls in Node-only helpers that must stay out of the browser bundle.
 import { shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
 import { LYRICS_STYLE_DEFAULTS, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
+import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 
 export const MUSIC_LYRICS_ID = "tmpl_mokultur_music_lyrics";
 export const MUSIC_LYRICS_SLUG = "mokultur-music-lyrics";
@@ -34,7 +35,7 @@ export const MUSIC_LYRICS_FIELDS: MusicLyricsField[] = [
   number("cardPadding", "Padding (px)", "Kartu lagu", 26, 0, 100), number("cardRadius", "Radius (px)", "Kartu lagu", 48, 0, 200),
   number("cardGap", "Jarak elemen (px)", "Kartu lagu", 10, 0, 80), number("cardBorderWidth", "Tebal bingkai (px)", "Kartu lagu", 0, 0, 12),
   color("cardBorderColor", "Warna bingkai", "Kartu lagu", "#FFFFFF"), toggle("cardShadow", "Bayangan", "Kartu lagu", false),
-  select("logoType", "Logo", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Mokultur + Ngobrolin", "Mokultur", "Ngobrolin", "Tanpa logo"]),
+  select("logoType", "Logo", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"]),
   number("logoWidth", "Lebar logo (px)", "Logo", 220, 40, 600), number("logoTop", "Jarak atas (px)", "Logo", 110, 0, 1700),
   number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500), number("logoOpacity", "Opasitas", "Logo", 1, 0, 1, .05),
   toggle("showBadge", "Tampilkan badge", "Badge"), color("badgeBg", "Warna badge", "Badge", "#F1FF32"), color("badgeColor", "Warna teks", "Badge", "#000000"),
@@ -47,7 +48,7 @@ export const MUSIC_LYRICS_FIELDS: MusicLyricsField[] = [
   number("albumSize", "Ukuran album (px)", "Artis & album", 24, 12, 60), color("albumColor", "Warna album", "Artis & album", "#64748B"),
   number("creditSize", "Ukuran (px)", "Kredit", 18, 12, 40), number("creditWeight", "Ketebalan", "Kredit", 600, 100, 900, 100),
   color("creditColor", "Warna", "Kredit", "#000000"), select("creditAlign", "Perataan", "Kredit", "left", align, alignLabels),
-  select("footerType", "Footer", "Footer", "official-socials", ["official-socials", "logo-single", "none"], ["Sosial resmi", "Logo Mokultur", "Tanpa footer"]),
+  select("footerType", "Footer", "Footer", "official-socials", ["official-socials", "logo-single", "none"], ["Sosial resmi", "Logo utama", "Tanpa footer"]),
   number("footerWidth", "Lebar (px)", "Footer", 300, 60, 800), number("footerOpacity", "Opasitas", "Footer", 1, 0, 1, .05),
   select("footerAlign", "Posisi", "Footer", "right", align, alignLabels), number("footerGap", "Jarak kredit/footer (px)", "Footer", 20, 0, 100),
   number("lyricsFontSize", "Ukuran lirik (px)", "Lirik", 64, 28, 120), toggle("lyricsBold", "Tebal", "Lirik"),
@@ -83,14 +84,16 @@ export const MUSIC_LYRICS_DEFAULTS = {
   width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: MUSIC_LYRICS_SLUG,
   mediaFit: "blur-backdrop", mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: -260, blurIntensity: 22,
   logoPosition: "center", logoScale: 1,
-  badge: "Mokultur Music", songTitle: "", songArtist: "", songAlbum: "", creditLine: "",
+  badge: "Music", songTitle: "", songArtist: "", songAlbum: "", creditLine: "",
   lyricsVisible: true, lyricsKaraoke: true, lyricsShowRomanized: true, lyricsShowTranslation: true,
   /** Global shift applied to every lyric line (seconds; negative = earlier). */
   lyricsOffsetSeconds: 0,
   lyrics: { status: "ready", lines: [] } as MusicLyricsState,
 };
 export type MusicLyricsConfig = Record<string, any>;
-export const resolveMusicLyrics = (config: MusicLyricsConfig = {}): MusicLyricsConfig => ({ ...MUSIC_LYRICS_DEFAULTS, ...config });
+/** Defaults under the config; with a brand, the default badge is "<workspace> Music". */
+export const resolveMusicLyrics = (config: MusicLyricsConfig = {}, brand?: WorkspaceBrand): MusicLyricsConfig =>
+  ({ ...MUSIC_LYRICS_DEFAULTS, ...(brand ? { badge: brandMusicBadge(brand) } : {}), ...config });
 
 export function musicCardLeft(c: MusicLyricsConfig): number {
   return (c.cardAlign === "left" ? 0 : c.cardAlign === "right" ? 1080 - c.cardWidth : (1080 - c.cardWidth) / 2) + c.cardX;
@@ -198,13 +201,15 @@ export function musicLyricsAssStyle(config: MusicLyricsConfig): TimedTextStyle {
 
 export function musicLyricsAssOptions(config: MusicLyricsConfig): TimedTextOptions {
   const c = resolveMusicLyrics(config);
-  return { width: 1080, height: 1920, karaoke: c.lyricsKaraoke, showRomanized: c.lyricsShowRomanized, showTranslation: c.lyricsShowTranslation, title: c.songTitle || "Mokultur Music" };
+  return { width: 1080, height: 1920, karaoke: c.lyricsKaraoke, showRomanized: c.lyricsShowRomanized, showTranslation: c.lyricsShowTranslation, title: c.songTitle || c.badge || "Music" };
 }
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
 const rgba = (hex: string, opacity: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
-export interface MusicLyricsAssets { mokultur: string; ngobrolin: string; footer: string; font: string }
-export const MUSIC_LYRICS_ASSETS: MusicLyricsAssets = { mokultur: "/logos/logo-mokultur.png", ngobrolin: "/logos/logo-ngobrolin.png", footer: "/logos/footer-mokultur.png", font: "/fonts/InterVariable.woff2" };
+/** The workspace brand's logos and footer (brandRenderAssets). */
+export type MusicLyricsAssets = BrandRenderAssets;
+/** No brand: no logos or social footer. Pass brandRenderAssets(workspaceBrand) to draw them. */
+export const MUSIC_LYRICS_ASSETS: MusicLyricsAssets = brandRenderAssets();
 
 /** Static layer (logo + song card), shared by the iframe preview and the transparent capture. No scripts. */
 export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLyricsAssets = MUSIC_LYRICS_ASSETS): string {
@@ -212,7 +217,8 @@ export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLy
   const issue = validateMusicLyrics(c);
   if (issue) throw new Error(issue);
   const img = (src: string, style = "") => `<img src="${esc(src)}" style="display:block;object-fit:contain;max-width:100%;${style}" alt="">`;
-  const logoImages = c.logoType === "none" ? "" : c.logoType === "dual" ? img(assets.mokultur, "width:48%") + img(assets.ngobrolin, "width:48%") : img(c.logoType === "ngobrolin" ? assets.ngobrolin : assets.mokultur);
+  const logos = brandLogos(assets, c.logoType).map((logo) => logo.src);
+  const logoImages = logos.length === 2 ? logos.map((src) => img(src, "width:48%")).join("") : logos.length ? img(logos[0]) : "";
   const logoW = c.logoWidth * c.logoScale;
   const logoX = (c.logoPosition === "left" ? 28 : c.logoPosition === "right" ? 1052 - logoW : (1080 - logoW) / 2) + c.logoX;
   const logo = `<div id="music-logo" style="position:absolute;top:${c.logoTop}px;left:${logoX}px;width:${logoW}px;display:flex;gap:4%;align-items:center;opacity:${c.logoOpacity}">${logoImages}</div>`;
@@ -221,7 +227,9 @@ export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLy
   const artistLine = [c.songArtist.trim() ? `<span style="font-weight:${c.artistWeight}">${esc(c.songArtist)}</span>` : "", c.showAlbum && c.songAlbum.trim() ? `<span style="font-size:${c.albumSize}px;color:${c.albumColor}">${esc(c.songAlbum)}</span>` : ""].filter(Boolean).join(`<span style="font-size:${c.albumSize}px;color:${c.albumColor}"> · </span>`);
   const artist = artistLine ? `<div style="font:${c.artistWeight} ${c.artistSize}px/1.2 '${c.titleFont}';color:${c.artistColor};text-align:${c.titleAlign}">${artistLine}</div>` : "";
   const credit = c.creditLine.trim() ? `<div id="music-credit" style="flex:1 1 240px;font:${c.creditWeight} ${c.creditSize}px/1.3 'Inter';color:${c.creditColor};text-align:${c.creditAlign}">${esc(c.creditLine)}</div>` : "";
-  const footer = c.footerType === "none" ? "" : img(c.footerType === "logo-single" ? assets.mokultur : assets.footer, "width:100%;max-height:100px");
+  const footerImage = c.footerType === "logo-single" ? assets.primaryLogo : assets.socialFooter;
+  const footer = c.footerType === "none" ? "" : footerImage ? img(footerImage, "width:100%;max-height:100px")
+    : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: "18px", color: c.creditColor, justify: c.footerAlign === "left" ? "flex-start" : c.footerAlign === "center" ? "center" : "flex-end" }) : "";
   const footerHtml = footer ? `<div style="width:${c.footerWidth}px;max-width:100%;opacity:${c.footerOpacity};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
   const card = `<section id="music-card" style="position:absolute;left:${musicCardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">
     ${badge}${title}${artist}

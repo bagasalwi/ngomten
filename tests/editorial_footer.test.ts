@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { renderImageSlideHtml, resolveEditorialStyles, validateEditorialStyleOverrides } from '../packages/template-engine/src';
+import { mokulturImageInput } from './helpers/mokultur-brand';
 
 const designs = ['classic', 'news-new', 'fact-card', 'news-poster', 'cinema', 'notes', 'single-image'] as const;
 const render = (design: (typeof designs)[number], style: Record<string, any> = {}) => renderImageSlideHtml({
-  design, slideType: 'cover', content: { title: 'Judul', badge: 'Event', source: '© Sumber' }, images: { primary: '/image.png' }, style,
+  design, slideType: 'cover', content: { title: 'Judul', badge: 'Event', source: '© Sumber' }, images: { primary: '/image.png' }, style, ...mokulturImageInput(),
 });
 
 test('defaults keep today\'s look: social footer only where it always was', () => {

@@ -8,6 +8,9 @@
  */
 import { getBuiltInTemplateDefaults, mergeSlideStyle, resolveTemplateConfig } from "../../packages/template-engine/src";
 
+/** Template defaults for a template id or slug; the recorder used the code defaults, the parity test adds the workspace brand. */
+export type TemplateDefaults = (templateIdOrSlug: string) => Record<string, any>;
+
 export const LOGO_TYPES = ["dual", "mokultur", "ngobrolin", "none", "custom"] as const;
 export const FOOTER_TYPES = ["official-socials", "logo-single", "text", "custom", "none"] as const;
 export const CUSTOM_LOGO = "/api/storage/branding/logo_case.png";
@@ -18,14 +21,14 @@ export const CUSTOM_FOOTER_DATA = "data:image/png;base64,Q1VTVE9NRk9PVEVS";
 const HEADLINE = "Dinamika manipulatif siswa teladan **yang pura-pura manis** demi validasi sosial";
 
 /** Flat news layouts (video-renderer/news-overlay.ts). */
-export function newsCases(): Array<{ name: string; config: Record<string, any>; outputName?: string; templateId?: string; customLogo: string; customFooter: string }> {
+export function newsCases(defaults: TemplateDefaults = (id) => resolveTemplateConfig(id)): Array<{ name: string; config: Record<string, any>; outputName?: string; templateId?: string; customLogo: string; customFooter: string }> {
   const cases: ReturnType<typeof newsCases> = [];
   const layouts: Array<[string, string]> = [
     ["mokultur-white", "tmpl_mokultur_white_reels"], ["headline-top", "tmpl_news_headline_atas"], ["breaking-bottom", "tmpl_news_breaking_bar"],
     ["split", "tmpl_news_split_card"], ["cinematic", "tmpl_news_cinematic"],
   ];
   for (const [layoutStyle, templateId] of layouts) {
-    const base = { ...resolveTemplateConfig(templateId), layoutStyle, headline: HEADLINE, category: "Know Your Culture, Anime", source: "© COCO UZUKI / KODANSHA", subtitle: "Rangkuman singkat.", showSubtitle: true };
+    const base = { ...defaults(templateId), layoutStyle, headline: HEADLINE, category: "Know Your Culture, Anime", source: "© COCO UZUKI / KODANSHA", subtitle: "Rangkuman singkat.", showSubtitle: true };
     for (const logoType of LOGO_TYPES) {
       for (const footerType of FOOTER_TYPES) {
         cases.push({
@@ -39,10 +42,10 @@ export function newsCases(): Array<{ name: string; config: Record<string, any>; 
     // Empty copy: every fallback (watermark, tagline, source, category, headline from the output name).
     cases.push({ name: `news/${layoutStyle}/empty-copy`, config: { layoutStyle, headline: "", category: "", source: "", watermark: "", taglineCopy: "" }, outputName: "Nama output", templateId, customLogo: "", customFooter: "" });
     cases.push({ name: `news/${layoutStyle}/bare`, config: { layoutStyle }, outputName: "", templateId: undefined, customLogo: "", customFooter: "" });
-    cases.push({ name: `news/${layoutStyle}/template-defaults`, config: { ...resolveTemplateConfig(templateId), headline: HEADLINE }, outputName: "Output", templateId, customLogo: "", customFooter: "" });
+    cases.push({ name: `news/${layoutStyle}/template-defaults`, config: { ...defaults(templateId), headline: HEADLINE }, outputName: "Output", templateId, customLogo: "", customFooter: "" });
   }
   // Classic White moved and resized (element offsets).
-  cases.push({ name: "news/mokultur-white/moved", config: { ...resolveTemplateConfig("mokultur-white"), headline: HEADLINE, logoOffsetX: -280, logoOffsetY: 40, footerOffsetY: -80, sourceScale: 1.6, mediaOffsetX: 20, mediaScale: 1 }, outputName: "Output", templateId: "tmpl_mokultur_white_reels", customLogo: "", customFooter: "" });
+  cases.push({ name: "news/mokultur-white/moved", config: { ...defaults("mokultur-white"), headline: HEADLINE, logoOffsetX: -280, logoOffsetY: 40, footerOffsetY: -80, sourceScale: 1.6, mediaOffsetX: 20, mediaScale: 1 }, outputName: "Output", templateId: "tmpl_mokultur_white_reels", customLogo: "", customFooter: "" });
   return cases;
 }
 
@@ -87,10 +90,10 @@ export function highlightCases(): Array<{ name: string; config: Record<string, a
 }
 
 /** Pop-culture reels drawn by the editorial composition (overlay for the renderer, full page for previews). */
-export function popCultureCases(): Array<{ name: string; design: "pop-culture-spotlight" | "culture-collage"; config: Record<string, any> }> {
+export function popCultureCases(defaults: TemplateDefaults = (id) => getBuiltInTemplateDefaults(id)): Array<{ name: string; design: "pop-culture-spotlight" | "culture-collage"; config: Record<string, any> }> {
   const cases: ReturnType<typeof popCultureCases> = [];
   for (const design of ["pop-culture-spotlight", "culture-collage"] as const) {
-    const base = getBuiltInTemplateDefaults(design);
+    const base = defaults(design);
     cases.push({ name: `pop/${design}/defaults`, design, config: { ...base, headline: HEADLINE, category: "Pop culture", subtitle: "Ringkasan", source: "© Studio" } });
     cases.push({ name: `pop/${design}/no-logo`, design, config: { ...base, headline: HEADLINE, editorialStyle: { logoVisible: false } } });
     cases.push({ name: `pop/${design}/logo-right`, design, config: { ...base, headline: HEADLINE, category: "", editorialStyle: { logoPosition: "right", logoScale: 1.4 } } });
@@ -123,10 +126,10 @@ const FULL_CONTENT = { badge: "KNOW YOUR CULTURE", title: HEADLINE, subtitle: "R
 const EMPTY_CONTENT = { image: "img1" };
 
 /** Image designs: every style variant with full and empty copy, plus a full-image slide. */
-export function imageCases(): Array<{ name: string; design: string; templateId: string; slideType: string; content: Record<string, any>; style: Record<string, any> }> {
+export function imageCases(defaults: TemplateDefaults = (id) => resolveTemplateConfig(id)): Array<{ name: string; design: string; templateId: string; slideType: string; content: Record<string, any>; style: Record<string, any> }> {
   const cases: ReturnType<typeof imageCases> = [];
   for (const [design, templateId] of IMAGE_TEMPLATES) {
-    const config = resolveTemplateConfig(templateId);
+    const config = defaults(templateId);
     for (const [variant, overrides] of STYLE_VARIANTS) {
       for (const [copy, content] of [["full", FULL_CONTENT], ["empty", EMPTY_CONTENT]] as const) {
         cases.push({ name: `image/${design}/${variant}/${copy}`, design, templateId, slideType: "cover", content, style: mergeSlideStyle(config, { editorialStyle: overrides }) });

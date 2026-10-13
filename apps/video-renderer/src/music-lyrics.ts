@@ -18,18 +18,13 @@ export async function musicLyricsDuration(input: string, isVideo: boolean, confi
   return Math.min(duration, 180);
 }
 
-/** Transparent PNG with the logo and song card, captured from the same HTML as the live preview. */
-export async function captureMusicLyrics(browser: Browser, config: MusicLyricsConfig, overlayPath: string): Promise<void> {
+/**
+ * Transparent PNG with the logo and song card, captured from the same HTML as the live preview.
+ * `assets` is the output's workspace brand with its images as data URIs (resolveBrandRenderAssets).
+ */
+export async function captureMusicLyrics(browser: Browser, config: MusicLyricsConfig, overlayPath: string, assets: MusicLyricsAssets): Promise<void> {
   const issue = validateMusicLyrics(config, { forRender: true });
   if (issue) throw new Error(issue);
-  const staticRoot = path.resolve(import.meta.dir, "../../web/static");
-  const data = async (file: string, mime: string) => `data:${mime};base64,${(await fs.readFile(path.join(staticRoot, file))).toString("base64")}`;
-  const assets: MusicLyricsAssets = {
-    mokultur: await data("logos/logo-mokultur.png", "image/png"),
-    ngobrolin: await data("logos/logo-ngobrolin.png", "image/png"),
-    footer: await data("logos/footer-mokultur.png", "image/png"),
-    font: await data("fonts/InterVariable.woff2", "font/woff2"),
-  };
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   try {
     await page.route("**/*", route => route.request().url().startsWith("data:") ? route.continue() : route.abort());

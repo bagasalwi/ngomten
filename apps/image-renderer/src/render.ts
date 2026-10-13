@@ -1,9 +1,9 @@
-import fs from "node:fs/promises";
+import { loadWorkspaceBrand, resolveBrandAssets } from "./brand-assets";
 import type { Browser } from "playwright";
 import { acquireRenderBrowser } from "./browser";
 export { resetRenderBrowser as closeBrowser } from "./browser";
-import { renderSlideHtml } from "./templates/mokultur-editorial";
-import { renderClassicWhiteSlideHtml } from "./templates/mokultur-white";
+import { renderSlideHtml } from "./templates/editorial-v1";
+import { renderClassicWhiteSlideHtml } from "./templates/classic-white-slide";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
@@ -19,6 +19,11 @@ export interface RenderCarouselResult {
     storageKey: string;
     url: string;
   }[];
+}
+
+async function workspaceIdForContentId(contentId: string): Promise<string | null> {
+  const [row] = await db.select({ workspaceId: schema.contents.workspaceId }).from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);
+  return row?.workspaceId ?? null;
 }
 
 export async function renderCarousel(outputId: string): Promise<RenderCarouselResult> {
@@ -71,10 +76,12 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     context = await lease.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
     await routeRenderAssets(context, storage);
     const page = await context.newPage();
-    const brand = async (filename: string) => `data:image/png;base64,${(await fs.readFile(new URL(`../../web/static/logos/${filename}`, import.meta.url))).toString("base64")}`;
-    const logoUrl = design ? await brand("logo-mokultur.png") : "";
-    const logoAltUrl = design === "single-image" ? await brand("logo-ngobrolin.png") : "";
-    const footerUrl = design ? await brand("footer-mokultur.png") : "";
+    // The output's workspace brand: its logos and social footer as data URIs, its texts as is.
+    const brand = await loadWorkspaceBrand(await workspaceIdForContentId(output.contentId));
+    const brandFiles = design ? await resolveBrandAssets(brand, storage) : undefined;
+    const logoUrl = brandFiles?.primaryLogo || "";
+    const logoAltUrl = design === "single-image" ? brandFiles?.secondaryLogo || "" : "";
+    const footerUrl = brandFiles?.socialFooter || "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);
       // Diambil Chromium lewat route (lihat asset-route.ts), bukan disisipkan sebagai base64.
@@ -107,6 +114,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             logoAltUrl,
             footerUrl,
             customFooterUrl: customFooter,
+            brand,
             style: slideStyle,
           })
         : output.templateId === "tmpl_mokultur_white_images"
@@ -122,11 +130,13 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             style: slideStyle,
             slideNumber: slide.position,
             totalSlides: slides.length,
+            brand,
           })
         : renderSlideHtml(slide.templateSlideType, {
             slideNumber: slide.position,
             totalSlides: slides.length,
             data: { ...slideData, image: sourceAssetMap.get(slideData.image) || slideData.image },
+            brand,
           });
 
       await page.setContent(html, { waitUntil: "networkidle" });

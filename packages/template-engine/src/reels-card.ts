@@ -1,4 +1,5 @@
 /** Shared, browser-safe composition contract. All geometry uses export pixels. */
+import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 export const REELS_CARD_ID = "tmpl_mokultur_reels_card";
 export const REELS_CARD_SLUG = "mokultur-reels-card";
 export const isReelsCard = (id: unknown) => id === REELS_CARD_ID || id === REELS_CARD_SLUG;
@@ -46,14 +47,16 @@ export const REELS_CARD_FIELDS: ReelsCardField[] = [
 export const REELS_CARD_DEFAULTS = {
   ...Object.fromEntries(REELS_CARD_FIELDS.map(f => [f.key, f.default])),
   width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: REELS_CARD_SLUG,
-  category: "Know Your Culture, Music", categoryBg: "#F1FF32", categoryColor: "#000000",
+  category: "Music", categoryBg: "#F1FF32", categoryColor: "#000000",
   headlineColor: "#000000", headlineBg: "transparent", headlineSize: 64, headlineLineHeight: 1.12, headlineLetterSpacing: -2,
   subtitleColor: "#475569", showSubtitle: false, mediaFit: "cover", mediaScale: 1, mediaOffsetY: 0, blurIntensity: 20,
   logoType: "dual", logoPosition: "center", logoScale: 1, badgeScale: 1, watermarkScale: 1, footerType: "official-socials",
   cardVisible: true, cardStartSeconds: 0, cardDurationSeconds: 5 as number | null,
 };
 export type ReelsCardConfig = Record<string, any>;
-export const resolveReelsCard = (config: ReelsCardConfig = {}): ReelsCardConfig => ({ ...REELS_CARD_DEFAULTS, ...config });
+/** Defaults under the config; with a brand, the default category is "<brand category>, Music". */
+export const resolveReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig =>
+  ({ ...REELS_CARD_DEFAULTS, ...(brand ? { category: brandCategory(brand, "Music") } : {}), ...config });
 
 export function cardLeft(c: ReelsCardConfig): number {
   return (c.cardAlign === "left" ? 0 : c.cardAlign === "right" ? 1080 - c.cardWidth : (1080 - c.cardWidth) / 2) + c.cardX;
@@ -98,8 +101,10 @@ export function reelsCardShown(config: ReelsCardConfig, time: number, duration =
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
 const rgba = (hex: string, opacity: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
 const justify = (a: string) => a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center";
-export interface ReelsCardAssets { mokultur: string; ngobrolin: string; footer: string; font: string; customLogo?: string; customFooter?: string }
-export const REELS_CARD_ASSETS: ReelsCardAssets = { mokultur: "/logos/logo-mokultur.png", ngobrolin: "/logos/logo-ngobrolin.png", footer: "/logos/footer-mokultur.png", font: "/fonts/InterVariable.woff2" };
+/** The workspace brand's logos and footer (brandRenderAssets), plus this output's uploads. */
+export type ReelsCardAssets = BrandRenderAssets;
+/** No brand: no logos or social footer. Pass brandRenderAssets(workspaceBrand) to draw them. */
+export const REELS_CARD_ASSETS: ReelsCardAssets = brandRenderAssets();
 
 /** HTML is shared by iframe preview and transparent server captures; it contains no scripts. */
 export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "logo" | "card" = "all", assets: ReelsCardAssets = REELS_CARD_ASSETS): string {
@@ -107,14 +112,19 @@ export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "log
   const validation = validateReelsCard(c);
   if (validation) throw new Error(validation);
   const img = (src: string, style = "") => `<img src="${esc(src)}" style="display:block;object-fit:contain;max-width:100%;${style}" alt="">`;
-  const logoImages = c.logoType === "none" ? "" : c.logoType === "custom" ? img(assets.customLogo || c.customLogoUrl) : c.logoType === "dual" ? img(assets.mokultur, "width:48%") + img(assets.ngobrolin, "width:48%") : img(c.logoType === "ngobrolin" ? assets.ngobrolin : assets.mokultur);
+  const customLogo = assets.customLogo || c.customLogoUrl;
+  const logos = c.logoType === "custom" ? (customLogo ? [customLogo] : []) : brandLogos(assets, c.logoType).map((logo) => logo.src);
+  const logoImages = logos.length === 2 ? logos.map((src: string) => img(src, "width:48%")).join("") : logos.length ? img(logos[0]) : "";
   const logoW = c.logoWidth * c.logoScale;
   const logoX = (c.logoPosition === "left" ? 28 : c.logoPosition === "right" ? 1052 - logoW : (1080 - logoW) / 2) + c.logoX;
   const logo = `<div id="reels-logo" style="position:absolute;top:${c.logoTop}px;left:${logoX}px;width:${logoW}px;display:flex;gap:4%;align-items:center;opacity:${c.logoOpacity}">${logoImages}</div>`;
   const categories = String(c.category ?? "").split(/[,/]/).map(s => s.trim()).filter(Boolean);
   const badges = c.showBadges && categories.length ? `<div style="display:flex;flex-wrap:wrap;gap:${c.badgeGap}px;justify-content:${justify(c.badgeAlign)}">${categories.map(s => `<span style="font:${c.badgeWeight} ${c.badgeSize * c.badgeScale}px '${c.badgeFont}';background:${c.categoryBg};color:${c.categoryColor};padding:${c.badgePadding}px ${c.badgePadding * 1.5}px;border-radius:${c.badgeRadius}px">${esc(s)}</span>`).join("")}</div>` : "";
   const headline = esc(c.headline).replace(/\*\*([\s\S]+?)\*\*/g, '<strong style="font-weight:700">$1</strong>').replace(/\n/g, "<br>");
-  const footer = c.footerType === "none" ? "" : c.footerType === "text" ? esc(c.watermark || "") : img(c.footerType === "custom" ? assets.customFooter || c.customFooterUrl : c.footerType === "logo-single" ? assets.mokultur : assets.footer, `width:100%;max-height:100px`);
+  const footerImage = c.footerType === "custom" ? assets.customFooter || c.customFooterUrl : c.footerType === "logo-single" ? assets.primaryLogo : assets.socialFooter;
+  const footer = c.footerType === "none" ? "" : c.footerType === "text" ? esc(c.watermark || "")
+    : footerImage ? img(footerImage, `width:100%;max-height:100px`)
+    : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: `${c.footerSize}px`, justify: justify(c.footerAlign) }) : "";
   const credit = c.showSource && c.source ? `<div style="flex:1 1 240px;font:${c.sourceWeight} ${c.sourceSize}px '${c.sourceFont}';color:${c.sourceColor};text-align:${c.sourceAlign}">${esc(c.source)}</div>` : "";
   const footerHtml = footer ? `<div style="width:${c.footerWidth * c.watermarkScale}px;max-width:100%;opacity:${c.footerOpacity};font:${c.footerSize}px '${c.footerFont}';color:${c.footerColor};text-align:${c.footerAlign};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
   const card = `<section id="reels-card" style="position:absolute;left:${cardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">

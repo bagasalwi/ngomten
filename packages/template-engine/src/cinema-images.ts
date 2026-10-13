@@ -3,19 +3,21 @@ import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { EMPTY_BRAND, primaryLogoName } from "./brand";
 
 export const MOKULTUR_CINEMA_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_cinema_images", slug: "mokultur-cinema-images", name: "Mokultur Cinema",
+  id: "tmpl_mokultur_cinema_images", slug: "mokultur-cinema-images", name: "Cinema",
 };
 export const MOKULTUR_NOTES_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_notes_images", slug: "mokultur-notes-images", name: "Mokultur Editorial Notes",
+  id: "tmpl_mokultur_notes_images", slug: "mokultur-notes-images", name: "Editorial Notes",
 };
 
 /** Two editorial compositions; shared by thumbnails, preview, and both exporters. */
 export function renderCinemaImageHtml(input: EditorialInput): string {
   const notes = input.design === "notes";
+  const brand = input.brand || EMPTY_BRAND;
   const style = resolveEditorialStyles(input.style, input.design);
   const font = (id: string) => EDITORIAL_FONT_OPTIONS.find(f => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
   const crop = (v?: number) => Number.isFinite(Number(v)) ? Math.min(100, Math.max(0, Number(v))) : 50;
@@ -32,9 +34,9 @@ export function renderCinemaImageHtml(input: EditorialInput): string {
   main>.mk-footer{order:3}
   ${editorialDecorationCss(style, ".badge")}
   </style></head><body><main data-design="${input.design}">
-  ${style.logoVisible ? `<div class="brand"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
+  ${style.logoVisible && input.logoUrl ? `<div class="brand"><img src="${esc(input.logoUrl)}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}
   <div class="media">${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual editorial">` : '<span class="missing">Pilih gambar</span>'}</div>
-  <section class="copy"><div class="editorial-category-row">${renderCategoryBadges(input.category, "KNOW YOUR CULTURE", "badge")}</div><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}</section>
-  ${editorialFooterHtml(style, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.source.color)}
+  <section class="copy"><div class="editorial-category-row">${renderCategoryBadges(input.category, brand.category.toUpperCase(), "badge")}</div><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}</section>
+  ${editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.source.color)}
   </main><script>(async()=>{await document.fonts.ready;const copy=document.querySelector('.copy'),title=document.querySelector('h1');if(${style.headline.autoFit}){let size=parseFloat(getComputedStyle(title).fontSize);const minimum=28*document.querySelector('main').clientWidth/1080;while(copy.scrollHeight>copy.clientHeight+1&&size>minimum){size=Math.max(minimum,size-1);title.style.fontSize=size+'px';}}document.body.dataset.layoutReady='true';})();</script>${editorialHighlightScript(style)}</body></html>`;
 }

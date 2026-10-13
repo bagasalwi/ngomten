@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { getClassicWhiteLayout } from "../packages/template-engine/src/classic-white-layout";
-import { renderClassicWhiteSlideHtml } from "../apps/image-renderer/src/templates/mokultur-white";
+import { renderClassicWhiteSlideHtml } from "../apps/image-renderer/src/templates/classic-white-slide";
 
 test("Classic White layout stays inside portrait canvases for every variant", () => {
   for (const variant of ["classic", "headline-first", "photo-focus", "editorial-summary"] as const) {

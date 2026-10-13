@@ -3,7 +3,7 @@ import type { TemplateDefinition } from "./index";
 export type ClassicWhiteVariant = "classic" | "headline-first" | "photo-focus" | "editorial-summary";
 
 export const CLASSIC_WHITE_VARIANTS = [
-  { id: "classic", name: "Mokultur Classic White", mediaShare: 0.46, showSubtitle: false },
+  { id: "classic", name: "Classic White", mediaShare: 0.46, showSubtitle: false },
   { id: "headline-first", name: "Classic White — Headline First", mediaShare: 0.4, showSubtitle: false },
   { id: "photo-focus", name: "Classic White — Photo Focus", mediaShare: 0.56, showSubtitle: false },
   { id: "editorial-summary", name: "Classic White — Editorial Summary", mediaShare: 0.36, showSubtitle: true },
@@ -21,7 +21,7 @@ export function getClassicWhiteVariant(id?: string) {
 export const MOKULTUR_WHITE_IMAGES: TemplateDefinition = {
   id: "tmpl_mokultur_white_images",
   slug: "mokultur-white-images",
-  name: "Mokultur Classic White (Images)",
+  name: "Classic White (Images)",
   type: "carousel",
   renderer: "html",
   dimensions: { width: 1080, height: 1350 },
@@ -70,7 +70,7 @@ export const MOKULTUR_SPOTLIGHT_IMAGES: TemplateDefinition = {
   ...MOKULTUR_WHITE_IMAGES,
   id: "tmpl_mokultur_spotlight_images",
   slug: "mokultur-spotlight-images",
-  name: "Mokultur Pop Culture Spotlight (Images)",
+  name: "Pop Culture Spotlight (Images)",
   slideTypes: Object.fromEntries(Object.entries(MOKULTUR_WHITE_IMAGES.slideTypes!).map(([key, value]) => [key, {
     ...value,
     fields: [...value.fields, { key: "secondaryImage", label: "Foto inset (opsional)", type: "asset" as const }],

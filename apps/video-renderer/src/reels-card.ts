@@ -1,16 +1,15 @@
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
 import type { StorageProvider } from "@mokusocial/storage";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { renderReelsCardHtml, reelsCardOverflow, reelsCardVideoFilter, validateReelsCard, type ReelsCardConfig, type ReelsCardAssets } from "@mokusocial/template-engine";
+import { renderReelsCardHtml, reelsCardOverflow, reelsCardVideoFilter, validateReelsCard, type BrandRenderAssets, type ReelsCardConfig, type ReelsCardAssets } from "@mokusocial/template-engine";
 
-/** Both captures use the same document and measured layout as the live preview. */
-export async function captureReelsCard(browser: Browser, config: ReelsCardConfig, storage: StorageProvider, logoPath: string, cardPath: string) {
+/**
+ * Both captures use the same document and measured layout as the live preview. `brand` is the
+ * output's workspace brand with its images as data URIs (resolveBrandRenderAssets).
+ */
+export async function captureReelsCard(browser: Browser, config: ReelsCardConfig, storage: StorageProvider, logoPath: string, cardPath: string, brand: BrandRenderAssets) {
   const issue = validateReelsCard(config);
   if (issue) throw new Error(issue);
-  const staticRoot = path.resolve(import.meta.dir, "../../web/static");
-  const data = async (file: string, mime: string) => `data:${mime};base64,${(await fs.readFile(path.join(staticRoot, file))).toString("base64")}`;
   const branding = async (url: string) => {
     const key = url.replace(/^\/api\/storage\//, "");
     if (!await storage.exists(key)) throw new Error("Gambar branding tidak ditemukan. Unggah ulang logo/footer.");
@@ -18,10 +17,7 @@ export async function captureReelsCard(browser: Browser, config: ReelsCardConfig
     return `data:${mime};base64,${(await storage.get(key)).toString("base64")}`;
   };
   const assets: ReelsCardAssets = {
-    mokultur: await data("logos/logo-mokultur.png", "image/png"),
-    ngobrolin: await data("logos/logo-ngobrolin.png", "image/png"),
-    footer: await data("logos/footer-mokultur.png", "image/png"),
-    font: await data("fonts/InterVariable.woff2", "font/woff2"),
+    ...brand,
     customLogo: config.logoType === "custom" ? await branding(config.customLogoUrl || "") : undefined,
     customFooter: config.footerType === "custom" ? await branding(config.customFooterUrl || "") : undefined,
   };

@@ -11,15 +11,15 @@ export interface ImageDesignDefinition {
   maxSingleSources: number;
 }
 export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
-  { id: "tmpl_mokultur_single_image", name: "Mokultur Single Image", design: "single-image", allowedModes: ["single"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_news_poster_images", name: "Mokultur News Poster", design: "news-poster", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_white_images", name: "Mokultur Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_single_image", name: "Single Image", design: "single-image", allowedModes: ["single"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_news_poster_images", name: "News Poster", design: "news-poster", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_white_images", name: "Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_news_new_images", name: "Mokultur News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
-  { id: "tmpl_mokultur_fact_card_images", name: "Mokultur Kartu Fakta", design: "fact-card", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_cinema_images", name: "Mokultur Cinema", design: "cinema", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_notes_images", name: "Mokultur Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_carousel_mokultur_v1", name: "Mokultur Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_news_new_images", name: "News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
+  { id: "tmpl_mokultur_fact_card_images", name: "Kartu Fakta", design: "fact-card", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_cinema_images", name: "Cinema", design: "cinema", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_carousel_mokultur_v1", name: "Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
 ];
 /** Templates that easy mode can start from: any image design that renders a single image. */
 export const EASY_IMAGE_TEMPLATES = IMAGE_DESIGNS.filter((definition) => definition.allowedModes.includes("single"));
@@ -97,16 +97,23 @@ export function adaptiveReelHeadlineScript(): string {
   return `<script>(()=>{const fit=async()=>{const headline=document.querySelector("[data-adaptive-reel-headline]");if(!headline||headline.dataset.autoFit!=="true")return;try{await document.fonts.ready;const canvas=document.querySelector("main");const width=canvas?.clientWidth||1080;const minimum=Math.max(18,width*(Number(headline.dataset.headlineMin)||34)/1080);let size=parseFloat(getComputedStyle(headline).fontSize);for(let i=0;i<48&&headline.scrollHeight>headline.clientHeight+1&&size>minimum;i++){size=Math.max(minimum,size*.94);headline.style.fontSize=size+"px";await new Promise(resolve=>requestAnimationFrame(resolve));}}finally{document.body.dataset.layoutReady="true";}};fit();})();</script>`;
 }
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { EMPTY_BRAND, brandHandleLine, primaryLogoName, type WorkspaceBrand } from "./brand";
 
 export interface EditorialInput {
   design: EditorialDesign;
   slideType?: string;
   headline?: string; category?: string; summary?: string; source?: string; facts?: string;
   imageUrl?: string; secondaryImageUrl?: string; tertiaryImageUrl?: string; videoUrl?: string;
+  /**
+   * The workspace brand's main logo and social footer image, resolved by the caller (URLs in
+   * the browser, data URIs in the renderer); empty or missing leaves them out.
+   */
   logoUrl?: string; footerUrl?: string;
+  /** The workspace brand: logo names, handles and default texts. Missing = an empty brand. */
+  brand?: WorkspaceBrand;
   /** Byline name ("Oleh <author>"); empty hides the byline. */
   author?: string; bylinePrefix?: string;
-  /** Second brand logo (Ngobrolin Kultur) for the double-logo option. */
+  /** The brand's second logo, for the double-logo option. */
   logoAltUrl?: string;
   cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number; tertiaryCropX?: number; tertiaryCropY?: number;
   style?: EditorialStyleOverrides | Record<string, any>;
@@ -152,6 +159,10 @@ export function renderEditorialHtml(input: EditorialInput): string {
   const logoBoxPosition = styles.logoPosition === "right" ? "left:auto;right:4.63cqw" : styles.logoPosition === "center" ? "left:41.665cqw;right:auto" : "left:4.63cqw;right:auto";
   const headerLogoPosition = styles.logoPosition === "right" ? "left:auto;right:4.63cqw" : styles.logoPosition === "center" ? "left:45.185cqw;right:auto" : "left:4.63cqw;right:auto";
   const badges = renderCategoryBadges(input.category, white ? "Kultur" : "Pop culture");
+  const workspaceBrand = input.brand || EMPTY_BRAND;
+  // The brand's main logo, or nothing when the workspace has none.
+  const logoImg = input.logoUrl ? `<img src="${esc(input.logoUrl)}" alt="${esc(primaryLogoName(workspaceBrand))}">` : "";
+  const showLogo = styles.logoVisible && Boolean(logoImg);
 
   if (!reel) {
     const variantId = String((input.style as Record<string, any> | undefined)?.variantId || "classic");
@@ -163,7 +174,7 @@ export function renderEditorialHtml(input: EditorialInput): string {
     const source = input.source ? `<div class="source">${esc(input.source)}</div>` : "";
     const brand = white
       ? ""
-      : `${styles.logoVisible ? `<div class="logo"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}`;
+      : `${showLogo ? `<div class="logo">${logoImg}</div>` : ""}`;
     const copy = `<section class="copy" data-adaptive-copy>${brand}<div class="badge editorial-category-row">${badges}</div><h1 class="headline" data-adaptive-headline data-auto-fit="${styles.headline.autoFit}"><span>${formatEditorialText(headline)}</span></h1>${source}${summary}</section>`;
     const media = `<div class="media" data-adaptive-media>${image}${input.secondaryImageUrl ? `<div class="inset"><img src="${esc(input.secondaryImageUrl)}" alt="Foto inset"></div>` : ""}</div>`;
     return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
@@ -172,9 +183,9 @@ export function renderEditorialHtml(input: EditorialInput): string {
     .logo{width:16.67cqw;height:5.37cqw;display:flex;align-items:center;justify-content:flex-start;transform:scale(${styles.logoScale});transform-origin:${logoPosition}}.logo img{width:100%;height:100%;object-fit:contain;object-position:${logoPosition}}.badge{display:flex;gap:.93cqw;align-items:center;max-width:100%;font-family:${fontFamily(styles.category.fontFamily)};font-size:${(styles.category.fontSize || (white ? 24 : 21)) / 10.8}cqw;font-weight:${styles.category.fontWeight};text-align:${textAlign(styles.category.textAlign)};justify-content:${styles.category.textAlign === "right" ? "flex-end" : styles.category.textAlign === "center" ? "center" : "flex-start"};font-style:italic}.badge span{background:${cssColor(styles.category.backgroundColor)};color:${cssColor(styles.category.color)};padding:.37cqw .93cqw;border-radius:.56cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.headline{width:100%;margin:0;font-family:${fontFamily(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};text-align:${textAlign(styles.headline.textAlign)};color:${cssColor(styles.headline.color)};overflow-wrap:anywhere}.headline strong{font-weight:800}.source{width:100%;font-family:${fontFamily(styles.source.fontFamily)};font-size:${(styles.source.fontSize || (white ? 16 : 21)) / 10.8}cqw;line-height:1.25;letter-spacing:${(styles.source.letterSpacing || 0) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${textAlign(styles.source.textAlign)};color:${cssColor(styles.source.color)};overflow-wrap:anywhere}.summary{width:100%;margin:0;font-family:${fontFamily(styles.summary.fontFamily)};font-size:${(styles.summary.fontSize || 24) / 10.8}cqw;line-height:${styles.summary.lineHeight};font-weight:${styles.summary.fontWeight};color:${styles.summary.color};text-align:${styles.summary.textAlign};overflow-wrap:anywhere}.inset{position:absolute;left:6.5%;bottom:7%;width:36%;aspect-ratio:1;overflow:hidden;border:.46cqw solid #faf4e3;border-radius:50%}.inset img{width:100%;height:100%;object-fit:cover;object-position:${crop(input.secondaryCropX)}% ${crop(input.secondaryCropY)}%}
     ${white ? `.adaptive-frame{left:4.63cqw;right:4.63cqw;top:13.24cqw;bottom:10.83cqw}.copy{${textFirst ? "order:1" : "order:2"}}.media{${textFirst ? "order:2;margin-top:2.59cqw" : "order:1;margin-bottom:2.59cqw"}}.header-logo{position:absolute;top:5.74cqw;width:9.63cqw;height:3.52cqw}.header-logo img,.footer img{width:100%;height:100%;object-fit:contain}.footer{position:absolute;left:30.09cqw;top:118.52cqw;width:39.81cqw;height:3.15cqw}` : `.adaptive-frame{inset:0}.copy{order:2}.copy .logo{position:absolute;top:5.74cqw;${logoBoxPosition}}.media{order:1}`}
     ${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style></head><body><main data-adaptive-canvas data-design="${esc(input.design)}">
-    ${white && styles.logoVisible ? `<div class="header-logo logo" style="${headerLogoPosition};transform:scale(${styles.logoScale});transform-origin:${logoPosition}"><img src="${esc(input.logoUrl || "/logos/logo-mokultur.png")}" alt="Mokultur"></div>` : ""}
+    ${white && showLogo ? `<div class="header-logo logo" style="${headerLogoPosition};transform:scale(${styles.logoScale});transform-origin:${logoPosition}">${logoImg}</div>` : ""}
     <div class="adaptive-frame" data-adaptive-frame data-media-max="${mediaMax}" data-media-min="${mediaMin}" data-headline-min="28">${textFirst ? `${copy}${media}` : `${media}${copy}`}</div>
-    ${white ? `<div class="footer" style="left:4.63cqw;right:4.63cqw;width:auto;height:auto">${editorialFooterHtml(styles, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.15, styles.source.color)}</div>` : ""}
+    ${white ? `<div class="footer" style="left:4.63cqw;right:4.63cqw;width:auto;height:auto">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.15, styles.source.color)}</div>` : ""}
     </main>${adaptiveImageLayoutScript()}${editorialHighlightScript(styles)}</body></html>`;
   }
 
@@ -199,11 +210,11 @@ export function renderEditorialHtml(input: EditorialInput): string {
   ${input.overlay ? `<div class="box" style="inset:0;background:${styles.backgroundColor || l.background};clip-path:polygon(0% 0%,0% 100%,100% 100%,100% 0%,0% 0%,${l.media.x / 10.8}% ${l.media.y / l.height * 100}%,${(l.media.x + l.media.width) / 10.8}% ${l.media.y / l.height * 100}%,${(l.media.x + l.media.width) / 10.8}% ${(l.media.y + l.media.height) / l.height * 100}%,${l.media.x / 10.8}% ${(l.media.y + l.media.height) / l.height * 100}%,${l.media.x / 10.8}% ${l.media.y / l.height * 100}%)"></div>` : ''}
   <div class="box media" style="${pos(l.media)}">${image}</div>
   ${input.secondaryImageUrl ? `<div class="inset" style="${pos(l.inset)}"><img src="${esc(input.secondaryImageUrl)}" alt="Photo inset"></div>` : ''}
-  ${styles.logoVisible ? `<div class="box logo" style="${pos(reelLogo)};transform:scale(${styles.logoScale});transform-origin:${logoPosition}"><img src="${esc(input.logoUrl || '/logos/logo-mokultur.png')}" alt="Mokultur"></div>` : ""}
+  ${showLogo ? `<div class="box logo" style="${pos(reelLogo)};transform:scale(${styles.logoScale});transform-origin:${logoPosition}">${logoImg}</div>` : ""}
   <div class="box badge editorial-category-row" style="${pos(reelBadge)}">${badges}</div>
   <h1 class="box headline" data-adaptive-reel-headline data-auto-fit="${styles.headline.autoFit}" data-headline-min="24" style="${pos(reelHeadline)}"><span>${formatEditorialText(headline)}</span></h1>
   ${summaryMarkup}
   <div class="box source" style="${pos(reelSource)}">${esc(input.source)}</div>
-  ${white ? `<div class="box footer" style="${pos(l.footer)}"><img src="${esc(input.footerUrl || '/logos/footer-mokultur.png')}" alt="Instagram @mokultur · mokultur.com · TikTok @mokultur"></div>` : ''}
+  ${white && input.footerUrl ? `<div class="box footer" style="${pos(l.footer)}"><img src="${esc(input.footerUrl)}" alt="${esc(brandHandleLine(workspaceBrand))}"></div>` : ''}
   </main>${adaptiveReelHeadlineScript()}${editorialHighlightScript(styles)}</body></html>`;
 }

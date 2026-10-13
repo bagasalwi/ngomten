@@ -3,12 +3,27 @@
  * it (outputs, assets, captions, slides, renders, publications), belongs to the workspace in
  * contents.workspace_id; template defaults come from workspace_templates.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema, getWorkspaceBrandRow } from "@mokusocial/database";
+import { normalizeBrand, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { and, eq } from "drizzle-orm";
 
 export type TemplateRow = typeof schema.templates.$inferSelect;
-/** A catalogue template as one workspace sees it: its defaults, and isActive only when enabled there too. */
-export type WorkspaceTemplate = TemplateRow & { isEnabled: boolean; sort: number };
+/**
+ * A bank template as one workspace sees it: its defaults, whether the workspace took it from the
+ * bank (isEnabled), its order and its display name. isActive is true only when it is active in
+ * the bank AND enabled in the workspace; bankActive is the App Admin's global flag alone.
+ */
+export type WorkspaceTemplate = TemplateRow & { isEnabled: boolean; sort: number; displayName: string | null; bankName: string; bankActive: boolean };
+
+/** The workspace's brand identity (empty brand when it has none, or no such workspace). */
+export async function workspaceBrand(workspaceId: string | null | undefined, database = db): Promise<WorkspaceBrand> {
+  const row = await getWorkspaceBrandRow(workspaceId, database);
+  return normalizeBrand(row?.brand, row?.name);
+}
+
+export async function workspaceBrandForOutput(outputId: string, database = db): Promise<WorkspaceBrand> {
+  return workspaceBrand(await workspaceIdForOutput(outputId, database), database);
+}
 
 export async function workspaceIdForContent(contentId: string, database = db): Promise<string | null> {
   const [row] = await database.select({ workspaceId: schema.contents.workspaceId }).from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);
@@ -38,16 +53,23 @@ export async function workspaceTemplateDefaults(workspaceId: string | null | und
   return (row?.defaultConfig as Record<string, any>) || {};
 }
 
-/** Whether a template may be used in a workspace: active in the catalogue and not switched off there. */
+/**
+ * Whether a template may be used in a workspace: active in the bank and taken into the workspace
+ * (a workspace_templates row with is_enabled). A template the workspace never added is not usable.
+ */
 export async function isTemplateEnabledInWorkspace(workspaceId: string, templateId: string, database = db): Promise<boolean> {
-  const [row] = await database.select({ isEnabled: schema.workspaceTemplates.isEnabled }).from(schema.workspaceTemplates)
+  const [row] = await database.select({ isEnabled: schema.workspaceTemplates.isEnabled, isActive: schema.templates.isActive })
+    .from(schema.workspaceTemplates)
+    .innerJoin(schema.templates, eq(schema.templates.id, schema.workspaceTemplates.templateId))
     .where(and(eq(schema.workspaceTemplates.workspaceId, workspaceId), eq(schema.workspaceTemplates.templateId, templateId))).limit(1);
-  return row ? Boolean(row.isEnabled) : true;
+  return Boolean(row?.isEnabled) && Boolean(row?.isActive);
 }
 
 /**
- * The catalogue as a workspace sees it. `defaultConfig` is the workspace's own default (empty
- * when it has none), so pages and editors that read template.defaultConfig keep working.
+ * The bank as a workspace sees it, in the workspace's order (its templates first, by sort; the
+ * rest of the bank after). `defaultConfig` is the workspace's own default (empty when it has
+ * none), so pages and editors that read template.defaultConfig keep working, and `name` is the
+ * workspace's display name when it set one (`bankName` keeps the bank's).
  */
 export async function listWorkspaceTemplates(workspaceId: string, database = db): Promise<WorkspaceTemplate[]> {
   const [templates, overrides] = await Promise.all([
@@ -57,13 +79,23 @@ export async function listWorkspaceTemplates(workspaceId: string, database = db)
   const byTemplate = new Map(overrides.map((row) => [row.templateId, row]));
   return templates.map((template) => {
     const own = byTemplate.get(template.id);
-    const isEnabled = own ? Boolean(own.isEnabled) : true;
+    const isEnabled = Boolean(own?.isEnabled);
+    const displayName = own?.displayName?.trim() || null;
     return {
       ...template,
+      name: displayName || template.name,
+      bankName: template.name,
+      displayName,
       defaultConfig: (own?.defaultConfig as Record<string, any>) || {},
       isActive: Boolean(template.isActive) && isEnabled,
+      bankActive: Boolean(template.isActive),
       isEnabled,
       sort: own?.sort ?? 0,
     };
-  });
+  }).sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.sort - b.sort || a.bankName.localeCompare(b.bankName));
+}
+
+/** Ids of the templates creators may use in a workspace (active in the bank, enabled here). */
+export async function enabledTemplateIds(workspaceId: string, database = db): Promise<Set<string>> {
+  return new Set((await listWorkspaceTemplates(workspaceId, database)).filter((template) => template.isActive).map((template) => template.id));
 }

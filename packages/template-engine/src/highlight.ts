@@ -1,11 +1,12 @@
 /**
- * "Mokultur Highlight" reels template: white canvas, a centred logo row (Mokultur, Ngobrolin and
- * one optional partner logo), a headline where every line sits on its own box, the clip in a
- * full-width 16:9 frame, and an artist/song label in the frame's top-left corner.
+ * "Highlight" reels template: white canvas, a centred logo row (the workspace's main and second
+ * logo and one optional partner logo), a headline where every line sits on its own box, the clip
+ * in a full-width 16:9 frame, and an artist/song label in the frame's top-left corner.
  * Browser-safe: shared by the editor preview, the API validation, the worker and the renderer.
  * All geometry is export pixels (1080 × 1920). The overlay is shown for the whole clip.
  */
 import { validReelsBrandUrl } from "./reels-card";
+import { brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
 
 export const HIGHLIGHT_ID = "tmpl_mokultur_highlight";
 export const HIGHLIGHT_SLUG = "mokultur-highlight";
@@ -28,7 +29,7 @@ const alignLabels = ["Kiri", "Tengah", "Kanan"];
 const fonts = ["Inter", "Arial", "Georgia"];
 
 export const HIGHLIGHT_FIELDS: HighlightField[] = [
-  select("logoType", "Logo Mokultur", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Mokultur + Ngobrolin", "Mokultur", "Ngobrolin", "Tanpa logo"]),
+  select("logoType", "Logo brand", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"]),
   number("logoHeight", "Tinggi logo (px)", "Logo", 64, 24, 240), number("logoGap", "Jarak antarlogo (px)", "Logo", 44, 0, 200),
   number("logoTop", "Jarak atas (px)", "Logo", 120, 0, 1700), number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500),
   number("logoOpacity", "Opasitas", "Logo", 1, 0, 1, .05),
@@ -51,7 +52,7 @@ export const HIGHLIGHT_FIELDS: HighlightField[] = [
   number("labelBarWidth", "Tebal garis (px)", "Label", 8, 2, 30), number("labelGap", "Jarak garis–teks (px)", "Label", 14, 0, 60),
   number("labelX", "Jarak dari kiri video (px)", "Label", 32, 0, 1000), number("labelY", "Jarak dari atas video (px)", "Label", 32, 0, 1800),
   toggle("labelShadow", "Bayangan teks", "Label"),
-  select("footerType", "Footer", "Footer", "none", ["none", "official-socials", "logo-single"], ["Tanpa footer", "Sosial resmi", "Logo Mokultur"]),
+  select("footerType", "Footer", "Footer", "none", ["none", "official-socials", "logo-single"], ["Tanpa footer", "Sosial resmi", "Logo utama"]),
   number("footerWidth", "Lebar (px)", "Footer", 330, 60, 800), number("footerBottom", "Jarak bawah (px)", "Footer", 140, 0, 1700),
   number("footerOpacity", "Opasitas", "Footer", 1, 0, 1, .05),
 ];
@@ -63,7 +64,7 @@ export const HIGHLIGHT_DEFAULTS = {
   ...Object.fromEntries(HIGHLIGHT_FIELDS.map(f => [f.key, f.default])),
   width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: HIGHLIGHT_SLUG,
   headline: "", labelLine1: "", labelLine2: "",
-  /** Uploaded branding image (`/api/storage/branding/...`), shown after the Mokultur logos. */
+  /** Uploaded branding image (`/api/storage/branding/...`), shown after the brand logos. */
   partnerLogoUrl: "",
 };
 export type HighlightConfig = Record<string, any>;
@@ -89,7 +90,7 @@ export function validateHighlight(input: unknown, duration?: number): string | n
     if (typeof c[key] !== "string" || c[key].length > max) return `${key === "headline" ? "Judul" : "Label"}: teks maksimal ${max} karakter.`;
   }
   if (!validReelsBrandUrl(c.partnerLogoUrl)) return "Logo partner harus gambar yang diunggah ke Mokusocial.";
-  if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== HIGHLIGHT_SLUG) return "Mokultur Highlight menggunakan ukuran tetap 1080 × 1920 (9:16).";
+  if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== HIGHLIGHT_SLUG) return "Template Highlight menggunakan ukuran tetap 1080 × 1920 (9:16).";
   if (c.frameTop + highlightFrameHeight(c) > 1920) return "Bingkai video keluar dari kanvas. Kurangi tinggi atau posisi atas bingkai.";
   const left = highlightHeadlineLeft(c);
   if (left < 0 || left + c.headlineWidth > 1080) return "Judul keluar dari kanvas. Kurangi lebar atau geseran horizontal judul.";
@@ -106,8 +107,10 @@ export function highlightHeadlineHtml(headline: string, boldWeight = 900): strin
   return esc(text).replace(/\*\*([\s\S]+?)\*\*/g, `<strong style="font-weight:${boldWeight}">$1</strong>`).replace(/\n/g, "<br>");
 }
 
-export interface HighlightAssets { mokultur: string; ngobrolin: string; footer: string; font: string; partner?: string }
-export const HIGHLIGHT_ASSETS: HighlightAssets = { mokultur: "/logos/logo-mokultur.png", ngobrolin: "/logos/logo-ngobrolin.png", footer: "/logos/footer-mokultur.png", font: "/fonts/InterVariable.woff2" };
+/** The workspace brand's logos and footer (brandRenderAssets), plus a pre-resolved partner logo. */
+export type HighlightAssets = BrandRenderAssets;
+/** No brand: no brand logos or social footer. Pass brandRenderAssets(workspaceBrand) to draw them. */
+export const HIGHLIGHT_ASSETS: HighlightAssets = brandRenderAssets();
 
 /**
  * Transparent overlay shared by the iframe preview and the server capture; no scripts.
@@ -121,8 +124,7 @@ export function renderHighlightHtml(config: HighlightConfig, assets: HighlightAs
   const img = (src: string, alt: string) => `<img src="${esc(src)}" alt="${alt}" style="display:block;height:${c.logoHeight}px;width:auto;max-width:none;object-fit:contain">`;
   const partner = assets.partner || c.partnerLogoUrl;
   const logoImages = [
-    c.logoType === "dual" || c.logoType === "mokultur" ? img(assets.mokultur, "Mokultur") : "",
-    c.logoType === "dual" || c.logoType === "ngobrolin" ? img(assets.ngobrolin, "Ngobrolin Kultur") : "",
+    ...brandLogos(assets, c.logoType).map((logo) => img(logo.src, esc(logo.alt))),
     partner ? img(partner, "Logo partner") : "",
   ].join("");
   const logos = `<div id="hl-logos" style="position:absolute;top:${c.logoTop}px;left:${c.logoX}px;width:1080px;display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:${c.logoGap}px;opacity:${c.logoOpacity}">${logoImages}</div>`;
@@ -140,7 +142,10 @@ export function renderHighlightHtml(config: HighlightConfig, assets: HighlightAs
 
   // Rounded frame corners: paint the canvas colour outside the rounded rectangle.
   const mask = c.frameRadius > 0 ? `<div id="hl-frame-mask" style="position:absolute;left:0;top:${c.frameTop}px;width:1080px;height:${frameH}px;border-radius:${c.frameRadius}px;box-shadow:0 0 0 ${c.frameRadius * 2}px ${c.canvasBg}"></div>` : "";
-  const footer = c.footerType === "none" ? "" : `<div id="hl-footer" style="position:absolute;left:${(1080 - c.footerWidth) / 2}px;bottom:${c.footerBottom}px;width:${c.footerWidth}px;opacity:${c.footerOpacity}"><img src="${esc(c.footerType === "logo-single" ? assets.mokultur : assets.footer)}" alt="" style="display:block;width:100%;max-height:120px;object-fit:contain"></div>`;
+  const footerImage = c.footerType === "logo-single" ? assets.primaryLogo : assets.socialFooter;
+  const footerInner = c.footerType === "none" ? "" : footerImage ? `<img src="${esc(footerImage)}" alt="" style="display:block;width:100%;max-height:120px;object-fit:contain">`
+    : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: "20px", color: c.headlineColor }) : "";
+  const footer = footerInner ? `<div id="hl-footer" style="position:absolute;left:${(1080 - c.footerWidth) / 2}px;bottom:${c.footerBottom}px;width:${c.footerWidth}px;opacity:${c.footerOpacity}">${footerInner}</div>` : "";
   return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body data-frame-top="${c.frameTop}" data-frame-height="${frameH}">${mask}${logos}${headline}${label}${footer}</body></html>`;
 }
 

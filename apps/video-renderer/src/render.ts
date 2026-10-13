@@ -20,7 +20,8 @@ import { resolveVideoExportQuality } from "@mokusocial/media-processing";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc } from "drizzle-orm";
 import { isPopCultureReel, renderEditorialHtml, editorialVideoFilter, resolveEditorialAsset } from "../../../packages/template-engine/src/index";
-import { resolveNewsRender, newsOverlayOptions, generateNewsOverlayHtml, classicWhiteFilter, getMokulturLogos } from "./news-overlay";
+import { resolveNewsRender, newsOverlayOptions, generateNewsOverlayHtml, classicWhiteFilter } from "./news-overlay";
+import { loadWorkspaceBrand, resolveBrandRenderAssets } from "../../image-renderer/src/brand-assets";
 
 function sanitizeVideoFilename(title: string, fallback = "video"): string {
   const cleaned = title.replace(/\.mp4$/i, "")
@@ -78,7 +79,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   }
 
   const [content] = await db
-    .select({ title: schema.contents.title })
+    .select({ title: schema.contents.title, workspaceId: schema.contents.workspaceId })
     .from(schema.contents)
     .where(eq(schema.contents.id, output.contentId))
     .limit(1);
@@ -104,12 +105,14 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     startedAt: new Date(),
   });
 
+  // The output's workspace brand: logos, social footer and texts come from it, never from constants.
+  const brand = await loadWorkspaceBrand(content?.workspaceId);
   const rawConfig = (output.config || {}) as Record<string, any>;
-  const config = isReelsCard(output.templateId) || isReelsCard(rawConfig.layoutStyle) ? resolveReelsCard(rawConfig)
-    : isMusicLyrics(output.templateId) || isMusicLyrics(rawConfig.layoutStyle) ? resolveMusicLyrics(rawConfig)
+  const config = isReelsCard(output.templateId) || isReelsCard(rawConfig.layoutStyle) ? resolveReelsCard(rawConfig, brand)
+    : isMusicLyrics(output.templateId) || isMusicLyrics(rawConfig.layoutStyle) ? resolveMusicLyrics(rawConfig, brand)
     : isHighlight(output.templateId) || isHighlight(rawConfig.layoutStyle) ? resolveHighlight(rawConfig) : rawConfig;
   const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
-  const news = resolveNewsRender(config, output.name, output.templateId);
+  const news = resolveNewsRender(config, output.name, output.templateId, brand);
   const {
     layoutStyle, headline, category, subtitle, source, mediaFit, mediaScale, mediaOffsetY, blurIntensity,
     customLogoUrl, customFooterUrl, width, height,
@@ -191,6 +194,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
     // Resolve custom logo and footer as base64 data URIs if provided
     // Reels Card and Highlight embed their own branding images in their capture.
+    const brandFiles = await resolveBrandRenderAssets(brand, storage);
     const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle);
     const customLogoDataUri = customLogoUrl && !ownBranding ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
     const customFooterDataUri = customFooterUrl && !ownBranding ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
@@ -203,31 +207,31 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     if (isReelsCard(layoutStyle)) {
       const lease = await acquireRenderBrowser();
       try {
-        await captureReelsCard(lease.browser, config, storage, tmpOverlayPng, tmpCardPng);
+        await captureReelsCard(lease.browser, config, storage, tmpOverlayPng, tmpCardPng, brandFiles);
       } finally {
         await lease.release();
       }
     } else if (isMusicLyrics(layoutStyle)) {
       const lease = await acquireRenderBrowser();
       try {
-        await captureMusicLyrics(lease.browser, config, tmpOverlayPng);
+        await captureMusicLyrics(lease.browser, config, tmpOverlayPng, brandFiles);
       } finally {
         await lease.release();
       }
     } else if (isHighlight(layoutStyle)) {
       const lease = await acquireRenderBrowser();
       try {
-        await captureHighlight(lease.browser, config, storage, tmpOverlayPng);
+        await captureHighlight(lease.browser, config, storage, tmpOverlayPng, brandFiles);
       } finally {
         await lease.release();
       }
     } else {
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
-      logoUrl: getMokulturLogos().mokultur, overlay: true,
+      logoUrl: brandFiles.primaryLogo, brand, overlay: true,
       secondaryCropX: config.secondaryCropX as number, secondaryCropY: config.secondaryCropY as number,
       style: { ...config, ...(config.editorialStyle || {}) },
-    }) : generateNewsOverlayHtml(newsOverlayOptions(news, customLogoDataUri, customFooterDataUri));
+    }) : generateNewsOverlayHtml(newsOverlayOptions(news, customLogoDataUri, customFooterDataUri, brandFiles));
 
     await withBrowserContext(renderBrowserPool, {
       viewport: { width, height }, deviceScaleFactor: 1,

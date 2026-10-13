@@ -5,6 +5,10 @@ import {
   CLASSIC_WHITE_LAYOUT_KEYS, CLASSIC_WHITE_SIZES, TEMPLATE_DEFAULT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteMediaPatch,
   pickTemplateDefaultConfig, resolveTemplateConfig, validateClassicWhiteLayout, validateTemplateDefaultConfig,
 } from "../packages/template-engine/src";
+import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
+
+// Mokultur's workspace brand (migration 0017): the overlay embeds its logos as the worker does.
+const MOKULTUR_FILES = await mokulturFileAssets();
 
 // Same matrix the baseline was recorded with (see tests/fixtures/classic_white_overlay_baseline.json).
 const BASE = {
@@ -38,9 +42,9 @@ const normalize = (html: string) => html.replace(/data:image\/[a-z+]+;base64,[A-
 const sha256 = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex");
 function overlay(raw: Record<string, unknown>) {
   const { __defaults, __customLogo, ...rest } = raw as any;
-  const config: Record<string, any> = { ...(__defaults ? resolveTemplateConfig(__defaults) : {}), ...BASE, ...rest };
-  const render = resolveNewsRender(config, undefined, "tmpl_mokultur_white_reels");
-  const html = generateNewsOverlayHtml(newsOverlayOptions(render, __customLogo ? "data:image/png;base64,QUJD" : "", __customLogo ? "data:image/png;base64,REVG" : ""));
+  const config: Record<string, any> = { ...(__defaults ? resolveTemplateConfig(__defaults, undefined, undefined, MOKULTUR) : {}), ...BASE, ...rest };
+  const render = resolveNewsRender(config, undefined, "tmpl_mokultur_white_reels", MOKULTUR);
+  const html = generateNewsOverlayHtml(newsOverlayOptions(render, __customLogo ? "data:image/png;base64,QUJD" : "", __customLogo ? "data:image/png;base64,REVG" : "", MOKULTUR_FILES));
   return { render, html: normalize(html) };
 }
 

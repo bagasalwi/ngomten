@@ -1,24 +1,23 @@
 /**
  * Overlay HTML (transparent PNG source) and the ffmpeg composition for the flat news layouts:
- * Mokultur Classic White ("mokultur-white"), headline-top, breaking-bottom, split and cinematic.
- * Pure functions, no database: renderVideo() and the tests call the same code.
+ * Classic White ("mokultur-white"), headline-top, breaking-bottom, split and cinematic.
+ * Pure functions, no database: renderVideo() and the tests call the same code. Logos, the social
+ * footer and the brand texts come from the output's workspace brand (BrandAssets); an element the
+ * brand has nothing for is left out.
  */
-import fsSync from "node:fs";
-import path from "node:path";
-import { classicWhiteMediaOffsetX, classicWhiteOffset, classicWhiteShiftCss, classicWhiteSourceType, isPopCultureReel, getBuiltInTemplateDefaults } from "../../../packages/template-engine/src/index";
-
-let cachedMokulturLogoDataUri: string | null = null;
-let cachedNgobrolinLogoDataUri: string | null = null;
-let cachedFooterLogoDataUri: string | null = null;
+import {
+  classicWhiteMediaOffsetX, classicWhiteOffset, classicWhiteShiftCss, classicWhiteSourceType, isPopCultureReel, getBuiltInTemplateDefaults,
+  EMPTY_BRAND, brandAssets, brandLabel, brandLogos, brandSocialFooterHtml, type BrandAssets, type WorkspaceBrand,
+} from "../../../packages/template-engine/src/index";
 
 /**
  * Render inputs for the flat news layouts, with the same fallbacks renderVideo() always used.
  * Classic White also gets its element offsets and source size (0 / 1 when unset).
  */
-export function resolveNewsRender(config: Record<string, any>, outputName?: string | null, templateId?: string | null) {
+export function resolveNewsRender(config: Record<string, any>, outputName?: string | null, templateId?: string | null, brand: WorkspaceBrand = EMPTY_BRAND) {
   const builtInDefaults = getBuiltInTemplateDefaults(config.layoutStyle || templateId || undefined);
   const layoutStyle = config.layoutStyle || "headline-top";
-  const headline = config.headline || outputName || "Mokultur Reel";
+  const headline = config.headline || outputName || [brand.name, "Reel"].filter(Boolean).join(" ");
   const category = config.category || "BERITA KULTUR";
   const categoryBg = config.categoryBg || (layoutStyle === "mokultur-white" ? "#F1FF32" : "#E53E3E");
   const categoryColor = config.categoryColor || (layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
@@ -29,8 +28,8 @@ export function resolveNewsRender(config: Record<string, any>, outputName?: stri
   const headlineLetterSpacing = config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : Number(builtInDefaults.headlineLetterSpacing ?? -0.8);
   const subtitle = config.subtitle || "";
   const subtitleColor = config.subtitleColor || (layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0");
-  const source = config.source || "@mokultur";
-  const watermark = config.watermark || "MOKULTUR";
+  const source = config.source || brand.instagram;
+  const watermark = config.watermark || brand.watermark;
   const mediaFit = config.mediaFit || builtInDefaults.mediaFit || (layoutStyle === "mokultur-white" ? "contain" : "blur-backdrop");
   const mediaScale = config.mediaScale !== undefined ? config.mediaScale : Number(builtInDefaults.mediaScale ?? 1.0);
   const mediaOffsetY = config.mediaOffsetY !== undefined ? config.mediaOffsetY : 0;
@@ -80,9 +79,10 @@ export function resolveNewsRender(config: Record<string, any>, outputName?: stri
 }
 export type NewsRender = ReturnType<typeof resolveNewsRender>;
 
-/** generateNewsOverlayHtml() options for a resolved render. */
-export function newsOverlayOptions(r: NewsRender, customLogoDataUri = "", customFooterDataUri = ""): Parameters<typeof generateNewsOverlayHtml>[0] {
+/** generateNewsOverlayHtml() options for a resolved render; `assets` are the workspace brand's images. */
+export function newsOverlayOptions(r: NewsRender, customLogoDataUri = "", customFooterDataUri = "", assets: BrandAssets = brandAssets()): Parameters<typeof generateNewsOverlayHtml>[0] {
   return {
+    brandAssets: assets,
     width: r.width,
     height: r.height,
     category: r.category,
@@ -146,54 +146,9 @@ export function hexToRgba(value: string, alpha: number): string {
   return `rgba(${number >> 16}, ${(number >> 8) & 255}, ${number & 255}, ${alpha})`;
 }
 
-export function getMokulturLogos(): { mokultur: string; ngobrolin: string; footer: string } {
-  if (!cachedMokulturLogoDataUri) {
-    const candidates = [
-      path.resolve(__dirname, "../../web/static/logos/logo-mokultur.png"),
-      path.resolve(process.cwd(), "apps/web/static/logos/logo-mokultur.png"),
-      "/home/bagas/www/mokusocial/apps/web/static/logos/logo-mokultur.png",
-    ];
-    const found = candidates.find((p) => fsSync.existsSync(p));
-    if (found) {
-      cachedMokulturLogoDataUri = `data:image/png;base64,${fsSync.readFileSync(found).toString("base64")}`;
-    } else {
-      cachedMokulturLogoDataUri = "";
-    }
-  }
-  if (!cachedNgobrolinLogoDataUri) {
-    const candidates = [
-      path.resolve(__dirname, "../../web/static/logos/logo-ngobrolin.png"),
-      path.resolve(process.cwd(), "apps/web/static/logos/logo-ngobrolin.png"),
-      "/home/bagas/www/mokusocial/apps/web/static/logos/logo-ngobrolin.png",
-    ];
-    const found = candidates.find((p) => fsSync.existsSync(p));
-    if (found) {
-      cachedNgobrolinLogoDataUri = `data:image/png;base64,${fsSync.readFileSync(found).toString("base64")}`;
-    } else {
-      cachedNgobrolinLogoDataUri = "";
-    }
-  }
-  if (!cachedFooterLogoDataUri) {
-    const candidates = [
-      path.resolve(__dirname, "../../web/static/logos/footer-mokultur.png"),
-      path.resolve(process.cwd(), "apps/web/static/logos/footer-mokultur.png"),
-      "/home/bagas/www/mokusocial/apps/web/static/logos/footer-mokultur.png",
-    ];
-    const found = candidates.find((p) => fsSync.existsSync(p));
-    if (found) {
-      cachedFooterLogoDataUri = `data:image/png;base64,${fsSync.readFileSync(found).toString("base64")}`;
-    } else {
-      cachedFooterLogoDataUri = "";
-    }
-  }
-  return {
-    mokultur: cachedMokulturLogoDataUri || "",
-    ngobrolin: cachedNgobrolinLogoDataUri || "",
-    footer: cachedFooterLogoDataUri || "",
-  };
-}
-
 export function generateNewsOverlayHtml(opts: {
+  /** The workspace brand's logos and social footer (data URIs in the renderer) and its texts. */
+  brandAssets?: BrandAssets;
   width: number;
   height: number;
   category: string;
@@ -273,9 +228,9 @@ export function generateNewsOverlayHtml(opts: {
     sourceOffsetX = 0, sourceOffsetY = 0,
     footerOffsetX = 0, footerOffsetY = 0,
     sourceScale = 1,
+    brandAssets: assets = brandAssets(),
   } = opts;
-
-  const { mokultur: logoMokulturData, ngobrolin: logoNgobrolinData, footer: footerLogoData } = getMokulturLogos();
+  const brand = assets.brand;
 
   // Helper 1: Dynamic Markdown Bold Parser
   const parsedHeadline = escapeHtml(headline).replace(
@@ -302,22 +257,21 @@ export function generateNewsOverlayHtml(opts: {
     )
     .join(" ");
 
-  // Helper 3: Logo Resolver
+  // Helper 3: Logo Resolver (brandLogos maps logoType onto the brand; missing logos are skipped)
   const resolveLogoHtml = (pos: "center" | "left" | "right" = "center", extraCss: string = "") => {
-    if (logoType === "none") return "";
+    const logos = brandLogos(assets, logoType, customLogoDataUri);
+    if (!logos.length) return "";
     const logoH = Math.round(48 * (logoScale || 0.8));
     const justify = pos === "center" ? "center" : pos === "left" ? "flex-start" : "flex-end";
-    if (logoType === "dual") {
+    if (logos.length === 2) {
       return `
         <div style="display: flex; justify-content: ${justify}; align-items: center; gap: 16px; ${extraCss}">
-          <img src="${logoMokulturData}" style="height: ${logoH}px; object-fit: contain;" />
-          <img src="${logoNgobrolinData}" style="height: ${logoH}px; object-fit: contain;" />
+          <img src="${logos[0].src}" style="height: ${logoH}px; object-fit: contain;" />
+          <img src="${logos[1].src}" style="height: ${logoH}px; object-fit: contain;" />
         </div>
       `;
     }
-    let src = logoMokulturData;
-    if (logoType === "ngobrolin") src = logoNgobrolinData;
-    else if (logoType === "custom" && customLogoDataUri) src = customLogoDataUri;
+    const src = logos[0].src;
     return `
       <div style="display: flex; justify-content: ${justify}; align-items: center; ${extraCss}">
         <img src="${src}" style="height: ${logoH}px; object-fit: contain;" />
@@ -331,22 +285,32 @@ export function generateNewsOverlayHtml(opts: {
     const wmH = Math.round(28 * (watermarkScale || 1.0));
     const isDarkLayout = layoutStyle !== "mokultur-white";
     const invertFilter = (isDarkLayout && footerType === "official-socials") ? "filter: brightness(0) invert(1); opacity: 0.92;" : "";
+    // Without a footer image the social footer is drawn from the brand's handles.
+    const socialsHtml = () => {
+      const socials = brandSocialFooterHtml(brand, { fontSize: `${Math.round(wmH * 0.75)}px`, color: isDarkLayout ? "#FFFFFF" : "#000000" });
+      return socials ? `
+        <div style="display: flex; justify-content: center; align-items: center; ${extraCss}">${socials}</div>
+      ` : "";
+    };
     if (footerType === "official-socials") {
+      if (!assets.socialFooter) return socialsHtml();
       return `
         <div style="display: flex; justify-content: center; align-items: center; ${extraCss}">
-          <img src="${footerLogoData || logoMokulturData}" style="height: ${wmH}px; object-fit: contain; ${invertFilter}" />
+          <img src="${assets.socialFooter}" style="height: ${wmH}px; object-fit: contain; ${invertFilter}" />
         </div>
       `;
     }
     if (footerType === "logo-single") {
+      if (!assets.primaryLogo) return "";
       return `
         <div style="display: flex; justify-content: center; align-items: center; ${extraCss}">
-          <img src="${logoMokulturData}" style="height: ${wmH}px; object-fit: contain;" />
+          <img src="${assets.primaryLogo}" style="height: ${wmH}px; object-fit: contain;" />
         </div>
       `;
     }
     if (footerType === "custom") {
-      const src = customFooterDataUri || footerLogoData || logoMokulturData;
+      const src = customFooterDataUri || assets.socialFooter || assets.primaryLogo;
+      if (!src) return socialsHtml();
       return `
         <div style="display: flex; justify-content: center; align-items: center; ${extraCss}">
           <img src="${src}" style="height: ${wmH}px; object-fit: contain;" />
@@ -354,9 +318,11 @@ export function generateNewsOverlayHtml(opts: {
       `;
     }
     // Text watermark
+    const text = watermark || brand.instagram;
+    if (!text) return "";
     return `
       <div style="display: flex; justify-content: center; align-items: center; font-family: 'JetBrains Mono', 'Inter', monospace; font-weight: 900; font-size: ${Math.round(20 * (watermarkScale || 1.0))}px; letter-spacing: 2px; color: ${isDarkLayout ? '#CBD5E1' : '#64748B'}; text-transform: uppercase; ${extraCss}">
-        ${escapeHtml(watermark || "@mokultur")}
+        ${escapeHtml(text)}
       </div>
     `;
   };
@@ -478,7 +444,7 @@ export function generateNewsOverlayHtml(opts: {
         }
         <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 19px; color: #94A3B8;">
           <span>${escapeHtml(source)}</span>
-          <span style="font-weight: 700; color: #E2E8F0;">${escapeHtml(taglineCopy || "MOKULTUR PERSPEKTIF")}</span>
+          <span style="font-weight: 700; color: #E2E8F0;">${escapeHtml(taglineCopy || brandLabel(brand, "PERSPEKTIF"))}</span>
         </div>
       </div>
       ${footerType !== 'none' && footerType !== 'text' ? `<div style="position: absolute; bottom: 35px; left: 0; right: 0;">${resolveFooterHtml()}</div>` : ''}
@@ -543,7 +509,7 @@ export function generateNewsOverlayHtml(opts: {
         }
         <div style="display: flex; justify-content: space-between; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 19px; color: #94A3B8; border-top: ${showSubtitle && subtitle ? '1px solid rgba(255,255,255,0.1)' : 'none'}; padding-top: ${showSubtitle && subtitle ? '12px' : '0'};">
           <span>${escapeHtml(source)}</span>
-          <span style="font-weight: 700; color: #E2E8F0;">${escapeHtml(taglineCopy || "MOKULTUR NEWS")}</span>
+          <span style="font-weight: 700; color: #E2E8F0;">${escapeHtml(taglineCopy || brand.tagline)}</span>
         </div>
       </div>
       ${footerType !== 'none' && footerType !== 'text' ? `<div style="position: absolute; bottom: 35px; left: 0; right: 0;">${resolveFooterHtml()}</div>` : ''}

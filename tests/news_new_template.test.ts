@@ -4,6 +4,7 @@ import {
   renderMokulturNewsNewHtml,
   templateRegistry,
 } from "../packages/template-engine/src";
+import { MOKULTUR } from "./helpers/mokultur-brand";
 
 test("Mokultur News New is a single-output image template with three source slots", () => {
   const template = templateRegistry.get("tmpl_mokultur_news_new_images");
@@ -36,6 +37,7 @@ test("Mokultur News New renders adaptive panels and escapes editorial copy", () 
 test("Mokultur News New uses a flat copy panel, centered logo, and compact editable category", () => {
   const html = renderMokulturNewsNewHtml({
     highlight: "Kategori pilihan",
+    logoUrl: MOKULTUR.primaryLogoUrl, brand: MOKULTUR,
     headline: "Berita terbaru",
     images: [{ url: "/one.jpg" }],
   });

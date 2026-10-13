@@ -4,6 +4,7 @@ import { renderCinemaImageHtml } from "./cinema-images";
 import { renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
+import type { WorkspaceBrand } from "./brand";
 
 export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image";
 
@@ -26,8 +27,9 @@ export interface ImageSlideInput {
   content: Record<string, any>;
   /** URL gambar yang sudah di-resolve oleh pemanggil (storage URL, route renderer, dsb). */
   images: { primary?: string; secondary?: string; tertiary?: string };
+  /** The workspace brand's main logo (resolved URL or data URI); empty = no logo. */
   logoUrl?: string;
-  /** Ngobrolin Kultur logo for designs with a double-logo option. */
+  /** The brand's second logo, for designs with a double-logo option. */
   logoAltUrl?: string;
   footerUrl?: string;
   /**
@@ -36,6 +38,8 @@ export interface ImageSlideInput {
    */
   customFooterUrl?: string;
   style: Record<string, any>;
+  /** The workspace brand: logo names, handles and default texts. Missing = an empty brand. */
+  brand?: WorkspaceBrand;
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -52,7 +56,7 @@ export function slideEditorialCopy(slideType: string | undefined, content: Recor
  * Menambah template baru cukup di sini, bukan di tiap renderer.
  */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
-  const { design, content: c, images, logoUrl } = input;
+  const { design, content: c, images, logoUrl, brand } = input;
   // A resolved custom footer travels as the footer image, so every design picks it up unchanged.
   const useResolvedFooter = Boolean(input.customFooterUrl) && input.style?.footerType === "custom";
   const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
@@ -66,16 +70,16 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     });
   }
 
-  if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, style });
+  if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style });
 
-  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, style });
+  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style });
 
-  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, style });
+  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style });
 
   if (design === "fact-card") {
     return renderMokulturFactCardHtml({
       highlight: text(c.badge), headline, facts: text(c.facts), source: text(c.source),
-      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, style,
+      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style,
     });
   }
 
@@ -87,7 +91,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
         { url: images.secondary || "", cropX: num(c.secondaryCropX), cropY: num(c.secondaryCropY) },
         { url: images.tertiary || "", cropX: num(c.tertiaryCropX), cropY: num(c.tertiaryCropY) },
       ],
-      logoUrl, footerUrl, style,
+      logoUrl, footerUrl, brand, style,
     });
   }
 
@@ -97,7 +101,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     // Inset hanya dipakai Spotlight; desain lain mengabaikannya (sama seperti render server sebelumnya).
     secondaryImageUrl: design === "spotlight" ? images.secondary : undefined,
     headline, category: text(c.badge), summary, source: text(c.source),
-    logoUrl, footerUrl,
+    logoUrl, footerUrl, brand,
     cropX: num(c.cropX), cropY: num(c.cropY),
     secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
     style,

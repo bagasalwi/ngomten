@@ -8,12 +8,13 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import { FOOTER_LABELS, LOGO_LABELS, uploadBrandingImage } from "$lib/brand-kits";
   import {
-    BRAND_KIT_LIMITS, EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, MOKULTUR_BRAND_KIT, BRAND_KIT_LOGO_VARIANTS,
-    applyBrandKit, getBuiltInTemplateDefaults, validateBrandKit, validateBrandKitName,
-    type BrandKit, type BrandKitRecord,
+    BRAND_KIT_LIMITS, EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, DEFAULT_BRAND_KIT, BRAND_KIT_LOGO_VARIANTS,
+    applyBrandKit, brandEditorialInput, getBuiltInTemplateDefaults, validateBrandKit, validateBrandKitName,
+    type BrandKit, type BrandKitRecord, type WorkspaceBrand,
   } from "@mokusocial/template-engine";
 
-  export let data: { kits: BrandKitRecord[]; loadError?: string; mokulturKit?: BrandKit };
+  export let data: { kits: BrandKitRecord[]; loadError?: string; brandKit?: BrandKit; brand?: WorkspaceBrand };
+  $: workspaceName = $page.data?.workspace?.name || "Brand workspace";
 
   let kits: BrandKitRecord[] = data.kits || [];
   $: canEdit = $page.data?.workspaceRole === "admin";
@@ -25,7 +26,7 @@
   let editingId = "";
   let name = "";
   let isDefault = false;
-  let kit: BrandKit = structuredClone(MOKULTUR_BRAND_KIT);
+  let kit: BrandKit = structuredClone(DEFAULT_BRAND_KIT);
   let formError = "";
   let saving = false;
   let uploading: "" | "logo" | "footer" = "";
@@ -44,7 +45,7 @@
     editingId = record?.id || "";
     name = record?.name || presetName;
     isDefault = record?.isDefault ?? !kits.length;
-    kit = structuredClone(record?.config || preset || MOKULTUR_BRAND_KIT);
+    kit = structuredClone(record?.config || preset || DEFAULT_BRAND_KIT);
     formError = "";
     editorOpen = true;
   }
@@ -55,11 +56,12 @@
   $: previewInput = {
     design: "classic" as const,
     headline: "Cerita **di balik** layar",
-    category: "Know Your Culture",
+    category: data.brand?.category || "Kategori",
     summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.",
     source: "© Pemilik karya",
     imageUrl: SAMPLE_IMAGE,
     style: applyBrandKit("editorial", previewBase, kit, { design: "classic" }),
+    ...brandEditorialInput(data.brand),
   };
 
   function setOptionalNumber(target: "logo" | "footer", value: string) {
@@ -169,7 +171,7 @@
     </div>
     {#if canEdit}
       <div class="col-12 col-sm-auto d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline-secondary" on:click={() => openEditor(undefined, data.mokulturKit || MOKULTUR_BRAND_KIT, "Mokultur")}><Icon name="sparkles" size={16} class="me-1" />Buat dari gaya Mokultur</button>
+        <button type="button" class="btn btn-outline-secondary" on:click={() => openEditor(undefined, data.brandKit || DEFAULT_BRAND_KIT, workspaceName)}><Icon name="sparkles" size={16} class="me-1" />Buat dari brand workspace</button>
         <button type="button" class="btn btn-primary" on:click={() => openEditor(undefined, undefined, "")}><Icon name="plus" size={16} class="me-1" />Brand kit baru</button>
       </div>
     {/if}
@@ -214,9 +216,9 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="palette" size={40} /></div>
       <p class="empty-title">Belum ada brand kit</p>
-      <p class="empty-subtitle text-secondary">Mulai dari gaya Mokultur yang sudah dipakai, lalu sesuaikan untuk Ngobrolin Kultur atau kampanye lain.</p>
+      <p class="empty-subtitle text-secondary">Mulai dari warna brand workspace dan gaya template yang sudah dipakai, lalu sesuaikan untuk rubrik atau kampanye lain.</p>
       {#if canEdit}
-        <div class="empty-action"><button type="button" class="btn btn-outline-secondary" on:click={() => openEditor(undefined, data.mokulturKit || MOKULTUR_BRAND_KIT, "Mokultur")}><Icon name="sparkles" size={16} class="me-1" />Buat dari gaya Mokultur</button></div>
+        <div class="empty-action"><button type="button" class="btn btn-outline-secondary" on:click={() => openEditor(undefined, data.brandKit || DEFAULT_BRAND_KIT, workspaceName)}><Icon name="sparkles" size={16} class="me-1" />Buat dari brand workspace</button></div>
       {/if}
     </div>
   </div>
@@ -232,7 +234,7 @@
       <div class="modal-body brand-kit-form">
         <div class="brand-kit-form__fields">
           <label class="ins-label">Nama
-            <input class="form-control" type="text" bind:value={name} maxlength={BRAND_KIT_LIMITS.nameMax} placeholder="Contoh: Ngobrolin Kultur" required />
+            <input class="form-control" type="text" bind:value={name} maxlength={BRAND_KIT_LIMITS.nameMax} placeholder="Contoh: Rubrik musik" required />
           </label>
 
           <fieldset class="brand-kit-group">
@@ -287,7 +289,7 @@
                   <input class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} on:change={(event) => upload(event, "logo")} />
                 </label>
               </div>
-              <p class="form-hint mb-0">Logo unggahan dipakai di video. Template gambar tetap memakai logo Mokultur.</p>
+              <p class="form-hint mb-0">Logo unggahan dipakai di video. Template gambar tetap memakai logo dari halaman Brand.</p>
             {/if}
           </fieldset>
 
@@ -309,7 +311,7 @@
                 <input class="form-control tabular-nums" type="number" min={BRAND_KIT_LIMITS.scaleMin} max={BRAND_KIT_LIMITS.scaleMax} step="0.1" placeholder="Ikuti template" value={kit.footer.scale ?? ""} on:input={(event) => setOptionalNumber("footer", event.currentTarget.value)} />
               </label>
               <label class="ins-label">Teks footer
-                <input class="form-control" type="text" maxlength={BRAND_KIT_LIMITS.footerTextMax} placeholder="@mokultur" value={kit.footer.text ?? ""} on:input={(event) => (kit = { ...kit, footer: { ...kit.footer, text: event.currentTarget.value } })} />
+                <input class="form-control" type="text" maxlength={BRAND_KIT_LIMITS.footerTextMax} placeholder={data.brand?.instagram || "@akun"} value={kit.footer.text ?? ""} on:input={(event) => (kit = { ...kit, footer: { ...kit.footer, text: event.currentTarget.value } })} />
               </label>
             </div>
             {#if kit.footer.type === "custom"}
@@ -323,7 +325,7 @@
             {/if}
           </fieldset>
 
-          <label class="form-check mb-0"><input class="form-check-input" type="checkbox" bind:checked={isDefault} /><span class="form-check-label">Jadikan brand kit default</span><span class="form-hint d-block">Brand kit default otomatis dipakai untuk setiap output baru (kecuali Mokultur Music). Output yang sudah ada tidak berubah.</span></label>
+          <label class="form-check mb-0"><input class="form-check-input" type="checkbox" bind:checked={isDefault} /><span class="form-check-label">Jadikan brand kit default</span><span class="form-hint d-block">Brand kit default otomatis dipakai untuk setiap output baru (kecuali Music). Output yang sudah ada tidak berubah.</span></label>
         </div>
 
         <aside class="brand-kit-form__preview" aria-label="Contoh tampilan">

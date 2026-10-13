@@ -10,7 +10,9 @@ import { EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, type EditorialFontId, t
 import { isPopCultureReel, imageDesignForTemplate } from "./editorial-designs";
 import { REELS_CARD_DEFAULTS, isReelsCard, resolveReelsCard, validReelsBrandUrl } from "./reels-card";
 import { isHighlight } from "./highlight";
+import { EMPTY_BRAND, type WorkspaceBrand } from "./brand";
 
+/** Logo choice keys (see brand.ts LOGO_CHOICES): mokultur = main logo, ngobrolin = second logo, dual = both, custom = an upload. */
 export type BrandKitLogoVariant = "mokultur" | "ngobrolin" | "dual" | "custom";
 export const BRAND_KIT_LOGO_VARIANTS: BrandKitLogoVariant[] = ["mokultur", "ngobrolin", "dual", "custom"];
 export const BRAND_KIT_ALIGNMENTS: EditorialTextAlign[] = ["left", "center", "right"];
@@ -27,7 +29,7 @@ export interface BrandKitLogo {
 
 export interface BrandKitFooter {
   type: EditorialFooterType;
-  /** Text footer copy, e.g. "@mokultur". */
+  /** Text footer copy, e.g. an Instagram handle. */
   text?: string;
   /** Uploaded footer image; required for `custom`. */
   customUrl?: string;
@@ -65,8 +67,8 @@ export interface BrandKitRecord {
 }
 
 /**
- * - `reels-card`: Mokultur Reels Card video overlay (flat REELS_CARD_FIELDS keys).
- * - `highlight`: Mokultur Highlight (flat HIGHLIGHT_FIELDS keys).
+ * - `reels-card`: Reels Card video overlay (flat REELS_CARD_FIELDS keys).
+ * - `highlight`: Highlight (flat HIGHLIGHT_FIELDS keys).
  * - `video`: Classic White and the older video layouts (flat keys), plus the pop-culture
  *   reels, whose look lives in `editorialStyle`.
  * - `editorial`: image/carousel EditorialStyleOverrides (output `editorialStyle` or a slide's styleOverrides).
@@ -139,43 +141,46 @@ export function normalizeBrandKit(input: BrandKit): BrandKit {
   };
 }
 
-/** Editorial emphasis colour used when no reels setting carries one. */
-const MOKULTUR_ACCENT = "#AD171C";
+/** The templates' own emphasis colour (bold headline words) when neither the brand nor a reels setting has one. */
+const DEFAULT_ACCENT = "#AD171C";
 const REELS_FONT_BY_ID: Partial<Record<EditorialFontId, string>> = { inter: "Inter", arial: "Arial", georgia: "Georgia" };
 const FONT_ID_BY_REELS: Record<string, EditorialFontId> = { Inter: "inter", Arial: "arial", Georgia: "georgia" };
 
 /**
- * "Buat dari gaya Mokultur": a kit read from the Reels Card defaults (built-in plus
- * any admin-saved default), so it starts from the house style editors already use.
+ * "Buat dari brand workspace": a kit read from the workspace brand's colours and handle on top of
+ * the Reels Card defaults (built-in plus any admin-saved default), so it starts from the house
+ * style editors already use. The brand's accent, ink and highlight win over the reels colours.
  */
-export function mokulturBrandKit(reelsDefaults: Record<string, any> = {}): BrandKit {
+export function brandKitFromWorkspace(brand: WorkspaceBrand = EMPTY_BRAND, reelsDefaults: Record<string, any> = {}): BrandKit {
   const c = resolveReelsCard({ ...REELS_CARD_DEFAULTS, ...reelsDefaults });
   const hex = (value: unknown, fallback: string) => typeof value === "string" && HEX.test(value) ? value.toUpperCase() : fallback;
   const logoVariant: BrandKitLogoVariant = c.logoType === "custom" && validReelsBrandUrl(c.customLogoUrl) && c.customLogoUrl ? "custom"
     : BRAND_KIT_LOGO_VARIANTS.includes(c.logoType) && c.logoType !== "custom" ? c.logoType : "dual";
   const footerType: EditorialFooterType = c.footerType === "custom" && !(c.customFooterUrl && validReelsBrandUrl(c.customFooterUrl)) ? "official-socials"
     : EDITORIAL_FOOTER_TYPES.includes(c.footerType) ? c.footerType : "official-socials";
+  const footerText = (typeof c.watermark === "string" && c.watermark.trim() ? c.watermark : brand.instagram).slice(0, BRAND_KIT_LIMITS.footerTextMax);
   const kit: BrandKit = {
-    accent: MOKULTUR_ACCENT,
-    ink: hex(c.headlineColor, "#000000"),
+    accent: hex(brand.accent, DEFAULT_ACCENT),
+    ink: hex(brand.ink, hex(c.headlineColor, "#000000")),
     background: hex(c.cardBg, "#FFFFFF"),
     mutedText: hex(c.subtitleColor, "#475569"),
-    categoryBackground: hex(c.categoryBg, "#F1FF32"),
+    categoryBackground: hex(brand.highlight, hex(c.categoryBg, "#F1FF32")),
     categoryText: hex(c.categoryColor, "#000000"),
     categoryRadius: inRange(c.badgeRadius, 0, BRAND_KIT_LIMITS.radiusMax) ? c.badgeRadius : 8,
     headlineFont: FONT_ID_BY_REELS[c.headlineFont] || "inter",
     bodyFont: FONT_ID_BY_REELS[c.subtitleFont] || "inter",
     logo: { variant: logoVariant, ...(logoVariant === "custom" ? { customUrl: c.customLogoUrl } : {}) },
-    footer: { type: footerType, text: typeof c.watermark === "string" && c.watermark.trim() ? c.watermark.slice(0, BRAND_KIT_LIMITS.footerTextMax) : "@mokultur", ...(footerType === "custom" ? { customUrl: c.customFooterUrl } : {}) },
+    footer: { type: footerType, ...(footerText ? { text: footerText } : {}), ...(footerType === "custom" ? { customUrl: c.customFooterUrl } : {}) },
   };
-  return validateBrandKit(kit) ? MOKULTUR_BRAND_KIT : kit;
+  return validateBrandKit(kit) ? DEFAULT_BRAND_KIT : kit;
 }
 
-export const MOKULTUR_BRAND_KIT: BrandKit = {
-  accent: MOKULTUR_ACCENT, ink: "#000000", background: "#FFFFFF", mutedText: "#475569",
+/** Starting point for a new kit: the templates' house look, both brand logos and the social footer. */
+export const DEFAULT_BRAND_KIT: BrandKit = {
+  accent: DEFAULT_ACCENT, ink: "#000000", background: "#FFFFFF", mutedText: "#475569",
   categoryBackground: "#F1FF32", categoryText: "#000000", categoryRadius: 8,
   headlineFont: "inter", bodyFont: "inter",
-  logo: { variant: "dual" }, footer: { type: "official-socials", text: "@mokultur" },
+  logo: { variant: "dual" }, footer: { type: "official-socials" },
 };
 
 /** Editorial designs that draw the shared footer (editorialFooterHtml). */
@@ -208,7 +213,7 @@ function applyEditorial(style: Record<string, any>, kit: BrandKit, design?: stri
   next.backgroundColor = kit.background;
   if (kit.logo.scale !== undefined) next.logoScale = kit.logo.scale;
   if (kit.logo.position !== undefined) next.logoPosition = kit.logo.position;
-  // Only the single image draws Ngobrolin/dual logos; no image design takes an uploaded logo.
+  // Only the single image draws the second/both brand logos; no image design takes an uploaded logo.
   if ((!design || design === "single-image") && kit.logo.variant !== "custom") next.logoVariant = kit.logo.variant;
   if (!design || FOOTER_DESIGNS.includes(design)) {
     next.footerType = kit.footer.type;
@@ -253,9 +258,9 @@ function applyReelsCard(config: Record<string, any>, kit: BrandKit): Record<stri
 }
 
 /**
- * Highlight: the per-line headline boxes are the Mokultur badge look, so they follow the kit's
+ * Highlight: the per-line headline boxes are the badge look, so they follow the kit's
  * category colours (the kit's accent is the editorial emphasis red, which would turn the neon
- * boxes red). Canvas ← background; Mokultur logos ← logo variant; an uploaded kit logo becomes
+ * boxes red). Canvas ← background; brand logos ← logo variant; an uploaded kit logo becomes
  * the partner logo. Headline/label text, footer and video framing stay as they are.
  */
 function applyHighlight(config: Record<string, any>, kit: BrandKit): Record<string, any> {

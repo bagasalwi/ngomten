@@ -3,12 +3,13 @@ import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
 import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { escapeEditorialText, formatEditorialText } from "./editorial-designs";
+import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 
-/** Mokultur Classic White — Kartu Fakta: gambar atas, headline, lalu 2–4 baris fakta singkat. */
+/** Classic White — Kartu Fakta: gambar atas, headline, lalu 2–4 baris fakta singkat. */
 export const MOKULTUR_FACT_CARD_IMAGES: TemplateDefinition = {
   id: "tmpl_mokultur_fact_card_images",
   slug: "mokultur-fact-card-images",
-  name: "Mokultur Kartu Fakta",
+  name: "Kartu Fakta",
   type: "carousel",
   renderer: "html",
   dimensions: { width: 1080, height: 1350 },
@@ -18,14 +19,15 @@ export const MOKULTUR_FACT_CARD_IMAGES: TemplateDefinition = {
       name: "Kartu Fakta",
       description: "Classic White dengan tabel fakta singkat di bawah headline.",
       defaultContent: {
-        badge: "KNOW YOUR CULTURE",
+        // Empty: the badge falls back to the workspace brand's category.
+        badge: "",
         title: "Judul berita",
         facts: "Judul: \nStudio: \nTayang: ",
         source: "",
         image: "",
       },
       fields: [
-        { key: "badge", label: "Kategori", type: "text", default: "KNOW YOUR CULTURE" },
+        { key: "badge", label: "Kategori", type: "text", default: "" },
         { key: "title", label: "Headline", type: "textarea", required: true },
         { key: "facts", label: "Fakta (satu baris: Label: Isi)", type: "textarea" },
         { key: "source", label: "Sumber / Copyright", type: "text" },
@@ -61,6 +63,8 @@ export interface MokulturFactCardInput {
   cropY?: number;
   logoUrl?: string;
   footerUrl?: string;
+  /** The workspace brand (logo name, handles, default category). */
+  brand?: WorkspaceBrand;
   style?: EditorialStyleOverrides | Record<string, any>;
 }
 
@@ -75,12 +79,14 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   const font = (id: string) => EDITORIAL_FONT_OPTIONS.find((f) => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
   const rows = parseFactRows(input.facts);
   const headline = input.headline?.trim() || "Judul berita";
-  const highlight = input.highlight?.trim() || "KNOW YOUR CULTURE";
+  const brand = input.brand || EMPTY_BRAND;
+  const defaultCategory = brand.category.toUpperCase();
+  const highlight = input.highlight?.trim() || defaultCategory;
   const source = input.source?.trim() || "";
   // Headline mengecil bila baris fakta banyak, supaya tetap satu kanvas.
   const baseSize = styles.headline.fontSize || 58;
   const headlineSize = !styles.headline.autoFit ? baseSize : rows.length >= 4 ? Math.min(baseSize, 50) : rows.length === 3 ? Math.min(baseSize, 54) : baseSize;
-  const logo = esc(input.logoUrl || "/logos/logo-mokultur.png");
+  const logo = input.logoUrl ? esc(input.logoUrl) : "";
   const media = input.imageUrl
     ? `<img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%">`
     : `<div class="missing">Pilih gambar utama</div>`;
@@ -108,13 +114,13 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   .footer{margin-top:auto;width:100%}
   ${editorialDecorationCss(styles, ".badge")}
   </style></head><body><main>
-    <div class="media">${media}${styles.logoVisible ? `<div class="logo"><img src="${logo}" alt="Mokultur"></div>` : ""}</div>
+    <div class="media">${media}${styles.logoVisible && logo ? `<div class="logo"><img src="${logo}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}</div>
     <section class="copy">
-      <div class="editorial-category-row">${renderCategoryBadges(highlight, "KNOW YOUR CULTURE", "badge")}</div>
+      <div class="editorial-category-row">${renderCategoryBadges(highlight, defaultCategory, "badge")}</div>
       <h1>${formatEditorialText(headline)}</h1>
       ${factMarkup}
       ${source ? `<div class="source">${esc(source)}</div>` : ""}
-      <div class="footer">${editorialFooterHtml(styles, { footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 2.8)}</div>
+      <div class="footer">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 2.8)}</div>
     </section>
   </main><script>document.fonts.ready.then(()=>document.body.dataset.layoutReady="true")</script>${editorialHighlightScript(styles)}</body></html>`;
 }

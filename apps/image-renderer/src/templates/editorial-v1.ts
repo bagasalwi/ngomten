@@ -1,7 +1,12 @@
+import { EMPTY_BRAND, brandLabel, type WorkspaceBrand } from "@mokusocial/template-engine";
+
+/** The first carousel template ("Editorial V1"), drawn without the editorial composition. */
 export interface SlideRenderContext {
   slideNumber: number;
   totalSlides: number;
   data: Record<string, any>;
+  /** The workspace brand: watermark labels and the Instagram handle. Missing = an empty brand. */
+  brand?: WorkspaceBrand;
   theme?: {
     primaryColor?: string;
     bgColor?: string;
@@ -11,6 +16,7 @@ export interface SlideRenderContext {
 
 export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): string {
   const { slideNumber, totalSlides, data } = ctx;
+  const brand = ctx.brand || EMPTY_BRAND;
   const primaryColor = ctx.theme?.primaryColor || "#E53E3E";
   const bgColor = ctx.theme?.bgColor || "#0C0E12";
   const textColor = ctx.theme?.textColor || "#F8FAFC";
@@ -18,7 +24,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
   let contentHtml = "";
 
   if (slideType === "cover") {
-    const badge = data.badge || "MOKULTUR KULTUR";
+    const badge = data.badge || brandLabel(brand, "KULTUR");
     const title = data.title || "Judul Eksplorasi";
     const subtitle = data.subtitle || "Sebuah kajian naratif dan kultural";
     const bgImage = data.image ? `background-image: linear-gradient(180deg, rgba(12,14,18,0.3) 0%, rgba(12,14,18,0.85) 60%, rgba(12,14,18,0.98) 100%), url('${data.image}');` : "";
@@ -27,7 +33,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
       <div class="cover-container" style="${bgImage}">
         <div class="top-bar">
           <span class="badge">${escapeHtml(badge)}</span>
-          <span class="brand">MOKULTUR</span>
+          <span class="brand">${escapeHtml(brand.watermark)}</span>
         </div>
         <div class="cover-body">
           <div class="accent-line"></div>
@@ -43,7 +49,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
   } else if (slideType === "textImage") {
     const heading = data.heading || "Dinamika Narasi";
     const body = data.body || "";
-    const source = data.source || "Mokultur Arsip";
+    const source = data.source || [brand.name, "Arsip"].filter(Boolean).join(" ");
     const imageHtml = data.image
       ? `<div class="image-box"><img src="${data.image}" alt="visual" /></div>`
       : "";
@@ -51,7 +57,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
     contentHtml = `
       <div class="text-image-container">
         <div class="header">
-          <span class="category-indicator">MOKULTUR TAFSIR</span>
+          <span class="category-indicator">${escapeHtml(brandLabel(brand, "TAFSIR"))}</span>
           <span class="page-indicator">${String(slideNumber).padStart(2, "0")} / ${String(totalSlides).padStart(2, "0")}</span>
         </div>
         <div class="main-content">
@@ -63,7 +69,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
         </div>
         <div class="footer">
           <span class="source-tag">${escapeHtml(source)}</span>
-          <span class="social-handle">@mokultur</span>
+          <span class="social-handle">${escapeHtml(brand.instagram)}</span>
         </div>
       </div>
     `;
@@ -87,15 +93,15 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
           </div>
         </div>
         <div class="footer">
-          <span>MOKULTUR PERSPEKTIF</span>
-          <span class="social-handle">@mokultur</span>
+          <span>${escapeHtml(brandLabel(brand, "PERSPEKTIF"))}</span>
+          <span class="social-handle">${escapeHtml(brand.instagram)}</span>
         </div>
       </div>
     `;
   } else if (slideType === "closing") {
-    const cta = data.cta || "Follow @mokultur untuk eksplorasi kultur pop Jepang lainnya";
-    const handle = data.handle || "@mokultur";
-    const logo = data.logo || "MOKULTUR";
+    const cta = data.cta || (brand.instagram ? `Follow ${brand.instagram} untuk eksplorasi kultur pop Jepang lainnya` : "Simpan dan bagikan jika pembahasan ini bermanfaat.");
+    const handle = data.handle || brand.instagram;
+    const logo = data.logo || brand.watermark;
 
     contentHtml = `
       <div class="closing-container">
@@ -110,7 +116,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
         </div>
         <div class="footer">
           <span>Simpan & Bagikan</span>
-          <span>© MOKULTUR</span>
+          <span>${brand.watermark ? `© ${escapeHtml(brand.watermark)}` : ""}</span>
         </div>
       </div>
     `;

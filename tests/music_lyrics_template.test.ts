@@ -11,6 +11,7 @@ import {
   isReelsCard, REELS_CARD_DEFAULTS, validateReelsCard,
 } from "../packages/template-engine/src";
 import { musicLyricsFfmpegArgs, writeMusicLyricsAss } from "../apps/video-renderer/src/music-lyrics";
+import { MOKULTUR, mokulturUrlAssets } from "./helpers/mokultur-brand";
 
 const lines = [
   { start: 1, end: 3, text: "「さよなら」だけだった", romanized: "\"sayonara\" dake datta", translation: "Hanya \"selamat tinggal\"" },
@@ -85,7 +86,9 @@ test("only lines inside the clip are shown, after the global offset", () => {
 });
 
 test("song card HTML shows title, artist, album and credit, escaped", () => {
-  const html = renderMusicLyricsHtml({ ...config, songTitle: "<b>Idol</b>" });
+  // Mokultur's brand gives the default badge ("<workspace> Music") and the logos.
+  const { badge: _codeDefault, ...withoutBadge } = config;
+  const html = renderMusicLyricsHtml(resolveMusicLyrics({ ...withoutBadge, songTitle: "<b>Idol</b>" }, MOKULTUR), mokulturUrlAssets());
   expect(html).toContain("&lt;b&gt;Idol&lt;/b&gt;");
   expect(html).toContain("YOASOBI");
   expect(html).toContain("THE BOOK");

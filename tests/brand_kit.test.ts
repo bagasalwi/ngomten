@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
-  MOKULTUR_BRAND_KIT, REELS_CARD_DEFAULTS, applyBrandKit, applyBrandKitToSlideStyle, brandKitFamilyFor, getBuiltInTemplateDefaults,
-  mokulturBrandKit, normalizeBrandKit, renderEditorialHtml, renderReelsCardHtml, renderSingleImageHtml, resolveEditorialStyles,
+  DEFAULT_BRAND_KIT, REELS_CARD_DEFAULTS, applyBrandKit, applyBrandKitToSlideStyle, brandKitFamilyFor, getBuiltInTemplateDefaults,
+  brandKitFromWorkspace, normalizeBrandKit, renderEditorialHtml, renderReelsCardHtml, renderSingleImageHtml, resolveEditorialStyles,
   revertBrandKit, validateBrandKit, validateBrandKitName, validateEditorialStyleOverrides, validateReelsCard, validateTemplateDefaultConfig,
   type BrandKit,
 } from "../packages/template-engine/src";
+import { mokulturImageInput, mokulturUrlAssets } from "./helpers/mokultur-brand";
 
 const kit: BrandKit = {
   accent: "#FF5500", ink: "#101820", background: "#FAF4E3", mutedText: "#5A5A5A",
@@ -17,7 +18,7 @@ const content = { headline: "Judul **penting**", category: "Anime, Film", subtit
 
 describe("brand kit validation", () => {
   test("accepts the Mokultur kit and a full custom kit", () => {
-    expect(validateBrandKit(MOKULTUR_BRAND_KIT)).toBeNull();
+    expect(validateBrandKit(DEFAULT_BRAND_KIT)).toBeNull();
     expect(validateBrandKit(kit)).toBeNull();
     expect(validateBrandKit({ ...kit, logo: { variant: "custom", customUrl: "/api/storage/branding/logo_1.png" }, footer: { type: "custom", customUrl: "/api/storage/branding/footer_1.png" } })).toBeNull();
   });
@@ -53,11 +54,11 @@ describe("brand kit validation", () => {
     expect((normalized as any).extra).toBeUndefined();
   });
 
-  test("creates the Mokultur kit from the Reels Card defaults, including saved defaults", () => {
-    const fromDefaults = mokulturBrandKit();
+  test("creates a kit from the workspace brand over the Reels Card defaults, including saved defaults", () => {
+    const fromDefaults = brandKitFromWorkspace();
     expect(validateBrandKit(fromDefaults)).toBeNull();
     expect(fromDefaults).toMatchObject({ categoryBackground: REELS_CARD_DEFAULTS.categoryBg.toUpperCase(), ink: "#000000", background: "#FFFFFF", headlineFont: "inter", logo: { variant: "dual" }, footer: { type: "official-socials" } });
-    const fromSaved = mokulturBrandKit({ categoryBg: "#ff0000", headlineFont: "Georgia", logoType: "none", footerType: "custom" });
+    const fromSaved = brandKitFromWorkspace(undefined, { categoryBg: "#ff0000", headlineFont: "Georgia", logoType: "none", footerType: "custom" });
     expect(fromSaved.categoryBackground).toBe("#FF0000");
     expect(fromSaved.headlineFont).toBe("georgia");
     expect(fromSaved.logo.variant).toBe("dual");
@@ -159,7 +160,7 @@ describe("applyBrandKit", () => {
     expect(next.logoVariant).toBe("ngobrolin");
     expect(next.headline.fontSize).toBe(64);
     expect(next.photoHeight).toBe(defaults.photoHeight);
-    const html = renderSingleImageHtml({ design: "single-image", headline: "Judul", category: "Anime", author: "Bagas", style: next });
+    const html = renderSingleImageHtml({ design: "single-image", headline: "Judul", category: "Anime", author: "Bagas", style: next, ...mokulturImageInput() });
     expect(html).toContain("logo-ngobrolin");
     expect(html).toContain("@ngobrolinkultur");
     expect(applyBrandKit("editorial", defaults, { ...kit, logo: { variant: "custom", customUrl: "/api/storage/branding/a.png" } }, { design: "single-image" }).logoVariant).toBe("mokultur");
@@ -225,8 +226,8 @@ describe("revertBrandKit (undo once)", () => {
 });
 
 test("default brand kit: style is applied to new outputs; Music Lyrics and content stay untouched", async () => {
-  const { applyBrandKit, brandKitFamilyFor, normalizeBrandKit, MOKULTUR_BRAND_KIT } = await import("../packages/template-engine/src/brand-kit");
-  const kit = normalizeBrandKit({ ...MOKULTUR_BRAND_KIT, ink: "#112233", accent: "#FF0066" });
+  const { applyBrandKit, brandKitFamilyFor, normalizeBrandKit, DEFAULT_BRAND_KIT } = await import("../packages/template-engine/src/brand-kit");
+  const kit = normalizeBrandKit({ ...DEFAULT_BRAND_KIT, ink: "#112233", accent: "#FF0066" });
   const reel = { type: "video", templateId: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-white", headline: "Judul asli", headlineColor: "#000000" } };
   const family = brandKitFamilyFor(reel)!;
   const dressed = applyBrandKit(family, reel.config, kit);

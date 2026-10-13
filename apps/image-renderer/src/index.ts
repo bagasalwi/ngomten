@@ -1,4 +1,5 @@
 export * from "./render";
-export * from "./templates/mokultur-editorial";
-export * from "./templates/mokultur-white";
+export * from "./templates/editorial-v1";
+export * from "./templates/classic-white-slide";
 export * from "./asset-route";
+export * from "./brand-assets";

@@ -3,8 +3,9 @@ import {
   HIGHLIGHT_DEFAULTS, HIGHLIGHT_ID, HIGHLIGHT_SLUG, HIGHLIGHT_FIELDS, resolveHighlight, validateHighlight, renderHighlightHtml,
   highlightHeadlineHtml, highlightVideoFilter, highlightFrameHeight, isHighlight,
   templateRegistry, getBuiltInTemplateDefaults, templateIdForSlug, validateTemplateDefaultConfig, pickTemplateDefaultConfig,
-  applyBrandKit, brandKitFamilyFor, MOKULTUR_BRAND_KIT, isReelsCard, isMusicLyrics, REELS_CARD_DEFAULTS, validateReelsCard,
+  applyBrandKit, brandKitFamilyFor, DEFAULT_BRAND_KIT, isReelsCard, isMusicLyrics, REELS_CARD_DEFAULTS, validateReelsCard,
 } from "../packages/template-engine/src";
+import { mokulturImageInput, mokulturUrlAssets } from "./helpers/mokultur-brand";
 import { highlightFfmpegArgs } from "../apps/video-renderer/src/highlight";
 import { withSubtitleFilter } from "../apps/video-renderer/src/subtitles";
 import { VIDEO_OUTPUT_TEMPLATES, templatesForFormat } from "../apps/web/src/lib/output-formats";
@@ -13,7 +14,7 @@ import { suggestHighlightLabel } from "../apps/web/src/lib/server/label-suggest"
 const example = resolveHighlight({ headline: "Salah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥🥶", labelLine1: "Frederic", labelLine2: "Oddloop", partnerLogoUrl: "/api/storage/branding/logo_1_podium.png" });
 
 test("registered as a fixed 9:16 video template with coded defaults; other templates untouched", () => {
-  expect(templateRegistry.get(HIGHLIGHT_SLUG)).toMatchObject({ id: HIGHLIGHT_ID, name: "Mokultur Highlight", type: "video", dimensions: { width: 1080, height: 1920 } });
+  expect(templateRegistry.get(HIGHLIGHT_SLUG)).toMatchObject({ id: HIGHLIGHT_ID, name: "Highlight", type: "video", dimensions: { width: 1080, height: 1920 } });
   expect(templateRegistry.get(HIGHLIGHT_ID)).toEqual(templateRegistry.get(HIGHLIGHT_SLUG));
   expect(templateIdForSlug(HIGHLIGHT_SLUG)).toBe(HIGHLIGHT_ID);
   expect([isHighlight(HIGHLIGHT_ID), isHighlight(HIGHLIGHT_SLUG), isHighlight("mokultur-reels-card"), isReelsCard(HIGHLIGHT_ID), isMusicLyrics(HIGHLIGHT_ID)]).toEqual([true, true, false, false, false]);
@@ -67,7 +68,7 @@ test("headline: escaped, **bold**, one box fragment per typed line, blank lines 
 });
 
 test("overlay: three logos in order, label with bar inside the frame corner, escaped text, optional mask and footer", () => {
-  const html = renderHighlightHtml(example);
+  const html = renderHighlightHtml(example, mokulturUrlAssets());
   const order = ["logo-mokultur.png", "logo-ngobrolin.png", "/api/storage/branding/logo_1_podium.png"].map(src => html.indexOf(src));
   expect(order.every(index => index > 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -75,14 +76,15 @@ test("overlay: three logos in order, label with bar inside the frame corner, esc
   expect(html).toContain("Frederic<br>Oddloop");
   expect(html).toContain("background:#F1FF32\"></div>");
   expect(renderHighlightHtml({ ...example, logoType: "none", partnerLogoUrl: "" })).not.toContain("<img");
-  expect(renderHighlightHtml({ ...example, logoType: "ngobrolin" })).not.toContain("logo-mokultur.png");
-  expect(renderHighlightHtml({ ...example, partnerLogoUrl: "" }, { mokultur: "m", ngobrolin: "n", footer: "f", font: "x", partner: "data:image/png;base64,AA" })).toContain('src="data:image/png;base64,AA"');
+  expect(renderHighlightHtml({ ...example, logoType: "ngobrolin" }, mokulturUrlAssets())).toContain("logo-ngobrolin.png");
+  expect(renderHighlightHtml({ ...example, logoType: "ngobrolin" }, mokulturUrlAssets())).not.toContain("logo-mokultur.png");
+  expect(renderHighlightHtml({ ...example, partnerLogoUrl: "" }, { ...mokulturUrlAssets(), primaryLogo: "m", secondaryLogo: "n", socialFooter: "f", font: "x", partner: "data:image/png;base64,AA" })).toContain('src="data:image/png;base64,AA"');
   expect(renderHighlightHtml({ ...example, labelLine1: "", labelLine2: "" })).not.toContain("hl-label");
   expect(renderHighlightHtml({ ...example, labelLine1: "<Ado>" })).toContain("&lt;Ado&gt;");
   expect(renderHighlightHtml(example)).not.toContain("hl-frame-mask");
   expect(renderHighlightHtml({ ...example, frameRadius: 24 })).toContain("box-shadow:0 0 0 48px #FFFFFF");
   expect(renderHighlightHtml(example)).not.toContain("hl-footer");
-  expect(renderHighlightHtml({ ...example, footerType: "official-socials" })).toContain("footer-mokultur.png");
+  expect(renderHighlightHtml({ ...example, footerType: "official-socials" }, mokulturUrlAssets())).toContain("footer-mokultur.png");
   expect(() => renderHighlightHtml({ ...example, frameTop: 1800 })).toThrow("Bingkai");
 });
 
@@ -111,15 +113,15 @@ test("ffmpeg graph: canvas, media covering the 16:9 frame, overlay PNG, ends in 
 test("brand kit: category colours → boxes, label bar and text; background → canvas; custom kit logo → partner", () => {
   expect(brandKitFamilyFor({ type: "video", templateId: HIGHLIGHT_ID })).toBe("highlight");
   expect(brandKitFamilyFor({ type: "video", config: { layoutStyle: HIGHLIGHT_SLUG } })).toBe("highlight");
-  const kit = { ...MOKULTUR_BRAND_KIT, categoryBackground: "#00E5FF", categoryText: "#101010", background: "#F3F0E9", headlineFont: "georgia" as const, bodyFont: "arial" as const, logo: { variant: "mokultur" as const } };
+  const kit = { ...DEFAULT_BRAND_KIT, categoryBackground: "#00E5FF", categoryText: "#101010", background: "#F3F0E9", headlineFont: "georgia" as const, bodyFont: "arial" as const, logo: { variant: "mokultur" as const } };
   const next = applyBrandKit("highlight", example, kit);
   expect(next).toMatchObject({ headlineBoxColor: "#00E5FF", labelBarColor: "#00E5FF", headlineColor: "#101010", canvasBg: "#F3F0E9", headlineFont: "Georgia", labelFont: "Arial", logoType: "mokultur" });
   // Content and framing untouched; result stays valid.
   for (const key of ["headline", "labelLine1", "labelLine2", "partnerLogoUrl", "mediaScale", "frameTop", "labelColor"]) expect(next[key]).toEqual(example[key]);
   expect(validateHighlight(next)).toBeNull();
   // The default Mokultur kit keeps the neon boxes (its accent is the editorial red).
-  expect(applyBrandKit("highlight", example, MOKULTUR_BRAND_KIT).headlineBoxColor).toBe("#F1FF32");
-  const custom = applyBrandKit("highlight", example, { ...MOKULTUR_BRAND_KIT, logo: { variant: "custom", customUrl: "/api/storage/branding/logo_kit.png" } });
+  expect(applyBrandKit("highlight", example, DEFAULT_BRAND_KIT).headlineBoxColor).toBe("#F1FF32");
+  const custom = applyBrandKit("highlight", example, { ...DEFAULT_BRAND_KIT, logo: { variant: "custom", customUrl: "/api/storage/branding/logo_kit.png" } });
   expect(custom).toMatchObject({ partnerLogoUrl: "/api/storage/branding/logo_kit.png", logoType: "dual" });
   expect(validateHighlight(custom)).toBeNull();
   expect(HIGHLIGHT_FIELDS.find(f => f.key === "headlineBoxColor")?.default).toBe("#F1FF32");

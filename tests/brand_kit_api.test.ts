@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { MOKULTUR_BRAND_KIT } from "../packages/template-engine/src";
+import { DEFAULT_BRAND_KIT } from "../packages/template-engine/src";
 import { useFakeDb } from "./helpers/fake-db";
 
 // No real database: the auth lookup reads this user list through a fake query chain.
@@ -52,14 +52,14 @@ describe("brand kit API service (mocked storage)", () => {
   test("create validates, normalizes and keeps a single default", async () => {
     const store = memoryStore();
     const service = lib.brandKitService(store, () => new Date("2026-10-12T00:00:00Z"));
-    expect((await service.create({ name: "", config: MOKULTUR_BRAND_KIT }, admin.id)).status).toBe(400);
-    expect((await service.create({ name: "Rusak", config: { ...MOKULTUR_BRAND_KIT, ink: "black" } }, admin.id)).error).toContain("Warna judul");
-    expect((await service.create({ name: "Rusak", config: MOKULTUR_BRAND_KIT, isDefault: "ya" }, admin.id)).status).toBe(400);
-    const first = await service.create({ name: " Mokultur ", config: { ...MOKULTUR_BRAND_KIT, accent: "#ad171c" }, isDefault: true }, admin.id);
+    expect((await service.create({ name: "", config: DEFAULT_BRAND_KIT }, admin.id)).status).toBe(400);
+    expect((await service.create({ name: "Rusak", config: { ...DEFAULT_BRAND_KIT, ink: "black" } }, admin.id)).error).toContain("Warna judul");
+    expect((await service.create({ name: "Rusak", config: DEFAULT_BRAND_KIT, isDefault: "ya" }, admin.id)).status).toBe(400);
+    const first = await service.create({ name: " Mokultur ", config: { ...DEFAULT_BRAND_KIT, accent: "#ad171c" }, isDefault: true }, admin.id);
     expect(first.status).toBe(201);
     expect(first.kit).toMatchObject({ name: "Mokultur", isDefault: true, createdBy: "usr_admin" });
     expect(first.kit!.config.accent).toBe("#AD171C");
-    const second = await service.create({ name: "Ngobrolin Kultur", config: { ...MOKULTUR_BRAND_KIT, logo: { variant: "ngobrolin" } }, isDefault: true }, admin.id);
+    const second = await service.create({ name: "Ngobrolin Kultur", config: { ...DEFAULT_BRAND_KIT, logo: { variant: "ngobrolin" } }, isDefault: true }, admin.id);
     const list = await service.list();
     expect(list.map((kit) => [kit.name, kit.isDefault])).toEqual([["Ngobrolin Kultur", true], ["Mokultur", false]]);
     expect(second.kit!.id).not.toBe(first.kit!.id);
@@ -68,15 +68,15 @@ describe("brand kit API service (mocked storage)", () => {
   test("update: partial fields, set default, 404 and empty patches", async () => {
     const store = memoryStore();
     const service = lib.brandKitService(store);
-    const a = (await service.create({ name: "A", config: MOKULTUR_BRAND_KIT, isDefault: true }, null)).kit!;
-    const b = (await service.create({ name: "B", config: MOKULTUR_BRAND_KIT }, null)).kit!;
+    const a = (await service.create({ name: "A", config: DEFAULT_BRAND_KIT, isDefault: true }, null)).kit!;
+    const b = (await service.create({ name: "B", config: DEFAULT_BRAND_KIT }, null)).kit!;
     expect((await service.update("missing", { name: "X" })).status).toBe(404);
     expect((await service.update(b.id, {})).status).toBe(400);
-    expect((await service.update(b.id, { config: { ...MOKULTUR_BRAND_KIT, footer: { type: "custom" } } })).status).toBe(400);
+    expect((await service.update(b.id, { config: { ...DEFAULT_BRAND_KIT, footer: { type: "custom" } } })).status).toBe(400);
     const renamed = await service.update(b.id, { name: "B2", isDefault: true });
     expect(renamed.kit).toMatchObject({ name: "B2", isDefault: true });
     expect(store.rows.get(a.id).isDefault).toBe(false);
-    const recoloured = await service.update(a.id, { config: { ...MOKULTUR_BRAND_KIT, background: "#111111" } });
+    const recoloured = await service.update(a.id, { config: { ...DEFAULT_BRAND_KIT, background: "#111111" } });
     expect(recoloured.kit!.config.background).toBe("#111111");
     expect(recoloured.kit!.name).toBe("A");
   });
@@ -84,7 +84,7 @@ describe("brand kit API service (mocked storage)", () => {
   test("delete removes the kit and reports missing ones", async () => {
     const store = memoryStore();
     const service = lib.brandKitService(store);
-    const kit = (await service.create({ name: "Hapus", config: MOKULTUR_BRAND_KIT }, null)).kit!;
+    const kit = (await service.create({ name: "Hapus", config: DEFAULT_BRAND_KIT }, null)).kit!;
     expect((await service.remove(kit.id)).status).toBe(200);
     expect(store.rows.size).toBe(0);
     expect((await service.remove(kit.id)).status).toBe(404);

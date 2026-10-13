@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { renderImageSlideHtml, imageDesignForTemplate, templateRegistry, getBuiltInTemplateDefaults, resolveEditorialStyles, validateEditorialStyleOverrides, IMAGE_DESIGNS } from '../packages/template-engine/src';
+import { mokulturImageInput } from './helpers/mokultur-brand';
 
 const ID = 'tmpl_mokultur_single_image';
 const render = (content: Record<string, any>, style: Record<string, any> = {}) => renderImageSlideHtml({
-  design: 'single-image', slideType: 'cover', content, images: { primary: '/image.png' },
+  design: 'single-image', slideType: 'cover', content, images: { primary: '/image.png' }, ...mokulturImageInput(),
   style: { ...(getBuiltInTemplateDefaults(ID).editorialStyle as any), ...style },
 });
 

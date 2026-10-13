@@ -1,9 +1,7 @@
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
 import type { StorageProvider } from "@mokusocial/storage";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { highlightOverflow, highlightVideoFilter, renderHighlightHtml, validateHighlight, type HighlightAssets, type HighlightConfig } from "@mokusocial/template-engine";
+import { highlightOverflow, highlightVideoFilter, renderHighlightHtml, validateHighlight, type BrandRenderAssets, type HighlightAssets, type HighlightConfig } from "@mokusocial/template-engine";
 import { runRenderProcess } from "./process";
 
 /** Clip length: the probed video stream (≤ 180 s), or the configured photo duration. */
@@ -15,12 +13,13 @@ export async function highlightDuration(input: string, isVideo: boolean, config:
   return Math.min(duration, 180);
 }
 
-/** Transparent PNG with logos, headline boxes and the label, captured from the preview's HTML. */
-export async function captureHighlight(browser: Browser, config: HighlightConfig, storage: StorageProvider, overlayPath: string): Promise<void> {
+/**
+ * Transparent PNG with logos, headline boxes and the label, captured from the preview's HTML.
+ * `brand` is the output's workspace brand with its images as data URIs (resolveBrandRenderAssets).
+ */
+export async function captureHighlight(browser: Browser, config: HighlightConfig, storage: StorageProvider, overlayPath: string, brand: BrandRenderAssets): Promise<void> {
   const issue = validateHighlight(config);
   if (issue) throw new Error(issue);
-  const staticRoot = path.resolve(import.meta.dir, "../../web/static");
-  const data = async (file: string, mime: string) => `data:${mime};base64,${(await fs.readFile(path.join(staticRoot, file))).toString("base64")}`;
   const branding = async (url: string) => {
     const key = url.replace(/^\/api\/storage\//, "");
     if (!await storage.exists(key)) throw new Error("Logo partner tidak ditemukan. Unggah ulang logo partner.");
@@ -28,10 +27,7 @@ export async function captureHighlight(browser: Browser, config: HighlightConfig
     return `data:${mime};base64,${(await storage.get(key)).toString("base64")}`;
   };
   const assets: HighlightAssets = {
-    mokultur: await data("logos/logo-mokultur.png", "image/png"),
-    ngobrolin: await data("logos/logo-ngobrolin.png", "image/png"),
-    footer: await data("logos/footer-mokultur.png", "image/png"),
-    font: await data("fonts/InterVariable.woff2", "font/woff2"),
+    ...brand,
     partner: config.partnerLogoUrl ? await branding(config.partnerLogoUrl) : undefined,
   };
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });

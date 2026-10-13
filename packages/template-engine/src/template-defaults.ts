@@ -3,6 +3,7 @@ import { REELS_CARD_DEFAULTS, REELS_CARD_FIELDS, isReelsCard, validateReelsCard 
 import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusicLyrics } from "./music-lyrics";
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
 import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
+import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 export type TemplateDesignConfig = Record<string, unknown>;
 
 const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
@@ -41,12 +42,12 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "mokultur-highlight": Object.fromEntries(Object.entries(HIGHLIGHT_DEFAULTS).filter(([key]) => !["headline", "labelLine1", "labelLine2"].includes(key))),
   "mokultur-white": {
     width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white",
-    category: "Know Your Culture, Anime", categoryBg: "#F1FF32", categoryColor: "#000000",
+    category: "Anime", categoryBg: "#F1FF32", categoryColor: "#000000",
     headlineBg: "transparent", headlineColor: "#000000", headlineSize: 64,
     headlineLineHeight: 1.14, headlineLetterSpacing: -3, subtitleColor: "#475569",
     mediaFit: "contain", mediaScale: 1.5, mediaOffsetY: 0, blurIntensity: 0,
     logoType: "dual", logoScale: 0.8, logoPosition: "center", badgeScale: 1,
-    watermark: "MOKULTUR", watermarkScale: 1, taglineCopy: "MOKULTUR NEWS", showSubtitle: false, footerType: "official-socials",
+    watermarkScale: 1, showSubtitle: false, footerType: "official-socials",
   },
   "split-editorial": {
     width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "split",
@@ -55,7 +56,7 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
     headlineLineHeight: 1.05, headlineLetterSpacing: -0.8, subtitleColor: "#94A3B8",
     mediaFit: "blur-backdrop", mediaScale: 1.4, mediaOffsetY: -180, blurIntensity: 20,
     logoType: "mokultur", logoScale: 0.8, logoPosition: "right", badgeScale: 1,
-    watermarkScale: 1, taglineCopy: "MOKULTUR PERSPEKTIF", showSubtitle: true,
+    watermarkScale: 1, showSubtitle: true,
     footerType: "text", cardBg: "#0F172A", cardOffsetY: 0,
   },
   "pop-culture-spotlight": { layoutStyle: "pop-culture-spotlight", width: 1080, height: 1920, aspectRatio: "9:16", variantId: "classic", category: "Pop culture" },
@@ -115,8 +116,12 @@ export function getBuiltInTemplateDefaults(templateIdOrSlug?: string): TemplateD
   return slug ? { ...(TEMPLATE_DESIGN_DEFAULTS[slug] || {}) } : {};
 }
 
-export function resolveTemplateConfig(templateIdOrSlug: string | undefined, stored?: TemplateDesignConfig, explicit?: TemplateDesignConfig): TemplateDesignConfig {
-  return { ...getBuiltInTemplateDefaults(templateIdOrSlug), ...(stored || {}), ...(explicit || {}) };
+/**
+ * Code defaults, then the workspace brand's texts for this template (brandTemplateDefaults:
+ * category, watermark, tagline, music badge), then the stored (workspace) default, then explicit values.
+ */
+export function resolveTemplateConfig(templateIdOrSlug: string | undefined, stored?: TemplateDesignConfig, explicit?: TemplateDesignConfig, brand?: WorkspaceBrand): TemplateDesignConfig {
+  return { ...getBuiltInTemplateDefaults(templateIdOrSlug), ...(brand ? brandTemplateDefaults(templateSlug(templateIdOrSlug), brand) : {}), ...(stored || {}), ...(explicit || {}) };
 }
 
 export function pickTemplateDefaultConfig(config: TemplateDesignConfig): TemplateDesignConfig {
