@@ -1,19 +1,17 @@
 import type { PageServerLoad } from "./$types";
-import { redirect } from "@sveltejs/kit";
-import { db, schema, getAiConfig, toPublicAiConfig } from "@mokusocial/database";
-import { requireAdmin } from "$lib/server/auth";
-import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
+import { getAiConfig, toPublicAiConfig } from "@mokusocial/database";
 import { getTranscriptionConfig, toPublicTranscriptionConfig } from "@mokusocial/database";
 import { listLocalWhisperModels } from "@mokusocial/transcription";
+import { requireAppAdminPage } from "$lib/server/workspace";
 
 export const load: PageServerLoad = async ({ locals }) => {
   // AI, transcription and storage settings and "Hapus Semua Konten" belong to the App Admin.
-  try { await requireAdmin((locals as any).user || null); } catch { throw redirect(303, "/dashboard"); }
-  const [socialAccounts, aiConfig] = await Promise.all([db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts), getAiConfig()]);
+  // Publishing accounts moved to /publishing (per workspace).
+  requireAppAdminPage(locals);
+  const aiConfig = await getAiConfig();
   const [transcriptionConfig, whisperModels] = await Promise.all([getTranscriptionConfig(), listLocalWhisperModels().catch(() => [])]);
 
   return {
-    socialAccounts,
     aiConfig: toPublicAiConfig(aiConfig),
     transcriptionConfig: toPublicTranscriptionConfig(transcriptionConfig),
     whisperModels,

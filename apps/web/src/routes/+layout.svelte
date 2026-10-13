@@ -15,20 +15,52 @@
   $: isAuthPage = activePathname === "/login";
   $: isContentWorkspace = /^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new";
 
-  // adminOnly items are hidden for other users; their pages and APIs refuse them on the server too.
-  const navItems = [
-    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Content", href: "/content", icon: "content" },
-    { label: "Sumber otomatis", href: "/sources", icon: "sources", adminOnly: true },
-    { label: "Templates", href: "/templates", icon: "templates" },
-    { label: "Caption Profiles", href: "/caption-profiles", icon: "captions", adminOnly: true },
-    { label: "Assets", href: "/assets", icon: "assets" },
-    { label: "Jobs", href: "/jobs", icon: "jobs" },
-    { label: "Settings", href: "/settings", icon: "settings", adminOnly: true },
-    { label: "Users", href: "/users", icon: "users", adminOnly: true },
+  type Access = "member" | "workspaceAdmin" | "appAdmin";
+  // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.
+  // Creator: Dashboard, Content, Create, Assets. Workspace admin: + workspace settings. App Admin: + app settings.
+  const navItems: Array<{ label: string; href: string; icon: string; access: Access }> = [
+    { label: "Dashboard", href: "/dashboard", icon: "dashboard", access: "member" },
+    { label: "Content", href: "/content", icon: "content", access: "member" },
+    { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
+    { label: "Templates", href: "/templates", icon: "templates", access: "workspaceAdmin" },
+    { label: "Brand kit", href: "/templates/brand-kits", icon: "palette", access: "workspaceAdmin" },
+    { label: "Caption Profiles", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
+    { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
+    { label: "Assets", href: "/assets", icon: "assets", access: "member" },
+    { label: "Jobs", href: "/jobs", icon: "jobs", access: "appAdmin" },
+    { label: "Settings", href: "/settings", icon: "settings", access: "appAdmin" },
+    { label: "Users", href: "/users", icon: "users", access: "appAdmin" },
+    { label: "Workspaces", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
   ];
 
-  $: visibleNavItems = navItems.filter((item) => !item.adminOnly || currentUser?.role === "admin");
+  $: activeWorkspace = data?.workspace ?? null;
+  $: workspaceOptions = data?.workspaces ?? [];
+  $: isAppAdmin = Boolean(data?.isAppAdmin);
+  $: isWorkspaceAdmin = data?.workspaceRole === "admin";
+  $: visibleNavItems = navItems.filter((item) => item.access === "appAdmin" ? isAppAdmin
+    : item.access === "workspaceAdmin" ? Boolean(activeWorkspace) && isWorkspaceAdmin
+    : Boolean(activeWorkspace));
+
+  let switcherOpen = false;
+  let switching = "";
+  let switcherError = "";
+
+  /** Switch workspace: the API sets the cookie, then the page reloads in the new workspace. */
+  async function switchWorkspace(workspaceId: string) {
+    if (!activeWorkspace || workspaceId === activeWorkspace.id) { switcherOpen = false; return; }
+    switching = workspaceId;
+    switcherError = "";
+    try {
+      const response = await fetch("/api/workspaces/active", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspaceId }) });
+      if (!response.ok) throw new Error("Workspace tidak bisa dibuka.");
+      // A content page belongs to the old workspace; land on the list instead.
+      if (/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new") window.location.assign("/content");
+      else window.location.reload();
+    } catch (error) {
+      switcherError = error instanceof Error ? error.message : "Workspace tidak bisa dibuka.";
+      switching = "";
+    }
+  }
 
   const mobilePrimaryNav = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
@@ -46,6 +78,8 @@
 
   function isDesktopActive(href: string): boolean {
     if (href === "/content") return isContentRoute() && activePathname !== "/content/new";
+    // Brand kit has its own item under /templates.
+    if (href === "/templates") return activePathname === "/templates";
     return activePathname === href || activePathname.startsWith(`${href}/`);
   }
 
@@ -91,13 +125,21 @@
 
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") { setMenuOpen(false); switcherOpen = false; }
       else handleShortcut(event);
     };
+    // Close the workspace switcher on any click outside it.
+    const onPointerDown = (event: PointerEvent) => {
+      if (switcherOpen && !(event.target instanceof Element && event.target.closest(".app-workspace-switcher"))) switcherOpen = false;
+    };
     window.addEventListener("keydown", onKeydown);
+    window.addEventListener("pointerdown", onPointerDown);
     isDark = localStorage.getItem("theme") === "dark";
     applyTheme(isDark);
-    return () => window.removeEventListener("keydown", onKeydown);
+    return () => {
+      window.removeEventListener("keydown", onKeydown);
+      window.removeEventListener("pointerdown", onPointerDown);
+    };
   });
 
   $: if (activePathname) setMenuOpen(false);
@@ -153,6 +195,32 @@
         </div>
 
         <div id="sidebar-menu" class="collapse navbar-collapse" class:show={menuOpen}>
+          {#if activeWorkspace}
+            <div class="app-workspace-switcher dropdown" class:show={switcherOpen}>
+              {#if workspaceOptions.length > 1}
+                <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start app-workspace-switcher__button" aria-haspopup="menu" aria-expanded={switcherOpen} aria-label={`Workspace: ${activeWorkspace.name}. Ganti workspace`} title={`Workspace: ${activeWorkspace.name}`} on:click={() => (switcherOpen = !switcherOpen)}>
+                  <Icon name="workspace" size={18} /><span class="app-workspace-switcher__label text-truncate">{activeWorkspace.name}</span><Icon name="selector" size={16} class="ms-auto app-workspace-switcher__label" />
+                </button>
+                {#if switcherOpen}
+                  <div class="dropdown-menu show app-workspace-switcher__menu" role="menu" aria-label="Pilih workspace">
+                    <span class="dropdown-header">Workspace</span>
+                    {#each workspaceOptions as option (option.id)}
+                      <button type="button" class="dropdown-item" class:fw-bold={option.id === activeWorkspace.id} role="menuitemradio" aria-checked={option.id === activeWorkspace.id} disabled={Boolean(switching)} on:click={() => switchWorkspace(option.id)}>
+                        <span class="text-truncate">{option.name}</span>
+                        <span class="ms-auto ps-2 text-secondary small">{option.role === "admin" ? "Admin" : "Creator"}</span>
+                        {#if option.id === activeWorkspace.id}<Icon name="check" size={16} class="ms-2" />{:else if switching === option.id}<span class="spinner-border spinner-border-sm ms-2" aria-hidden="true"></span>{/if}
+                      </button>
+                    {/each}
+                    {#if switcherError}<div class="dropdown-item-text text-danger small" role="alert">{switcherError}</div>{/if}
+                  </div>
+                {/if}
+              {:else}
+                <div class="app-workspace-switcher__static" title={`Workspace: ${activeWorkspace.name}`}>
+                  <Icon name="workspace" size={18} /><span class="app-workspace-switcher__label text-truncate">{activeWorkspace.name}</span>
+                </div>
+              {/if}
+            </div>
+          {/if}
           <ul class="navbar-nav pt-lg-3">
             {#each visibleNavItems as item (item.href)}
               <li class="nav-item" class:active={isDesktopActive(item.href)}>
@@ -231,6 +299,15 @@
   .app-brand__copy { font-size: .95rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 
   .app-sidebar-footer { display: grid; gap: .25rem; padding: 1rem; }
+
+  /* Workspace switcher: the media you are working in, above the navigation. */
+  .app-workspace-switcher { position: relative; padding: .75rem 1rem 0; }
+  .app-workspace-switcher__button, .app-workspace-switcher__static { min-height: 2.75rem; gap: .5rem; font-weight: 600; }
+  .app-workspace-switcher__static { display: flex; align-items: center; padding: 0 .75rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
+  .app-workspace-switcher__button { border: 1px solid var(--tblr-border-color); }
+  .app-workspace-switcher__menu { position: absolute; top: 100%; right: 1rem; left: 1rem; z-index: 1050; margin-top: .25rem; }
+  .app-workspace-switcher__menu :global(.dropdown-item) { display: flex; align-items: center; min-height: 2.75rem; }
+  @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-workspace-switcher { padding-inline: .5rem; } :global(html[data-bs-sidebar="folded"]) .app-workspace-switcher :global(.app-workspace-switcher__label) { display: none; } }
   .app-sidebar-user .avatar { flex: 0 0 auto; }
   /* Folded (icon-only) sidebar hides the footer labels, same as Tabler does for nav titles. */
   @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-sidebar-footer :global(.app-sidebar-label) { display: none; } }

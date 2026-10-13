@@ -11,7 +11,10 @@
     email: string;
     role: string;
     createdAt: string | Date;
+    memberships?: Array<{ workspaceId: string; workspaceName: string; role: "admin" | "creator" }>;
   };
+
+  const ROLE_LABEL: Record<string, string> = { admin: "Admin", creator: "Creator" };
 
   type UserForm = {
     name: string;
@@ -191,7 +194,7 @@
     <div class="col">
       <div class="page-pretitle">Administration</div>
       <h1 class="page-title">Users</h1>
-      <p class="text-secondary mb-0">Create editor accounts, update login details, reset passwords, and remove editor access.</p>
+      <p class="text-secondary mb-0">Create editor accounts, update login details, reset passwords, and remove editor access. Add accounts to a workspace on <a href="/workspaces">Workspaces</a>.</p>
     </div>
     <div class="col-12 col-sm-auto"><button class="btn btn-primary w-100" type="button" on:click={openCreate}>Add user</button></div>
   </div>
@@ -227,7 +230,7 @@
     <div class="table-responsive d-none d-md-block">
       <table class="table table-vcenter card-table">
         <thead>
-          <tr><th>Name</th><th>Login</th><th>Role</th><th>Created</th><th class="text-end">Actions</th></tr>
+          <tr><th>Name</th><th>Login</th><th>Role</th><th>Workspace</th><th>Created</th><th class="text-end">Actions</th></tr>
         </thead>
         <tbody>
           {#each users as user (user.id)}
@@ -239,7 +242,12 @@
                 </div>
               </td>
               <td><div>@{user.username}</div><div class="text-secondary small">{user.email}</div></td>
-              <td><span class="badge bg-secondary-lt text-capitalize">{user.role}</span></td>
+              <td><span class="badge bg-secondary-lt text-capitalize">{user.role === "admin" ? "App Admin" : user.role}</span></td>
+              <td>
+                {#if user.memberships?.length}
+                  <div class="d-flex flex-wrap gap-1">{#each user.memberships as membership (membership.workspaceId)}<span class="badge bg-secondary-lt">{membership.workspaceName} · {ROLE_LABEL[membership.role]}</span>{/each}</div>
+                {:else}<span class="text-secondary small">{user.role === "admin" ? "Semua workspace" : "Belum ada"}</span>{/if}
+              </td>
               <td class="text-secondary">{formatDate(user.createdAt)}</td>
               <td class="text-end">
                 <div class="btn-list flex-nowrap justify-content-end">
@@ -264,7 +272,10 @@
               <div>@{user.username}</div>
               <div class="text-secondary small text-break">{user.email}</div>
             </div>
-            <span class="badge bg-secondary-lt text-capitalize flex-shrink-0">{user.role}</span>
+            <span class="badge bg-secondary-lt text-capitalize flex-shrink-0">{user.role === "admin" ? "App Admin" : user.role}</span>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            {#each user.memberships || [] as membership (membership.workspaceId)}<span class="badge bg-secondary-lt">{membership.workspaceName} · {ROLE_LABEL[membership.role]}</span>{:else}<span class="text-secondary small">{user.role === "admin" ? "Semua workspace" : "Belum ada workspace"}</span>{/each}
           </div>
           <div class="d-flex align-items-center justify-content-between text-secondary small mt-2">
             <span>{formatDate(user.createdAt)}</span>{#if user.id === currentUserId}<span>Signed in</span>{/if}

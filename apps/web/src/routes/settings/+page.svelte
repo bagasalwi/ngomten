@@ -3,8 +3,8 @@
   import { modal } from "$lib/modal";
   import TranscriptionSettingsCard from "$lib/components/TranscriptionSettingsCard.svelte";
   export let data;
-  let { socialAccounts, envConfig, aiConfig } = data;
-  const defaultMetaGraphApiVersion = envConfig?.metaGraphApiVersion || "v26.0";
+  import { page } from "$app/stores";
+  let { envConfig, aiConfig } = data;
 
   // AI Configuration state
   let aiFormData = {
@@ -147,77 +147,6 @@
     }
   }
 
-  // Edit states for each account
-  let editingId: string | null = null;
-  let formData: Record<string, any> = {};
-  let isSaving = false;
-  let isTesting = false;
-  let statusMessage: { type: "success" | "error"; text: string } | null = null;
-
-  function startEdit(acc: any) {
-    editingId = acc.id;
-    let meta = (acc.metadata || {}) as Record<string, any>;
-    formData = {
-      displayName: acc.displayName,
-      externalAccountId: acc.externalAccountId,
-      apiBaseUrl: meta.apiBaseUrl || (acc.platform === "instagram" ? `https://graph.instagram.com/${defaultMetaGraphApiVersion}` : `https://graph.facebook.com/${defaultMetaGraphApiVersion}`),
-      defaultCollaborators: (meta.defaultCollaborators || []).join(", "),
-      token: "", // left blank unless changing
-      isActive: acc.isActive,
-    };
-    statusMessage = null;
-  }
-
-  function cancelEdit() {
-    editingId = null;
-    formData = {};
-    statusMessage = null;
-  }
-
-  async function saveAccount(id: string) {
-    isSaving = true;
-    statusMessage = null;
-    try {
-      const res = await fetch(`/api/social-accounts/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-      const resJson = await res.json();
-      if (!res.ok || !resJson.success) {
-        throw new Error(resJson.error || "Gagal menyimpan konfigurasi akun");
-      }
-
-      // Update local state
-      socialAccounts = socialAccounts.map((a) => (a.id === id ? resJson.account : a));
-      statusMessage = { type: "success", text: "Konfigurasi akun berhasil disimpan!" };
-      editingId = null;
-    } catch (err: any) {
-      statusMessage = { type: "error", text: err.message || "Gagal menyimpan konfigurasi" };
-    } finally {
-      isSaving = false;
-    }
-  }
-
-  async function testConnection(id: string) {
-    isTesting = true;
-    statusMessage = null;
-    try {
-      const res = await fetch(`/api/social-accounts/${id}/test`, {
-        method: "POST",
-      });
-      const resJson = await res.json();
-      if (!res.ok || !resJson.success) {
-        throw new Error(resJson.error || "Uji koneksi gagal.");
-      }
-      statusMessage = { type: "success", text: resJson.message || "Koneksi berhasil diverifikasi!" };
-    } catch (err: any) {
-      statusMessage = { type: "error", text: err.message || "Gagal menghubungi server API platform" };
-    } finally {
-      isTesting = false;
-    }
-  }
-
   let showDeleteAllModal = false;
   let isDeletingAll = false;
   let deleteSuccessMessage = "";
@@ -250,12 +179,6 @@
   <p class="text-secondary mb-0">Configure AI generation and local storage.</p>
 </div>
 
-{#if statusMessage}
-  <div class="alert alert-dismissible {statusMessage.type === 'success' ? 'alert-success' : 'alert-danger'}" role={statusMessage.type === "success" ? "status" : "alert"}>
-    {statusMessage.text}
-    <button type="button" class="btn-close" on:click={() => (statusMessage = null)} aria-label="Tutup"></button>
-  </div>
-{/if}
 
 <div class="row g-3 align-items-start settings-workspace">
   <div class="col-12 col-xxl-8">
@@ -393,81 +316,6 @@
       </div>
     </section>
 
-    {#if false}
-    <!-- Legacy social connections are intentionally hidden while publishing is disabled. -->
-    <section class="card" aria-labelledby="accounts-title">
-      <div class="card-header">
-        <div>
-          <h2 id="accounts-title" class="card-title mb-0">Connected Publishing Accounts &amp; APIs</h2>
-          <div class="text-secondary small">Kelola kredensial resmi, endpoint API, dan kolaborasi untuk Instagram, Facebook, dan TikTok.</div>
-        </div>
-      </div>
-      <div class="list-group list-group-flush">
-        {#each socialAccounts as acc}
-          {@const isEditing = editingId === acc.id}
-          {@const meta = (acc.metadata || {}) as Record<string, any>}
-          <div class="list-group-item vstack gap-3">
-            <div class="d-flex align-items-start justify-content-between gap-3">
-              <div class="d-flex align-items-center gap-3">
-                <span class="avatar bg-{acc.platform === 'instagram' ? 'pink' : acc.platform === 'tiktok' ? 'cyan' : 'blue'}-lt"><Icon name={acc.platform} size={22} /></span>
-                <div>
-                  <div class="d-flex align-items-center gap-2"><h3 class="h4 mb-0">{acc.displayName}</h3><span class="badge {acc.isActive ? 'bg-green-lt' : 'bg-secondary-lt'}">{acc.isActive ? 'Active' : 'Inactive'}</span></div>
-                  <span class="text-secondary small font-monospace">ID: {acc.externalAccountId}</span>
-                </div>
-              </div>
-              {#if !isEditing}
-                <div class="btn-list flex-nowrap">
-                  <button type="button" on:click={() => testConnection(acc.id)} disabled={isTesting} class="btn btn-sm btn-outline-secondary"><Icon name="activity" size={14} class="me-1" />Test Koneksi</button>
-                  <button type="button" on:click={() => startEdit(acc)} class="btn btn-sm btn-primary">Edit Konfigurasi</button>
-                </div>
-              {/if}
-            </div>
-            {#if !isEditing}
-              <div class="row g-3 font-monospace small">
-                {#if acc.platform === 'instagram'}
-                  <div class="col-md-4"><div class="subheader">API Endpoint</div><div class="text-truncate">{meta.apiBaseUrl || `https://graph.instagram.com/${defaultMetaGraphApiVersion}`}</div></div>
-                  <div class="col-md-4"><div class="subheader">Default Collab Account</div><div class="fw-bold">{meta.defaultCollaborators?.length ? `@${meta.defaultCollaborators.join(', @')}` : '@ngobrolinkultur (Default)'}</div></div>
-                  <div class="col-md-4"><div class="subheader">Reels Auto-Invite</div><div class="text-success fw-bold">Enabled</div></div>
-                {:else if acc.platform === 'facebook'}
-                  <div class="col-md-6"><div class="subheader">Page ID</div><div>{acc.externalAccountId}</div></div>
-                  <div class="col-md-6"><div class="subheader">Publish Type</div><div>Page Video &amp; Reels</div></div>
-                {:else if acc.platform === 'tiktok'}
-                  <div class="col-md-6"><div class="subheader">Posting API</div><div>Direct Post v2 (PULL_FROM_URL)</div></div>
-                  <div class="col-md-6"><div class="subheader">Video Privacy</div><div>Public</div></div>
-                {/if}
-              </div>
-            {:else}
-              <div class="row g-3 border-top pt-3">
-                <div class="col-md-6"><label class="form-label">Display Name<input type="text" bind:value={formData.displayName} class="form-control" /></label></div>
-                <div class="col-md-6"><label class="form-label">{acc.platform === 'instagram' ? 'Instagram User / Account ID' : acc.platform === 'facebook' ? 'Facebook Page ID' : 'TikTok Open ID'}<input type="text" bind:value={formData.externalAccountId} placeholder="e.g. 17841400000000" class="form-control font-monospace" /></label></div>
-                {#if acc.platform === 'instagram'}
-                  <div class="col-md-6">
-                    <label class="form-label">API Endpoint (Pilih salah satu)
-                      <select bind:value={formData.apiBaseUrl} class="form-select font-monospace">
-                        <option value={`https://graph.instagram.com/${defaultMetaGraphApiVersion}`}>https://graph.instagram.com/{defaultMetaGraphApiVersion} (Instagram Platform API)</option>
-                        <option value={`https://graph.facebook.com/${defaultMetaGraphApiVersion}`}>https://graph.facebook.com/{defaultMetaGraphApiVersion} (Meta Graph API)</option>
-                      </select>
-                    </label>
-                    <div class="form-hint">Mendukung token Instagram Login for Business maupun Facebook Page Token.</div>
-                  </div>
-                  <div class="col-md-6">
-                    <label class="form-label">Default Instagram Collaborator<input type="text" bind:value={formData.defaultCollaborators} placeholder="e.g. ngobrolinkultur" class="form-control font-monospace" /></label>
-                    <div class="form-hint">Akun yang otomatis di-invite collab saat posting Reels (misal: <strong>ngobrolinkultur</strong>).</div>
-                  </div>
-                {/if}
-                <div class="col-12"><label class="form-label">Access Token (Long-Lived Token)<input type="password" bind:value={formData.token} placeholder="Masukkan token baru untuk memperbarui (kosongkan jika tidak diubah)" class="form-control font-monospace" /></label></div>
-                <div class="col-12 d-flex justify-content-end gap-2">
-                  <button type="button" on:click={cancelEdit} disabled={isSaving} class="btn btn-link link-secondary">Batal</button>
-                  <button type="button" on:click={() => saveAccount(acc.id)} disabled={isSaving} class="btn btn-primary">{isSaving ? "Menyimpan..." : "Simpan Perubahan"}</button>
-                </div>
-              </div>
-            {/if}
-          </div>
-        {/each}
-      </div>
-    </section>
-    {/if}
-
     <!-- Data Management / Reset Content -->
     <section class="card border-danger" aria-labelledby="danger-title">
       <div class="card-header flex-wrap gap-2">
@@ -486,10 +334,10 @@
         {/if}
         <div class="d-flex flex-column align-items-start gap-3">
           <div>
-            <h3 class="h4 mb-1">Hapus Semua Konten (Reset Content Library)</h3>
-            <p class="text-secondary small mb-0">Menghapus seluruh rekaman konten, output video &amp; carousel, AI caption, riwayat publikasi, dan file media lokal.</p>
+            <h3 class="h4 mb-1">Hapus Semua Konten {$page.data.workspace?.name || ""}</h3>
+            <p class="text-secondary small mb-0">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): output video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
           </div>
-          <button type="button" on:click={() => (showDeleteAllModal = true)} class="btn btn-outline-danger flex-shrink-0"><Icon name="trash" size={14} class="me-1" />Hapus Semua Konten</button>
+          <button type="button" on:click={() => (showDeleteAllModal = true)} disabled={!$page.data.workspace} class="btn btn-outline-danger flex-shrink-0"><Icon name="trash" size={14} class="me-1" />Hapus Semua Konten</button>
         </div>
       </div>
     </section>
@@ -501,8 +349,8 @@
     <div class="modal-status bg-danger"></div>
     <div class="modal-body text-center py-4">
       <Icon name="trash" size={48} class="text-danger mb-2" />
-      <h3 id="delete-all-title" class="modal-title">Hapus Semua Konten?</h3>
-      <p class="text-secondary">Tindakan ini akan menghapus seluruh data konten editorial, riwayat render video MP4, carousel gambar, AI caption, publikasi, dan file media di penyimpanan lokal.</p>
+      <h3 id="delete-all-title" class="modal-title">Hapus semua konten {$page.data.workspace?.name || ""}?</h3>
+      <p class="text-secondary">Tindakan ini akan menghapus seluruh konten editorial workspace {$page.data.workspace?.name || "aktif"}: render video MP4, carousel gambar, AI caption, publikasi, dan file medianya di penyimpanan lokal. Workspace lain tidak tersentuh.</p>
       <p class="fw-bold mb-0">Tindakan ini bersifat permanen dan tidak dapat dibatalkan.</p>
     </div>
     <div class="modal-footer">

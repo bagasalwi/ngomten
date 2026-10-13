@@ -55,6 +55,8 @@
   import IconRefresh from "@tabler/icons-svelte/icons/refresh";
   import IconRocket from "@tabler/icons-svelte/icons/rocket";
   import IconRss from "@tabler/icons-svelte/icons/rss";
+  import IconBuilding from "@tabler/icons-svelte/icons/building";
+  import IconSelector from "@tabler/icons-svelte/icons/selector";
   import IconSearch from "@tabler/icons-svelte/icons/search";
   import IconSend from "@tabler/icons-svelte/icons/send";
   import IconSettings from "@tabler/icons-svelte/icons/settings";
@@ -111,6 +113,7 @@
     volume: IconVolume, "volume-off": IconVolumeOff, move: IconArrowsMove,
     activity: IconActivity,
     rss: IconRss, sources: IconRss,
+    workspace: IconBuilding, workspaces: IconBuilding, selector: IconSelector,
   };
 </script>
 

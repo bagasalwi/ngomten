@@ -16,7 +16,7 @@
   export let data: { kits: BrandKitRecord[]; loadError?: string; mokulturKit?: BrandKit };
 
   let kits: BrandKitRecord[] = data.kits || [];
-  $: canEdit = $page.data?.user?.role === "admin";
+  $: canEdit = $page.data?.workspaceRole === "admin";
   let notice = "";
   let noticeTone: "success" | "error" = "success";
 

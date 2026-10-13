@@ -697,7 +697,7 @@
                 output={currentOutput}
                 {templates}
                 {captions}
-                userRole={$page.data.user?.role || "editor"}
+                userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
                 renderState={currentRenderState}
                 renderMessage={renderStatusMessage}
                 pendingRender={!!pendingClientRender}
@@ -723,7 +723,7 @@
                 caption={currentCaption}
                 onSave={handleSaveOutputConfig}
                 onSaveDefault={handleSaveTemplateDefault}
-                userRole={$page.data.user?.role || "editor"}
+                userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
                 onRender={handleRenderOutput}
                 {isRendering}
                 renderState={currentRenderState}
