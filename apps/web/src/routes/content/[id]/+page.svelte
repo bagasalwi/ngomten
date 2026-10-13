@@ -569,7 +569,7 @@
 
 <svelte:window on:keydown={onWindowKeydown} />
 
-<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && !showEasyProgress} class:is-easy={easyView}>
+<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && !showEasyProgress} class:is-easy={easyView} data-editor-mode={viewMode}>
   <!-- Header: back · title · stage · more -->
   <header class="editor-header">
     <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Content</span></a>

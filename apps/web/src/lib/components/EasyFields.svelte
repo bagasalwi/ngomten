@@ -29,20 +29,21 @@
   const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
 
   const id = (field: EasyField) => `${idPrefix}-${field.key}`;
-  const text = (field: EasyField) => String(values[keyFor(field)] ?? "");
-  const shown = (field: EasyField) => !field.toggleKey || (values[field.toggleKey] ?? field.toggleDefault ?? true) !== false;
+  // Values are passed in (not read from the closure) so the markup re-runs when they change.
+  const text = (field: EasyField, current: Record<string, any>) => String(current[keyFor(field)] ?? "");
+  const shown = (field: EasyField, current: Record<string, any>) => !field.toggleKey || (current[field.toggleKey] ?? field.toggleDefault ?? true) !== false;
   function set(field: EasyField, value: unknown) { dispatch("change", { [keyFor(field)]: value }); }
 
   function bold(field: EasyField) {
     const input = inputs[field.key];
-    const value = text(field);
+    const value = text(field, values);
     const start = input?.selectionStart ?? value.length, end = input?.selectionEnd ?? value.length;
     set(field, start !== end ? `${value.slice(0, start)}**${value.slice(start, end)}**${value.slice(end)}` : `${value}${value ? " " : ""}**teks tebal**`);
     input?.focus();
   }
-  function suggestionFor(field: EasyField): string {
-    const suggestion = field.suggest ? String(suggestions[field.suggest] || "").trim() : "";
-    return suggestion && suggestion !== text(field).trim() ? suggestion : "";
+  function suggestionFor(field: EasyField, current: Record<string, any>, offered: typeof suggestions): string {
+    const suggestion = field.suggest ? String(offered[field.suggest] || "").trim() : "";
+    return suggestion && suggestion !== text(field, current).trim() ? suggestion : "";
   }
 </script>
 
@@ -71,26 +72,26 @@
         <p class="easy-field__hint">{current ? "" : "Ukuran diatur sendiri di preview. "}{field.hint || ""}</p>
       </div>
     {:else}
-      {@const value = text(field)}
-      {@const suggestion = suggestionFor(field)}
+      {@const value = text(field, values)}
+      {@const suggestion = suggestionFor(field, values, suggestions)}
       <div class="easy-field" on:focusin={() => field.part && dispatch("focuspart", field.part)}>
         <div class="easy-field__head">
           <label class="easy-field__label" for={id(field)}>{field.label}</label>
           <span class="easy-field__tools">
             {#if field.toggleKey}
               <label class="form-check form-switch m-0 easy-field__toggle">
-                <input class="form-check-input" type="checkbox" role="switch" {disabled} checked={shown(field)} aria-label={`Tampilkan ${field.label.toLowerCase()}`}
+                <input class="form-check-input" type="checkbox" role="switch" {disabled} checked={shown(field, values)} aria-label={`Tampilkan ${field.label.toLowerCase()}`}
                   on:change={(event) => field.toggleKey && dispatch("change", { [field.toggleKey]: event.currentTarget.checked })} />
                 <span class="form-check-label">Tampilkan</span>
               </label>
             {/if}
-            {#if field.bold && shown(field)}
+            {#if field.bold && shown(field, values)}
               <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(value); if (next !== value) set(field, next); }}>Aa</button>
               <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Tebalkan kata yang dipilih dengan **kata**" on:click={() => bold(field)}><strong>B</strong><span class="visually-hidden"> Tebalkan</span></button>
             {/if}
           </span>
         </div>
-        {#if shown(field)}
+        {#if shown(field, values)}
           {#if field.kind === "textarea"}
             <textarea bind:this={inputs[field.key]} id={id(field)} class="form-control" class:fw-semibold={field.bold} rows={field.rows || 3} maxlength={field.maxLength} placeholder={placeholders[field.key] || field.placeholder} {disabled}
               aria-describedby={`${id(field)}-meta`} {value} on:input={(event) => set(field, event.currentTarget.value)}></textarea>

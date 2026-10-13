@@ -100,10 +100,10 @@
       }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(friendlyError(body.message || body.error, response.status));
-      const query = new URLSearchParams({ view: "easy" });
+      const query = new URLSearchParams();
       if (!body.created) query.set("existing", "1");
       if (body.outputs?.[0]?.id) query.set("output", body.outputs[0].id);
-      await goto(`/content/${body.content.id}?${query}`);
+      await goto(`/content/${body.content.id}${query.size ? `?${query}` : ""}`);
     } catch (error) {
       errorMessage = error instanceof TypeError ? "Koneksi terputus. Periksa internet lalu coba lagi." : error instanceof Error ? error.message : "Konten belum bisa dibuat. Coba lagi.";
       isSubmitting = false;
