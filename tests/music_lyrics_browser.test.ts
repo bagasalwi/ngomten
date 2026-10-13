@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { MOKULTUR } from "./helpers/mokultur-brand";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 const PORT = 3012;
@@ -23,16 +24,17 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/music-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const config = JSON.parse(localStorage.getItem('music-config') || 'null') || { layoutStyle: 'mokultur-music-lyrics', mediaAssetId: 'fixture' };
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'YOASOBI「夜に駆ける」' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_music_lyrics', config },
       assets: [{ id: 'fixture', storageKey: 'music-fixture.png', type: 'image', width: 1920, height: 1080 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_music_lyrics', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_mokultur_music_lyrics', name: 'Mokultur Music', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('music-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }});
+    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "music-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -59,7 +61,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     const errors: string[] = [];
     page.on("pageerror", error => { errors.push(error.message); console.log("Browser error:", error.message); });
     await page.goto(`http://127.0.0.1:${PORT}/music-validation.html`);
-    const frame = page.frameLocator('iframe[title="Preview Mokultur Music"]');
+    const frame = page.frameLocator('iframe[title="Preview Music"]');
 
     // First open: lyrics are searched automatically, then the poll fills song, credit and lines.
     await page.getByRole("heading", { name: "Lagu", exact: true }).waitFor({ timeout: 20000 });

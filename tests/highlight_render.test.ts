@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureHighlight, highlightFfmpegArgs } from "../apps/video-renderer/src/highlight";
 import { resolveHighlight } from "../packages/template-engine/src";
+import { mokulturFileAssets } from "./helpers/mokultur-brand";
 const { chromium } = createRequire(new URL("../apps/video-renderer/package.json", import.meta.url))("playwright");
 
 const run = async (args: string[]) => {
@@ -16,7 +17,7 @@ const run = async (args: string[]) => {
 
 /**
  * Real Chromium capture + ffmpeg render. HIGHLIGHT_SOURCE_VIDEO renders a real clip instead of the
- * synthetic one; HIGHLIGHT_EVIDENCE copies the MP4 and two frames there.
+ * synthetic one; HIGHLIGHT_EVIDENCE copies the MP4 and two frames there. Drawn with Mokultur's brand.
  */
 test("actual MP4: white canvas, three logos, per-line headline boxes, 16:9 frame and the label, with audio", async () => {
   const directory = await mkdtemp(join(tmpdir(), "mokusocial-highlight-"));
@@ -29,6 +30,7 @@ test("actual MP4: white canvas, three logos, per-line headline boxes, 16:9 frame
   const source = process.env.HIGHLIGHT_SOURCE_VIDEO;
   const input = join(directory, "input.mp4");
   const duration = 4;
+  const brand = await mokulturFileAssets();
   try {
     // Partner logo: a red badge with a white bar (stands in for the uploaded Podium Otaku logo).
     await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xE11D48:s=300x110", "-vf", "drawbox=x=40:y=45:w=220:h=20:color=white:t=fill", "-frames:v", "1", partnerPath]);
@@ -36,10 +38,10 @@ test("actual MP4: white canvas, three logos, per-line headline boxes, 16:9 frame
     else await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=6", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2", "-c:a", "aac", input]);
     // Layout guards run on the same capture page before anything is rendered.
     const scratch = join(directory, "scratch.png");
-    const failure = (next: Record<string, unknown>) => captureHighlight(browser, resolveHighlight({ ...config, ...next }), storage, scratch).then(() => "", (error: Error) => error.message);
+    const failure = (next: Record<string, unknown>) => captureHighlight(browser, resolveHighlight({ ...config, ...next }), storage, scratch, brand).then(() => "", (error: Error) => error.message);
     expect(await failure({ headline: "Judul panjang ".repeat(14) })).toContain("menabrak video");
     expect(await failure({ partnerLogoUrl: "/api/storage/branding/missing.png" })).toContain("Logo partner");
-    await captureHighlight(browser, config, storage, overlay);
+    await captureHighlight(browser, config, storage, overlay, brand);
     const args = highlightFfmpegArgs(input, true, overlay, output, config, duration, 26, "ultrafast");
     await run(["ffmpeg", "-filter_complex_threads", "2", ...args]);
     const metadata = JSON.parse((await run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", output])).toString());

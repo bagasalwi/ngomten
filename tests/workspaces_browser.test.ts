@@ -88,12 +88,12 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
 
     // Workspace admin: the workspace settings, not the app settings; one workspace -> a static label.
     await open("as=wsadmin");
-    expect(await navLabels()).toEqual(["Dashboard", "Content", "Sumber otomatis", "Templates", "Brand kit", "Caption Profiles", "Akun publikasi", "Assets"]);
+    expect(await navLabels()).toEqual(["Dashboard", "Content", "Sumber otomatis", "Templates", "Brand", "Brand kit", "Caption Profiles", "Akun publikasi", "Assets"]);
     expect(await page.locator(".app-workspace-switcher__static").innerText()).toContain("Seputarotaku");
 
     // App Admin: everything.
     await open("as=appadmin");
-    expect(await navLabels()).toEqual(["Dashboard", "Content", "Sumber otomatis", "Templates", "Brand kit", "Caption Profiles", "Akun publikasi", "Assets", "Jobs", "Settings", "Users", "Workspaces"]);
+    expect(await navLabels()).toEqual(["Dashboard", "Content", "Sumber otomatis", "Templates", "Brand", "Brand kit", "Caption Profiles", "Akun publikasi", "Assets", "Jobs", "Settings", "Users", "Bank template", "Workspaces"]);
     await page.screenshot({ path: `${shots}/appadmin-nav.png` });
 
     // /workspaces: members per workspace, add a member, change a role, create a workspace.

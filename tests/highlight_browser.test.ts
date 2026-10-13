@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseByteRange } from "../apps/web/src/lib/http-range";
+import { MOKULTUR } from "./helpers/mokultur-brand";
 import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,6 +29,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/highlight-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const saved = JSON.parse(localStorage.getItem('highlight-config') || 'null');
@@ -36,10 +38,10 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
       content: { id: 'fixture', title: 'Frederic - Oddloop (Live)' },
       output: { id: 'fixture-output', type: 'video', templateId: saved ? localStorage.getItem('highlight-template') : 'tmpl_mokultur_white_reels', config },
       assets: [{ id: 'fixture', storageKey: 'highlight-fixture.mp4', type: 'video', width: 640, height: 360, duration: 6 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_white_reels', defaultConfig: {} }, { id: 'tmpl_mokultur_highlight', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }, { id: 'tmpl_mokultur_highlight', name: 'Mokultur Highlight', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('highlight-config', JSON.stringify(config)); localStorage.setItem('highlight-template', templateId); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }});
+    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "highlight-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -73,7 +75,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").layoutStyle === "mokultur-highlight");
     expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_mokultur_highlight");
     expect(await stored(page)).toMatchObject({ headline: "Judul lama", source: "© Frederic", mediaAssetId: "fixture", canvasBg: "#FFFFFF", headlineBoxColor: "#F1FF32", aspectRatio: "9:16" });
-    const frame = page.frameLocator('iframe[title="Preview Mokultur Highlight"]');
+    const frame = page.frameLocator('iframe[title="Preview Highlight"]');
     await frame.locator("#hl-logos img").first().waitFor({ state: "visible", timeout: 15000 });
     expect(await page.getByRole("button", { name: "4:5" }).isDisabled()).toBe(true);
 
@@ -82,7 +84,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     await page.getByRole("textbox", { name: "Judul", exact: true }).fill("Salah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥🥶");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").headline?.includes("PEAK"));
     await frame.locator("#hl-headline-text").waitFor();
-    await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>('iframe[title="Preview Mokultur Highlight"]')?.contentDocument?.getElementById("hl-headline-text")?.getClientRects().length === 2);
+    await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>('iframe[title="Preview Highlight"]')?.contentDocument?.getElementById("hl-headline-text")?.getClientRects().length === 2);
     const boxes = await frame.locator("#hl-headline-text").evaluate((el: HTMLElement) => Array.from(el.getClientRects()).map(r => ({ top: r.top, bottom: r.bottom, width: r.width })));
     expect(boxes[0].bottom).toBeLessThanOrEqual(boxes[1].top);
     expect(await frame.locator("#hl-headline-text").evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor)).toBe("rgb(241, 255, 50)");

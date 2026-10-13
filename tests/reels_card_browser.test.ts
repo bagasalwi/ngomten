@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseByteRange } from "../apps/web/src/lib/http-range";
+import { MOKULTUR } from "./helpers/mokultur-brand";
 import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,16 +22,17 @@ test("Reels editor persists customization and scrubs the card independently of t
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/reels-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const config = JSON.parse(localStorage.getItem('reels-config') || 'null') || { layoutStyle: 'mokultur-reels-card', headline: 'Colorcode comeback di\\nConstant Change tour! **Merra tetap menjadi pilihan warga wong kalahan** ❤️😭', category: 'Know Your Culture, Music', source: '© COLORCODE - MERRA / CONSTANT CHANGE TOUR', mediaAssetId: 'fixture' };
     const editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Reels fixture' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_reels_card', config },
       assets: [{ id: 'fixture', storageKey: localStorage.getItem('use-video') ? 'reels-fixture.mp4' : 'reels-fixture.png', type: localStorage.getItem('use-video') ? 'video' : 'image', width: 1080, height: 1920 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_reels_card', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_mokultur_reels_card', name: 'Mokultur Reels Card', defaultConfig: {} }, { id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('reels-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }});
+    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn(["bun", "x", "vite", "--config", "reels-validation.vite.ts", "--port", "3137"], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -53,7 +55,7 @@ test("Reels editor persists customization and scrubs the card independently of t
     page.on("pageerror", error => { errors.push(error.message); console.log("Browser error:", error.message); });
     page.on("console", message => { if (message.type() === "error") console.log("Browser console:", message.text()); });
     await page.goto("http://localhost:3137/reels-validation.html");
-    const frame = page.frameLocator('iframe[title="Preview Mokultur Reels Card"]');
+    const frame = page.frameLocator('iframe[title="Preview Reels Card"]');
     await frame.locator("#reels-card").waitFor({ state: "visible", timeout: 15000 }).catch(async error => { console.log((await page.locator("body").innerText()).slice(0, 1500)); throw error; });
     await page.waitForFunction(() => document.querySelector('iframe')?.contentDocument?.fonts.check('400 64px Inter'));
     expect(await frame.locator("#reels-logo").isVisible()).toBe(true);
@@ -131,7 +133,7 @@ test("Reels editor persists customization and scrubs the card independently of t
       }
       await page.getByRole('tab', { name: 'Template', exact: true }).click();
       await page.getByRole('button').filter({hasText:'Mokultur Classic White'}).first().click();
-      await page.waitForFunction(() => !document.querySelector('iframe[title="Preview Mokultur Reels Card"]'));
+      await page.waitForFunction(() => !document.querySelector('iframe[title="Preview Reels Card"]'));
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(200);
       const classic = await page.locator('.canva-preview-canvas').boundingBox();

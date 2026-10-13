@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseByteRange } from "../apps/web/src/lib/http-range";
+import { MOKULTUR } from "./helpers/mokultur-brand";
 import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -32,6 +33,7 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/classic-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const saved = JSON.parse(localStorage.getItem('classic-config') || 'null');
@@ -40,10 +42,10 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
       content: { id: 'fixture', title: 'Bleach TYBW' },
       output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_white_reels', config },
       assets: [{ id: 'fixture', storageKey: 'classic-fixture.mp4', type: 'video', width: 640, height: 360, duration: 6 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_white_reels', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('classic-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }});
+    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "classic-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

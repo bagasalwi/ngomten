@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { classicWhiteFilter, generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "../apps/video-renderer/src/news-overlay";
 import { classicWhiteMediaBox } from "../packages/template-engine/src";
+import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -13,7 +14,8 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
  * Vite) against the real render path (overlay HTML captured in Chromium, then the ffmpeg graph).
  * Compares element boxes measured in both DOMs, and the ink of each element in a preview
  * screenshot against the same element in a frame of the MP4. CLASSIC_WHITE_EVIDENCE keeps the
- * frame, the preview, a side-by-side image and the measurements.
+ * frame, the preview, a side-by-side image and the measurements. Both sides draw Mokultur's brand
+ * (the editor gets it through the workspace-brand context, as the root layout provides it).
  */
 const PORT = 3019;
 type Box = { left: number; top: number; width: number; height: number };
@@ -113,6 +115,7 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
   await writeFile(files[0], `<html><head><meta name="viewport" content="width=device-width,initial-scale=1">${appFonts}</head><body><div id="app"></div><script type="module" src="/parity-validation.ts"></script></body></html>`);
   await writeFile(files[1], `
     import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     mount(CanvaEditor, { target: document.getElementById('app')!, props: {
@@ -120,7 +123,7 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
       output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_white_reels', config: JSON.parse(decodeURIComponent(location.hash.slice(1))) },
       assets: [{ id: 'fixture', storageKey: 'parity-fixture.mp4', type: 'video', width: 640, height: 360, duration: 2 }], captions: [],
       templates: [{ id: 'tmpl_mokultur_white_reels', defaultConfig: {} }], onSave: async () => {}, onRender: async () => {},
-    }});
+    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "parity-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -132,10 +135,10 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
     const videoBytes = await readFile(video);
     for (const { name, config, margin } of CASES) {
       // 1. Render path: the overlay HTML renderVideo() builds, captured the way it captures it, then ffmpeg.
-      const render = resolveNewsRender(config, "Parity", "tmpl_mokultur_white_reels");
+      const render = resolveNewsRender(config, "Parity", "tmpl_mokultur_white_reels", MOKULTUR);
       const renderContext = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
       const renderPage = await renderContext.newPage();
-      await renderPage.setContent(generateNewsOverlayHtml(newsOverlayOptions(render)), { waitUntil: "networkidle" });
+      await renderPage.setContent(generateNewsOverlayHtml(newsOverlayOptions(render, "", "", await mokulturFileAssets())), { waitUntil: "networkidle" });
       await renderPage.evaluate(async () => { await document.fonts.ready; await Promise.all(Array.from(document.images).map(img => img.decode())); });
       const renderBoxes: Record<Part, Box> = await renderPage.evaluate(MEASURE);
       await renderPage.screenshot({ path: overlay, omitBackground: true });

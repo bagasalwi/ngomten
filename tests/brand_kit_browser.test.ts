@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { MOKULTUR } from "./helpers/mokultur-brand";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 // Screenshots go to BRAND_KIT_SCREENSHOTS when set (evidence), otherwise to the temp dir.
@@ -32,8 +33,8 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     (window as any).__refresh = async () => { output = await (await fetch('/api/test/output')).json(); };
     const saveOutput = async (config: any) => { await fetch('/api/outputs/carousel', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) }); await (window as any).__refresh(); };
   </script>
-  <Layout data={{user:{role:"admin",username:"admin"}}}>
-  {#if mode === 'page'}<BrandKits data={{ kits: ${JSON.stringify(kits)}, loadError: '', mokulturKit: ${JSON.stringify(mokultur)} }} />
+  <Layout data={{user:{role:"admin",username:"admin"},brand:${JSON.stringify(MOKULTUR)}}}>
+  {#if mode === 'page'}<BrandKits data={{ kits: ${JSON.stringify(kits)}, loadError: '', brandKit: ${JSON.stringify(mokultur)} }} />
   {:else if mode === 'catalog'}<Catalog data={{templates:[]}} />
   {:else if mode === 'video'}<CanvaEditor content={{id:'fixture',title:'Cerita'}} output={{id:'video',type:'video',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',category:'Film, Anime',source:'© Studio',mediaAssetId:'image'}}} assets={data.assets} onSave={async (config) => { (window as any).saved = structuredClone(config); }} onRender={async () => {}} />
   {:else if mode === 'easy'}<EasyImageEditor bind:data output={{id:'carousel',contentId:'fixture',type:'carousel',templateId:'tmpl_mokultur_single_image',config:{editorMode:'easy',editorialStyle:{headline:{fontSize:64}}}}} />
@@ -88,7 +89,7 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     expect(await page.locator("article.card").count()).toBe(2);
     expect(await page.locator("article.card").first().textContent()).toContain("Default");
     await page.screenshot({ path: `${shots}/brand-kit-page-1440.png`, fullPage: true });
-    await page.getByRole("button", { name: "Buat dari gaya Mokultur" }).first().click();
+    await page.getByRole("button", { name: "Buat dari brand workspace" }).first().click();
     const editor = page.getByRole("dialog", { name: "Brand kit baru" });
     await editor.waitFor();
     expect(await editor.getByLabel("Nama").inputValue()).toBe("Mokultur");
