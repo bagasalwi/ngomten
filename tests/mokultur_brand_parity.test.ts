@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import baseline from "./fixtures/mokultur_brand_baseline.json";
 import defaultsBaseline from "./fixtures/mokultur_template_defaults_baseline.json";
 import { renderAll, sha256 } from "./helpers/record-mokultur-baseline";
+import { withLegacyGoogleFonts } from "./helpers/legacy-google-fonts";
 import { mokulturBrandFromMigration, TEST_BRAND } from "./helpers/mokultur-brand";
 import { normalizeBrand, EMPTY_BRAND, resolveTemplateConfig, templateSlug } from "../packages/template-engine/src";
 
@@ -9,7 +10,8 @@ import { normalizeBrand, EMPTY_BRAND, resolveTemplateConfig, templateSlug } from
  * Mokultur renders identically with its workspace brand. The baseline holds the sha256 of 962
  * brand-dependent render inputs recorded from the hard-coded code before workspace brands (overlay
  * and page HTML with the embedded logo data, ffmpeg filters, ASS options). Mokultur's brand here is
- * read from migration 0017, so the stored values are what is proven.
+ * read from migration 0017, so the stored values are what is proven. The fonts are self-hosted since
+ * the baseline; withLegacyGoogleFonts maps their loading back to the recorded Google links.
  */
 const mokultur = mokulturBrandFromMigration();
 /** Brand leaks: "mokultur"/"ngobrolin" outside template slugs, ignoring the Reels text-footer cases whose own input types "@mokultur". */
@@ -24,7 +26,7 @@ describe("Mokultur render parity", () => {
     const rendered = await renderAll(mokultur);
     const expected = (baseline as any).cases as Record<string, { sha256: string; length: number }>;
     expect(Object.keys(rendered).sort()).toEqual(Object.keys(expected).sort());
-    const mismatches = Object.entries(expected).filter(([name, { sha256: hash }]) => sha256(rendered[name]) !== hash).map(([name]) => name);
+    const mismatches = Object.entries(expected).filter(([name, { sha256: hash }]) => sha256(withLegacyGoogleFonts(rendered[name])) !== hash).map(([name]) => name);
     expect(mismatches).toEqual([]);
     expect(Object.keys(expected).length).toBe(962);
   });

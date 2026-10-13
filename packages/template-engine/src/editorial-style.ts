@@ -1,6 +1,7 @@
 import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
 import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 import { INTER_FONT_FACE } from "./fonts/inter";
+import { NUNITO_SANS_FONT_FACES } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
@@ -20,8 +21,12 @@ export const EDITORIAL_FONT_OPTIONS = [
   { id: "georgia", label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
 ] as const;
 
-/** Loaded inside isolated preview and capture documents. Only Nunito Sans comes from the network. */
-export const EDITORIAL_FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap');" + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+/**
+ * Loaded inside isolated preview and capture documents, all embedded: sandboxed srcdoc previews and
+ * the SVG client export cannot fetch fonts. Nunito Sans keeps Google's @font-face rules (mirrored in
+ * apps/web/static/fonts/google/nunito-sans.css) first, where its @import used to be.
+ */
+export const EDITORIAL_FONT_IMPORT = NUNITO_SANS_FONT_FACES + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
 
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
 
