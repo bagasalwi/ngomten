@@ -8,6 +8,10 @@
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
   import MusicLyricsControls from "./MusicLyricsControls.svelte";
   import MusicLyricsPreview from "./MusicLyricsPreview.svelte";
+  import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_OUTPUT_KEYS, isMusicLayout, musicLayoutOf, resolveMusicLayout, validateMusicLayout } from "@mokusocial/template-engine";
+  import MusicLayoutPanel from "./MusicLayoutPanel.svelte";
+  import MusicLayoutControls from "./MusicLayoutControls.svelte";
+  import MusicLayoutPreview from "./MusicLayoutPreview.svelte";
   import { HIGHLIGHT_DEFAULTS, isHighlight, validateHighlight, resolveHighlight } from "@mokusocial/template-engine";
   import HighlightPanel from "./HighlightPanel.svelte";
   import HighlightControls from "./HighlightControls.svelte";
@@ -94,6 +98,7 @@
   const presets = [
     { ...REELS_CARD_DEFAULTS, ...brandTemplateDefaults("mokultur-reels-card", brand), id: "mokultur-reels-card", name: templateName(REELS_CARD_ID, "Reels Card"), icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
     { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), id: "mokultur-music-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
+    ...MUSIC_LAYOUTS.map((layout) => ({ ...MUSIC_LAYOUT_DEFAULTS[layout.kind], ...brandTemplateDefaults(layout.slug, brand), id: layout.slug, name: templateName(layout.id, layout.name), icon: "music", desc: layout.desc, variantId: "classic" })),
     { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
@@ -337,6 +342,9 @@
   if (isMusicLyrics(output?.templateId) || isMusicLyrics(output?.config?.layoutStyle)) {
     config = { ...config, ...resolveMusicLyrics({ ...initialDefaults, ...output?.config }, brand) };
   }
+  if (isMusicLayout(output?.templateId) || isMusicLayout(output?.config?.layoutStyle)) {
+    config = { ...config, ...resolveMusicLayout({ ...initialDefaults, ...output?.config }, isMusicLayout(output?.templateId) ? output.templateId : output?.config?.layoutStyle, brand) };
+  }
   if (isHighlight(output?.templateId) || isHighlight(output?.config?.layoutStyle)) {
     // Generic fallbacks above (footer "text", main logo…) do not apply to this layout.
     config = { ...config, ...resolveHighlight({ ...initialDefaults, ...output?.config }) };
@@ -549,6 +557,15 @@
       triggerAutoSave();
       return;
     }
+    if (isMusicLayout(preset.layoutStyle)) {
+      const layout = musicLayoutOf(preset.layoutStyle)!;
+      const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
+      // Song, credit, lyrics and the per-output texts stay with this output across music designs.
+      const keep = Object.fromEntries([...MUSIC_OUTPUT_KEYS, "lyricsKaraokeRomanized"].filter(key => config[key] !== undefined).map(key => [key, config[key]]));
+      config = { ...config, ...MUSIC_LAYOUT_DEFAULTS[layout.kind], ...brandTemplateDefaults(layout.slug, brand), ...stored, ...keep, mediaAssetId: config.mediaAssetId, variantId: "classic" };
+      triggerAutoSave();
+      return;
+    }
     if (isHighlight(preset.layoutStyle)) {
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
       // Headline, label, source and media stay with this output when switching back and forth.
@@ -660,6 +677,10 @@
       saveError = validateMusicLyrics(config) || "";
       if (saveError) return;
     }
+    if (isMusicLayout(config.layoutStyle)) {
+      saveError = validateMusicLayout(config) || "";
+      if (saveError) return;
+    }
     if (isHighlight(config.layoutStyle)) {
       saveError = validateHighlight(config) || "";
       if (saveError) return;
@@ -696,6 +717,13 @@
   export async function renderSavedOutput() {
     if (isReelsCard(config.layoutStyle)) {
       const issue = validateReelsCard(config) || cardPreviewIssue;
+      if (issue) { saveError = issue; return; }
+      clearTimeout(saveTimeout);
+      try { await onSave(config, activeTemplateId); saveError = ""; }
+      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
+    }
+    if (isMusicLayout(config.layoutStyle)) {
+      const issue = validateMusicLayout(config, { forRender: true }) || cardPreviewIssue;
       if (issue) { saveError = issue; return; }
       clearTimeout(saveTimeout);
       try { await onSave(config, activeTemplateId); saveError = ""; }
@@ -786,7 +814,7 @@
         <button
           type="button"
           aria-pressed={config.aspectRatio === option.value}
-          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle) || isHighlight(config.layoutStyle))}
+          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle) || isMusicLayout(config.layoutStyle) || isHighlight(config.layoutStyle))}
           title={option.hint}
           on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
         >{option.value}</button>
@@ -888,6 +916,8 @@
         {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
         {#if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isMusicLayout(config.layoutStyle)}
+          <MusicLayoutPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
@@ -1028,6 +1058,10 @@
           <MusicLyricsControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <MusicLyricsControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
+        {#if isMusicLayout(config.layoutStyle)}
+          <MusicLayoutControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <MusicLayoutControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {/if}
         {#if isHighlight(config.layoutStyle)}
           <HighlightControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <HighlightControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
@@ -1067,7 +1101,7 @@
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
-        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isHighlight(config.layoutStyle)}
+        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle)}
           {#if isClassicWhite}
             <section class="ins-section">
               <div class="ins-heading">
@@ -1240,7 +1274,7 @@
         {/if}
 
         <!-- Music Lyrics shows lyrics as its own timed text; auto subtitles are for every other layout. -->
-        {#if !isMusicLyrics(config.layoutStyle)}
+        {#if !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle)}
           <SubtitleControls value={config.subtitles} contentId={content.id} assetId={currentAsset?.id ?? null} {isVideo} bind:lines={subtitleLines}
             on:change={e => { config.subtitles = e.detail; triggerAutoSave(); }} on:focusline={e => (pinnedSubtitle = e.detail)} />
         {/if}
@@ -1289,7 +1323,7 @@
       {/if}
     </div>
 
-    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isHighlight(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
         <button type="button" on:click={togglePlayVideo} class="btn btn-sm btn-outline-secondary">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
@@ -1305,6 +1339,8 @@
           <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isMusicLayout(config.layoutStyle)}
+          <MusicLayoutPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
@@ -1871,7 +1907,7 @@
           onStep={stepClassic} onDone={() => classicWhiteSelection.set(null)} />
       {/if}
       {/if}
-      {#if isVideo && !isMusicLyrics(config.layoutStyle)}<SubtitleOverlay block={subtitleBlock(config.subtitles)} lines={subtitleLines} video={videoEl} pinned={pinnedSubtitle} />{/if}
+      {#if isVideo && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle)}<SubtitleOverlay block={subtitleBlock(config.subtitles)} lines={subtitleLines} video={videoEl} pinned={pinnedSubtitle} />{/if}
   </svelte:fragment>
 </StudioShell>
 

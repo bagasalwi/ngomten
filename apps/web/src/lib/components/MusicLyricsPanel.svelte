@@ -10,6 +10,16 @@
   export let outputId: string | undefined;
   /** Saves pending editor changes (template switch included) before the server reads the output. */
   export let save: () => Promise<void>;
+  /**
+   * The music layouts (MusicLayoutPanel) reuse this panel: their own preview selection, their own
+   * label for the card title (hidden when the design has none), no badge, and their texts in the
+   * "extra" slot after the song.
+   */
+  export let focusPart: (part: "card" | "lyrics") => void = (part) => musicSelection.set(part);
+  export let cardTitleLabel = "Judul di kartu (opsional)";
+  export let cardTitleHint = "Teks besar di kartu lagu, misalnya judul berita. Kosongkan untuk memakai judul lagu.";
+  export let showCardTitle = true;
+  export let showBadge = true;
   const dispatch = createEventDispatcher();
 
   $: c = resolveMusicLyrics(value);
@@ -174,7 +184,7 @@
   onDestroy(() => { if (timer) clearTimeout(timer); });
 </script>
 
-<section class="ins-section" aria-labelledby="music-song-heading" on:focusin={() => musicSelection.set("card")}>
+<section class="ins-section" aria-labelledby="music-song-heading" on:focusin={() => focusPart("card")}>
   <div class="ins-heading">
     <h3 id="music-song-heading">Lagu</h3>
     {#if pending}<span class="status status-blue"><span class="status-dot status-dot-animated"></span>Membuat lirik…</span>
@@ -195,11 +205,13 @@
       <input type="text" class="form-control" maxlength="200" value={c.songAlbum} on:input={e => set("songAlbum", e.currentTarget.value)} />
     </label></div>
   </div>
-  <div class="ins-label">
-    <label for="music-card-title">Judul di kartu (opsional)</label>
-    <input id="music-card-title" type="text" class="form-control" maxlength="200" value={c.cardTitle || ""} placeholder={c.songTitle || "Sama dengan judul lagu"} aria-describedby="music-card-title-hint" on:input={e => set("cardTitle", e.currentTarget.value)} />
-    <span class="form-hint" id="music-card-title-hint">Teks besar di kartu lagu, misalnya judul berita. Kosongkan untuk memakai judul lagu.</span>
-  </div>
+  {#if showCardTitle}
+    <div class="ins-label">
+      <label for="music-card-title">{cardTitleLabel}</label>
+      <input id="music-card-title" type="text" class="form-control" maxlength="200" value={c.cardTitle || ""} placeholder={c.songTitle || "Sama dengan judul lagu"} aria-describedby="music-card-title-hint" on:input={e => set("cardTitle", e.currentTarget.value)} />
+      <span class="form-hint" id="music-card-title-hint">{cardTitleHint}</span>
+    </div>
+  {/if}
   <button type="button" class="btn btn-outline-secondary w-100" disabled={!outputId || busy || pending} on:click={() => request()}>
     <Icon name="sparkles" size={16} />{pending ? "Membuat lirik…" : "Generate lirik"}
   </button>
@@ -221,7 +233,9 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-credit-heading" on:focusin={() => musicSelection.set("card")}>
+<slot name="extra" />
+
+<section class="ins-section" aria-labelledby="music-credit-heading" on:focusin={() => focusPart("card")}>
   <div class="ins-heading"><h3 id="music-credit-heading">Sumber &amp; kredit</h3></div>
   <label class="ins-label">Baris kredit (wajib)
     <input type="text" class="form-control" class:is-invalid={creditMissing} aria-invalid={creditMissing} maxlength="240" value={c.creditLine} placeholder="Contoh: © Sony Music Japan · Lirik: LRCLIB" on:input={e => set("creditLine", e.currentTarget.value)} />
@@ -232,12 +246,14 @@
       <span>Saran: {suggestedCredit}</span><strong>Pakai</strong>
     </button>
   {/if}
-  <label class="ins-label">Badge
-    <input type="text" class="form-control" maxlength="40" value={c.badge} on:input={e => set("badge", e.currentTarget.value)} />
-  </label>
+  {#if showBadge}
+    <label class="ins-label">Badge
+      <input type="text" class="form-control" maxlength="40" value={c.badge} on:input={e => set("badge", e.currentTarget.value)} />
+    </label>
+  {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-sync-heading" on:focusin={() => musicSelection.set("lyrics")}>
+<section class="ins-section" aria-labelledby="music-sync-heading" on:focusin={() => focusPart("lyrics")}>
   <div class="ins-heading">
     <h3 id="music-sync-heading" tabindex="-1">Sinkronisasi</h3>
     {#if checkTiming}<span class="badge bg-yellow-lt tabular-nums" title="Keyakinan penyelarasan klip dengan lagu">Periksa waktu{confidencePct !== null ? ` · ${confidencePct}%` : ""}</span>
@@ -266,7 +282,7 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-show-heading" on:focusin={() => musicSelection.set("lyrics")}>
+<section class="ins-section" aria-labelledby="music-show-heading" on:focusin={() => focusPart("lyrics")}>
   <div class="ins-heading"><h3 id="music-show-heading">Tampilan lirik</h3></div>
   <div class="d-flex flex-wrap column-gap-3">
     <label class="ins-check"><input type="checkbox" checked={c.lyricsVisible} on:change={e => set("lyricsVisible", e.currentTarget.checked)} />Tampilkan lirik</label>
@@ -287,7 +303,7 @@
   <p class="form-hint mb-0">Ukuran, warna, dan posisi lirik ada di Media &amp; Gaya.</p>
 </section>
 
-<section class="ins-section" aria-labelledby="music-lines-heading" on:focusin={() => musicSelection.set("lyrics")}>
+<section class="ins-section" aria-labelledby="music-lines-heading" on:focusin={() => focusPart("lyrics")}>
   <div class="ins-heading">
     <h3 id="music-lines-heading">Baris lirik</h3>
     <button type="button" class="btn btn-sm btn-outline-secondary" on:click={addLine}><Icon name="plus" size={14} />Tambah baris</button>

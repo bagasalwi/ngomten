@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount } from "svelte";
-  import { LYRICS_FONTS, MUSIC_LYRICS_FIELDS, lyricsCssFamily, lyricsFont, resolveMusicLyrics } from "@mokusocial/template-engine";
-  import { loadLyricsFonts } from "$lib/lyrics-fonts";
+  import { createEventDispatcher } from "svelte";
+  import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@mokusocial/template-engine";
   import { cardReelsPartForGroup, musicSelection } from "$lib/card-reels-edit";
   import HexColorControl from "./HexColorControl.svelte";
+  import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
   /** "media": video framing + media fields; "style": lyrics look and song card design. */
@@ -20,12 +20,7 @@
   ];
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
   // Lyric font: the sample below the picker shows the chosen font on this output's own lyrics.
-  $: font = lyricsFont(config.lyricsFontFamily);
   $: sampleLine = (config.lyrics?.lines || []).find((line: any) => line?.text?.trim()) || { text: "夜に駆ける", romanized: "Yoru ni kakeru" };
-  let mounted = false;
-  onMount(() => { mounted = true; });
-  // Fonts are fetched only once chosen (the Japanese ones are about 1 MB per weight).
-  $: if (mounted && section === "style") loadLyricsFonts(font.family, [sampleLine.text, sampleLine.romanized || ""]);
   function patch(next: Record<string, unknown>) { dispatch("change", { ...value, ...next }); }
 </script>
 
@@ -72,17 +67,7 @@
     <details class="ins-details" open={group === 'Lirik' || group === 'Media'} on:focusin={() => musicSelection.set(cardReelsPartForGroup(group))}>
       <summary>{group}</summary>
       {#if group === "Lirik"}
-        <div class="ins-label lyrics-font">
-          <label for="music-lyrics-font">Font lirik</label>
-          <select id="music-lyrics-font" class="form-select" value={font.family} aria-describedby="music-lyrics-font-hint" on:change={e => update("lyricsFontFamily", e.currentTarget.value)}>
-            {#each LYRICS_FONTS as option (option.family)}<option value={option.family}>{option.label}</option>{/each}
-          </select>
-          <span class="form-hint" id="music-lyrics-font-hint">{font.hint} Romaji dan terjemahan memakai font yang sama.</span>
-          <div class="lyrics-font__sample" data-font={font.family} role="group" aria-label="Contoh tampilan lirik" style="font-family:{lyricsCssFamily(font.family)};font-weight:{config.lyricsBold ? 700 : 400};color:{config.lyricsTextColor};background:{config.mediaBg}">
-            <span class="lyrics-font__main">{sampleLine.text}</span>
-            {#if sampleLine.romanized}<span class="lyrics-font__secondary" style="color:{config.lyricsSecondaryColor}">{sampleLine.romanized}</span>{/if}
-          </div>
-        </div>
+        <LyricsFontPicker family={config.lyricsFontFamily} bold={config.lyricsBold} color={config.lyricsTextColor} secondaryColor={config.lyricsSecondaryColor} background={config.mediaBg} sample={sampleLine} on:change={e => update("lyricsFontFamily", e.detail)} />
       {/if}
       <div class="row g-2">
         {#each fields.filter(f => f.group === group) as field (field.key)}
@@ -102,14 +87,3 @@
     </details>
   {/each}
 </div>
-
-<style>
-  .lyrics-font { margin-bottom: .75rem; }
-  .lyrics-font select { min-height: 2.75rem; }
-  .lyrics-font__sample {
-    display: grid; gap: .15rem; padding: .75rem 1rem; border-radius: var(--tblr-border-radius, .375rem);
-    border: 1px solid var(--tblr-border-color); text-align: center; overflow-wrap: anywhere;
-  }
-  .lyrics-font__main { font-size: 1.375rem; line-height: 1.35; }
-  .lyrics-font__secondary { font-size: .875rem; font-weight: 400; }
-</style>
