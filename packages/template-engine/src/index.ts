@@ -7,6 +7,7 @@ import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
 export * from "./timed-text";
 export * from "./music-lyrics";
+export * from "./lyrics-fonts";
 import { MUSIC_LYRICS_ID, MUSIC_LYRICS_SLUG } from "./music-lyrics";
 export * from "./highlight";
 import { HIGHLIGHT_ID, HIGHLIGHT_SLUG } from "./highlight";

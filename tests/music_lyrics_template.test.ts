@@ -49,7 +49,7 @@ test("validation: ranges, colours, layout, lines and the required credit at rend
   expect(validateMusicLyrics({ ...config, lyricsOffsetSeconds: 120 })).toContain("lyricsOffsetSeconds");
   expect(validateMusicLyrics({ ...config, creditLine: "" })).toBeNull();
   expect(validateMusicLyrics({ ...config, creditLine: "  " }, { forRender: true })).toContain("kredit");
-  expect(validateMusicLyrics({ ...config, lyrics: { status: "pending", lines } }, { forRender: true })).toContain("dicari");
+  expect(validateMusicLyrics({ ...config, lyrics: { status: "pending", lines } }, { forRender: true })).toContain("Generate lirik");
 });
 
 test("resolve results fill song fields and credit only while they are empty or automatic", () => {

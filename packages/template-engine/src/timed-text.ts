@@ -1,5 +1,5 @@
 // Direct module import: the shared index pulls node-only modules into browser bundles.
-import { needsSpaceBetween, type TimedLine } from "../../shared/src/timed-text";
+import { needsSpaceBetween, type RomanizedPart, type TimedLine } from "../../shared/src/timed-text";
 
 /**
  * ASS (Advanced SubStation Alpha) documents for burned-in subtitles and lyrics.
@@ -40,6 +40,10 @@ export interface TimedTextOptions {
   karaoke?: boolean;
   showTranslation?: boolean;
   showRomanized?: boolean;
+  /** Karaoke on the romaji line too, in step with the line (see karaokeRomajiSpans). */
+  karaokeRomanized?: boolean;
+  /** Japanese runs are drawn in this family (the style font has no Japanese). */
+  cjkFallbackFont?: string;
   title?: string;
 }
 
@@ -100,7 +104,7 @@ const ALIGNMENT = { bottom: 2, middle: 5, top: 8 } as const;
  * libass wraps only at spaces, so Japanese/Chinese/Korean lines (no spaces) run off the
  * canvas. For those lines we insert balanced hard breaks ourselves; Latin text is left to libass.
  */
-const CJK_CHAR = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af\uff00-\uffef]/;
+export const CJK_CHAR = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af\uff00-\uffef]/;
 const BREAK_AFTER = /[\s、。，．！？!?」』）)・…,.]$/;
 
 /** Rough advance width in pixels: full-width glyphs ≈ 1em, Latin ≈ 0.56em, space ≈ 0.3em. */
@@ -133,19 +137,138 @@ export function balancedBreaks(units: string[], fontSize: number, maxWidth: numb
   return breaks;
 }
 
-function wrapCjkText(text: string, fontSize: number, maxWidth: number): string {
+export function wrapCjkText(text: string, fontSize: number, maxWidth: number): string {
   if (!CJK_CHAR.test(text)) return text;
   const chars = [...text];
   const breaks = balancedBreaks(chars, fontSize, maxWidth);
   return breaks.size ? chars.map((ch, i) => (breaks.has(i) ? `\n${ch.trimStart()}` : ch)).join("") : text;
 }
 
+/** A piece of a karaoke line and when it is sung (seconds, same timeline as the line). */
+export interface KaraokeSpan { text: string; start: number; end: number }
+
+const normalizeRomaji = (value: string) => value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** The line's romaji parts while they still match its text and romaji (hand edits drop them). */
+export function validRomanizedParts(line: TimedLine): RomanizedPart[] | null {
+  const parts = line.romanizedParts;
+  if (!Array.isArray(parts) || !parts.length || !line.romanized) return null;
+  if (parts.map((part) => part.text).join("") !== line.text) return null;
+  return normalizeRomaji(parts.map((part) => part.romanized).join(" ")) === normalizeRomaji(line.romanized) ? parts : null;
+}
+
+/** Sung length of a romaji or Latin word in morae (vowel groups plus a syllabic n), at least 1. */
+export function moraCount(word: string): number {
+  const lower = word.toLowerCase();
+  return Math.max(1, (lower.match(/[aeiouy]+/g) ?? []).length + (lower.match(/n(?![aeiouy])/g) ?? []).length);
+}
+
+/** Splits [start, end] over pieces in proportion to their weights. */
+function spread(pieces: { text: string; weight: number }[], start: number, end: number): KaraokeSpan[] {
+  const total = pieces.reduce((sum, piece) => sum + piece.weight, 0) || 1;
+  let at = start;
+  return pieces.map((piece) => {
+    const next = at + ((end - start) * piece.weight) / total;
+    const span = { text: piece.text, start: at, end: next };
+    at = next;
+    return span;
+  });
+}
+
+/** When each character of `text` is sung, from word timings; null when a word is not found in the text. */
+function charTimes(text: string, words: NonNullable<TimedLine["words"]>): { start: number[]; end: number[] } | null {
+  const start: (number | null)[] = Array(text.length).fill(null);
+  const end: (number | null)[] = Array(text.length).fill(null);
+  let cursor = 0;
+  for (const word of words) {
+    const at = word.text ? text.indexOf(word.text, cursor) : -1;
+    if (at < 0) return null;
+    const step = (word.end - word.start) / word.text.length;
+    for (let i = 0; i < word.text.length; i++) { start[at + i] = word.start + step * i; end[at + i] = word.start + step * (i + 1); }
+    cursor = at + word.text.length;
+  }
+  // Spaces and punctuation between words take no time, right after the character before them.
+  let last = words[0].start;
+  for (let i = 0; i < text.length; i++) {
+    if (start[i] === null) start[i] = end[i] = last;
+    else last = end[i]!;
+  }
+  return { start: start as number[], end: end as number[] };
+}
+
+/**
+ * Main-line spans for karaoke romaji on a line without word timings: the romaji parts' text, timed
+ * like the romaji so both lines move together. null = the usual fill (word timings, or one sweep).
+ */
+export function karaokeMainSpans(line: TimedLine): KaraokeSpan[] | null {
+  if (line.words?.length) return null;
+  const parts = validRomanizedParts(line);
+  return parts ? spread(parts.map((part) => ({ text: part.text, weight: moraCount(part.romanized) })), line.start, line.end) : null;
+}
+
+/**
+ * Romaji karaoke spans, one per romaji word (with the space after it):
+ * - word timings + romaji parts: a romaji word fills while the text it reads is sung;
+ * - romaji parts without word timings: the line's time split by morae, as karaokeMainSpans;
+ * - romaji without parts (typed by hand, AI): its words split the sung time by morae.
+ */
+export function karaokeRomajiSpans(line: TimedLine): KaraokeSpan[] | null {
+  const romanized = line.romanized?.replace(/\s+/g, " ").trim();
+  if (!romanized) return null;
+  const words = line.words?.length ? line.words : null;
+  const parts = validRomanizedParts(line);
+  const spaced = (items: string[]) => items.map((text, index) => (index < items.length - 1 ? `${text} ` : text));
+  if (parts) {
+    const texts = spaced(parts.map((part) => part.romanized));
+    const times = words ? charTimes(line.text, words) : null;
+    if (times) {
+      let offset = 0;
+      return parts.map((part, index) => {
+        const span = { text: texts[index], start: times.start[offset], end: times.end[offset + part.text.length - 1] };
+        offset += part.text.length;
+        return span;
+      });
+    }
+    if (!words) return spread(parts.map((part, index) => ({ text: texts[index], weight: moraCount(part.romanized) })), line.start, line.end);
+  }
+  const pieces = romanized.split(" ");
+  const texts = spaced(pieces);
+  return spread(pieces.map((piece, index) => ({ text: texts[index], weight: moraCount(piece) })), words ? words[0].start : line.start, words ? words[words.length - 1].end : line.end);
+}
+
+/** Literal ASS text that keeps one trailing space (escapeAssText trims). */
+const escapeKeepSpace = (text: string) => escapeAssText(text) + (/\s$/.test(text) ? " " : "");
+
+/** Japanese runs in the fallback family, back to the style font after (escaped ASS text). */
+function withCjkFallback(text: string, fallback: string | undefined, base: string): string {
+  if (!fallback || !CJK_CHAR.test(text)) return text;
+  return text.replace(new RegExp(`${CJK_CHAR.source}+`, "g"), (run) => `{\\fn${fallback}}${run}{\\fn${base}}`);
+}
+
+/** `\kf` per span, measured from `from`; silences before a span become `\k`. */
+function karaokeTags(spans: KaraokeSpan[], from: number, render: (span: KaraokeSpan, index: number) => { before?: string; text: string }): string {
+  let cursor = from;
+  return spans.map((span, index) => {
+    const gap = Math.max(0, span.start - cursor);
+    cursor = Math.max(cursor, span.end);
+    const { before = "", text } = render(span, index);
+    return `${before}${gap > 0.01 ? `{\\k${Math.round(gap * 100)}}` : ""}{\\kf${Math.max(1, Math.round((span.end - span.start) * 100))}}${text}`;
+  }).join("");
+}
+
 function lineBody(line: TimedLine, style: TimedTextStyle, opts: TimedTextOptions): string {
   const upper = (value: string) => (style.uppercase ? value.toUpperCase() : value);
   // Usable row width on the canvas, with a little slack for bold glyphs and the outline.
   const maxWidth = ((opts.width ?? 1080) - 2 * style.marginH) * 0.94;
+  const fallback = (text: string) => withCjkFallback(text, opts.cjkFallbackFont, style.fontFamily);
+  const romajiKaraoke = !!(opts.karaoke && opts.karaokeRomanized && opts.showRomanized && line.romanized?.trim());
+  const mainSpans = romajiKaraoke ? karaokeMainSpans(line) : null;
   let main: string;
-  if (opts.karaoke && line.words?.length) {
+  if (mainSpans) {
+    // Karaoke romaji without word timings: the line fills part by part, with the romaji.
+    const breaks = CJK_CHAR.test(line.text) ? balancedBreaks(mainSpans.map((span) => span.text), style.fontSize, maxWidth) : new Set<number>();
+    main = karaokeTags(mainSpans, line.start, (span, index) => ({ before: breaks.has(index) ? "\\N" : "", text: fallback(escapeKeepSpace(upper(span.text))) }));
+  } else if (opts.karaoke && line.words?.length) {
     // \kf fills each word from SecondaryColour to PrimaryColour over its duration (centiseconds).
     let cursor = line.start;
     const wordBreaks = CJK_CHAR.test(line.text) ? balancedBreaks(line.words.map(word => word.text), style.fontSize, maxWidth) : new Set<number>();
@@ -156,20 +279,29 @@ function lineBody(line: TimedLine, style: TimedTextStyle, opts: TimedTextOptions
       const lead = gap > 0.01 ? `{\\k${Math.round(gap * 100)}}` : "";
       const next = line.words![index + 1];
       const spacer = next && needsSpaceBetween(word.text, next.text) ? " " : "";
-      return `${wordBreaks.has(index) ? "\\N" : ""}${lead}{\\kf${duration}}${escapeAssText(upper(word.text))}${spacer}`;
+      return `${wordBreaks.has(index) ? "\\N" : ""}${lead}{\\kf${duration}}${fallback(escapeAssText(upper(word.text)))}${spacer}`;
     }).join("");
   } else if (opts.karaoke) {
     // No word timings: fill the whole line across its duration.
-    main = `{\\kf${Math.max(1, Math.round((line.end - line.start) * 100))}}${escapeAssText(wrapCjkText(upper(line.text), style.fontSize, maxWidth))}`;
+    main = `{\\kf${Math.max(1, Math.round((line.end - line.start) * 100))}}${fallback(escapeAssText(wrapCjkText(upper(line.text), style.fontSize, maxWidth)))}`;
   } else {
-    main = escapeAssText(wrapCjkText(upper(line.text), style.fontSize, maxWidth));
+    main = fallback(escapeAssText(wrapCjkText(upper(line.text), style.fontSize, maxWidth)));
   }
   const secondarySize = Math.round(style.fontSize * style.secondaryScale);
-  const secondary = (value: string) =>
-    `\\N{\\fs${secondarySize}\\b0\\1c${toAssColor(style.secondaryColor)}\\2c${toAssColor(style.secondaryColor)}}${escapeAssText(value)}{\\r}`;
+  // After karaoke romaji, `\k0` starts a new (instant) syllable so the translation is not part of
+  // the last romaji word's fill (libass sweeps a syllable across all of its glyphs).
+  const secondary = (value: string, afterKaraoke = false) =>
+    `\\N{${afterKaraoke ? "\\k0" : ""}\\fs${secondarySize}\\b0\\1c${toAssColor(style.secondaryColor)}\\2c${toAssColor(style.secondaryColor)}}${fallback(escapeAssText(value))}{\\r}`;
   let body = main;
-  if (opts.showRomanized && line.romanized) body += secondary(line.romanized);
-  if (opts.showTranslation && line.translation) body += secondary(line.translation);
+  const romajiSpans = romajiKaraoke ? karaokeRomajiSpans(line) : null;
+  if (romajiSpans) {
+    // Its own karaoke timeline: `\kt0` restarts the karaoke clock at the line start, so the romaji
+    // fills in step with the line above (\k times otherwise run on after the main line's).
+    // Unsung romaji is the secondary colour, sung romaji the highlight colour.
+    body += `\\N{\\fs${secondarySize}\\b0\\1c${toAssColor(style.highlightColor)}\\2c${toAssColor(style.secondaryColor)}\\kt0}`
+      + karaokeTags(romajiSpans, line.start, (span) => ({ text: fallback(escapeKeepSpace(span.text)) })) + "{\\r}";
+  } else if (opts.showRomanized && line.romanized) body += secondary(line.romanized);
+  if (opts.showTranslation && line.translation) body += secondary(line.translation, !!romajiSpans);
   return body;
 }
 

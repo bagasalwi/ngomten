@@ -4,8 +4,9 @@
  * preview, the API validation, the worker and the renderer. All geometry is export pixels.
  */
 // Direct module import: the shared index pulls in Node-only helpers that must stay out of the browser bundle.
-import { shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
-import { LYRICS_STYLE_DEFAULTS, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
+import { needsSpaceBetween, shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
+import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
+import { LYRICS_CJK_FALLBACK, LYRICS_FONT_DEFAULT, isLyricsFontFamily, lyricsCssFamily, lyricsFont } from "./lyrics-fonts";
 import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 
 export const MUSIC_LYRICS_ID = "tmpl_mokultur_music_lyrics";
@@ -76,8 +77,26 @@ export interface MusicLyricsState {
   error?: string;
   /** Lines edited by hand: automatic follow-up runs must not replace them. */
   edited?: boolean;
+  /**
+   * The typed song title found nothing; the lyrics come from `used` (a cleaned title or the
+   * automatic identification). applyLyricsResult keeps the typed text on the card (cardTitle).
+   */
+  titleFallback?: { typed: string; used: string; via: "cleaned" | "identified" };
   updatedAt?: string;
 }
+
+/**
+ * Settings added after the first Music outputs. They are not in MUSIC_LYRICS_DEFAULTS: a saved
+ * output without them renders exactly as before (Inter, no karaoke on the romaji, the song title
+ * on the card), and the template defaults stay what workspaces already have.
+ *  - lyricsFontFamily: one of LYRICS_FONTS (default Inter); romaji and translation use it too.
+ *  - lyricsKaraokeRomanized: the romaji line fills with the karaoke highlight, in step with the line.
+ *  - cardTitle: big text on the song card when it should differ from the song title (a headline);
+ *    songTitle is then only used to find the lyrics and for the credit.
+ */
+export const MUSIC_LYRICS_OPTIONAL_DEFAULTS = { lyricsFontFamily: LYRICS_FONT_DEFAULT, lyricsKaraokeRomanized: false, cardTitle: "" } as const;
+/** The card's big text: the card title, or the song title. */
+export const musicCardTitle = (config: MusicLyricsConfig): string => String(config.cardTitle ?? "").trim() ? String(config.cardTitle) : String(config.songTitle ?? "");
 
 export const MUSIC_LYRICS_DEFAULTS = {
   ...Object.fromEntries(MUSIC_LYRICS_FIELDS.map(f => [f.key, f.default])),
@@ -109,6 +128,7 @@ function validateLines(lines: unknown): string | null {
     if (![l.start, l.end].every(v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 3600) || l.end < l.start) return `Lirik baris ${index + 1}: waktu mulai/selesai tidak valid.`;
     for (const key of ["romanized", "translation"] as const) if (l[key] !== undefined && (typeof l[key] !== "string" || l[key]!.length > 300)) return `Lirik baris ${index + 1}: ${key === "romanized" ? "romaji" : "terjemahan"} tidak valid.`;
     if (l.words !== undefined && (!Array.isArray(l.words) || l.words.length > 80 || l.words.some(w => !w || typeof w.text !== "string" || !Number.isFinite(w.start) || !Number.isFinite(w.end)))) return `Lirik baris ${index + 1}: timing kata tidak valid.`;
+    if (l.romanizedParts !== undefined && (!Array.isArray(l.romanizedParts) || l.romanizedParts.length > 80 || l.romanizedParts.some(p => !p || typeof p.text !== "string" || typeof p.romanized !== "string" || p.text.length > 300 || p.romanized.length > 300))) return `Lirik baris ${index + 1}: bagian romaji tidak valid.`;
   }
   return null;
 }
@@ -134,6 +154,10 @@ export function validateMusicLyrics(input: unknown, options: { duration?: number
   for (const [key, max] of [["badge", 40], ["songTitle", 200], ["songArtist", 200], ["songAlbum", 200], ["creditLine", 240]] as const) {
     if (typeof c[key] !== "string" || c[key].length > max) return `${key}: teks maksimal ${max} karakter.`;
   }
+  // Optional settings (MUSIC_LYRICS_OPTIONAL_DEFAULTS): absent means the default.
+  if (c.lyricsFontFamily !== undefined && !isLyricsFontFamily(c.lyricsFontFamily)) return "Font lirik: pilihan tidak valid.";
+  if (c.lyricsKaraokeRomanized !== undefined && typeof c.lyricsKaraokeRomanized !== "boolean") return "lyricsKaraokeRomanized: nilai tidak valid.";
+  if (c.cardTitle !== undefined && (typeof c.cardTitle !== "string" || c.cardTitle.length > 200)) return "cardTitle: teks maksimal 200 karakter.";
   if (!["cover", "contain", "blur-backdrop"].includes(c.mediaFit)) return "mediaFit: pilihan tidak valid.";
   if (!align.includes(c.logoPosition)) return "logoPosition: pilihan tidak valid.";
   if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== MUSIC_LYRICS_SLUG) return "Template musik menggunakan ukuran tetap 1080 × 1920 (9:16).";
@@ -145,7 +169,7 @@ export function validateMusicLyrics(input: unknown, options: { duration?: number
   if (lineIssue) return lineIssue;
   if (options.forRender) {
     if (!c.creditLine.trim()) return "Isi baris kredit/sumber lagu sebelum render.";
-    if (lyrics.status === "pending") return "Lirik masih dicari. Tunggu sampai selesai.";
+    if (lyrics.status === "pending") return "Lirik masih dibuat. Tunggu sampai Generate lirik selesai.";
   }
   return null;
 }
@@ -170,6 +194,13 @@ export function applyLyricsResult(config: MusicLyricsConfig, next: MusicLyricsSt
     const current = String(config[key] ?? "").trim();
     if (value && (!current || current === (prevValue ?? "").trim())) out[key] = value;
   };
+  // The typed title (often a headline) found nothing and the lyrics came from another title: the
+  // song title becomes the one that works, and the typed text stays on the card as the card title.
+  const fallback = next.titleFallback;
+  if (fallback && String(config.songTitle ?? "").trim() === fallback.typed.trim() && fallback.used.trim()) {
+    if (!String(config.cardTitle ?? "").trim()) out.cardTitle = String(config.songTitle);
+    out.songTitle = fallback.used;
+  }
   replace("songTitle", previous.title, song.title);
   replace("songArtist", previous.artist, song.artist);
   replace("songAlbum", previous.album, song.album);
@@ -189,7 +220,7 @@ export function musicLyricsAssStyle(config: MusicLyricsConfig): TimedTextStyle {
   const c = resolveMusicLyrics(config);
   return {
     ...LYRICS_STYLE_DEFAULTS,
-    fontFamily: "Inter",
+    fontFamily: lyricsFont(c.lyricsFontFamily).family,
     fontSize: c.lyricsFontSize, bold: c.lyricsBold,
     textColor: c.lyricsTextColor, highlightColor: c.lyricsHighlightColor,
     outlineColor: c.lyricsOutlineColor, outlineWidth: c.lyricsOutlineWidth,
@@ -201,7 +232,13 @@ export function musicLyricsAssStyle(config: MusicLyricsConfig): TimedTextStyle {
 
 export function musicLyricsAssOptions(config: MusicLyricsConfig): TimedTextOptions {
   const c = resolveMusicLyrics(config);
-  return { width: 1080, height: 1920, karaoke: c.lyricsKaraoke, showRomanized: c.lyricsShowRomanized, showTranslation: c.lyricsShowTranslation, title: c.songTitle || c.badge || "Music" };
+  const font = lyricsFont(c.lyricsFontFamily);
+  return {
+    width: 1080, height: 1920, karaoke: c.lyricsKaraoke, showRomanized: c.lyricsShowRomanized, showTranslation: c.lyricsShowTranslation, title: c.songTitle || c.badge || "Music",
+    // Only when set, so outputs without the new settings keep the same options (and ASS file).
+    ...(c.lyricsKaraokeRomanized === true ? { karaokeRomanized: true } : {}),
+    ...(!font.japanese && font.family !== LYRICS_FONT_DEFAULT ? { cjkFallbackFont: LYRICS_CJK_FALLBACK } : {}),
+  };
 }
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
@@ -223,7 +260,8 @@ export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLy
   const logoX = (c.logoPosition === "left" ? 28 : c.logoPosition === "right" ? 1052 - logoW : (1080 - logoW) / 2) + c.logoX;
   const logo = `<div id="music-logo" style="position:absolute;top:${c.logoTop}px;left:${logoX}px;width:${logoW}px;display:flex;gap:4%;align-items:center;opacity:${c.logoOpacity}">${logoImages}</div>`;
   const badge = c.showBadge && c.badge.trim() ? `<div><span style="display:inline-block;font:800 ${c.badgeSize}px 'Inter';background:${c.badgeBg};color:${c.badgeColor};padding:8px 12px;border-radius:${c.badgeRadius}px">${esc(c.badge)}</span></div>` : "";
-  const title = c.songTitle.trim() ? `<div id="music-title" style="font:${c.titleWeight} ${c.titleSize}px/1.08 '${c.titleFont}';letter-spacing:-1px;color:${c.titleColor};text-align:${c.titleAlign}">${esc(c.songTitle)}</div>` : "";
+  const cardTitle = musicCardTitle(c);
+  const title = cardTitle.trim() ? `<div id="music-title" style="font:${c.titleWeight} ${c.titleSize}px/1.08 '${c.titleFont}';letter-spacing:-1px;color:${c.titleColor};text-align:${c.titleAlign}">${esc(cardTitle)}</div>` : "";
   const artistLine = [c.songArtist.trim() ? `<span style="font-weight:${c.artistWeight}">${esc(c.songArtist)}</span>` : "", c.showAlbum && c.songAlbum.trim() ? `<span style="font-size:${c.albumSize}px;color:${c.albumColor}">${esc(c.songAlbum)}</span>` : ""].filter(Boolean).join(`<span style="font-size:${c.albumSize}px;color:${c.albumColor}"> · </span>`);
   const artist = artistLine ? `<div style="font:${c.artistWeight} ${c.artistSize}px/1.2 '${c.titleFont}';color:${c.artistColor};text-align:${c.titleAlign}">${artistLine}</div>` : "";
   const credit = c.creditLine.trim() ? `<div id="music-credit" style="flex:1 1 240px;font:${c.creditWeight} ${c.creditSize}px/1.3 'Inter';color:${c.creditColor};text-align:${c.creditAlign}">${esc(c.creditLine)}</div>` : "";
@@ -291,6 +329,9 @@ export function musicLyricsBlockHtml(config: MusicLyricsConfig, lines: TimedLine
   if (!c.lyricsVisible) return "";
   const line = activeLyricLine(lines, time);
   if (!line) return "";
+  // Outputs with today's settings keep exactly the block they had; the new settings get the block
+  // that mirrors libass row by row (fonts, karaoke romaji).
+  if (lyricsFont(c.lyricsFontFamily).family !== LYRICS_FONT_DEFAULT || c.lyricsKaraokeRomanized === true) return lyricsRowsHtml(c, line, time);
   const upper = (v: string) => (c.lyricsUppercase ? v.toUpperCase() : v);
   const o = c.lyricsOutlineWidth;
   const outline = c.lyricsBox || !o ? "" : `text-shadow:${[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.41], [0, 1.41], [-1.41, 0], [1.41, 0]].map(([x, y]) => `${(x * o).toFixed(1)}px ${(y * o).toFixed(1)}px 0 ${c.lyricsOutlineColor}`).join(",")};`;
@@ -304,6 +345,58 @@ export function musicLyricsBlockHtml(config: MusicLyricsConfig, lines: TimedLine
   const secondary = (text?: string) => text ? `<br><span style="font-size:${em(secondarySize)}px;font-weight:400;color:${c.lyricsSecondaryColor}">${esc(text)}</span>` : "";
   const vertical = c.lyricsPosition === "top" ? `top:${c.lyricsMarginV}px;` : c.lyricsPosition === "middle" ? "top:50%;transform:translateY(-50%);" : `bottom:${c.lyricsMarginV}px;`;
   return `<div id="music-lyrics" style="position:absolute;left:${c.lyricsMarginH}px;right:${c.lyricsMarginH}px;${vertical}text-align:center;font:${c.lyricsBold ? 700 : 400} ${em(c.lyricsFontSize)}px/${c.lyricsFontSize}px Inter,sans-serif;color:${c.lyricsTextColor};${outline}overflow-wrap:anywhere"><span style="${box}">${main}${c.lyricsShowRomanized ? secondary(line.romanized) : ""}${c.lyricsShowTranslation ? secondary(line.translation) : ""}</span></div>`;
+}
+
+/** Karaoke fill (0–1) of a span at `time`, like ASS `\kf`. */
+const spanFill = (span: KaraokeSpan, time: number) => Math.min(1, Math.max(0, (time - span.start) / Math.max(0.01, span.end - span.start)));
+
+/** One karaoke piece: sung colour, unsung colour, or a left-to-right split while it is being sung. */
+function karaokePiece(html: string, fill: number, base: string, highlight: string): string {
+  if (/^\s*$/.test(html)) return html;
+  const split = fill > 0 && fill < 1 ? `background:linear-gradient(90deg,${highlight} ${(fill * 100).toFixed(1)}%,${base} ${(fill * 100).toFixed(1)}%);-webkit-background-clip:text;background-clip:text;-webkit-box-decoration-break:clone;box-decoration-break:clone;` : "";
+  return `<span style="color:${fill >= 1 ? highlight : fill <= 0 ? base : "transparent"};${split}">${html}</span>`;
+}
+
+/**
+ * The lyric block drawn the way libass lays out the ASS event (buildAssDocument), for a chosen
+ * font or karaoke romaji. Each row is its ASS size tall (fonts are built so winAscent + winDescent
+ * = hhea ascent + descent, see lyrics-fonts), the container's own line height is 0 so secondary
+ * rows are their smaller size, Japanese lines break where the ASS breaks them, and Latin lines
+ * wrap balanced like libass. Karaoke pieces use the same spans and times as the ASS.
+ */
+function lyricsRowsHtml(c: MusicLyricsConfig, line: TimedLine, time: number): string {
+  const font = lyricsFont(c.lyricsFontFamily);
+  const size = c.lyricsFontSize;
+  const em = (value: number) => Number((value * font.assEm).toFixed(2));
+  const upper = (v: string) => (c.lyricsUppercase ? v.toUpperCase() : v);
+  const maxWidth = (1080 - 2 * c.lyricsMarginH) * 0.94;
+  const o = c.lyricsOutlineWidth;
+  const outline = c.lyricsBox || !o ? "" : `text-shadow:${[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.41], [0, 1.41], [-1.41, 0], [1.41, 0]].map(([x, y]) => `${(x * o).toFixed(1)}px ${(y * o).toFixed(1)}px 0 ${c.lyricsOutlineColor}`).join(",")};`;
+  const box = c.lyricsBox ? `background:${rgba(c.lyricsBoxColor, c.lyricsBoxOpacity)};padding:${Math.max(8, o * 3) * .6}px ${Math.max(8, o * 3)}px;-webkit-box-decoration-break:clone;box-decoration-break:clone;` : "";
+  const text = (value: string) => esc(value).replace(/\n/g, "<br>");
+  const romajiKaraoke = c.lyricsKaraoke && c.lyricsKaraokeRomanized === true && c.lyricsShowRomanized && !!line.romanized?.trim();
+  const mainSpans = romajiKaraoke ? karaokeMainSpans(line) : null;
+  let main: string;
+  if (c.lyricsKaraoke && (mainSpans || line.words?.length)) {
+    const words = line.words ?? [];
+    const spans: KaraokeSpan[] = mainSpans ?? words.map((word, index) => ({ ...word, text: word.text + (words[index + 1] && needsSpaceBetween(word.text, words[index + 1].text) ? " " : "") }));
+    const units = mainSpans ? mainSpans.map((span) => span.text) : words.map((word) => word.text);
+    const breaks = CJK_CHAR.test(line.text) ? balancedBreaks(units, size, maxWidth) : new Set<number>();
+    main = spans.map((span, index) => `${breaks.has(index) ? "<br>" : ""}${karaokePiece(text(upper(span.text)), spanFill(span, time), c.lyricsTextColor, c.lyricsHighlightColor)}`).join("");
+  } else if (c.lyricsKaraoke) {
+    // One sweep over the line; libass sweeps every row of it at once, left to right.
+    main = karaokePiece(text(wrapCjkText(upper(line.text), size, maxWidth)), spanFill(line, time), c.lyricsTextColor, c.lyricsHighlightColor);
+  } else {
+    main = text(wrapCjkText(upper(line.text), size, maxWidth));
+  }
+  const secondarySize = Math.round(size * c.lyricsSecondaryScale);
+  const row = (inner: string) => `<br><span style="font-size:${em(secondarySize)}px;line-height:${secondarySize}px;font-weight:400;color:${c.lyricsSecondaryColor}">${inner}</span>`;
+  const romajiSpans = romajiKaraoke ? karaokeRomajiSpans(line) : null;
+  const romaji = romajiSpans ? row(romajiSpans.map((span) => karaokePiece(text(span.text), spanFill(span, time), c.lyricsSecondaryColor, c.lyricsHighlightColor)).join(""))
+    : c.lyricsShowRomanized && line.romanized ? row(text(line.romanized)) : "";
+  const translation = c.lyricsShowTranslation && line.translation ? row(text(line.translation)) : "";
+  const vertical = c.lyricsPosition === "top" ? `top:${c.lyricsMarginV}px;` : c.lyricsPosition === "middle" ? "top:50%;transform:translateY(-50%);" : `bottom:${c.lyricsMarginV}px;`;
+  return `<div id="music-lyrics" data-font="${esc(font.family)}" style="position:absolute;left:${c.lyricsMarginH}px;right:${c.lyricsMarginH}px;${vertical}text-align:center;font:${c.lyricsBold ? 700 : 400} ${em(size)}px/0 ${lyricsCssFamily(font.family)};color:${c.lyricsTextColor};${outline}overflow-wrap:anywhere;text-wrap:balance"><span style="${box}"><span style="line-height:${size}px">${main}</span>${romaji}${translation}</span></div>`;
 }
 
 /** Matches CSS object-fit followed by scale + translation about the canvas centre (as Reels Card). */
