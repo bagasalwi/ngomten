@@ -1,6 +1,7 @@
 /** App Admin operations on workspaces and memberships (routes under /api/workspaces). */
 import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { contentEngine } from "@mokusocial/content-engine";
 
 export interface WorkspaceMemberRow {
   userId: string;
@@ -16,6 +17,8 @@ export interface WorkspaceWithMembers {
   name: string;
   slug: string;
   createdAt: Date;
+  /** Number of contents, shown before deleting the workspace. */
+  contentCount: number;
   members: WorkspaceMemberRow[];
 }
 
@@ -52,11 +55,15 @@ export async function listWorkspacesWithMembers(): Promise<WorkspaceWithMembers[
     .innerJoin(schema.users, eq(schema.users.id, schema.workspaceMembers.userId))
     .where(inArray(schema.workspaceMembers.workspaceId, workspaces.map((workspace) => workspace.id)))
     .orderBy(asc(schema.users.name));
+  const counts = await db.select({ workspaceId: schema.contents.workspaceId, total: count() }).from(schema.contents)
+    .where(inArray(schema.contents.workspaceId, workspaces.map((workspace) => workspace.id)))
+    .groupBy(schema.contents.workspaceId);
   return workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.name,
     slug: workspace.slug,
     createdAt: workspace.createdAt,
+    contentCount: Number(counts.find((row) => row.workspaceId === workspace.id)?.total ?? 0),
     members: members.filter((member) => member.workspaceId === workspace.id).map(({ workspaceId: _workspaceId, role, ...member }) => ({ ...member, role: isWorkspaceRole(role) ? role : "creator" })),
   }));
 }
@@ -125,4 +132,27 @@ export async function getMember(workspaceId: string, userId: string) {
 export async function removeMember(workspaceId: string, userId: string) {
   await db.delete(schema.workspaceMembers)
     .where(and(eq(schema.workspaceMembers.workspaceId, workspaceId), eq(schema.workspaceMembers.userId, userId)));
+}
+
+/**
+ * Delete a workspace and everything in it: contents (with outputs, assets, captions, slides,
+ * publications and their files), jobs, brand kits, caption profiles, source monitors, social
+ * accounts, template defaults and memberships. Accounts themselves stay. Cannot be undone.
+ */
+export async function deleteWorkspace(workspaceId: string, actorId: string): Promise<{ contents: number }> {
+  const { count: contents } = await contentEngine.deleteAllContent(workspaceId, actorId);
+  // Captions of other workspaces never point at this workspace's profiles, so they can go now.
+  await db.delete(schema.captionProfiles).where(eq(schema.captionProfiles.workspaceId, workspaceId));
+  await db.delete(schema.sourceMonitors).where(eq(schema.sourceMonitors.workspaceId, workspaceId));
+  await db.delete(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspaceId));
+  await db.delete(schema.brandKits).where(eq(schema.brandKits.workspaceId, workspaceId));
+  await db.delete(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.workspaceId, workspaceId));
+  await db.delete(schema.workspaceMembers).where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+  await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
+  return { contents };
+}
+
+export async function workspaceCount(): Promise<number> {
+  const [row] = await db.select({ total: count() }).from(schema.workspaces);
+  return Number(row?.total ?? 0);
 }

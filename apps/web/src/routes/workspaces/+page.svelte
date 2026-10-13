@@ -7,7 +7,7 @@
 
   type Role = "admin" | "creator";
   type Member = { userId: string; name: string; username: string | null; email: string; appRole: string; role: Role };
-  type Workspace = { id: string; name: string; slug: string; members: Member[] };
+  type Workspace = { id: string; name: string; slug: string; contentCount: number; members: Member[] };
   type UserOption = { id: string; name: string; username: string | null; role: string };
 
   const ROLE_LABEL: Record<Role, string> = { admin: "Admin", creator: "Creator" };
@@ -28,6 +28,12 @@
   let renamingId = "";
   let renameDraft = "";
   let renameInput: HTMLInputElement;
+
+  let deleteDialog: HTMLDialogElement;
+  let deleteTarget: Workspace | null = null;
+  let deleteConfirm = "";
+  let deleteError = "";
+  let deleteInput: HTMLInputElement;
 
   let createDialog: HTMLDialogElement;
   let createName = "";
@@ -97,6 +103,34 @@
     if (await call(`rename:${workspace.id}`, `/api/workspaces/${workspace.id}`, "PATCH", { name: renameDraft })) {
       notice = { tone: "success", text: `Workspace diganti nama menjadi ${renameDraft.trim()}.` };
       renamingId = "";
+    }
+  }
+
+  async function openDelete(workspace: Workspace) {
+    deleteTarget = workspace;
+    deleteConfirm = "";
+    deleteError = "";
+    deleteDialog.showModal();
+    await tick();
+    deleteInput?.focus();
+  }
+
+  async function submitDelete() {
+    if (!deleteTarget || deleteConfirm.trim() !== deleteTarget.name) return;
+    busy = "delete";
+    deleteError = "";
+    try {
+      const response = await fetch(`/api/workspaces/${deleteTarget.id}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: deleteConfirm.trim() }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        deleteError = payload.error || "Workspace gagal dihapus.";
+        return;
+      }
+      deleteDialog.close();
+      notice = { tone: "success", text: `Workspace ${payload.deleted.name} dihapus beserta ${payload.deleted.contents} konten.` };
+      await invalidateAll();
+    } finally {
+      busy = "";
     }
   }
 
@@ -179,6 +213,9 @@
             <div class="text-secondary small"><span class="font-monospace">{workspace.slug}</span> · {workspace.members.length} anggota</div>
           </div>
           <button class="btn btn-ghost-secondary" type="button" on:click={() => startRename(workspace)}><Icon name="edit" size={16} class="me-1" />Ganti nama</button>
+          {#if workspaces.length > 1}
+            <button class="btn btn-ghost-secondary workspace-delete" type="button" on:click={() => openDelete(workspace)}><Icon name="trash" size={16} class="me-1" />Hapus</button>
+          {/if}
         {/if}
       </div>
 
@@ -236,6 +273,34 @@
   {/each}
 </div>
 
+<dialog bind:this={deleteDialog} class="app-dialog" aria-labelledby="delete-ws-title" on:cancel={(event) => { if (busy === "delete") event.preventDefault(); }}>
+  <form class="modal-content" on:submit|preventDefault={submitDelete}>
+    <div class="modal-status bg-danger"></div>
+    <div class="modal-header">
+      <h2 id="delete-ws-title" class="modal-title">Hapus workspace {deleteTarget?.name ?? ""}?</h2>
+      <button class="btn-close" type="button" aria-label="Tutup" disabled={busy === "delete"} on:click={() => deleteDialog.close()}></button>
+    </div>
+    <div class="modal-body vstack gap-3">
+      {#if deleteError}<div class="alert alert-danger mb-0" role="alert">{deleteError}</div>{/if}
+      {#if deleteTarget}
+        <p class="mb-0">
+          Semua isi workspace ini terhapus permanen: <strong>{deleteTarget.contentCount} konten</strong> beserta output, file render dan caption,
+          juga brand kit, caption profile, sumber otomatis, akun publikasi dan default template.
+          {deleteTarget.members.length} anggota dikeluarkan, tetapi akunnya tetap ada. Tindakan ini tidak bisa dibatalkan.
+        </p>
+        <div>
+          <label class="form-label" for="ws-delete-confirm">Ketik <strong>{deleteTarget.name}</strong> untuk konfirmasi</label>
+          <input bind:this={deleteInput} id="ws-delete-confirm" class="form-control" bind:value={deleteConfirm} autocomplete="off" required />
+        </div>
+      {/if}
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-link link-secondary" type="button" disabled={busy === "delete"} on:click={() => deleteDialog.close()}>Batal</button>
+      <button class="btn btn-danger ms-auto" type="submit" disabled={busy === "delete" || !deleteTarget || deleteConfirm.trim() !== deleteTarget.name}>{busy === "delete" ? "Menghapus…" : "Hapus workspace"}</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog bind:this={createDialog} class="app-dialog" aria-labelledby="create-ws-title" on:cancel={(event) => { if (busy === "create") event.preventDefault(); }}>
   <form class="modal-content" on:submit|preventDefault={submitCreate}>
     <div class="modal-header">
@@ -265,5 +330,6 @@
 
 <style>
   .workspace-name-input { max-width: 20rem; }
-  .member-remove:hover, .member-remove:focus-visible { color: var(--tblr-danger); }
+  .member-remove:hover, .member-remove:focus-visible,
+  .workspace-delete:hover, .workspace-delete:focus-visible { color: var(--tblr-danger); }
 </style>
