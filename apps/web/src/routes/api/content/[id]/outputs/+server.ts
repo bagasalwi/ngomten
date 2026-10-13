@@ -1,11 +1,13 @@
 import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine, isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
 import { eq, desc } from "drizzle-orm";
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const outputs = await db
     .select()
     .from(schema.contentOutputs)
@@ -15,11 +17,16 @@ export const GET: RequestHandler = async ({ params }) => {
   return json({ outputs });
 };
 
-export const POST: RequestHandler = async ({ params, request }) => {
+export const POST: RequestHandler = async ({ params, request, locals }) => {
+  const { workspace } = requireWorkspace(locals);
+  await contentInWorkspace(params.id, workspace.id);
   const body = await request.json();
 
   if (!body.type || !body.name) {
     throw error(400, "Type and name are required");
+  }
+  if (typeof body.templateId === "string" && body.templateId && !(await isTemplateEnabledInWorkspace(workspace.id, body.templateId))) {
+    return json({ error: "Template ini tidak aktif di workspace ini." }, { status: 400 });
   }
 
   if (isReelsCard(body.templateId) || isReelsCard(body.config?.layoutStyle)) {

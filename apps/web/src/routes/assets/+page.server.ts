@@ -1,33 +1,41 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider } from "@mokusocial/storage";
-import { count, desc, inArray, notInArray } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, notInArray } from "drizzle-orm";
 import { RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 import { getAssetInventory, getRenderedInventory, inspectAssets } from "$lib/server/asset-inventory";
+import { isAppAdmin, requireWorkspace } from "$lib/server/workspace";
 
 const PAGE_SIZE = 48;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
+  const { user, workspace } = requireWorkspace(locals);
   const filter = ["all", "rendered", "local", "missing"].includes(url.searchParams.get("filter") || "")
     ? url.searchParams.get("filter")! : "all";
-  const inventory = await getAssetInventory();
+  const inventory = await getAssetInventory(workspace.id);
   const renderedRoles = [...RENDERED_ASSET_ROLES];
   const roleFilter = filter === "rendered" ? inArray(schema.mediaAssets.role, renderedRoles) : filter === "local" ? notInArray(schema.mediaAssets.role, renderedRoles) : undefined;
+  // Assets belong to their content's workspace.
+  const inWorkspace = eq(schema.contents.workspaceId, workspace.id);
   const total = filter === "missing" ? inventory.missingIds.length
-    : (await db.select({ total: count() }).from(schema.mediaAssets).where(roleFilter))[0].total;
+    : (await db.select({ total: count() }).from(schema.mediaAssets)
+      .innerJoin(schema.contents, eq(schema.contents.id, schema.mediaAssets.contentId))
+      .where(and(inWorkspace, roleFilter)))[0].total;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const requestedPage = Number(url.searchParams.get("page") || 1);
   const page = Number.isFinite(requestedPage) ? Math.min(pages, Math.max(1, Math.floor(requestedPage))) : 1;
   const offset = (page - 1) * PAGE_SIZE;
   // Missing IDs are cached in display order; send at most one page of IDs to SQL.
   const missingPage = inventory.missingIds.slice(offset, offset + PAGE_SIZE);
-  const storedRecords = await db.select().from(schema.mediaAssets)
-    .where(filter === "missing" ? inArray(schema.mediaAssets.id, missingPage) : roleFilter)
+  const storedRecords = await db.select(getTableColumns(schema.mediaAssets)).from(schema.mediaAssets)
+    .innerJoin(schema.contents, eq(schema.contents.id, schema.mediaAssets.contentId))
+    .where(and(inWorkspace, filter === "missing" ? inArray(schema.mediaAssets.id, missingPage.length ? missingPage : [""]) : roleFilter))
     .orderBy(desc(schema.mediaAssets.createdAt), desc(schema.mediaAssets.id))
     .limit(PAGE_SIZE).offset(filter === "missing" ? 0 : offset);
   const assets = await inspectAssets(storedRecords, getStorageProvider());
   let rendered = { renderedFileCount: 0, renderedFileBytes: 0, canDeleteRendered: false };
-  if ((locals as any).user?.role === "admin") {
+  // Bulk render cleanup works on the whole disk, so only the App Admin sees it.
+  if (isAppAdmin(user)) {
     try {
       rendered = await getRenderedInventory();
     } catch (error) {

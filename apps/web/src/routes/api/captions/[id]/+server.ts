@@ -1,9 +1,11 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { captionInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
 
-export const PATCH: RequestHandler = async ({ params, request }) => {
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+  await captionInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const body = await request.json();
 
   await db

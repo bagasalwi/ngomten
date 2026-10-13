@@ -15,6 +15,7 @@ describe.skipIf(!dbTestsAllowed("RUN_CANVA_DB_TESTS"))("Canva-Style News Video &
     // 1. Create content
     await db.insert(schema.contents).values({
       id: contentId,
+      workspaceId: "ws_mokultur",
       sourceKey: `x:987654321:${contentId}`,
       title: "Ghibli Terbaru Diumumkan",
       sourceType: "x",

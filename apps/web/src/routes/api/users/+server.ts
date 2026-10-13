@@ -10,6 +10,7 @@ import {
   isSameOrigin,
   validateUserInput,
 } from "$lib/server/users";
+import { membershipsByUser } from "$lib/server/workspace-admin";
 
 function authError(error: unknown) {
   return error instanceof Error && error.message === "FORBIDDEN" ? json({ error: "Forbidden" }, { status: 403 }) : json({ error: "Unauthorized" }, { status: 401 });
@@ -22,7 +23,8 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const rows = await db.select(USER_PUBLIC_FIELDS)
     .from(schema.users).orderBy(desc(schema.users.createdAt)).limit(limit).offset((page - 1) * limit);
   const [{ total }] = await db.select({ total: count() }).from(schema.users);
-  return json({ users: rows, page, limit, total });
+  const memberships = await membershipsByUser(rows.map((row) => row.id));
+  return json({ users: rows.map((row) => ({ ...row, memberships: memberships.get(row.id) ?? [] })), page, limit, total });
 };
 
 export const POST: RequestHandler = async ({ locals, request, url }) => {

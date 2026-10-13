@@ -11,6 +11,7 @@ describe.skipIf(!dbTestsAllowed("RUN_RENDER_DB_TESTS"))("Carousel & Video Render
   it("renders a 4-slide carousel to PNG images using Playwright", async () => {
     // 1. Create a content
     const { content } = await contentEngine.createContent({
+      workspaceId: "ws_mokultur",
       title: "Perfect Blue Test Render",
       sourceType: "text",
       sourceText: "Perfect Blue 1997",
@@ -54,6 +55,7 @@ describe.skipIf(!dbTestsAllowed("RUN_RENDER_DB_TESTS"))("Carousel & Video Render
   it("renders a video reel to MP4 using FFmpeg", async () => {
     // 1. Create a content
     const { content } = await contentEngine.createContent({
+      workspaceId: "ws_mokultur",
       title: "Anime Reel Test Video",
       sourceType: "text",
       sourceText: "Anime Reel Test Video",

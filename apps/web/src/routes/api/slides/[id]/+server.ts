@@ -1,5 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { requireWorkspace, slideInWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { eq } from "drizzle-orm";
@@ -8,7 +9,8 @@ import { validateEditorialStyleOverrides } from "@mokusocial/template-engine";
 /** The fields an editor may change; the slide's output and position are server-managed. */
 const EDITABLE_SLIDE_FIELDS = ["content", "styleOverrides", "templateSlideType"] as const;
 
-export const PATCH: RequestHandler = async ({ params, request }) => {
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+  await slideInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const raw = await request.json().catch(() => null);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Body harus berupa objek." }, { status: 400 });
   const body: Record<string, any> = {};
@@ -44,7 +46,8 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
   return json({ slide: updated });
 };
 
-export const DELETE: RequestHandler = async ({ params }) => {
+export const DELETE: RequestHandler = async ({ params, locals }) => {
+  await slideInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [slide] = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.id, params.id)).limit(1);
   if (slide) {
     const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, slide.outputId));

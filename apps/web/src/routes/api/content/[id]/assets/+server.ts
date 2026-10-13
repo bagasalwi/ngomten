@@ -1,5 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { buildSourceKey, inferMediaType, isSupportedImageBytes } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
@@ -8,6 +9,7 @@ import { eq } from "drizzle-orm";
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const currentUser = (locals as any).user;
   if (!currentUser?.id) throw error(401, "Unauthorized");
 

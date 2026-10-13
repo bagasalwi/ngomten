@@ -1,5 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@mokusocial/database";
 import { identifySong, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { searchWebForCaption, formatSearchResultsForPrompt } from "@mokusocial/caption-engine";
@@ -11,7 +12,8 @@ import { suggestHighlightLabel, type KnownSong } from "$lib/server/label-suggest
  * Suggests the Highlight label (artist / song). Read-only: the editor shows the result with
  * "Pakai" and never overwrites what the editor typed.
  */
-export const POST: RequestHandler = async ({ params }) => {
+export const POST: RequestHandler = async ({ params, locals }) => {
+  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");
   const config = (output.config || {}) as Record<string, any>;

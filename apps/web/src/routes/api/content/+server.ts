@@ -8,36 +8,40 @@ import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, easyCoverContent, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { listContents, parseStage } from "$lib/server/content-list";
 import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
-import { adminGuard } from "$lib/server/auth";
+import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
 import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest } from "$lib/server/output-plan";
 
 /** Optional "Buat juga" plan; absent means the default single output, exactly as before. */
-async function readOutputRequests(raw: unknown): Promise<OutputRequest[] | null> {
+async function readOutputRequests(raw: unknown, workspaceId: string): Promise<OutputRequest[] | null> {
   if (raw === undefined || raw === null || raw === "") return null;
   const parsed = parseOutputRequests(raw);
   if (parsed.error !== undefined) throw error(400, parsed.error);
   const inactive = await db.select({ id: schema.templates.id }).from(schema.templates)
     .where(and(inArray(schema.templates.id, parsed.requests.map((request) => request.templateId)), eq(schema.templates.isActive, false)));
   if (inactive.length) throw error(400, "Template yang dipilih sedang tidak aktif.");
+  // Templates switched off in this workspace are not offered either.
+  const disabled = await db.select({ id: schema.workspaceTemplates.templateId }).from(schema.workspaceTemplates)
+    .where(and(eq(schema.workspaceTemplates.workspaceId, workspaceId), eq(schema.workspaceTemplates.isEnabled, false), inArray(schema.workspaceTemplates.templateId, parsed.requests.map((request) => request.templateId))));
+  if (disabled.length) throw error(400, "Template yang dipilih sedang tidak aktif.");
   return parsed.requests;
 }
 
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, locals }) => {
+  const { workspace } = requireWorkspace(locals);
   const requestedLimit = Number(url.searchParams.get("limit"));
   const isPaginated = Number.isFinite(requestedLimit) && requestedLimit > 0;
   const stage = parseStage(url.searchParams.get("stage"));
   const q = url.searchParams.get("q") || "";
   if (isPaginated) {
     const offset = Math.max(Math.floor(Number(url.searchParams.get("offset")) || 0), 0);
-    return json(await listContents({ stage, q, offset, limit: Math.min(Math.floor(requestedLimit), 50) }));
+    return json(await listContents({ workspaceId: workspace.id, stage, q, offset, limit: Math.min(Math.floor(requestedLimit), 50) }));
   }
   // Default to a bounded page; clients can continue using nextOffset/hasMore.
-  return json(await listContents({ stage, q, offset: 0, limit: 24 }));
+  return json(await listContents({ workspaceId: workspace.id, stage, q, offset: 0, limit: 24 }));
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const currentUser = (locals as any).user;
-  if (!currentUser?.id) throw error(401, "Unauthorized");
+  const { user: currentUser, workspace } = requireWorkspace(locals);
   const requestContentType = request.headers.get("content-type") || "";
 
   if (requestContentType.includes("multipart/form-data")) {
@@ -52,7 +56,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const sourceFiles = repeatedFiles.length > 0 ? repeatedFiles : legacyFile instanceof File && legacyFile.size > 0 ? [legacyFile] : [];
     const context = String(form.get("context") || "").trim();
     const sourceText = String(form.get("sourceText") || "").trim();
-    const outputRequests = await readOutputRequests(form.get("outputs"));
+    const outputRequests = await readOutputRequests(form.get("outputs"), workspace.id);
     const imageRequest = outputRequests?.find((request) => request.format !== "video");
     const imageMode = imageRequest?.format || String(form.get("imageMode") || "");
     const variantId = String(form.get("variantId") || "classic");
@@ -83,6 +87,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const uploadBytes = uploadBytesList[0];
     const sourceKey = isImageBatch ? buildImageSourceKey(uploadBytesList) : buildSourceKey({ sourceType: "upload", uploadBytes });
     const result = await contentEngine.createContent({
+      workspaceId: workspace.id,
       sourceType: "upload",
       workIdentity,
       sourceKey,
@@ -110,7 +115,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
         const storageKey = StoragePath.sourceMedia(result.content.id, `${fileDigest.slice(0, 32)}-${index}.${extension}`);
         await getStorageProvider().put(storageKey, bytes, sourceFile.type);
         await db.insert(schema.mediaAssets).values({
-          id: isImageBatch ? `ast_upload_${result.content.id}_${fileDigest.slice(0, 16)}_${index}` : `ast_upload_${digest.slice(0, 24)}`,
+          id: isImageBatch ? `ast_upload_${result.content.id}_${fileDigest.slice(0, 16)}_${index}` : `ast_upload_${result.content.id}_${digest.slice(0, 24)}`,
           contentId: result.content.id,
           role: "source",
           type: inferMediaType(sourceFile.type, sourceFile.name),
@@ -177,6 +182,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const template = easyImageTemplate(body.imageTemplateId);
     if (!template) throw error(400, "Template gambar tidak tersedia untuk mode mudah.");
     const { content } = await contentEngine.createContent({
+      workspaceId: workspace.id,
       sourceType: "manual",
       sourceKey: `manual:${crypto.randomUUID()}`,
       title: template.name,
@@ -200,8 +206,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
-  const outputRequests = await readOutputRequests(body.outputs);
+  const outputRequests = await readOutputRequests(body.outputs, workspace.id);
   const result = await contentEngine.createFromSource({
+    workspaceId: workspace.id,
     sourceType: body.sourceType,
     workIdentity: identity?.success ? identity.data : undefined,
     sourceUrl: body.sourceUrl,
@@ -226,14 +233,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
 };
 
-/** "Hapus Semua Konten": App Admin only. */
+/** "Hapus Semua Konten": App Admin only, and only the active workspace's content. */
 export const DELETE: RequestHandler = async ({ locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const result = await contentEngine.deleteAllContent();
+  const admin = requireAppAdmin(locals);
+  const { workspace } = requireWorkspace(locals);
+  const result = await contentEngine.deleteAllContent(workspace.id, admin.id);
   return json({
     success: true,
     count: result.count,
-    message: `Berhasil menghapus seluruh konten (${result.count} item).`,
+    message: `Berhasil menghapus seluruh konten ${workspace.name} (${result.count} item).`,
   });
 };

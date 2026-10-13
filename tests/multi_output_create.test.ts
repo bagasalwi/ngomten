@@ -142,7 +142,7 @@ describe("POST /api/content with outputs", () => {
   const post = async (body: unknown) => {
     const { POST } = await import("../apps/web/src/routes/api/content/+server");
     const request = new Request("http://localhost/api/content", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    return (POST as any)({ request, locals: { user: { id: "usr_1", name: "Editor" } } });
+    return (POST as any)({ request, locals: { user: { id: "usr_1", name: "Editor" }, workspace: { id: "ws_1", name: "W", slug: "w" }, membership: { workspaceId: "ws_1", role: "creator", viaAppAdmin: false } } });
   };
   const link = { sourceType: "url", sourceUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" };
 
@@ -152,6 +152,7 @@ describe("POST /api/content with outputs", () => {
     const response = await post(link);
     expect(response.status).toBe(201);
     expect(calls.createContent[0].enqueueProcessing).toBe(true);
+    expect(calls.createContent[0].workspaceId).toBe("ws_1");
     expect(calls.createOutput).toHaveLength(0);
     expect((await response.json()).outputs).toEqual([]);
   });

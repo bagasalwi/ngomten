@@ -3,14 +3,13 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { getSourceMonitor } from "@mokusocial/content-engine";
 import { eq } from "drizzle-orm";
-import { adminGuard } from "$lib/server/auth";
+import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { requestSourceMonitorPoll } from "$lib/server/source-monitors";
 
 /** "Cek sekarang": make the monitor due and pull the next poll job forward. */
 export const POST: RequestHandler = async ({ params, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const monitor = await getSourceMonitor(params.id);
+  const { workspace } = requireWorkspaceAdmin(locals);
+  const monitor = await getSourceMonitor(params.id, workspace.id);
   if (!monitor) return json({ error: "Sumber tidak ditemukan." }, { status: 404 });
   if (!monitor.isActive) return json({ error: "Lanjutkan pemantauan dulu sebelum mengecek." }, { status: 409 });
   const now = new Date();

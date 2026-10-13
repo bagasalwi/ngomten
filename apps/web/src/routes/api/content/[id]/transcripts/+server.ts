@@ -1,5 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType, type MediaTranscribePayload } from "@mokusocial/shared";
@@ -11,7 +12,8 @@ import { publicTranscript } from "$lib/server/transcription";
 const PENDING_FRESH_MS = 45 * 60_000;
 
 /** GET ?kind=speech&assetId=… — transcripts of the content, newest first. */
-export const GET: RequestHandler = async ({ params, url }) => {
+export const GET: RequestHandler = async ({ params, url, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const kind = url.searchParams.get("kind") || "speech";
   const assetId = url.searchParams.get("assetId");
   const conditions = [eq(schema.transcripts.contentId, params.id), eq(schema.transcripts.kind, kind)];
@@ -22,6 +24,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
 
 /** POST { assetId?, language?, force? } — queue a media.transcribe job for the source video. */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   if (!(locals as any).user?.id) throw error(401, "Unauthorized");
   const body = await request.json().catch(() => ({}));
   const language = typeof body.language === "string" ? body.language.trim().toLowerCase() : "";

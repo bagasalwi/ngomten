@@ -1,5 +1,6 @@
 import { dbTestsAllowed } from "./helpers/db-guard";
 import { expect, test } from "bun:test";
+import { MOKULTUR_WORKSPACE, workspaceLocals } from "./helpers/workspace-locals";
 
 test.skipIf(!dbTestsAllowed("RUN_CAROUSEL_DB_TESTS"))("one-slide carousel renders, can return to one slide, and cannot delete its last slide", async () => {
   const { db, schema } = await import("../packages/database/src");
@@ -10,18 +11,18 @@ test.skipIf(!dbTestsAllowed("RUN_CAROUSEL_DB_TESTS"))("one-slide carousel render
   const id = `single_slide_validation_${Date.now()}`;
   let outputId = "";
   const entities = [id];
-  await db.insert(schema.contents).values({ id, sourceKey:id, title:"Single slide validation", sourceType:"text" });
+  await db.insert(schema.contents).values({ id, workspaceId: MOKULTUR_WORKSPACE.id, sourceKey:id, title:"Single slide validation", sourceType:"text" });
   try {
     const output = await contentEngine.createOutput({ contentId:id, type:"carousel", name:"One slide fixture", templateId:"tmpl_mokultur_news_poster_images", config:{imageMode:"carousel"}, initialSlides:[{templateSlideType:"cover",content:{title:"One **slide**"},styleOverrides:{}}] });
     outputId=output.id;entities.push(outputId);
     const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId,outputId));
     expect(slides.length).toBe(1);entities.push(slides[0].id);
-    const render = await POST({params:{id:outputId},locals:{},request:new Request('http://localhost/render',{method:'POST'})} as any);
+    const render = await POST({params:{id:outputId},locals:workspaceLocals(),request:new Request('http://localhost/render',{method:'POST'})} as any);
     expect(render.status).toBe(200);
     expect((await render.json()).manifest.slides.length).toBe(1);
     const extra = await contentEngine.addSlide(outputId,"textImage");entities.push(extra.id);
-    expect((await DELETE({params:{id:extra.id}} as any)).status).toBe(200);
-    expect((await DELETE({params:{id:slides[0].id}} as any)).status).toBe(400);
+    expect((await DELETE({params:{id:extra.id},locals:workspaceLocals()} as any)).status).toBe(200);
+    expect((await DELETE({params:{id:slides[0].id},locals:workspaceLocals()} as any)).status).toBe(400);
     expect((await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId,outputId))).length).toBe(1);
   } finally {
     if(outputId) {

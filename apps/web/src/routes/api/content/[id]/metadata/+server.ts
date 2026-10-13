@@ -1,10 +1,12 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { metadataResolver } from "@mokusocial/caption-engine";
 import { eq } from "drizzle-orm";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const currentUser = (locals as any).user;
   if (!currentUser?.id) throw error(401, "Unauthorized");
 
@@ -22,6 +24,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
  * user confirms a candidate (via the caption generation endpoint's verifiedFacts).
  */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const currentUser = (locals as any).user;
   if (!currentUser?.id) throw error(401, "Unauthorized");
 

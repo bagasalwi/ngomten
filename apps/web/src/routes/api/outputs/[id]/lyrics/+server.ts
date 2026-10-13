@@ -1,5 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType, type LyricsResolvePayload } from "@mokusocial/shared";
@@ -15,7 +16,8 @@ async function loadMusicOutput(id: string) {
 }
 
 /** Current lyrics state and the song fields the job may have filled in. */
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const { config } = await loadMusicOutput(params.id);
   return json({
     lyrics: config.lyrics ?? null,
@@ -24,7 +26,8 @@ export const GET: RequestHandler = async ({ params }) => {
 };
 
 /** Queues `lyrics.resolve`; optional manual song (title/artist) and manual clip offset. */
-export const POST: RequestHandler = async ({ params, request }) => {
+export const POST: RequestHandler = async ({ params, request, locals }) => {
+  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const { output, config } = await loadMusicOutput(params.id);
   const body = await request.json().catch(() => ({}));
   const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 200) : "");

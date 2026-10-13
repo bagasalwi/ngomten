@@ -1,5 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { renderInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider } from "@mokusocial/storage";
 import { and, eq, isNull } from "drizzle-orm";
@@ -15,13 +16,15 @@ async function getAttempt(id: string, writable = true) {
   return attempt;
 }
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  await renderInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const attempt = await getAttempt(params.id, false);
   const artifacts = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.renderId, attempt.id));
   return json({ render: attempt, artifacts });
 };
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
+  await renderInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const attempt = await getAttempt(params.id);
   const userId = (locals as any).user?.id;
   if (attempt.ownerId && attempt.ownerId !== userId) throw error(403, "Render attempt belongs to another session");

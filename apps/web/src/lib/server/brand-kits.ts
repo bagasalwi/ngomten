@@ -1,8 +1,9 @@
 import { json } from "@sveltejs/kit";
 import { db, schema } from "@mokusocial/database";
-import { asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { normalizeBrandKit, validateBrandKit, validateBrandKitName, type BrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
-import { requireAdmin, type AuthUser } from "./auth";
+import type { AuthUser } from "./auth";
+import { canManageWorkspace } from "./workspace";
 import { isSameOrigin } from "./users";
 
 export interface BrandKitRow {
@@ -26,19 +27,25 @@ export interface BrandKitStore {
   remove(id: string): Promise<void>;
 }
 
-export const databaseBrandKitStore: BrandKitStore = {
-  async list() {
-    return await db.select().from(schema.brandKits).orderBy(desc(schema.brandKits.isDefault), asc(schema.brandKits.name)) as BrandKitRow[];
-  },
-  async get(id) {
-    const [row] = await db.select().from(schema.brandKits).where(eq(schema.brandKits.id, id)).limit(1);
-    return (row as BrandKitRow) || null;
-  },
-  async insert(row) { await db.insert(schema.brandKits).values(row); },
-  async update(id, patch) { await db.update(schema.brandKits).set(patch).where(eq(schema.brandKits.id, id)); },
-  async clearDefault(keepId) { await db.update(schema.brandKits).set({ isDefault: false }).where(ne(schema.brandKits.id, keepId)); },
-  async remove(id) { await db.delete(schema.brandKits).where(eq(schema.brandKits.id, id)); },
-};
+/** One workspace's kits: a kit id from another workspace reads as missing (404). */
+export function databaseBrandKitStore(workspaceId: string): BrandKitStore {
+  const own = (id: string) => and(eq(schema.brandKits.workspaceId, workspaceId), eq(schema.brandKits.id, id));
+  return {
+    async list() {
+      return await db.select().from(schema.brandKits).where(eq(schema.brandKits.workspaceId, workspaceId))
+        .orderBy(desc(schema.brandKits.isDefault), asc(schema.brandKits.name)) as BrandKitRow[];
+    },
+    async get(id) {
+      const [row] = await db.select().from(schema.brandKits).where(own(id)).limit(1);
+      return (row as BrandKitRow) || null;
+    },
+    async insert(row) { await db.insert(schema.brandKits).values({ ...row, workspaceId }); },
+    async update(id, patch) { await db.update(schema.brandKits).set(patch).where(own(id)); },
+    // "Default" is per workspace: only this workspace's other kits lose it.
+    async clearDefault(keepId) { await db.update(schema.brandKits).set({ isDefault: false }).where(and(eq(schema.brandKits.workspaceId, workspaceId), ne(schema.brandKits.id, keepId))); },
+    async remove(id) { await db.delete(schema.brandKits).where(own(id)); },
+  };
+}
 
 export function toBrandKitRecord(row: BrandKitRow): BrandKitRecord {
   return { id: row.id, name: row.name, isDefault: Boolean(row.isDefault), config: row.config as BrandKit, createdBy: row.createdBy, createdAt: row.createdAt, updatedAt: row.updatedAt };
@@ -69,19 +76,18 @@ export function parseBrandKitBody(body: unknown, partial: boolean): Parsed {
   return { values };
 }
 
-/** Same guard as the template default endpoint: admins only, same-origin requests only. */
-export async function guardBrandKitWrite(locals: unknown, request: Request, url: URL): Promise<{ user: AuthUser } | { response: Response }> {
-  let user: AuthUser;
-  try {
-    user = await requireAdmin((locals as any)?.user || null);
-  } catch (error) {
-    return { response: error instanceof Error && error.message === "FORBIDDEN" ? json({ error: "Hanya admin yang dapat mengubah brand kit." }, { status: 403 }) : json({ error: "Unauthorized" }, { status: 401 }) };
-  }
+/** Same guard as the template default endpoint: workspace admins only, same-origin requests only. */
+export async function guardBrandKitWrite(locals: unknown, request: Request, url: URL): Promise<{ user: AuthUser; workspaceId: string } | { response: Response }> {
+  const user = (locals as any)?.user as AuthUser | null | undefined;
+  if (!user?.id) return { response: json({ error: "Unauthorized" }, { status: 401 }) };
+  const workspace = (locals as any)?.workspace;
+  if (!workspace?.id) return { response: json({ error: "NoWorkspace", message: "Pilih workspace terlebih dahulu." }, { status: 403 }) };
+  if (!canManageWorkspace(locals)) return { response: json({ error: "Hanya admin workspace yang dapat mengubah brand kit." }, { status: 403 }) };
   if (!isSameOrigin(request, url)) return { response: json({ error: "Invalid origin" }, { status: 403 }) };
-  return { user };
+  return { user, workspaceId: workspace.id };
 }
 
-export function brandKitService(store: BrandKitStore = databaseBrandKitStore, now = () => new Date()) {
+export function brandKitService(store: BrandKitStore, now = () => new Date()) {
   return {
     async list(): Promise<BrandKitRecord[]> {
       return (await store.list()).map(toBrandKitRecord);

@@ -1,17 +1,14 @@
 import type { PageServerLoad } from "./$types";
-import { error } from "@sveltejs/kit";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc, asc, inArray } from "drizzle-orm";
 import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { listWorkspaceTemplates } from "@mokusocial/content-engine";
 
-export const load: PageServerLoad = async ({ params }) => {
-  const [content] = await db
-    .select()
-    .from(schema.contents)
-    .where(eq(schema.contents.id, params.id))
-    .limit(1);
-
-  if (!content) throw error(404, "Content not found");
+export const load: PageServerLoad = async ({ params, locals }) => {
+  const { workspace } = requireWorkspace(locals);
+  // Another workspace's content is "not found", exactly like a missing id.
+  const content = await contentInWorkspace(params.id, workspace.id);
 
   const outputs = await db
     .select()
@@ -61,8 +58,9 @@ export const load: PageServerLoad = async ({ params }) => {
     .where(eq(schema.auditLogs.entityId, params.id))
     .orderBy(desc(schema.auditLogs.createdAt));
 
-  const templates = await db.select().from(schema.templates);
-  const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts);
+  // The catalogue with this workspace's defaults (editors read template.defaultConfig).
+  const templates = await listWorkspaceTemplates(workspace.id);
+  const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
 
   return {
     content,

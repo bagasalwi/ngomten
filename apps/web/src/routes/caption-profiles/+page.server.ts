@@ -1,10 +1,10 @@
 import type { PageServerLoad } from "./$types";
-import { redirect } from "@sveltejs/kit";
 import { db, schema } from "@mokusocial/database";
-import { requireAdmin } from "$lib/server/auth";
+import { eq } from "drizzle-orm";
+import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 
 export const load: PageServerLoad = async ({ locals }) => {
-  try { await requireAdmin((locals as any).user || null); } catch { throw redirect(303, "/dashboard"); }
-  const profiles = await db.select().from(schema.captionProfiles);
+  const { workspace } = requireWorkspaceAdminPage(locals);
+  const profiles = await db.select().from(schema.captionProfiles).where(eq(schema.captionProfiles.workspaceId, workspace.id));
   return { profiles };
 };

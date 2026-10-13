@@ -2,8 +2,11 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { getStorageProvider } from "@mokusocial/storage";
 import path from "node:path";
+import { requireWorkspace } from "$lib/server/workspace";
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+  // Any workspace member (the editors upload logos and footers); branding files are shared.
+  requireWorkspace(locals);
   const formData = await request.formData();
   const file = formData.get("file") as File | null;
   // The category becomes part of the file name: keep it to a short slug so it can never leave branding/.

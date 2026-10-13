@@ -4,20 +4,19 @@ import { db, schema } from "@mokusocial/database";
 import { getSourceMonitor, recentSourceMonitorItems } from "@mokusocial/content-engine";
 import { MonitorInputError } from "@mokusocial/source-adapters";
 import { and, eq, ne } from "drizzle-orm";
-import { adminGuard } from "$lib/server/auth";
+import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { errorMessage, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
-  if (!(locals as any).user?.id) return json({ error: "Unauthorized" }, { status: 401 });
-  const monitor = await getSourceMonitor(params.id);
+  const { workspace } = requireWorkspaceAdmin(locals);
+  const monitor = await getSourceMonitor(params.id, workspace.id);
   if (!monitor) return json({ error: "Sumber tidak ditemukan." }, { status: 404 });
   return json({ monitor, items: await recentSourceMonitorItems(monitor.id, 20) });
 };
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const existing = await getSourceMonitor(params.id);
+  const { workspace } = requireWorkspaceAdmin(locals);
+  const existing = await getSourceMonitor(params.id, workspace.id);
   if (!existing) return json({ error: "Sumber tidak ditemukan." }, { status: 404 });
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "Data tidak valid." }, { status: 400 });
@@ -33,7 +32,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const targetChanged = input.target !== existing.target;
   if (targetChanged) {
     const [duplicate] = await db.select({ id: schema.sourceMonitors.id }).from(schema.sourceMonitors)
-      .where(and(eq(schema.sourceMonitors.kind, input.kind), eq(schema.sourceMonitors.target, input.target), ne(schema.sourceMonitors.id, existing.id))).limit(1);
+      .where(and(eq(schema.sourceMonitors.workspaceId, workspace.id), eq(schema.sourceMonitors.kind, input.kind), eq(schema.sourceMonitors.target, input.target), ne(schema.sourceMonitors.id, existing.id))).limit(1);
     if (duplicate) return json({ error: "Sumber ini sudah dipantau." }, { status: 409 });
     try {
       const preview = await previewMonitor(input);
@@ -69,9 +68,8 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 };
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const existing = await getSourceMonitor(params.id);
+  const { workspace } = requireWorkspaceAdmin(locals);
+  const existing = await getSourceMonitor(params.id, workspace.id);
   if (!existing) return json({ error: "Sumber tidak ditemukan." }, { status: 404 });
   // Items cascade; content created from this monitor stays in the library.
   await db.delete(schema.sourceMonitors).where(eq(schema.sourceMonitors.id, existing.id));

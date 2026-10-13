@@ -1,11 +1,13 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { ContentStatus, JobType } from "@mokusocial/shared";
 import { eq } from "drizzle-orm";
 
-export const POST: RequestHandler = async ({ params }) => {
+export const POST: RequestHandler = async ({ params, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [content] = await db
     .select()
     .from(schema.contents)

@@ -1,11 +1,14 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
 import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, mergeIncomingLyrics, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
+import { isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [output] = await db
     .select()
     .from(schema.contentOutputs)
@@ -55,7 +58,9 @@ export const GET: RequestHandler = async ({ params }) => {
 /** The fields an editor may change; ids, ownership and render state are server-managed. */
 const EDITABLE_OUTPUT_FIELDS = ["config", "templateId", "name"] as const;
 
-export const PATCH: RequestHandler = async ({ params, request }) => {
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+  const { workspace } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
   const raw = await request.json().catch(() => null);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Body harus berupa objek." }, { status: 400 });
   const body: Record<string, any> = {};
@@ -102,7 +107,7 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
       .from(schema.templates)
       .where(eq(schema.templates.id, body.templateId))
       .limit(1);
-    if (!template || !template.isActive) return json({ error: "Template not found" }, { status: 400 });
+    if (!template || !template.isActive || !(await isTemplateEnabledInWorkspace(workspace.id, template.id))) return json({ error: "Template not found" }, { status: 400 });
     if (template.type !== existing.type) return json({ error: "Template type does not match this output" }, { status: 400 });
 
     const imageTemplate = IMAGE_DESIGNS.find((item) => item.id === body.templateId);
@@ -126,7 +131,8 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
   return json({ output: updated });
 };
 
-export const DELETE: RequestHandler = async ({ params }) => {
+export const DELETE: RequestHandler = async ({ params, locals }) => {
+  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   await db.delete(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id));
   return json({ success: true });
 };

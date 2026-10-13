@@ -1,21 +1,9 @@
-import { json, error } from "@sveltejs/kit";
+import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { eq } from "drizzle-orm";
-import { adminGuard } from "$lib/server/auth";
+import { requireWorkspaceAdmin, socialAccountInWorkspace } from "$lib/server/workspace";
 
 export const POST: RequestHandler = async ({ params, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const [account] = await db
-    .select()
-    .from(schema.socialAccounts)
-    .where(eq(schema.socialAccounts.id, params.id))
-    .limit(1);
-
-  if (!account) {
-    throw error(404, "Social account not found");
-  }
+  const account = await socialAccountInWorkspace(params.id, requireWorkspaceAdmin(locals).workspace.id);
 
   let token = "";
   if (account.credentialData) {

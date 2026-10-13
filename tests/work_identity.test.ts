@@ -1,4 +1,5 @@
 import { dbTestsAllowed } from "./helpers/db-guard";
+import { workspaceLocals } from "./helpers/workspace-locals";
 import { expect, test } from "bun:test";
 import { WorkIdentitySchema, workIdentityValues, workIdentityFromMetadata } from "../packages/shared/src/work-identity";
 import { factsFromMetadataRows } from "../packages/caption-engine/src/facts";
@@ -26,7 +27,7 @@ test.skipIf(!dbTestsAllowed("RUN_IDENTITY_DB_TESTS"))("creation, duplicate reuse
   const unique = `identity_fixture_${Date.now()}`;
   let contentId = "";
   try {
-    const input = { sourceType: "text", sourceText: unique, enqueueProcessing: false, workIdentity: { title: "Another", entityType: "anime" as const, season: "Short Anime" as const } };
+    const input = { workspaceId: "ws_mokultur", sourceType: "text", sourceText: unique, enqueueProcessing: false, workIdentity: { title: "Another", entityType: "anime" as const, season: "Short Anime" as const } };
     const result = await contentEngine.createContent(input);
     contentId = result.content.id;
     const read = () => db.select().from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, contentId));
@@ -34,7 +35,7 @@ test.skipIf(!dbTestsAllowed("RUN_IDENTITY_DB_TESTS"))("creation, duplicate reuse
     const duplicate = await contentEngine.createContent({ ...input, workIdentity: { ...input.workIdentity, title: "Do not overwrite" } });
     expect(duplicate.created).toBe(false);
     expect(workIdentityFromMetadata(await read()).title).toBe("Another");
-    const patch = (workIdentity: unknown, user = true) => PATCH({ params: { id: contentId }, locals: { user: user ? { id: unique } : null }, request: new Request("http://localhost/api/content/fixture", { method: "PATCH", body: JSON.stringify({ workIdentity }) }) } as any);
+    const patch = (workIdentity: unknown, user = true) => PATCH({ params: { id: contentId }, locals: workspaceLocals(user ? { id: unique, role: "editor" } : null, "creator"), request: new Request("http://localhost/api/content/fixture", { method: "PATCH", body: JSON.stringify({ workIdentity }) }) } as any);
     expect((await patch({ title: "Arrival", entityType: "film", season: "Movie" })).status).toBe(200);
     expect(workIdentityFromMetadata(await read())).toEqual({ title: "Arrival", entityType: "film", season: "Movie" });
     expect(factsFromMetadataRows(await read()).format).toBeUndefined();

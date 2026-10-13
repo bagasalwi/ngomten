@@ -1,7 +1,10 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { listWorkspaceTemplates } from "@mokusocial/content-engine";
+import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 
-export const load: PageServerLoad = async () => {
-  const templates = await db.select().from(schema.templates);
+/** Workspace admins: the template bank as this workspace sees it (its defaults and switches). */
+export const load: PageServerLoad = async ({ locals }) => {
+  const { workspace } = requireWorkspaceAdminPage(locals);
+  const templates = await listWorkspaceTemplates(workspace.id);
   return { templates };
 };

@@ -1,5 +1,5 @@
 import { db, schema } from "@mokusocial/database";
-import { asc, gt } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { isRenderedRole } from "../asset-roles";
 
@@ -76,12 +76,18 @@ export function createInventoryCache<T>(load: () => Promise<T>, ttl = INVENTORY_
   };
 }
 
-const assetInventory = createInventoryCache(() => scanAssetInventory(
-  (after, limit) => db.select({ id: schema.mediaAssets.id, role: schema.mediaAssets.role, storageKey: schema.mediaAssets.storageKey, createdAt: schema.mediaAssets.createdAt })
-    .from(schema.mediaAssets).where(after === undefined ? undefined : gt(schema.mediaAssets.id, after))
-    .orderBy(asc(schema.mediaAssets.id)).limit(limit),
-  getStorageProvider(),
-));
+/** Assets belong to their content's workspace; the inventory is scanned and cached per workspace. */
+function workspaceInventory(workspaceId: string) {
+  return createInventoryCache(() => scanAssetInventory(
+    (after, limit) => db.select({ id: schema.mediaAssets.id, role: schema.mediaAssets.role, storageKey: schema.mediaAssets.storageKey, createdAt: schema.mediaAssets.createdAt })
+      .from(schema.mediaAssets)
+      .innerJoin(schema.contents, eq(schema.contents.id, schema.mediaAssets.contentId))
+      .where(and(eq(schema.contents.workspaceId, workspaceId), after === undefined ? undefined : gt(schema.mediaAssets.id, after)))
+      .orderBy(asc(schema.mediaAssets.id)).limit(limit),
+    getStorageProvider(),
+  ));
+}
+const assetInventories = new Map<string, ReturnType<typeof workspaceInventory>>();
 const renderedInventory = createInventoryCache(async () => {
   const storage = getStorageProvider();
   if (!(storage instanceof LocalStorageProvider)) return { renderedFileCount: 0, renderedFileBytes: 0, canDeleteRendered: false };
@@ -89,9 +95,14 @@ const renderedInventory = createInventoryCache(async () => {
   return { renderedFileCount: files.length, renderedFileBytes: files.reduce((sum, file) => sum + file.size, 0), canDeleteRendered: true };
 });
 
-export const getAssetInventory = () => assetInventory.get();
+export function getAssetInventory(workspaceId: string) {
+  let inventory = assetInventories.get(workspaceId);
+  if (!inventory) assetInventories.set(workspaceId, (inventory = workspaceInventory(workspaceId)));
+  return inventory.get();
+}
+/** Rendered files on local disk, across all workspaces (the App Admin's storage cleanup). */
 export const getRenderedInventory = () => renderedInventory.get();
 export function invalidateAssetInventory() {
-  assetInventory.invalidate();
+  for (const inventory of assetInventories.values()) inventory.invalidate();
   renderedInventory.invalidate();
 }

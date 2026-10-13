@@ -4,18 +4,16 @@ import { db, schema } from "@mokusocial/database";
 import { listSourceMonitors } from "@mokusocial/content-engine";
 import { MonitorInputError } from "@mokusocial/source-adapters";
 import { and, eq } from "drizzle-orm";
-import { adminGuard } from "$lib/server/auth";
+import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { errorMessage, monitorKinds, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";
 
 export const GET: RequestHandler = async ({ locals }) => {
-  if (!(locals as any).user?.id) return json({ error: "Unauthorized" }, { status: 401 });
-  return json({ monitors: await listSourceMonitors(), kinds: monitorKinds() });
+  const { workspace } = requireWorkspaceAdmin(locals);
+  return json({ monitors: await listSourceMonitors(workspace.id), kinds: monitorKinds() });
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const currentUser = (locals as any).user;
+  const { user: currentUser, workspace } = requireWorkspaceAdmin(locals);
   const body = await request.json().catch(() => null);
   let input;
   try {
@@ -26,7 +24,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
 
   const [duplicate] = await db.select({ id: schema.sourceMonitors.id }).from(schema.sourceMonitors)
-    .where(and(eq(schema.sourceMonitors.kind, input.kind), eq(schema.sourceMonitors.target, input.target))).limit(1);
+    .where(and(eq(schema.sourceMonitors.workspaceId, workspace.id), eq(schema.sourceMonitors.kind, input.kind), eq(schema.sourceMonitors.target, input.target))).limit(1);
   if (duplicate) return json({ error: "Sumber ini sudah dipantau." }, { status: 409 });
 
   let preview = null;
@@ -40,6 +38,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const now = new Date();
   const monitor = {
     id: `srcmon_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,
+    workspaceId: workspace.id,
     label: (labelProvided ? input.label : preview?.feedTitle?.slice(0, 255) || input.label),
     kind: input.kind,
     target: input.target,

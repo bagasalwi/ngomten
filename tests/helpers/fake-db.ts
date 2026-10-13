@@ -14,8 +14,9 @@ export function useFakeDb(rowsFor: (table: unknown) => any[]) {
     let table: unknown;
     for (const method of ["where", "limit", "orderBy", "groupBy", "leftJoin", "innerJoin", "offset", "as", "for"]) query[method] = () => query;
     query.from = (value: unknown) => { table = value; return query; };
-    query.then = (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) =>
-      Promise.resolve().then(() => rowsFor(table)).then(resolve, reject);
+    const run = () => Promise.resolve().then(() => rowsFor(table));
+    query.then = (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => run().then(resolve, reject);
+    query.catch = (reject: (error: unknown) => unknown) => run().catch(reject);
     return query;
   };
   const write = (kind: string) => (table: unknown) => {
@@ -24,7 +25,9 @@ export function useFakeDb(rowsFor: (table: unknown) => any[]) {
     const query: any = {};
     for (const method of ["where", "onDuplicateKeyUpdate"]) query[method] = () => query;
     for (const method of ["values", "set"]) query[method] = (data: unknown) => { entry.data = data; return query; };
-    query.then = (resolve: (value: unknown) => unknown) => Promise.resolve([{ affectedRows: 0 }]).then(resolve);
+    const run = () => Promise.resolve([{ affectedRows: 0 }]);
+    query.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => run().then(resolve, reject);
+    query.catch = (reject: (error: unknown) => unknown) => run().catch(reject);
     return query;
   };
   const fake: Record<string, unknown> = {

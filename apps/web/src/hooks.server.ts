@@ -1,12 +1,24 @@
 import { redirect, json, type Handle } from "@sveltejs/kit";
 import { verifySessionToken, rehydrateUser, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
+import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } from "$lib/server/workspace";
+
+/** Paths a signed-in user without any workspace may still open. */
+function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
+  if (pathname === NO_WORKSPACE_PATH || pathname.startsWith("/api/auth/")) return true;
+  // The App Admin creates the first workspace and its members.
+  return appAdmin && ["/workspaces", "/users", "/settings", "/jobs", "/api/workspaces", "/api/users", "/api/settings", "/api/jobs"]
+    .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 export const handle: Handle = async ({ event, resolve }) => {
   const token = event.cookies.get(SESSION_COOKIE_NAME);
   const sessionUser: AuthUser | null = token ? verifySessionToken(token) : null;
   const user: AuthUser | null = sessionUser ? await rehydrateUser(sessionUser).catch(() => null) : null;
 
-  (event.locals as any).user = user;
+  event.locals.user = user;
+  event.locals.workspace = null;
+  event.locals.membership = null;
+  event.locals.workspaces = [];
 
   const pathname = event.url.pathname;
 
@@ -37,6 +49,29 @@ export const handle: Handle = async ({ event, resolve }) => {
   // If user is already authenticated and visits /login, redirect to /
   if (user && pathname === "/login") {
     throw redirect(303, "/");
+  }
+
+  if (user && !isPublicRoute) {
+    // Active workspace: the cookie's when this user may enter it, else their first one.
+    const requested = event.cookies.get(WORKSPACE_COOKIE);
+    const resolved = await resolveWorkspace(user, requested);
+    event.locals.workspace = resolved.workspace;
+    event.locals.membership = resolved.membership;
+    event.locals.workspaces = resolved.workspaces;
+    if (resolved.workspace && requested !== resolved.workspace.id) {
+      event.cookies.set(WORKSPACE_COOKIE, resolved.workspace.id, {
+        path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365,
+      });
+    } else if (!resolved.workspace && requested) {
+      event.cookies.delete(WORKSPACE_COOKIE, { path: "/" });
+    }
+
+    if (!resolved.workspace && !allowedWithoutWorkspace(pathname, isAppAdmin(user))) {
+      if (pathname.startsWith("/api/")) {
+        return json({ error: "NoWorkspace", message: "Akun Anda belum tergabung di workspace mana pun. Hubungi admin." }, { status: 403 });
+      }
+      throw redirect(303, isAppAdmin(user) ? "/workspaces" : NO_WORKSPACE_PATH);
+    }
   }
 
   return resolve(event);

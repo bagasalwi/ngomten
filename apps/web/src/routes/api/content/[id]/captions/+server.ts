@@ -1,5 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@mokusocial/database";
 import {
   captionEngine,
@@ -15,7 +16,8 @@ import {
 import { ContentStatus } from "@mokusocial/shared";
 import { eq, desc } from "drizzle-orm";
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const captions = await db
     .select()
     .from(schema.captions)
@@ -26,6 +28,7 @@ export const GET: RequestHandler = async ({ params }) => {
 };
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const currentUser = (locals as any).user;
   if (!currentUser?.id) throw error(401, "Unauthorized");
   const body = await request.json().catch(() => ({}));

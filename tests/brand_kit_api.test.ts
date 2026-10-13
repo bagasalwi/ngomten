@@ -6,6 +6,7 @@ import { useFakeDb } from "./helpers/fake-db";
 let users: Record<string, any>[] = [];
 const queries: string[] = [];
 useFakeDb(() => { queries.push("select"); return users; });
+void queries;
 
 let lib: typeof import("../apps/web/src/lib/server/brand-kits");
 beforeAll(async () => { lib = await import("../apps/web/src/lib/server/brand-kits"); });
@@ -30,19 +31,22 @@ const url = new URL("http://localhost/api/brand-kits");
 const request = (origin = url.origin) => new Request(url, { method: "POST", headers: { origin } });
 
 describe("brand kit API service (mocked storage)", () => {
-  test("write guard: admin only, same origin only", async () => {
-    users = [admin];
-    const ok = await lib.guardBrandKitWrite({ user: admin }, request(), url);
-    expect("user" in ok && ok.user.id).toBe("usr_admin");
-    const crossSite = await lib.guardBrandKitWrite({ user: admin }, request("https://evil.example"), url);
+  test("write guard: workspace admins only, same origin only", async () => {
+    const workspace = { id: "ws_a", name: "A", slug: "a" };
+    const as = (user: any, role: "admin" | "creator") => ({ user, workspace, membership: { workspaceId: workspace.id, role, viaAppAdmin: false } });
+    const ok = await lib.guardBrandKitWrite(as(editor, "admin"), request(), url);
+    expect("user" in ok && ok.user.id).toBe("usr_editor");
+    expect("workspaceId" in ok && ok.workspaceId).toBe("ws_a");
+    const appAdmin = await lib.guardBrandKitWrite(as(admin, "admin"), request(), url);
+    expect("user" in appAdmin && appAdmin.user.id).toBe("usr_admin");
+    const crossSite = await lib.guardBrandKitWrite(as(admin, "admin"), request("https://evil.example"), url);
     expect("response" in crossSite && crossSite.response.status).toBe(403);
-    users = [editor];
-    const forbidden = await lib.guardBrandKitWrite({ user: editor }, request(), url);
+    const forbidden = await lib.guardBrandKitWrite(as(editor, "creator"), request(), url);
     expect("response" in forbidden && forbidden.response.status).toBe(403);
-    users = [];
+    const noWorkspace = await lib.guardBrandKitWrite({ user: admin, workspace: null, membership: null }, request(), url);
+    expect("response" in noWorkspace && noWorkspace.response.status).toBe(403);
     const anonymous = await lib.guardBrandKitWrite({}, request(), url);
     expect("response" in anonymous && anonymous.response.status).toBe(401);
-    expect(queries.length).toBeGreaterThan(0);
   });
 
   test("create validates, normalizes and keeps a single default", async () => {

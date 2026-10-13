@@ -1,12 +1,14 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { ContentStatus, JobType } from "@mokusocial/shared";
 import { eq } from "drizzle-orm";
 
 /** Queue a best-available-source recheck while preserving existing assets. */
-export const POST: RequestHandler = async ({ params }) => {
+export const POST: RequestHandler = async ({ params, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [content] = await db
     .select({ id: schema.contents.id, sourceUrl: schema.contents.sourceUrl })
     .from(schema.contents)

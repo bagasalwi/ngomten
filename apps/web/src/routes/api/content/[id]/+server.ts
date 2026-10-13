@@ -4,15 +4,10 @@ import { db, schema } from "@mokusocial/database";
 import { WorkIdentitySchema } from "@mokusocial/shared";
 import { contentEngine } from "@mokusocial/content-engine";
 import { eq, desc } from "drizzle-orm";
+import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 
-export const GET: RequestHandler = async ({ params }) => {
-  const [content] = await db
-    .select()
-    .from(schema.contents)
-    .where(eq(schema.contents.id, params.id))
-    .limit(1);
-
-  if (!content) throw error(404, "Content not found");
+export const GET: RequestHandler = async ({ params, locals }) => {
+  const content = await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
 
   const outputs = await db
     .select()
@@ -81,7 +76,7 @@ export const GET: RequestHandler = async ({ params }) => {
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const body = await request.json();
-  if (!(locals as any).user?.id) throw error(401, "Unauthorized");
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
   const [existing] = await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, params.id)).limit(1);
@@ -107,7 +102,8 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   return json({ content: updated });
 };
 
-export const DELETE: RequestHandler = async ({ params }) => {
+export const DELETE: RequestHandler = async ({ params, locals }) => {
+  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   await contentEngine.deleteContent(params.id);
   return json({ success: true, message: "Konten berhasil dihapus." });
 };

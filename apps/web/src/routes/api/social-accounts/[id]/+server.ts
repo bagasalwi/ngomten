@@ -1,41 +1,22 @@
-import { json, error } from "@sveltejs/kit";
+import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
-import { adminGuard } from "$lib/server/auth";
+import { requireWorkspaceAdmin, socialAccountInWorkspace } from "$lib/server/workspace";
 import { publicSocialAccount } from "$lib/server/social-accounts";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
-  const [account] = await db
-    .select()
-    .from(schema.socialAccounts)
-    .where(eq(schema.socialAccounts.id, params.id))
-    .limit(1);
-
-  if (!account) {
-    throw error(404, "Social account not found");
-  }
+  // Publishing accounts belong to one workspace and are managed by its admins.
+  const account = await socialAccountInWorkspace(params.id, requireWorkspaceAdmin(locals).workspace.id);
 
   // Credentials never leave the server; the UI only learns whether a token is stored.
   return json(publicSocialAccount(account));
 };
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
+  const existing = await socialAccountInWorkspace(params.id, requireWorkspaceAdmin(locals).workspace.id);
   try {
     const body = await request.json();
-    const [existing] = await db
-      .select()
-      .from(schema.socialAccounts)
-      .where(eq(schema.socialAccounts.id, params.id))
-      .limit(1);
-
-    if (!existing) {
-      throw error(404, "Social account not found");
-    }
 
     const updates: Record<string, any> = {
       updatedAt: new Date(),

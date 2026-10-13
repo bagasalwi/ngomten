@@ -2,8 +2,9 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, sql } from "drizzle-orm";
-import { requireAdmin } from "$lib/server/auth";
+import { workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { isSameOrigin } from "$lib/server/users";
+import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import {
   isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isHighlight, validateHighlight,
   pickTemplateDefaultConfig,
@@ -11,18 +12,12 @@ import {
   validateTemplateDefaultConfig,
 } from "@mokusocial/template-engine";
 
-function authError(error: unknown) {
-  return error instanceof Error && error.message === "FORBIDDEN"
-    ? json({ error: "Forbidden" }, { status: 403 })
-    : json({ error: "Unauthorized" }, { status: 401 });
-}
-
+/**
+ * "Simpan sebagai default": workspace admins save the template's default for their workspace
+ * (workspace_templates). Other workspaces and the catalogue row keep their own defaults.
+ */
 export const PATCH: RequestHandler = async ({ locals, params, request, url }) => {
-  try {
-    await requireAdmin((locals as any).user || null);
-  } catch (error) {
-    return authError(error);
-  }
+  const { workspace } = requireWorkspaceAdmin(locals);
   if (!isSameOrigin(request, url)) return json({ error: "Invalid origin" }, { status: 403 });
 
   const body = await request.json().catch(() => null);
@@ -37,7 +32,8 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   if (!template.isActive) return json({ error: "Template is inactive" }, { status: 409 });
 
   const designConfig = pickTemplateDefaultConfig(body.config);
-  const defaultConfig = resolveTemplateConfig(template.slug, template.defaultConfig || {}, designConfig);
+  const current = await workspaceTemplateDefaults(workspace.id, template.id);
+  const defaultConfig = resolveTemplateConfig(template.slug, current, designConfig);
   if (isReelsCard(template.id)) {
     const issue = validateReelsCard(defaultConfig);
     if (issue) return json({ error: issue }, { status: 400 });
@@ -51,13 +47,14 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
     if (issue) return json({ error: issue }, { status: 400 });
   }
   try {
-    await db.update(schema.templates).set({
-      defaultConfig,
-      version: sql.raw("version + 1"),
-      updatedAt: new Date(),
-    }).where(eq(schema.templates.id, template.id));
-    const [updated] = await db.select({ id: schema.templates.id, slug: schema.templates.slug, version: schema.templates.version, defaultConfig: schema.templates.defaultConfig }).from(schema.templates).where(eq(schema.templates.id, template.id)).limit(1);
-    return json({ template: updated });
+    const now = new Date();
+    await db.insert(schema.workspaceTemplates)
+      .values({ workspaceId: workspace.id, templateId: template.id, defaultConfig, isEnabled: true, createdAt: now, updatedAt: now })
+      .onDuplicateKeyUpdate({ set: { defaultConfig, updatedAt: now } });
+    // The catalogue revision still advances, as before, so new outputs record a new template version.
+    await db.update(schema.templates).set({ version: sql.raw("version + 1"), updatedAt: now }).where(eq(schema.templates.id, template.id));
+    const [updated] = await db.select({ id: schema.templates.id, slug: schema.templates.slug, version: schema.templates.version }).from(schema.templates).where(eq(schema.templates.id, template.id)).limit(1);
+    return json({ template: { ...updated, defaultConfig, workspaceId: workspace.id } });
   } catch (error) {
     console.error("Template default save failed", error);
     return json({ error: "Unable to save template default" }, { status: 500 });

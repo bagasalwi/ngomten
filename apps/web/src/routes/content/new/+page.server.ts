@@ -1,18 +1,16 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { inArray } from "drizzle-orm";
 import { EASY_IMAGE_TEMPLATES } from "@mokusocial/template-engine";
+import { listWorkspaceTemplates } from "@mokusocial/content-engine";
+import { requireWorkspace } from "$lib/server/workspace";
 
-/** Saved template defaults, so the template picker previews what a new output will actually look like. */
-export const load: PageServerLoad = async () => {
-  const rows = await db
-    .select({ id: schema.templates.id, defaultConfig: schema.templates.defaultConfig, isActive: schema.templates.isActive })
-    .from(schema.templates)
-    .where(inArray(schema.templates.id, EASY_IMAGE_TEMPLATES.map((template) => template.id)));
-  // "Buat juga" hides templates an admin switched off.
-  const inactive = await db.select({ id: schema.templates.id, isActive: schema.templates.isActive }).from(schema.templates);
+/** This workspace's template defaults, so the template picker previews what a new output will actually look like. */
+export const load: PageServerLoad = async ({ locals }) => {
+  const { workspace } = requireWorkspace(locals);
+  const templates = await listWorkspaceTemplates(workspace.id);
+  const easyIds = new Set(EASY_IMAGE_TEMPLATES.map((template) => template.id as string));
   return {
-    templateDefaults: Object.fromEntries(rows.filter((row) => row.isActive).map((row) => [row.id, row.defaultConfig || {}])) as Record<string, Record<string, any>>,
-    inactiveTemplateIds: inactive.filter((row) => !row.isActive).map((row) => row.id),
+    templateDefaults: Object.fromEntries(templates.filter((row) => easyIds.has(row.id) && row.isActive).map((row) => [row.id, row.defaultConfig || {}])) as Record<string, Record<string, any>>,
+    // "Buat juga" hides templates an admin switched off (in the catalogue or in this workspace).
+    inactiveTemplateIds: templates.filter((row) => !row.isActive).map((row) => row.id),
   };
 };

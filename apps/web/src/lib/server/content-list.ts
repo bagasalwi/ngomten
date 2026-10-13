@@ -10,6 +10,8 @@ export function parseStage(value: string | null | undefined): StageFilter {
 }
 
 export interface ContentListQuery {
+  /** Only this workspace's contents. */
+  workspaceId: string;
   stage?: StageFilter;
   q?: string;
   offset?: number;
@@ -17,7 +19,8 @@ export interface ContentListQuery {
 }
 
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ stage = "all", q = "", offset = 0, limit = 24 }: ContentListQuery = {}) {
+export function buildContentListQueries({ workspaceId, stage = "all", q = "", offset = 0, limit = 24 }: ContentListQuery) {
+  const inWorkspace = eq(schema.contents.workspaceId, workspaceId);
   const term = q.trim().slice(0, 120);
   // Explicit escape character works with and without MySQL NO_BACKSLASH_ESCAPES.
   const pattern = `%${term.replace(/[!%_]/g, (ch) => `!${ch}`)}%`;
@@ -46,15 +49,15 @@ export function buildContentListQueries({ stage = "all", q = "", offset = 0, lim
       outputCount: outputCount.mapWith(Number).as("outputCount"),
       renderedCount: renderedCount.mapWith(Number).as("renderedCount"),
     }).from(schema.contents).leftJoin(outputTotals, join)
-      .where(and(search, stage === "all" ? undefined : eq(workflowStage, stage)))
+      .where(and(inWorkspace, search, stage === "all" ? undefined : eq(workflowStage, stage)))
       .orderBy(desc(schema.contents.createdAt), desc(schema.contents.id))
       .limit(safeLimit).offset(safeOffset),
     counts: db.select({ stage: workflowStage.as("stage"), total: sql<number>`count(*)`.mapWith(Number).as("total") })
-      .from(schema.contents).leftJoin(outputTotals, join).where(search).groupBy(workflowStage),
+      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search)).groupBy(workflowStage),
   };
 }
 
-export async function listContents(query: ContentListQuery = {}) {
+export async function listContents(query: ContentListQuery) {
   const queries = buildContentListQueries(query);
   const [rows, countRows] = await Promise.all([queries.page, queries.counts]);
   const counts: Record<StageFilter, number> = { all: 0, draft: 0, generated: 0, rendered: 0 };

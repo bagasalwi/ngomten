@@ -1,5 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/shared";
@@ -9,6 +10,7 @@ import { getStorageProvider } from "@mokusocial/storage";
 import { templateRegistry } from "@mokusocial/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
+  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [output] = await db
     .select()
     .from(schema.contentOutputs)

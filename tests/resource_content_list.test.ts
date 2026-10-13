@@ -4,9 +4,9 @@ import * as listing from "../apps/web/src/lib/server/content-list";
 
 function fixture() {
   const sqlite = new Database(":memory:");
-  sqlite.exec(`CREATE TABLE contents (id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+  sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
     CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT);`);
-  const insert = sqlite.prepare("INSERT INTO contents (id,title,context,content_status,created_at) VALUES (?,?,?,?,?)");
+  const insert = sqlite.prepare("INSERT INTO contents (id,workspace_id,title,context,content_status,created_at) VALUES (?,'ws_a',?,?,?,?)");
   for (const [id, status, title, context] of [
     ["a", "draft", "empty", null], ["b", "generated", "empty", null],
     ["c", "draft", "100%_done!", null], ["d", "generated", "mixed", null],
@@ -14,7 +14,9 @@ function fixture() {
     ["g", null, "null", null], ["h", "", "blank", null],
     ["i", "generated", "context match", "100%_done!"], ["j", "draft", "100XXdone!", null],
   ]) insert.run(id, title, context, status, "2026-10-11");
-  sqlite.exec(`INSERT INTO content_outputs VALUES ('c1','c','rendered'),('c2','c','rendered'),('d1','d','rendered'),('d2','d','ready'),('e1','e','ready'),('f1','f','rendering'),('i1','i',NULL)`);
+  // Another workspace's rows never appear in ws_a's list or counts, even when they match the search.
+  sqlite.exec(`INSERT INTO contents (id,workspace_id,title,context,content_status,created_at) VALUES ('z','ws_b','100%_done! elsewhere',NULL,'generated','2026-10-12'), ('y','ws_b','other',NULL,'draft','2026-10-12')`);
+  sqlite.exec(`INSERT INTO content_outputs VALUES ('z1','z','rendered'), ('c1','c','rendered'),('c2','c','rendered'),('d1','d','rendered'),('d2','d','ready'),('e1','e','ready'),('f1','f','rendering'),('i1','i',NULL)`);
   return sqlite;
 }
 function rows(sqlite: Database, query: { toSQL(): { sql: string; params: unknown[] } }) {
@@ -28,7 +30,7 @@ describe("bounded content library SQL", () => {
     expect(typeof listing.buildContentListQueries).toBe("function");
     const sqlite = fixture();
     try {
-      const query = listing.buildContentListQueries({ limit: 100 });
+      const query = listing.buildContentListQueries({ workspaceId: "ws_a", limit: 100 });
       expect(rows(sqlite, query.page).map(({id, stage, outputCount, renderedCount}) => ({id, stage, outputCount, renderedCount}))).toEqual([
         {id:"j",stage:"draft",outputCount:0,renderedCount:0},
         {id:"i",stage:"generated",outputCount:1,renderedCount:0},
@@ -50,17 +52,17 @@ describe("bounded content library SQL", () => {
     expect(typeof listing.buildContentListQueries).toBe("function");
     const sqlite = fixture();
     try {
-      const query = listing.buildContentListQueries({stage:"generated",offset:1,limit:2});
+      const query = listing.buildContentListQueries({workspaceId:"ws_a",stage:"generated",offset:1,limit:2});
       expect(rows(sqlite, query.page).map(row => row.id)).toEqual(["f","d"]);
       expect(rows(sqlite, query.counts).reduce((sum,row) => sum + row.total,0)).toBe(10);
-      expect(rows(sqlite, listing.buildContentListQueries({offset:100}).page)).toEqual([]);
+      expect(rows(sqlite, listing.buildContentListQueries({workspaceId:"ws_a",offset:100}).page)).toEqual([]);
     } finally { sqlite.close(); }
   });
   it("treats wildcard and escape characters literally in title and context searches", () => {
     expect(typeof listing.buildContentListQueries).toBe("function");
     const sqlite = fixture();
     try {
-      const query = listing.buildContentListQueries({q:" 100%_done! "});
+      const query = listing.buildContentListQueries({workspaceId:"ws_a",q:" 100%_done! "});
       expect(rows(sqlite, query.page).map(row => row.id)).toEqual(["i","c"]);
       expect(rows(sqlite, query.counts).reduce((sum,row) => sum + row.total,0)).toBe(2);
     } finally { sqlite.close(); }

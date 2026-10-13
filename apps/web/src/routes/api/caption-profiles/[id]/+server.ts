@@ -2,23 +2,14 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
-import { adminGuard } from "$lib/server/auth";
+import { captionProfileInWorkspace, requireWorkspaceAdmin } from "$lib/server/workspace";
 
+/** Workspace admins edit their workspace's caption profiles. */
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  const denied = await adminGuard(locals);
-  if (denied) return denied;
+  const { workspace } = requireWorkspaceAdmin(locals);
+  const existing = await captionProfileInWorkspace(params.id, workspace.id);
   try {
     const body = await request.json();
-
-    const [existing] = await db
-      .select()
-      .from(schema.captionProfiles)
-      .where(eq(schema.captionProfiles.id, params.id))
-      .limit(1);
-
-    if (!existing) {
-      return json({ error: "Caption profile not found" }, { status: 404 });
-    }
 
     const updatedData: Partial<typeof schema.captionProfiles.$inferInsert> = {
       updatedAt: new Date(),

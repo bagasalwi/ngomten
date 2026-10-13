@@ -20,6 +20,7 @@ describe.skipIf(!allowed)("Background Job Queue & End-to-End Workflow Worker (Se
     // 1. Create content from an X URL
     const testStatusId = Date.now().toString();
     const { content } = await contentEngine.createContent({
+      workspaceId: "ws_mokultur",
       title: "Perfect Blue E2E Test",
       sourceType: "x",
       sourceUrl: `https://x.com/Nintendo/status/${testStatusId}`,
