@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { classicWhiteFilter, generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "../apps/video-renderer/src/news-overlay";
 import { classicWhiteMediaBox } from "../packages/template-engine/src";
+import { RENDER_ASSET_ORIGIN, routeRenderAssets } from "../apps/image-renderer/src/asset-route";
 import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
@@ -110,8 +111,8 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
 
   const files = ["parity-validation.html", "parity-validation.ts", "parity-validation.vite.ts"].map(name => resolve(root, name));
   await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; export default defineConfig({publicDir:"static",plugins:[svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
-  // Same web fonts as the real editor page (app.html loads Inter from Google Fonts).
-  const appFonts = ((await readFile(resolve(root, "src/app.html"), "utf8")).match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) ?? [""])[0];
+  // Same web fonts as the real editor page (app.html links the self-hosted Inter; Vite serves static/).
+  const appFonts = ((await readFile(resolve(root, "src/app.html"), "utf8")).match(/<link href="\/fonts\/google\/[^"]+\.css" rel="stylesheet">/) ?? [""])[0];
   await writeFile(files[0], `<html><head><meta name="viewport" content="width=device-width,initial-scale=1">${appFonts}</head><body><div id="app"></div><script type="module" src="/parity-validation.ts"></script></body></html>`);
   await writeFile(files[1], `
     import { mount } from 'svelte';
@@ -138,7 +139,8 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
       const render = resolveNewsRender(config, "Parity", "tmpl_mokultur_white_reels", MOKULTUR);
       const renderContext = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
       const renderPage = await renderContext.newPage();
-      await renderPage.setContent(generateNewsOverlayHtml(newsOverlayOptions(render, "", "", await mokulturFileAssets())), { waitUntil: "networkidle" });
+      await routeRenderAssets(renderPage, { exists: async () => false } as any);
+      await renderPage.setContent(generateNewsOverlayHtml({ ...newsOverlayOptions(render, "", "", await mokulturFileAssets()), fontOrigin: RENDER_ASSET_ORIGIN }), { waitUntil: "networkidle" });
       await renderPage.evaluate(async () => { await document.fonts.ready; await Promise.all(Array.from(document.images).map(img => img.decode())); });
       const renderBoxes: Record<Part, Box> = await renderPage.evaluate(MEASURE);
       await renderPage.screenshot({ path: overlay, omitBackground: true });

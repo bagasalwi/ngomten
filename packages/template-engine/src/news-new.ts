@@ -1,7 +1,7 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
-import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { adaptiveImageLayoutScript, escapeEditorialText, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 
@@ -57,6 +57,8 @@ export interface MokulturNewsNewInput {
   /** The workspace brand (logo name, watermark, tagline, handles). */
   brand?: WorkspaceBrand;
   style?: EditorialStyleOverrides | Record<string, any>;
+  /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
+  fontOrigin?: string;
 }
 
 function crop(value?: number): number {
@@ -87,7 +89,7 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
   // "NEWS ✦ <watermark>" line; left out when the brand has no watermark.
   const brandLine = brand.watermark ? `<div class="brand"><span>NEWS</span><span class="brand-mark" aria-hidden="true"></span><span>${escapeEditorialText(brand.watermark)}</span></div>` : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:${styles.backgroundColor || "#FFFFFF"};color:#050505;container-type:inline-size}main{position:relative;width:100%;height:auto;aspect-ratio:1080/1350;overflow:hidden;background:${styles.backgroundColor || "#FFFFFF"};display:flex;flex-direction:column;--adaptive-media-height:72.5cqw}
+  ${editorialFontCss(input.fontOrigin)}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:${styles.backgroundColor || "#FFFFFF"};color:#050505;container-type:inline-size}main{position:relative;width:100%;height:auto;aspect-ratio:1080/1350;overflow:hidden;background:${styles.backgroundColor || "#FFFFFF"};display:flex;flex-direction:column;--adaptive-media-height:72.5cqw}
   .media{border-radius:${(styles.mediaRadius ?? 0) / 10.8}cqw;position:relative;flex:0 0 var(--adaptive-media-height);height:var(--adaptive-media-height);display:grid;background:#101010;overflow:hidden}.media.count-1{grid-template-columns:1fr}.media.count-2{grid-template-columns:1fr 1fr}.media.count-3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.panel{position:relative;overflow:hidden;border-color:#101010;border-style:solid;border-width:0}.panel img{width:100%;height:100%;display:block;object-fit:${styles.mediaFit}}.count-2 .panel-1{border-right-width:.37cqw}.count-3 .panel-1{grid-row:1/3;border-right-width:.37cqw}.count-3 .panel-2{border-bottom-width:.19cqw}.count-3 .panel-3{border-top-width:.19cqw}.missing{display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.59cqw;grid-column:1/-1;grid-row:1/-1}
   .logo-tile{position:absolute;z-index:3;left:${styles.logoPosition === "left" ? 13 : styles.logoPosition === "right" ? 87 : 50}%;top:3.2%;width:18%;height:6.2%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.86);padding:1.1%;border-radius:.74cqw}.logo-tile img{width:100%;height:100%;object-fit:contain}
   .copy{position:relative;z-index:2;min-height:0;flex:1 1 auto;background:${styles.backgroundColor || "#FFFFFF"};padding:3.6% 8.2% 3.2%;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}.copy>*{flex:none}

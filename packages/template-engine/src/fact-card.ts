@@ -1,7 +1,7 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
-import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { escapeEditorialText, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 
@@ -66,6 +66,8 @@ export interface MokulturFactCardInput {
   /** The workspace brand (logo name, handles, default category). */
   brand?: WorkspaceBrand;
   style?: EditorialStyleOverrides | Record<string, any>;
+  /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
+  fontOrigin?: string;
 }
 
 const crop = (value?: number) => {
@@ -94,7 +96,7 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
     ? `<dl class="facts">${rows.map((row) => `<div class="fact">${row.label ? `<dt>${esc(row.label)}</dt>` : ""}<dd>${esc(row.value)}</dd></div>`).join("")}</dl>`
     : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:${styles.backgroundColor || "#FFFFFF"};color:#050505;container-type:inline-size}
+  ${editorialFontCss(input.fontOrigin)}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;background:${styles.backgroundColor || "#FFFFFF"};color:#050505;container-type:inline-size}
   main{position:relative;width:100%;aspect-ratio:1080/1350;overflow:hidden;background:${styles.backgroundColor || "#FFFFFF"};display:flex;flex-direction:column}
   .media{position:relative;flex:0 0 52cqw;margin:5.2cqw 5.2cqw 0;border-radius:${(styles.mediaRadius ?? 24) / 10.8}cqw;overflow:hidden;background:#101010}
   .media img{width:100%;height:100%;object-fit:${styles.mediaFit};display:block}

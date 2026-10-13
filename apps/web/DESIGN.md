@@ -150,7 +150,7 @@ A warm, low-chroma neutral world with one saturated brand accent and a small set
 
 ## Typography
 
-**Body Font:** Inter (system-ui fallback), loaded from Google Fonts in `app.html`.
+**Body Font:** Inter (system-ui fallback), self-hosted: `app.html` links `/fonts/google/app.css` (Google's files and rules, mirrored by `scripts/mirror-google-fonts.ts`). Nothing loads from Google at runtime.
 **Mono Font:** JetBrains Mono, for IDs, URLs, hex codes and storage paths.
 
 **Character:** One neutral grotesque throughout; hierarchy comes from weight and size, not from a second family. Post previews use their own template fonts and are not part of the app type scale.

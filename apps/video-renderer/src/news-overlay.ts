@@ -188,7 +188,13 @@ export function generateNewsOverlayHtml(opts: {
   sourceOffsetX?: number; sourceOffsetY?: number;
   footerOffsetX?: number; footerOffsetY?: number;
   sourceScale?: number;
+  /**
+   * Origin of the self-hosted fonts (/fonts/google/news-overlay.css). Previews leave it empty (the
+   * app serves them); the renderer, whose page is about:blank, passes RENDER_ASSET_ORIGIN.
+   */
+  fontOrigin?: string;
 }): string {
+  const fontOrigin = opts.fontOrigin ?? "";
   const {
     width,
     height,
@@ -521,9 +527,7 @@ export function generateNewsOverlayHtml(opts: {
 <html>
 <head>
   <meta charset="utf-8" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Nunito+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="${fontOrigin}/fonts/google/news-overlay.css" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     html, body {

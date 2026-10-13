@@ -1,6 +1,8 @@
 import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
 import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 import { INTER_FONT_FACE } from "./fonts/inter";
+import { nunitoSansFontFaces } from "./fonts/nunito-sans";
+export { FONTS_CORS_PATH } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
@@ -20,8 +22,19 @@ export const EDITORIAL_FONT_OPTIONS = [
   { id: "georgia", label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
 ] as const;
 
-/** Loaded inside isolated preview and capture documents. Only Nunito Sans comes from the network. */
-export const EDITORIAL_FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap');" + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+/**
+ * The fonts of an editorial document, inline in its first <style>. Lilita One, Barlow Condensed and
+ * Inter are embedded; Nunito Sans keeps Google's @font-face rules (mirrored, see
+ * apps/web/static/fonts/google/nunito-sans.css) where its @import was, with its files on
+ * `${fontOrigin}/fonts-cors/google/`. Previews and the client renderer leave fontOrigin empty (the app
+ * serves that route with CORS, so sandboxed srcdoc frames can load it; the client export inlines the
+ * files); the server renderers pass RENDER_ASSET_ORIGIN, answered from disk by routeRenderAssets.
+ */
+export function editorialFontCss(fontOrigin = ""): string {
+  return nunitoSansFontFaces(fontOrigin) + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+}
+/** editorialFontCss() for the page's own origin. */
+export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
 

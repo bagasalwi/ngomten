@@ -1,4 +1,4 @@
-import { imageDesignForTemplate, mergeSlideStyle, normalizeBrand, renderImageSlideHtml } from "@mokusocial/template-engine";
+import { FONTS_CORS_PATH, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, renderImageSlideHtml } from "@mokusocial/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -50,6 +50,32 @@ async function waitForFrame(frame: HTMLIFrameElement): Promise<void> {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
+/** Font files fetched once per page load: the SVG image of the export cannot load URLs. */
+const fontDataUris = new Map<string, Promise<string>>();
+function fontDataUri(url: string): Promise<string> {
+  let uri = fontDataUris.get(url);
+  if (!uri) {
+    uri = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error("Font untuk ekspor tidak dapat dimuat.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return `data:font/woff2;base64,${btoa(binary)}`;
+    });
+    uri.catch(() => fontDataUris.delete(url));
+    fontDataUris.set(url, uri);
+  }
+  return uri;
+}
+
+/** Editorial pages load Nunito Sans from FONTS_CORS_PATH; the export gets the same rules with the files inlined. */
+async function inlineFonts(css: string): Promise<string> {
+  const pattern = new RegExp(`url\\(([^)'"]*${FONTS_CORS_PATH.replace(/[/-]/g, "\\$&")}[^)'"]+)\\)`, "g");
+  const urls = [...new Set(Array.from(css.matchAll(pattern), (match) => match[1]))];
+  const uris = await Promise.all(urls.map(fontDataUri));
+  return urls.reduce((text, url, index) => text.split(`url(${url})`).join(`url(${uris[index]})`), css);
+}
+
 async function htmlToPng(html: string, width: number, height: number): Promise<Blob> {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -60,7 +86,7 @@ async function htmlToPng(html: string, width: number, height: number): Promise<B
   try {
     await waitForFrame(frame);
     const sourceDocument = frame.contentDocument!;
-    const styles = Array.from(sourceDocument.querySelectorAll("style")).map((style) => style.textContent || "").join("\n").replace(/@import\s+[^;]+;/g, "");
+    const styles = await inlineFonts(Array.from(sourceDocument.querySelectorAll("style")).map((style) => style.textContent || "").join("\n").replace(/@import\s+[^;]+;/g, ""));
     const body = sourceDocument.body.cloneNode(true) as HTMLElement;
     body.querySelectorAll("script").forEach((script) => script.remove());
     // SVG image documents cannot fetch external images. Embed every source and logo.

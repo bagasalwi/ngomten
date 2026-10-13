@@ -2,7 +2,7 @@ import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
-import { editorialHighlightScript, editorialDecorationCss, EDITORIAL_FONT_IMPORT, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
 
 export const MOKULTUR_CINEMA_IMAGES = {
@@ -24,7 +24,7 @@ export function renderCinemaImageHtml(input: EditorialInput): string {
   const typography = (part: typeof style.headline, fallback: number) => `font-family:${font(part.fontFamily)};font-size:${(part.fontSize || fallback) / 10.8}cqw;font-weight:${part.fontWeight};line-height:${part.lineHeight};letter-spacing:${part.letterSpacing / 10.8}cqw;color:${part.color};text-align:${part.textAlign}`;
   const logoAlign = style.logoPosition === "right" ? "flex-end" : style.logoPosition === "center" ? "center" : "flex-start";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${EDITORIAL_FONT_IMPORT}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
+  ${editorialFontCss(input.fontOrigin)}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
   main{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;background:${style.backgroundColor || (notes ? "#F2EDE3" : "#13151B")};color:${style.headline.color};padding:5.5cqw;display:flex;flex-direction:column;gap:3cqw}
   .brand{height:4cqw;display:flex;justify-content:${logoAlign};flex:none}.brand img{height:100%;max-width:30cqw;object-fit:contain;transform:scale(${style.logoScale});transform-origin:${style.logoPosition} center}
   .media{height:${notes ? 46 : 64}cqw;flex:none;overflow:hidden;border-radius:${(style.mediaRadius ?? (notes ? 0 : 20)) / 10.8}cqw;background:${notes ? "#E2DCCD" : "#202530"};display:grid;place-items:center}.media img{width:100%;height:100%;object-fit:${style.mediaFit};object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{font-size:2cqw}

@@ -32,6 +32,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
     pathname.startsWith("/logos/") ||
+    // Font files for sandboxed previews: requested without cookies (opaque origin).
+    pathname.startsWith("/fonts-cors/") ||
     pathname.startsWith("/favicon") ||
     pathname.endsWith(".png") ||
     pathname.endsWith(".jpg") ||

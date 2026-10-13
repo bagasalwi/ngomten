@@ -7,7 +7,7 @@ import { renderClassicWhiteSlideHtml } from "./templates/classic-white-slide";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
-import { renderAssetUrl, routeRenderAssets } from "./asset-route";
+import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
 import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
 
 export interface RenderCarouselResult {
@@ -116,6 +116,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             customFooterUrl: customFooter,
             brand,
             style: slideStyle,
+            // Fonts through the render route (routeRenderAssets), like the images.
+            fontOrigin: RENDER_ASSET_ORIGIN,
           })
         : output.templateId === "tmpl_mokultur_white_images"
         ? renderClassicWhiteSlideHtml({
@@ -131,6 +133,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             slideNumber: slide.position,
             totalSlides: slides.length,
             brand,
+            fontOrigin: RENDER_ASSET_ORIGIN,
           })
         : renderSlideHtml(slide.templateSlideType, {
             slideNumber: slide.position,
