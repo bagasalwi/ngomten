@@ -35,7 +35,10 @@ describe("easy creation", () => {
     expect(easySourceFormat("", [file("a.png", "image/png")]).format).toBe("single");
     expect(easySourceFormat("", [file("a.png", "image/png"), file("b.jpg", "image/jpeg")]).format).toBe("carousel");
     expect(easySourceFormat("", [file("a.mp4", "video/mp4"), file("b.png", "image/png")]).error).toContain("satu video");
-    expect(easySourceFormat("", [file("a.mp4", "video/mp4", 30 * 1024 * 1024)]).error).toContain("20 MB");
+    // Videos up to 95 MB are accepted; larger ones and images over 20 MB are not.
+    expect(easySourceFormat("", [file("a.mp4", "video/mp4", 30 * 1024 * 1024)])).toEqual({ format: "video" });
+    expect(easySourceFormat("", [file("a.mp4", "video/mp4", 96 * 1024 * 1024)]).error).toContain("95 MB");
+    expect(easySourceFormat("", [file("a.jpg", "image/jpeg", 21 * 1024 * 1024)]).error).toContain("20 MB");
     expect(easySourceFormat("", Array.from({ length: 11 }, (_, i) => file(`${i}.png`, "image/png"))).error).toContain("10 file");
   });
   test("choices are the workspace's enabled templates for the format; most used, then default, is pre-selected", () => {

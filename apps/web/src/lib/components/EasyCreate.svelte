@@ -127,7 +127,7 @@
         <button type="button" class="btn btn-outline-secondary easy-drop__button" on:click={() => fileInput.click()} disabled={isSubmitting}>
           <Icon name="upload" size={18} />{files.length ? "Ganti file" : "Unggah video atau gambar"}
         </button>
-        <span class="form-hint m-0">Satu video, atau 1–10 gambar (maks. 20 MB per file).</span>
+        <span class="form-hint m-0">Satu video (maks. 95 MB), atau 1–10 gambar (maks. 20 MB per gambar).</span>
         <input bind:this={fileInput} type="file" multiple accept="video/*,image/*" class="visually-hidden" tabindex="-1" aria-hidden="true" on:change={(event) => setFiles(event.currentTarget.files)} />
       </div>
 

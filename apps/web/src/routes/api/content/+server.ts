@@ -1,4 +1,5 @@
 import { error, json } from "@sveltejs/kit";
+import { uploadLimitError } from "$lib/easy-create";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
@@ -68,9 +69,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     if (sourceFiles.length === 0) {
       throw error(400, "Source file is required");
     }
-    if (sourceFiles.length > 10 || sourceFiles.some((file) => file.size > 20 * 1024 * 1024) || sourceFiles.reduce((total, file) => total + file.size, 0) > 100 * 1024 * 1024) {
-      throw error(400, "Maksimal 10 gambar, 20 MB per gambar, dan 100 MB total.");
-    }
+    const limitError = uploadLimitError(sourceFiles);
+    if (limitError) throw error(400, limitError);
     if (isImageBatch) {
       const fileIds = sourceFiles.map((_, index) => String(index));
       const intents = outputRequests
