@@ -5,6 +5,8 @@ import { isMusicLayout, resolveMusicLayout, validateMusicLayout } from "@mokusoc
 import { captureMusicLayout, prepareMusicLayoutRender, type MusicLayoutCapture } from "./music-layouts";
 import { isHighlight, resolveHighlight, validateHighlight } from "@mokusocial/template-engine";
 import { captureHighlight, highlightDuration, highlightFfmpegArgs } from "./highlight";
+import { isReelsDesign, reelsDesignDuration, reelsDesignKind, resolveReelsDesign, validateReelsDesign, type ReelsDesignPlan } from "@mokusocial/template-engine";
+import { captureReelsDesign, probeReelsMedia, reelsDesignFfmpegArgs, type ReelsDesignCapture } from "./reels-designs";
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
 import { createRenderCover, defaultCoverDeps } from "./cover";
@@ -113,7 +115,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   const config = isReelsCard(output.templateId) || isReelsCard(rawConfig.layoutStyle) ? resolveReelsCard(rawConfig, brand)
     : isMusicLyrics(output.templateId) || isMusicLyrics(rawConfig.layoutStyle) ? resolveMusicLyrics(rawConfig, brand)
     : isMusicLayout(output.templateId) || isMusicLayout(rawConfig.layoutStyle) ? resolveMusicLayout(rawConfig, isMusicLayout(output.templateId) ? output.templateId : rawConfig.layoutStyle, brand)
-    : isHighlight(output.templateId) || isHighlight(rawConfig.layoutStyle) ? resolveHighlight(rawConfig) : rawConfig;
+    : isHighlight(output.templateId) || isHighlight(rawConfig.layoutStyle) ? resolveHighlight(rawConfig)
+    : isReelsDesign(output.templateId) || isReelsDesign(rawConfig.layoutStyle) ? resolveReelsDesign(rawConfig, isReelsDesign(output.templateId) ? output.templateId : rawConfig.layoutStyle, brand) : rawConfig;
   const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
   const news = resolveNewsRender(config, output.name, output.templateId, brand);
   const {
@@ -129,6 +132,9 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   const tmpCardPng = path.join(tmpDir, "card.png");
   const tmpOut = path.join(tmpDir, "final.mp4");
   let tmpMediaInput: string | null = null;
+  // Reels Quote / Compare / Facts: the clip lengths (and Compare's media B) for the graph.
+  let reelsPlan: ReelsDesignPlan | null = null;
+  let reelsSecondaryInput: string | null = null;
   let isVideoMedia = false;
   let mediaDuration = 5;
 
@@ -201,15 +207,40 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       if (issue) throw new Error(issue);
     }
 
+    if (isReelsDesign(layoutStyle)) {
+      if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
+      const a = await probeReelsMedia(tmpMediaInput, isVideoMedia, config.mediaDuration);
+      let b = null;
+      if (reelsDesignKind(config) === "compare") {
+        // Media B: another asset of this content (a video, an image or a video frame).
+        const [secondary] = config.secondaryAssetId
+          ? await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, String(config.secondaryAssetId))).limit(1)
+          : [];
+        if (!secondary || secondary.contentId !== output.contentId || secondary.role === "render") throw new Error("Pilih media B sebelum render.");
+        const ext = path.extname(secondary.originalFilename || secondary.storageKey || "").toLowerCase() || (secondary.type === "video" ? ".mp4" : ".jpg");
+        if (storage instanceof LocalStorageProvider) reelsSecondaryInput = storage.getAbsoluteFilePath(secondary.storageKey);
+        else {
+          reelsSecondaryInput = path.join(tmpDir, `input-secondary${ext}`);
+          await copyStoredMediaToFile(storage, secondary.storageKey, reelsSecondaryInput);
+        }
+        b = await probeReelsMedia(reelsSecondaryInput, secondary.type === "video" || [".mp4", ".mov", ".webm", ".mkv"].includes(ext), config.mediaDuration);
+      }
+      mediaDuration = reelsDesignDuration(config, a, b);
+      reelsPlan = { duration: mediaDuration, a, b };
+      const issue = validateReelsDesign(config, { duration: mediaDuration, forRender: true });
+      if (issue) throw new Error(issue);
+    }
+
     // Resolve custom logo and footer as base64 data URIs if provided
     // Reels Card and Highlight embed their own branding images in their capture.
     const brandFiles = await resolveBrandRenderAssets(brand, storage);
-    const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle) || isMusicLayout(layoutStyle);
+    const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle) || isMusicLayout(layoutStyle) || isReelsDesign(layoutStyle);
     const customLogoDataUri = customLogoUrl && !ownBranding ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
     const customFooterDataUri = customFooterUrl && !ownBranding ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
     let layoutCapture: MusicLayoutCapture | null = null;
+    let reelsCapture: ReelsDesignCapture | null = null;
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
     const insetAsset = isPopCultureReel(layoutStyle) ? resolveEditorialAsset(config.secondaryImage as string, ownedAssets) : undefined;
     const secondaryImageUrl = insetAsset ? renderAssetUrl(insetAsset.storageKey) : undefined;
@@ -239,6 +270,13 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       const lease = await acquireRenderBrowser();
       try {
         await captureHighlight(lease.browser, config, storage, tmpOverlayPng, brandFiles);
+      } finally {
+        await lease.release();
+      }
+    } else if (isReelsDesign(layoutStyle)) {
+      const lease = await acquireRenderBrowser();
+      try {
+        reelsCapture = await captureReelsDesign(lease.browser, config, tmpDir, brandFiles, mediaDuration);
       } finally {
         await lease.release();
       }
@@ -277,6 +315,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         args = await prepareMusicLayoutRender({ input: tmpMediaInput!, isVideo: isVideoMedia, capture: layoutCapture!, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset });
       } else if (isHighlight(layoutStyle)) {
         args = highlightFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpOut, config, mediaDuration, exportCrf, exportPreset);
+      } else if (isReelsDesign(layoutStyle)) {
+        args = reelsDesignFfmpegArgs({ input: tmpMediaInput!, secondary: reelsSecondaryInput }, reelsCapture!, tmpOut, config, reelsPlan!, exportCrf, exportPreset);
       } else if (tmpMediaInput) {
         if (isVideoMedia) {
           // Input 0: Video
@@ -436,7 +476,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
       // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
       if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
-      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) ? args : applyFfmpegResourceLimits(args));
+      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) ? args : applyFfmpegResourceLimits(args));
     }
 
     const storageKey = StoragePath.videoOutput(output.contentId, outputId, version, "mp4");
