@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_ID, MUSIC_LYRICS_SLUG, resolveMusicLyrics, validateMusicLyrics, applyLyricsResult,
-  mergeIncomingLyrics, effectiveLyricLines, renderMusicLyricsHtml, musicLyricsBlockHtml, musicLyricsVideoFilter, composeMusicCredit,
+  mergeIncomingLyrics, effectiveLyricLines, renderMusicLyricsHtml, musicLyricsBlockHtml, musicLyricsVideoFilter, composeMusicCredit, ASS_INTER_EM,
   karaokeProgress, activeLyricLine, musicLyricsAssStyle, buildAssDocument, musicLyricsAssOptions, assFilter,
   templateRegistry, getBuiltInTemplateDefaults, templateIdForSlug, validateTemplateDefaultConfig, pickTemplateDefaultConfig,
   isReelsCard, REELS_CARD_DEFAULTS, validateReelsCard,
@@ -105,6 +105,9 @@ test("preview lyric block matches the ASS options: karaoke fill, romaji and tran
   expect(karaokeProgress(lines[1], 3.75).map(w => w.fill)).toEqual([1, 0.5, 0]);
   const html = musicLyricsBlockHtml(config, lines, 2);
   expect(html).toContain("bottom:640px");
+  // libass sizes Inter by ascent + descent: 64 ASS px draw as 52.89 CSS px on 64 px lines.
+  expect(ASS_INTER_EM).toBeCloseTo(2048 / 2478, 10);
+  expect(html).toContain("52.89px/64px Inter");
   expect(html).toContain("sayonara");
   expect(html).toContain("Hanya");
   expect(html).toContain("#F1FF32");

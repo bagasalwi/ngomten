@@ -55,7 +55,8 @@
   $: lyricsBand = (() => {
     const margin = live.lyricsMarginV ?? c.lyricsMarginV;
     const size = live.lyricsFontSize ?? c.lyricsFontSize;
-    const height = Math.round(size * 1.2 * (1 + (c.lyricsShowRomanized || c.lyricsShowTranslation ? c.lyricsSecondaryScale * 2 : 0)));
+    // A lyric line is the ASS font size tall (libass), secondary lines that times their scale.
+    const height = Math.round(size * (1 + (c.lyricsShowRomanized || c.lyricsShowTranslation ? c.lyricsSecondaryScale * 2 : 0)));
     return c.lyricsPosition === 'top' ? { top: margin, height } : c.lyricsPosition === 'middle' ? { top: Math.round(960 - height / 2), height } : { top: 1920 - margin - height, height };
   })();
   $: lyricsBox = { left: c.lyricsMarginH, top: lyricsBand.top, width: 1080 - c.lyricsMarginH * 2, height: lyricsBand.height };

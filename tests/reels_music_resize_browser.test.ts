@@ -178,7 +178,8 @@ test("Music: select and resize the lyrics, card, logo and video in the preview",
     const frame = page.frameLocator('iframe[title="Preview Music"]');
     await frame.locator("#music-card").waitFor({ state: "visible", timeout: 20000 });
     await page.waitForFunction(() => document.querySelector(".music-lyrics-layer")?.textContent?.includes("Sayonara"));
-    const lyricsSize = () => page.locator("#music-lyrics").evaluate((el: HTMLElement) => Number.parseFloat(el.style.font.match(/(\d+(?:\.\d+)?)px/)![1]));
+    // The lyric block's line height is the ASS font size (its CSS font size is that size × ASS_INTER_EM).
+    const lyricsSize = () => page.locator("#music-lyrics").evaluate((el: HTMLElement) => Number.parseFloat(el.style.lineHeight));
 
     // Lyrics: click the band, then grow the text from a corner (live), − and + step 2 px.
     await page.getByRole("button", { name: /^Geser area lirik/ }).click();
