@@ -2,10 +2,11 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@mokusocial/database";
+import { workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import {
   captionEngine,
-  renderMokulturCaption,
   validateMokulturCaption,
+  workspaceHashtag,
   validateCaptionFacts,
   factsFromMetadataRows,
   parseManualFacts,
@@ -28,7 +29,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 };
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
-  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace } = requireWorkspace(locals);
+  await contentInWorkspace(params.id, workspace.id);
   const currentUser = (locals as any).user;
   if (!currentUser?.id) throw error(401, "Unauthorized");
   const body = await request.json().catch(() => ({}));
@@ -41,7 +43,10 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   if (!content) throw error(404, "Content not found");
 
   const context = body.context || content.context || content.sourceText || content.title;
-  const trigger = body.trigger || "MOKULTUR CAPTION";
+  // The workspace's caption style; the provider settings (key, model, search) stay global.
+  const { profile, profileRow } = await workspaceCaptionProfile(workspace.id);
+  const brand = await workspaceBrand(workspace.id);
+  const trigger = body.trigger || profile.trigger || "";
 
   // Load configured AI settings
   const aiConfig = await getAiConfig();
@@ -93,7 +98,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const verifiedFacts = mergeFacts(manualFacts, storedFacts);
   const titleHint = manualFacts.title?.value ?? storedFacts.title?.value;
 
-  // Generate structured caption using MOKULTUR CAPTION engine, grounded in verified facts.
+  // Generate the structured caption with the workspace's caption profile, grounded in verified facts.
   const report = await captionEngine.generateDetailed({
     context,
     trigger,
@@ -105,13 +110,15 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     titleHint,
     fallbackTitle: content.title || undefined,
     useAI: true,
+    profile,
+    brandHashtag: workspaceHashtag(workspace.slug),
+    brandCategory: brand.category,
     aiConfig: {
       apiBase: aiConfig.apiBaseUrl,
       apiKey: aiConfig.apiKey,
       model: aiConfig.model,
       temperature: aiConfig.temperature,
       maxTokens: aiConfig.maxTokens,
-      systemPrompt: aiConfig.systemPrompt,
       webSearch: aiConfig.webSearch,
     },
   });
@@ -122,14 +129,14 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const newCaption = {
     id,
     contentId: params.id,
-    profileId: "cap_prof_mokultur",
-    profileVersion: 1,
+    profileId: profileRow?.id ?? null,
+    profileVersion: profileRow?.version ?? null,
     inputContext: context,
     structuredContent: captionResult,
     renderedContent: captionResult.renderedCaption,
     generationMetadata: {
       trigger,
-      validation: validateMokulturCaption(captionResult),
+      validation: validateMokulturCaption(captionResult, { disclaimer: profile.disclaimer }),
       factsUsed: report.facts,
       factWarnings,
       usedAI: report.usedAI,

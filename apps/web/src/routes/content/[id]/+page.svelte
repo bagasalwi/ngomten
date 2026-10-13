@@ -384,7 +384,8 @@
 
   // --- Caption ---
   let captionContext = data.content?.context || data.content?.sourceText || "";
-  let captionTrigger = `MOKULTUR CAPTION ${data.content?.title || ""}`;
+  // The workspace caption profile's trigger, then the title.
+  let captionTrigger = `${data.captionTrigger || "CAPTION"} ${data.content?.title || ""}`;
   let captionCustomNotes = "";
   let captionEditorialPrimary = false;
   let workIdentity: WorkIdentity = workIdentityFromMetadata(data.metadata || []);
@@ -438,7 +439,7 @@
 
   $: if (currentCaption && !isEditingCaption) editableCaptionText = currentCaption.renderedContent;
   $: if (!captionContext && data.content) captionContext = data.content.context || data.content.sourceText || "";
-  $: if (!captionTrigger && data.content) captionTrigger = `MOKULTUR CAPTION ${data.content.title || ""}`;
+  $: if (!captionTrigger && data.content) captionTrigger = `${data.captionTrigger || "CAPTION"} ${data.content.title || ""}`;
 
   async function handleGenerateCaption() {
     if (!await saveIdentity()) return;
@@ -488,7 +489,7 @@
     editorial_fallback: { label: "Tidak terverifikasi", tone: "warn" },
   };
   function sourceName(source?: string, status?: string) {
-    if (status === "verified") return source === "knowledge_base" ? "Basis data Mokultur" : source === "jikan" ? "MyAnimeList" : "Input manual";
+    if (status === "verified") return source === "knowledge_base" ? "Basis data internal" : source === "jikan" ? "MyAnimeList" : "Input manual";
     return originLabel[status || ""]?.label || "Tidak terverifikasi";
   }
   $: factRows = captionMeta?.metadataProvenance

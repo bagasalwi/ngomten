@@ -95,6 +95,7 @@
       "name": "@mokusocial/content-engine",
       "version": "1.0.0",
       "dependencies": {
+        "@mokusocial/caption-engine": "workspace:*",
         "@mokusocial/database": "workspace:*",
         "@mokusocial/shared": "workspace:*",
         "@mokusocial/template-engine": "workspace:*",

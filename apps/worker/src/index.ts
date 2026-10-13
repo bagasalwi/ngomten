@@ -12,8 +12,9 @@ import {
   metadataResolver,
   factsFromMetadataRows,
   formatCaptionCategory,
+  workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { contentEngine, getContentCompletionStatus, selectPrimaryVideo, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { contentEngine, enabledTemplateIds, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -179,6 +180,8 @@ export class JobWorker {
           .where(eq(schema.contents.id, contentId))
           .limit(1);
         if (!content) throw new Error(`Content ${contentId} not found`);
+        // The content's workspace brand: category and tagline for seeded copy, texts for template defaults.
+        const brand = await workspaceBrand(content.workspaceId);
 
         await db
           .update(schema.contents)
@@ -333,6 +336,9 @@ export class JobWorker {
         if (!generatedCaption && !captionError) {
           try {
             const aiConfig = await getAiConfig();
+            // The content's workspace caption style; provider settings stay global.
+            const { profile, profileRow } = await workspaceCaptionProfile(content.workspaceId);
+            const workspaceSlug = (await db.select({ slug: schema.workspaces.slug }).from(schema.workspaces).where(eq(schema.workspaces.id, content.workspaceId)).limit(1))[0]?.slug;
             const autoCaptionMetadataRows = await db
               .select()
               .from(schema.contentMetadata)
@@ -345,13 +351,15 @@ export class JobWorker {
               titleHint: autoCaptionFacts.title?.value,
               fallbackTitle: content.title || undefined,
               useAI: true,
+              profile,
+              brandHashtag: workspaceHashtag(workspaceSlug),
+              brandCategory: brand.category,
               aiConfig: {
                 apiBase: aiConfig.apiBaseUrl,
                 apiKey: aiConfig.apiKey,
                 model: aiConfig.model,
                 temperature: aiConfig.temperature,
                 maxTokens: aiConfig.maxTokens,
-                systemPrompt: aiConfig.systemPrompt,
                 webSearch: aiConfig.webSearch,
               },
             });
@@ -360,8 +368,8 @@ export class JobWorker {
             await db.insert(schema.captions).values({
               id: `cap_${Date.now()}_auto`,
               contentId,
-              profileId: "cap_prof_mokultur",
-              profileVersion: 1,
+              profileId: profileRow?.id ?? null,
+              profileVersion: profileRow?.version ?? null,
               inputContext: editorialContext,
               structuredContent: generatedCaption,
               renderedContent: generatedCaption.renderedCaption,
@@ -406,7 +414,9 @@ export class JobWorker {
             .trim()
             .slice(0, 90) || "BERITA KULTUR TERBARU";
 
-        if (primaryVideo && !videoOutput && !hasRequestedOutputs) {
+        // Automatic drafts only use templates the workspace enabled (the bank model, 0017).
+        const enabledTemplates = await enabledTemplateIds(content.workspaceId);
+        if (primaryVideo && !videoOutput && !hasRequestedOutputs && enabledTemplates.has("tmpl_mokultur_white_reels")) {
           const existingTemplate = await db
             .select()
             .from(schema.templates)
@@ -415,7 +425,7 @@ export class JobWorker {
           if (existingTemplate.length === 0) {
             await db.insert(schema.templates).values({
               id: "tmpl_mokultur_white_reels",
-              name: "Mokultur Classic White Reels (1080x1920)",
+              name: "Classic White (Reels)",
               slug: "mokultur-white",
               type: "video",
               version: 1,
@@ -431,13 +441,13 @@ export class JobWorker {
             .from(schema.templates)
             .where(eq(schema.templates.id, "tmpl_mokultur_white_reels"))
             .limit(1);
-          // The content's workspace defaults (Mokultur keeps exactly the defaults it had before workspaces).
-          const classicDefaults = resolveTemplateConfig("mokultur-white", await workspaceTemplateDefaults(content.workspaceId, "tmpl_mokultur_white_reels"));
+          // The content's workspace defaults over its brand's texts (the first workspace keeps exactly the defaults it had before workspaces).
+          const classicDefaults = resolveTemplateConfig("mokultur-white", await workspaceTemplateDefaults(content.workspaceId, "tmpl_mokultur_white_reels"), undefined, brand);
           videoOutput = {
             id: `out_news_${Date.now()}`,
             contentId,
             type: "video",
-            name: "Mokultur Classic White Reel",
+            name: "Classic White Reel",
             status: "draft",
             templateId: "tmpl_mokultur_white_reels",
             templateVersion: classicTemplate?.version || 1,
@@ -448,7 +458,7 @@ export class JobWorker {
               aspectRatio: "9:16",
               layoutStyle: "mokultur-white",
               // Deterministic: "Know Your Culture" + Anime/Film only from entityType.
-              category: formatCaptionCategory(captionEntityType),
+              category: formatCaptionCategory(captionEntityType, undefined, brand.category),
               headline: generatedCaption?.headline || fallbackHeadline,
               subtitle: "",
               source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"),
@@ -469,7 +479,7 @@ export class JobWorker {
                   ...config,
                   headline: generatedCaption.headline || config.headline,
                   source: generatedCaption.copyright?.[0] || config.source,
-                  ...(config.requestedAtCreate && config.layoutStyle === "mokultur-white" ? { category: formatCaptionCategory(captionEntityType) } : {}),
+                  ...(config.requestedAtCreate && config.layoutStyle === "mokultur-white" ? { category: formatCaptionCategory(captionEntityType, undefined, brand.category) } : {}),
                   aiSynced: true,
                 },
                 updatedAt: new Date(),
@@ -493,7 +503,7 @@ export class JobWorker {
               const current = (slide.content || {}) as Record<string, any>;
               const seed = (config.autoSeed || {}) as Record<string, any>;
               const suggested = {
-                badge: generatedCaption.metadata?.title || seed.badge || "MOKULTUR NEWS",
+                badge: generatedCaption.metadata?.title || seed.badge || brand.tagline,
                 title: generatedCaption.headline || seed.title || current.title,
                 subtitle: generatedCaption.hook || seed.subtitle || current.subtitle,
                 source: generatedCaption.copyright?.[0] || seed.source || "",
@@ -523,10 +533,10 @@ export class JobWorker {
           }
         }
 
-        if (!primaryVideo && sourceImages.length > 0 && !hasRequestedOutputs && !existingOutputs.some((output) => Boolean(imageDesignForTemplate(output.templateId || "")))) {
+        if (!primaryVideo && sourceImages.length > 0 && !hasRequestedOutputs && enabledTemplates.has("tmpl_mokultur_white_images") && !existingOutputs.some((output) => Boolean(imageDesignForTemplate(output.templateId || "")))) {
           await db.insert(schema.templates).values({
             id: "tmpl_mokultur_white_images",
-            name: "Mokultur Classic White Images (1080x1350)",
+            name: "Classic White (Images)",
             slug: "mokultur-white-images",
             type: "carousel",
             version: 1,
@@ -628,6 +638,11 @@ export class JobWorker {
       case JobType.CAPTION_GENERATE: {
         const { contentId, context, trigger, customNotes, additionalInstruction, verifiedFacts } = payload;
         const aiConfig = await getAiConfig();
+        const [captionContent] = await db.select({ workspaceId: schema.contents.workspaceId, slug: schema.workspaces.slug }).from(schema.contents)
+          .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.contents.workspaceId)).where(eq(schema.contents.id, contentId)).limit(1);
+        // The content's workspace caption style and brand; provider settings stay global.
+        const { profile: captionProfile, profileRow: captionProfileRow } = await workspaceCaptionProfile(captionContent?.workspaceId);
+        const captionBrand = await workspaceBrand(captionContent?.workspaceId);
         const storedRows = await db
           .select()
           .from(schema.contentMetadata)
@@ -645,13 +660,15 @@ export class JobWorker {
           verifiedFacts: verifiedFacts ? { ...storedFacts, ...verifiedFacts } : storedFacts,
           titleHint: verifiedFacts?.title?.value ?? storedFacts.title?.value,
           fallbackTitle: contentRow?.title || undefined,
+          profile: captionProfile,
+          brandHashtag: workspaceHashtag(captionContent?.slug),
+          brandCategory: captionBrand.category,
           aiConfig: {
             apiBase: aiConfig.apiBaseUrl,
             apiKey: aiConfig.apiKey,
             model: aiConfig.model,
             temperature: aiConfig.temperature,
             maxTokens: aiConfig.maxTokens,
-            systemPrompt: aiConfig.systemPrompt,
             webSearch: aiConfig.webSearch,
           },
         });
@@ -665,8 +682,8 @@ export class JobWorker {
         await db.insert(schema.captions).values({
           id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           contentId,
-          profileId: "cap_prof_mokultur",
-          profileVersion: 1,
+          profileId: captionProfileRow?.id ?? null,
+          profileVersion: captionProfileRow?.version ?? null,
           inputContext: context,
           structuredContent: captionResult,
           renderedContent: captionResult.renderedCaption,

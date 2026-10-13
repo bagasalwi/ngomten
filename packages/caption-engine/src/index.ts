@@ -38,8 +38,6 @@ export * from "./facts";
 export * from "./research";
 export * from "./tags";
 
-export const EXACT_MOKULTUR_DISCLAIMER =
-  "This content is for informational and entertainment purposes only.";
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
   return { value, source: "knowledge_base", confidence: 0.99, ...(sourceUrl ? { sourceUrl } : {}) };
@@ -151,12 +149,11 @@ export class MetadataResolver {
 
 export const metadataResolver = new MetadataResolver();
 
-/**
- * Detects if a prompt or trigger includes "MOKULTUR CAPTION" case-insensitively (Section 32)
- */
-export function isMokulturCaptionTrigger(text?: string | null): boolean {
-  if (!text) return false;
-  return /mokultur\s+caption/i.test(text);
+/** Whether a request mentions a profile's trigger (e.g. "CAPTION"), case-insensitively, spaces flexible. */
+export function isCaptionTrigger(text: string | null | undefined, trigger: string | null | undefined): boolean {
+  const words = String(trigger || "").trim().split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!text || !words.length) return false;
+  return new RegExp(words.join("\\s+"), "i").test(text);
 }
 
 /**
@@ -276,7 +273,7 @@ export function parseWebGrounding(data: any): WebGrounding | undefined {
 }
 
 /**
- * Renders structured MokulturCaptionResult into exact Mokultur spacing (Section 36)
+ * Renders a structured caption into its copy-paste text: one blank line between sections.
  */
 export function renderMokulturCaption(value: MokulturCaptionResult): string {
   const metadataBlock = [
@@ -306,9 +303,10 @@ export function renderMokulturCaption(value: MokulturCaptionResult): string {
 }
 
 /**
- * Strict validator for Mokultur Caption (Section 37)
+ * Strict validator for a structured caption. `disclaimer` is the profile's closing line; when
+ * given, the caption must carry exactly that line.
  */
-export function validateMokulturCaption(caption: MokulturCaptionResult): ValidationResult {
+export function validateMokulturCaption(caption: MokulturCaptionResult, options: { disclaimer?: string | null } = {}): ValidationResult {
   const errors: string[] = [];
 
   // 1. Headline
@@ -343,10 +341,11 @@ export function validateMokulturCaption(caption: MokulturCaptionResult): Validat
     errors.push("Must not use 'Engagement:' heading");
   }
 
-  // 5. Disclaimer exact match
-  if (caption.disclaimer.trim() !== EXACT_MOKULTUR_DISCLAIMER) {
+  // 5. Disclaimer exact match (the profile's line)
+  const expectedDisclaimer = (options.disclaimer ?? caption.disclaimer ?? "").trim();
+  if ((caption.disclaimer ?? "").trim() !== expectedDisclaimer) {
     errors.push(
-      `Disclaimer must exactly match: "${EXACT_MOKULTUR_DISCLAIMER}"`
+      `Disclaimer must exactly match: "${expectedDisclaimer}"`
     );
   }
 
@@ -379,44 +378,81 @@ export function validateMokulturCaption(caption: MokulturCaptionResult): Validat
   };
 }
 
-/** The user's own "MOKULTUR CAPTION" instruction, followed by the output contract the parser relies on. */
-export const DEFAULT_MOKULTUR_SYSTEM_PROMPT = `Saya ingin format ini digunakan jika prompt mengandung trigger "MOKULTUR CAPTION". Formatnya adalah sebagai berikut:
-1. Headline (##): Judul lengkap dengan format menarik & target bagi yang mengerti konteksnya.
-2. Hook: Paragraf pembuka yang menarik dan relate dengan konteksnya.
-3. Paragraf: Analisis & sinopsis sangat singkat dan tanpa kata-kata "Secara Analitis".
-4. Data Teknis (jangan tulis label "Data Teknis:" karena caption langsung di-copy paste):
-Anime/Film: [Judul]
-Studio: [Cari studio di internet]
-Genre/Status: [Kategori]
-Release: [Tanggal]
-5. Engagement: Pertanyaan interaktif singkat untuk followers (tanpa label "Engagement:"), lalu 5 hashtag relevan dengan huruf kecil.
+/**
+ * A workspace's caption style (caption_profiles). Generation sends one system prompt: the
+ * profile's system prompt, then its format, style and footer instructions, each separated by a
+ * blank line, with `{{disclaimer}}` replaced by the profile's disclaimer and, for a language other
+ * than Indonesian, one line asking for that language. Empty parts add nothing, so a profile that
+ * holds its whole prompt in systemPrompt (Mokultur's, migration 0017) is sent byte for byte.
+ */
+export interface CaptionProfileInput {
+  systemPrompt: string;
+  formatInstruction?: string | null;
+  styleInstruction?: string | null;
+  footerInstruction?: string | null;
+  /** Closing line kept on every parsed caption (before the hashtags); empty = none. */
+  disclaimer?: string | null;
+  trigger?: string | null;
+  language?: string | null;
+}
 
-Wording text: Santai, Nostalgik, modern, melankolis, detail, tidak terlalu formal.
-Tampilkan sumbernya lengkap seperti "© Matsuki Ikka / Shogakukan / Nippon Sangoku Production Committee, © Eiichiro Oda / Shueisha © Tomorrow Studios / Netflix."
-Lalu sebelum hashtag tampilkan "This content is for informational and entertainment purposes only."
-Jangan gunakan "—".
+const LANGUAGE_NAMES: Record<string, string> = { en: "Inggris", ja: "Jepang", ko: "Korea", zh: "Mandarin", ms: "Melayu" };
+
+/**
+ * Starter profile for a workspace that has not written its own (new workspaces get a copy as
+ * their first caption profile). Neutral Indonesian; keeps the output contract the parser reads.
+ */
+export const STARTER_CAPTION_PROFILE: Required<{ [K in keyof CaptionProfileInput]: string }> & { name: string; slug: string; description: string } = {
+  name: "Caption standar",
+  slug: "caption-standar",
+  description: "Profil awal. Sesuaikan gaya bahasa, format dan penutup dengan media Anda.",
+  trigger: "CAPTION",
+  language: "id",
+  systemPrompt: `Kamu editor media sosial untuk media budaya pop. Tulis caption Instagram dari konteks yang diberikan.
 
 Susunan output (wajib, dipisahkan satu baris kosong):
-## [Headline]
+## [Judul yang menarik dan jelas]
 
-[Hook]
+[Paragraf pembuka yang langsung ke inti kabar]
 
-[Paragraf analisis & sinopsis, boleh 1 sampai 2 paragraf]
+[Satu sampai dua paragraf penjelasan singkat]
 
-Anime/Film: [Judul resmi, boleh ditambah judul Jepang dalam kurung]
+Anime/Film: [Judul resmi]
 Studio: [Studio]
 Genre/Status: [Genre / Status]
 Release: [Tanggal atau periode rilis]
 
-[Pertanyaan interaktif]
+[Satu pertanyaan singkat untuk pembaca]
 
 © [Pemegang hak cipta lengkap, satu baris per pemegang]
 
-This content is for informational and entertainment purposes only.
+{{disclaimer}}
 
 #hashtag1 #hashtag2 #hashtag3 #hashtag4 #hashtag5
 
-Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`;
+Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`,
+  formatInstruction: "Hashtag: tepat 5, huruf kecil semua, tanpa spasi. Jangan tulis label seperti \"Hook:\" atau \"Engagement:\".",
+  styleInstruction: "Gaya bahasa: santai, jelas, informatif, tidak terlalu formal. Jangan gunakan tanda pisah panjang (—).",
+  footerInstruction: "",
+  disclaimer: "Konten ini dibuat untuk informasi dan hiburan.",
+};
+
+/** The system prompt sent for a profile (see CaptionProfileInput). */
+export function assembleCaptionSystemPrompt(profile: CaptionProfileInput = STARTER_CAPTION_PROFILE): string {
+  const disclaimer = profile.disclaimer ?? "";
+  const fill = (text: string | null | undefined) => (text ?? "").split("{{disclaimer}}").join(disclaimer);
+  const parts = [profile.systemPrompt, profile.formatInstruction, profile.styleInstruction, profile.footerInstruction]
+    .map(fill).filter((part) => part.trim().length > 0);
+  const language = (profile.language || "id").trim().toLowerCase();
+  if (language && language !== "id") parts.push(`Tulis seluruh caption dalam bahasa ${LANGUAGE_NAMES[language] || language}.`);
+  return parts.join("\n\n");
+}
+
+/** "#slug" for a workspace (its slug without separators), the fifth fallback hashtag. */
+export function workspaceHashtag(slug: string | null | undefined): string {
+  const tag = String(slug || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return tag ? `#${tag}` : "";
+}
 
 export interface ResearchSummary {
   provider: string;
@@ -648,7 +684,7 @@ export class CaptionEngine {
     const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback };
     const extras = {
       research, researchFacts, editorialFallback,
-      tags: buildCaptionTags(facts.entityType, facts), category: formatCaptionCategory(facts.entityType, facts),
+      tags: buildCaptionTags(facts.entityType, facts, input.brandCategory), category: formatCaptionCategory(facts.entityType, facts, input.brandCategory),
     };
 
     if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
@@ -685,7 +721,9 @@ export class CaptionEngine {
     // Thinking models (Gemini) spend part of max_tokens on reasoning; keep room for the caption.
     const configuredMax = typeof cfg.maxTokens === "number" ? cfg.maxTokens : 4096;
     const maxTokens = webSearch ? Math.max(configuredMax, 4096) : configuredMax;
-    const systemPrompt = cfg.systemPrompt || input.systemPrompt || DEFAULT_MOKULTUR_SYSTEM_PROMPT;
+    // The content's workspace caption profile; provider settings come from the global AI config.
+    const profile = input.profile ?? STARTER_CAPTION_PROFILE;
+    const systemPrompt = assembleCaptionSystemPrompt(profile);
 
     if (!apiKey) return null;
 
@@ -740,7 +778,7 @@ export class CaptionEngine {
       const content = data?.choices?.[0]?.message?.content;
       if (!content || typeof content !== "string") return null;
 
-      return { caption: this.parseAICaption(content, context), webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
+      return { caption: this.parseAICaption(content, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
       return null;
@@ -749,7 +787,7 @@ export class CaptionEngine {
     }
   }
 
-  private parseAICaption(raw: string, fallbackContext: string): MokulturCaptionResult {
+  private parseAICaption(raw: string, fallbackContext: string, options: { disclaimer: string; hashtag?: string }): MokulturCaptionResult {
     const cleaned = normalizeCaptionText(raw.replace(/<think>[\s\S]*?<\/think>/gi, ""));
 
     // 1. Headline: the "## " line, else a short single-line first paragraph.
@@ -766,7 +804,8 @@ export class CaptionEngine {
     // 2. Hashtags: exactly 5 lowercase
     const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(/(?:^|\s)#[a-zA-Z0-9_]+/g) || [];
     let hashtags = [...new Set(rawTags.map((t) => t.trim().toLowerCase()))];
-    const defaults = ["#anime", "#popculture", "#mokultur", "#kulturpop", "#update"];
+    // Filler when the model wrote fewer than 5: the workspace's own tag third (Mokultur: #mokultur).
+    const defaults = options.hashtag ? ["#anime", "#popculture", options.hashtag, "#kulturpop", "#update"] : ["#anime", "#popculture", "#kulturpop", "#update", "#berita"];
     for (const d of defaults) {
       if (!hashtags.includes(d) && hashtags.length < 5) hashtags.push(d);
     }
@@ -788,7 +827,7 @@ export class CaptionEngine {
       !p.startsWith("#") &&
       !isMetaLine(p) &&
       !p.startsWith("©") &&
-      !p.includes(EXACT_MOKULTUR_DISCLAIMER));
+      !(options.disclaimer && p.includes(options.disclaimer)));
     const metaIndex = blocks.findIndex(isMetaLine);
     const beforeMeta = metaIndex >= 0 ? paragraphs.filter((p) => blocks.indexOf(p) < metaIndex) : paragraphs.slice(0, -1);
     const afterMeta = metaIndex >= 0 ? paragraphs.filter((p) => blocks.indexOf(p) > metaIndex) : paragraphs.slice(-1);
@@ -810,7 +849,7 @@ export class CaptionEngine {
       },
       engagement: normalizeCaptionText(engagement),
       copyright: copyrightLines.map((c) => normalizeCaptionText(c.trim())),
-      disclaimer: EXACT_MOKULTUR_DISCLAIMER,
+      disclaimer: options.disclaimer,
       hashtags,
       renderedCaption: "",
     };
@@ -852,7 +891,7 @@ export class CaptionEngine {
     return `Kalau kamu pertama kali menonton ${title}, adegan atau momen mana yang paling membekas di ingatanmu?`;
   }
 
-  private generateHashtags(title: string, customNotes?: string): string[] {
+  private generateHashtags(title: string, customNotes?: string, workspaceTag?: string): string[] {
     const cleanTitle = title
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "")
@@ -863,7 +902,7 @@ export class CaptionEngine {
       "#animeclassic",
       "#filmanime",
       "#popculture",
-      "#mokultur",
+      workspaceTag || "#update",
     ];
 
     // Ensure exactly 5, lowercase
@@ -881,7 +920,8 @@ export class CaptionEngine {
     const hook = this.generateHook(subjectTitle, context, customNotes);
     const body = this.generateBody(subjectTitle, context, customNotes);
     const engagement = this.generateEngagement(subjectTitle, customNotes);
-    const hashtags = this.generateHashtags(subjectTitle, customNotes);
+    const hashtags = this.generateHashtags(subjectTitle, customNotes, input.brandHashtag);
+    const profile = input.profile ?? STARTER_CAPTION_PROFILE;
 
     const result: MokulturCaptionResult = {
       headline: normalizeCaptionText(headline),
@@ -895,14 +935,14 @@ export class CaptionEngine {
       },
       engagement: normalizeCaptionText(engagement),
       copyright: (facts.copyright ?? []).map((c) => c.value).map(normalizeCaptionText),
-      disclaimer: EXACT_MOKULTUR_DISCLAIMER,
+      disclaimer: profile.disclaimer ?? "",
       hashtags: hashtags.map((h) => h.toLowerCase()),
       renderedCaption: "",
     };
 
     result.renderedCaption = renderMokulturCaption(result);
 
-    const val = validateMokulturCaption(result);
+    const val = validateMokulturCaption(result, { disclaimer: profile.disclaimer });
     if (!val.isValid) {
       console.warn("Caption generated with validation notices:", val.errors);
     }

@@ -14,12 +14,10 @@
     model: aiConfig?.model || "MiniMax-M2.7-highspeed",
     temperature: typeof aiConfig?.temperature === "number" ? aiConfig.temperature : 0.7,
     maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 4096,
-    systemPrompt: aiConfig?.systemPrompt || "",
     webSearch: aiConfig?.webSearch !== false,
   };
 
   let showApiKey = false;
-  let showSystemPrompt = false;
   let isTestingAi = false;
   let isSavingAi = false;
   let aiStatusMessage: { type: "success" | "error"; text: string; latency?: number; preview?: string } | null = null;
@@ -29,7 +27,7 @@
       id: "gemini-sumopod",
       provider: "sumopod",
       name: "Gemini via Sumopod",
-      desc: "Gemini Flash dengan Google Search untuk riset studio, rilis, dan hak cipta. Disarankan untuk MOKULTUR CAPTION.",
+      desc: "Gemini Flash dengan Google Search untuk riset studio, rilis, dan hak cipta. Disarankan untuk caption dengan metadata anime/film.",
       apiBaseUrl: "https://ai.sumopod.com/v1",
       model: "gemini/gemini-3.8-flash",
     },
@@ -263,21 +261,7 @@
         </label>
         </div></div>
 
-        <div class="border-top pt-3">
-          <button type="button" on:click={() => (showSystemPrompt = !showSystemPrompt)} aria-expanded={showSystemPrompt} class="btn btn-ghost-secondary w-100 justify-content-between text-start text-wrap">
-            <span class="d-flex align-items-center gap-2"><Icon name="captions" size={14} />Kustomisasi Master System Prompt (Editorial Tone)</span>
-            <Icon name={showSystemPrompt ? "chevron-up" : "chevron-down"} size={16} />
-          </button>
-          {#if showSystemPrompt}
-            <div class="mt-3">
-              <textarea bind:value={aiFormData.systemPrompt} rows="8" placeholder="Kosongkan untuk menggunakan Default Mokultur System Prompt (Headline, Hook, Body, Metadata, Engagement, Disclaimer, 5 Hashtag)..." class="form-control font-monospace" aria-label="Master system prompt"></textarea>
-              <div class="d-flex align-items-center justify-content-between form-hint">
-                <span>Biarkan kosong untuk mempertahankan format standar 8 bagian Mokultur Caption.</span>
-                {#if aiFormData.systemPrompt}<button type="button" class="btn btn-link btn-sm p-0" on:click={() => (aiFormData.systemPrompt = "")}>Reset ke Default</button>{/if}
-              </div>
-            </div>
-          {/if}
-        </div>
+        <p class="form-hint mb-0">Gaya caption (prompt, format, penutup) diatur per workspace oleh admin workspace di halaman Caption Profiles. Pengaturan di sini hanya provider AI yang dipakai semua workspace.</p>
       </div>
       <div class="card-footer d-flex flex-column flex-sm-row justify-content-between gap-2">
         <button type="button" on:click={testAiConnection} disabled={isTestingAi || isSavingAi} class="btn btn-outline-secondary">

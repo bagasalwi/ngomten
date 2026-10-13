@@ -113,6 +113,8 @@ export interface CaptionProfile {
   formatInstruction: string;
   styleInstruction: string;
   footerInstruction: string;
+  /** Closing line kept on every caption; null = none. */
+  disclaimer?: string | null;
   version: number;
   isActive: boolean;
   createdAt: Date;
@@ -262,7 +264,6 @@ export interface CaptionAiConfig {
   model?: string;
   temperature?: number;
   maxTokens?: number;
-  systemPrompt?: string;
   /** Use Google Search grounding when the model supports it (Gemini). Defaults to on. */
   webSearch?: boolean;
 }
@@ -275,7 +276,15 @@ export interface CaptionGenerationInput {
   profileId?: string;
   additionalInstruction?: string;
   customNotes?: string;
-  systemPrompt?: string;
+  /** The content's workspace caption profile (prompt, instructions, disclaimer, language). */
+  profile?: {
+    systemPrompt: string; formatInstruction?: string | null; styleInstruction?: string | null; footerInstruction?: string | null;
+    disclaimer?: string | null; trigger?: string | null; language?: string | null;
+  };
+  /** The workspace's own hashtag (e.g. "#mokultur"), used to fill up to 5 hashtags. */
+  brandHashtag?: string;
+  /** The workspace brand's category, the first caption tag (e.g. "Know Your Culture"). */
+  brandCategory?: string;
   useAI?: boolean;
   aiConfig?: CaptionAiConfig;
   /** Facts supplied by caller (manual UI + verified content_metadata). Highest priority. */

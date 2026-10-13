@@ -3,15 +3,15 @@
  *
  * The main tags are decided by policy from the resolved entityType only. AI output (genreStatus,
  * hashtags, headline) is never consulted, so a model writing "Genre/Status: Film / ..." for an
- * anime cannot change the tag.
+ * anime cannot change the tag. The first tag is the workspace brand's category (its "always"
+ * tag, e.g. Mokultur's "Know Your Culture"); without one the kind of work comes first.
  */
 import type { CaptionEntityType, VerifiedFacts } from "@mokusocial/shared";
 
-export const CAPTION_TAG_ALWAYS = "Know Your Culture" as const;
-export type CaptionTag = typeof CAPTION_TAG_ALWAYS | "Anime" | "Film" | "Short Anime";
+export type CaptionTag = string;
 
-export function buildCaptionTags(entityType?: CaptionEntityType | null, facts?: Pick<VerifiedFacts, "format">): CaptionTag[] {
-  const tags: CaptionTag[] = [CAPTION_TAG_ALWAYS];
+export function buildCaptionTags(entityType?: CaptionEntityType | null, facts?: Pick<VerifiedFacts, "format">, alwaysTag?: string | null): CaptionTag[] {
+  const tags: CaptionTag[] = alwaysTag?.trim() ? [alwaysTag.trim()] : [];
   if (facts?.format?.value.toLowerCase() === "short anime" || facts?.format?.value.toLowerCase() === "short_anime") {
     tags.push("Short Anime");
     return tags;
@@ -22,6 +22,6 @@ export function buildCaptionTags(entityType?: CaptionEntityType | null, facts?: 
 }
 
 /** Category string in the existing template format ("Know Your Culture, Anime"). */
-export function formatCaptionCategory(entityType?: CaptionEntityType | null, facts?: Pick<VerifiedFacts, "format">): string {
-  return buildCaptionTags(entityType, facts).join(", ");
+export function formatCaptionCategory(entityType?: CaptionEntityType | null, facts?: Pick<VerifiedFacts, "format">, alwaysTag?: string | null): string {
+  return buildCaptionTags(entityType, facts, alwaysTag).join(", ");
 }

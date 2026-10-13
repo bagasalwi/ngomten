@@ -13,7 +13,8 @@ export function normalizeAiConfig(config: StoredAiConfig): StoredAiConfig {
 }
 
 export function toPublicAiConfig(config: StoredAiConfig) {
-  const { apiKey, ...publicConfig } = config;
+  // systemPrompt is a legacy key (ignored since 0017, when caption profiles took over the prompt).
+  const { apiKey, systemPrompt: _legacyPrompt, ...publicConfig } = config;
   return { ...publicConfig, hasApiKey: Boolean(apiKey) };
 }
 

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { captionEngine } from "../packages/caption-engine/src";
+import { MOKULTUR_CAPTION, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
 
 test("AI generation uses the configured provider endpoint and model", async () => {
   const originalFetch = globalThis.fetch;
@@ -11,7 +12,7 @@ test("AI generation uses the configured provider endpoint and model", async () =
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   try {
-    const result = await captionEngine.generate({
+    const result = await captionEngine.generate({ ...MOKULTUR_CAPTION,
       context: "Konteks test",
       useAI: true,
       aiConfig: {

@@ -3,8 +3,9 @@
  * it (outputs, assets, captions, slides, renders, publications), belongs to the workspace in
  * contents.workspace_id; template defaults come from workspace_templates.
  */
-import { db, schema, getWorkspaceBrandRow } from "@mokusocial/database";
+import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@mokusocial/database";
 import { normalizeBrand, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@mokusocial/caption-engine";
 import { and, eq } from "drizzle-orm";
 
 export type TemplateRow = typeof schema.templates.$inferSelect;
@@ -23,6 +24,22 @@ export async function workspaceBrand(workspaceId: string | null | undefined, dat
 
 export async function workspaceBrandForOutput(outputId: string, database = db): Promise<WorkspaceBrand> {
   return workspaceBrand(await workspaceIdForOutput(outputId, database), database);
+}
+
+/**
+ * The caption style generation uses in a workspace: its active caption profile, or the neutral
+ * starter profile when it has none (profileRow null). Provider settings are not part of it.
+ */
+export async function workspaceCaptionProfile(workspaceId: string | null | undefined, database = db): Promise<{ profile: CaptionProfileInput; profileRow: CaptionProfileRow | null }> {
+  const row = await getActiveCaptionProfile(workspaceId, database);
+  if (!row) return { profile: { ...STARTER_CAPTION_PROFILE }, profileRow: null };
+  return {
+    profileRow: row,
+    profile: {
+      systemPrompt: row.systemPrompt, formatInstruction: row.formatInstruction, styleInstruction: row.styleInstruction,
+      footerInstruction: row.footerInstruction, disclaimer: row.disclaimer ?? "", trigger: row.trigger, language: row.language,
+    },
+  };
 }
 
 export async function workspaceIdForContent(contentId: string, database = db): Promise<string | null> {

@@ -3,7 +3,7 @@ import { db, schema } from "@mokusocial/database";
 import { eq, desc, asc, inArray } from "drizzle-orm";
 import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { listWorkspaceTemplates } from "@mokusocial/content-engine";
+import { listWorkspaceTemplates, workspaceCaptionProfile } from "@mokusocial/content-engine";
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const { workspace } = requireWorkspace(locals);
@@ -74,5 +74,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     auditLogs,
     templates,
     socialAccounts,
+    // The workspace caption profile's trigger word, shown in the caption form.
+    captionTrigger: (await workspaceCaptionProfile(workspace.id)).profile.trigger || "",
   };
 };

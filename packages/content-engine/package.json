@@ -7,6 +7,7 @@
     "@mokusocial/shared": "workspace:*",
     "@mokusocial/database": "workspace:*",
     "@mokusocial/template-engine": "workspace:*",
+    "@mokusocial/caption-engine": "workspace:*",
     "drizzle-orm": "^0.38.3"
   }
 }

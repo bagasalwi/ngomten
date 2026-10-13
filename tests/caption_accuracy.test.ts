@@ -1,5 +1,6 @@
 import { describe, expect, it, afterEach } from "bun:test";
 import { captionEngine } from "../packages/caption-engine/src";
+import { MOKULTUR_CAPTION, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -36,7 +37,7 @@ describe("format preservation", () => {
   it("keeps the model's own copyright when it already matches the only verified line", async () => {
     const singleCopyrightOutput = MODEL_OUTPUT; // model wrote exactly the KB's first copyright line
     mockAI(singleCopyrightOutput);
-    const res = await captionEngine.generate({
+    const res = await captionEngine.generate({ ...MOKULTUR_CAPTION,
       context: "Perfect Blue karya Satoshi Kon", useAI: true, aiConfig: AI,
     });
     // Verified facts (KB has 2 copyright lines for Perfect Blue) take priority deterministically,
@@ -55,7 +56,7 @@ describe("format preservation", () => {
 
   it("renders the exact Mokultur layout when verifiedFacts are supplied explicitly and match the model output", async () => {
     mockAI(MODEL_OUTPUT);
-    const res = await captionEngine.generate({
+    const res = await captionEngine.generate({ ...MOKULTUR_CAPTION,
       context: "Perfect Blue karya Satoshi Kon", useAI: true, aiConfig: AI,
       verifiedFacts: {
         entityType: "film",
@@ -72,13 +73,15 @@ describe("format preservation", () => {
   it("sends verified facts in the user prompt, not only system prompt", async () => {
     let body: any;
     mockAI(MODEL_OUTPUT, (b) => (body = b));
-    await captionEngine.generate({
+    await captionEngine.generate({ ...MOKULTUR_CAPTION,
       context: "Perfect Blue", useAI: true,
-      aiConfig: { ...AI, systemPrompt: "CUSTOM PROMPT FROM SETTINGS" },
+      // The workspace caption profile's prompt is what the AI gets (not a global setting).
+      profile: { ...MOKULTUR_CAPTION.profile, systemPrompt: "CUSTOM PROMPT FROM THE PROFILE" },
+      aiConfig: { ...AI, systemPrompt: "IGNORED GLOBAL PROMPT" } as any,
       verifiedFacts: { entityType: "film", studio: { value: "Madhouse", source: "manual", confidence: 1 } },
     });
     const user = body.messages.find((m: any) => m.role === "user").content;
-    expect(body.messages[0].content).toBe("CUSTOM PROMPT FROM SETTINGS");
+    expect(body.messages[0].content).toBe("CUSTOM PROMPT FROM THE PROFILE");
     expect(user).toContain("VERIFIED FACTS");
     expect(user).toContain("Studio: Madhouse");
   });

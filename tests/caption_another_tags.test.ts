@@ -15,6 +15,7 @@ import {
   MIN_FACT_CONFIDENCE,
   type WebSearchProvider,
 } from "../packages/caption-engine/src";
+import { MOKULTUR_CAPTION, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
 
 const originalFetch = globalThis.fetch;
 const originalSearch = metadataResolver.webSearch;
@@ -83,7 +84,7 @@ describe("Another: knowledge base", () => {
       "Anime/Film: TBA\nStudio: TBA\nGenre/Status: TBA\nRelease: TBA", "Kamu nonton?",
       "This content is for informational and entertainment purposes only.", "#a #b #c #d #e",
     ].join("\n\n"));
-    const r = await captionEngine.generateDetailed({
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
       context: "Studio announces another season of a different show", useAI: true, aiConfig: AI,
     });
     expect(r.caption.metadata.studio).not.toBe("P.A. Works");
@@ -173,7 +174,7 @@ describe("Another: caption generation", () => {
 
   it("renders verified KB studio with provenance and keeps the caption format", async () => {
     mockAI(MODEL);
-    const r = await captionEngine.generateDetailed({
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
       context: "Ulasan horor sekolah klasik", fallbackTitle: "Another", useAI: true, aiConfig: AI,
     });
     expect(r.caption.metadata.studio).toBe("P.A. Works");
@@ -205,21 +206,25 @@ describe("Another: caption generation", () => {
     };
     metadataResolver.setWebSearchProvider(spy);
     mockAI(MODEL);
-    await captionEngine.generateDetailed({ context: "x", fallbackTitle: "Another", useAI: true, aiConfig: AI });
+    await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: "x", fallbackTitle: "Another", useAI: true, aiConfig: AI });
     expect(searched).toBe(0);
   });
 });
 
 // ---------------------------------------------------------------------------
 describe("deterministic caption tags", () => {
-  it("always includes Know Your Culture; Anime/Film only for matching entityType", () => {
-    expect(buildCaptionTags("anime")).toEqual(["Know Your Culture", "Anime"]);
-    expect(buildCaptionTags("film")).toEqual(["Know Your Culture", "Film"]);
+  it("always starts with the brand category (Mokultur: Know Your Culture); Anime/Film only for matching entityType", () => {
+    const always = MOKULTUR_CAPTION.brandCategory;
+    expect(buildCaptionTags("anime", undefined, always)).toEqual(["Know Your Culture", "Anime"]);
+    expect(buildCaptionTags("film", undefined, always)).toEqual(["Know Your Culture", "Film"]);
     for (const t of ["person", "studio", "company", "event", "general", undefined, null] as const) {
-      expect(buildCaptionTags(t)).toEqual(["Know Your Culture"]);
+      expect(buildCaptionTags(t, undefined, always)).toEqual(["Know Your Culture"]);
     }
-    expect(formatCaptionCategory("film")).toBe("Know Your Culture, Film");
-    expect(formatCaptionCategory(undefined)).toBe("Know Your Culture");
+    expect(formatCaptionCategory("film", undefined, always)).toBe("Know Your Culture, Film");
+    expect(formatCaptionCategory(undefined, undefined, always)).toBe("Know Your Culture");
+    // A workspace without a brand category gets only the kind of work.
+    expect(buildCaptionTags("anime")).toEqual(["Anime"]);
+    expect(formatCaptionCategory("film", undefined, "Otaku Update")).toBe("Otaku Update, Film");
   });
 
   it("AI output cannot change the main tags", async () => {
@@ -229,7 +234,7 @@ describe("deterministic caption tags", () => {
       "Tanya?", "This content is for informational and entertainment purposes only.",
       "#anime #series #a #b #c",
     ].join("\n\n"));
-    const film = await captionEngine.generateDetailed({ context: "Perfect Blue karya Satoshi Kon", useAI: true, aiConfig: AI });
+    const film = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: "Perfect Blue karya Satoshi Kon", useAI: true, aiConfig: AI });
     expect(film.facts.entityType).toBe("film");
     expect(film.tags).toEqual(["Know Your Culture", "Film"]);
   });
@@ -240,7 +245,7 @@ describe("deterministic caption tags", () => {
       "Anime/Film: TBA\nStudio: TBA\nGenre/Status: Anime / News\nRelease: TBA",
       "Tanya?", "This content is for informational and entertainment purposes only.", "#a #b #c #d #e",
     ].join("\n\n"));
-    const r = await captionEngine.generateDetailed({
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
       context: "Seorang seiyuu mengumumkan hiatus", useAI: true, aiConfig: AI,
       verifiedFacts: { entityType: "person" },
     });
@@ -249,7 +254,7 @@ describe("deterministic caption tags", () => {
   });
 
   it("deterministic (no-AI) path also returns policy tags", async () => {
-    const r = await captionEngine.generateDetailed({ context: "Another", fallbackTitle: "Another", useAI: false });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: "Another", fallbackTitle: "Another", useAI: false });
     expect(r.usedAI).toBe(false);
     expect(r.caption.metadata.studio).toBe("P.A. Works");
     expect(r.tags).toEqual(["Know Your Culture", "Anime"]);

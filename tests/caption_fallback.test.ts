@@ -22,6 +22,7 @@ import {
   type WebSearchProvider,
   type WebSearchItem,
 } from "../packages/caption-engine/src";
+import { MOKULTUR_CAPTION, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
 
 const originalFetch = globalThis.fetch;
 const originalProvider = metadataResolver.webSearch;
@@ -103,7 +104,7 @@ describe("editorial fallback metadata", () => {
   it("produces a caption with no empty metadata, flags every fallback field, and keeps the format", async () => {
     mockNetwork(AI_OUTPUT_UNKNOWN);
     metadataResolver.setWebSearchProvider(new NullSearchProvider());
-    const r = await captionEngine.generateDetailed({
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
       context: "Trailer pertama Dandelion Hours dirilis.", useAI: true, aiConfig: AI,
       fallbackTitle: "Dandelion Hours",
     });
@@ -142,7 +143,7 @@ describe("editorial fallback metadata", () => {
   it("deterministic (no AI) path also fills metadata", async () => {
     mockNetwork();
     metadataResolver.setWebSearchProvider(new NullSearchProvider());
-    const r = await captionEngine.generateDetailed({ context: "Kabar kultur pop", useAI: false });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: "Kabar kultur pop", useAI: false });
     expect(r.usedAI).toBe(false);
     expect(r.caption.metadata).toEqual({
       title: "Tidak terverifikasi", studio: "Tidak terverifikasi",
@@ -155,7 +156,7 @@ describe("editorial fallback metadata", () => {
     let body: any;
     mockNetwork(AI_OUTPUT_UNKNOWN, (b) => (body = b));
     metadataResolver.setWebSearchProvider(new NullSearchProvider());
-    await captionEngine.generate({
+    await captionEngine.generate({ ...MOKULTUR_CAPTION,
       context: "Trailer Dandelion Hours", useAI: true, aiConfig: AI, fallbackTitle: "Dandelion Hours",
       verifiedFacts: { studio: { value: "Studio Bind", source: "manual", confidence: 1 } },
     });
@@ -199,7 +200,7 @@ describe("verified facts always win", () => {
     mockNetwork();
     const search = new MockSearch([]);
     metadataResolver.setWebSearchProvider(search);
-    const r = await captionEngine.generateDetailed({ context: "Perfect Blue", useAI: false });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: "Perfect Blue", useAI: false });
     expect(search.queries).toEqual([]);
     expect(r.research).toBeUndefined();
     expect(r.caption.metadata.studio).toBe("Madhouse");
@@ -336,7 +337,7 @@ describe("engine uses Google research only after KB/Jikan miss", () => {
       link: "https://myanimelist.net/anime/99999",
     }]]);
     metadataResolver.setWebSearchProvider(search);
-    const r = await captionEngine.generateDetailed({
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
       context: "Trailer Dandelion Hours", useAI: true, aiConfig: AI, fallbackTitle: "Dandelion Hours",
       verifiedFacts: { release: { value: "2027-01-10", source: "manual", confidence: 1 } },
     });
@@ -358,7 +359,7 @@ describe("engine uses Google research only after KB/Jikan miss", () => {
     mockNetwork();
     const search = new MockSearch([]);
     metadataResolver.setWebSearchProvider(search);
-    const r = await captionEngine.generateDetailed({
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
       context: "Seiyuu Kana Hanazawa umumkan konser.", useAI: false, fallbackTitle: "Kana Hanazawa",
       verifiedFacts: { entityType: "person" },
     });

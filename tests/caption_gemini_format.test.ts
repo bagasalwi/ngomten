@@ -1,5 +1,6 @@
 import { describe, expect, it, afterEach } from "bun:test";
 import { captionEngine, parseWebGrounding, supportsWebSearch } from "../packages/caption-engine/src";
+import { MOKULTUR_CAPTION, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -51,7 +52,7 @@ const GEMINI = { apiBase: "https://ai.test/v1", apiKey: "test-key", model: "gemi
 describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
   it("reproduces the user's expected caption: headline becomes the title, caption starts at the hook", async () => {
     mockAI(MODEL_OUTPUT, { vertex_ai_grounding_metadata: GROUNDING });
-    const r = await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: GEMINI });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: GEMINI });
     expect(r.usedAI).toBe(true);
     expect(r.caption.headline).toBe(HEADLINE);
     expect(r.caption.renderedCaption).toBe(EXPECTED);
@@ -66,7 +67,7 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
   it("keeps every analysis paragraph instead of dropping all but the first", async () => {
     const second = "Arai juga dikenal lewat panel monokrom yang terasa seperti sampul album indie.";
     mockAI(MODEL_OUTPUT.replace(BODY, `${BODY}\n\n${second}`), { vertex_ai_grounding_metadata: GROUNDING });
-    const r = await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: GEMINI });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: GEMINI });
     expect(r.caption.body).toBe(`${BODY}\n\n${second}`);
     expect(r.caption.engagement).toBe(QUESTION);
   });
@@ -76,7 +77,7 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
       groundingChunks: [{ web: { uri: "https://example.test/a", title: "a.test" } }],
       groundingSupports: [{ segment: { text: "Release: Januari 2027" }, groundingChunkIndices: [0] }],
     }] });
-    const r = await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: GEMINI });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: GEMINI });
     expect(r.caption.metadata.studio).toBe("Tidak terverifikasi");
     expect(r.caption.metadata.release).toBe("Januari 2027");
     expect(r.caption.copyright).toEqual([]);
@@ -87,7 +88,7 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
   it("asks Gemini to search, with enough tokens for its reasoning; other models are unchanged", async () => {
     let body: any;
     mockAI(MODEL_OUTPUT, {}, (b) => { body = b; });
-    await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: { ...GEMINI, maxTokens: 1000 }, customNotes: "Gaya santai", additionalInstruction: "Utamakan konteks" });
+    await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: { ...GEMINI, maxTokens: 1000 }, customNotes: "Gaya santai", additionalInstruction: "Utamakan konteks" });
     expect(body.tools).toEqual([{ googleSearch: {} }]);
     expect(body.max_tokens).toBeGreaterThanOrEqual(4096);
     expect(body.messages[0].content).toContain('trigger "MOKULTUR CAPTION"');
@@ -97,12 +98,12 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
     expect(body.messages[1].content).not.toContain("—");
 
     mockAI(MODEL_OUTPUT, {}, (b) => { body = b; });
-    await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: { ...GEMINI, model: "MiniMax-M2.7-highspeed", maxTokens: 1000 } });
+    await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: { ...GEMINI, model: "MiniMax-M2.7-highspeed", maxTokens: 1000 } });
     expect(body.tools).toBeUndefined();
     expect(body.max_tokens).toBe(1000);
 
     mockAI(MODEL_OUTPUT, {}, (b) => { body = b; });
-    await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: { ...GEMINI, webSearch: false } });
+    await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: { ...GEMINI, webSearch: false } });
     expect(body.tools).toBeUndefined();
   });
 
@@ -116,7 +117,7 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
 
   it("parses a reply wrapped in a <think> block", async () => {
     mockAI(`<think>cari studio dulu</think>\n${MODEL_OUTPUT}`, { vertex_ai_grounding_metadata: GROUNDING });
-    const r = await captionEngine.generateDetailed({ context: CONTEXT, useAI: true, aiConfig: GEMINI });
+    const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: GEMINI });
     expect(r.caption.headline).toBe(HEADLINE);
     expect(r.caption.renderedCaption).toBe(EXPECTED);
   });

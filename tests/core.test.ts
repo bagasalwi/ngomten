@@ -1,24 +1,26 @@
 import { describe, expect, it } from "bun:test";
 import {
-  isMokulturCaptionTrigger,
+  isCaptionTrigger,
   renderMokulturCaption,
   validateMokulturCaption,
   normalizeCaptionText,
-  EXACT_MOKULTUR_DISCLAIMER,
   captionEngine,
 } from "../packages/caption-engine/src";
 import { supportsOutput, publishingCoordinator, InstagramPublisher, resolvePublicMediaUrl } from "../packages/publishing/src";
 import { Platform, ContentType } from "../packages/shared/src";
 import { LocalStorageProvider, StoragePath } from "../packages/storage/src";
 import { XSourceAdapter, UploadSourceAdapter } from "../packages/source-adapters/src";
+import { MOKULTUR_CAPTION, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
 
 describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
-  it("detects MOKULTUR CAPTION trigger case-insensitively", () => {
-    expect(isMokulturCaptionTrigger("MOKULTUR CAPTION Perfect Blue")).toBe(true);
-    expect(isMokulturCaptionTrigger("buat caption MOKULTUR CAPTION dari context ini")).toBe(true);
-    expect(isMokulturCaptionTrigger("mokultur caption")).toBe(true);
-    expect(isMokulturCaptionTrigger("MoKuLtUr CaPtIoN")).toBe(true);
-    expect(isMokulturCaptionTrigger("random caption request")).toBe(false);
+  it("detects a profile's trigger (Mokultur's: MOKULTUR CAPTION) case-insensitively", () => {
+    const trigger = MOKULTUR_CAPTION.profile.trigger;
+    expect(isCaptionTrigger("MOKULTUR CAPTION Perfect Blue", trigger)).toBe(true);
+    expect(isCaptionTrigger("buat caption MOKULTUR CAPTION dari context ini", trigger)).toBe(true);
+    expect(isCaptionTrigger("mokultur caption", trigger)).toBe(true);
+    expect(isCaptionTrigger("MoKuLtUr   CaPtIoN", trigger)).toBe(true);
+    expect(isCaptionTrigger("random caption request", trigger)).toBe(false);
+    expect(isCaptionTrigger("random caption request", "")).toBe(false);
   });
 
   it("normalizes caption and eliminates forbidden em dashes", () => {
@@ -41,7 +43,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
       },
       engagement: "Kalau kamu pertama kali nonton Perfect Blue, bagian mana yang paling membekas?",
       copyright: ["© 1997 Satoshi Kon / Madhouse / Rex Entertainment"],
-      disclaimer: EXACT_MOKULTUR_DISCLAIMER,
+      disclaimer: MOKULTUR_DISCLAIMER,
       hashtags: ["#perfectblue", "#satoshikon", "#animefilm", "#animeclassic", "#mokultur"],
       renderedCaption: "",
     };
@@ -64,7 +66,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
       renderedCaption: "",
     };
 
-    const val = validateMokulturCaption(invalidCaption);
+    const val = validateMokulturCaption(invalidCaption, { disclaimer: MOKULTUR_DISCLAIMER });
     expect(val.isValid).toBe(false);
     expect(val.errors.some((e) => e.includes("Secara Analitis"))).toBe(true);
     expect(val.errors.some((e) => e.includes("Disclaimer must exactly match"))).toBe(true);
@@ -73,7 +75,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
   });
 
   it("generates full compliant caption via captionEngine", async () => {
-    const res = await captionEngine.generate({
+    const res = await captionEngine.generate({ ...MOKULTUR_CAPTION,
       context: "Perfect Blue anime film karya Satoshi Kon",
       trigger: "MOKULTUR CAPTION",
     });
@@ -81,13 +83,13 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
     expect(res.headline).toBeTruthy();
     expect(res.metadata.title).toBe("Perfect Blue");
     expect(res.metadata.studio).toBe("Madhouse");
-    expect(res.disclaimer).toBe(EXACT_MOKULTUR_DISCLAIMER);
+    expect(res.disclaimer).toBe(MOKULTUR_DISCLAIMER);
     expect(res.hashtags).toHaveLength(5);
     for (const tag of res.hashtags) {
       expect(tag).toBe(tag.toLowerCase());
     }
 
-    const val = validateMokulturCaption(res);
+    const val = validateMokulturCaption(res, { disclaimer: MOKULTUR_DISCLAIMER });
     expect(val.isValid).toBe(true);
   });
 });

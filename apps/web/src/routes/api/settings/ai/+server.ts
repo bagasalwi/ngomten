@@ -26,7 +26,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     if (body.model !== undefined) updates.model = String(body.model).trim();
     if (body.temperature !== undefined) updates.temperature = parseFloat(body.temperature);
     if (body.maxTokens !== undefined) updates.maxTokens = parseInt(body.maxTokens, 10);
-    if (body.systemPrompt !== undefined) updates.systemPrompt = String(body.systemPrompt);
+    // The caption prompt is per workspace (caption_profiles) since 0017; it is not a global setting.
     if (body.webSearch !== undefined) updates.webSearch = Boolean(body.webSearch);
 
     const saved = await saveAiConfig(updates);

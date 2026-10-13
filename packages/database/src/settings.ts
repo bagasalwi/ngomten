@@ -10,6 +10,10 @@ export interface StoredAiConfig {
   model: string;
   temperature: number;
   maxTokens: number;
+  /**
+   * Legacy: the caption prompt before migration 0017 copied it into the first workspace's caption
+   * profile. Generation ignores it; it is kept in app_settings only so a rollback still finds it.
+   */
   systemPrompt?: string;
   /** Google Search grounding for Gemini models (via Sumopod). Defaults to on. */
   webSearch?: boolean;
