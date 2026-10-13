@@ -1,0 +1,134 @@
+<script lang="ts">
+  /**
+   * The easy-mode fields of one template (EASY_FIELDS in template-engine), rendered in order.
+   * Emits `change` with a patch ({ key: value }) and `focuspart` with the canvas element a field
+   * edits; the parent writes the patch into the output config or slide and autosaves it.
+   * Image fields are left to the parent through the "image" slot.
+   */
+  import { createEventDispatcher } from "svelte";
+  import { easyFramingCurrent, easyFramingPatch, type EasyField } from "@mokusocial/template-engine";
+  import { capitalizeWords } from "$lib/text";
+  import Icon from "./Icon.svelte";
+
+  export let fields: readonly EasyField[] = [];
+  /** Current values, keyed by `keyFor(field)`. */
+  export let values: Record<string, any> = {};
+  /** Where a field's value lives (slides map "headline" onto the slide type's key). */
+  export let keyFor: (field: EasyField) => string = (field) => field.key;
+  /** AI caption suggestions offered with "Pakai". */
+  export let suggestions: { headline?: string; copyright?: string } = {};
+  /** Resolved template defaults (workspace default + brand), for "Penuh" framing. */
+  export let defaults: Record<string, any> = {};
+  /** Unique id prefix when several forms share a page. */
+  export let idPrefix = "easy";
+  /** Per-field placeholder overrides, e.g. the signed-in user's name for the byline. */
+  export let placeholders: Record<string, string> = {};
+  export let disabled = false;
+
+  const dispatch = createEventDispatcher<{ change: Record<string, any>; focuspart: string }>();
+  const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
+
+  const id = (field: EasyField) => `${idPrefix}-${field.key}`;
+  const text = (field: EasyField) => String(values[keyFor(field)] ?? "");
+  const shown = (field: EasyField) => !field.toggleKey || (values[field.toggleKey] ?? field.toggleDefault ?? true) !== false;
+  function set(field: EasyField, value: unknown) { dispatch("change", { [keyFor(field)]: value }); }
+
+  function bold(field: EasyField) {
+    const input = inputs[field.key];
+    const value = text(field);
+    const start = input?.selectionStart ?? value.length, end = input?.selectionEnd ?? value.length;
+    set(field, start !== end ? `${value.slice(0, start)}**${value.slice(start, end)}**${value.slice(end)}` : `${value}${value ? " " : ""}**teks tebal**`);
+    input?.focus();
+  }
+  function suggestionFor(field: EasyField): string {
+    const suggestion = field.suggest ? String(suggestions[field.suggest] || "").trim() : "";
+    return suggestion && suggestion !== text(field).trim() ? suggestion : "";
+  }
+</script>
+
+<div class="easy-fields">
+  {#each fields as field (field.key)}
+    {#if field.kind === "image"}
+      <slot name="image" {field} />
+    {:else if field.kind === "toggle"}
+      <div class="easy-field easy-field--toggle">
+        <label class="form-check form-switch m-0" for={id(field)}>
+          <input class="form-check-input" type="checkbox" role="switch" id={id(field)} {disabled}
+            checked={(values[keyFor(field)] ?? field.toggleDefault ?? true) !== false} on:change={(event) => set(field, event.currentTarget.checked)} />
+          <span class="form-check-label">{field.label}</span>
+        </label>
+        {#if field.hint}<p class="easy-field__hint">{field.hint}</p>{/if}
+      </div>
+    {:else if field.kind === "framing" && field.presets}
+      {@const current = easyFramingCurrent(field.presets, values, defaults)}
+      <div class="easy-field" on:focusin={() => field.part && dispatch("focuspart", field.part)}>
+        <span class="easy-field__label" id={`${id(field)}-label`}>{field.label}</span>
+        <div class="seg easy-seg" role="group" aria-labelledby={`${id(field)}-label`}>
+          {#each field.presets as preset (preset.id)}
+            <button type="button" aria-pressed={current === preset.id} title={preset.hint} {disabled} on:click={() => dispatch("change", easyFramingPatch(preset, defaults))}>{preset.label}</button>
+          {/each}
+        </div>
+        <p class="easy-field__hint">{current ? "" : "Ukuran diatur sendiri di preview. "}{field.hint || ""}</p>
+      </div>
+    {:else}
+      {@const value = text(field)}
+      {@const suggestion = suggestionFor(field)}
+      <div class="easy-field" on:focusin={() => field.part && dispatch("focuspart", field.part)}>
+        <div class="easy-field__head">
+          <label class="easy-field__label" for={id(field)}>{field.label}</label>
+          <span class="easy-field__tools">
+            {#if field.toggleKey}
+              <label class="form-check form-switch m-0 easy-field__toggle">
+                <input class="form-check-input" type="checkbox" role="switch" {disabled} checked={shown(field)} aria-label={`Tampilkan ${field.label.toLowerCase()}`}
+                  on:change={(event) => field.toggleKey && dispatch("change", { [field.toggleKey]: event.currentTarget.checked })} />
+                <span class="form-check-label">Tampilkan</span>
+              </label>
+            {/if}
+            {#if field.bold && shown(field)}
+              <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(value); if (next !== value) set(field, next); }}>Aa</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" {disabled} title="Tebalkan kata yang dipilih dengan **kata**" on:click={() => bold(field)}><strong>B</strong><span class="visually-hidden"> Tebalkan</span></button>
+            {/if}
+          </span>
+        </div>
+        {#if shown(field)}
+          {#if field.kind === "textarea"}
+            <textarea bind:this={inputs[field.key]} id={id(field)} class="form-control" class:fw-semibold={field.bold} rows={field.rows || 3} maxlength={field.maxLength} placeholder={placeholders[field.key] || field.placeholder} {disabled}
+              aria-describedby={`${id(field)}-meta`} {value} on:input={(event) => set(field, event.currentTarget.value)}></textarea>
+          {:else}
+            <input bind:this={inputs[field.key]} id={id(field)} class="form-control" type="text" maxlength={field.maxLength} placeholder={placeholders[field.key] || field.placeholder} {disabled}
+              aria-describedby={`${id(field)}-meta`} {value} on:input={(event) => set(field, event.currentTarget.value)} />
+          {/if}
+          <div class="easy-field__meta" id={`${id(field)}-meta`}>
+            <span class="easy-field__hint">{field.hint || ""}</span>
+            {#if field.maxLength}<span class="easy-field__count tabular-nums" class:is-over={value.length > field.maxLength}>{value.length}/{field.maxLength}</span>{/if}
+          </div>
+          {#if suggestion}
+            <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" {disabled} on:click={() => set(field, suggestion)}>
+              <span><Icon name="sparkles" size={13} /> Saran AI: {suggestion}</span><strong>Pakai</strong>
+            </button>
+          {/if}
+        {/if}
+      </div>
+    {/if}
+  {/each}
+</div>
+
+<style>
+  .easy-fields { display: grid; gap: 1.25rem; min-width: 0; }
+  .easy-field { display: grid; gap: .4rem; min-width: 0; }
+  .easy-field__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2rem; }
+  .easy-field__label { margin: 0; font-size: .875rem; font-weight: 700; }
+  .easy-field__tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+  .easy-field__tools :global(.btn) { min-width: 2.25rem; }
+  .easy-field__toggle { display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; padding-left: 2.5rem; font-size: .75rem; font-weight: 600; }
+  .easy-field__meta { display: flex; justify-content: space-between; gap: .75rem; }
+  .easy-field__hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.45; }
+  .easy-field__count { flex-shrink: 0; color: var(--tblr-secondary-color); font-size: .75rem; }
+  .easy-field__count.is-over { color: var(--tblr-danger); font-weight: 700; }
+  .easy-field--toggle .form-check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-left: 2.75rem; font-size: .875rem; font-weight: 700; }
+  /* Switches select in ink, like every toggle (DESIGN.md: The One Voice Rule). */
+  .easy-fields :global(.form-check-input:checked) { border-color: var(--tblr-body-color); background-color: var(--tblr-body-color); }
+  .easy-seg { grid-auto-columns: minmax(0, 1fr); }
+  .easy-seg button { min-height: 2.75rem; }
+  @media (max-width: 767px) { .easy-field__tools :global(.btn) { min-height: 2.75rem; min-width: 2.75rem; } }
+</style>

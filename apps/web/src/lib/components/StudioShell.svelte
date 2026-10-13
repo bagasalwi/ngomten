@@ -25,17 +25,24 @@
    * side by side. Editors bind it and render their sections in two columns.
    */
   export let split = false;
+  /** Easy mode: the preview leads (left from 768px, already first on phones) and gets more room. */
+  export let previewFirst = false;
 
   let inspector: HTMLElement;
+  /** Set on mount (browser only); null during SSR, where split stays false. */
+  let desktop: MediaQueryList | null = null;
+  function update() { split = !!desktop?.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; }
   onMount(() => {
-    const desktop = window.matchMedia("(min-width: 1200px) and (min-height: 680px)");
-    const update = () => { split = desktop.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; };
+    desktop = window.matchMedia("(min-width: 1200px) and (min-height: 680px)");
+    const media = desktop;
     const observer = new ResizeObserver(update);
     observer.observe(inspector);
-    desktop.addEventListener("change", update);
+    media.addEventListener("change", update);
     update();
-    return () => { observer.disconnect(); desktop.removeEventListener("change", update); };
+    return () => { observer.disconnect(); media.removeEventListener("change", update); };
   });
+  // Re-evaluate when the template tab comes or goes (easy mode has none, so it never splits).
+  $: templateTab, update();
   $: visibleTabs = split
     ? [{ id: editTab, label: "Edit" }, ...tabs.filter((tab) => tab.id === templateTab)]
     : tabs;
@@ -54,7 +61,7 @@
   }
 </script>
 
-<section class="studio" data-stage={stageWidth} aria-label={label} bind:this={element} use:workspaceHeight>
+<section class="studio" data-stage={stageWidth} data-preview-first={previewFirst || undefined} aria-label={label} bind:this={element} use:workspaceHeight>
   <header class="studio-toolbar">
     <div class="studio-toolbar__lead"><slot name="template" /></div>
     <div class="studio-toolbar__format"><slot name="format" /></div>
@@ -184,6 +191,10 @@
     .studio-inspector { grid-area: inspector; }
   }
 
+  @media (min-width: 768px) {
+    .studio[data-preview-first] .studio-body { grid-template-columns: minmax(0, 1fr) minmax(19rem, 26rem); grid-template-areas: "stage inspector"; }
+  }
+
   .studio-notices { display: grid; gap: .5rem; min-width: 0; }
   .studio-notices:empty { display: none; }
 
@@ -198,6 +209,11 @@
       grid-template-areas: "toolbar stage" "notices stage" "inspector stage";
     }
     .studio[data-stage="wide"] { --stage-width: clamp(24rem, 32vw, 36rem); }
+    .studio[data-preview-first] {
+      --stage-width: clamp(22rem, 30vw, 32rem);
+      grid-template-columns: var(--stage-width) minmax(0, 1fr);
+      grid-template-areas: "stage toolbar" "stage notices" "stage inspector";
+    }
     .studio-toolbar { grid-area: toolbar; flex-wrap: nowrap; }
     .studio-notices { grid-area: notices; max-height: 9rem; overflow-y: auto; }
     .studio-body { display: contents; }

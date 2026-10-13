@@ -40,6 +40,8 @@
   import SubtitleControls from "./SubtitleControls.svelte";
   import SubtitleOverlay from "./SubtitleOverlay.svelte";
   import { subtitleBlock } from "$lib/subtitles";
+  import EasyFields from "./EasyFields.svelte";
+  import { easyFieldsFor } from "@mokusocial/template-engine";
 
   const sourceLabelByType: Record<string, string> = {
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
@@ -61,6 +63,8 @@
   export let renderState: OutputRenderState = "idle";
   export let userRole: string = "editor";
   export let onSaveDefault: ((templateId: string, config: any) => Promise<void>) | null = null;
+  /** Easy mode ("Mode mudah"): the template's easy fields replace the inspector; slot "easy-after" follows them. */
+  export let easy = false;
   let upgradeMessage = "";
 
   async function checkBetterSource() {
@@ -754,24 +758,27 @@
 
 <StudioShell
   label="Studio reels"
-  tabs={inspectorTabs}
+  tabs={easy ? [] : inspectorTabs}
   bind:activeTab={activeToolTab}
   bind:split
-  templateTab="presets"
+  templateTab={easy ? "" : "presets"}
+  previewFirst={easy}
   editTab="content"
   stageWidth="narrow"
   bind:element={studioElement}
   previewClass="canva-preview-panel"
 >
   <svelte:fragment slot="template">
+    {#if easy}<span class="studio-template-button"><Icon name="templates" size={16} /><span>{activePresetName}</span></span>{:else}
     <button type="button" class="studio-template-button" on:click={() => (activeToolTab = "presets")} aria-label={`Template: ${activePresetName}. Buka pilihan template`}>
       <Icon name="templates" size={16} />
       <span>{activePresetName}</span>
       <Icon name="chevron-down" size={14} />
-    </button>
+    </button>{/if}
   </svelte:fragment>
 
   <svelte:fragment slot="format">
+    {#if !easy}
     <div class="seg" role="group" aria-label="Rasio video">
       {#each aspectOptions as option}
         <button
@@ -783,6 +790,7 @@
         >{option.value}</button>
       {/each}
     </div>
+    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="status">
@@ -798,6 +806,7 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
+    {#if !easy}
     <MoreMenu label="Opsi studio reels">
         {#if fullscreenAvailable}
           <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>
@@ -814,6 +823,7 @@
           <button type="button" role="menuitem" disabled={isSavingDefault} on:click={saveAsDefault}><Icon name="templates" size={16} />{isSavingDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
         {/if}
       </MoreMenu>
+    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="action">
@@ -843,7 +853,11 @@
   </svelte:fragment>
 
   <svelte:fragment slot="inspector">
-    {#if activeToolTab === "presets"}
+    {#if easy}
+      <EasyFields fields={easyFieldsFor(activeTemplateId, "video").fields} values={config} defaults={{ ...initialDefaults, ...(templates.find((t) => t.id === activeTemplateId)?.defaultConfig || {}) }} suggestions={{ headline: aiHeadline, copyright: aiCopyright }} idPrefix="easy-video"
+        on:change={(e) => { config = { ...config, ...e.detail }; triggerAutoSave(); }} on:focuspart={(e) => selectClassic(e.detail as ClassicWhitePart)} />
+      <slot name="easy-after" />
+    {:else if activeToolTab === "presets"}
       <div class="ins-stack">
         <div class="ins-section">
           <div class="ins-heading"><h3>Template reels</h3><span class="form-hint">{presets.length} pilihan</span></div>

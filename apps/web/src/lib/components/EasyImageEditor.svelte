@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { IMAGE_DESIGNS, imageDesignForTemplate } from "@mokusocial/template-engine";
+  import { IMAGE_DESIGNS, easyFieldsFor, easyFieldsForSlide, easySlideKey, imageDesignForTemplate, slideTextKeys, type EasyField } from "@mokusocial/template-engine";
+  import EasyFields from "./EasyFields.svelte";
+  import EasyCaption from "./EasyCaption.svelte";
   import { editorialInputFor } from "$lib/editorial-input";
-  import { capitalizeWords } from "$lib/text";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";
@@ -10,14 +11,12 @@
   import BrandKitApply from "./BrandKitApply.svelte";
   import { applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { FOOTER_CHOICE_LABELS } from "@mokusocial/template-engine";
-  import { useWorkspaceBrand } from "$lib/workspace-brand";
-  const workspaceBrand = useWorkspaceBrand();
 
   /**
-   * Easy mode: five fields (gambar, kategori, judul, sumber, byline) over the
-   * template's own layout, plus an AI caption. Writes the same slide the full
-   * editor uses, so switching modes never loses anything.
+   * Easy mode for image outputs: the template's easy fields (EASY_FIELDS: gambar, kategori,
+   * judul, sumber…) over its own layout, one page at a time, plus an AI caption. Writes the same
+   * slides the full editor uses, so switching modes never loses anything. Style (colours,
+   * footer, fonts) stays on the template default and brand; "Edit lanjutan" changes it.
    */
   export let data: any;
   export let output: any;
@@ -29,11 +28,20 @@
   $: templateName = IMAGE_DESIGNS.find((item) => item.id === output?.templateId)?.name || "Template";
   $: assets = data.assets || [];
   $: imageAssets = assets.filter((asset: any) => asset.type === "image" && !isRenderedRole(asset.role));
-  $: slide = (data.slides || []).filter((item: any) => item.outputId === output.id).sort((a: any, b: any) => a.position - b.position)[0];
+  $: slides = (data.slides || []).filter((item: any) => item.outputId === output.id).sort((a: any, b: any) => a.position - b.position);
+  /** The page being edited (carousels have several); the first page is the cover. */
+  let slideIndex = 0;
+  $: if (slideIndex >= slides.length && slides.length) slideIndex = 0;
+  $: slide = slides[slideIndex];
   $: c = slide?.content || {};
-  $: isSingleImage = design === "single-image";
-  $: previewInput = slide ? { ...editorialInputFor(design, slide, output, assets), headline: c.title?.trim() ? c.title : "Tulis judul di sini" } : null;
-  $: blockReason = !slide ? "Slide belum tersedia." : !c.image ? "Pilih gambar dulu sebelum render." : !String(c.title || "").trim() ? "Isi judul dulu sebelum render." : "";
+  $: spec = easyFieldsFor(output?.templateId, "carousel");
+  $: fields = easyFieldsForSlide(spec.fields, slide?.templateSlideType);
+  $: titleKey = slideTextKeys(slide?.templateSlideType).headline;
+  $: keyFor = (field: EasyField) => easySlideKey(field, slide?.templateSlideType);
+  $: previewInput = slide ? { ...editorialInputFor(design, slide, output, assets), ...(String(c[titleKey] || "").trim() ? {} : { headline: "Tulis judul di sini" }) } : null;
+  $: cover = slides[0];
+  $: coverTitle = cover ? String(cover.content?.[slideTextKeys(cover.templateSlideType).headline] || "").trim() : "";
+  $: blockReason = !cover ? "Slide belum tersedia." : spec.fields.some((field) => field.kind === "image") && !cover.content?.image ? "Pilih gambar dulu sebelum render." : !coverTitle ? "Isi judul dulu sebelum render." : "";
 
   // --- Saving: optimistic, debounced, serialized ---
   let saveStatus: "idle" | "saving" | "saved" | "error" = "idle";
@@ -52,15 +60,20 @@
   }
 
   let pending: Record<string, any> | null = null;
+  /** The slide the pending patch belongs to; a patch for another page flushes it first. */
+  let pendingSlideId = "";
   function queue(patch: Record<string, any>, delay = 400) {
+    if (!slide) return;
+    if (pending && pendingSlideId !== slide.id) flush();
+    pendingSlideId = slide.id;
     pending = { ...(pending || {}), ...patch };
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, delay);
   }
   function flush() {
-    if (!pending || !slide) return;
+    if (!pending || !pendingSlideId) return;
     const body = pending;
-    const slideId = slide.id;
+    const slideId = pendingSlideId;
     pending = null;
     saveStatus = "saving";
     saveChain = saveChain.catch(() => undefined).then(async () => {
@@ -71,11 +84,14 @@
   }
 
   function setField(key: string, value: unknown, delay = 400) {
+    applyPatch({ [key]: value }, delay);
+  }
+  function applyPatch(patch: Record<string, unknown>, delay = 400) {
     if (!slide) return;
-    const content = { ...slide.content, [key]: value };
+    const content = { ...slide.content, ...patch };
     patchLocal({ content });
     queue({ content }, delay);
-    if (key === "title") syncContentTitle(String(value));
+    if (slideIndex === 0 && titleKey in patch) syncContentTitle(String(patch[titleKey] ?? ""));
   }
 
   /** Keep the content list readable: the content takes the slide title. */
@@ -86,13 +102,6 @@
     titleTimer = setTimeout(() => {
       void fetch(`/api/content/${output.contentId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: clean }) });
     }, 800);
-  }
-
-  function setStyle(key: string, value: unknown) {
-    if (!slide) return;
-    const styleOverrides = { ...(slide.styleOverrides || {}), [key]: value };
-    patchLocal({ styleOverrides });
-    queue({ styleOverrides }, 0);
   }
 
   // --- Brand kit: written to this slide's style through the same debounced save; one undo ---
@@ -142,7 +151,6 @@
   let latestCaption: any = (data.captions || [])[0] || null;
   let isGenerating = false;
   let captionError = "";
-  let copied = false;
   /** The engine falls back to a fixed template when the AI provider fails; say so instead of passing it off as AI. */
   $: aiUnavailable = latestCaption?.generationMetadata?.usedAI === false;
   $: suggestion = aiUnavailable ? {} : latestCaption?.structuredContent || {};
@@ -152,12 +160,13 @@
   async function generateCaption() {
     isGenerating = true;
     captionError = "";
-    const imageName = imageAssets.find((asset: any) => asset.id === c.image)?.originalFilename;
+    const first = cover?.content || {};
+    const imageName = imageAssets.find((asset: any) => asset.id === first.image)?.originalFilename;
     // The title is the story; category and credit steer the AI as notes, so they are not echoed into the caption.
-    const context = String(c.title || "").replace(/\*\*/g, "").trim() || (imageName ? `Gambar: ${imageName}` : "");
+    const context = coverTitle.replace(/\*\*/g, "").trim() || (imageName ? `Gambar: ${imageName}` : "");
     const customNotes = [
-      c.badge?.trim() && `Kategori konten: ${c.badge}.`,
-      c.source?.trim() && `Kredit visual: ${c.source}.`,
+      first.badge?.trim() && `Kategori konten: ${first.badge}.`,
+      first.source?.trim() && `Kredit visual: ${first.source}.`,
       "Perkuat cerita dari judul. Jangan menyalin catatan ini sebagai daftar di dalam caption.",
     ].filter(Boolean).join(" ");
     try {
@@ -176,9 +185,8 @@
 
   async function copyCaption() {
     if (!latestCaption?.renderedContent) return;
-    await navigator.clipboard.writeText(latestCaption.renderedContent);
-    copied = true;
-    setTimeout(() => (copied = false), 1600);
+    // Clipboard access can be blocked; the caption stays visible to copy by hand.
+    await navigator.clipboard.writeText(latestCaption.renderedContent).catch(() => undefined);
   }
 
   onDestroy(() => { clearTimeout(saveTimer); clearTimeout(titleTimer); flush(); });
@@ -205,103 +213,45 @@
       {#if blockReason}<p class="easy-hint">{blockReason}</p>{/if}
     </div>
 
-    {#if slide}
-      <section class="easy-field" aria-labelledby="easy-image">
-        <div class="easy-label"><h3 id="easy-image">Gambar</h3>{#if c.image}<span class="easy-hint">Klik gambar lain untuk mengganti</span>{/if}</div>
-        <div class="easy-images">
-          <button type="button" class="easy-upload" on:click={() => uploadInput.click()} disabled={isUploading}>
-            <Icon name={isUploading ? "refresh" : "plus"} size={18} /><span>{isUploading ? "Mengunggah…" : "Unggah"}</span>
-          </button>
-          {#each imageAssets as asset (asset.id)}
-            <button type="button" class="easy-thumb" aria-pressed={c.image === asset.id} aria-label={`Pakai ${asset.originalFilename || "gambar"}`} on:click={() => setField("image", asset.id, 0)}>
-              <img src={`/api/storage/${asset.storageKey}`} alt="" />
-            </button>
+    {#if slides.length > 1}
+      <div class="easy-pages">
+        <span class="easy-pages__label" id="easy-pages-label">Halaman</span>
+        <div class="seg easy-pages__seg" role="group" aria-labelledby="easy-pages-label">
+          {#each slides as item, index (item.id)}
+            <button type="button" aria-pressed={slideIndex === index} aria-label={`Halaman ${index + 1}`} on:click={() => { void pendingSave(); slideIndex = index; }}>{index + 1}</button>
           {/each}
         </div>
-        <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" on:change={upload} />
-        {#if uploadError}<p class="easy-error" role="alert">{uploadError}</p>{/if}
-        {#if c.image}
-          <label class="easy-range">
-            <span>Posisi gambar</span>
-            <input type="range" min="0" max="100" value={c.cropY ?? 50} on:input={(event) => setField("cropY", Number(event.currentTarget.value))} aria-label="Posisi vertikal gambar" />
-          </label>
-        {/if}
-      </section>
-
-      <label class="easy-field">
-        <span class="easy-label"><h3>Kategori</h3><span class="easy-hint">Pisahkan dengan koma</span></span>
-        <input class="form-control" type="text" value={c.badge || ""} placeholder="Contoh: Event, Anime" on:input={(event) => setField("badge", event.currentTarget.value)} />
-      </label>
-
-      <div class="easy-field">
-        <div class="easy-label">
-          <label for="easy-title"><h3>Judul</h3></label>
-          <button type="button" class="btn btn-sm btn-outline-secondary title-case-button" on:click={() => { const next = capitalizeWords(String(c.title || "")); if (next !== c.title) setField("title", next, 0); }}>Aa Kapital</button>
-        </div>
-        <textarea id="easy-title" class="form-control fw-semibold" rows="3" value={c.title || ""} placeholder="Tulis judul di sini" on:input={(event) => setField("title", event.currentTarget.value)}></textarea>
-        <span class="easy-hint">Tulis **kata** untuk penekanan.</span>
       </div>
-
-      <label class="easy-field">
-        <span class="easy-label"><h3>Sumber</h3></span>
-        <input class="form-control" type="text" value={c.source || ""} placeholder="© Pemilik karya / sumber media" on:input={(event) => setField("source", event.currentTarget.value)} />
-      </label>
-
-      {#if isSingleImage}
-        <div class="easy-field">
-          <div class="easy-label">
-            <h3>Byline</h3>
-            <label class="ins-check"><input type="checkbox" checked={c.showByline !== false} on:change={(event) => setField("showByline", event.currentTarget.checked, 0)} />Tampilkan</label>
+    {/if}
+    {#if slide}
+      {#key slide.id}
+      <EasyFields {fields} values={c} {keyFor} idPrefix="easy-image" placeholders={userName ? { author: userName } : {}} suggestions={slideIndex === 0 ? { headline: suggestedTitle, copyright: suggestedSource } : {}}
+        on:change={(event) => applyPatch(event.detail, Object.keys(event.detail).some((key) => key.startsWith("show")) ? 0 : 400)}>
+        <section slot="image" class="easy-field" aria-labelledby="easy-image">
+          <div class="easy-label"><h3 id="easy-image">Gambar</h3>{#if c.image}<span class="easy-hint">Klik gambar lain untuk mengganti</span>{/if}</div>
+          <div class="easy-images">
+            <button type="button" class="easy-upload" on:click={() => uploadInput.click()} disabled={isUploading}>
+              <Icon name={isUploading ? "refresh" : "plus"} size={18} /><span>{isUploading ? "Mengunggah…" : "Unggah"}</span>
+            </button>
+            {#each imageAssets as asset (asset.id)}
+              <button type="button" class="easy-thumb" aria-pressed={c.image === asset.id} aria-label={`Pakai ${asset.originalFilename || "gambar"}`} on:click={() => setField("image", asset.id, 0)}>
+                <img src={`/api/storage/${asset.storageKey}`} alt="" />
+              </button>
+            {/each}
           </div>
-          {#if c.showByline !== false}
-            <div class="easy-byline">
-              <input class="form-control" type="text" aria-label="Awalan byline" value={c.bylinePrefix ?? "Oleh"} placeholder="Oleh" on:input={(event) => setField("bylinePrefix", event.currentTarget.value)} />
-              <input class="form-control" type="text" aria-label="Nama penulis" value={c.author || ""} placeholder={userName || "Nama penulis"} on:input={(event) => setField("author", event.currentTarget.value)} />
-            </div>
+          <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" on:change={upload} />
+          {#if uploadError}<p class="easy-error" role="alert">{uploadError}</p>{/if}
+          {#if c.image}
+            <label class="easy-range">
+              <span>Posisi gambar</span>
+              <input type="range" min="0" max="100" value={c.cropY ?? 50} on:input={(event) => setField("cropY", Number(event.currentTarget.value))} aria-label="Posisi vertikal gambar" />
+            </label>
           {/if}
-        </div>
-      {/if}
+        </section>
+      </EasyFields>
+      {/key}
 
-      <label class="easy-field">
-        <span class="easy-label"><h3>Footer</h3></span>
-        <select class="form-select" value={slide.styleOverrides?.footerType || ""} on:change={(event) => setStyle("footerType", event.currentTarget.value || undefined)}>
-          <option value="">Bawaan template</option>
-          <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
-          <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
-          <option value="text">Teks {$workspaceBrand.instagram || "akun"}</option>
-          <option value="none">Tanpa footer</option>
-        </select>
-      </label>
-
-      <section class="easy-field easy-ai" aria-labelledby="easy-ai-title">
-        <div class="easy-label">
-          <h3 id="easy-ai-title">Caption AI</h3>
-          <button type="button" class="btn btn-outline-secondary easy-ai__button" on:click={generateCaption} disabled={isGenerating || (!String(c.title || "").trim() && !c.image)}>
-            <Icon name={isGenerating ? "refresh" : "sparkles"} size={15} class={isGenerating ? "is-spinning" : ""} />{isGenerating ? "Membuat caption…" : latestCaption ? "Buat ulang" : "Generate caption"}
-          </button>
-        </div>
-        {#if !latestCaption && !isGenerating}<p class="easy-hint">AI menulis caption Instagram dari judul, kategori, dan sumber, lalu menyarankan judul dan hak cipta yang lebih kuat.</p>{/if}
-        {#if captionError}<p class="easy-error" role="alert">{captionError}</p>{/if}
-        {#if latestCaption && aiUnavailable}
-          <p class="easy-error" role="alert">AI tidak merespons, jadi caption di bawah memakai templat cadangan. Periksa API key di Settings → AI, lalu klik Buat ulang.</p>
-        {/if}
-        {#if latestCaption}
-          {#if (suggestedTitle && suggestedTitle !== c.title) || (suggestedSource && suggestedSource !== c.source)}
-            <div class="easy-suggestions">
-              {#if suggestedTitle && suggestedTitle !== c.title}
-                <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => setField("title", suggestedTitle, 0)}><span>Judul: {suggestedTitle}</span><strong>Pakai</strong></button>
-              {/if}
-              {#if suggestedSource && suggestedSource !== c.source}
-                <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => setField("source", suggestedSource, 0)}><span>Sumber: {suggestedSource}</span><strong>Pakai</strong></button>
-              {/if}
-            </div>
-          {/if}
-          <div class="easy-caption">
-            <p>{latestCaption.renderedContent}</p>
-            <button type="button" class="btn btn-sm btn-outline-secondary" on:click={copyCaption}><Icon name={copied ? "check" : "copy"} size={14} />{copied ? "Tersalin" : "Salin"}</button>
-          </div>
-        {/if}
-      </section>
+      <EasyCaption caption={latestCaption} busy={isGenerating} error={captionError} onCopy={copyCaption} onRegenerate={generateCaption} />
     {/if}
   </div>
 </section>
@@ -329,23 +279,18 @@
   .easy-upload:hover { border-color: var(--tblr-body-color); }
   .easy-thumb { overflow: hidden; padding: 0; border: 2px solid transparent; background: var(--tblr-bg-surface-secondary); }
   .easy-thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .easy-thumb[aria-pressed="true"] { border-color: var(--tblr-primary); }
+  /* Selected in ink (DESIGN.md: The One Voice Rule). */
+  .easy-thumb[aria-pressed="true"] { border-color: var(--tblr-body-color); }
   .easy-upload:focus-visible, .easy-thumb:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
   .easy-range { display: grid; gap: .25rem; color: var(--tblr-secondary-color); font-size: .75rem; }
   .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--tblr-primary); }
-  .easy-byline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: .5rem; }
-  .easy-ai { padding-top: 1rem; border-top: 1px solid var(--tblr-border-color); }
-  .easy-ai__button { min-height: 2.5rem; padding-inline: .75rem; }
-  .easy-ai__button :global(.is-spinning) { animation: easy-spin 900ms linear infinite; }
-  @keyframes easy-spin { to { transform: rotate(360deg); } }
-  .easy-suggestions { display: grid; gap: .5rem; }
-  .easy-caption { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface-secondary); }
-  .easy-caption p { margin: 0; max-height: 16rem; overflow-y: auto; font-size: .8125rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .easy-caption button { justify-self: start; }
+  .easy-pages { display: grid; gap: .4rem; }
+  .easy-pages__label { font-size: .875rem; font-weight: 700; }
+  .easy-pages__seg { grid-auto-columns: minmax(2.75rem, max-content); justify-content: start; overflow-x: auto; }
+  .easy-pages__seg button { min-height: 2.75rem; }
 
   @media (max-width: 900px) {
     .easy { grid-template-columns: minmax(0, 1fr); }
     .easy-preview { position: static; }
   }
-  @media (prefers-reduced-motion: reduce) { .easy-ai__button :global(.is-spinning) { animation: none; } }
 </style>

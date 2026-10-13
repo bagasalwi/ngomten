@@ -12,6 +12,8 @@
   export let files: DownloadFile[] = [];
   /** Cover image of a rendered video (JPEG 1080 × 1920), offered next to the video download. */
   export let coverFile: DownloadFile | null = null;
+  /** Easy mode names the cover download ("Cover") and offers it in the phone dock too; empty keeps the icon-only toolbar button. */
+  export let coverLabel = "";
   /** Short format hint shown on the download button, e.g. "MP4" or "4 PNG". */
   export let formatLabel = "";
   /** Progress text reported by the renderer while it runs. */
@@ -60,7 +62,11 @@
         <Icon name="download" size={17} class="me-2" />{downloadText}
       </button>
     {/if}
-    {#if coverFile && variant === "toolbar"}
+    {#if coverFile && coverLabel}
+      <a class="btn btn-outline-secondary pa-cover pa-secondary" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)">
+        <Icon name="image" size={17} class="me-1" />{coverLabel}
+      </a>
+    {:else if coverFile && variant === "toolbar"}
       <!-- Icon-only so the studio toolbar keeps room for status and menu. -->
       <a class="btn btn-outline-secondary btn-icon pa-cover" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)" aria-label="Unduh cover">
         <Icon name="image" size={17} />
