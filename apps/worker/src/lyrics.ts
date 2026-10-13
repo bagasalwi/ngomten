@@ -10,6 +10,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { JobStatus, JobType, type MediaTranscribePayload, type TimedLine } from "@mokusocial/shared";
 import { resolveLyrics, type LyricsAiConfig, type LyricsCache, type LyricsJobPayload, type ResolveLyricsResult } from "@mokusocial/lyrics";
 import { searchWebForCaption, formatSearchResultsForPrompt } from "@mokusocial/caption-engine";
+import { workspaceIdForJobPayload } from "@mokusocial/content-engine";
 import { applyLyricsResult, type MusicLyricsState } from "../../../packages/template-engine/src/music-lyrics";
 
 /** Follow-up runs while waiting for the transcript: every 30 s, at most 20 times (10 minutes). */
@@ -150,6 +151,7 @@ export const dbLyricsStore: LyricsStore = {
   async enqueue(type, payload, scheduledAt = new Date()) {
     await db.insert(schema.jobs).values({
       id: `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      workspaceId: await workspaceIdForJobPayload(payload as Record<string, unknown>).catch(() => null),
       type, status: JobStatus.PENDING, payload, attempt: 0, maxAttempt: 3, scheduledAt, createdAt: new Date(),
     });
   },

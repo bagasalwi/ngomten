@@ -32,7 +32,8 @@ import { ytDlpPath } from "@mokusocial/media-processing";
 export interface SourceMonitorPollDeps {
   store: SourceMonitorStore;
   fetchItems(monitor: SourceMonitor): Promise<MonitorFetchResult>;
-  createContent(request: ContentRequest & { createdBy: string; outputs?: MonitorOutputRequest[] }): Promise<{ content: { id: string }; created: boolean }>;
+  /** Creates the content in the monitor's workspace (`workspaceId`). */
+  createContent(request: ContentRequest & { workspaceId: string; createdBy: string; outputs?: MonitorOutputRequest[] }): Promise<{ content: { id: string }; created: boolean }>;
   now(): Date;
 }
 
@@ -76,7 +77,7 @@ export async function checkSourceMonitor(monitor: SourceMonitor, deps: SourceMon
       }
       try {
         const request = itemToContentRequest(monitor.kind, item, options);
-        const created = await deps.createContent({ ...request, createdBy: sourceMonitorCreator(monitor.id), ...(options.outputs?.length ? { outputs: options.outputs } : {}) });
+        const created = await deps.createContent({ ...request, workspaceId: monitor.workspaceId, createdBy: sourceMonitorCreator(monitor.id), ...(options.outputs?.length ? { outputs: options.outputs } : {}) });
         rows.push(itemRow(monitor.id, item, created.created ? "created" : "existing", { contentId: created.content.id }));
         if (created.created) result.created++;
         else result.existing++;
@@ -172,7 +173,7 @@ export function createSourceMonitorPollDeps(): SourceMonitorPollDeps {
  * is stored without processing, the chosen outputs are created, then processing starts once.
  */
 export async function createMonitorContent(
-  request: ContentRequest & { createdBy: string; outputs?: MonitorOutputRequest[] },
+  request: ContentRequest & { workspaceId: string; createdBy: string; outputs?: MonitorOutputRequest[] },
   engine: Pick<typeof contentEngine, "createFromSource" | "createOutput" | "enqueueJob"> = contentEngine,
 ) {
   const { outputs, ...contentRequest } = request;

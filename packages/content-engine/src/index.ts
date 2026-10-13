@@ -17,7 +17,9 @@ import path from "node:path";
 export * from "./image-content";
 export * from "./source-monitors";
 export * from "./image-slots";
+export * from "./workspaces";
 import { fillEmptyImageSlots } from "./image-slots";
+import { workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 
 export interface ContentSourceInput {
   sourceType: "x" | "upload" | "text" | string;
@@ -129,13 +131,15 @@ export class ContentEngine {
    * Style keys only; content is never touched. Music Lyrics keeps its own song-card look.
    * Without a default kit (or before migration 0014) the config is returned unchanged.
    */
-  async withDefaultBrandKit<T extends { type: string; templateId?: string | null; config: Record<string, any> }>(output: T): Promise<Record<string, any>> {
+  async withDefaultBrandKit<T extends { type: string; templateId?: string | null; config: Record<string, any> }>(output: T, workspaceId: string | null | undefined): Promise<Record<string, any>> {
     if (isMusicLyrics(output.templateId) || isMusicLyrics(output.config?.layoutStyle)) return output.config;
     const family = brandKitFamilyFor(output);
-    if (!family) return output.config;
+    if (!family || !workspaceId) return output.config;
     let kit: BrandKit | null = null;
     try {
-      const [record] = await db.select().from(schema.brandKits).where(eq(schema.brandKits.isDefault, true)).limit(1);
+      // The default kit of the content's own workspace; another media's kit never applies.
+      const [record] = await db.select().from(schema.brandKits)
+        .where(and(eq(schema.brandKits.workspaceId, workspaceId), eq(schema.brandKits.isDefault, true))).limit(1);
       if (record && !validateBrandKit(record.config)) kit = normalizeBrandKit(record.config as BrandKit);
       if (!kit) return output.config;
       return { ...applyBrandKit(family, output.config, kit, { design: brandKitDesignFor(output.templateId) }), brandKitId: record.id };
@@ -169,8 +173,11 @@ export class ContentEngine {
     scheduledAt: Date = new Date()
   ) {
     const id = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    // Jobs act on content: record its workspace so the dashboard and jobs page can scope them.
+    const workspaceId = await workspaceIdForJobPayload(payload).catch(() => null);
     const job = {
       id,
+      workspaceId,
       type,
       status: JobStatus.PENDING,
       payload,
@@ -186,26 +193,31 @@ export class ContentEngine {
 
   // 3. Content Operations — one canonical source per content
   async createContent(input: ContentSourceInput & {
+    /** The workspace the content belongs to; the same source may exist once per workspace. */
+    workspaceId: string;
     sourceKey?: string;
     title?: string;
     sourceType: string;
     createdBy?: string;
     enqueueProcessing?: boolean;
   }) {
+    if (!input.workspaceId) throw new Error("workspaceId is required to create content");
     requireUploadContext(input);
     const identity = input.workIdentity ? WorkIdentitySchema.parse(input.workIdentity) : undefined;
     const sourceKey = input.sourceKey || buildSourceKey(input);
+    const sameSource = and(eq(schema.contents.workspaceId, input.workspaceId), eq(schema.contents.sourceKey, sourceKey));
 
     const [existing] = await db
       .select()
       .from(schema.contents)
-      .where(eq(schema.contents.sourceKey, sourceKey))
+      .where(sameSource)
       .limit(1);
     if (existing) return { content: existing, created: false };
 
     const id = `cnt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const content = {
       id,
+      workspaceId: input.workspaceId,
       sourceKey,
       title: input.title?.trim() || deriveInitialTitle(input),
       sourceType: input.sourceType,
@@ -232,7 +244,7 @@ export class ContentEngine {
       const [duplicate] = await db
         .select()
         .from(schema.contents)
-        .where(eq(schema.contents.sourceKey, sourceKey))
+        .where(sameSource)
         .limit(1);
       if (duplicate) return { content: duplicate, created: false };
       throw error;
@@ -258,6 +270,7 @@ export class ContentEngine {
    * ("Dari link" / text) and the source monitor worker.
    */
   async createFromSource(input: {
+    workspaceId: string;
     sourceType?: unknown;
     sourceUrl?: unknown;
     sourceText?: unknown;
@@ -282,6 +295,7 @@ export class ContentEngine {
       throw new ContentInputError("Source text is required");
     }
     return this.createContent({
+      workspaceId: input.workspaceId,
       sourceType: videoLink?.platform || sourceType,
       workIdentity: input.workIdentity,
       sourceUrl: videoLink?.url,
@@ -318,6 +332,8 @@ export class ContentEngine {
   // 4. Output Operations (Section 7, 13)
   async createOutput(input: {
     contentId: string;
+    /** Optional check: the content's workspace (template defaults and brand kit always come from it). */
+    workspaceId?: string;
     type: ContentTypeValue;
     name: string;
     templateId?: string;
@@ -328,6 +344,9 @@ export class ContentEngine {
       styleOverrides?: Record<string, unknown>;
     }>;
   }) {
+    const workspaceId = await workspaceIdForContent(input.contentId);
+    if (!workspaceId) throw new Error(`Content ${input.contentId} not found`);
+    if (input.workspaceId && input.workspaceId !== workspaceId) throw new Error("Content belongs to another workspace");
     const id = `out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const template = input.templateId
       ? templateRegistry.get(input.templateId)
@@ -348,7 +367,9 @@ export class ContentEngine {
         [templateRecord] = await db.select().from(schema.templates).where(eq(schema.templates.id, template.id)).limit(1);
       }
     }
-    const storedTemplateConfig = templateRecord?.defaultConfig || {};
+    // The workspace's saved default, not the catalogue's: each media keeps its own look.
+    // Canvas size underneath, as the catalogue row is seeded, so an empty workspace default still has it.
+    const storedTemplateConfig = template ? { ...template.dimensions, ...(await workspaceTemplateDefaults(workspaceId, template.id)) } : {};
     if (isReelsCard(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
       throw new Error("Template Reels Card harus aktif dan menggunakan output video.");
     }
@@ -369,7 +390,7 @@ export class ContentEngine {
       updatedAt: new Date(),
     };
 
-    output.config = await this.withDefaultBrandKit(output);
+    output.config = await this.withDefaultBrandKit(output, workspaceId);
     if (isReelsCard(output.templateId) || isReelsCard(output.config.layoutStyle)) {
       const issue = validateReelsCard(output.config);
       if (issue) throw new Error(issue);
@@ -644,40 +665,41 @@ export class ContentEngine {
   }
 
   // 8. Delete All Content & All Related Data and Media Files
-  async deleteAllContent() {
-    // 1. Get all content IDs
-    const allContents = await db.select({ id: schema.contents.id }).from(schema.contents);
-    const count = allContents.length;
+  /**
+   * "Hapus Semua Konten" for ONE workspace: its contents with their outputs, slides, assets,
+   * captions, publications and files, plus that workspace's jobs. Other workspaces and system
+   * jobs (the source monitor poll) are untouched.
+   */
+  async deleteAllContent(workspaceId: string, actorId = "admin") {
+    if (!workspaceId) throw new Error("workspaceId is required to delete content");
+    const contentIds = (await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.workspaceId, workspaceId))).map((row) => row.id);
+    const count = contentIds.length;
 
-    // 2. Cascade delete all tables
-    await db.delete(schema.carouselSlides);
-    await db.delete(schema.contentOutputs);
-    await db.delete(schema.contentMetadata);
-    await db.delete(schema.mediaAssets);
-    await db.delete(schema.captions);
-    await db.delete(schema.publications);
-    await db.delete(schema.approvals);
-    await db.delete(schema.contents);
-
-    // 3. Remove physical files in storage/uploads/content
-    try {
-      const contentBaseDir = path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "content");
-      await fs.rm(contentBaseDir, { recursive: true, force: true });
-      await fs.mkdir(contentBaseDir, { recursive: true });
-    } catch {
-      // ignore
+    // Bounded batches keep each IN (...) list small.
+    for (let start = 0; start < contentIds.length; start += 200) {
+      const ids = contentIds.slice(start, start + 200);
+      const outputIds = (await db.select({ id: schema.contentOutputs.id }).from(schema.contentOutputs).where(inArray(schema.contentOutputs.contentId, ids))).map((row) => row.id);
+      if (outputIds.length) await db.delete(schema.carouselSlides).where(inArray(schema.carouselSlides.outputId, outputIds));
+      await db.delete(schema.publications).where(inArray(schema.publications.contentId, ids));
+      await db.delete(schema.contentOutputs).where(inArray(schema.contentOutputs.contentId, ids));
+      await db.delete(schema.contentMetadata).where(inArray(schema.contentMetadata.contentId, ids));
+      await db.delete(schema.mediaAssets).where(inArray(schema.mediaAssets.contentId, ids));
+      await db.delete(schema.captions).where(inArray(schema.captions.contentId, ids));
+      await db.delete(schema.approvals).where(inArray(schema.approvals.contentId, ids));
+      await db.delete(schema.contents).where(inArray(schema.contents.id, ids));
+      // Physical files live under content/<id>/ (renders of client-side renders under renders/<outputId>/).
+      for (const contentId of ids) {
+        await fs.rm(path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "content", contentId), { recursive: true, force: true }).catch(() => undefined);
+      }
+      for (const outputId of outputIds) {
+        await fs.rm(path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "renders", outputId), { recursive: true, force: true }).catch(() => undefined);
+      }
     }
 
-    // 4. Clean up pending content jobs
-    try {
-      await db.delete(schema.jobs);
-    } catch {
-      // ignore
-    }
+    // Pending and finished jobs of this workspace only.
+    await db.delete(schema.jobs).where(eq(schema.jobs.workspaceId, workspaceId)).catch(() => undefined);
 
-    await this.logAudit("content.deleted_all", "content", "all", "admin", {
-      count,
-    });
+    await this.logAudit("content.deleted_all", "workspace", workspaceId, actorId, { count });
 
     return { count };
   }

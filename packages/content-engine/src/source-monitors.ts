@@ -196,15 +196,26 @@ export async function sourceMonitorItemCounts(monitorIds: string[], database = d
   return counts;
 }
 
-export async function listSourceMonitors(database = db) {
-  const monitors = await database.select().from(schema.sourceMonitors).orderBy(asc(schema.sourceMonitors.createdAt));
+/** One workspace's monitors with their item counts. */
+export async function listSourceMonitors(workspaceId: string, database = db) {
+  const monitors = await database.select().from(schema.sourceMonitors)
+    .where(eq(schema.sourceMonitors.workspaceId, workspaceId)).orderBy(asc(schema.sourceMonitors.createdAt));
   const counts = await sourceMonitorItemCounts(monitors.map((monitor) => monitor.id), database);
   return monitors.map((monitor) => ({ ...monitor, counts: counts.get(monitor.id) ?? { created: 0, failed: 0, lastCreatedAt: null } }));
 }
 
-export async function getSourceMonitor(id: string, database = db) {
-  const [monitor] = await database.select().from(schema.sourceMonitors).where(eq(schema.sourceMonitors.id, id)).limit(1);
+/** A monitor by id, only when it belongs to `workspaceId` (null otherwise, so callers answer 404). */
+export async function getSourceMonitor(id: string, workspaceId: string, database = db) {
+  const [monitor] = await database.select().from(schema.sourceMonitors)
+    .where(and(eq(schema.sourceMonitors.id, id), eq(schema.sourceMonitors.workspaceId, workspaceId))).limit(1);
   return monitor ?? null;
+}
+
+/** Whether any workspace has an active monitor: the poll chain runs for all of them together. */
+export async function nextPollForAllWorkspaces(now: Date, database = db) {
+  const active = await database.select({ isActive: schema.sourceMonitors.isActive, nextCheckAt: schema.sourceMonitors.nextCheckAt })
+    .from(schema.sourceMonitors).where(eq(schema.sourceMonitors.isActive, true));
+  return nextPollAt(active, now);
 }
 
 export async function recentSourceMonitorItems(monitorId: string, limit = 10, database = db) {
