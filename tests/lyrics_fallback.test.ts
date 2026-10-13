@@ -96,6 +96,20 @@ describe("lyrics search fallback", () => {
     expect(result.originalTitle).toBe("ファティマ");
   });
 
+  test("no artist: the identified artist beats the first \"Fatima\" a bare title search returns", async () => {
+    // Live LRCLIB answers q=Fatima with another artist's "Fatima" first; here OTHER comes first too.
+    const net = fakeLrclib([OTHER, FATIMA]);
+    const result = await resolveLyrics({ context: { title: HEADLINE }, clipDuration: 18, speech: null, override: { title: HEADLINE }, translate: false }, { fetch: net.fetch, ai });
+    expect(result).toMatchObject({ found: true, lrclibId: 1064101, titleFallback: { via: "identified" } });
+  });
+
+  test("no artist and no identification: a bare cleaned title is kept only when the transcript matches its lyrics", async () => {
+    const backed = await resolveLyrics({ context: {}, clipDuration: 18, speech: SPEECH, override: { title: HEADLINE }, translate: false }, { fetch: fakeLrclib([OTHER, FATIMA]).fetch });
+    expect(backed).toMatchObject({ found: true, lrclibId: 1064101, titleFallback: { used: "Fatima", via: "cleaned" } });
+    const unrelated = await resolveLyrics({ context: {}, clipDuration: 18, speech: SPEECH, override: { title: HEADLINE }, translate: false }, { fetch: fakeLrclib([OTHER]).fetch });
+    expect(unrelated).toMatchObject({ found: false, alignment: "transcript_only" });
+  });
+
   test("a previous run that found the song on LRCLIB is reused before asking anyone", async () => {
     const cache: LyricsCache = { song: { title: "Fatima", artist: "Kanako Itou", lyricsSource: "LRCLIB" }, language: "ja", originalTitle: "ファティマ", fullLines: [{ start: 12.4, end: 16.1, text: "遠い空の向こうに光る" }], synced: true, lrclibId: 1064101 };
     const net = fakeLrclib([]);

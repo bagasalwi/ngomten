@@ -189,7 +189,13 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
     const retries: SongIdentification[] = [];
     if (split && cleanTitle(split.title)) retries.push({ ...identification, title: cleanTitle(split.title)!, artist: identification.artist || split.artist });
     const cleaned = track ? null : cleanSongTitle(typed);
-    if (cleaned) retries.push({ ...identification, title: cleaned });
+    // A cleaned title without an artist ("Fatima") matches many songs: it is tried after the
+    // automatic identification, and only kept when the clip's transcript backs it up.
+    let artistless: SongIdentification | null = null;
+    if (cleaned) {
+      if (identification.artist) retries.push({ ...identification, title: cleaned });
+      else artistless = { ...identification, title: cleaned };
+    }
     for (const retry of retries) {
       if (track || (retry.title === typed && retry.artist === identification.artist)) continue;
       track = await search(retry);
@@ -217,6 +223,18 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
             titleFallback = { typed: override.title, used: auto.title, via: "identified" };
           }
         }
+      }
+    }
+    if (!track && !found && artistless) {
+      const candidate = await search(artistless);
+      const backed = !candidate || !speech?.length ? !speech?.length : (candidate.syncedLyrics
+        ? alignClipToSong(parseSyncedLyrics(candidate.syncedLyrics), speech, { clipDuration }).confidence
+        : timePlainLyrics(parsePlainLyrics(candidate.plainLyrics || ""), speech).confidence) >= LOW_CONFIDENCE;
+      if (candidate && backed) {
+        track = candidate;
+        identification = artistless;
+        if (override) titleFallback = { typed, used: artistless.title, via: "cleaned" };
+        if (!speech?.length) notices.push(`Artis belum diisi: pastikan lirik ini dari lagu "${artistless.title}" yang benar, atau isi artis lalu Generate lirik lagi.`);
       }
     }
     if (track) useTrack(track, identification);
