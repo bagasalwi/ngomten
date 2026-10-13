@@ -1,0 +1,17 @@
+{
+ "_comment": "Chat request for a Mokultur caption before caption profiles drove generation (recorded at 52ee2e2 with tests/helpers/record-caption-baseline.ts).",
+ "defaultPrompt": {
+  "systemSha256": "5f4041c7c47b189a8e1cb21460bf2fa472913c5bfa794eedcf59082e9e80d6e2",
+  "systemLength": 1724,
+  "userSha256": "0dd0d8f7fc66934f375c7ac757784f60797de89ce374340587f03eafe01e796c",
+  "bodySha256": "4c0bc6bf178833d2258657c994f8accb595e4e7b45d3d6c5f9fb27ce80ef2d8a",
+  "captionSha256": "bde397f0de11171220c5e4400b0cc9ecdc9e54228b2fe3980b5d3febf6b195b6"
+ },
+ "globalCustomPrompt": {
+  "systemSha256": "baa67ce4485307bc0f4b8d58a5216385ba6a900be520d6e5a0974290b2370ce9",
+  "systemLength": 40,
+  "userSha256": "0dd0d8f7fc66934f375c7ac757784f60797de89ce374340587f03eafe01e796c",
+  "bodySha256": "a68d0f13040892a4198b249c17426c797fcc7292739bea0eac4653d18070e547",
+  "captionSha256": "bde397f0de11171220c5e4400b0cc9ecdc9e54228b2fe3980b5d3febf6b195b6"
+ }
+}
