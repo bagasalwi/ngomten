@@ -1,7 +1,7 @@
 import { writable, type Writable } from "svelte/store";
 
 /**
- * Shared pieces for moving and resizing elements in a template preview (Mokultur Highlight,
+ * Shared pieces for moving and resizing elements in a template preview (Highlight,
  * Classic White). Geometry is in export pixels; previews convert with 1080 / stage width.
  */
 export type Box = { left: number; top: number; width: number; height: number };

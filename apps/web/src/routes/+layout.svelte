@@ -7,8 +7,14 @@
   import { goto } from "$app/navigation";
   import { GO_TARGETS, QUICK_ACTIONS, isTypingTarget } from "$lib/shortcuts";
   import type { LayoutData } from "./$types";
+  import { EMPTY_BRAND } from "@mokusocial/template-engine";
+  import { provideWorkspaceBrand } from "$lib/workspace-brand";
 
   export let data: LayoutData;
+
+  // Previews and editors read the workspace brand from context (useWorkspaceBrand).
+  const brandStore = provideWorkspaceBrand(data?.brand);
+  $: brandStore.set(data?.brand ?? EMPTY_BRAND);
 
   $: currentUser = data?.user;
   $: activePathname = $page.url.pathname;
@@ -23,6 +29,7 @@
     { label: "Content", href: "/content", icon: "content", access: "member" },
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
     { label: "Templates", href: "/templates", icon: "templates", access: "workspaceAdmin" },
+    { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
     { label: "Brand kit", href: "/templates/brand-kits", icon: "palette", access: "workspaceAdmin" },
     { label: "Caption Profiles", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
     { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
@@ -30,6 +37,7 @@
     { label: "Jobs", href: "/jobs", icon: "jobs", access: "appAdmin" },
     { label: "Settings", href: "/settings", icon: "settings", access: "appAdmin" },
     { label: "Users", href: "/users", icon: "users", access: "appAdmin" },
+    { label: "Bank template", href: "/template-bank", icon: "bank", access: "appAdmin" },
     { label: "Workspaces", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
   ];
 

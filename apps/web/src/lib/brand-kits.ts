@@ -16,7 +16,7 @@ export async function loadBrandKits(fetcher: typeof fetch = fetch): Promise<Bran
 }
 
 /** Uploads a logo or footer through the existing branding endpoint; returns the storage URL kits accept. */
-export async function uploadBrandingImage(file: File, category: "logo" | "footer"): Promise<string> {
+export async function uploadBrandingImage(file: File, category: "logo" | "logo-second" | "footer" | string): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   form.append("category", category);

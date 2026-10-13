@@ -1,7 +1,7 @@
 import { createSelection } from "$lib/element-edit";
 
 /**
- * The Mokultur Highlight element selected for resizing. Shared between the preview (click an
+ * The Highlight element selected for resizing. Shared between the preview (click an
  * element) and the inspector (focus a related input), so both point at the same thing.
  */
 export type HighlightPart = "logo" | "headline" | "label" | "media";

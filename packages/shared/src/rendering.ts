@@ -36,10 +36,13 @@ export interface ClientRenderManifest {
   config: Record<string, unknown>;
   slides: ClientRenderSlide[];
   sources: ClientRenderSource[];
+  /** The output's workspace brand: main logo, second logo and social footer image (URLs). */
   logoUrl?: string;
-  /** Ngobrolin Kultur logo for double-logo designs. */
+  /** The workspace brand's second logo, for double-logo designs. */
   logoAltUrl?: string;
   footerUrl?: string;
+  /** The output's workspace brand (WorkspaceBrand in @mokusocial/template-engine): handles and texts. */
+  brand?: Record<string, string>;
   limits: {
     maxArtifactBytes: number;
     maxVideoDurationSeconds: number;

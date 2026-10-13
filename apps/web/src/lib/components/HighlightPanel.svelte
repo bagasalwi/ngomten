@@ -5,7 +5,7 @@
   import { capitalizeWords } from "$lib/text";
   import Icon from "./Icon.svelte";
 
-  /** Teks tab of Mokultur Highlight: headline (one box per line) and the artist/song label. */
+  /** Teks tab of the Highlight template: headline (one box per line) and the artist/song label. */
   export let value: Record<string, any>;
   export let outputId: string | undefined = undefined;
   /** Caption headline from the AI caption, offered with "Pakai". */

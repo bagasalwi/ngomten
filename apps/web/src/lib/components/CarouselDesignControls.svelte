@@ -1,6 +1,7 @@
 <script lang="ts">
   import HexColorControl from './HexColorControl.svelte';
   import { createEventDispatcher } from 'svelte';
+  import { LOGO_CHOICE_LABELS } from '@mokusocial/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
@@ -31,7 +32,7 @@
     <label class="ins-label"><span class="ins-label-row"><span>Jarak judul ke sumber</span><span class="badge bg-secondary-lt tabular-nums">{value.sourceGap ?? 16} px</span></span><input type="range" class="form-range" aria-label="Jarak judul ke sumber" min="0" max="120" step="2" value={value.sourceGap ?? 16} on:input={e => set('sourceGap',Number(e.currentTarget.value))} /></label>
     <label class="ins-label"><span class="ins-label-row"><span>Jarak sumber ke byline</span><span class="badge bg-secondary-lt tabular-nums">{value.bylineGap ?? 56} px</span></span><input type="range" class="form-range" aria-label="Jarak sumber ke byline" min="0" max="240" step="4" value={value.bylineGap ?? 56} on:input={e => set('bylineGap',Number(e.currentTarget.value))} /></label>
     <div class="row g-2">
-      <div class="col-6"><label class="ins-label">Logo<select class="form-select" aria-label="Pilihan logo" value={value.logoVariant || 'mokultur'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">Mokultur</option><option value="ngobrolin">Ngobrolin Kultur</option><option value="dual">Mokultur + Ngobrolin</option></select></label></div>
+      <div class="col-6"><label class="ins-label">Logo<select class="form-select" aria-label="Pilihan logo" value={value.logoVariant || 'mokultur'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option></select></label></div>
       <div class="col-6"><label class="ins-label">Letak logo<select class="form-select" aria-label="Letak logo" value={value.logoPlacement || 'inline'} on:change={e => set('logoPlacement',e.currentTarget.value)}><option value="inline">Di samping kategori</option><option value="top">Di atas foto</option></select></label></div>
     </div>
   {/if}

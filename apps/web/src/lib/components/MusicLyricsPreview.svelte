@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from "svelte";
-  import { renderMusicLyricsHtml, resolveMusicLyrics, musicLyricsOverflow, validateMusicLyrics, musicCardLeft, effectiveLyricLines, musicLyricsBlockHtml } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderMusicLyricsHtml, resolveMusicLyrics, musicLyricsOverflow, validateMusicLyrics, musicCardLeft, effectiveLyricLines, musicLyricsBlockHtml } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";
@@ -16,12 +17,14 @@
   let time = 0, playing = false, measuredDuration = 0;
   let layoutIssue = "", mediaIssue = "";
   let previousAsset = "";
-  $: c = resolveMusicLyrics(config);
+  // The workspace brand gives the logos, the social footer and the default badge.
+  const workspaceBrand = useWorkspaceBrand();
+  $: c = resolveMusicLyrics(config, $workspaceBrand);
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
   $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
   $: validationIssue = validateMusicLyrics(c, { duration });
   // The static layer only changes with design/song fields, not with every lyric edit.
-  $: html = validationIssue ? "" : renderMusicLyricsHtml({ ...c, lyrics: { status: "ready", lines: [] } });
+  $: html = validationIssue ? "" : renderMusicLyricsHtml({ ...c, lyrics: { status: "ready", lines: [] } }, brandRenderAssets($workspaceBrand));
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? 'Pilih media utama sebelum render.' : '');
   $: dispatch('validation', issue);
   $: lines = effectiveLyricLines(c, duration);
@@ -204,7 +207,7 @@
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media musik" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video musik untuk Reels</div>{/if}
     </div>
-    <iframe bind:this={iframe} title="Preview Mokultur Music" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
+    <iframe bind:this={iframe} title="Preview Music" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
     <!-- Lyrics overlay mirrors the ASS burn-in (position, outline, karaoke fill, romaji/terjemahan). -->
     <div class="music-lyrics-layer" aria-live="off">{@html lyricsHtml}</div>
     {#if asset}

@@ -4,7 +4,7 @@
   import type { TimedLine } from "@mokusocial/shared";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import Icon from "./Icon.svelte";
-  /** Output config (Mokultur Music). */
+  /** Output config (Music template). */
   export let value: Record<string, any>;
   export let outputId: string | undefined;
   /** Saves pending editor changes (template switch included) before the server reads the output. */

@@ -1,6 +1,6 @@
 /**
- * "Saran AI" for the Mokultur Highlight label: line 1 = artist, line 2 = song.
- * Order: a song an editor already confirmed on this content (Mokultur Music output, then the
+ * "Saran AI" for the Highlight label: line 1 = artist, line 2 = song.
+ * Order: a song an editor already confirmed on this content (Music output, then the
  * stored lyrics identification), then `identifySong` (same AI settings and web search as the
  * lyrics job) within a time limit, then the title/filename heuristic. Never writes anything.
  */

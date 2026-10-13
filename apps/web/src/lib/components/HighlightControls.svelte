@@ -56,7 +56,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => update("partnerLogoUrl", "")}>Hapus logo partner</button>
       {/if}
     </div>
-    <p class="form-hint">Tampil di kanan logo Mokultur. PNG transparan atau WebP. Admin bisa menyimpannya sebagai default template lewat menu ⋯.</p>
+    <p class="form-hint">Tampil di kanan logo brand. PNG transparan atau WebP. Admin bisa menyimpannya sebagai default template lewat menu ⋯.</p>
     {#if uploadError}<p class="form-hint text-danger" role="alert">{uploadError}</p>{/if}
   </section>
 {/if}

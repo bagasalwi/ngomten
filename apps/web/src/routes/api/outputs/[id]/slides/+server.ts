@@ -9,7 +9,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (output?.templateId === "tmpl_mokultur_news_new_images") {
-    throw error(400, "Mokultur News New memakai satu komposisi gambar dan tidak mendukung slide tambahan.");
+    throw error(400, "Template News New memakai satu komposisi gambar dan tidak mendukung slide tambahan.");
   }
   const body = await request.json();
   const slideType = body.templateSlideType || "textImage";

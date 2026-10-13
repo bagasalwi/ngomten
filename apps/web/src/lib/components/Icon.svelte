@@ -73,6 +73,12 @@
   import IconVolume from "@tabler/icons-svelte/icons/volume";
   import IconVolumeOff from "@tabler/icons-svelte/icons/volume-off";
   import IconX from "@tabler/icons-svelte/icons/x";
+  import IconIdBadge2 from "@tabler/icons-svelte/icons/id-badge-2";
+  import IconBuildingBank from "@tabler/icons-svelte/icons/building-bank";
+  import IconWorld from "@tabler/icons-svelte/icons/world";
+  import IconLayoutGridAdd from "@tabler/icons-svelte/icons/layout-grid-add";
+  import IconArrowUp from "@tabler/icons-svelte/icons/arrow-up";
+  import IconArrowDown from "@tabler/icons-svelte/icons/arrow-down";
 
   /** App-level icon names (kept stable for callers) → Tabler icon components. */
   const ICONS: Record<string, any> = {
@@ -114,6 +120,8 @@
     activity: IconActivity,
     rss: IconRss, sources: IconRss,
     workspace: IconBuilding, workspaces: IconBuilding, selector: IconSelector,
+    brand: IconIdBadge2, bank: IconBuildingBank, website: IconWorld, "add-template": IconLayoutGridAdd,
+    "arrow-up": IconArrowUp, "arrow-down": IconArrowDown,
   };
 </script>
 

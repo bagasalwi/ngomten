@@ -5,7 +5,7 @@ import {
 import { SNAP, createSelection, sizeClamp, type Box, type SizeSpec } from "$lib/element-edit";
 
 /**
- * Moving and resizing Mokultur Classic White elements in the editor. Every function returns a
+ * Moving and resizing Classic White elements in the editor. Every function returns a
  * config patch in export pixels; the preview, the size bar and the inspector all use these.
  */
 export const classicWhiteSelection = createSelection<ClassicWhitePart>();

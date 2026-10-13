@@ -11,7 +11,7 @@ async function loadMusicOutput(id: string) {
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, id)).limit(1);
   if (!output) throw error(404, "Output not found");
   const config = (output.config || {}) as Record<string, any>;
-  if (!isMusicLyrics(output.templateId) && !isMusicLyrics(config.layoutStyle)) throw error(400, "Output ini tidak memakai template Mokultur Music.");
+  if (!isMusicLyrics(output.templateId) && !isMusicLyrics(config.layoutStyle)) throw error(400, "Output ini tidak memakai template Music.");
   return { output, config };
 }
 

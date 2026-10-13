@@ -17,7 +17,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");
   const config = (output.config || {}) as Record<string, any>;
-  if (!isHighlight(output.templateId) && !isHighlight(config.layoutStyle)) return json({ error: "Output ini tidak memakai template Mokultur Highlight." }, { status: 400 });
+  if (!isHighlight(output.templateId) && !isHighlight(config.layoutStyle)) return json({ error: "Output ini tidak memakai template Highlight." }, { status: 400 });
   const contentId = output.contentId;
 
   const suggestion = await suggestHighlightLabel({

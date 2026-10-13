@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from "svelte";
-  import { renderHighlightHtml, resolveHighlight, highlightOverflow, validateHighlight, highlightFrameHeight, highlightHeadlineLeft, HIGHLIGHT_FIELDS } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderHighlightHtml, resolveHighlight, highlightOverflow, validateHighlight, highlightFrameHeight, highlightHeadlineLeft, HIGHLIGHT_FIELDS } from "@mokusocial/template-engine";
   import { highlightSelection, type HighlightPart } from "$lib/highlight-selection";
   import { previewMuted } from "$lib/preview-sound";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -22,7 +23,9 @@
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
   $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
   $: validationIssue = validateHighlight(c, duration);
-  $: html = validationIssue ? "" : renderHighlightHtml(c);
+  // The workspace brand gives the logo row and the social footer.
+  const workspaceBrand = useWorkspaceBrand();
+  $: html = validationIssue ? "" : renderHighlightHtml(c, brandRenderAssets($workspaceBrand));
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? 'Pilih media utama sebelum render.' : '');
   $: dispatch('validation', issue);
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
@@ -244,7 +247,7 @@
           {:else}<img src="/api/storage/{asset.storageKey}" alt="Media highlight" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
         {:else}<div class="hl-empty">Pilih video untuk highlight</div>{/if}
       </div>
-      <iframe bind:this={iframe} title="Preview Mokultur Highlight" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} class="hl-overlay"></iframe>
+      <iframe bind:this={iframe} title="Preview Highlight" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} class="hl-overlay"></iframe>
       {#if asset}
         <!-- svelte-ignore a11y-no-static-element-interactions -->
         <div class="drag-media" class:is-dragging={drag?.kind === 'media'} title="Geser untuk memindahkan video di dalam bingkai" style="top:{c.frameTop}px;height:{frameH}px"

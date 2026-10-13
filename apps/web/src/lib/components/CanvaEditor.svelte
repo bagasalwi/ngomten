@@ -27,6 +27,12 @@
   import MoreMenu from "./MoreMenu.svelte";
   import BrandKitApply from "./BrandKitApply.svelte";
   import { applyBrandKit, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
+  import {
+    REELS_CARD_ID, MUSIC_LYRICS_ID, HIGHLIGHT_ID, LOGO_CHOICE_LABELS, FOOTER_CHOICE_LABELS, brandAssets, brandCategory, brandGaps,
+    brandHandleLine, brandLabel, brandLogos, brandSocialFooterHtml, brandTemplateDefaults, resolveTemplateConfig,
+  } from "@mokusocial/template-engine";
+  import { get } from "svelte/store";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import type { OutputRenderState } from "$lib/workflow";
   import { previewMuted } from "$lib/preview-sound";
   import { isRenderedRole } from "$lib/asset-roles";
@@ -69,18 +75,28 @@
     }
   }
 
+  // The workspace brand: logos, handles and texts for presets, defaults and the preview.
+  // `brand` is the value when the editor opens (initial texts); `liveBrand` follows changes.
+  const workspaceBrandStore = useWorkspaceBrand();
+  const brand = get(workspaceBrandStore);
+  $: liveBrand = $workspaceBrandStore;
+  $: editorBrandAssets = brandAssets(liveBrand);
+  $: missingBrand = brandGaps(liveBrand);
+  /** The workspace's name for a template (its display name or the bank name), else `fallback`. */
+  const templateName = (id: string | undefined, fallback: string) => templates.find((template) => template.id === id)?.name || fallback;
+
   // Presets
   const presets = [
-    { ...REELS_CARD_DEFAULTS, id: "mokultur-reels-card", name: "Mokultur Reels Card", icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
-    { ...MUSIC_LYRICS_DEFAULTS, id: "mokultur-music-lyrics", name: "Mokultur Music", icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
-    { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: "Mokultur Highlight", icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
+    { ...REELS_CARD_DEFAULTS, ...brandTemplateDefaults("mokultur-reels-card", brand), id: "mokultur-reels-card", name: templateName(REELS_CARD_ID, "Reels Card"), icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
+    { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), id: "mokultur-music-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
+    { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
       templateId: "tmpl_mokultur_white_reels",
-      name: CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === "classic")?.name || "Mokultur Classic White",
+      name: templateName("tmpl_mokultur_white_reels", CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === "classic")?.name || "Classic White"),
       icon: "film",
-      desc: "Template resmi Mokultur: Dual logo atas, 16:9 reels tengah, badge #F1FF32, judul Inter bold.",
-      category: "Know Your Culture, Anime",
+      desc: "Logo brand di atas, video 16:9 di tengah, badge kategori, judul Inter tebal, dan sumber.",
+      category: brandCategory(brand, "Anime"),
       categoryBg: "#F1FF32",
       categoryColor: "#000000",
       headlineBg: "transparent",
@@ -135,7 +151,7 @@
       logoScale: 0.8,
       logoPosition: "right",
       badgeScale: 1.0,
-      taglineCopy: "MOKULTUR NEWS",
+      taglineCopy: brand.tagline,
       showSubtitle: true,
       footerType: "text",
       watermarkScale: 1.0,
@@ -192,7 +208,7 @@
       logoScale: 0.8,
       logoPosition: "right",
       badgeScale: 1.0,
-      taglineCopy: "MOKULTUR PERSPEKTIF",
+      taglineCopy: brandLabel(brand, "PERSPEKTIF"),
       showSubtitle: true,
       footerType: "text",
       watermarkScale: 1.0,
@@ -222,7 +238,7 @@
       logoScale: 0.8,
       logoPosition: "right",
       badgeScale: 1.0,
-      taglineCopy: "MOKULTUR",
+      taglineCopy: brand.watermark,
       showSubtitle: true,
       footerType: "official-socials",
       watermarkScale: 1.0,
@@ -240,13 +256,14 @@
     captions?.[0]?.structuredContent?.copyright?.[0] ||
     "";
 
-  const initialDefaults = getBuiltInTemplateDefaults(output?.templateId || output?.config?.layoutStyle || "mokultur-white");
+  // Code defaults plus the brand's texts, as new outputs get them (resolveTemplateConfig).
+  const initialDefaults = resolveTemplateConfig(output?.templateId || output?.config?.layoutStyle || "mokultur-white", undefined, undefined, brand);
 
   // Editor State
   let config: Record<string, any> = {
     aspectRatio: output?.config?.aspectRatio || "9:16",
     layoutStyle: output?.config?.layoutStyle || "mokultur-white",
-    category: output?.config?.category || "Know Your Culture, Anime",
+    category: output?.config?.category || brandCategory(brand, "Anime"),
     categoryBg: output?.config?.categoryBg || (output?.config?.layoutStyle === "mokultur-white" ? "#F1FF32" : "#F1FF32"),
     categoryColor: output?.config?.categoryColor || "#000000",
     headline:
@@ -275,7 +292,7 @@
            captions?.[0]?.structuredContent?.copyright?.[0] ||
            output?.config?.source ||
            `Sumber: ${sourceLabelByType[content?.sourceType] || "Materi pengguna"}`),
-    watermark: output?.config?.watermark || "@mokultur",
+    watermark: output?.config?.watermark || brand.instagram,
     mediaAssetId: output?.config?.mediaAssetId || "",
     mediaFit: output?.config?.mediaFit || initialDefaults.mediaFit || "blur-backdrop",
     mediaScale: output?.config?.mediaScale !== undefined ? output?.config?.mediaScale : Number(initialDefaults.mediaScale ?? 1.0),
@@ -294,7 +311,7 @@
     logoType: output?.config?.logoType || (output?.config?.layoutStyle === "mokultur-white" ? "dual" : "mokultur"),
     customLogoUrl: output?.config?.customLogoUrl || "",
     logoPosition: output?.config?.logoPosition || (output?.config?.layoutStyle === "mokultur-white" ? "center" : "right"),
-    taglineCopy: output?.config?.taglineCopy !== undefined ? output?.config?.taglineCopy : (output?.config?.layoutStyle === "breaking-bottom" ? "● LIVE UPDATE" : output?.config?.layoutStyle === "split" ? "MOKULTUR PERSPEKTIF" : output?.config?.layoutStyle === "headline-top" ? "MOKULTUR NEWS" : ""),
+    taglineCopy: output?.config?.taglineCopy !== undefined ? output?.config?.taglineCopy : (output?.config?.layoutStyle === "breaking-bottom" ? "● LIVE UPDATE" : output?.config?.layoutStyle === "split" ? brandLabel(brand, "PERSPEKTIF") : output?.config?.layoutStyle === "headline-top" ? brand.tagline : ""),
     showSubtitle: isPopCultureReel(String(output?.config?.layoutStyle || initialDefaults.layoutStyle || "")) ? true : (output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "mokultur-white")),
     footerType: output?.config?.footerType || (output?.config?.layoutStyle === "mokultur-white" ? "official-socials" : "text"),
     customFooterUrl: output?.config?.customFooterUrl || "",
@@ -310,13 +327,13 @@
 
   if (output?.config?.cover) config.cover = output.config.cover;
   if (isReelsCard(output?.templateId) || isReelsCard(output?.config?.layoutStyle)) {
-    config = { ...config, ...resolveReelsCard({ ...initialDefaults, ...output?.config }) };
+    config = { ...config, ...resolveReelsCard({ ...initialDefaults, ...output?.config }, brand) };
   }
   if (isMusicLyrics(output?.templateId) || isMusicLyrics(output?.config?.layoutStyle)) {
-    config = { ...config, ...resolveMusicLyrics({ ...initialDefaults, ...output?.config }) };
+    config = { ...config, ...resolveMusicLyrics({ ...initialDefaults, ...output?.config }, brand) };
   }
   if (isHighlight(output?.templateId) || isHighlight(output?.config?.layoutStyle)) {
-    // Generic fallbacks above (footer "text", logo "mokultur"…) do not apply to this layout.
+    // Generic fallbacks above (footer "text", main logo…) do not apply to this layout.
     config = { ...config, ...resolveHighlight({ ...initialDefaults, ...output?.config }) };
   }
   let cardPreviewIssue = "";
@@ -375,6 +392,11 @@
   function isActivePreset(p: any) {
     return config.layoutStyle === p.layoutStyle && (p.variantId ? config.variantId === p.variantId : !config.variantId || config.variantId === "classic");
   }
+  // The template switcher offers the workspace's enabled templates (and always the current one).
+  const presetTemplateId = (p: any): string | undefined => p.templateId || templateIdForSlug(p.id) || templateIdForSlug(p.layoutStyle);
+  $: knowsEnabled = templates.some((template) => typeof template?.isActive === "boolean");
+  $: enabledTemplateIds = new Set(templates.filter((template) => template?.isActive).map((template) => template.id));
+  $: visiblePresets = presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || ""));
   $: activePresetName = presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
   function exportDetailLabel(crf: number) {
     if (crf <= 18) return "Sangat tajam";
@@ -517,7 +539,7 @@
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
       // Song, credit and lyrics stay with this output when switching back and forth.
       const keep = Object.fromEntries(["songTitle", "songArtist", "songAlbum", "creditLine", "lyrics", "lyricsOffsetSeconds", "badge"].filter(key => config[key] !== undefined).map(key => [key, config[key]]));
-      config = { ...config, ...MUSIC_LYRICS_DEFAULTS, ...stored, ...keep, mediaAssetId: config.mediaAssetId, variantId: "classic" };
+      config = { ...config, ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), ...stored, ...keep, mediaAssetId: config.mediaAssetId, variantId: "classic" };
       triggerAutoSave();
       return;
     }
@@ -588,7 +610,7 @@
     if (
       config.layoutStyle === "mokultur-white" &&
       aiCopyright &&
-      (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@") || config.source === "MOKULTUR")
+      (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@") || (Boolean(brand.watermark) && config.source === brand.watermark))
     ) {
       config.source = aiCopyright;
       changed = true;
@@ -707,9 +729,11 @@
     }
   }
 
-  // Pre-defined color palette
+  // Pre-defined color palette: the brand's colours first, then the template palette.
   const colorPalette = [
-    { name: "Mokultur Neon Lime", hex: "#F1FF32" },
+    ...[{ name: "Sorotan brand", hex: brand.highlight }, { name: "Aksen brand", hex: brand.accent }, { name: "Tinta brand", hex: brand.ink }]
+      .filter((swatch) => swatch.hex && !["#F1FF32", "#000000"].includes(swatch.hex)),
+    { name: "Neon Lime", hex: "#F1FF32" },
     { name: "Hitam Pekat", hex: "#000000" },
     { name: "Putih Bersih", hex: "#FFFFFF" },
     { name: "Abu Slate", hex: "#334155" },
@@ -825,7 +849,7 @@
           <div class="ins-heading"><h3>Template reels</h3><span class="form-hint">{presets.length} pilihan</span></div>
           <p class="form-hint">Mengganti template mempertahankan judul, kategori, sumber, dan media.</p>
           <div class="d-grid gap-2">
-            {#each presets as p}
+            {#each visiblePresets as p}
               <button type="button" class="choice" aria-pressed={isActivePreset(p)} on:click={() => applyPreset(p)}>
                 <span class="preset-icon" aria-hidden="true">
                   {#if isReelsCard(p.id)}
@@ -908,7 +932,7 @@
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
           </div>
-          <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder="Contoh: Know Your Culture, Anime" class="form-control fw-semibold" />
+          <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder={`Contoh: ${brandCategory(liveBrand, "Anime")}`} class="form-control fw-semibold" />
           <p class="form-hint">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
         </section>
 
@@ -936,7 +960,7 @@
             </button>
           {/if}
           <label class="ins-label">Tagline redaksi
-            <input type="text" bind:value={config.taglineCopy} on:input={triggerAutoSave} placeholder="Contoh: MOKULTUR NEWS" class="form-control" />
+            <input type="text" bind:value={config.taglineCopy} on:input={triggerAutoSave} placeholder={`Contoh: ${liveBrand.tagline || "BERITA TERKINI"}`} class="form-control" />
             <span class="form-hint">Teks kecil pada bar berita, bila template memakainya.</span>
           </label>
         </section>
@@ -1120,13 +1144,16 @@
             <div class="ins-heading"><h3>Logo</h3></div>
             <label class="ins-label">Logo atas
               <select class="form-select" bind:value={config.logoType} on:change={triggerAutoSave}>
-                <option value="dual">Mokultur + Ngobrolin</option>
-                <option value="mokultur">Mokultur</option>
-                <option value="ngobrolin">Ngobrolin Kultur</option>
+                <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
+                <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
+                <option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option>
                 <option value="custom">Unggah logo sendiri</option>
-                <option value="none">Tanpa logo</option>
+                <option value="none">{LOGO_CHOICE_LABELS.none}</option>
               </select>
             </label>
+            {#if missingBrand.length}
+              <p class="form-hint brand-hint" role="note">Brand workspace belum lengkap ({missingBrand.join(" dan ")}), jadi bagian itu tidak tampil. Isi di <a href="/brand">halaman Brand</a> (admin workspace).</p>
+            {/if}
             {#if config.logoType === "custom"}
               <div class="upload-box">
                 {#if config.customLogoUrl}
@@ -1161,8 +1188,8 @@
             <div class="ins-heading"><h3>Footer</h3></div>
             <label class="ins-label">Isi footer
               <select class="form-select" bind:value={config.footerType} on:change={triggerAutoSave}>
-                <option value="official-socials">Gambar media sosial resmi</option>
-                <option value="logo-single">Logo Mokultur</option>
+                <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
+                <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
                 <option value="text">Teks watermark</option>
                 <option value="custom">Unggah gambar sendiri</option>
                 <option value="none">Tanpa footer</option>
@@ -1170,7 +1197,7 @@
             </label>
             {#if config.footerType === "text"}
               <label class="ins-label">Teks watermark
-                <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder="@mokultur" class="form-control" />
+                <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder={liveBrand.instagram || "@akun"} class="form-control" />
               </label>
             {/if}
             {#if config.footerType === "custom"}
@@ -1430,21 +1457,14 @@
           {@const wmH = Math.round(28 * (cw.watermarkScale || 1)) / 3}
           {@const sourceType = classicWhiteSourceType(cw)}
 
-          <!-- Top Logo (Dual / Single / Custom / None) -->
-          {#if cw.logoType !== "none"}
+          {@const cwLogos = brandLogos(editorBrandAssets, cw.logoType, cw.customLogoUrl)}
+
+          <!-- Top Logo: the brand's logos for logoType (brandLogos, as the renderer) -->
+          {#if cwLogos.length}
             <div style="top: {70 / 3}px; left: 0; width: 360px; {cwShift('logo', cw)}" data-cw-part="logo" class="absolute z-20 flex items-center {cw.logoPosition === 'left' ? 'justify-start' : cw.logoPosition === 'right' ? 'justify-end' : 'justify-center'} pointer-events-none">
-              {#if cw.logoType === "dual"}
-                <div class="flex items-center" style="gap: {16 / 3}px;">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if cw.logoType === "mokultur"}
-                <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-              {:else if cw.logoType === "ngobrolin"}
-                <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin Kultur" class="object-contain" style="height: {logoH}px;" />
-              {:else if cw.logoType === "custom" && cw.customLogoUrl}
-                <img src={cw.customLogoUrl} alt="Custom Logo" class="object-contain" style="height: {logoH}px;" />
-              {/if}
+              <div class="flex items-center" style="gap: {16 / 3}px;">
+                {#each cwLogos as logo}<img src={logo.src} alt={logo.alt} class="object-contain" style="height: {logoH}px;" />{/each}
+              </div>
             </div>
           {/if}
 
@@ -1455,7 +1475,7 @@
           >
             <!-- Category Pills in #F1FF32 (Pill Standar, Bersih Tanpa Shadow / Bukan Italic) -->
             <div class="flex items-center justify-center flex-wrap" data-cw-part="badge" style="gap: {8 / 3}px; {cwShift('badge', cw)}">
-              {#each (cw.category || "Know Your Culture, Anime").split(/[,/]/) as cat}
+              {#each (cw.category || "BERITA KULTUR").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-bold inline-block"
@@ -1485,24 +1505,28 @@
               </p>
             {/if}
 
-            <!-- Source / Legal line (Based on AI Copyright); empty renders as @mokultur, like the video. -->
+            <!-- Source / Legal line (Based on AI Copyright); empty renders as the brand's Instagram handle, like the video. -->
             <div class="font-['Inter'] font-extrabold uppercase text-center" data-cw-part="source" style="font-size: {sourceType.fontSize / 3}px; line-height: normal; color: #111827; letter-spacing: {sourceType.letterSpacing / 3}px; max-width: {940 / 3}px; margin-top: {2 / 3}px; overflow-wrap: anywhere; {cwShift('source', cw)}">
-              {cw.source || "@mokultur"}
+              {cw.source || liveBrand.instagram}
             </div>
           </div>
 
-          <!-- Bottom Footer Branding (Gambar Footer Mokultur Scalable / Logo / Text) -->
+          <!-- Bottom Footer: the brand's social footer image (or its handles), main logo, upload or text -->
           {#if cw.footerType !== "none"}
             <!-- 50 px above the bottom of the 1920 px canvas (the full 640 px box, not the bordered frame). -->
             <div class="absolute z-20 flex items-end justify-center pointer-events-none text-center" data-cw-part="footer" style="left: 0; top: 0; width: 360px; height: 640px; padding-bottom: {50 / 3}px; {cwShift('footer', cw)}">
               {#if cw.footerType === "official-socials"}
-                <img src="/logos/footer-mokultur.png" alt="Mokultur Footer" class="object-contain" style="height: {wmH}px;" />
+                {#if editorBrandAssets.socialFooter}
+                  <img src={editorBrandAssets.socialFooter} alt={brandHandleLine(liveBrand)} class="object-contain" style="height: {wmH}px;" />
+                {:else}
+                  {@html brandSocialFooterHtml(liveBrand, { fontSize: `${(wmH * 0.75).toFixed(2)}px`, color: "#000000" })}
+                {/if}
               {:else if cw.footerType === "logo-single"}
-                <img src="/logos/logo-mokultur.png" alt="Mokultur Logo" class="object-contain" style="height: {wmH}px;" />
+                {#if editorBrandAssets.primaryLogo}<img src={editorBrandAssets.primaryLogo} alt={liveBrand.primaryLogoName || liveBrand.name} class="object-contain" style="height: {wmH}px;" />{/if}
               {:else if cw.footerType === "custom" && cw.customFooterUrl}
                 <img src={cw.customFooterUrl} alt="Custom Footer" class="object-contain" style="height: {wmH}px;" />
               {:else if cw.footerType === "text"}
-                <span class="font-mono font-black uppercase" style="font-size: {Math.round(20 * (cw.watermarkScale || 1)) / 3}px; letter-spacing: {2 / 3}px; color: #64748B;">{cw.watermark || 'MOKULTUR'}</span>
+                <span class="font-mono font-black uppercase" style="font-size: {Math.round(20 * (cw.watermarkScale || 1)) / 3}px; letter-spacing: {2 / 3}px; color: #64748B;">{cw.watermark || liveBrand.watermark || liveBrand.instagram}</span>
               {/if}
             </div>
           {/if}
@@ -1513,35 +1537,19 @@
           {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
           {@const bScale = config.badgeScale || 1.0}
 
+          {@const darkLogos = brandLogos(editorBrandAssets, config.logoType, config.customLogoUrl)}
+          {@const markText = config.watermark || liveBrand.watermark}
+
           <!-- Top Right Logo or Watermark -->
-          {#if config.logoType !== "none"}
+          {#if darkLogos.length}
             <div class="absolute top-4 right-4 z-20 flex items-center justify-end pointer-events-none transition-all">
-              {#if config.logoType === "dual"}
-                <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "mokultur"}
-                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "ngobrolin"}
-                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "custom" && config.customLogoUrl}
-                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.watermark}
-                <div class="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest border border-white/10">
-                  {config.watermark}
-                </div>
-              {/if}
+              <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                {#each darkLogos as logo}<img src={logo.src} alt={logo.alt} class="object-contain" style="height: {logoH}px;" />{/each}
+              </div>
             </div>
-          {:else if config.watermark}
+          {:else if markText}
             <div class="absolute top-4 right-4 z-20 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest border border-white/10">
-              {config.watermark}
+              {markText}
             </div>
           {/if}
 
@@ -1583,6 +1591,7 @@
 
         {:else if config.layoutStyle === "split"}
           {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
+          {@const splitLogos = brandLogos(editorBrandAssets, config.logoType, config.customLogoUrl)}
           {@const bScale = config.badgeScale || 1.0}
 
           <!-- Split View Top Bar -->
@@ -1601,23 +1610,12 @@
             </div>
 
             <!-- Logo or Watermark -->
-            {#if config.logoType !== "none"}
-              {#if config.logoType === "dual"}
-                <div class="flex items-center gap-1.5">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "mokultur"}
-                <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-              {:else if config.logoType === "ngobrolin"}
-                <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-              {:else if config.logoType === "custom" && config.customLogoUrl}
-                <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
-              {:else if config.watermark}
-                <span class="text-[10px] font-black tracking-widest text-slate-400">{config.watermark}</span>
-              {/if}
-            {:else if config.watermark}
-              <span class="text-[10px] font-black tracking-widest text-slate-400">{config.watermark}</span>
+            {#if splitLogos.length}
+              <div class="flex items-center gap-1.5">
+                {#each splitLogos as logo}<img src={logo.src} alt={logo.alt} class="object-contain" style="height: {logoH}px;" />{/each}
+              </div>
+            {:else if config.watermark || liveBrand.watermark}
+              <span class="text-[10px] font-black tracking-widest text-slate-400">{config.watermark || liveBrand.watermark}</span>
             {/if}
           </div>
 
@@ -1638,7 +1636,7 @@
             {/if}
             <div class="flex items-center justify-between pt-2 border-t border-white/10 text-[9px] text-slate-400 font-mono">
               <span class="text-truncate">{config.source}</span>
-              <span class="font-bold text-slate-300">{config.taglineCopy || "MOKULTUR PERSPEKTIF"}</span>
+              <span class="font-bold text-slate-300">{config.taglineCopy || brandLabel(liveBrand, "PERSPEKTIF")}</span>
             </div>
           </div>
 
@@ -1647,9 +1645,13 @@
             {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
             <div class="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
               {#if config.footerType === "official-socials"}
-                <img src="/logos/footer-mokultur.png" alt="Footer" class="object-contain invert opacity-90" style="height: {wmH}px;" />
+                {#if editorBrandAssets.socialFooter}
+                  <img src={editorBrandAssets.socialFooter} alt={brandHandleLine(liveBrand)} class="object-contain invert opacity-90" style="height: {wmH}px;" />
+                {:else}
+                  {@html brandSocialFooterHtml(liveBrand, { fontSize: `${(wmH * 0.75).toFixed(2)}px`, color: "#FFFFFF" })}
+                {/if}
               {:else if config.footerType === "logo-single"}
-                <img src="/logos/logo-mokultur.png" alt="Logo" class="object-contain" style="height: {wmH}px;" />
+                {#if editorBrandAssets.primaryLogo}<img src={editorBrandAssets.primaryLogo} alt="Logo" class="object-contain" style="height: {wmH}px;" />{/if}
               {:else if config.footerType === "custom" && config.customFooterUrl}
                 <img src={config.customFooterUrl} alt="Footer" class="object-contain" style="height: {wmH}px;" />
               {/if}
@@ -1661,35 +1663,18 @@
           {@const bScale = config.badgeScale || 1.0}
           {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
 
+          {@const cineLogos = brandLogos(editorBrandAssets, config.logoType, config.customLogoUrl)}
+
           <!-- Cinematic Logo or Watermark -->
-          {#if config.logoType !== "none"}
+          {#if cineLogos.length}
             <div class="absolute top-4 right-4 z-20 pointer-events-none">
-              {#if config.logoType === "dual"}
-                <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "mokultur"}
-                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "ngobrolin"}
-                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.logoType === "custom" && config.customLogoUrl}
-                <div class="bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
-                  <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
-                </div>
-              {:else if config.watermark}
-                <div class="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest">
-                  {config.watermark}
-                </div>
-              {/if}
+              <div class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border border-white/10">
+                {#each cineLogos as logo}<img src={logo.src} alt={logo.alt} class="object-contain" style="height: {logoH}px;" />{/each}
+              </div>
             </div>
-          {:else if config.watermark}
+          {:else if config.watermark || liveBrand.watermark}
             <div class="absolute top-4 right-4 z-20 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-black text-white tracking-widest">
-              {config.watermark}
+              {config.watermark || liveBrand.watermark}
             </div>
           {/if}
 
@@ -1730,13 +1715,17 @@
           {#if config.footerType !== "none"}
             <div class="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
               {#if config.footerType === "official-socials"}
-                <img src="/logos/footer-mokultur.png" alt="Footer" class="object-contain invert opacity-90" style="height: {wmH}px;" />
+                {#if editorBrandAssets.socialFooter}
+                  <img src={editorBrandAssets.socialFooter} alt={brandHandleLine(liveBrand)} class="object-contain invert opacity-90" style="height: {wmH}px;" />
+                {:else}
+                  {@html brandSocialFooterHtml(liveBrand, { fontSize: `${(wmH * 0.75).toFixed(2)}px`, color: "#FFFFFF" })}
+                {/if}
               {:else if config.footerType === "logo-single"}
-                <img src="/logos/logo-mokultur.png" alt="Logo" class="object-contain" style="height: {wmH}px;" />
+                {#if editorBrandAssets.primaryLogo}<img src={editorBrandAssets.primaryLogo} alt="Logo" class="object-contain" style="height: {wmH}px;" />{/if}
               {:else if config.footerType === "custom" && config.customFooterUrl}
                 <img src={config.customFooterUrl} alt="Footer" class="object-contain" style="height: {wmH}px;" />
               {:else if config.footerType === "text"}
-                <span class="font-mono font-black text-slate-400 tracking-widest text-[8px] uppercase">{config.watermark || '@mokultur'}</span>
+                <span class="font-mono font-black text-slate-400 tracking-widest text-[8px] uppercase">{config.watermark || liveBrand.watermark || liveBrand.instagram}</span>
               {/if}
             </div>
           {/if}
@@ -1745,6 +1734,7 @@
           {@const logoH = Math.round(16 * (config.logoScale || 0.8))}
           {@const bScale = config.badgeScale || 1.0}
           {@const wmH = Math.round(9.5 * (config.watermarkScale || 1.0))}
+          {@const topLogos = brandLogos(editorBrandAssets, config.logoType, config.customLogoUrl)}
 
           <!-- Top Section -->
           <div class="absolute top-4 left-3 right-3 z-20 space-y-2 pointer-events-none">
@@ -1763,23 +1753,12 @@
               </div>
 
               <!-- Logo or Watermark -->
-              {#if config.logoType !== "none"}
-                {#if config.logoType === "dual"}
-                  <div class="flex items-center gap-1.5">
-                    <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                    <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                  </div>
-                {:else if config.logoType === "mokultur"}
-                  <img src="/logos/logo-mokultur.png" alt="Mokultur" class="object-contain" style="height: {logoH}px;" />
-                {:else if config.logoType === "ngobrolin"}
-                  <img src="/logos/logo-ngobrolin.png" alt="Ngobrolin" class="object-contain" style="height: {logoH}px;" />
-                {:else if config.logoType === "custom" && config.customLogoUrl}
-                  <img src={config.customLogoUrl} alt="Logo" class="object-contain" style="height: {logoH}px;" />
-                {:else if config.watermark}
-                  <span class="text-[10px] font-black tracking-widest text-slate-300 drop-shadow">{config.watermark}</span>
-                {/if}
-              {:else if config.watermark}
-                <span class="text-[10px] font-black tracking-widest text-slate-300 drop-shadow">{config.watermark}</span>
+              {#if topLogos.length}
+                <div class="flex items-center gap-1.5">
+                  {#each topLogos as logo}<img src={logo.src} alt={logo.alt} class="object-contain" style="height: {logoH}px;" />{/each}
+                </div>
+              {:else if config.watermark || liveBrand.watermark}
+                <span class="text-[10px] font-black tracking-widest text-slate-300 drop-shadow">{config.watermark || liveBrand.watermark}</span>
               {/if}
             </div>
 
@@ -1805,7 +1784,7 @@
             {/if}
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400 {config.showSubtitle && config.subtitle ? 'pt-1.5 border-t border-white/10' : ''}">
               <span class="text-truncate">{config.source}</span>
-              <span class="font-bold text-slate-200">{config.taglineCopy || "MOKULTUR NEWS"}</span>
+              <span class="font-bold text-slate-200">{config.taglineCopy || liveBrand.tagline}</span>
             </div>
           </div>
 
@@ -1813,9 +1792,13 @@
           {#if config.footerType !== "none" && config.footerType !== "text"}
             <div class="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center pointer-events-none text-center">
               {#if config.footerType === "official-socials"}
-                <img src="/logos/footer-mokultur.png" alt="Footer" class="object-contain invert opacity-90" style="height: {wmH}px;" />
+                {#if editorBrandAssets.socialFooter}
+                  <img src={editorBrandAssets.socialFooter} alt={brandHandleLine(liveBrand)} class="object-contain invert opacity-90" style="height: {wmH}px;" />
+                {:else}
+                  {@html brandSocialFooterHtml(liveBrand, { fontSize: `${(wmH * 0.75).toFixed(2)}px`, color: "#FFFFFF" })}
+                {/if}
               {:else if config.footerType === "logo-single"}
-                <img src="/logos/logo-mokultur.png" alt="Logo" class="object-contain" style="height: {wmH}px;" />
+                {#if editorBrandAssets.primaryLogo}<img src={editorBrandAssets.primaryLogo} alt="Logo" class="object-contain" style="height: {wmH}px;" />{/if}
               {:else if config.footerType === "custom" && config.customFooterUrl}
                 <img src={config.customFooterUrl} alt="Footer" class="object-contain" style="height: {wmH}px;" />
               {/if}

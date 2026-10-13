@@ -1,7 +1,10 @@
 <script lang="ts">
   import HexColorControl from "./HexColorControl.svelte";
   import { createEventDispatcher } from "svelte";
-  import { EDITORIAL_FONT_OPTIONS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
+  import { EDITORIAL_FONT_OPTIONS, FOOTER_CHOICE_LABELS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
+  // A text footer without its own text shows the workspace brand's Instagram handle.
+  const workspaceBrand = useWorkspaceBrand();
 
   export let value: EditorialStyleOverrides | Record<string, any> = {};
   export let source = "";
@@ -336,8 +339,8 @@
         <label class="ins-label">Footer
           <select aria-label="Isi footer" class="form-select" value={(value as any).footerType || ""} on:change={(event) => setTop("footerType", event.currentTarget.value || undefined)}>
             <option value="">Bawaan template</option>
-            <option value="official-socials">Gambar media sosial resmi</option>
-            <option value="logo-single">Logo Mokultur</option>
+            <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
+            <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
             <option value="text">Teks</option>
             <option value="custom">Unggah gambar sendiri</option>
             <option value="none">Tanpa footer</option>
@@ -347,7 +350,7 @@
       {#if (value as any).footerType === "text"}
         <div class="col-12">
           <label class="ins-label">Teks footer
-            <input type="text" class="form-control" maxlength="60" value={(value as any).footerText ?? "@mokultur"} on:input={(event) => setTop("footerText", event.currentTarget.value)} placeholder="@mokultur" />
+            <input type="text" class="form-control" maxlength="60" value={(value as any).footerText ?? $workspaceBrand.instagram} on:input={(event) => setTop("footerText", event.currentTarget.value)} placeholder={$workspaceBrand.instagram || "@akun"} />
           </label>
         </div>
       {/if}

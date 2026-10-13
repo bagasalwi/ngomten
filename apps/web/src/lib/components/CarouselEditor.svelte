@@ -16,6 +16,10 @@
   import { capitalizeWords } from "$lib/text";
   import { editorialInputFor } from "$lib/editorial-input";
   import { isRenderedRole } from "$lib/asset-roles";
+  import { brandLabel } from "@mokusocial/template-engine";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
+  // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
+  const workspaceBrand = useWorkspaceBrand();
 
   /** Page data; slides and assets are updated optimistically through this binding. */
   export let data: any;
@@ -492,8 +496,8 @@
           </div>
         {:else if currentSlide.templateSlideType === "cover"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
-            <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[10px]">{currentSlide.content.badge || "MOKULTUR"}</span>
-            <span>MOKULTUR</span>
+            <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[10px]">{currentSlide.content.badge || brandLabel($workspaceBrand, "KULTUR")}</span>
+            <span>{$workspaceBrand.watermark}</span>
           </div>
           <div class="my-auto space-y-3">
             <div class="w-10 h-1 bg-[#F1FF32]"></div>
@@ -506,7 +510,7 @@
           </div>
         {:else if currentSlide.templateSlideType === "textImage"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
-            <span>MOKULTUR TAFSIR</span>
+            <span>{brandLabel($workspaceBrand, "TAFSIR")}</span>
             <span>{String(currentSlide.position).padStart(2, "0")} / {String(currentSlides.length).padStart(2, "0")}</span>
           </div>
           <div class="my-auto space-y-3">
@@ -519,8 +523,8 @@
             <p class="text-[11px] text-slate-300 leading-relaxed line-clamp-4">{currentSlide.content.body || "Body narrative..."}</p>
           </div>
           <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
-            <span>{currentSlide.content.source || "Mokultur Arsip"}</span>
-            <span>@mokultur</span>
+            <span>{currentSlide.content.source || [$workspaceBrand.name, "Arsip"].filter(Boolean).join(" ")}</span>
+            <span>{$workspaceBrand.instagram}</span>
           </div>
         {:else if currentSlide.templateSlideType === "quote"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
@@ -534,8 +538,8 @@
             <div class="text-[10px] text-slate-400">{currentSlide.content.note || ""}</div>
           </div>
           <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
-            <span>MOKULTUR PERSPEKTIF</span>
-            <span>@mokultur</span>
+            <span>{brandLabel($workspaceBrand, "PERSPEKTIF")}</span>
+            <span>{$workspaceBrand.instagram}</span>
           </div>
         {:else if currentSlide.templateSlideType === "closing"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
@@ -543,13 +547,13 @@
             <span>{String(currentSlide.position).padStart(2, "0")} / {String(currentSlides.length).padStart(2, "0")}</span>
           </div>
           <div class="my-auto text-center space-y-4 px-4">
-            <div class="text-2xl font-black tracking-widest text-white border-b-2 border-[#F1FF32] pb-2 inline-block">MOKULTUR</div>
-            <p class="text-xs text-slate-300">{currentSlide.content.cta || "Follow @mokultur"}</p>
-            <div class="inline-block bg-white/10 px-3 py-1 rounded-full text-xs font-bold">{currentSlide.content.handle || "@mokultur"}</div>
+            <div class="text-2xl font-black tracking-widest text-white border-b-2 border-[#F1FF32] pb-2 inline-block">{currentSlide.content.logo || $workspaceBrand.watermark}</div>
+            <p class="text-xs text-slate-300">{currentSlide.content.cta || ($workspaceBrand.instagram ? `Follow ${$workspaceBrand.instagram}` : "")}</p>
+            <div class="inline-block bg-white/10 px-3 py-1 rounded-full text-xs font-bold">{currentSlide.content.handle || $workspaceBrand.instagram}</div>
           </div>
           <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-white/10 pt-3">
             <span>Simpan & Bagikan</span>
-            <span>© MOKULTUR</span>
+            <span>{$workspaceBrand.watermark ? `© ${$workspaceBrand.watermark}` : ""}</span>
           </div>
         {/if}
       {/if}

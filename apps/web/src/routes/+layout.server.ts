@@ -1,4 +1,6 @@
 import type { LayoutServerLoad } from "./$types";
+import { workspaceBrand } from "@mokusocial/content-engine";
+import { EMPTY_BRAND } from "@mokusocial/template-engine";
 
 export const load: LayoutServerLoad = async ({ locals }) => {
   const user = locals.user;
@@ -17,5 +19,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
     workspaceRole: locals.membership?.role ?? null,
     workspaces: locals.workspaces ?? [],
     isAppAdmin: user?.role === "admin",
+    /** The active workspace's brand identity, for previews and editors (empty without a workspace). */
+    brand: locals.workspace ? await workspaceBrand(locals.workspace.id) : EMPTY_BRAND,
   };
 };

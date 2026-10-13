@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from "svelte";
-  import { renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";
   export let config: Record<string, any>;
@@ -15,11 +16,13 @@
   let time = 0, playing = false, measuredDuration = 0;
   let layoutIssue = "", mediaIssue = "";
   let previousAsset = "";
-  $: c = resolveReelsCard(config);
+  // The workspace brand gives the logos, the social footer and the default category.
+  const workspaceBrand = useWorkspaceBrand();
+  $: c = resolveReelsCard(config, $workspaceBrand);
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
   $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
   $: validationIssue = validateReelsCard(c, duration);
-  $: html = validationIssue ? "" : renderReelsCardHtml(c);
+  $: html = validationIssue ? "" : renderReelsCardHtml(c, "all", brandRenderAssets($workspaceBrand));
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? 'Pilih media utama sebelum render.' : '');
   $: dispatch('validation', issue);
   $: visible = reelsCardShown(c, time, duration);
@@ -198,7 +201,7 @@
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video atau foto untuk Reels</div>{/if}
     </div>
-    <iframe bind:this={iframe} title="Preview Mokultur Reels Card" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
+    <iframe bind:this={iframe} title="Preview Reels Card" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
     {#if asset}
       <!-- svelte-ignore a11y-no-static-element-interactions -->
       <div class="drag-media" class:is-dragging={drag?.kind === 'media'} title="Geser untuk memindahkan video"

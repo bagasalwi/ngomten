@@ -1,4 +1,4 @@
-import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, normalizeBrand, renderImageSlideHtml } from "@mokusocial/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -23,6 +23,8 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
     logoUrl: manifest.logoUrl,
     logoAltUrl: manifest.logoAltUrl,
     footerUrl: manifest.footerUrl,
+    // Handles and texts of the output's workspace brand (the manifest carries its name too).
+    brand: normalizeBrand(manifest.brand, manifest.brand?.name),
     style: mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>),
   });
 }
@@ -144,7 +146,7 @@ function drawVideoFrame(context: CanvasRenderingContext2D, video: HTMLVideoEleme
     context.drawImage(video, (width - drawWidth) / 2, (mediaHeight - drawHeight) / 2, drawWidth, drawHeight);
   }
   const config = manifest.config || {};
-  const category = String(config.category || config.badge || "MOKULTUR");
+  const category = String(config.category || config.badge || manifest.brand?.watermark || "");
   const headline = String(config.headline || config.title || "");
   const source = String(config.source || "");
   context.fillStyle = "#f7f0df";

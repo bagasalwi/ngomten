@@ -2,7 +2,7 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine, workspaceBrand } from "@mokusocial/content-engine";
 import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/shared";
 import { eq, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -10,7 +10,8 @@ import { getStorageProvider } from "@mokusocial/storage";
 import { templateRegistry } from "@mokusocial/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
-  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
   const [output] = await db
     .select()
     .from(schema.contentOutputs)
@@ -72,6 +73,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   const renderId = `rnd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const dimensions = templateRegistry.get(output.templateId || "")?.dimensions || (output.type === ContentType.VIDEO ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 });
   const storage = getStorageProvider();
+  const brand = await workspaceBrand(workspace.id);
   const manifest: ClientRenderManifest = {
     version: 1,
     renderId,
@@ -90,9 +92,11 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     config: output.config || {},
     slides: slides.map((slide) => ({ id: slide.id, position: slide.position, templateSlideType: slide.templateSlideType, content: slide.content, styleOverrides: slide.styleOverrides })),
     sources: sourceAssets.map((asset) => ({ id: asset.id, type: asset.type, mimeType: asset.mimeType, url: storage.getUrl(asset.storageKey), width: asset.width, height: asset.height, duration: asset.duration })),
-    logoUrl: "/logos/logo-mokultur.png",
-    logoAltUrl: "/logos/logo-ngobrolin.png",
-    footerUrl: "/logos/footer-mokultur.png",
+    // The output's workspace brand: its logo and footer files (served same-origin) and texts.
+    logoUrl: brand.primaryLogoUrl,
+    logoAltUrl: brand.secondaryLogoUrl,
+    footerUrl: brand.socialFooterUrl,
+    brand: { ...brand },
     limits: { maxArtifactBytes: output.type === ContentType.VIDEO ? 300 * 1024 * 1024 : 25 * 1024 * 1024, maxVideoDurationSeconds: 180 },
   };
 

@@ -10,6 +10,9 @@
   import BrandKitApply from "./BrandKitApply.svelte";
   import { applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import { isRenderedRole } from "$lib/asset-roles";
+  import { FOOTER_CHOICE_LABELS } from "@mokusocial/template-engine";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
+  const workspaceBrand = useWorkspaceBrand();
 
   /**
    * Easy mode: five fields (gambar, kategori, judul, sumber, byline) over the
@@ -263,9 +266,9 @@
         <span class="easy-label"><h3>Footer</h3></span>
         <select class="form-select" value={slide.styleOverrides?.footerType || ""} on:change={(event) => setStyle("footerType", event.currentTarget.value || undefined)}>
           <option value="">Bawaan template</option>
-          <option value="official-socials">Gambar media sosial resmi</option>
-          <option value="logo-single">Logo Mokultur</option>
-          <option value="text">Teks @mokultur</option>
+          <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
+          <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
+          <option value="text">Teks {$workspaceBrand.instagram || "akun"}</option>
           <option value="none">Tanpa footer</option>
         </select>
       </label>
