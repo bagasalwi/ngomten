@@ -385,7 +385,14 @@ function lyricsRowsHtml(c: MusicLyricsConfig, line: TimedLine, time: number): st
   const o = c.lyricsOutlineWidth;
   const outline = c.lyricsBox || !o ? "" : `text-shadow:${[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.41], [0, 1.41], [-1.41, 0], [1.41, 0]].map(([x, y]) => `${(x * o).toFixed(1)}px ${(y * o).toFixed(1)}px 0 ${c.lyricsOutlineColor}`).join(",")};`;
   const box = c.lyricsBox ? `background:${rgba(c.lyricsBoxColor, c.lyricsBoxOpacity)};padding:${Math.max(8, o * 3) * .6}px ${Math.max(8, o * 3)}px;-webkit-box-decoration-break:clone;box-decoration-break:clone;` : "";
-  const text = (value: string) => esc(value).replace(/\n/g, "<br>");
+  // A Latin font draws Japanese runs in the fallback at the fallback's own ASS size, as libass
+  // does after `\fn` (the browser would otherwise use the Latin font's size for them).
+  const fallback = !font.japanese && font.family !== LYRICS_FONT_DEFAULT ? lyricsFont(LYRICS_CJK_FALLBACK) : null;
+  const cjkRuns = new RegExp(`${CJK_CHAR.source}+`, "g");
+  const text = (value: string) => {
+    const html = esc(value).replace(/\n/g, "<br>");
+    return fallback ? html.replace(cjkRuns, (run) => `<span style="font-family:'${fallback.family}',sans-serif;font-size:${(fallback.assEm / font.assEm).toFixed(4)}em">${run}</span>`) : html;
+  };
   const romajiKaraoke = c.lyricsKaraoke && c.lyricsKaraokeRomanized === true && c.lyricsShowRomanized && !!line.romanized?.trim();
   const mainSpans = romajiKaraoke ? karaokeMainSpans(line) : null;
   let main: string;
@@ -402,9 +409,9 @@ function lyricsRowsHtml(c: MusicLyricsConfig, line: TimedLine, time: number): st
     const fill = spanFill(line, time);
     if (CJK_CHAR.test(line.text)) {
       const fills = sweepRows(rows, fill, size);
-      main = rows.map((row, index) => karaokePiece(esc(row), fills[index], c.lyricsTextColor, c.lyricsHighlightColor)).join("<br>");
+      main = rows.map((row, index) => karaokePiece(text(row), fills[index], c.lyricsTextColor, c.lyricsHighlightColor)).join("<br>");
     } else {
-      main = karaokeProgress({ ...line, text: upper(line.text), words: undefined }, time).map(({ text: word, fill: share }) => karaokePiece(esc(word), share, c.lyricsTextColor, c.lyricsHighlightColor)).join("");
+      main = karaokeProgress({ ...line, text: upper(line.text), words: undefined }, time).map(({ text: word, fill: share }) => karaokePiece(text(word), share, c.lyricsTextColor, c.lyricsHighlightColor)).join("");
     }
   } else {
     main = text(wrapCjkText(upper(line.text), size, maxWidth));
