@@ -6,7 +6,7 @@ import { workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import {
-  isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isHighlight, validateHighlight,
+  isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight,
   pickTemplateDefaultConfig,
   resolveTemplateConfig,
   validateTemplateDefaultConfig,
@@ -40,6 +40,10 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   }
   if (isMusicLyrics(template.id)) {
     const issue = validateMusicLyrics(defaultConfig);
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isMusicLayout(template.id)) {
+    const issue = validateMusicLayout(defaultConfig);
     if (issue) return json({ error: issue }, { status: 400 });
   }
   if (isHighlight(template.id)) {

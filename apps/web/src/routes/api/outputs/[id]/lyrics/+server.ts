@@ -4,14 +4,14 @@ import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType, type LyricsResolvePayload } from "@mokusocial/shared";
-import { isMusicLyrics, type MusicLyricsState } from "@mokusocial/template-engine";
+import { isMusicTemplate, type MusicLyricsState } from "@mokusocial/template-engine";
 import { eq } from "drizzle-orm";
 
 async function loadMusicOutput(id: string) {
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, id)).limit(1);
   if (!output) throw error(404, "Output not found");
   const config = (output.config || {}) as Record<string, any>;
-  if (!isMusicLyrics(output.templateId) && !isMusicLyrics(config.layoutStyle)) throw error(400, "Output ini tidak memakai template Music.");
+  if (!isMusicTemplate(output.templateId) && !isMusicTemplate(config.layoutStyle)) throw error(400, "Output ini tidak memakai template Music.");
   return { output, config };
 }
 

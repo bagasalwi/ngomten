@@ -1,4 +1,4 @@
-import { HIGHLIGHT_ID, IMAGE_DESIGNS, REELS_CARD_ID } from "@mokusocial/template-engine";
+import { HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID } from "@mokusocial/template-engine";
 
 /** Output formats a new content can start with ("Buat juga" on /content/new). */
 export type OutputFormat = "video" | "carousel" | "single";
@@ -18,6 +18,7 @@ export const VIDEO_OUTPUT_TEMPLATES: ReadonlyArray<{ id: string; name: string }>
   { id: "tmpl_culture_collage_reels", name: "Culture Collage" },
   { id: "tmpl_mokultur_music_lyrics", name: "Music" },
   { id: HIGHLIGHT_ID, name: "Highlight" },
+  ...MUSIC_LAYOUTS.map(({ id, name }) => ({ id, name })),
 ];
 
 /** The templates the app already starts each format with (worker reel, upload image default). */

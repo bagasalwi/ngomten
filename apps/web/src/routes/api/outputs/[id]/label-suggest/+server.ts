@@ -4,7 +4,7 @@ import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@mokusocial/database";
 import { identifySong, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { searchWebForCaption, formatSearchResultsForPrompt } from "@mokusocial/caption-engine";
-import { isHighlight, isMusicLyrics } from "@mokusocial/template-engine";
+import { isHighlight, isMusicTemplate } from "@mokusocial/template-engine";
 import { and, desc, eq } from "drizzle-orm";
 import { suggestHighlightLabel, type KnownSong } from "$lib/server/label-suggest";
 
@@ -27,7 +27,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
         .from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId)).orderBy(desc(schema.contentOutputs.updatedAt));
       for (const sibling of siblings) {
         const c = (sibling.config || {}) as Record<string, any>;
-        if (isMusicLyrics(sibling.templateId) || isMusicLyrics(c.layoutStyle)) songs.push({ title: c.songTitle, artist: c.songArtist, source: "music" });
+        if (isMusicTemplate(sibling.templateId) || isMusicTemplate(c.layoutStyle)) songs.push({ title: c.songTitle, artist: c.songArtist, source: "music" });
       }
       // Before migration 0011 there is no transcripts table; the AI path still works.
       const lyrics = await db.select({ details: schema.transcripts.details }).from(schema.transcripts)

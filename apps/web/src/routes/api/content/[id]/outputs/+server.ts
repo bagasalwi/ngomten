@@ -1,4 +1,4 @@
-import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
+import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
@@ -35,6 +35,10 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   }
   if (isMusicLyrics(body.templateId) || isMusicLyrics(body.config?.layoutStyle)) {
     const issue = validateMusicLyrics(body.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isMusicLayout(body.templateId) || isMusicLayout(body.config?.layoutStyle)) {
+    const issue = validateMusicLayout(body.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
   }
   if (isHighlight(body.templateId) || isHighlight(body.config?.layoutStyle)) {
