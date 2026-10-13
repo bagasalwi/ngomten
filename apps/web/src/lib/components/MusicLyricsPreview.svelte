@@ -4,7 +4,11 @@
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
+  import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
+  import { MUSIC_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, musicSelection, onCanvas, type MusicPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SelectionFrame from "./SelectionFrame.svelte";
+  import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
   export let config: Record<string, any>;
   export let asset: any = null;
@@ -28,7 +32,7 @@
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? 'Pilih media utama sebelum render.' : '');
   $: dispatch('validation', issue);
   $: lines = effectiveLyricLines(c, duration);
-  $: lyricsHtml = musicLyricsBlockHtml({ ...c, lyricsMarginV: live.lyricsMarginV ?? c.lyricsMarginV }, lines, time);
+  $: lyricsHtml = musicLyricsBlockHtml({ ...c, ...live }, lines, time);
   $: musicPlayhead.set(time);
   $: if ($musicSeek !== null) { seek($musicSeek); musicSeek.set(null); }
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
@@ -41,15 +45,20 @@
   let live: Record<string, number> = {};
   let cardBox: { left: number; top: number; width: number; height: number } | null = null;
   let logoBox: { left: number; top: number; width: number; height: number } | null = null;
-  $: mediaX = live.mediaOffsetX ?? c.mediaOffsetX;
-  $: mediaY = live.mediaOffsetY ?? c.mediaOffsetY;
-  $: mediaStyle = `position:absolute;inset:0;width:100%;height:100%;object-fit:${c.mediaFit === 'cover' ? 'cover' : 'contain'};transform:translate(${mediaX}px,${mediaY}px) scale(${c.mediaScale});`;
-  /** Drag handle for the lyrics area: a band where the lyric block sits. */
-  $: lyricsBand = c.lyricsPosition === 'middle' ? null : (() => {
+  // The video box as ffmpeg draws it (fit or fill a canvas box times the scale, centred, offset; not
+  // cropped to that box). Media width / height comes from the file once it loads.
+  let mediaAspect = 0;
+  $: aspect = mediaAspect || (asset?.width && asset?.height ? asset.width / asset.height : 1080 / 1920);
+  $: mediaBox = cardReelsMediaBox({ ...c, ...live }, aspect);
+  $: mediaStyle = `position:absolute;left:${mediaBox.left}px;top:${mediaBox.top}px;width:${mediaBox.width}px;height:${mediaBox.height}px;max-width:none;max-height:none;object-fit:${c.mediaFit === 'cover' ? 'cover' : 'contain'};`;
+  /** Handle for the lyrics area: a band where the lyric block sits (dragged up or down unless centred). */
+  $: lyricsBand = (() => {
     const margin = live.lyricsMarginV ?? c.lyricsMarginV;
-    const height = Math.round(c.lyricsFontSize * 1.2 * (1 + (c.lyricsShowRomanized || c.lyricsShowTranslation ? c.lyricsSecondaryScale * 2 : 0)));
-    return c.lyricsPosition === 'top' ? { top: margin, height } : { top: 1920 - margin - height, height };
+    const size = live.lyricsFontSize ?? c.lyricsFontSize;
+    const height = Math.round(size * 1.2 * (1 + (c.lyricsShowRomanized || c.lyricsShowTranslation ? c.lyricsSecondaryScale * 2 : 0)));
+    return c.lyricsPosition === 'top' ? { top: margin, height } : c.lyricsPosition === 'middle' ? { top: Math.round(960 - height / 2), height } : { top: 1920 - margin - height, height };
   })();
+  $: lyricsBox = { left: c.lyricsMarginH, top: lyricsBand.top, width: 1080 - c.lyricsMarginH * 2, height: lyricsBand.height };
 
   function box(el: HTMLElement | null | undefined) {
     if (!el || !el.children.length) return null;
@@ -94,7 +103,12 @@
 
   function startDrag(event: PointerEvent, kind: DragKind) {
     if (event.button !== 0 || !stage) return;
+    // A press on the video selects it; outside the drawn video (the backdrop) it clears the selection.
+    if (kind === "media") select(inside(event, mediaVisible) ? "media" : null);
+    else select(kind);
     if (kind === "media" && event.pointerType === "touch") return;
+    // Centred lyrics have no margin to drag; the band only selects them.
+    if (kind === "lyrics" && c.lyricsPosition === "middle") return;
     const rect = stage.getBoundingClientRect();
     const from: Record<string, number> = kind === "card" ? { cardX: c.cardX, cardBottom: c.cardBottom }
       : kind === "logo" ? { logoX: c.logoX, logoTop: c.logoTop }
@@ -166,9 +180,75 @@
       dispatch('change', { ...config,
         logoX: clamp(c.logoX + dx, Math.max(-500, -base), Math.min(500, 1080 - width - base)),
         logoTop: clamp(c.logoTop + dy, 0, Math.min(1700, 1920 - (logoBox?.height || 0))) });
-    } else if (kind === "lyrics" && dy) {
+    } else if (kind === "lyrics" && dy && c.lyricsPosition !== "middle") {
       dispatch('change', { ...config, lyricsMarginV: clamp(c.lyricsMarginV + (c.lyricsPosition === 'top' ? dy : -dy), 0, 1700) });
     }
+  }
+
+  // Selection + resize: click an element (or focus its inspector field) to select it, then drag a
+  // corner handle, use −/+ in the bar under the preview, or press + / − on the focused element.
+  // Sizes are the config keys the inspector edits (card width, logo width, video scale, lyric size).
+  $: selected = $musicSelection;
+  $: logoAspect = logoBox && logoBox.width > 0 ? logoBox.height / logoBox.width : 0;
+  $: specFor = (part: MusicPart): SizeSpec => cardReelsSizeSpec(MUSIC_SIZES, c, part, logoAspect);
+  $: selSpec = selected ? specFor(selected) : null;
+  $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
+  $: mediaVisible = asset ? onCanvas(mediaBox) : null;
+  $: selBox = selected === "card" ? cardBox : selected === "logo" ? logoBox : selected === "media" ? mediaVisible : selected === "lyrics" && c.lyricsVisible ? lyricsBox : null;
+  const select = (part: MusicPart | null) => musicSelection.set(part);
+  const inside = (event: PointerEvent, b: { left: number; top: number; width: number; height: number } | null) => {
+    if (!b || !stage) return false;
+    const rect = stage.getBoundingClientRect(), k = 1080 / rect.width;
+    const x = (event.clientX - rect.left) * k, y = (event.clientY - rect.top) * k;
+    return x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height;
+  };
+
+  /** Write a size straight into the overlay document so the preview follows the pointer, then re-measure. */
+  function applyLiveSize(part: MusicPart, value: number) {
+    const doc = iframe?.contentDocument;
+    if (part === "card") {
+      const el = doc?.getElementById('music-card');
+      if (el) { el.style.width = `${value}px`; el.style.left = `${musicCardLeft({ ...c, cardWidth: value })}px`; }
+    } else if (part === "logo") {
+      const el = doc?.getElementById('music-logo');
+      const width = value * c.logoScale;
+      if (el) { el.style.width = `${width}px`; el.style.left = `${cardReelsLogoLeft(c, width)}px`; }
+    }
+    if (part === "card" || part === "logo") measure();
+  }
+  let resize: (CornerResize & { part: MusicPart; spec: SizeSpec }) | null = null;
+  function startResize(event: PointerEvent) {
+    if (event.button !== 0 || !stage || !selected || !selSpec || !selBox) return;
+    resize = { ...cornerResizeStart(event, stage, selBox, Number(c[selSpec.key])), part: selected, spec: selSpec };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  function moveResize(event: PointerEvent) {
+    if (!resize || event.pointerId !== resize.pointerId) return;
+    const next = cardReelsDragValue(resize.spec, cornerResizeValue(resize, event));
+    live = { [resize.spec.key]: next };
+    applyLiveSize(resize.part, next);
+  }
+  function endResize(event: PointerEvent) {
+    if (!resize || event.pointerId !== resize.pointerId) return;
+    const next = live;
+    resize = null;
+    live = {};
+    if (Object.keys(next).length) dispatch("change", { ...config, ...next });
+  }
+  /** −/+ in the selection bar and the + / − keys on a focused element. */
+  function stepSize(part: MusicPart, direction: 1 | -1) {
+    const spec = specFor(part);
+    const next = cardReelsStepValue(spec, Number(c[spec.key]), direction);
+    if (next !== null) dispatch("change", { ...config, [spec.key]: next });
+  }
+  function keySize(event: KeyboardEvent, part: MusicPart) {
+    const direction = sizeKeyDirection(event);
+    if (!direction) return;
+    event.preventDefault();
+    select(part);
+    stepSize(part, direction);
   }
 
   onMount(() => {
@@ -186,12 +266,16 @@
       last = now; frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); video?.pause(); mirror?.pause(); };
+    return () => { cancelAnimationFrame(frame); video?.pause(); mirror?.pause(); musicSelection.set(null); };
   });
 </script>
 
+<svelte:window on:keydown={e => { if (e.key === "Escape" && selected && !resize) select(null); }} />
+
   <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host preview-host--dark">
-    <div bind:this={stage} style="position:absolute;left:0;top:0;width:1080px;height:1920px;transform:scale(0.3333333333);transform-origin:top left">
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <div bind:this={stage} style="position:absolute;left:0;top:0;width:1080px;height:1920px;transform:scale(0.3333333333);transform-origin:top left"
+      on:pointerdown={e => { if (!(e.target instanceof Element) || !e.target.closest('.drag-layer, .drag-media, .sel-handle')) select(null); }}>
     <div style="position:absolute;inset:0;background:{c.mediaBg};overflow:hidden">
       {#if asset}
         {#if c.mediaFit === 'blur-backdrop'}
@@ -202,9 +286,9 @@
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} src="/api/storage/{asset.storageKey}" playsinline loop style={mediaStyle}
-            on:loadedmetadata={() => { measuredDuration = video.duration; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
+            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
             on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
-        {:else}<img src="/api/storage/{asset.storageKey}" alt="Media musik" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
+        {:else}<img src="/api/storage/{asset.storageKey}" alt="Media musik" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video musik untuk Reels</div>{/if}
     </div>
     <iframe bind:this={iframe} title="Preview Music" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
@@ -215,26 +299,31 @@
       <div class="drag-media" class:is-dragging={drag?.kind === 'media'} title="Geser untuk memindahkan video"
         on:pointerdown={e => startDrag(e, 'media')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></div>
     {/if}
-    {#if lyricsBand && c.lyricsVisible && !validationIssue}
-      <button type="button" class="drag-layer drag-layer--band" class:is-dragging={drag?.kind === 'lyrics'} aria-label="Geser area lirik ke atas atau bawah. Gunakan tombol panah."
-        style="left:{c.lyricsMarginH}px;top:{lyricsBand.top}px;width:{1080 - c.lyricsMarginH * 2}px;height:{lyricsBand.height}px"
-        on:pointerdown={e => startDrag(e, 'lyrics')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => nudge(e, 'lyrics')}>
-        <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser lirik</span>
+    {#if c.lyricsVisible && !validationIssue}
+      <button type="button" class="drag-layer drag-layer--band" class:drag-layer--fixed={c.lyricsPosition === 'middle'} class:is-dragging={drag?.kind === 'lyrics'} class:is-selected={selected === 'lyrics'}
+        aria-label={c.lyricsPosition === 'middle' ? "Area lirik. + atau − untuk mengubah ukuran teks." : "Geser area lirik ke atas atau bawah. Panah untuk memindahkan, + atau − untuk mengubah ukuran teks."}
+        style="left:{lyricsBox.left}px;top:{lyricsBox.top}px;width:{lyricsBox.width}px;height:{lyricsBox.height}px"
+        on:pointerdown={e => startDrag(e, 'lyrics')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'lyrics'); keySize(e, 'lyrics'); }} on:focus={() => select('lyrics')}>
+        {#if c.lyricsPosition !== 'middle'}<span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser lirik</span>{/if}
       </button>
     {/if}
     {#if logoBox && !validationIssue}
-      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'logo'} aria-label="Geser logo. Gunakan tombol panah untuk memindahkan."
+      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'logo'} class:is-selected={selected === 'logo'} aria-label="Geser logo. Panah untuk memindahkan, + atau − untuk mengubah ukuran."
         style="left:{logoBox.left}px;top:{logoBox.top}px;width:{logoBox.width}px;height:{logoBox.height}px"
-        on:pointerdown={e => startDrag(e, 'logo')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => nudge(e, 'logo')}></button>
+        on:pointerdown={e => startDrag(e, 'logo')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'logo'); keySize(e, 'logo'); }} on:focus={() => select('logo')}></button>
     {/if}
     {#if cardBox && !validationIssue}
-      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'card'} aria-label="Geser kartu lagu. Gunakan tombol panah untuk memindahkan."
+      <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'card'} class:is-selected={selected === 'card'} aria-label="Geser kartu lagu. Panah untuk memindahkan, + atau − untuk mengubah lebar."
         style="left:{cardBox.left}px;top:{cardBox.top}px;width:{cardBox.width}px;height:{cardBox.height}px;border-radius:{c.cardRadius}px"
-        on:pointerdown={e => startDrag(e, 'card')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => nudge(e, 'card')}>
+        on:pointerdown={e => startDrag(e, 'card')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'card'); keySize(e, 'card'); }} on:focus={() => select('card')}>
         <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser kartu</span>
       </button>
     {/if}
     {#if drag?.moved && (drag.kind === 'card' || drag.kind === 'logo')}<div class="center-guide" aria-hidden="true"></div>{/if}
+    {#if selected && selBox && !validationIssue && !drag?.moved}
+      <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={!!resize} halo
+        onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
+    {/if}
     {#if showSafeZone}<div aria-hidden="true" style="position:absolute;inset:100px 90px 240px 28px;border:3px dashed #F1FF32;pointer-events:none"></div>{/if}
     </div>
   </ScaledPreview>
@@ -250,6 +339,10 @@
     <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
     <output class="playback-bar__time">{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk</output>
   </div>
+  {#if selected && selSpec}
+    <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
+      onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
+  {/if}
   {#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
 
 <style>
@@ -265,6 +358,8 @@
   .drag-layer--band { cursor: ns-resize; }
   .drag-layer:hover, .drag-layer:focus-visible, .drag-layer.is-dragging { outline-color: #F1FF32; }
   .drag-layer.is-dragging { cursor: grabbing; }
+  .drag-layer--fixed { cursor: pointer; }
+  .drag-layer.is-selected { outline-color: transparent; }
   .drag-grip {
     display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 999px;
     background: rgba(0, 0, 0, .72); color: #fff; font: 700 28px Inter, sans-serif; opacity: 0; pointer-events: none;
