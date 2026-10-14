@@ -109,7 +109,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     // Edit a line by hand.
     await page.getByLabel("Teks baris 3").fill("日が沈み出した空と君の姿!");
     await page.getByLabel("Teks baris 3").press("Tab");
-    await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyrics.edited === true && c.lyrics.lines[2].text.endsWith('!'); });
+    await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyrics?.edited === true && c.lyrics?.lines?.[2]?.text?.endsWith('!'); });
 
     // The credit line is required for rendering.
     await page.getByLabel("Baris kredit (wajib)").fill("");
@@ -140,7 +140,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
 
     // Karaoke romaji: romaji made before it gets its word parts from the romanizer, then fills with the line.
     await page.getByLabel("Karaoke romaji").check();
-    await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyricsKaraokeRomanized === true && c.lyrics.lines[0].romanizedParts?.length === 3; });
+    await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyricsKaraokeRomanized === true && c.lyrics?.lines?.[0]?.romanizedParts?.length === 3; });
     expect(romajiRequests).toBe(1);
     await page.getByLabel("Posisi playback").fill("2");
     await page.waitForFunction(() => document.querySelector('.music-lyrics-layer')?.textContent?.includes('Sayonara'));
