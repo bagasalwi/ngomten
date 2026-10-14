@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { IMAGE_DESIGNS, easyFieldsFor, easyFieldsForSlide, easySlideKey, imageDesignForTemplate, slideTextKeys, type EasyField } from "@mokusocial/template-engine";
+  import { IMAGE_DESIGNS, RANKING_FORMATS, easyFieldsFor, easyFieldsForSlide, easySlideKey, imageDesignForTemplate, mergeSlideStyle, rankingContentIssue, resolveRankingStyle, slideTextKeys, type EasyField } from "@mokusocial/template-engine";
+  import RankingListEditor from "./RankingListEditor.svelte";
   import EasyFields from "./EasyFields.svelte";
   import EasyCaption from "./EasyCaption.svelte";
   import { editorialInputFor } from "$lib/editorial-input";
@@ -41,7 +42,12 @@
   $: previewInput = slide ? { ...editorialInputFor(design, slide, output, assets), ...(String(c[titleKey] || "").trim() ? {} : { headline: "Tulis judul di sini" }) } : null;
   $: cover = slides[0];
   $: coverTitle = cover ? String(cover.content?.[slideTextKeys(cover.templateSlideType).headline] || "").trim() : "";
-  $: blockReason = !cover ? "Slide belum tersedia." : spec.fields.some((field) => field.kind === "image") && !cover.content?.image ? "Pilih gambar dulu sebelum render." : !coverTitle ? "Isi judul dulu sebelum render." : "";
+  // Ranking List: the rows decide (and the preview reports texts that do not fit); 4:5 or 9:16.
+  $: isRanking = design === "ranking-list";
+  $: rankingStyle = isRanking && cover ? mergeSlideStyle(output?.config, cover.styleOverrides) : {};
+  $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
+  let layoutIssue = "";
+  $: blockReason = !cover ? "Slide belum tersedia." : isRanking ? (!coverTitle ? "Isi judul dulu sebelum render." : rankingContentIssue(cover.content, rankingStyle) || layoutIssue) : spec.fields.some((field) => field.kind === "image") && !cover.content?.image ? "Pilih gambar dulu sebelum render." : !coverTitle ? "Isi judul dulu sebelum render." : "";
 
   // --- Saving: optimistic, debounced, serialized ---
   let saveStatus: "idle" | "saving" | "saved" | "error" = "idle";
@@ -147,6 +153,17 @@
     }
   }
 
+  /** Ranking List rows: a still uploaded from a row becomes a content image. */
+  async function uploadRankingImage(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: form });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || payload.message || "Gagal mengunggah gambar.");
+    data = { ...data, assets: [payload.asset, ...(data.assets || []).filter((asset: any) => asset.id !== payload.asset.id)] };
+    return payload.asset;
+  }
+
   // --- AI caption ---
   let latestCaption: any = (data.captions || [])[0] || null;
   let isGenerating = false;
@@ -202,7 +219,7 @@
     <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToSlide} />
     {#if previewInput}
       <div class="easy-preview__canvas">
-        <ScaledPreview baseWidth={360} ratio="4 / 5"><EditorialPreview input={previewInput} /></ScaledPreview>
+        <ScaledPreview baseWidth={360} ratio={isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5"}><EditorialPreview input={previewInput} on:layoutissue={(event) => (layoutIssue = event.detail)} /></ScaledPreview>
       </div>
     {/if}
   </div>
@@ -241,12 +258,17 @@
           </div>
           <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" on:change={upload} />
           {#if uploadError}<p class="easy-error" role="alert">{uploadError}</p>{/if}
-          {#if c.image}
+          {#if c.image && !isRanking}
             <label class="easy-range">
               <span>Posisi gambar</span>
               <input type="range" min="0" max="100" value={c.cropY ?? 50} on:input={(event) => setField("cropY", Number(event.currentTarget.value))} aria-label="Posisi vertikal gambar" />
             </label>
           {/if}
+        </section>
+        <section slot="ranking" class="easy-field" aria-label="Baris ranking">
+          <RankingListEditor compact showHeader={false} idPrefix="easy-ranking" content={c} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage}
+            on:change={(event) => applyPatch({ rows: event.detail.rows, valueType: event.detail.valueType, sortMode: event.detail.sortMode })} />
+          <p class="easy-hint">Logo judul, kredit, fokus gambar dan format 9:16 ada di Edit lanjutan.</p>
         </section>
       </EasyFields>
       {/key}

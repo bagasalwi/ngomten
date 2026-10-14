@@ -17,8 +17,10 @@ import { REELS_CARD_ID } from "./reels-card";
 import { REELS_COMPARE_ID, REELS_FACTS_ID, REELS_QUOTE_ID, REELS_TEXT_LIMITS } from "./reels-designs";
 import { CLASSIC_WHITE_REELS_ID, CLASSIC_WHITE_SIZES } from "./classic-white-reels";
 import { IMAGE_DESIGNS } from "./editorial-designs";
+import { RANKING_TEXT_LIMITS } from "./ranking-list";
 
-export type EasyFieldKind = "text" | "textarea" | "toggle" | "framing" | "image" | "facts";
+/** "ranking": the Ranking List rows (image, title, pill, value per row), drawn by the page's own editor. */
+export type EasyFieldKind = "text" | "textarea" | "toggle" | "framing" | "image" | "facts" | "ranking";
 
 /** A one-tap media size for Classic White: a mediaScale, or the template default ("default"). */
 export interface EasyFramingPreset { id: string; label: string; hint: string; mediaScale: number | "default" }
@@ -169,6 +171,12 @@ const IMAGE_FIELDS_BY_DESIGN: Record<string, readonly EasyField[]> = {
   notes: [imageField(), badge(), slideHeadline(), slideSummary(), slideSource()],
   "news-poster": [imageField(), badge(), slideHeadline(), slideSummary(), slideSource()],
   "single-image": [imageField(), badge(), slideHeadline(), slideSource(), { key: "author", label: "Byline", kind: "text", maxLength: EASY_TEXT_LIMITS.author, toggleKey: "showByline", toggleDefault: true, placeholder: "Nama penulis" }],
+  // The list's name and subtitle line, then its rows. Fonts, logos, credits and the format are in "Edit lanjutan".
+  "ranking-list": [
+    { key: "headline", label: "Judul daftar", kind: "textarea", rows: 2, maxLength: RANKING_TEXT_LIMITS.title, bold: true, placeholder: "WEEKLY ANIME RATING", hint: "Tulis **kata** untuk warna aksen." },
+    { key: "summary", label: "Subjudul", kind: "text", maxLength: RANKING_TEXT_LIMITS.subtitle, placeholder: "WEEK 3 • SPRING • APRIL 13-19, 2026 • IMDb", hint: "Pisahkan bagian dengan •" },
+    { key: "rows", label: "Baris", kind: "ranking", hint: "Pilih gambar, judul, label dan nilai setiap baris." },
+  ],
 };
 
 /** Headline + caption for templates without a declaration. */

@@ -70,7 +70,7 @@
 </script>
 
 {#if design}
-  <ScaledPreview {baseWidth} ratio="4 / 5"><EditorialPreview input={{ design, headline: "Cerita di balik layar", category: $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
+  <ScaledPreview {baseWidth} ratio="4 / 5"><EditorialPreview input={{ design, headline: "Cerita di balik layar", category: $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: "© Pemilik karya", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if reel}
   <ScaledPreview {baseWidth} ratio="9 / 16"><EditorialPreview input={{ design: slug as any, headline: "Cerita di balik layar", category: "Pop culture", summary: "Ringkasan singkat.", source: "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if overlay}

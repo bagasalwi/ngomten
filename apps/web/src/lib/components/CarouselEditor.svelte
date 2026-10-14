@@ -2,7 +2,9 @@
   import { modal } from "$lib/modal";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, resolveEditorialStyles, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import RankingListEditor from "./RankingListEditor.svelte";
+  import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
@@ -49,7 +51,16 @@
     currentSlide.content = { ...currentSlide.content, author: currentUserName, bylinePrefix: currentSlide.content.bylinePrefix ?? "Oleh" };
     void handleUpdateSlideContent();
   }
-  $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images";
+  // Ranking List: one image whose rows live in the cover content (no extra pages), 4:5 or 9:16.
+  $: isRanking = design === "ranking-list";
+  $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images" || isRanking;
+  $: rankingStyle = isRanking && currentSlide ? mergeSlideStyle(output?.config, currentSlide.styleOverrides) : {};
+  $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
+  $: canvasRatio = isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5";
+  /** What blocks the render (rows, values), then what does not fit in the preview. */
+  $: rankingIssue = isRanking && currentSlide ? rankingContentIssue(currentSlide.content, rankingStyle) || layoutIssue : "";
+  let layoutIssue = "";
+  $: if (!isRanking) layoutIssue = "";
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
   $: carouselTemplateOptions = IMAGE_DESIGNS
     .filter((definition) => definition.allowedModes.includes(currentImageMode as any))
@@ -391,6 +402,17 @@
     }
   }
 
+  /** Ranking List: a still uploaded from the row picker becomes a content image. */
+  async function uploadRankingImage(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: formData });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Gagal mengunggah gambar.");
+    data = { ...data, assets: [payload.asset, ...(data.assets || []).filter((asset: any) => asset.id !== payload.asset.id)] };
+    return payload.asset;
+  }
+
   function assetName(id: string | undefined, empty: string) {
     return imageAssets.find((asset: any) => asset.id === id)?.originalFilename || empty;
   }
@@ -413,7 +435,7 @@
         <button type="button" aria-label="Halaman berikutnya" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
       </div>
     {:else}
-      <span class="form-hint">1080 × 1350</span>
+      <span class="form-hint tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : "1080 × 1350"}</span>
     {/if}
   </svelte:fragment>
 
@@ -451,6 +473,7 @@
 
   <svelte:fragment slot="notices">
     {#if notice}<p role="alert" class="studio-notice" data-tone="error">{notice}</p>{/if}
+    {#if rankingIssue}<p role="alert" class="studio-notice" data-tone="error" data-testid="ranking-issue">{rankingIssue}</p>{/if}
     {#if carouselDefaultMessage}<p role="status" class="studio-notice">{carouselDefaultMessage}</p>{/if}
     <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToCarousel} />
     {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
@@ -488,11 +511,11 @@
         </select>
       </label>
     </div>
-    <ScaledPreview ratio="4 / 5" maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
+    <ScaledPreview ratio={canvasRatio} maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
       {#if currentSlide}
         {#if design}
           <div class="absolute inset-0">
-            <EditorialPreview input={editorialInput(currentSlide)} />
+            <EditorialPreview input={editorialInput(currentSlide)} on:layoutissue={(event) => (layoutIssue = event.detail)} />
           </div>
         {:else if currentSlide.templateSlideType === "cover"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
@@ -566,9 +589,9 @@
         {#each currentSlides as s, idx (s.id)}
           <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} role="listitem">
             <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => (selectedSlideId = s.id)}>
-              <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)}>
+              <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio}>
                 {#if design}
-                  <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
+                  <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview ratio={canvasRatio}><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
                 {:else if slideImageUrl(s)}
                   <img src={slideImageUrl(s)} alt="" />
                 {:else}
@@ -617,6 +640,10 @@
       <div class="inspector-panels" class:ins-split={split}>
         <div class="ins-stack carousel-text-fields" class:ins-split__col={split} hidden={!split && activePanel !== "text"}>
           {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
+          {#if isRanking}
+            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage}
+              on:change={(event) => { currentSlide.content = event.detail; void handleUpdateSlideContent(); }} />
+          {:else}
           <section class="ins-section">
             <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="form-hint">{slideTypeLabel(currentSlide.templateSlideType)}</span></div>
             {#if currentSlide.templateSlideType === "cover"}
@@ -716,12 +743,18 @@
               {/if}
             </section>
           {/if}
+          {/if}
         </div>
 
 
 
       <div class="ins-stack carousel-media-controls" class:ins-split__col={split} hidden={!split && activePanel !== "design"}>
         {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
+        {#if isRanking}
+          <p class="form-hint mb-0">Gambar setiap baris dipilih di tab Teks, pada daftar baris.</p>
+          <RankingStyleControls value={rankingStyle} brand={$workspaceBrand} rowCount={Array.isArray(currentSlide.content.rows) ? currentSlide.content.rows.length : 4}
+            on:change={(event) => handleUpdateSlideStyle({ ...(currentSlide.styleOverrides || {}), ...event.detail })} />
+        {:else}
         {#if design}
           <section class="ins-section">
             <div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>
@@ -800,6 +833,7 @@
             on:change={(event) => handleUpdateSlideStyle(event.detail)}
           />
         </section>
+        {/if}
       </div>
       </div>
     {/if}

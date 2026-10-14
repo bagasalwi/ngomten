@@ -1,0 +1,460 @@
+<script lang="ts">
+  /**
+   * Ranking List content: the header texts, the value options and the rows (add, remove, move up
+   * and down or drag, a still per row with its focus and zoom, a text or logo title, the two pill
+   * parts, the value and the credit). Emits `change` with the whole slide content; the page saves it.
+   * `compact` (easy mode) keeps the header to the value type and each row to its still, title,
+   * pill and value; the rest stays in "Edit lanjutan".
+   */
+  import { createEventDispatcher } from "svelte";
+  import {
+    RANKING_MIN_ROWS, RANKING_TEXT_LIMITS, RANKING_TITLE_FONTS, RANKING_VALUE_TYPES,
+    formatRankingValue, newRankingRow, normalizeRankingContent, orderedRankingRows, rankingSubtitleParts,
+    type RankingContent, type RankingRow,
+  } from "@mokusocial/template-engine";
+  import { modal } from "$lib/modal";
+  import Icon from "./Icon.svelte";
+
+  export let content: Record<string, any> = {};
+  /** The content's images (uploads, source images, video frames). */
+  export let imageAssets: any[] = [];
+  /** Rows the current format holds (6 for 4:5, 8 for 9:16). */
+  export let maxRows = 6;
+  export let compact = false;
+  export let idPrefix = "ranking";
+  export let disabled = false;
+  /** Uploads a content image and returns its asset (the page adds it to its assets). */
+  export let uploadImage: ((file: File) => Promise<any>) | null = null;
+  /** Shows the header fields (the full editor); easy mode has its own title and subtitle fields. */
+  export let showHeader = true;
+
+  const dispatch = createEventDispatcher<{ change: Record<string, any> }>();
+  $: list = normalizeRankingContent(content);
+  $: rows = list.rows;
+  $: display = orderedRankingRows(list);
+  $: placeOf = new Map(display.map((row, place) => [row.id, place]));
+  $: autoSorted = list.sortMode === "value" && (list.valueType === "score" || list.valueType === "text");
+  $: parts = rankingSubtitleParts(list.subtitle);
+
+  function emit(next: Partial<RankingContent>) {
+    dispatch("change", { ...content, ...list, ...next });
+  }
+  function setRows(next: RankingRow[]) { emit({ rows: next }); }
+  function patchRow(index: number, next: Partial<RankingRow>) {
+    setRows(rows.map((row, i) => (i === index ? { ...row, ...next } : row)));
+  }
+  function move(index: number, by: -1 | 1) {
+    const target = index + by;
+    if (target < 0 || target >= rows.length) return;
+    const next = [...rows];
+    [next[index], next[target]] = [next[target], next[index]];
+    setRows(next);
+  }
+  function remove(index: number) {
+    if (rows.length <= RANKING_MIN_ROWS) return;
+    if (openRow === rows[index].id) openRow = "";
+    setRows(rows.filter((_, i) => i !== index));
+  }
+  function add() {
+    if (rows.length >= maxRows) return;
+    const last = rows[rows.length - 1];
+    // A new row takes the previous row's look (font, pill labels) so a list stays uniform.
+    const row = newRankingRow({ titleFont: last?.titleFont || "serif", pillLeft: last?.pillLeft || "", showPillLeft: last?.showPillLeft ?? true, showPillRight: last?.showPillRight ?? true });
+    openRow = row.id;
+    setRows([...rows, row]);
+  }
+
+  // --- Subtitle parts ---
+  function setParts(next: string[]) { emit({ subtitle: next.join(" • ") }); }
+  function setPart(index: number, value: string) {
+    // A typed separator would split the part; keep it as one part.
+    setParts(parts.map((part, i) => (i === index ? value.replace(/[•|]/g, " ") : part)));
+  }
+
+  // --- Expanded row ---
+  let openRow = "";
+  $: if (!openRow && rows.length && !compact) openRow = rows[0].id;
+
+  // --- Drag to reorder (pointer devices; the arrows do the same on touch) ---
+  let dragFrom = -1;
+  let dragOver = -1;
+  function drop(index: number) {
+    if (dragFrom < 0 || dragFrom === index) { dragFrom = dragOver = -1; return; }
+    const next = [...rows];
+    const [moved] = next.splice(dragFrom, 1);
+    next.splice(index, 0, moved);
+    dragFrom = dragOver = -1;
+    setRows(next);
+  }
+
+  // --- Images ---
+  const urlOf = (reference: string) => {
+    if (!reference) return "";
+    if (reference.startsWith("/") || reference.startsWith("http")) return reference;
+    const asset = imageAssets.find((item: any) => item.id === reference);
+    return asset ? `/api/storage/${asset.storageKey}` : "";
+  };
+  const nameOf = (reference: string) => imageAssets.find((item: any) => item.id === reference)?.originalFilename || (reference ? "Gambar" : "");
+  let pickerRow = -1;
+  let uploading = false;
+  let uploadError = "";
+  let uploadInput: HTMLInputElement;
+  async function uploadStill(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !uploadImage || pickerRow < 0) return;
+    uploading = true;
+    uploadError = "";
+    try {
+      const asset = await uploadImage(file);
+      patchRow(pickerRow, { image: asset.id });
+      pickerRow = -1;
+    } catch (error) {
+      uploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar.";
+    } finally {
+      uploading = false;
+      input.value = "";
+    }
+  }
+
+  // Drag on the still to move its focus point.
+  let panFrame = 0;
+  function startPan(event: PointerEvent, index: number) {
+    const pad = event.currentTarget as HTMLElement;
+    const row = rows[index];
+    if (!row.image) return;
+    pad.setPointerCapture(event.pointerId);
+    const start = { x: event.clientX, y: event.clientY, cropX: row.cropX, cropY: row.cropY };
+    const rect = pad.getBoundingClientRect();
+    const move = (e: PointerEvent) => {
+      cancelAnimationFrame(panFrame);
+      panFrame = requestAnimationFrame(() => {
+        const clamp = (value: number) => Math.round(Math.min(100, Math.max(0, value)));
+        patchRow(index, { cropX: clamp(start.cropX - ((e.clientX - start.x) / rect.width) * 100), cropY: clamp(start.cropY - ((e.clientY - start.y) / rect.height) * 100) });
+      });
+    };
+    const end = () => { pad.removeEventListener("pointermove", move); pad.removeEventListener("pointerup", end); pad.removeEventListener("pointercancel", end); };
+    pad.addEventListener("pointermove", move);
+    pad.addEventListener("pointerup", end);
+    pad.addEventListener("pointercancel", end);
+  }
+  function panKey(event: KeyboardEvent, index: number) {
+    const step = event.shiftKey ? 10 : 2;
+    const row = rows[index];
+    const by: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    const delta = by[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    patchRow(index, { cropX: Math.min(100, Math.max(0, row.cropX + delta[0])), cropY: Math.min(100, Math.max(0, row.cropY + delta[1])) });
+  }
+
+  // --- Title logo (transparent PNG through the branding upload) ---
+  let logoBusy = -1;
+  let logoError = "";
+  async function uploadLogo(event: Event, index: number) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    logoBusy = index;
+    logoError = "";
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("category", "ranking-logo");
+      const response = await fetch("/api/branding/upload", { method: "POST", body: form });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.url) throw new Error(payload.message || payload.error || "Logo gagal diunggah.");
+      patchRow(index, { titleMode: "logo", titleLogo: payload.url });
+    } catch (error) {
+      logoError = error instanceof Error ? error.message : "Logo gagal diunggah.";
+    } finally {
+      logoBusy = -1;
+      input.value = "";
+    }
+  }
+
+  const valueText = (row: RankingRow & { index: number }) => {
+    const parts = formatRankingValue(list, row, placeOf.get(row.id) ?? row.index, rows.length);
+    return `${parts.prefix}${parts.main}${parts.suffix}`;
+  };
+  const id = (suffix: string) => `${idPrefix}-${suffix}`;
+</script>
+
+<div class="rk" class:rk--compact={compact}>
+  {#if showHeader && !compact}
+    <section class="ins-section rk-group" aria-labelledby={id("header")}>
+      <div class="ins-heading"><h3 id={id("header")}>Judul daftar</h3></div>
+      <label class="ins-label" for={id("title")}>Judul
+        <textarea id={id("title")} rows="2" class="form-control fw-semibold" maxlength={RANKING_TEXT_LIMITS.title} {disabled} value={list.title} placeholder="WEEKLY ANIME RATING" on:input={(e) => emit({ title: e.currentTarget.value })}></textarea>
+        <span class="form-hint">Tulis **kata** untuk warna aksen. Teks mengecil otomatis agar muat.</span>
+      </label>
+      <div class="ins-label" role="group" aria-labelledby={id("parts-label")}>
+        <span id={id("parts-label")}>Subjudul</span>
+        {#each parts as part, index (index)}
+          <div class="rk-part">
+            <input type="text" class="form-control" aria-label={`Bagian subjudul ${index + 1}`} maxlength="40" {disabled} value={part} on:input={(e) => setPart(index, e.currentTarget.value)} />
+            <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Hapus bagian subjudul ${index + 1}`} {disabled} on:click={() => setParts(parts.filter((_, i) => i !== index))}><Icon name="trash" size={15} /></button>
+          </div>
+        {/each}
+        <button type="button" class="btn btn-outline-secondary rk-add" disabled={disabled || parts.length >= RANKING_TEXT_LIMITS.subtitleParts} on:click={() => setParts([...parts, "BAGIAN"])}><Icon name="plus" size={14} />Tambah bagian {parts.length >= RANKING_TEXT_LIMITS.subtitleParts ? `(maksimal ${RANKING_TEXT_LIMITS.subtitleParts})` : ""}</button>
+        <span class="form-hint">Bagian dipisah tanda • berwarna aksen. Kosongkan semua untuk menyembunyikan subjudul.</span>
+      </div>
+    </section>
+  {/if}
+
+  <section class="ins-section rk-group" aria-labelledby={id("value")}>
+    <div class="ins-heading"><h3 id={id("value")}>Nilai di kanan</h3></div>
+    <div class="seg rk-seg" role="group" aria-label="Jenis nilai">
+      {#each RANKING_VALUE_TYPES as type (type.id)}
+        <button type="button" aria-pressed={list.valueType === type.id} title={type.hint} {disabled} on:click={() => emit({ valueType: type.id })}>{type.label}</button>
+      {/each}
+    </div>
+    <p class="form-hint mb-0">{RANKING_VALUE_TYPES.find((type) => type.id === list.valueType)?.hint}</p>
+    {#if !compact && list.valueType === "score"}
+      <div class="rk-grid">
+        <label class="ins-label" for={id("decimals")}>Desimal
+          <select id={id("decimals")} class="form-select" {disabled} value={String(list.scoreDecimals)} on:change={(e) => emit({ scoreDecimals: Number(e.currentTarget.value) })}>
+            <option value="0">Tanpa (9)</option><option value="1">Satu (9.6)</option><option value="2">Dua (9.60)</option>
+          </select>
+        </label>
+        <label class="ins-label" for={id("separator")}>Pemisah
+          <select id={id("separator")} class="form-select" {disabled} value={list.scoreSeparator} on:change={(e) => emit({ scoreSeparator: e.currentTarget.value === "," ? "," : "." })}>
+            <option value=".">Titik (9.6)</option><option value=",">Koma (9,6)</option>
+          </select>
+        </label>
+        <label class="ins-label" for={id("outof")}>Skala
+          <select id={id("outof")} class="form-select" {disabled} value={String(list.scoreOutOf)} on:change={(e) => emit({ scoreOutOf: Number(e.currentTarget.value) })}>
+            <option value="0">Tanpa</option><option value="5">/5</option><option value="10">/10</option><option value="100">/100</option>
+          </select>
+        </label>
+      </div>
+    {:else if !compact && list.valueType === "rank"}
+      <div class="rk-grid">
+        <label class="ins-label" for={id("rank-start")}>Mulai dari
+          <input id={id("rank-start")} type="number" min="1" max="999" class="form-control" {disabled} value={list.rankStart} on:change={(e) => emit({ rankStart: Math.max(1, Math.min(999, Math.round(Number(e.currentTarget.value) || 1))) })} />
+        </label>
+        <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" {disabled} checked={list.rankHash} on:change={(e) => emit({ rankHash: e.currentTarget.checked })} /><span class="form-check-label">Pakai tanda #</span></label>
+        <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" {disabled} checked={list.rankDescending} on:change={(e) => emit({ rankDescending: e.currentTarget.checked })} /><span class="form-check-label">Hitung mundur (3, 2, 1)</span></label>
+      </div>
+    {/if}
+    {#if list.valueType === "score" || list.valueType === "text"}
+      <div class="ins-label" role="group" aria-labelledby={id("sort-label")}>
+        <span id={id("sort-label")}>Urutan baris</span>
+        <div class="seg rk-seg" role="group" aria-labelledby={id("sort-label")}>
+          <button type="button" aria-pressed={list.sortMode === "manual"} {disabled} on:click={() => emit({ sortMode: "manual" })}>Manual</button>
+          <button type="button" aria-pressed={list.sortMode === "value"} {disabled} on:click={() => emit({ sortMode: "value" })}>Nilai tertinggi dulu</button>
+        </div>
+      </div>
+    {/if}
+  </section>
+
+  <section class="ins-section rk-group" aria-labelledby={id("rows")}>
+    <div class="ins-heading"><h3 id={id("rows")}>Baris</h3><span class="form-hint tabular-nums">{rows.length} / {maxRows}</span></div>
+    {#if autoSorted}<p class="form-hint mb-0">Baris diurutkan otomatis dari nilai tertinggi. Pilih urutan Manual untuk menggeser sendiri.</p>{/if}
+    <ol class="rk-rows">
+      {#each rows as row, index (row.id)}
+        {@const shown = display.find((item) => item.id === row.id)}
+        <li class="rk-row" class:is-open={compact || openRow === row.id} class:is-over={dragOver === index && dragFrom !== index}
+          draggable={!compact && !autoSorted && !disabled ? "true" : "false"}
+          on:dragstart={(event) => { dragFrom = index; event.dataTransfer?.setData("text/plain", row.id); }}
+          on:dragover|preventDefault={() => (dragOver = index)}
+          on:dragleave={() => { if (dragOver === index) dragOver = -1; }}
+          on:drop|preventDefault={() => drop(index)}
+          on:dragend={() => (dragFrom = dragOver = -1)}>
+          <div class="rk-row__head">
+            {#if !compact && !autoSorted}<span class="rk-grip" aria-hidden="true" title="Seret untuk memindah"><Icon name="move" size={16} /></span>{/if}
+            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${index + 1}`} {disabled} on:click={() => { uploadError = ""; pickerRow = index; }}>
+              {#if urlOf(row.image)}<img src={urlOf(row.image)} alt="" style:object-position={`${row.cropX}% ${row.cropY}%`} />{:else}<Icon name="image" size={18} />{/if}
+            </button>
+            {#if compact}
+              <span class="rk-row__num tabular-nums">#{(placeOf.get(row.id) ?? index) + 1}</span>
+            {:else}
+              <button type="button" class="rk-row__summary" aria-expanded={openRow === row.id} aria-controls={id(`row-${row.id}`)} on:click={() => (openRow = openRow === row.id ? "" : row.id)}>
+                <span class="rk-row__num tabular-nums">{(placeOf.get(row.id) ?? index) + 1}</span>
+                <span class="rk-row__title">{row.titleMode === "logo" ? (row.titleLogo ? "Logo judul" : "Logo belum diunggah") : row.title || "Judul kosong"}</span>
+                {#if shown && list.valueType !== "none"}<span class="rk-row__value tabular-nums">{valueText(shown) || "–"}</span>{/if}
+                <Icon name={openRow === row.id ? "chevron-up" : "chevron-down"} size={14} />
+              </button>
+            {/if}
+            <span class="rk-row__tools">
+              <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Naikkan baris ${index + 1}`} title="Naikkan" disabled={disabled || autoSorted || index === 0} on:click={() => move(index, -1)}><Icon name="chevron-up" size={15} /></button>
+              <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Turunkan baris ${index + 1}`} title="Turunkan" disabled={disabled || autoSorted || index === rows.length - 1} on:click={() => move(index, 1)}><Icon name="chevron-down" size={15} /></button>
+              <button type="button" class="btn btn-ghost-secondary rk-icon rk-danger" aria-label={`Hapus baris ${index + 1}`} title={rows.length <= RANKING_MIN_ROWS ? `Minimal ${RANKING_MIN_ROWS} baris` : "Hapus baris"} disabled={disabled || rows.length <= RANKING_MIN_ROWS} on:click={() => remove(index)}><Icon name="trash" size={15} /></button>
+            </span>
+          </div>
+
+          {#if compact}
+            <div class="rk-row__body rk-row__body--compact">
+              <input type="text" class="form-control fw-semibold" aria-label={`Judul baris ${index + 1}`} placeholder="Judul" maxlength={RANKING_TEXT_LIMITS.rowTitle} disabled={disabled || row.titleMode === "logo"} value={row.titleMode === "logo" ? "Logo judul (Edit lanjutan)" : row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
+              <div class="rk-grid rk-grid--pill">
+                <input type="text" class="form-control" aria-label={`Label kiri baris ${index + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} {disabled} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
+                <input type="text" class="form-control" aria-label={`Label kanan baris ${index + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} {disabled} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
+              </div>
+              {#if list.valueType === "score" || list.valueType === "text"}
+                <input type="text" class="form-control tabular-nums" aria-label={`Nilai baris ${index + 1}`} placeholder={list.valueType === "score" ? "9.6" : "2,5 JT"} inputmode={list.valueType === "score" ? "decimal" : "text"} maxlength={RANKING_TEXT_LIMITS.value} {disabled} value={row.value} on:input={(e) => patchRow(index, { value: e.currentTarget.value })} />
+              {/if}
+            </div>
+          {:else if openRow === row.id}
+            <div class="rk-row__body" id={id(`row-${row.id}`)}>
+              <div class="ins-label">
+                <span class="ins-label-row"><span>Gambar</span><span class="form-hint text-truncate">{nameOf(row.image) || "Belum dipilih"}</span></span>
+                {#if urlOf(row.image)}
+                  <div class="rk-pad" role="slider" tabindex="0" aria-label={`Fokus gambar baris ${index + 1}. Seret atau pakai tombol panah.`} aria-valuetext={`${row.cropX}% horizontal, ${row.cropY}% vertikal`} aria-valuenow={row.cropX} aria-valuemin={0} aria-valuemax={100}
+                    on:pointerdown={(event) => startPan(event, index)} on:keydown={(event) => panKey(event, index)}>
+                    <img src={urlOf(row.image)} alt="" draggable="false" style:object-position={`${row.cropX}% ${row.cropY}%`} style:transform={`scale(${row.zoom})`} style:transform-origin={`${row.cropX}% ${row.cropY}%`} />
+                    <span class="rk-pad__hint"><Icon name="move" size={13} />Seret untuk mengatur fokus</span>
+                  </div>
+                {/if}
+                <div class="rk-actions">
+                  <button type="button" class="btn btn-outline-secondary" {disabled} on:click={() => { uploadError = ""; pickerRow = index; }}><Icon name="image" size={15} />{row.image ? "Ganti gambar" : "Pilih gambar"}</button>
+                  {#if row.image}<button type="button" class="btn btn-ghost-secondary" {disabled} on:click={() => patchRow(index, { image: "" })}>Tanpa gambar</button>{/if}
+                </div>
+              </div>
+              {#if row.image}
+                <label class="ins-label">
+                  <span class="ins-label-row"><span>Zoom</span><span class="badge bg-secondary-lt tabular-nums">{Math.round(row.zoom * 100)}%</span></span>
+                  <input type="range" class="form-range" min="100" max="250" step="5" {disabled} value={Math.round(row.zoom * 100)} on:input={(e) => patchRow(index, { zoom: Number(e.currentTarget.value) / 100 })} />
+                </label>
+              {/if}
+
+              <div class="ins-label" role="group" aria-labelledby={id(`title-mode-${row.id}`)}>
+                <span id={id(`title-mode-${row.id}`)}>Judul baris</span>
+                <div class="seg rk-seg">
+                  <button type="button" aria-pressed={row.titleMode === "text"} {disabled} on:click={() => patchRow(index, { titleMode: "text" })}>Teks</button>
+                  <button type="button" aria-pressed={row.titleMode === "logo"} {disabled} on:click={() => patchRow(index, { titleMode: "logo" })}>Logo PNG</button>
+                </div>
+              </div>
+              {#if row.titleMode === "text"}
+                <input type="text" class="form-control fw-semibold" aria-label={`Judul baris ${index + 1}`} placeholder="Judul" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
+                <div class="seg rk-seg" role="group" aria-label={`Gaya huruf judul baris ${index + 1}`}>
+                  {#each RANKING_TITLE_FONTS as font (font.id)}
+                    <button type="button" aria-pressed={row.titleFont === font.id} {disabled} style:font-family={font.family} on:click={() => patchRow(index, { titleFont: font.id })}>{font.label}</button>
+                  {/each}
+                </div>
+              {:else}
+                <div class="rk-logo">
+                  <span class="rk-logo__preview">{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${index + 1}`} />{:else}<Icon name="image" size={18} />{/if}</span>
+                  <label class="btn btn-outline-secondary rk-logo__upload">
+                    <Icon name={logoBusy === index ? "refresh" : "upload"} size={15} />{logoBusy === index ? "Mengunggah…" : row.titleLogo ? "Ganti logo" : "Unggah logo"}
+                    <input type="file" class="visually-hidden" accept="image/png,image/webp,image/svg+xml" disabled={disabled || logoBusy >= 0} on:change={(event) => uploadLogo(event, index)} />
+                  </label>
+                </div>
+                <input type="text" class="form-control" aria-label={`Teks alternatif logo baris ${index + 1}`} placeholder="Nama judul (untuk teks alternatif)" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
+                <span class="form-hint">PNG transparan paling rapi. Logo tersimpan di branding workspace.</span>
+                {#if logoError && logoBusy < 0}<p class="text-danger small mb-0" role="alert">{logoError}</p>{/if}
+              {/if}
+
+              <div class="ins-label" role="group" aria-labelledby={id(`pill-${row.id}`)}>
+                <span id={id(`pill-${row.id}`)}>Label pil</span>
+                <div class="rk-pill-field">
+                  <input type="text" class="form-control" aria-label={`Label kiri baris ${index + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillLeft} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
+                  <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" aria-label={`Tampilkan label kiri baris ${index + 1}`} {disabled} checked={row.showPillLeft} on:change={(e) => patchRow(index, { showPillLeft: e.currentTarget.checked })} /><span class="form-check-label">Isi</span></label>
+                </div>
+                <div class="rk-pill-field">
+                  <input type="text" class="form-control" aria-label={`Label kanan baris ${index + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillRight} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
+                  <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" aria-label={`Tampilkan label kanan baris ${index + 1}`} {disabled} checked={row.showPillRight} on:change={(e) => patchRow(index, { showPillRight: e.currentTarget.checked })} /><span class="form-check-label">Garis</span></label>
+                </div>
+              </div>
+
+              {#if list.valueType === "score" || list.valueType === "text"}
+                <label class="ins-label">Nilai
+                  <input type="text" class="form-control tabular-nums" placeholder={list.valueType === "score" ? "9.6" : "2,5 JT"} inputmode={list.valueType === "score" ? "decimal" : "text"} maxlength={RANKING_TEXT_LIMITS.value} {disabled} value={row.value} on:input={(e) => patchRow(index, { value: e.currentTarget.value })} />
+                </label>
+              {:else if list.valueType === "rank" && shown}
+                <p class="form-hint mb-0">Peringkat otomatis: <strong>{valueText(shown)}</strong> (urutan baris).</p>
+              {/if}
+              <label class="ins-label">Kredit (opsional)
+                <input type="text" class="form-control" placeholder="@akun atau © Studio" maxlength={RANKING_TEXT_LIMITS.credit} {disabled} value={row.credit} on:input={(e) => patchRow(index, { credit: e.currentTarget.value })} />
+                <span class="form-hint">Kecil di pojok kanan atas. Diawali @ memakai ikon Instagram.</span>
+              </label>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ol>
+    <button type="button" class="btn btn-outline-secondary rk-add" disabled={disabled || rows.length >= maxRows} on:click={add}><Icon name="plus" size={14} />Tambah baris</button>
+    {#if rows.length >= maxRows}<p class="form-hint mb-0">{maxRows === 6 ? "Maksimal 6 baris di format 4:5. Pilih 9:16 di Media & Gaya untuk 8 baris." : `Maksimal ${maxRows} baris.`}</p>{/if}
+  </section>
+</div>
+
+<dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby={id("picker-title")} use:modal={pickerRow >= 0} on:close={() => (pickerRow = -1)}>
+  <div class="modal-content rk-picker">
+    <div class="modal-header">
+      <h3 id={id("picker-title")} class="modal-title">Gambar untuk baris {pickerRow + 1}</h3>
+      <button type="button" class="btn-close" aria-label="Tutup pemilih gambar" on:click={() => (pickerRow = -1)}></button>
+    </div>
+    <div class="modal-body rk-picker__body">
+      {#if uploadImage}
+        <div class="rk-picker__upload">
+          <div><p class="fw-bold mb-0">Unggah gambar baru</p><p class="form-hint mb-0">JPG, PNG, atau WebP · maksimal 20 MB</p></div>
+          <button type="button" class="btn btn-outline-secondary" disabled={uploading} on:click={() => uploadInput?.click()}><Icon name="upload" size={15} />{uploading ? "Mengunggah…" : "Unggah gambar"}</button>
+          <input bind:this={uploadInput} class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadStill} />
+        </div>
+      {/if}
+      {#if uploadError}<p class="text-danger small mb-0" role="alert">{uploadError}</p>{/if}
+      {#if imageAssets.length === 0}
+        <p class="py-4 text-center text-secondary mb-0">Belum ada gambar di konten ini. Unggah gambar atau ambil frame dari video.</p>
+      {:else}
+        <div class="rk-picker__grid" aria-label="Gambar konten">
+          {#each imageAssets as asset (asset.id)}
+            <button type="button" class="rk-picker__asset" aria-pressed={pickerRow >= 0 && rows[pickerRow]?.image === asset.id} on:click={() => { patchRow(pickerRow, { image: asset.id, cropX: 50, cropY: 50, zoom: 1 }); pickerRow = -1; }}>
+              <img src={`/api/storage/${asset.storageKey}`} alt="" />
+              <span>{asset.role === "frame" ? "Frame video" : asset.originalFilename || asset.id}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .rk { display: grid; gap: 1.25rem; min-width: 0; }
+  .rk-group { display: grid; gap: .75rem; min-width: 0; }
+  .rk-seg { max-width: 100%; }
+  .rk-seg button { min-height: 2.75rem; }
+  .rk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem .75rem; align-items: end; }
+  .rk-grid--pill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rk-switch { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: 0; font-size: .8125rem; }
+  .rk-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; }
+  .rk-icon { min-width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
+  .rk-danger:hover:not(:disabled), .rk-danger:focus-visible { color: var(--tblr-danger); }
+  .rk-add { width: 100%; min-height: 2.75rem; }
+  .rk-rows { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+  .rk-row { display: grid; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); }
+  .rk-row.is-open { border-color: var(--tblr-border-color-active); }
+  .rk-row.is-over { border-style: dashed; border-color: var(--tblr-body-color); }
+  .rk-row__head { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+  .rk-grip { display: none; color: var(--tblr-secondary-color); cursor: grab; }
+  @media (hover: hover) and (pointer: fine) { .rk-grip { display: inline-flex; } }
+  .rk-thumb { flex: none; display: grid; width: 3.5rem; height: 2.75rem; place-items: center; overflow: hidden; padding: 0; border: 1px solid var(--tblr-border-color); border-radius: .5rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-secondary-color); cursor: pointer; }
+  .rk-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .rk-thumb:focus-visible, .rk-row__summary:focus-visible, .rk-pad:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+  .rk-row__summary { flex: 1; display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 2.75rem; padding: 0 .25rem; border: 0; background: transparent; color: var(--tblr-body-color); text-align: left; cursor: pointer; }
+  .rk-row__num { flex: none; min-width: 1.5rem; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 700; }
+  .rk--compact .rk-row__num { flex: 1; }
+  .rk-row__title { flex: 1; min-width: 0; overflow: hidden; font-size: .8125rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+  .rk-row__value { flex: none; font-size: .8125rem; font-weight: 700; }
+  .rk-row__tools { display: inline-flex; flex: none; margin-left: auto; }
+  .rk-row__body { display: grid; gap: .75rem; min-width: 0; padding: .25rem .25rem .5rem; }
+  .rk-row__body--compact { gap: .5rem; padding: 0; }
+  .rk-pad { position: relative; height: 5.5rem; overflow: hidden; border: 1px solid var(--tblr-border-color); border-radius: .5rem; background: var(--tblr-dark); cursor: grab; touch-action: none; user-select: none; }
+  .rk-pad:active { cursor: grabbing; }
+  .rk-pad img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .rk-pad__hint { position: absolute; left: .4rem; bottom: .4rem; display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .45rem; border-radius: 100rem; background: rgba(0, 0, 0, .6); color: #fff; font-size: .6875rem; font-weight: 600; }
+  .rk-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .rk-actions .btn, .rk-logo__upload { min-height: 2.75rem; }
+  .rk-logo { display: flex; align-items: center; gap: .75rem; }
+  .rk-logo__preview { display: grid; width: 6rem; height: 3rem; place-items: center; overflow: hidden; border: 1px dashed var(--tblr-border-color-active); border-radius: .5rem; background: #1B2A47; color: #fff; }
+  .rk-logo__preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .rk-pill-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+  .rk-picker { max-height: min(46rem, 92dvh); }
+  .rk-picker__body { display: flex; min-height: 0; flex-direction: column; gap: 1rem; }
+  .rk-picker__upload { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .85rem; background: var(--tblr-bg-surface-secondary); }
+  .rk-picker__upload .btn { min-height: 2.75rem; }
+  .rk-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .65rem; overflow-y: auto; padding: .2rem; }
+  .rk-picker__asset { overflow: hidden; padding: 0; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface-secondary); text-align: left; cursor: pointer; }
+  .rk-picker__asset:hover, .rk-picker__asset[aria-pressed="true"] { border-color: var(--tblr-body-color); }
+  .rk-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--tblr-dark); }
+  .rk-picker__asset span { display: block; overflow: hidden; padding: .45rem; color: var(--tblr-body-color); font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+</style>

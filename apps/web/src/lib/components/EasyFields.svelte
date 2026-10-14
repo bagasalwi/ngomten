@@ -52,6 +52,8 @@
   {#each fields as field (field.key)}
     {#if field.kind === "image"}
       <slot name="image" {field} />
+    {:else if field.kind === "ranking"}
+      <slot name="ranking" {field} />
     {:else if field.kind === "toggle"}
       <div class="easy-field easy-field--toggle">
         <label class="form-check form-switch m-0" for={id(field)}>
