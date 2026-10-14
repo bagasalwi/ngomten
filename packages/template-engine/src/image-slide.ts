@@ -47,8 +47,13 @@ export interface ImageSlideInput {
   brand?: WorkspaceBrand;
   /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
-  /** Editor preview only: mark the image slots and show placeholders (image-slots.ts). Designs that support it: ranking-list. */
+  /**
+   * Editor preview only: mark the image slots and show placeholders (image-slots.ts), in every
+   * design: Ranking List's rows, and each slide's image, inset, sources and custom footer.
+   */
   imageSlots?: boolean;
+  /** The slide the preview shows: its slots are `slides.<slideId>.<key>` (Ranking List keeps `rows.…`). */
+  slideId?: string;
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -65,7 +70,7 @@ export function slideEditorialCopy(slideType: string | undefined, content: Recor
  * Menambah template baru cukup di sini, bukan di tiap renderer.
  */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
-  const { design, content: c, images, logoUrl, brand, fontOrigin } = input;
+  const { design, content: c, images, logoUrl, brand, fontOrigin, imageSlots, slideId } = input;
   // A resolved custom footer travels as the footer image, so every design picks it up unchanged.
   const useResolvedFooter = Boolean(input.customFooterUrl) && input.style?.footerType === "custom";
   const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
@@ -75,7 +80,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   if (input.slideType === "fullImage") {
     return renderFullImageHtml({
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
-      headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin,
+      headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin, imageSlots, slideId,
     });
   }
 
@@ -117,6 +122,6 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     logoUrl, footerUrl, brand,
     cropX: num(c.cropX), cropY: num(c.cropY),
     secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
-    style, fontOrigin,
+    style, fontOrigin, imageSlots, slideId,
   });
 }
