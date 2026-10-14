@@ -4,6 +4,7 @@ import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos } from "./brand";
+import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export const MOKULTUR_SINGLE_IMAGE = {
   ...MOKULTUR_WHITE_IMAGES,
@@ -38,7 +39,9 @@ export function renderSingleImageHtml(input: EditorialInput): string {
     .map((logo) => `<img class="brand" src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("");
   const logos = !style.logoVisible || !brandImages ? "" : `<div class="logos">${brandImages}</div>`;
   const onTop = style.logoPlacement === "top";
-  const footer = editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3, style.byline.color);
+  // Editor preview: the photo (and a custom footer) are image slots.
+  const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
+  const footer = editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 3, style.byline.color);
   const badges = input.category?.trim() ? `<div class="editorial-category-row">${renderCategoryBadges(input.category, workspaceBrand.watermark, "category")}</div>` : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
   ${editorialFontCss(input.fontOrigin)}
@@ -63,8 +66,8 @@ export function renderSingleImageHtml(input: EditorialInput): string {
   .byline{margin:${style.bylineGap / 10.8}cqw 0 0;${small(style.byline, 26)};overflow-wrap:anywhere;flex:none}.byline strong{font-weight:${Math.min(900, style.byline.fontWeight + 300)}}
   .foot{margin-top:auto;padding-top:3cqw;flex:none}
   ${editorialDecorationCss(style, ".category")}
-  </style></head><body><main data-design="single-image" data-adaptive-frame>
-  <div class="photo">${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual utama">` : '<span class="missing">Pilih gambar</span>'}</div>
+  </style>${imageSlotHead(slots.on)}</head><body><main data-design="single-image" data-adaptive-frame>
+  <div class="photo"${slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl)}>${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual utama">` : slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : '<span class="missing">Pilih gambar</span>'}</div>
   ${fade > 0 ? '<div class="fade" aria-hidden="true"></div>' : ""}
   ${onTop && logos ? `<div class="top-logos">${logos}</div>` : ""}
   <section class="panel">

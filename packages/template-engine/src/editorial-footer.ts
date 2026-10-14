@@ -1,5 +1,6 @@
 import type { ResolvedEditorialStyles } from "./editorial-style";
 import { brandHandleLine, brandSocialFooterHtml, EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
+import { imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 const esc = (value: string) => value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 
@@ -12,6 +13,11 @@ export interface EditorialFooterAssets {
   logoUrl?: string;
   /** Pre-resolved custom footer (e.g. a data URI from the server renderer); wins over the style URL. */
   customFooterUrl?: string;
+  /**
+   * Editor preview only: a custom footer ("Unggah gambar sendiri") is the slide's `footer` image
+   * slot, with a placeholder until one is uploaded. Renders leave it out (the footer is unchanged).
+   */
+  slots?: SlideSlots;
 }
 
 /**
@@ -32,6 +38,11 @@ export function editorialFooterHtml(style: ResolvedEditorialStyles, assets: Edit
     : style.footerType === "logo-single" ? (assets.logoUrl ? img(assets.logoUrl, primaryLogoName(brand)) : "")
     : assets.footerUrl ? img(assets.footerUrl, brandHandleLine(brand))
     : brandSocialFooterHtml(brand, { fontSize: `${h * 0.62}cqw`, color: color === "currentColor" ? undefined : color, justify });
-  if (!inner) return "";
-  return `<div class="mk-footer" style="display:flex;align-items:center;justify-content:${justify};height:${h}cqw;width:100%;flex:none;min-width:0">${inner}</div>`;
+  const slot = assets.slots?.on && style.footerType === "custom" ? assets.slots : null;
+  if (!inner) {
+    if (!slot) return "";
+    // Editor preview: where the uploaded footer goes, tall enough for its placeholder.
+    return `<div class="mk-footer"${slideSlotAttrs(slot, "footer", "Gambar footer", true, { kind: "footer", optional: true })} style="position:relative;height:max(${h}cqw,6.4cqw);width:100%;flex:none;min-width:0">${imageSlotPlaceholder(true, "inset:0;padding:0 .8em")}</div>`;
+  }
+  return `<div class="mk-footer"${slot ? slideSlotAttrs(slot, "footer", "Gambar footer", false, { kind: "footer" }) : ""} style="display:flex;align-items:center;justify-content:${justify};height:${h}cqw;width:100%;flex:none;min-width:0">${inner}</div>`;
 }

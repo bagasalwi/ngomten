@@ -103,6 +103,7 @@ export function adaptiveReelHeadlineScript(): string {
 }
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { EMPTY_BRAND, brandHandleLine, primaryLogoName, type WorkspaceBrand } from "./brand";
+import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export interface EditorialInput {
   design: EditorialDesign;
@@ -131,10 +132,18 @@ export interface EditorialInput {
   /** Ranking list: resolved still and title-logo URL per stored row. */
   rowImageUrls?: Array<string | undefined>;
   rowLogoUrls?: Array<string | undefined>;
+  /**
+   * Editor preview only: mark the slide's image slots (`slides.<slideId>.image`, …, see
+   * image-slots.ts) and show placeholders in the empty ones. Renders and exports leave it off.
+   */
+  imageSlots?: boolean;
+  /** The slide whose slots the preview marks (slot ids `slides.<slideId>.<key>`). */
+  slideId?: string;
 }
 
-export function renderFullImageHtml(input: Pick<EditorialInput, "imageUrl" | "cropX" | "cropY" | "headline" | "source" | "fontOrigin"> & { overlay?: unknown; style?: Record<string, any> }): string {
+export function renderFullImageHtml(input: Pick<EditorialInput, "imageUrl" | "cropX" | "cropY" | "headline" | "source" | "fontOrigin" | "imageSlots" | "slideId"> & { overlay?: unknown; style?: Record<string, any> }): string {
   const esc = escapeEditorialText;
+  const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const crop = (n?: number) => Number.isFinite(Number(n)) ? Math.min(100, Math.max(0, Number(n))) : 50;
   const overlay = ["headline", "credit", "headline-credit"].includes(String(input.overlay)) ? String(input.overlay) : "none";
   const styles = resolveEditorialStyles(input.style, "spotlight");
@@ -143,10 +152,10 @@ export function renderFullImageHtml(input: Pick<EditorialInput, "imageUrl" | "cr
   const showCredit = overlay === "credit" || overlay === "headline-credit";
   const image = input.imageUrl
     ? `<img src="${esc(input.imageUrl)}" alt="Visual slide">`
-    : '<span class="missing">Pilih gambar</span>';
+    : slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : '<span class="missing">Pilih gambar</span>';
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
     ${editorialFontCss(input.fontOrigin)}
-    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size;background:#111}.frame{position:relative;width:100%;height:100%;aspect-ratio:1080/1350;overflow:hidden;background:#111}.frame img{width:100%;height:100%;display:block;object-fit:cover;object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{display:grid;place-items:center;width:100%;height:100%;color:#fff;font-size:3cqw}.shade{position:absolute;inset:auto 0 0;height:43%;background:linear-gradient(transparent,rgba(0,0,0,.72))}.copy{position:absolute;right:6.5%;bottom:6%;left:6.5%;color:#fff;text-shadow:0 .2cqw .8cqw rgba(0,0,0,.6)}.headline{margin:0;font-family:${fontFamily};font-size:${(styles.headline.fontSize || 55) / 10.8}cqw;line-height:${styles.headline.lineHeight};font-weight:${styles.headline.fontWeight};color:${styles.headline.color};text-align:${styles.headline.textAlign};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;overflow-wrap:anywhere}.credit{width:100%;margin:1.5cqw 0 0;font-size:${(styles.source.fontSize || 21.6) / 10.8}cqw;font-weight:${styles.source.fontWeight};color:${styles.source.color};text-align:${styles.source.textAlign};letter-spacing:.04em}.copy--credit{display:flex;justify-content:flex-end}.copy--credit .credit{margin:0}${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style></head><body><main class="frame">${image}${overlay !== "none" ? '<div class="shade"></div>' : ""}${overlay !== "none" ? `<div class="copy ${showCredit && !showHeadline ? "copy--credit" : ""}">${showHeadline ? `<h1 class="headline">${formatEditorialText(input.headline || "")}</h1>` : ""}${showCredit ? `<p class="credit">${esc(input.source || "")}</p>` : ""}</div>` : ""}</main>${editorialHighlightScript(styles)}</body></html>`;
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size;background:#111}.frame{position:relative;width:100%;height:100%;aspect-ratio:1080/1350;overflow:hidden;background:#111}.frame img{width:100%;height:100%;display:block;object-fit:cover;object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{display:grid;place-items:center;width:100%;height:100%;color:#fff;font-size:3cqw}.shade{position:absolute;inset:auto 0 0;height:43%;background:linear-gradient(transparent,rgba(0,0,0,.72))}.copy{position:absolute;right:6.5%;bottom:6%;left:6.5%;color:#fff;text-shadow:0 .2cqw .8cqw rgba(0,0,0,.6)}.headline{margin:0;font-family:${fontFamily};font-size:${(styles.headline.fontSize || 55) / 10.8}cqw;line-height:${styles.headline.lineHeight};font-weight:${styles.headline.fontWeight};color:${styles.headline.color};text-align:${styles.headline.textAlign};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;overflow-wrap:anywhere}.credit{width:100%;margin:1.5cqw 0 0;font-size:${(styles.source.fontSize || 21.6) / 10.8}cqw;font-weight:${styles.source.fontWeight};color:${styles.source.color};text-align:${styles.source.textAlign};letter-spacing:.04em}.copy--credit{display:flex;justify-content:flex-end}.copy--credit .credit{margin:0}${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style>${imageSlotHead(slots.on)}</head><body><main class="frame"${slideSlotAttrs(slots, "image", "Gambar penuh", !input.imageUrl)}>${image}${overlay !== "none" ? '<div class="shade"></div>' : ""}${overlay !== "none" ? `<div class="copy ${showCredit && !showHeadline ? "copy--credit" : ""}">${showHeadline ? `<h1 class="headline">${formatEditorialText(input.headline || "")}</h1>` : ""}${showCredit ? `<p class="credit">${esc(input.source || "")}</p>` : ""}</div>` : ""}</main>${editorialHighlightScript(styles)}</body></html>`;
 }
 export function renderEditorialHtml(input: EditorialInput): string {
   const l = getEditorialLayout(input.design, Boolean(input.secondaryImageUrl));
@@ -157,9 +166,11 @@ export function renderEditorialHtml(input: EditorialInput): string {
   const pos = (r: EditorialRect) => `left:${r.x / 10.8}%;top:${r.y / l.height * 100}%;width:${r.width / 10.8}%;height:${r.height / l.height * 100}%`;
   const esc = escapeEditorialText;
   const crop = (n?: number) => Number.isFinite(Number(n)) ? Math.min(100, Math.max(0, Number(n))) : 50;
+  // Image slots (editor preview of the image designs; the reels keep their own editors).
+  const slots: SlideSlots = { on: input.imageSlots === true && !reel, slideId: input.slideId };
   const image = input.videoUrl
     ? `<video src="${esc(input.videoUrl)}" controls playsinline loop></video>`
-    : input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : input.overlay ? "" : '<span class="missing">Pilih gambar atau video</span>';
+    : input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : input.overlay ? "" : slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : '<span class="missing">Pilih gambar atau video</span>';
   const headline = input.headline || "Judul berita";
   const base = white ? 68 : collage ? 66 : reel ? 66 : 59;
   const automaticSize = Math.max(34, Math.min(base, base * Math.sqrt((white ? 155 : reel ? 135 : 120) / Math.max(1, headline.length))));
@@ -188,16 +199,21 @@ export function renderEditorialHtml(input: EditorialInput): string {
       ? ""
       : `${showLogo ? `<div class="logo">${logoImg}</div>` : ""}`;
     const copy = `<section class="copy" data-adaptive-copy>${brand}<div class="badge editorial-category-row">${badges}</div><h1 class="headline" data-adaptive-headline data-auto-fit="${styles.headline.autoFit}"><span>${formatEditorialText(headline)}</span></h1>${source}${summary}</section>`;
-    const media = `<div class="media" data-adaptive-media>${image}${input.secondaryImageUrl ? `<div class="inset"><img src="${esc(input.secondaryImageUrl)}" alt="Foto inset"></div>` : ""}</div>`;
+    // Spotlight's optional inset: its own slot, or a "+ Foto inset" button where it would sit.
+    const insetSlot = input.design === "spotlight";
+    const inset = input.secondaryImageUrl
+      ? `<div class="inset"${insetSlot ? slideSlotAttrs(slots, "secondaryImage", "Foto inset", false) : ""}><img src="${esc(input.secondaryImageUrl)}" alt="Foto inset"></div>`
+      : insetSlot ? imageSlotAddRow(slideSlotAddButton(slots, "secondaryImage", "Foto inset"), "left:6.5%;bottom:7%") : "";
+    const media = `<div class="media" data-adaptive-media${slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl)}>${image}${inset}</div>`;
     return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
     ${editorialFontCss(input.fontOrigin)}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif;container-type:inline-size}main{position:relative;width:100%;height:auto;aspect-ratio:1080/1350;overflow:hidden;color:${l.foreground};background:${styles.backgroundColor || l.background}}
     .adaptive-frame{position:absolute;display:flex;flex-direction:column;overflow:hidden;--adaptive-media-height:${mediaMax / 10.8}cqw}.media{position:relative;flex:0 0 var(--adaptive-media-height);height:var(--adaptive-media-height);min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;${white ? "border:.185cqw solid #000;" : ""}border-radius:${(styles.mediaRadius ?? (white ? 32 : 0)) / 10.8}cqw;}.media>img,.media>video{width:100%;height:100%;display:block;object-fit:${styles.mediaFit};object-position:${crop(input.cropX)}% ${crop(input.cropY)}%}.missing{font-size:2.22cqw}.copy{min-height:0;flex:1 1 auto;display:flex;flex-direction:column;align-items:${white ? "stretch" : "flex-start"};justify-content:flex-start;gap:${white ? 12 / 10.8 : 14 / 10.8}cqw;overflow:hidden;${white ? "" : "padding:4.63cqw 8.89cqw 3.15cqw;"}}.copy>*{flex:none}
     .logo{width:16.67cqw;height:5.37cqw;display:flex;align-items:center;justify-content:flex-start;transform:scale(${styles.logoScale});transform-origin:${logoPosition}}.logo img{width:100%;height:100%;object-fit:contain;object-position:${logoPosition}}.badge{display:flex;gap:.93cqw;align-items:center;max-width:100%;font-family:${fontFamily(styles.category.fontFamily)};font-size:${(styles.category.fontSize || (white ? 24 : 21)) / 10.8}cqw;font-weight:${styles.category.fontWeight};text-align:${textAlign(styles.category.textAlign)};justify-content:${styles.category.textAlign === "right" ? "flex-end" : styles.category.textAlign === "center" ? "center" : "flex-start"};font-style:italic}.badge span{background:${cssColor(styles.category.backgroundColor)};color:${cssColor(styles.category.color)};padding:.37cqw .93cqw;border-radius:.56cqw;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.headline{width:100%;margin:0;font-family:${fontFamily(styles.headline.fontFamily)};font-size:${headlineSize / 10.8}cqw;line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${styles.headline.fontWeight};text-align:${textAlign(styles.headline.textAlign)};color:${cssColor(styles.headline.color)};overflow-wrap:anywhere}.headline strong{font-weight:800}.source{width:100%;font-family:${fontFamily(styles.source.fontFamily)};font-size:${(styles.source.fontSize || (white ? 16 : 21)) / 10.8}cqw;line-height:1.25;letter-spacing:${(styles.source.letterSpacing || 0) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${textAlign(styles.source.textAlign)};color:${cssColor(styles.source.color)};overflow-wrap:anywhere}.summary{width:100%;margin:0;font-family:${fontFamily(styles.summary.fontFamily)};font-size:${(styles.summary.fontSize || 24) / 10.8}cqw;line-height:${styles.summary.lineHeight};font-weight:${styles.summary.fontWeight};color:${styles.summary.color};text-align:${styles.summary.textAlign};overflow-wrap:anywhere}.inset{position:absolute;left:6.5%;bottom:7%;width:36%;aspect-ratio:1;overflow:hidden;border:.46cqw solid #faf4e3;border-radius:50%}.inset img{width:100%;height:100%;object-fit:cover;object-position:${crop(input.secondaryCropX)}% ${crop(input.secondaryCropY)}%}
     ${white ? `.adaptive-frame{left:4.63cqw;right:4.63cqw;top:13.24cqw;bottom:10.83cqw}.copy{${textFirst ? "order:1" : "order:2"}}.media{${textFirst ? "order:2;margin-top:2.59cqw" : "order:1;margin-bottom:2.59cqw"}}.header-logo{position:absolute;top:5.74cqw;width:9.63cqw;height:3.52cqw}.header-logo img,.footer img{width:100%;height:100%;object-fit:contain}.footer{position:absolute;left:30.09cqw;top:118.52cqw;width:39.81cqw;height:3.15cqw}` : `.adaptive-frame{inset:0}.copy{order:2}.copy .logo{position:absolute;top:5.74cqw;${logoBoxPosition}}.media{order:1}`}
-    ${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style></head><body><main data-adaptive-canvas data-design="${esc(input.design)}">
+    ${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style>${imageSlotHead(slots.on)}</head><body><main data-adaptive-canvas data-design="${esc(input.design)}">
     ${white && showLogo ? `<div class="header-logo logo" style="${headerLogoPosition};transform:scale(${styles.logoScale});transform-origin:${logoPosition}">${logoImg}</div>` : ""}
     <div class="adaptive-frame" data-adaptive-frame data-media-max="${mediaMax}" data-media-min="${mediaMin}" data-headline-min="28">${textFirst ? `${copy}${media}` : `${media}${copy}`}</div>
-    ${white ? `<div class="footer" style="left:4.63cqw;right:4.63cqw;width:auto;height:auto">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.15, styles.source.color)}</div>` : ""}
+    ${white ? `<div class="footer" style="left:4.63cqw;right:4.63cqw;width:auto;height:auto">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 3.15, styles.source.color)}</div>` : ""}
     </main>${adaptiveImageLayoutScript()}${editorialHighlightScript(styles)}</body></html>`;
   }
 

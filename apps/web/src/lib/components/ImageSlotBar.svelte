@@ -10,7 +10,9 @@
   $: state = $controller;
   $: selected = state.selected;
   $: label = (state.slots, controller.label(selected));
-  $: isLogo = state.slots.find((slot) => slot.id === selected)?.kind === "logo";
+  $: kind = state.slots.find((slot) => slot.id === selected)?.kind || "image";
+  // Logos and custom footers are branding uploads; content images come from the editor's picker.
+  $: pickLabel = kind === "logo" ? "Unggah logo" : kind === "footer" ? "Unggah footer" : "Pilih gambar";
   let mod = "Ctrl";
   onMount(() => { if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) mod = "Cmd"; });
 </script>
@@ -21,7 +23,7 @@
       <span class="slot-bar__name">{label}</span>
       <span class="slot-bar__hint slot-bar__hint--keys">{mod}+V untuk menempel, atau seret file ke sini</span>
       <span class="slot-bar__actions">
-        <button type="button" class="btn btn-sm btn-outline-secondary" disabled={state.busy} on:click={() => controller.pick()}><Icon name={isLogo ? "upload" : "image"} size={14} />{isLogo ? "Unggah logo" : "Pilih gambar"}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" disabled={state.busy} on:click={() => controller.pick()}><Icon name={kind === "image" ? "image" : "upload"} size={14} />{pickLabel}</button>
         <button type="button" class="btn btn-sm btn-ghost-secondary" on:click={() => controller.clear()}>Selesai</button>
       </span>
     {:else}

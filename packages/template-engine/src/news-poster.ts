@@ -4,6 +4,7 @@ import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
+import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export const MOKULTUR_NEWS_POSTER_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
@@ -16,6 +17,8 @@ export const MOKULTUR_NEWS_POSTER_IMAGES = {
 export function renderNewsPosterHtml(input: EditorialInput): string {
   const style = resolveEditorialStyles(input.style, "news-poster");
   const brand = input.brand || EMPTY_BRAND;
+  // Editor preview: the photo (and a custom footer) are image slots.
+  const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const font = (id: string) => EDITORIAL_FONT_OPTIONS.find(f => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
   const crop = (value?: number) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50;
   const type = (part: typeof style.headline, size: number) => `font-family:${font(part.fontFamily)};font-size:${(part.fontSize || size) / 10.8}cqw;font-weight:${part.fontWeight};line-height:${part.lineHeight};letter-spacing:${part.letterSpacing / 10.8}cqw;text-align:${part.textAlign};color:${part.color}`;
@@ -30,10 +33,10 @@ export function renderNewsPosterHtml(input: EditorialInput): string {
   .copy{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.7cqw;overflow:hidden}h1{margin:0;${type(style.headline, 72)};text-transform:uppercase;overflow-wrap:anywhere}h1 strong{font-weight:bolder;color:${style.headline.emphasisColor}}.summary{margin:0;${type(style.summary, 27)};white-space:pre-wrap;overflow-wrap:anywhere}
   .source{margin:0;font-family:${font(style.source.fontFamily)};font-size:${(style.source.fontSize || 15) / 10.8}cqw;font-weight:${style.source.fontWeight};text-align:${style.source.textAlign};color:${style.source.color};overflow-wrap:anywhere}.footer{display:block;width:39cqw;height:3.2cqw;object-fit:contain;margin:0 auto;flex:none}
   ${editorialDecorationCss(style, ".category")}
-  </style></head><body><main data-design="news-poster" data-adaptive-frame>
-  <div class="photo">${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : '<span class="missing">Pilih gambar</span>'}</div>
+  </style>${imageSlotHead(slots.on)}</head><body><main data-design="news-poster" data-adaptive-frame>
+  <div class="photo"${slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl)}>${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : slots.on ? imageSlotPlaceholder(true, "inset:0 0 8cqw", "lg") : '<span class="missing">Pilih gambar</span>'}</div>
   ${style.logoVisible && input.logoUrl ? `<div class="brand"><img src="${esc(input.logoUrl)}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}
   <section class="panel"><div class="editorial-category-row">${renderCategoryBadges(input.category, brand.tagline, "category")}</div><div class="copy"><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}</div>
-  ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}${editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 3.2, style.source.color)}</section>
+  ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}${editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 3.2, style.source.color)}</section>
   </main><script>(async()=>{try{await document.fonts.ready;const copy=document.querySelector('.copy'),title=document.querySelector('h1');if(${style.headline.autoFit}){let size=parseFloat(getComputedStyle(title).fontSize);const min=28*document.querySelector('main').clientWidth/1080;while(copy.scrollHeight>copy.clientHeight+1&&size>min){size=Math.max(min,size-1);title.style.fontSize=size+'px';}}}finally{document.body.dataset.layoutReady='true';}})();</script>${editorialHighlightScript(style)}</body></html>`;
 }

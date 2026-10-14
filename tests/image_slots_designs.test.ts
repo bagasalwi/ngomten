@@ -1,0 +1,247 @@
+import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { IMAGE_DESIGNS, IMAGE_SLOT_PLACEHOLDER, parseSlideSlot, renderImageSlideHtml, slideSlotId, type ImageSlideInput } from "../packages/template-engine/src";
+import { designCases } from "./image_slots_designs.fixtures";
+
+/** The slots a preview document marks: id, then ":empty" and ":optional" flags, in document order. */
+const slotsOf = (html: string) => [...html.matchAll(/data-slot="([^"]+)"([^>]*)>/g)]
+  .map((m) => `${m[1]}${m[2].includes(" data-slot-empty") ? ":empty" : ""}${m[2].includes(" data-slot-optional") ? ":optional" : ""}`);
+const placeholders = (html: string) => html.split(IMAGE_SLOT_PLACEHOLDER).length - 1;
+const preview = (input: ImageSlideInput) => renderImageSlideHtml({ ...input, imageSlots: true, slideId: "sld_17_2_ab" });
+const S = (key: string) => `slides.sld_17_2_ab.${key}`;
+const cases = new Map(designCases().map((c) => [c.name, c.input]));
+const at = (name: string) => cases.get(name)!;
+
+describe("slide slot ids", () => {
+  test("address the slide and key, and parse back", () => {
+    expect(slideSlotId("sld_1700000000_1_x9z", "image")).toBe("slides.sld_1700000000_1_x9z.image");
+    expect(slideSlotId("sld_1", "secondaryImage")).toBe("slides.sld_1.secondaryImage");
+    // Without a usable slide id the slot is the bare key.
+    expect(slideSlotId(undefined, "tertiaryImage")).toBe("tertiaryImage");
+    expect(slideSlotId("bad id.with dots", "image")).toBe("image");
+    expect(parseSlideSlot("slides.sld_1.footer")).toEqual({ slideId: "sld_1", key: "footer" });
+    expect(parseSlideSlot("image")).toEqual({ slideId: null, key: "image" });
+    for (const bad of ["rows.1.still", "slides.sld_1.cover", "slides..image", "slides.sld_1.image.x", "", null]) expect(parseSlideSlot(bad as any)).toBeNull();
+  });
+});
+
+describe("image slots in every single-image and carousel design (preview only)", () => {
+  const designs = [...new Map(IMAGE_DESIGNS.filter((d) => d.design !== "ranking-list").map((d) => [d.id, d])).values()];
+
+  test("every design marks the slide's main image on every slide type, with a placeholder only when empty", () => {
+    for (const definition of designs) {
+      const types = definition.allowedModes.includes("carousel") ? ["cover", "textImage", "quote", "closing", "fullImage"] : ["cover"];
+      for (const type of types) {
+        const full = preview(at(`${definition.id}/${type}/full`));
+        const empty = preview(at(`${definition.id}/${type}/empty`));
+        expect(slotsOf(full)[0]).toBe(S("image"));
+        expect(slotsOf(empty)[0]).toBe(`${S("image")}:empty`);
+        expect(placeholders(full)).toBe(0);
+        expect(placeholders(empty)).toBe(1);
+        expect(full.indexOf("<script data-image-slots>")).toBeLessThan(full.indexOf("</head>"));
+        expect(full.indexOf("<script data-image-slots>")).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("renders and exports carry no slot markup", () => {
+    for (const c of designCases()) {
+      const html = renderImageSlideHtml({ ...c.input, slideId: "sld_17_2_ab" });
+      expect(html).not.toContain("data-slot");
+      expect(html).not.toContain("ms-slot");
+      expect(html).not.toContain(IMAGE_SLOT_PLACEHOLDER);
+    }
+  });
+
+  test("the slots per design", () => {
+    const expected: Record<string, string[]> = {
+      "tmpl_mokultur_single_image/cover/full": [S("image")],
+      "tmpl_mokultur_news_poster_images/cover/full": [S("image")],
+      "tmpl_mokultur_white_images/cover/full": [S("image")],
+      // Spotlight and Editorial V1: the inset, or a "+ Foto inset" button without one.
+      "tmpl_mokultur_spotlight_images/cover/full": [S("image"), S("secondaryImage")],
+      "tmpl_mokultur_spotlight_images/cover/primary-only": [S("image"), `${S("secondaryImage")}:empty:optional`],
+      "tmpl_carousel_mokultur_v1/textImage/full": [S("image"), S("secondaryImage")],
+      "tmpl_carousel_mokultur_v1/fullImage/full": [S("image")],
+      "tmpl_mokultur_news_new_images/cover/full": [S("image"), S("secondaryImage"), S("tertiaryImage")],
+      "tmpl_mokultur_fact_card_images/cover/full": [S("image")],
+      "tmpl_mokultur_cinema_images/cover/full": [S("image")],
+      "tmpl_mokultur_notes_images/closing/full": [S("image")],
+      // A custom footer: its slot (a placeholder until uploaded) in the designs that draw a footer.
+      "tmpl_mokultur_single_image/cover/custom-footer": [S("image"), S("footer")],
+      "tmpl_mokultur_white_images/cover/custom-footer-empty": [S("image"), `${S("footer")}:empty:optional`],
+      "tmpl_mokultur_news_new_images/cover/custom-footer-empty": [S("image"), S("secondaryImage"), S("tertiaryImage"), `${S("footer")}:empty:optional`],
+      "tmpl_mokultur_spotlight_images/cover/custom-footer-empty": [S("image"), S("secondaryImage")],
+    };
+    for (const [name, slots] of Object.entries(expected)) expect([name, slotsOf(preview(at(name)))]).toEqual([name, slots]);
+    expect(placeholders(preview(at("tmpl_mokultur_white_images/cover/custom-footer-empty")))).toBe(1);
+  });
+
+  test("News New: each source keeps its own slot when another is empty", () => {
+    const expected: Record<number, string[]> = {
+      0: [`${S("image")}:empty`, `${S("secondaryImage")}:empty:optional`, `${S("tertiaryImage")}:empty:optional`],
+      1: [S("image"), `${S("secondaryImage")}:empty:optional`, `${S("tertiaryImage")}:empty:optional`],
+      // Only the second source: it fills the first panel but stays "Gambar 2"; Gambar 1 is required.
+      2: [S("secondaryImage"), `${S("image")}:empty`, `${S("tertiaryImage")}:empty:optional`],
+      5: [S("image"), S("tertiaryImage"), `${S("secondaryImage")}:empty:optional`],
+      7: [S("image"), S("secondaryImage"), S("tertiaryImage")],
+    };
+    for (const [mask, slots] of Object.entries(expected)) expect(slotsOf(preview(at(`news-new/mask-${mask}`)))).toEqual(slots);
+    const html = preview(at("news-new/mask-2"));
+    expect(html).toContain('data-slot-label="Gambar 2"');
+    expect(html).toContain("panel panel-1");
+    expect(html).not.toContain("panel panel-2");
+  });
+
+  test("the preview keeps the render's composition", () => {
+    // Same layout classes and images as the render; only slot markup is added.
+    const strip = (html: string) => html.replace(/<style data-image-slots>[\s\S]*?<\/script>/, "").replace(/ data-slot[a-z-]*(="[^"]*")?/g, "").replace(/<div class="ms-slot-adds"[\s\S]*?<\/div><\/div>/g, "").replace(' style="position:relative"', "");
+    for (const name of ["tmpl_mokultur_single_image/cover/full", "tmpl_mokultur_white_images/cover/full", "tmpl_mokultur_spotlight_images/cover/full", "news-new/mask-5", "tmpl_mokultur_fact_card_images/cover/full", "tmpl_mokultur_cinema_images/cover/full", "tmpl_mokultur_news_poster_images/fullImage/full"]) {
+      expect([name, strip(preview(at(name)))]).toEqual([name, renderImageSlideHtml({ ...at(name), slideId: "sld_17_2_ab" })]);
+    }
+  });
+});
+
+/**
+ * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3.
+ */
+const sha = (html: string) => createHash("sha256").update(html).digest("hex");
+const RECORDED: Record<string, string> = {
+  "tmpl_mokultur_single_image/cover/full": "3affb5548b31aa051e489ad0be7fa2c6ff40719ccb6def3780432b9185ca5e84",
+  "tmpl_mokultur_single_image/cover/empty": "5f99a62b2ec847fe444296f07270139a272805212b8d44c4f17a95c65d0e0c15",
+  "tmpl_mokultur_single_image/cover/primary-only": "3affb5548b31aa051e489ad0be7fa2c6ff40719ccb6def3780432b9185ca5e84",
+  "tmpl_mokultur_single_image/cover/custom-footer": "cab419f45659df3f13b2320f967a5e440cf878bd8508c21db4ae7dca1eb45b50",
+  "tmpl_mokultur_single_image/cover/custom-footer-empty": "3affb5548b31aa051e489ad0be7fa2c6ff40719ccb6def3780432b9185ca5e84",
+  "tmpl_mokultur_single_image/cover/resolved-footer": "51a96576212db63792f2258b19485d9e301252974aa3eba387bb210308104f5d",
+  "tmpl_mokultur_news_poster_images/cover/full": "7f01239726ab6c9a07f849c8a4fd94264ce16e7bd7ba55bd8a7be55b6df21e83",
+  "tmpl_mokultur_news_poster_images/cover/empty": "a221744aae61891b948c17d09134b4f7f2b06ea2b06f64065458c51a7a19147a",
+  "tmpl_mokultur_news_poster_images/textImage/full": "ce8e132751aaf14916ac7231fe9429b18340c4e7adf2589d6520f5b7ee29fef6",
+  "tmpl_mokultur_news_poster_images/textImage/empty": "a221744aae61891b948c17d09134b4f7f2b06ea2b06f64065458c51a7a19147a",
+  "tmpl_mokultur_news_poster_images/quote/full": "a5330423d07598a0e8f77155484a1ca13fc2a16127a15486b1e05a37a948a75d",
+  "tmpl_mokultur_news_poster_images/quote/empty": "a221744aae61891b948c17d09134b4f7f2b06ea2b06f64065458c51a7a19147a",
+  "tmpl_mokultur_news_poster_images/closing/full": "a560740be0b0d42e492d36a728915bcae4a5f04f65d944cb432520227b4f7e09",
+  "tmpl_mokultur_news_poster_images/closing/empty": "a221744aae61891b948c17d09134b4f7f2b06ea2b06f64065458c51a7a19147a",
+  "tmpl_mokultur_news_poster_images/fullImage/full": "b95b7454878235c1b159ee3a980615e2b79afd706e83f100340178914efb52f4",
+  "tmpl_mokultur_news_poster_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_mokultur_news_poster_images/cover/primary-only": "7f01239726ab6c9a07f849c8a4fd94264ce16e7bd7ba55bd8a7be55b6df21e83",
+  "tmpl_mokultur_news_poster_images/cover/custom-footer": "a140f0e30c18ba4bc399bbb544358ae842f84647b8a54bff999cba1595b3f57b",
+  "tmpl_mokultur_news_poster_images/cover/custom-footer-empty": "672c730f281fbc87a10803a4df3735825335ebbc5398f9e3170b2922209ccc78",
+  "tmpl_mokultur_news_poster_images/cover/resolved-footer": "8c73e3a97855c00ebdeffee840688450b3bcf8349e9309135d27a135c84c46f6",
+  "tmpl_mokultur_white_images/cover/full": "315caf13164d74a34d08432357728a9435a78619c97598e5a37487ef37f8b2ef",
+  "tmpl_mokultur_white_images/cover/empty": "b499fbb5d2fa2e0194563d8fea87290a401285e95a6bc275e8dff90cb3566762",
+  "tmpl_mokultur_white_images/textImage/full": "35c9a88bc7d3c2bd71bccfa1bbdacc88ba3bb5459cdf284a7df630c0983c94e4",
+  "tmpl_mokultur_white_images/textImage/empty": "b499fbb5d2fa2e0194563d8fea87290a401285e95a6bc275e8dff90cb3566762",
+  "tmpl_mokultur_white_images/quote/full": "b89718671c75bfd352272412c38b7cb937b8d7ad988d082577b4ea3d9ad95f2c",
+  "tmpl_mokultur_white_images/quote/empty": "b499fbb5d2fa2e0194563d8fea87290a401285e95a6bc275e8dff90cb3566762",
+  "tmpl_mokultur_white_images/closing/full": "88c16c615c3deaa6643d2693e3e2358c85f3dfe8336f850f24d62cdcf6b97268",
+  "tmpl_mokultur_white_images/closing/empty": "b499fbb5d2fa2e0194563d8fea87290a401285e95a6bc275e8dff90cb3566762",
+  "tmpl_mokultur_white_images/fullImage/full": "172fc47620f0a93f166146b60767ca11df32537077cae451efc32d5f25bef4e8",
+  "tmpl_mokultur_white_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_mokultur_white_images/cover/primary-only": "315caf13164d74a34d08432357728a9435a78619c97598e5a37487ef37f8b2ef",
+  "tmpl_mokultur_white_images/cover/custom-footer": "2e2af680c07ef8528b86c6447e94b3e935224639914dd83cc79180dde32d4a3c",
+  "tmpl_mokultur_white_images/cover/custom-footer-empty": "627bab9feeeef728c6e60ce406ee5b5e891b7524ae3a1a2d4d7594bc5fb13f9e",
+  "tmpl_mokultur_white_images/cover/resolved-footer": "010e091664d85f1e578031507886cb07f0406fcfba1229a872d6eae488956f08",
+  "tmpl_mokultur_spotlight_images/cover/full": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_mokultur_spotlight_images/cover/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_mokultur_spotlight_images/textImage/full": "74c98d31700e3c7a4aeec35b2f75f87f93965d4d9e33417c31059e720087d3a9",
+  "tmpl_mokultur_spotlight_images/textImage/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_mokultur_spotlight_images/quote/full": "49d0760085bb1db00333aa6913eca186952ddfc3081ea9ed0041abfb58c8fdf7",
+  "tmpl_mokultur_spotlight_images/quote/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_mokultur_spotlight_images/closing/full": "fbfa3a116d555c70a98a069c385fb5216b2dcd27752a4f901f6d5b4182354600",
+  "tmpl_mokultur_spotlight_images/closing/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_mokultur_spotlight_images/fullImage/full": "172fc47620f0a93f166146b60767ca11df32537077cae451efc32d5f25bef4e8",
+  "tmpl_mokultur_spotlight_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_mokultur_spotlight_images/cover/primary-only": "483fff293b375bc604d61ea9aa4fd14b2a61b739079e0daa1bc90cd95a85a135",
+  "tmpl_mokultur_spotlight_images/cover/custom-footer": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_mokultur_spotlight_images/cover/custom-footer-empty": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_mokultur_spotlight_images/cover/resolved-footer": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_mokultur_news_new_images/cover/full": "66c144a0ed8f1636c7f5cf85b3fa9a7f34952118ac9e8eb6f8dc8af322536343",
+  "tmpl_mokultur_news_new_images/cover/empty": "21344221ca9b85b15722035740100a5d84aa0aaa5f776c118bb7e00f3dba9c35",
+  "tmpl_mokultur_news_new_images/cover/primary-only": "5f72b57d5a60c08b44da487a6ad1f18e1ca7e03d74b5b444a55f8ec39a3b1ada",
+  "tmpl_mokultur_news_new_images/cover/custom-footer": "7aa664bcc98175883f4862ce047396c7abd9178385334b9c62851071917801bc",
+  "tmpl_mokultur_news_new_images/cover/custom-footer-empty": "651a400baebef4a135e19645e479692bdc254119614997b9cddff87cdec7b940",
+  "tmpl_mokultur_news_new_images/cover/resolved-footer": "499e2806182f2876b30e0451ba5f6d39b99043daa8f29d28e72be30975b45705",
+  "tmpl_mokultur_fact_card_images/cover/full": "93dd278e909ace56187d39c3f9e2dd59309c5374ffc52c248e0f509b89f27551",
+  "tmpl_mokultur_fact_card_images/cover/empty": "bcfb228953105a6707b465e76a1d4dec46063255366b009ada49ea3f990b4bd5",
+  "tmpl_mokultur_fact_card_images/textImage/full": "99c9ad040796b1be1246e70b4055b41d6bc005ec21a015c837a6d37f1048ff1b",
+  "tmpl_mokultur_fact_card_images/textImage/empty": "bcfb228953105a6707b465e76a1d4dec46063255366b009ada49ea3f990b4bd5",
+  "tmpl_mokultur_fact_card_images/quote/full": "16c293caf1bea2a0282dbabc338159f547f9cb60c41a0c89af75c051d0533efe",
+  "tmpl_mokultur_fact_card_images/quote/empty": "bcfb228953105a6707b465e76a1d4dec46063255366b009ada49ea3f990b4bd5",
+  "tmpl_mokultur_fact_card_images/closing/full": "4a65cc0951cece1729148ddc9c3914f6863b316726e1c899d9bfa4cd82e6404e",
+  "tmpl_mokultur_fact_card_images/closing/empty": "bcfb228953105a6707b465e76a1d4dec46063255366b009ada49ea3f990b4bd5",
+  "tmpl_mokultur_fact_card_images/fullImage/full": "f575e56f0c979cf2ae156c218af7180bf2b5c12de8bf8def8954ddfb8522c565",
+  "tmpl_mokultur_fact_card_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_mokultur_fact_card_images/cover/primary-only": "93dd278e909ace56187d39c3f9e2dd59309c5374ffc52c248e0f509b89f27551",
+  "tmpl_mokultur_fact_card_images/cover/custom-footer": "b53b4b18dee8158cd6c15ad1ff8d3cc479f89ef9037ed8cd591d1dac57a415ed",
+  "tmpl_mokultur_fact_card_images/cover/custom-footer-empty": "73c5f8631940b131c1aba34349ae71d65591db4987088734897e0bb0a2f825b6",
+  "tmpl_mokultur_fact_card_images/cover/resolved-footer": "d5672cf0fc2eeb0b16e55185e49c921571a75fca00252f7ecd3cb0299abaaa8c",
+  "tmpl_mokultur_cinema_images/cover/full": "ae2c9b7ba8cf9dcb25009d8448f8e45d116529dbde8d43aa172d53a8e53f7732",
+  "tmpl_mokultur_cinema_images/cover/empty": "7cf2882c09c80484fe59da56e9f1c6bf7f96541ac03b23ff1a7a2e79804610e2",
+  "tmpl_mokultur_cinema_images/textImage/full": "95d976a7ccbf313b6676d040245fd2bf91e606103354c89090b0b1e0a51dd52d",
+  "tmpl_mokultur_cinema_images/textImage/empty": "7cf2882c09c80484fe59da56e9f1c6bf7f96541ac03b23ff1a7a2e79804610e2",
+  "tmpl_mokultur_cinema_images/quote/full": "0c9ab68261d4c443f36a81cd29e78c83c429d7f0c007584cadbe0acb24b97390",
+  "tmpl_mokultur_cinema_images/quote/empty": "7cf2882c09c80484fe59da56e9f1c6bf7f96541ac03b23ff1a7a2e79804610e2",
+  "tmpl_mokultur_cinema_images/closing/full": "e368cd4f37a20cab4dc7259d30f363c1253030a187f12b7d8d81261c2c234851",
+  "tmpl_mokultur_cinema_images/closing/empty": "7cf2882c09c80484fe59da56e9f1c6bf7f96541ac03b23ff1a7a2e79804610e2",
+  "tmpl_mokultur_cinema_images/fullImage/full": "6e86eb2f3fdddbb1cf4d72b20d362f5ad8577c99fbf7b6e5ecc2967093141801",
+  "tmpl_mokultur_cinema_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_mokultur_cinema_images/cover/primary-only": "ae2c9b7ba8cf9dcb25009d8448f8e45d116529dbde8d43aa172d53a8e53f7732",
+  "tmpl_mokultur_cinema_images/cover/custom-footer": "eb55da9fda1a1564e7b1393742206febaa635d825a923768e1e684bd7c1c537c",
+  "tmpl_mokultur_cinema_images/cover/custom-footer-empty": "ae2c9b7ba8cf9dcb25009d8448f8e45d116529dbde8d43aa172d53a8e53f7732",
+  "tmpl_mokultur_cinema_images/cover/resolved-footer": "9c4da09af8a67bec6f78ff0c2643aa16e8547f603a3a3ad2f1196f3743fccf22",
+  "tmpl_mokultur_notes_images/cover/full": "08ee2f766b98f2ba83f058ec1fa24af068bc1c9c6dec5b915aa90c57973dc79a",
+  "tmpl_mokultur_notes_images/cover/empty": "250007188eb31807dc1b3f47e731c7bc3431c0cc0c47968800d0b0f4c06c2831",
+  "tmpl_mokultur_notes_images/textImage/full": "76c028ebf4160cea918840086546efd1ca2a5305417b53258a5bc268e7dc9b00",
+  "tmpl_mokultur_notes_images/textImage/empty": "250007188eb31807dc1b3f47e731c7bc3431c0cc0c47968800d0b0f4c06c2831",
+  "tmpl_mokultur_notes_images/quote/full": "19eab5fb9ec08bb7bd44b7db391d8eeed85a31f164227ef6551cc012909b1b45",
+  "tmpl_mokultur_notes_images/quote/empty": "250007188eb31807dc1b3f47e731c7bc3431c0cc0c47968800d0b0f4c06c2831",
+  "tmpl_mokultur_notes_images/closing/full": "2b2c863b303e3e7aabd21ba756ceda5d2ace3d9049833fad2fb87b81bee85beb",
+  "tmpl_mokultur_notes_images/closing/empty": "250007188eb31807dc1b3f47e731c7bc3431c0cc0c47968800d0b0f4c06c2831",
+  "tmpl_mokultur_notes_images/fullImage/full": "f35d6b9d1e2397d671de935f341710f5103b1592647867da37e54c7d3f7bec88",
+  "tmpl_mokultur_notes_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_mokultur_notes_images/cover/primary-only": "08ee2f766b98f2ba83f058ec1fa24af068bc1c9c6dec5b915aa90c57973dc79a",
+  "tmpl_mokultur_notes_images/cover/custom-footer": "ed71f7e309a67bcd6d11ea27667e222c8a99152fe176121eeb2f9a56dbadc584",
+  "tmpl_mokultur_notes_images/cover/custom-footer-empty": "08ee2f766b98f2ba83f058ec1fa24af068bc1c9c6dec5b915aa90c57973dc79a",
+  "tmpl_mokultur_notes_images/cover/resolved-footer": "ff7611cd438dc8b2cf7d6e4a664e770917f478b93170ca903a7558bca8f09460",
+  "tmpl_carousel_mokultur_v1/cover/full": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_carousel_mokultur_v1/cover/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_carousel_mokultur_v1/textImage/full": "74c98d31700e3c7a4aeec35b2f75f87f93965d4d9e33417c31059e720087d3a9",
+  "tmpl_carousel_mokultur_v1/textImage/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_carousel_mokultur_v1/quote/full": "49d0760085bb1db00333aa6913eca186952ddfc3081ea9ed0041abfb58c8fdf7",
+  "tmpl_carousel_mokultur_v1/quote/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_carousel_mokultur_v1/closing/full": "fbfa3a116d555c70a98a069c385fb5216b2dcd27752a4f901f6d5b4182354600",
+  "tmpl_carousel_mokultur_v1/closing/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
+  "tmpl_carousel_mokultur_v1/fullImage/full": "172fc47620f0a93f166146b60767ca11df32537077cae451efc32d5f25bef4e8",
+  "tmpl_carousel_mokultur_v1/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
+  "tmpl_carousel_mokultur_v1/cover/primary-only": "483fff293b375bc604d61ea9aa4fd14b2a61b739079e0daa1bc90cd95a85a135",
+  "tmpl_carousel_mokultur_v1/cover/custom-footer": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_carousel_mokultur_v1/cover/custom-footer-empty": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "tmpl_carousel_mokultur_v1/cover/resolved-footer": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
+  "classic/variant/headline-first": "050f132a5056df24316419cce64a62b0aa8fc5e16a06035f38b4b23c50c67a2a",
+  "classic/variant/photo-focus": "8e724df5727514dc2fc6916aeef39f5e2072b0c5ddbf3cc168a5fc01384eeae4",
+  "classic/variant/editorial-summary": "d2312995de3ad74309835b23e58799e1961b996a6f1f615f6a50aef5606ae04f",
+  "news-new/mask-0": "fa55f1e6feaaabdeef1a83b6dc90b3cc703c348c2355488b0193697b17bf462b",
+  "news-new/mask-1": "c8d34e817a8e09836ae0d0447146df4837dc240c8a82a36568c263ea40827afc",
+  "news-new/mask-2": "6cecc9e2394428bde5b386e9416d1df927316d5d120f23889af6772f97437355",
+  "news-new/mask-3": "6953d80c12bc9eda8b3cb0cf7854e33acfb055eedcde945beb2779600c25ad96",
+  "news-new/mask-4": "80d7cc2cee3d4942e2ee58db0333d8388e334d0680d947a31da5f11040f23150",
+  "news-new/mask-5": "2660102ab0618372da4fc5e4125f50642dc56b7ecf1644afb48b509d32cefafc",
+  "news-new/mask-6": "0fd18769523d0c40b18ae5016e1e5e74e835efa474ef80b6b099439ca78dbda8",
+  "news-new/mask-7": "84fa6e35f4803196f0d73554ddaaccf68fb59fb1b96f9131519979a56331daa1",
+  "spotlight/no-inset": "483fff293b375bc604d61ea9aa4fd14b2a61b739079e0daa1bc90cd95a85a135",
+  "single-image/top-logos": "3815188cf89770859e82ed9cca7dcd3797ccefd3e8dae800cd53427c8308f70f"
+};
+
+describe("image designs render unchanged without the preview flag", () => {
+  const cases = designCases();
+  test("every recorded case is still rendered", () => {
+    expect(cases.map((c) => c.name).sort()).toEqual(Object.keys(RECORDED).sort());
+  });
+  for (const c of cases) {
+    test(c.name, () => {
+      expect(sha(renderImageSlideHtml(c.input))).toBe(RECORDED[c.name]);
+      expect(sha(renderImageSlideHtml({ ...c.input, imageSlots: false }))).toBe(RECORDED[c.name]);
+    });
+  }
+});

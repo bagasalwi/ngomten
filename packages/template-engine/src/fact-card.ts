@@ -4,6 +4,7 @@ import type { TemplateDefinition } from "./index";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { escapeEditorialText, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
+import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 /** Classic White — Kartu Fakta: gambar atas, headline, lalu 2–4 baris fakta singkat. */
 export const MOKULTUR_FACT_CARD_IMAGES: TemplateDefinition = {
@@ -68,6 +69,10 @@ export interface MokulturFactCardInput {
   style?: EditorialStyleOverrides | Record<string, any>;
   /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
+  /** Editor preview only: mark the image slots (image-slots.ts); renders leave it off. */
+  imageSlots?: boolean;
+  /** The slide whose slots the preview marks. */
+  slideId?: string;
 }
 
 const crop = (value?: number) => {
@@ -89,9 +94,11 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   const baseSize = styles.headline.fontSize || 58;
   const headlineSize = !styles.headline.autoFit ? baseSize : rows.length >= 4 ? Math.min(baseSize, 50) : rows.length === 3 ? Math.min(baseSize, 54) : baseSize;
   const logo = input.logoUrl ? esc(input.logoUrl) : "";
+  // Editor preview: the media box (and a custom footer) are image slots.
+  const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const media = input.imageUrl
     ? `<img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%">`
-    : `<div class="missing">Pilih gambar utama</div>`;
+    : slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<div class="missing">Pilih gambar utama</div>`;
   const factMarkup = rows.length
     ? `<dl class="facts">${rows.map((row) => `<div class="fact">${row.label ? `<dt>${esc(row.label)}</dt>` : ""}<dd>${esc(row.value)}</dd></div>`).join("")}</dl>`
     : "";
@@ -115,14 +122,14 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   .source{margin-top:1.8cqw;font-family:${font(styles.source.fontFamily)};font-size:${(styles.source.fontSize || 16) / 10.8}cqw;font-weight:${styles.source.fontWeight};text-align:${styles.source.textAlign};color:${styles.source.color};overflow-wrap:anywhere}
   .footer{margin-top:auto;width:100%}
   ${editorialDecorationCss(styles, ".badge")}
-  </style></head><body><main>
-    <div class="media">${media}${styles.logoVisible && logo ? `<div class="logo"><img src="${logo}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}</div>
+  </style>${imageSlotHead(slots.on)}</head><body><main>
+    <div class="media"${slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl)}>${media}${styles.logoVisible && logo ? `<div class="logo"><img src="${logo}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}</div>
     <section class="copy">
       <div class="editorial-category-row">${renderCategoryBadges(highlight, defaultCategory, "badge")}</div>
       <h1>${formatEditorialText(headline)}</h1>
       ${factMarkup}
       ${source ? `<div class="source">${esc(source)}</div>` : ""}
-      <div class="footer">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 2.8)}</div>
+      <div class="footer">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 2.8)}</div>
     </section>
   </main><script>document.fonts.ready.then(()=>document.body.dataset.layoutReady="true")</script>${editorialHighlightScript(styles)}</body></html>`;
 }

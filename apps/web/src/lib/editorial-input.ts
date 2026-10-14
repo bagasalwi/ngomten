@@ -24,6 +24,8 @@ export function editorialInputFor(design: EditorialInput["design"], slide: any, 
   const c = slide.content || {};
   return {
     design, slideType: slide.templateSlideType,
+    // Only the main preview marks image slots (EditorialPreview's `slots`); they carry the slide id.
+    slideId: slide.id,
     ...slideEditorialCopy(slide.templateSlideType, c),
     category: c.badge,
     source: c.source, facts: c.facts, imageUrl: slideImageUrl(c.image, assets),

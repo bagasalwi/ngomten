@@ -47,8 +47,13 @@ export interface ImageSlideInput {
   brand?: WorkspaceBrand;
   /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
-  /** Editor preview only: mark the image slots and show placeholders (image-slots.ts). Designs that support it: ranking-list. */
+  /**
+   * Editor preview only: mark the image slots and show placeholders (image-slots.ts), in every
+   * design: Ranking List's rows, and each slide's image, inset, sources and custom footer.
+   */
   imageSlots?: boolean;
+  /** The slide the preview shows: its slots are `slides.<slideId>.<key>` (Ranking List keeps `rows.…`). */
+  slideId?: string;
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -65,7 +70,7 @@ export function slideEditorialCopy(slideType: string | undefined, content: Recor
  * Menambah template baru cukup di sini, bukan di tiap renderer.
  */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
-  const { design, content: c, images, logoUrl, brand, fontOrigin } = input;
+  const { design, content: c, images, logoUrl, brand, fontOrigin, imageSlots, slideId } = input;
   // A resolved custom footer travels as the footer image, so every design picks it up unchanged.
   const useResolvedFooter = Boolean(input.customFooterUrl) && input.style?.footerType === "custom";
   const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
@@ -75,7 +80,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   if (input.slideType === "fullImage") {
     return renderFullImageHtml({
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
-      headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin,
+      headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin, imageSlots, slideId,
     });
   }
 
@@ -83,16 +88,16 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     return renderRankingListHtml({ content: c, style, rowImages: images.rows, rowLogos: images.rowLogos, brand, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, customFooterUrl: input.customFooterUrl, fontOrigin, imageSlots: input.imageSlots });
   }
 
-  if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin });
+  if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
-  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin });
+  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
-  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin });
+  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
   if (design === "fact-card") {
     return renderMokulturFactCardHtml({
       highlight: text(c.badge), headline, facts: text(c.facts), source: text(c.source),
-      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin,
+      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId,
     });
   }
 
@@ -104,7 +109,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
         { url: images.secondary || "", cropX: num(c.secondaryCropX), cropY: num(c.secondaryCropY) },
         { url: images.tertiary || "", cropX: num(c.tertiaryCropX), cropY: num(c.tertiaryCropY) },
       ],
-      logoUrl, footerUrl, brand, style, fontOrigin,
+      logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId,
     });
   }
 
@@ -117,6 +122,6 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     logoUrl, footerUrl, brand,
     cropX: num(c.cropX), cropY: num(c.cropY),
     secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
-    style, fontOrigin,
+    style, fontOrigin, imageSlots, slideId,
   });
 }

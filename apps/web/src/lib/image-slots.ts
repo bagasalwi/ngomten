@@ -76,13 +76,13 @@ export function transferImages(transfer: DataTransfer | null | undefined): File[
 }
 
 /**
- * Where a paste goes: the given or selected slot, else the only empty slot, else null (the editor
- * asks to click a slot first).
+ * Where a paste goes: the given or selected slot, else the only empty slot (optional ones, such as
+ * an inset or a second source, never count), else null (the editor asks to click a slot first).
  */
 export function pasteTarget(slot: string | null | undefined, selected: string | null, slots: ImageSlotInfo[]): string | null {
   if (slot) return slot;
   if (selected) return selected;
-  const empty = slots.filter((item) => item.empty);
+  const empty = slots.filter((item) => item.empty && !item.optional);
   return empty.length === 1 ? empty[0].id : null;
 }
 

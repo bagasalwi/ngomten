@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { modal } from "$lib/modal";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
@@ -14,7 +14,9 @@
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
-  import { createImageSlots } from "$lib/image-slots";
+  import { createImageSlots, revealSlotControl } from "$lib/image-slots";
+  import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
+  import { parseSlideSlot, slideSlotId, type SlideSlotKey } from "@mokusocial/template-engine";
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
@@ -64,15 +66,46 @@
   $: rankingIssue = isRanking && currentSlide ? rankingContentIssue(currentSlide.content, rankingStyle) || layoutIssue : "";
   let layoutIssue = "";
   $: if (!isRanking) layoutIssue = "";
-  // Image slots (Ranking List): click a still or logo in the preview, paste or drop an image on it.
+  // Image slots: click an image in the preview, paste (Ctrl+V / Cmd+V) or drop an image on it.
+  // Ranking List: a still or title logo per row (RankingListEditor handles them). Every other
+  // design: the page's image, inset, sources and custom footer, `slides.<slideId>.<key>`, with
+  // their controls in Media & Gaya (data-slot-control).
   const imageSlots = createImageSlots();
-  $: slotController = isRanking ? imageSlots : null;
-  // Another page or template starts without a selection.
-  $: selectedSlideId, isRanking, imageSlots.clear();
-  onMount(() => imageSlots.onSelect((slot, origin) => {
-    // A slot clicked in the preview shows its row: the rows live in the Teks panel.
-    if (slot && origin === "preview" && !split && activePanel !== "text") activePanel = "text";
-  }));
+  $: slotController = design ? imageSlots : null;
+  // Another template, or a page the selected slot is not on, starts without a selection.
+  $: keepSlotFor(selectedSlideId, design);
+  function keepSlotFor(slideId: string, _design: unknown) {
+    const target = parseSlideSlot($imageSlots.selected);
+    if (!target?.slideId || target.slideId !== slideId) imageSlots.clear();
+  }
+  /** The selected slide slot's key when it is on the shown page (highlights its control). */
+  $: activeSlotKey = (() => {
+    const target = isRanking ? null : slideSlotTarget($imageSlots.selected || "", currentSlide?.id);
+    return target && target.slideId === currentSlide?.id ? target.key : "";
+  })();
+  // The slide designs' paste handlers; Ranking List's editor registers its own while it is shown.
+  let releaseSlideSlots = () => {};
+  $: registerSlideSlots(Boolean(design) && !isRanking);
+  function registerSlideSlots(on: boolean) {
+    releaseSlideSlots();
+    releaseSlideSlots = on ? imageSlots.handle({ assign: assignSlideSlot, pick: pickSlideSlot }) : () => {};
+  }
+  onMount(() => {
+    const stop = imageSlots.onSelect(async (slot, origin) => {
+      if (!slot || origin !== "preview") return;
+      // Ranking List: a slot clicked in the preview shows its row, in the Teks panel.
+      if (isRanking) { if (activePanel === "template" || (!split && activePanel !== "text")) activePanel = "text"; return; }
+      // Its page and its control in Media & Gaya.
+      const target = slideSlotTarget(slot, currentSlide?.id);
+      if (!target) return;
+      if (target.slideId !== selectedSlideId && currentSlides.some((item: any) => item.id === target.slideId)) selectedSlideId = target.slideId;
+      if (activePanel === "template" || (!split && activePanel !== "design")) activePanel = "design";
+      await tick();
+      const control = document.querySelector<HTMLElement>(`.carousel-media-controls [data-slot-control="${target.key}"]`);
+      if (control) revealSlotControl(control);
+    });
+    return () => { stop(); releaseSlideSlots(); };
+  });
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
   $: carouselTemplateOptions = IMAGE_DESIGNS
     .filter((definition) => definition.allowedModes.includes(currentImageMode as any))
@@ -425,6 +458,75 @@
     return payload.asset;
   }
 
+  // --- Image slots of the slide designs (paste, drop, the bar's picker) ---
+  const slideById = (id: string) => (data.slides || []).find((slide: any) => slide.id === id);
+
+  /** Writes a slide's content or style by id (optimistic, after earlier edits); throws when it is not stored. */
+  async function saveSlide(slideId: string, patch: { content?: Record<string, any>; styleOverrides?: Record<string, any> }) {
+    data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, ...patch } : slide) };
+    const revision = ++slideSaveRevision;
+    slideSaveStatus = "saving";
+    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+      const response = await fetch(`/api/slides/${slideId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+      if (!response.ok) throw new Error("Gambar sudah terunggah, tetapi halaman belum tersimpan. Coba lagi.");
+    });
+    try {
+      await slideContentSave;
+      markOutputEdited();
+      if (revision === slideSaveRevision) slideSaveStatus = "saved";
+    } catch (error) {
+      if (revision === slideSaveRevision) slideSaveStatus = "error";
+      throw error;
+    }
+  }
+
+  /**
+   * A pasted or dropped image into a page's slot: a content image into its key (like choosing it
+   * in the panel: crop and focus stay), or a custom footer into its style. The page is found by id,
+   * so an upload that ends after switching pages still lands on its own page.
+   */
+  async function assignSlideSlot(slot: string, file: File) {
+    const target = slideSlotTarget(slot, currentSlide?.id);
+    const gone = "Halaman ini sudah tidak ada. Klik gambar lain di preview.";
+    if (!target || !slideById(target.slideId)) throw new Error(gone);
+    if (target.key === "footer") {
+      const url = await uploadFooterImage(file);
+      const slide = slideById(target.slideId);
+      if (!slide) throw new Error(gone);
+      await saveSlide(target.slideId, { styleOverrides: withCustomFooter(slide.styleOverrides, url) });
+      return;
+    }
+    const asset = await uploadContentImage(output.contentId, file);
+    data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+    const slide = slideById(target.slideId);
+    if (!slide) throw new Error(gone);
+    await saveSlide(target.slideId, { content: { ...slide.content, [target.key]: asset.id } });
+  }
+
+  /** The bar's "Pilih gambar": the asset picker for that key; a footer opens a file chooser. */
+  let footerPickInput: HTMLInputElement;
+  let footerPickSlot = "";
+  function pickSlideSlot(slot: string) {
+    const target = slideSlotTarget(slot, currentSlide?.id);
+    if (!target || !slideById(target.slideId)) return;
+    if (target.slideId !== selectedSlideId) selectedSlideId = target.slideId;
+    if (target.key === "footer") { footerPickSlot = slot; footerPickInput?.click(); return; }
+    openAssetPicker(target.key);
+  }
+  function pickedFooter(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file && footerPickSlot) void imageSlots.paste([file], { slot: footerPickSlot, source: "drop" });
+  }
+
+  /** A slot's control in the panel: selects it (outline in the preview) and opens the picker. */
+  function chooseSlotImage(key: SlideSlotKey) {
+    if (!currentSlide) return;
+    imageSlots.select(slideSlotId(currentSlide.id, key), "panel");
+    openAssetPicker(key);
+  }
+
   function assetName(id: string | undefined, empty: string) {
     return imageAssets.find((asset: any) => asset.id === id)?.originalFilename || empty;
   }
@@ -593,7 +695,7 @@
         {/if}
       {/if}
     </ScaledPreview>
-    {#if isRanking && currentSlide}<ImageSlotBar controller={imageSlots} />{/if}
+    {#if design && currentSlide}<ImageSlotBar controller={imageSlots} />{/if}
   </svelte:fragment>
 
   <svelte:fragment slot="filmstrip">
@@ -769,22 +871,21 @@
             on:change={(event) => handleUpdateSlideStyle({ ...(currentSlide.styleOverrides || {}), ...event.detail })} />
         {:else}
         {#if design}
-          <section class="ins-section">
-            <div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>
-            {#if design === "news-new"}
+          <section class="ins-section" data-image-slot-keep data-slot-active={activeSlotKey || undefined}>
+            <div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>            {#if design === "news-new"}
               {#each [
                 { key: "image", label: "Gambar 1", empty: "Pilih gambar utama" },
                 { key: "secondaryImage", label: "Gambar 2", empty: "Tanpa gambar kedua" },
                 { key: "tertiaryImage", label: "Gambar 3", empty: "Tanpa gambar ketiga" },
               ] as slot, slotIndex}
-                <div class="media-slot">
+                <div class="media-slot" data-slot-control={slot.key}>
                   <div class="ins-label-row"><span class="ins-label">{slot.label}</span>
                     <span class="d-flex gap-1">
                       {#if slotIndex > 0}<button type="button" class="btn btn-sm btn-outline-secondary" aria-label={`Pindahkan ${slot.label} ke kiri`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 1 ? "image" : "secondaryImage")}><Icon name="chevron-left" size={14} /></button>{/if}
                       {#if slotIndex < 2}<button type="button" class="btn btn-sm btn-outline-secondary" aria-label={`Pindahkan ${slot.label} ke kanan`} on:click={() => swapNewsNewImages(slot.key as any, slotIndex === 0 ? "secondaryImage" : "tertiaryImage")}><Icon name="chevron-right" size={14} /></button>{/if}
                     </span>
                   </div>
-                  <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker(slot.key)}>
+                  <button type="button" class="choice media-slot-button" aria-pressed={activeSlotKey === slot.key} on:click={() => chooseSlotImage(slot.key as SlideSlotKey)}>
                     <Icon name="image" size={16} /><span class="min-w-0 flex-fill text-truncate">{assetName(currentSlide.content[slot.key], slot.empty)}</span><Icon name="chevron-right" size={14} />
                   </button>
                   {#if currentSlide.content[slot.key]}
@@ -800,16 +901,16 @@
               {/each}
               <p class="form-hint">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
             {:else}
-              <div class="media-slot">
+              <div class="media-slot" data-slot-control="image">
                 <span class="ins-label">Gambar utama</span>
-                <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker("image")}>
+                <button type="button" class="choice media-slot-button" aria-pressed={activeSlotKey === "image"} on:click={() => chooseSlotImage("image")}>
                   <Icon name="image" size={16} /><span class="min-w-0 flex-fill text-truncate">{assetName(currentSlide.content.image, "Pilih atau unggah gambar")}</span><Icon name="chevron-right" size={14} />
                 </button>
               </div>
               {#if design === "spotlight"}
-                <div class="media-slot">
+                <div class="media-slot" data-slot-control="secondaryImage">
                   <span class="ins-label">Foto inset (opsional)</span>
-                  <button type="button" class="choice media-slot-button" on:click={() => openAssetPicker("secondaryImage")}>
+                  <button type="button" class="choice media-slot-button" aria-pressed={activeSlotKey === "secondaryImage"} on:click={() => chooseSlotImage("secondaryImage")}>
                     <Icon name="image" size={16} /><span class="min-w-0 flex-fill text-truncate">{assetName(currentSlide.content.secondaryImage, "Pilih foto inset")}</span><Icon name="chevron-right" size={14} />
                   </button>
                 </div>
@@ -830,7 +931,7 @@
           {/if}
         {/if}
 
-        <section class="ins-section">
+        <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls
             showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
             showDecorations={true}
@@ -852,6 +953,9 @@
     {/if}
   </svelte:fragment>
 </StudioShell>
+
+<!-- The image bar's "Unggah footer" for a custom-footer slot (same checks and messages as a paste). -->
+<input bind:this={footerPickInput} type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp" on:change={pickedFooter} />
 
 <dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby="asset-picker-title" use:modal={showAssetPickerModal} on:close={() => (showAssetPickerModal = false)}>
   <div class="modal-content asset-picker">
@@ -945,8 +1049,19 @@
   .template-reference[aria-pressed="true"] { border-color: var(--tblr-body-color); box-shadow: inset 0 0 0 1px var(--tblr-body-color); }
   .template-reference strong { color: var(--tblr-body-color); font-size: .75rem; }
   .template-reference-art { min-width: 0; pointer-events: none; }
-  .media-slot { display: grid; gap: .5rem; }
+  .media-slot { display: grid; gap: .5rem; scroll-margin: 1rem; }
   .media-slot-button { width: 100%; }
+  /* The control of the image slot selected in the preview: ink (DESIGN.md: selected states are ink). */
+  .media-slot-button[aria-pressed="true"] { border-color: var(--tblr-body-color); box-shadow: inset 0 0 0 1px var(--tblr-body-color); }
+  .ins-section[data-slot-active="image"] :global([data-slot-control="image"]),
+  .ins-section[data-slot-active="secondaryImage"] :global([data-slot-control="secondaryImage"]),
+  .ins-section[data-slot-active="tertiaryImage"] :global([data-slot-control="tertiaryImage"]),
+  .ins-section[data-slot-active="footer"] :global([data-slot-control="footer"]) { border-radius: .65rem; box-shadow: 0 0 0 .25rem var(--tblr-bg-surface), 0 0 0 calc(.25rem + 2px) var(--tblr-body-color); }
+  :global([data-slot-control="footer"]) { scroll-margin: 1rem; }
+  /* Phones (the page scrolls): the preview stays stuck under the app bar; scroll a control in below it. */
+  @media (max-width: 767px) {
+    .media-slot, :global([data-slot-control="footer"]) { scroll-margin-top: calc(min(46dvh, 27rem) + 6rem); }
+  }
 
   .asset-picker { max-height: min(46rem, 92dvh); }
   .asset-picker__body { display: flex; min-height: 0; flex-direction: column; gap: 1rem; }
