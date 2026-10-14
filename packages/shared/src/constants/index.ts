@@ -84,6 +84,8 @@ export const JobType = {
   MEDIA_TRANSCRIBE: "media.transcribe",
   MEDIA_FRAMES: "media.frames",
   LYRICS_RESOLVE: "lyrics.resolve",
+  /** One more video for a content from a link (Reels Compare's media B). */
+  MEDIA_IMPORT: "media.import",
   SOURCE_MONITOR_POLL: "source-monitor.poll",
   PUBLICATION_INSTAGRAM: "publication.instagram",
   PUBLICATION_FACEBOOK: "publication.facebook",

@@ -13,7 +13,7 @@ export interface WorkerLane {
 }
 
 /** Job types that run in their own lane (CPU-heavy, long, and not needed for a render to start). */
-export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE];
+export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_IMPORT];
 
 export function workerLanes(separateMediaLane: boolean): WorkerLane[] {
   if (!separateMediaLane) return [{ name: "main", bootstrap: true }];

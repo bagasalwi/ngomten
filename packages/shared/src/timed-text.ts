@@ -129,6 +129,14 @@ export interface MediaTranscribePayload {
   force?: boolean;
 }
 
+/** Payload of the `media.import` job (JobType.MEDIA_IMPORT). */
+export interface MediaImportPayload {
+  contentId: string;
+  /** A video link of a supported platform (parseVideoLink). */
+  url: string;
+  requestedBy?: string;
+}
+
 /** Payload of the `lyrics.resolve` job (JobType.LYRICS_RESOLVE). */
 export interface LyricsResolvePayload {
   contentId: string;

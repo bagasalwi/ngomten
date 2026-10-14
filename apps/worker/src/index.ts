@@ -24,6 +24,7 @@ import { bootstrapSourceMonitorPoll, createSourceMonitorPollDeps, runSourceMonit
 import { runLyricsResolveJob } from "./lyrics";
 import { workerLanes, type WorkerLane } from "./lanes";
 import { ensureVideoFrames } from "./video-frames";
+import { importLinkedMedia } from "./media-import";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -771,6 +772,17 @@ export class JobWorker {
         break;
       }
 
+      case JobType.MEDIA_IMPORT: {
+        const { assetId, created } = await importLinkedMedia(payload as any, {
+          download: (url) => mediaProcessingService.downloadVideoFileFromUrl(url),
+          putFile: (key, filePath, contentType) => storage.putFile(key, filePath, contentType),
+          contentExists: async (id) => (await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, id)).limit(1)).length > 0,
+          assetExists: async (id) => (await db.select({ id: schema.mediaAssets.id }).from(schema.mediaAssets).where(eq(schema.mediaAssets.id, id)).limit(1)).length > 0,
+          insertAsset: async (asset) => { await db.insert(schema.mediaAssets).values(asset as any); },
+        });
+        console.log(`[JobWorker] Linked media ${assetId} ${created ? "imported" : "already present"}.`);
+        break;
+      }
       case JobType.LYRICS_RESOLVE: {
         await runLyricsResolveJob(payload as any);
         break;
