@@ -24,6 +24,8 @@ const MOKULTUR_TEMPLATE_NAMES: Record<string, string> = {
   tmpl_music_anime_credit: "Mokultur Music · Anime OP", tmpl_music_lyric_meaning: "Mokultur Music · Arti Lirik",
   // 0019: Reels Quote, Compare and Facts.
   tmpl_reels_quote: "Mokultur Reels · Kutipan Karakter", tmpl_reels_compare: "Mokultur Reels · Perbandingan", tmpl_reels_facts: "Mokultur Reels · Fakta Menarik",
+  // 0020: Ranking List.
+  tmpl_ranking_list_images: "Mokultur Ranking",
 };
 import { eq } from "drizzle-orm";
 
@@ -272,6 +274,8 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     { id: "tmpl_reels_quote", name: "Reels Quote", slug: "reels-quote", type: "video" as const },
     { id: "tmpl_reels_compare", name: "Reels Compare", slug: "reels-compare", type: "video" as const },
     { id: "tmpl_reels_facts", name: "Reels Facts", slug: "reels-facts", type: "video" as const },
+    // 0020: Ranking List (its design comes from ranking-list.ts).
+    { id: "tmpl_ranking_list_images", name: "Ranking List", slug: "ranking-list-images", type: "carousel" as const },
   ];
 
   for (const nt of newsTemplates) {
@@ -294,10 +298,10 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
           ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white", headlineLetterSpacing: -3, mediaScale: 1.5 }
           : nt.id === "tmpl_news_split_card"
           ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "split", headlineSize: 60, headlineLineHeight: 1.05, mediaFit: "blur-backdrop", mediaScale: 1.4, cardBg: "#0F172A" }
-          : nt.id === "tmpl_mokultur_news_new_images"
+          : nt.id === "tmpl_mokultur_news_new_images" || nt.id === "tmpl_ranking_list_images"
           ? { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic" }
           : { width: 1080, height: nt.type === "video" ? 1920 : 1350 },
-        schema: nt.id === "tmpl_mokultur_news_new_images" ? { slideTypes: ["cover"] } : {},
+        schema: nt.id === "tmpl_mokultur_news_new_images" || nt.id === "tmpl_ranking_list_images" ? { slideTypes: ["cover"] } : {},
         isActive: true,
       });
     }
