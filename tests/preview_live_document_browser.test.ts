@@ -10,9 +10,10 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
  * The editor previews keep one document per iframe and update it in place (liveDocument). For
  * every iframe preview (Reels Card, Music, Highlight, the music layouts, Reels Quote / Compare /
  * Facts, the editorial image designs and pop-culture reels) a "live" preview goes through a run of
- * edits, ending on a config that a "fresh" preview renders directly: both must look the same
- * (pixel-identical screenshots), measure the same drag targets, and the live one must not have
- * reloaded its frames for body-only edits. Mismatching screenshots go to PREVIEW_LIVE_SCREENSHOTS.
+ * edits, ending on a config that a "fresh" preview renders directly: the frame documents must be
+ * identical, the screenshots (taken in the same place) the same up to rasterization noise (a few
+ * anti-aliased pixels at rounded corners and on resampled logos), the drag targets the same, and the
+ * live preview must not have reloaded its frames for body-only edits. Mismatching screenshots go to PREVIEW_LIVE_SCREENSHOTS.
  */
 const PORT = 3024;
 const SAMPLE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
@@ -20,6 +21,7 @@ const SAMPLE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://ww
 /** A preview, the config it starts from, the edits, and whether those edits may reload a frame (head changes). */
 type Case = { name: string; kind: string; start: Record<string, any>; steps: Array<Record<string, any>>; reloads?: boolean };
 const typed = (key: string, text: string, base: Record<string, any> = {}) => Array.from({ length: Math.ceil(text.length / 3) }, (_, i) => ({ ...base, [key]: text.slice(0, (i + 1) * 3) }));
+const facts = (title: string) => [{ title, body: "Satu atau dua kalimat penjelas fakta.", source: "Sumber fakta", seconds: null }, { title: "Fakta kedua", body: "Penjelas.", source: "Sumber", seconds: null }, { title: "Fakta ketiga", body: "Penjelas.", source: "Sumber", seconds: null }];
 const editorial = (design: string, extra: Record<string, any> = {}) => ({ design, headline: "Judul awal", category: "Anime", summary: "Ringkasan singkat cerita.", source: "© Pemilik karya", imageUrl: SAMPLE, style: {}, ...extra });
 const CASES: Case[] = [
   { name: "reels-card", kind: "reels-card", start: { headline: "Judul awal" }, steps: [...typed("headline", "Cerita **di balik** layar yang cukup panjang"), { headline: "Cerita **di balik** layar", source: "© Studio" }] },
@@ -31,8 +33,8 @@ const CASES: Case[] = [
   { name: "anime-credit", kind: "music-layout", start: { layoutStyle: "music-anime-credit", songTitle: "Awal", seriesName: "Seri" }, steps: typed("seriesName", "Judul anime panjang", { layoutStyle: "music-anime-credit", songTitle: "Awal" }) },
   { name: "quote", kind: "reels-design", start: { layoutStyle: "reels-quote", quoteText: "Awal" }, steps: typed("quoteText", "Kalau besok kota ini hilang, aku mau mengingat senjanya.", { layoutStyle: "reels-quote" }) },
   { name: "compare", kind: "reels-design", start: { layoutStyle: "reels-compare", headline: "Awal" }, steps: typed("headline", "Versi 1 vs Versi 2: **apa yang berubah?**", { layoutStyle: "reels-compare" }) },
-  { name: "facts", kind: "reels-design", start: { layoutStyle: "reels-facts", facts: [{ title: "Awal", body: "Isi", source: "Sumber", seconds: null }] },
-    steps: Array.from({ length: 8 }, (_, i) => ({ layoutStyle: "reels-facts", facts: [{ title: "Fakta pertama yang menarik".slice(0, 4 + i * 3), body: "Satu atau dua kalimat penjelas.", source: "Sumber", seconds: null }] })) },
+  { name: "facts", kind: "reels-design", start: { layoutStyle: "reels-facts", facts: facts("Awal") },
+    steps: Array.from({ length: 8 }, (_, i) => ({ layoutStyle: "reels-facts", facts: facts("Fakta pertama yang menarik".slice(0, 4 + i * 3)) })) },
   ...["classic", "cinema", "news-poster", "fact-card", "single-image", "pop-culture-spotlight"].map((design): Case => ({
     name: `editorial-${design}`, kind: "editorial", start: editorial(design),
     steps: [...typed("headline", "Cerita **di balik** layar yang cukup panjang", editorial(design)).map((step) => ({ ...editorial(design), ...step })), editorial(design, { headline: "Cerita **di balik** layar", summary: "Ringkasan baru." })],
@@ -44,7 +46,7 @@ test("editor previews updated in place look and measure like freshly rendered on
   const shots = process.env.PREVIEW_LIVE_SCREENSHOTS || await mkdtemp(join(tmpdir(), "preview-live-"));
   const files = ["preview-live.html", "preview-live.ts", "preview-live.vite.ts", "PreviewLiveHarness.svelte"].map((name) => resolve(root, name));
   await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; export default defineConfig({publicDir:"static",plugins:[svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
-  await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link href="/fonts/google/app.css" rel="stylesheet"></head><body><div style="display:flex;gap:24px;align-items:flex-start"><div id="live" data-side="live" style="width:360px"></div><div id="fresh" data-side="fresh" style="width:360px"></div></div><script type="module" src="/preview-live.ts"></script></body></html>');
+  await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link href="/fonts/google/app.css" rel="stylesheet"></head><body><div id="live" data-side="live" style="width:360px"></div><script type="module" src="/preview-live.ts"></script></body></html>');
   await writeFile(files[3], `<script>
     import ReelsCardPreview from './src/lib/components/ReelsCardPreview.svelte';
     import MusicLyricsPreview from './src/lib/components/MusicLyricsPreview.svelte';
@@ -70,10 +72,9 @@ test("editor previews updated in place look and measure like freshly rendered on
     import Harness from './PreviewLiveHarness.svelte';
     import './src/app.css';
     const context = () => new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]);
-    const live = writable(null), fresh = writable(null);
+    const live = writable(null);
     mount(Harness, { target: document.getElementById('live')!, props: { state: live }, context: context() });
-    mount(Harness, { target: document.getElementById('fresh')!, props: { state: fresh }, context: context() });
-    Object.assign(window as any, { live, fresh });
+    Object.assign(window as any, { live });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "preview-live.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -98,11 +99,33 @@ test("editor previews updated in place look and measure like freshly rendered on
       await page.waitForTimeout(1200);
     };
     const shoot = (side: string) => page.locator(`[data-side=${side}] :is(.canva-preview-canvas, .editorial-box)`).first().screenshot({ animations: "disabled" });
+    /** The preview frames' documents as they are now (the editorial ones through Playwright's frame access). */
+    const documents = async () => {
+      const out: string[] = [];
+      for (const handle of await page.locator("[data-side=live] iframe").elementHandles()) {
+        const frame = await handle.contentFrame();
+        out.push(frame ? await frame.evaluate(() => document.documentElement.outerHTML) : "");
+      }
+      return out;
+    };
+    /** Pixels that differ at all, and by more than 48 in a channel (rasterization noise stays far below). */
+    const difference = (a: Buffer, b: Buffer) => page.evaluate(async ([a, b]) => {
+      const load = async (data: string) => { const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode(); const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d")!; x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
+      const [pa, pb] = [await load(a), await load(b)];
+      if (pa.width !== pb.width || pa.height !== pb.height) return { size: false, any: -1, large: -1, total: 0 };
+      let any = 0, large = 0;
+      for (let i = 0; i < pa.data.length; i += 4) {
+        const d = Math.max(Math.abs(pa.data[i] - pb.data[i]), Math.abs(pa.data[i + 1] - pb.data[i + 1]), Math.abs(pa.data[i + 2] - pb.data[i + 2]));
+        if (d) any++;
+        if (d > 48) large++;
+      }
+      return { size: true, any, large, total: pa.width * pa.height };
+    }, [a.toString("base64"), b.toString("base64")]);
     const targets = (side: string) => page.evaluate((side: string) => Array.from(document.querySelectorAll(`[data-side=${side}] .drag-layer`)).map((el) => el.getAttribute("style")), side);
 
     for (const [index, item] of CASES.entries()) {
       const key = `${item.name}-${index}`;
-      await page.evaluate(({ key, item }) => { (window as any).fresh.set(null); (window as any).live.set({ key, kind: item.kind, config: item.start }); }, { key, item });
+      await page.evaluate(({ key, item }) => (window as any).live.set({ key, kind: item.kind, config: item.start }), { key, item });
       await settle("live");
       await page.evaluate(() => {
         const w = window as any;
@@ -115,20 +138,23 @@ test("editor previews updated in place look and measure like freshly rendered on
       }
       const last = item.steps[item.steps.length - 1];
       await settle("live");
-      await page.evaluate(({ key, item, last }) => (window as any).fresh.set({ key, kind: item.kind, config: last }), { key, item, last });
-      await settle("fresh");
-      const [a, b] = [await shoot("live"), await shoot("fresh")];
+      const a = await shoot("live"), ta = await targets("live"), da = await documents();
       const reloads = await page.evaluate(() => (window as any).reloads);
-      const [ta, tb] = [await targets("live"), await targets("fresh")];
-      if (!a.equals(b)) {
-        failures.push(`${item.name}: the live preview differs from a fresh one`);
+      // The same config rendered by a new preview, in the same place (sub-pixel positions match).
+      await page.evaluate(({ key, item, last }) => (window as any).live.set({ key: `${key}-fresh`, kind: item.kind, config: last }), { key, item, last });
+      await settle("live");
+      const b = await shoot("live"), tb = await targets("live"), db = await documents();
+      const diff = await difference(a, b);
+      if (JSON.stringify(da) !== JSON.stringify(db)) failures.push(`${item.name}: the live frame documents differ from fresh ones`);
+      if (!diff.size || diff.large > 0 || diff.any > diff.total * 0.005) {
+        failures.push(`${item.name}: the live preview looks different (${JSON.stringify(diff)})`);
         await writeFile(join(shots, `${item.name}-live.png`), a);
         await writeFile(join(shots, `${item.name}-fresh.png`), b);
       }
       if (JSON.stringify(ta) !== JSON.stringify(tb)) failures.push(`${item.name}: drag targets ${JSON.stringify(ta)} vs ${JSON.stringify(tb)}`);
       if (!item.reloads && item.kind !== "editorial" && reloads > 0) failures.push(`${item.name}: ${reloads} frame reloads for body-only edits`);
       if (item.reloads && reloads === 0) failures.push(`${item.name}: a head change should reload the frame`);
-      console.log(`${item.name}: ${a.equals(b) ? "identical" : "DIFFERENT"}, ${ta.length} drag targets, ${reloads} reloads`);
+      console.log(`${item.name}: documents ${JSON.stringify(da) === JSON.stringify(db) ? "identical" : "DIFFERENT"}, ${diff.any} px differ (${diff.large} by more than 48), ${ta.length} drag targets, ${reloads} reloads`);
     }
     expect(errors).toEqual([]);
     expect(failures).toEqual([]);
