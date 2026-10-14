@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
 import { StoragePath } from "@mokusocial/storage";
-import type { MediaImportPayload } from "@mokusocial/shared";
+import { linkedMediaAssetId, type MediaImportPayload } from "@mokusocial/shared";
 
 /**
  * `media.import`: one more video for a content from a link (Reels Compare's media B), through the
@@ -8,8 +7,7 @@ import type { MediaImportPayload } from "@mokusocial/shared";
  * their Indonesian rejections). The asset id follows from the content and the link, so the editor
  * finds it when the job is done and a second import of the same link is a no-op.
  */
-export const linkedMediaAssetId = (contentId: string, url: string) =>
-  `ast_link_${contentId}_${createHash("sha256").update(url.trim()).digest("hex").slice(0, 16)}`.slice(0, 128);
+export { linkedMediaAssetId };
 
 interface DownloadedVideo {
   cleanup: () => Promise<void>;

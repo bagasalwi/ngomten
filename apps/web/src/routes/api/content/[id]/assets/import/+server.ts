@@ -1,14 +1,10 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { createHash } from "node:crypto";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
-import { JobType, parseVideoLink, type MediaImportPayload } from "@mokusocial/shared";
+import { JobType, linkedMediaAssetId as linkedAssetId, parseVideoLink, type MediaImportPayload } from "@mokusocial/shared";
 import { eq } from "drizzle-orm";
-
-/** Same id as the worker's linkedMediaAssetId (apps/worker/src/media-import.ts). */
-const linkedAssetId = (contentId: string, url: string) => `ast_link_${contentId}_${createHash("sha256").update(url.trim()).digest("hex").slice(0, 16)}`.slice(0, 128);
 
 /**
  * POST { url } — imports a second video link into the content (Reels Compare's media B) through

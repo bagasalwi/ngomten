@@ -66,3 +66,12 @@ export function parseVideoLink(input: string): VideoLink | null {
     : `${platform}:url:sha256:${createHash("sha256").update(canonicalUrl).digest("hex")}`;
   return { platform, url: canonicalUrl, externalId, sourceKey };
 }
+
+/**
+ * The media asset id of a second video link imported into a content (`media.import`, Reels
+ * Compare's media B): from the content and the canonical link, so the editor finds the asset once
+ * the job is done and importing the same link again is a no-op.
+ */
+export function linkedMediaAssetId(contentId: string, url: string): string {
+  return `ast_link_${contentId}_${createHash("sha256").update(url.trim()).digest("hex").slice(0, 16)}`.slice(0, 128);
+}
