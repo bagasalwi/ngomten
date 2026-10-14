@@ -10,7 +10,7 @@ import {
   type ContentTypeValue,
   parseVideoLink,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -134,6 +134,8 @@ export class ContentEngine {
    */
   async withDefaultBrandKit<T extends { type: string; templateId?: string | null; config: Record<string, any> }>(output: T, workspaceId: string | null | undefined): Promise<Record<string, any>> {
     if (isMusicTemplate(output.templateId) || isMusicTemplate(output.config?.layoutStyle)) return output.config;
+    // Reels Quote / Compare / Facts take their look from the template and the workspace brand only.
+    if (isReelsDesign(output.templateId) || isReelsDesign(output.config?.layoutStyle)) return output.config;
     const family = brandKitFamilyFor(output);
     if (!family || !workspaceId) return output.config;
     let kit: BrandKit | null = null;
@@ -380,6 +382,9 @@ export class ContentEngine {
     if (isMusicLayout(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
       throw new Error("Template musik harus aktif dan menggunakan output video.");
     }
+    if (isReelsDesign(template?.id) && (!templateRecord?.isActive || input.type !== "video")) {
+      throw new Error("Template reels ini harus aktif dan menggunakan output video.");
+    }
     // Brand texts (category, watermark, tagline, music badge) sit under the workspace default.
     const templateConfig = template ? resolveTemplateConfig(template.slug, storedTemplateConfig, undefined, await workspaceBrand(workspaceId)) : {};
     const output = {
@@ -406,6 +411,10 @@ export class ContentEngine {
     }
     if (isMusicLayout(output.templateId) || isMusicLayout(output.config.layoutStyle)) {
       const issue = validateMusicLayout(output.config);
+      if (issue) throw new Error(issue);
+    }
+    if (isReelsDesign(output.templateId) || isReelsDesign(output.config.layoutStyle)) {
+      const issue = validateReelsDesign(output.config);
       if (issue) throw new Error(issue);
     }
     if (isClassicWhiteReels(output.templateId) || isClassicWhiteReels(output.config.layoutStyle)) {

@@ -10,6 +10,7 @@ import { EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, type EditorialFontId, t
 import { isPopCultureReel, imageDesignForTemplate } from "./editorial-designs";
 import { REELS_CARD_DEFAULTS, isReelsCard, resolveReelsCard, validReelsBrandUrl } from "./reels-card";
 import { isHighlight } from "./highlight";
+import { isReelsDesign } from "./reels-designs";
 import { EMPTY_BRAND, type WorkspaceBrand } from "./brand";
 
 /** Logo choice keys (see brand.ts LOGO_CHOICES): mokultur = main logo, ngobrolin = second logo, dual = both, custom = an upload. */
@@ -189,6 +190,8 @@ const FOOTER_DESIGNS = ["classic", "news-new", "fact-card", "cinema", "notes", "
 /** Which family an output belongs to, or null when no kit mapping exists. */
 export function brandKitFamilyFor(output: { type?: string; templateId?: string | null; config?: Record<string, any> | null }): BrandKitFamily | null {
   if (output.type === "video") {
+    // Reels Quote / Compare / Facts: no brand kit (their look is the template's and the workspace brand's).
+    if (isReelsDesign(output.templateId) || isReelsDesign(output.config?.layoutStyle)) return null;
     if (isReelsCard(output.templateId) || isReelsCard(output.config?.layoutStyle)) return "reels-card";
     if (isHighlight(output.templateId) || isHighlight(output.config?.layoutStyle)) return "highlight";
     return "video";

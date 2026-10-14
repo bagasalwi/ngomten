@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 import { isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
 
@@ -73,7 +73,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   if (coverError) return json({ error: coverError }, { status: 400 });
 
   const [existing] = await db
-    .select({ templateId: schema.contentOutputs.templateId, status: schema.contentOutputs.status, type: schema.contentOutputs.type, config: schema.contentOutputs.config })
+    .select({ templateId: schema.contentOutputs.templateId, contentId: schema.contentOutputs.contentId, status: schema.contentOutputs.status, type: schema.contentOutputs.type, config: schema.contentOutputs.config })
     .from(schema.contentOutputs)
     .where(eq(schema.contentOutputs.id, params.id))
     .limit(1);
@@ -96,6 +96,16 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   if (isHighlight(body.templateId || existing.templateId) || isHighlight(body.config?.layoutStyle)) {
     const issue = validateHighlight(body.config || existing.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isReelsDesign(body.templateId || existing.templateId) || isReelsDesign(body.config?.layoutStyle)) {
+    const config = body.config || existing.config || {};
+    const issue = validateReelsDesign(config);
+    if (issue) return json({ error: issue }, { status: 400 });
+    // Compare's media B must be one of this content's own media.
+    if (isReelsCompare(config.layoutStyle) && config.secondaryAssetId) {
+      const [secondary] = await db.select({ contentId: schema.mediaAssets.contentId, role: schema.mediaAssets.role }).from(schema.mediaAssets).where(eq(schema.mediaAssets.id, String(config.secondaryAssetId))).limit(1);
+      if (!secondary || secondary.contentId !== existing.contentId || secondary.role === "render") return json({ error: "Media B harus media dari konten ini." }, { status: 400 });
+    }
   }
 
   // Classic White element positions/sizes: only the move/resize keys are checked, so older configs stay valid.

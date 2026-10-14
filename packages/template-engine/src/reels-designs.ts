@@ -196,7 +196,7 @@ export const REELS_DESIGN_DEFAULTS: Record<ReelsDesignKind, Record<string, any>>
   ...Object.fromEntries(REELS_DESIGN_FIELDS[design.kind].map((f) => [f.key, f.default])),
   ...OUTPUT_DEFAULTS[design.kind],
   layoutStyle: design.slug,
-}])) as Record<ReelsDesignKind, Record<string, any>>;
+}])) as unknown as Record<ReelsDesignKind, Record<string, any>>;
 
 export type ReelsDesignConfig = Record<string, any>;
 export function reelsDesignKind(config: ReelsDesignConfig): ReelsDesignKind {
