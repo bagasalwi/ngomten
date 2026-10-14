@@ -3,6 +3,7 @@ import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { contentEngine } from "@mokusocial/content-engine";
 import { db, schema } from "@mokusocial/database";
+import { RANKING_LIST_ID } from "@mokusocial/template-engine";
 import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
@@ -10,6 +11,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (output?.templateId === "tmpl_mokultur_news_new_images") {
     throw error(400, "Template News New memakai satu komposisi gambar dan tidak mendukung slide tambahan.");
+  }
+  if (output?.templateId === RANKING_LIST_ID) {
+    throw error(400, "Ranking List memakai satu gambar; tambahkan baris di daftar, bukan slide.");
   }
   const body = await request.json();
   const slideType = body.templateSlideType || "textImage";

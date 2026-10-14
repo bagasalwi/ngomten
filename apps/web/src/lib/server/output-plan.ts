@@ -1,4 +1,4 @@
-import { IMAGE_DESIGNS, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { VIDEO_OUTPUT_TEMPLATES, type OutputRequest } from "../output-formats";
 
 type SlideType = "cover" | "textImage" | "quote" | "closing";
@@ -47,7 +47,11 @@ export function buildImageOutputInput(input: {
     cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
   };
   const slideImages = sourceAssetIds.length > 0 ? sourceAssetIds : imageMode === "carousel" ? ["", ""] : [""];
-  const slides = isNewsNew
+  // Ranking List: one cover whose rows take the source images in order (four sample rows at least).
+  const isRanking = imageTemplateId === RANKING_LIST_ID;
+  const slides = isRanking
+    ? [{ templateSlideType: "cover" as const, content: defaultRankingContent(sourceAssetIds.slice(0, RANKING_FORMATS["4:5"].maxRows)) as unknown as Record<string, unknown>, styleOverrides: { variantId } }]
+    : isNewsNew
     ? [{ templateSlideType: "cover" as const, content: initialNewsContent, styleOverrides: { variantId } }]
     : slideImages.map((assetId, index) => ({
         templateSlideType: index === 0 ? "cover" as const : "textImage" as const,
@@ -126,7 +130,8 @@ export function buildRequestedOutputInputs(input: {
         ...draft.config,
         requestedAtCreate: true,
         // The worker replaces seeded copy with the AI headline/source while it is untouched.
-        ...(isNewsNew ? {} : { autoSeed: { title: input.title, source: "" } }),
+        // A ranking list's title is the list's name ("WEEKLY ANIME RATING"), never the story headline.
+        ...(isNewsNew || request.templateId === RANKING_LIST_ID ? {} : { autoSeed: { title: input.title, source: "" } }),
       },
     };
   });

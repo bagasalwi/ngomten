@@ -4,7 +4,7 @@ import { requireWorkspace, slideInWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { eq } from "drizzle-orm";
-import { validateEditorialStyleOverrides } from "@mokusocial/template-engine";
+import { RANKING_LIST_ID, validateEditorialStyleOverrides, validateRankingContent } from "@mokusocial/template-engine";
 
 /** The fields an editor may change; the slide's output and position are server-managed. */
 const EDITABLE_SLIDE_FIELDS = ["content", "styleOverrides", "templateSlideType"] as const;
@@ -24,6 +24,12 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .where(eq(schema.carouselSlides.id, params.id))
     .limit(1);
   if (!existing) return json({ error: "Slide not found" }, { status: 404 });
+  // Ranking List rows: limits and image references (what blocks a render is checked at render time).
+  if (body.content !== undefined) {
+    const [output] = await db.select({ templateId: schema.contentOutputs.templateId }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, existing.outputId)).limit(1);
+    const issue = output?.templateId === RANKING_LIST_ID ? validateRankingContent(body.content) : null;
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
 
   await db
     .update(schema.carouselSlides)

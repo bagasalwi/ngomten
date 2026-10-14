@@ -8,7 +8,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, mergeSlideStyle, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -62,8 +62,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
   const storage = getStorageProvider();
   const design = imageDesignForTemplate(output.templateId || "");
   const dimensions = templateRegistry.get(output.templateId || "")?.dimensions;
-  const width = dimensions?.width || 1080;
-  const height = dimensions?.height || 1350;
+  // Ranking List picks its canvas (4:5 or 9:16) in the page style; the others have the template's.
+  const canvasFor = (style: Record<string, any>) => design === "ranking-list" ? rankingCanvasSize(style) : { width: dimensions?.width || 1080, height: dimensions?.height || 1350 };
+  const { width, height } = canvasFor(mergeSlideStyle(output.config as Record<string, any>, slides[0].styleOverrides as Record<string, any>));
   const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
   const sourceAssetMap = new Map(sourceAssets.map((asset) => [asset.id, storage.getUrl(asset.storageKey)]));
   let lease: Awaited<ReturnType<typeof acquireRenderBrowser>> | undefined;
@@ -80,20 +81,33 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     const brand = await loadWorkspaceBrand(await workspaceIdForContentId(output.contentId));
     const brandFiles = design ? await resolveBrandAssets(brand, storage) : undefined;
     const logoUrl = brandFiles?.primaryLogo || "";
-    const logoAltUrl = design === "single-image" ? brandFiles?.secondaryLogo || "" : "";
+    const logoAltUrl = design === "single-image" || design === "ranking-list" ? brandFiles?.secondaryLogo || "" : "";
     const footerUrl = brandFiles?.socialFooter || "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);
       // Diambil Chromium lewat route (lihat asset-route.ts), bukan disisipkan sebagai base64.
       return asset ? renderAssetUrl(asset.storageKey) : undefined;
     };
+    // A title logo: an upload from /api/branding/upload (through the render route) or a content image.
+    const resolveLogo = async (reference?: string) => typeof reference === "string" && reference.startsWith("/api/storage/branding/") && validReelsBrandUrl(reference)
+      ? renderAssetUrl(reference.replace(/^\/api\/storage\//, ""))
+      : resolveImage(reference);
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i];
       const slideData = slide.content as Record<string, any>;
       const variantId = String(slide.styleOverrides?.variantId || output.config?.variantId || "classic");
-      const imageUrl = design ? await resolveImage(slideData.image) : undefined;
-      if (design && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const slideStyle = mergeSlideStyle(output.config as Record<string, any>, slide.styleOverrides as Record<string, any>);
+      const ranking = design === "ranking-list";
+      // Ranking List: no main image; every row has its own (optional) still and title logo.
+      const imageUrl = design && !ranking ? await resolveImage(slideData.image) : undefined;
+      if (design && !ranking && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
+      const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
+      if (rankingIssue) throw new Error(rankingIssue);
+      const rows: any[] = ranking && Array.isArray(slideData.rows) ? slideData.rows : [];
+      const rowImages = ranking ? await Promise.all(rows.map((row) => resolveImage(row?.image || undefined))) : undefined;
+      const rowLogos = ranking ? await Promise.all(rows.map((row) => row?.titleMode === "logo" ? resolveLogo(row?.titleLogo || undefined) : undefined)) : undefined;
+      const canvas = canvasFor(slideStyle);
+      if (canvas.width !== page.viewportSize()?.width || canvas.height !== page.viewportSize()?.height) await page.setViewportSize(canvas);
       // Uploaded footers live in storage; serve them through the render route like source images.
       const customFooter = slideStyle.footerType === "custom" && slideStyle.customFooterUrl && validReelsBrandUrl(slideStyle.customFooterUrl)
         ? renderAssetUrl(String(slideStyle.customFooterUrl).replace(/^\/api\/storage\//, ""))
@@ -109,6 +123,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
               secondary: design === "spotlight" || design === "news-new" ? await resolveImage(slideData.secondaryImage) : undefined,
               tertiary: design === "news-new" ? await resolveImage(slideData.tertiaryImage) : undefined,
+              rows: rowImages,
+              rowLogos,
             },
             logoUrl,
             logoAltUrl,
@@ -152,10 +168,13 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         undefined,
         { timeout: 3000 },
       );
+      // The ranking document lists the texts that do not fit even at their smallest size.
+      const overflow = ranking ? await page.evaluate(() => document.body.dataset.overflow || "") : "";
+      if (overflow) throw new Error(overflow);
 
       const buffer = await page.screenshot({
         type: "png",
-        clip: { x: 0, y: 0, width, height },
+        clip: { x: 0, y: 0, width: canvas.width, height: canvas.height },
       });
 
       const storageKey = StoragePath.carouselSlide(
@@ -178,8 +197,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         mimeType: "image/png",
         storageKey,
         originalFilename: `slide-${String(slide.position).padStart(2, "0")}.png`,
-        width,
-        height,
+        width: canvas.width,
+        height: canvas.height,
       });
 
       renderedFiles.push({

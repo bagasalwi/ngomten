@@ -7,7 +7,7 @@ import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/sha
 import { eq, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { getStorageProvider } from "@mokusocial/storage";
-import { templateRegistry } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, templateRegistry } from "@mokusocial/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
   const { workspace } = requireWorkspace(locals);
@@ -71,7 +71,10 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   const [renderingOutput] = await db.select({ updatedAt: schema.contentOutputs.updatedAt }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, output.id)).limit(1);
 
   const renderId = `rnd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const dimensions = templateRegistry.get(output.templateId || "")?.dimensions || (output.type === ContentType.VIDEO ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 });
+  // Ranking List: the format (4:5 or 9:16) is chosen per output in the page style.
+  const dimensions = imageDesignForTemplate(output.templateId || "") === "ranking-list" && slides[0]
+    ? rankingCanvasSize(mergeSlideStyle(output.config as Record<string, any>, slides[0].styleOverrides as Record<string, any>))
+    : templateRegistry.get(output.templateId || "")?.dimensions || (output.type === ContentType.VIDEO ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 });
   const storage = getStorageProvider();
   const brand = await workspaceBrand(workspace.id);
   const manifest: ClientRenderManifest = {

@@ -24,6 +24,11 @@ export function fillEmptyImageSlots<T extends SlideLike>(slides: T[], frameIds: 
       content[key] = frameIds[next % frameIds.length];
       next++;
     }
+    // Ranking List: each row's still (rows[].image) is a slot too.
+    if (Array.isArray(slide.content.rows) && slide.content.rows.some((row: any) => row && typeof row === "object" && !row.image)) {
+      content ??= { ...slide.content };
+      content.rows = (slide.content.rows as any[]).map((row) => row && typeof row === "object" && !row.image ? { ...row, image: frameIds[next++ % frameIds.length] } : row);
+    }
     if (content) changed.push({ slide, content });
   }
   return changed;

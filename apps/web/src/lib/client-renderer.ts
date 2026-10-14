@@ -1,4 +1,4 @@
-import { FONTS_CORS_PATH, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, renderImageSlideHtml } from "@mokusocial/template-engine";
+import { FONTS_CORS_PATH, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@mokusocial/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -11,6 +11,8 @@ function sourceUrl(reference: unknown, sources: ClientRenderSource[]): string | 
 
 function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): string {
   const content = slide.content || {};
+  // Ranking List: a still and an optional title logo per row (content images or branding uploads).
+  const rows: any[] = Array.isArray(content.rows) ? content.rows : [];
   return renderImageSlideHtml({
     design: imageDesignForTemplate(manifest.templateId || "") || "classic",
     slideType: slide.templateSlideType,
@@ -19,6 +21,8 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
       primary: sourceUrl(content.image, manifest.sources),
       secondary: sourceUrl(content.secondaryImage, manifest.sources),
       tertiary: sourceUrl(content.tertiaryImage, manifest.sources),
+      rows: rows.map((row) => sourceUrl(row?.image, manifest.sources)),
+      rowLogos: rows.map((row) => row?.titleMode === "logo" ? sourceUrl(row?.titleLogo, manifest.sources) : undefined),
     },
     logoUrl: manifest.logoUrl,
     logoAltUrl: manifest.logoAltUrl,
@@ -86,6 +90,8 @@ async function htmlToPng(html: string, width: number, height: number): Promise<B
   try {
     await waitForFrame(frame);
     const sourceDocument = frame.contentDocument!;
+    // Ranking List lists the texts that do not fit even at their smallest size; the server refuses them too.
+    if (sourceDocument.body.dataset.overflow) throw new Error(sourceDocument.body.dataset.overflow);
     const styles = await inlineFonts(Array.from(sourceDocument.querySelectorAll("style")).map((style) => style.textContent || "").join("\n").replace(/@import\s+[^;]+;/g, ""));
     const body = sourceDocument.body.cloneNode(true) as HTMLElement;
     body.querySelectorAll("script").forEach((script) => script.remove());
@@ -134,7 +140,13 @@ export async function renderClientCarousel(manifest: ClientRenderManifest, onPro
   for (let index = 0; index < manifest.slides.length; index += 1) {
     const slide = manifest.slides[index];
     onProgress({ phase: "rendering", completed: index, total: manifest.slides.length, message: `Rendering slide ${index + 1} of ${manifest.slides.length}` });
-    const blob = await htmlToPng(slideHtml(manifest, slide), manifest.width, manifest.height);
+    const style = mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>);
+    const ranking = imageDesignForTemplate(manifest.templateId || "") === "ranking-list";
+    const issue = ranking ? rankingContentIssue(slide.content || {}, style) : null;
+    if (issue) throw new Error(issue);
+    // The ranking canvas (4:5 or 9:16) is the page's own; the manifest carries the same size.
+    const size = ranking ? rankingCanvasSize(style) : { width: manifest.width, height: manifest.height };
+    const blob = await htmlToPng(slideHtml(manifest, slide), size.width, size.height);
     if (blob.size > manifest.limits.maxArtifactBytes) throw new Error("Rendered slide exceeds the upload limit");
     output.push(blob);
     onProgress({ phase: "rendering", completed: index + 1, total: manifest.slides.length });

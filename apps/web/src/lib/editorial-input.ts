@@ -9,6 +9,16 @@ export function slideImageUrl(value: unknown, assets: any[]): string {
   return asset ? `/api/storage/${asset.storageKey}` : "";
 }
 
+/** The ranking list's content and its rows' stills and title logos, as preview URLs. */
+export function rankingPreviewInput(content: Record<string, any>, assets: any[]): Pick<EditorialInput, "content" | "rowImageUrls" | "rowLogoUrls"> {
+  const rows: any[] = Array.isArray(content.rows) ? content.rows : [];
+  return {
+    content,
+    rowImageUrls: rows.map((row) => slideImageUrl(row?.image, assets)),
+    rowLogoUrls: rows.map((row) => row?.titleMode === "logo" ? slideImageUrl(row?.titleLogo, assets) : ""),
+  };
+}
+
 /** Slide + output → preview input. Shared by the full editor and easy mode so both previews match. */
 export function editorialInputFor(design: EditorialInput["design"], slide: any, output: any, assets: any[]): EditorialInput {
   const c = slide.content || {};
@@ -25,5 +35,7 @@ export function editorialInputFor(design: EditorialInput["design"], slide: any, 
     tertiaryCropX: c.tertiaryCropX, tertiaryCropY: c.tertiaryCropY,
     style: { ...output?.config, ...output?.config?.editorialStyle, ...slide.styleOverrides, ...slide.styleOverrides?.editorialStyle },
     overlay: c.overlay,
+    // Ranking List reads the whole content (rows, value options) and one still and logo per row.
+    ...(design === "ranking-list" ? rankingPreviewInput(c, assets) : {}),
   };
 }
