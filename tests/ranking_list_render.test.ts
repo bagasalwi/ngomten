@@ -108,6 +108,11 @@ beforeAll(async () => {
     if (pathname === "/client.js") return new Response(bundle.outputs[0], { headers: { "Content-Type": "text/javascript" } });
     if (pathname.startsWith("/api/storage/")) return new Response(Bun.file(path.join(tmp, pathname.slice("/api/storage/".length))));
     if (pathname.startsWith("/logos/")) return new Response(Bun.file(path.join(ROOT, "apps/web/static", pathname)));
+    if (pathname.startsWith("/fonts-cors/embedded/")) {
+      const { embeddedFontFile } = await import("../packages/template-engine/src");
+      const file = embeddedFontFile(pathname.slice("/fonts-cors/embedded/".length));
+      return file ? new Response(Buffer.from(file.base64, "base64"), { headers: { "Content-Type": file.type, "Access-Control-Allow-Origin": "*" } }) : new Response("", { status: 404 });
+    }
     if (pathname.startsWith("/fonts-cors/google/")) return new Response(Bun.file(path.join(ROOT, "apps/web/static/fonts/google", pathname.slice("/fonts-cors/google/".length))), { headers: { "Access-Control-Allow-Origin": "*" } });
     return new Response("<!doctype html><html><body></body></html>", { headers: { "Content-Type": "text/html" } });
   } });
@@ -162,6 +167,45 @@ describe("Ranking List server render", () => {
     expect(facts.overflow).toContain("Judul terlalu panjang. Persingkat judulnya.");
     expect(facts.overflow).toContain("Judul baris 1 terlalu panjang. Persingkat atau pakai logo judul.");
   }, 60000);
+});
+
+describe("Ranking List editor preview", () => {
+  test("the 360-px preview fits every text like the 1080-px render", async () => {
+    for (const c of CASES) {
+      // The editor's preview: the same document (linked fonts, live-body script) in a 360-wide frame.
+      const { linkEmbeddedFonts } = await import("../packages/template-engine/src");
+      const { withLiveBody } = await import("../apps/web/src/lib/live-document");
+      const rows = c.content.rows as any[];
+      const html = (fontOrigin: string, width: number) => renderImageSlideHtml({
+        design: "ranking-list", slideType: "cover", content: c.content, style: styleFor(c.style), brand,
+        images: { rows: rows.map((row) => `${server.url.origin}/api/storage/${stills[Number(row.image.slice(-1)) - 1]}`), rowLogos: rows.map((row) => (row.titleMode === "logo" ? `${server.url.origin}/api/storage/${LOGO_KEY}` : undefined)) },
+        logoUrl: `${server.url.origin}/logos/logo-mokultur.png`, logoAltUrl: `${server.url.origin}/logos/logo-ngobrolin.png`, fontOrigin,
+      }) + `<!--${width}-->`;
+      const sizes = async (width: number, preview: boolean) => {
+        const page = await browser.newPage({ viewport: { width, height: Math.round(width * c.height / c.width) } });
+        try {
+          await page.goto(server.url.href);
+          const doc = preview ? withLiveBody(linkEmbeddedFonts(html(server.url.origin, width), server.url.origin)) : html(server.url.origin, width);
+          await page.setContent(doc, { waitUntil: "networkidle" });
+          await page.waitForFunction(() => document.body.dataset.layoutReady === "true", undefined, { timeout: 10000 });
+          if (preview) await page.screenshot({ path: path.join(EVIDENCE, `preview-${c.name}-${width}.png`) });
+          return await page.evaluate(() => {
+            const scale = document.querySelector("main")!.clientWidth / 1080;
+            return { overflow: document.body.dataset.overflow || "", sizes: Array.from(document.querySelectorAll("[data-fit]")).map((el) => parseFloat(getComputedStyle(el).fontSize) / scale) };
+          });
+        } finally {
+          await page.close();
+        }
+      };
+      const render = await sizes(1080, false);
+      const preview = await sizes(360, true);
+      expect(preview.overflow).toBe(render.overflow);
+      expect(preview.sizes).toHaveLength(render.sizes.length);
+      const worst = Math.max(...render.sizes.map((size, i) => Math.abs(size - preview.sizes[i])));
+      console.log(`[ranking preview ${c.name}] ${render.sizes.length} fitted texts, largest difference ${worst.toFixed(2)} export px`);
+      expect(worst).toBeLessThanOrEqual(3);
+    }
+  }, 120000);
 });
 
 describe("Ranking List client export", () => {
