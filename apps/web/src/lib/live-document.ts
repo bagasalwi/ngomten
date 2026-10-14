@@ -17,7 +17,8 @@
  *
  * In-place updates need a same-origin frame (sandbox="allow-same-origin") so contentDocument is
  * reachable. A sandboxed frame without it (an opaque origin, e.g. the editorial previews that run
- * their own layout scripts) still gets the typing delay, and reloads its srcdoc per update. The
+ * their own layout scripts) gets the typing delay too, and body-only changes go to its document by
+ * message when it was built with withLiveBody; other changes reload its srcdoc. The
  * markup keeps a `srcdoc` attribute for the server render and hydration, but only with the first
  * document (`let first; $: if (first === undefined) first = html;`): any later change of the
  * attribute would navigate the frame again. A frame whose attribute is missing or stale is
@@ -127,6 +128,49 @@ export function imagesReady(doc: Document): Promise<unknown> {
   return Promise.all(Array.from(doc.images).map((img) => img.complete && img.naturalWidth ? undefined : img.decode()));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Sandboxed frames that run their own scripts (allow-scripts without allow-same-origin): the parent
+// cannot reach their document, so the document itself takes body updates by message.
+
+const LIVE_BODY = "mokusocial:live-body";
+/**
+ * Script for a sandboxed preview document: it takes { type, body, attributes } from the parent
+ * window only, waits until the document's own layout scripts are done (body[data-layout-ready]
+ * when a script sets it, no highlight paint pending; at most 3 s), drops the listeners and
+ * observers those scripts left (document.fonts events, ResizeObserver), then puts in fresh body
+ * nodes and attributes and runs the body scripts again, in order, as a new load would.
+ */
+const LIVE_BODY_SCRIPT = `<script data-live-body>(()=>{const cleanups=[];const fonts=document.fonts,add=fonts.addEventListener.bind(fonts);fonts.addEventListener=(type,fn,options)=>{cleanups.push(()=>fonts.removeEventListener(type,fn,options));return add(type,fn,options)};const Observer=window.ResizeObserver;if(Observer)window.ResizeObserver=class extends Observer{constructor(callback){super(callback);cleanups.push(()=>this.disconnect())}};let next=null,since=0,timer=0;const settled=()=>{const body=document.body,data=body.dataset;const expects=Array.from(body.querySelectorAll("script")).some((script)=>/layoutReady\\s*=\\s*["']true/.test(script.textContent||""));return(!expects||data.layoutReady==="true")&&data.highlightReady!=="false"};const apply=()=>{timer=0;if(!next)return;if(!settled()&&performance.now()-since<3000){timer=setTimeout(apply,16);return}const message=next;next=null;cleanups.splice(0).forEach((cleanup)=>cleanup());const body=document.body;for(const attribute of Array.from(body.attributes))body.removeAttribute(attribute.name);for(const [name,value] of message.attributes)body.setAttribute(name,value);const template=document.createElement("template");template.innerHTML=message.body;for(const old of Array.from(template.content.querySelectorAll("script"))){const script=document.createElement("script");for(const attribute of Array.from(old.attributes))script.setAttribute(attribute.name,attribute.value);script.textContent=old.textContent;old.replaceWith(script)}body.replaceChildren(template.content)};addEventListener("message",(event)=>{const data=event.data;if(event.source!==parent||!data||data.type!=="${LIVE_BODY}"||typeof data.body!=="string"||!Array.isArray(data.attributes))return;if(!next)since=performance.now();next=data;if(!timer)apply()})})();</script>`;
+
+/**
+ * A sandboxed preview document (opaque origin, own scripts) that takes body updates from
+ * liveDocument instead of a new document per change. Preview documents only.
+ */
+export function withLiveBody(html: string): string {
+  const at = html.indexOf("</head>");
+  return at < 0 ? html : html.slice(0, at) + LIVE_BODY_SCRIPT + html.slice(at);
+}
+
+let attributeParser: HTMLTemplateElement | undefined;
+/** The attributes of the <body …> tag that ends `prefix`. */
+function bodyAttributes(prefix: string): Array<[string, string]> {
+  const tag = /<body\b([^>]*)>$/i.exec(prefix)?.[1] ?? "";
+  attributeParser ??= document.createElement("template");
+  attributeParser.innerHTML = `<div${tag}></div>`;
+  const div = attributeParser.content.firstElementChild;
+  return div ? Array.from(div.attributes).map((attribute): [string, string] => [attribute.name, attribute.value]) : [];
+}
+
+/** Send the new body to a withLiveBody document when only the body content changed. */
+function postBody(iframe: HTMLIFrameElement, from: string | null, to: string): boolean {
+  const before = from ? split(from) : null, after = split(to);
+  if (!before || !after || before.prefix !== after.prefix || before.suffix !== after.suffix || !after.prefix.includes(LIVE_BODY_SCRIPT)) return false;
+  const win = iframe.contentWindow;
+  if (!win) return false;
+  win.postMessage({ type: LIVE_BODY, body: after.body, attributes: bodyAttributes(after.prefix) }, "*");
+  return true;
+}
+
 export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOptions) {
   let opts = options;
   /** contentDocument is reachable once loaded (not an opaque origin). */
@@ -134,8 +178,8 @@ export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOpt
   /** The document the frame shows, or is loading. */
   let shown: string | null = iframe.getAttribute("srcdoc");
   let wanted = opts.html;
-  /** A reachable frame is loading a srcdoc: in-place updates wait for its load event. */
-  let loading = reachable;
+  /** A srcdoc is loading (an opaque frame: or may be, until its first load event). */
+  let loading = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let firstWait = 0;
 
@@ -145,7 +189,7 @@ export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOpt
     return doc && doc.readyState === "complete" && doc.URL === "about:srcdoc" ? doc : null;
   };
   const reload = (html: string) => {
-    loading = reachable;
+    loading = true;
     shown = html;
     iframe.srcdoc = html;
   };
@@ -153,7 +197,14 @@ export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOpt
     clearTimeout(timer);
     timer = undefined;
     firstWait = 0;
-    if (wanted === shown || loading) return;
+    if (wanted === shown) return;
+    if (!reachable) {
+      // Its own script takes the new body once the document has loaded; anything else reloads.
+      if (!loading && postBody(iframe, shown, wanted)) shown = wanted;
+      else reload(wanted);
+      return;
+    }
+    if (loading) return;
     const doc = ready();
     if (doc && patchDocument(doc, wanted, shown)) {
       shown = wanted;
@@ -161,7 +212,8 @@ export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOpt
     } else reload(wanted);
   };
   const onLoad = () => {
-    if (!reachable || !ready()) return;
+    if (!reachable) { loading = false; shown = iframe.getAttribute("srcdoc"); return; }
+    if (!ready()) return;
     // The frame shows its srcdoc attribute; apply a change that came while it loaded.
     loading = false;
     shown = iframe.getAttribute("srcdoc");
@@ -180,7 +232,7 @@ export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOpt
       wanted = next.html;
       if (wanted === shown) { clearTimeout(timer); timer = undefined; firstWait = 0; return; }
       const delay = next.delay ?? 100;
-      if (!typing() || loading) return flush();
+      if (!typing() || (reachable && loading)) return flush();
       const now = Date.now();
       if (!firstWait) firstWait = now;
       clearTimeout(timer);

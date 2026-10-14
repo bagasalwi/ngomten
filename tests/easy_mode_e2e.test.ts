@@ -353,7 +353,8 @@ describe.skipIf(!allowed)("easy mode end to end (preview database, running serve
       const [slide] = await mods.db.db.select().from(mods.db.schema.carouselSlides).where(mods.orm.eq(mods.db.schema.carouselSlides.id, fx.image.slideId)).limit(1);
       return slide?.content?.title === "Poster baru **Frieren** musim 2" && slide.content.badge === "Anime";
     });
-    expect(await page.locator("iframe").first().getAttribute("srcdoc")).toContain("<strong>Frieren</strong>");
+    // The preview frame takes body changes in place (its srcdoc attribute keeps the first document).
+    await page.frameLocator("iframe").first().locator("strong", { hasText: "Frieren" }).first().waitFor();
     await page.waitForTimeout(800);
     await shot(page, "13-image-review-desktop");
     await page.getByRole("button", { name: "Render gambar" }).first().click();

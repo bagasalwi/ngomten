@@ -39,6 +39,13 @@ const CASES: Case[] = [
     name: `editorial-${design}`, kind: "editorial", start: editorial(design),
     steps: [...typed("headline", "Cerita **di balik** layar yang cukup panjang", editorial(design)).map((step) => ({ ...editorial(design), ...step })), editorial(design, { headline: "Cerita **di balik** layar", summary: "Ringkasan baru." })],
   })),
+  // The highlight script paints behind bold words and keeps observing the title: its observers are
+  // dropped and it runs again with every new body.
+  ...["news-poster", "cinema"].map((design): Case => {
+    const style = { headline: { emphasisBackgroundEnabled: true, emphasisBackgroundColor: "#F1FF32" } };
+    return { name: `editorial-${design}-highlight`, kind: "editorial", start: editorial(design, { style }),
+      steps: typed("headline", "Cerita **di balik** layar yang **cukup** panjang", editorial(design, { style })) };
+  }),
 ];
 
 test("editor previews updated in place look and measure like freshly rendered ones", async () => {
@@ -152,7 +159,7 @@ test("editor previews updated in place look and measure like freshly rendered on
         await writeFile(join(shots, `${item.name}-fresh.png`), b);
       }
       if (JSON.stringify(ta) !== JSON.stringify(tb)) failures.push(`${item.name}: drag targets ${JSON.stringify(ta)} vs ${JSON.stringify(tb)}`);
-      if (!item.reloads && item.kind !== "editorial" && reloads > 0) failures.push(`${item.name}: ${reloads} frame reloads for body-only edits`);
+      if (!item.reloads && reloads > 0) failures.push(`${item.name}: ${reloads} frame reloads for body-only edits`);
       if (item.reloads && reloads === 0) failures.push(`${item.name}: a head change should reload the frame`);
       console.log(`${item.name}: documents ${JSON.stringify(da) === JSON.stringify(db) ? "identical" : "DIFFERENT"}, ${diff.any} px differ (${diff.large} by more than 48), ${ta.length} drag targets, ${reloads} reloads`);
     }
