@@ -56,8 +56,10 @@
   // sources and custom footer (`slides.<slideId>.<key>`), the image field showing the main one.
   const imageSlots = createImageSlots();
   $: slotController = design ? imageSlots : null;
-  // Another page starts without a selection, unless the selected slot is on it.
-  $: keepSlotFor(slide?.id, design);
+  // Another page starts without a selection, unless the selected slot is on it. (The id, not the
+  // slide object: that changes with every edit, which must keep the selection.)
+  $: shownSlideId = slide?.id as string | undefined;
+  $: keepSlotFor(shownSlideId, design);
   function keepSlotFor(slideId: string | undefined, _design: unknown) {
     const target = parseSlideSlot($imageSlots.selected);
     if (!target?.slideId || target.slideId !== slideId) imageSlots.clear();

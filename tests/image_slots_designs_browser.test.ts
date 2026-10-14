@@ -429,6 +429,8 @@ describe.skipIf(!allowed)("Image slots in the editorial image templates (browser
       const image = await until("easy image stored", async () => { const value = (await storedSlide(sid)).content.image; return value !== before && value; });
       // The image field's thumbnail of the pasted image is the pressed one.
       await page.locator(`.easy-thumb[aria-pressed="true"] img[src="${await storageUrl(image)}"]`).waitFor();
+      // The page's own update keeps the selection.
+      expect(await page.locator(`[data-slot-outline="${S(sid, "image")}"]`).count()).toBe(1);
       await shot(page, "designs-12-easy-single-1440");
       expect(errors).toEqual([]);
       await ctx.close();

@@ -362,6 +362,9 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
       await bar(page).getByText("Gambar baris 3 diganti.").waitFor({ timeout: 20_000 });
       // Easy mode saves after a short pause.
       await until("row 3 stored", async () => { const image = (await storedRows())[2].image; return image !== before && image; });
+      // The row's update (a new slide object) keeps the selection.
+      await Bun.sleep(300);
+      expect(await page.locator('[data-slot-outline="rows.2.still"]').count()).toBe(1);
       await shot(page, "slots-10-easy-1440");
       expect(errors).toEqual([]);
     } finally {
