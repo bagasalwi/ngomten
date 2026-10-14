@@ -38,8 +38,9 @@ verify_0019() {
 }
 if [ "${VERIFY_ONLY:-0}" = 1 ]; then verify_0019; exit 0; fi
 COUNTS="SELECT CONCAT_WS('/',(SELECT COUNT(*) FROM contents),(SELECT COUNT(*) FROM content_outputs),(SELECT COUNT(*) FROM media_assets),(SELECT COUNT(*) FROM captions),(SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM workspaces))"
-# Rows that must stay byte-identical: every template and workspace template that existed before.
-FINGERPRINT="SELECT CONCAT_WS('/',(SELECT SHA2(GROUP_CONCAT(CONCAT_WS('|',id,name,slug,version,is_active,default_config) ORDER BY id SEPARATOR '#'),256) FROM templates WHERE id NOT IN ($IDS)),(SELECT SHA2(GROUP_CONCAT(CONCAT_WS('|',workspace_id,template_id,is_enabled,sort,COALESCE(display_name,''),default_config) ORDER BY workspace_id,template_id SEPARATOR '#'),256) FROM workspace_templates WHERE template_id NOT IN ($IDS)))"
+# Rows that must stay byte-identical: every template and workspace template that existed before
+# (GROUP_CONCAT is lifted past its 1024-byte default so the hash covers every row).
+FINGERPRINT="SET SESSION group_concat_max_len=16777216; SELECT CONCAT_WS('/',(SELECT SHA2(GROUP_CONCAT(CONCAT_WS('|',id,name,slug,version,is_active,default_config) ORDER BY id SEPARATOR '#'),256) FROM templates WHERE id NOT IN ($IDS)),(SELECT SHA2(GROUP_CONCAT(CONCAT_WS('|',workspace_id,template_id,is_enabled,sort,COALESCE(display_name,''),default_config) ORDER BY workspace_id,template_id SEPARATOR '#'),256) FROM workspace_templates WHERE template_id NOT IN ($IDS)))"
 
 echo "1/9 Pre-checks"
 PREVIOUS=$(git rev-parse HEAD)
