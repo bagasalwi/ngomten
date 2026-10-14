@@ -5,14 +5,17 @@
    * parts, the value and the credit). Emits `change` with the whole slide content; the page saves it.
    * `compact` (easy mode) keeps the header to the value type and each row to its still, title,
    * pill and value; the rest stays in "Edit lanjutan".
+   * `slots` (the preview's image slots): a still or logo clicked in the preview highlights and
+   * opens its row here, the row's image buttons select it, and pasted or dropped images land here.
    */
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, onMount, tick } from "svelte";
   import {
     RANKING_MIN_ROWS, RANKING_TEXT_LIMITS, RANKING_TITLE_FONTS, RANKING_VALUE_TYPES,
-    formatRankingValue, newRankingRow, normalizeRankingContent, orderedRankingRows, rankingSubtitleParts,
+    formatRankingValue, newRankingRow, normalizeRankingContent, orderedRankingRows, parseRankingSlot, rankingSlotId, rankingSubtitleParts,
     type RankingContent, type RankingRow,
   } from "@mokusocial/template-engine";
   import { modal } from "$lib/modal";
+  import type { ImageSlotController } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
 
   export let content: Record<string, any> = {};
@@ -27,6 +30,8 @@
   export let uploadImage: ((file: File) => Promise<any>) | null = null;
   /** Shows the header fields (the full editor); easy mode has its own title and subtitle fields. */
   export let showHeader = true;
+  /** The preview's image slots (rows.<index>.still / .logo), or null. */
+  export let slots: ImageSlotController | null = null;
 
   const dispatch = createEventDispatcher<{ change: Record<string, any> }>();
   $: list = normalizeRankingContent(content);
@@ -46,6 +51,7 @@
   function move(index: number, by: -1 | 1) {
     const target = index + by;
     if (target < 0 || target >= rows.length) return;
+    slots?.clear();
     const next = [...rows];
     [next[index], next[target]] = [next[target], next[index]];
     setRows(next);
@@ -53,6 +59,7 @@
   function remove(index: number) {
     if (rows.length <= RANKING_MIN_ROWS) return;
     if (openRow === rows[index].id) openRow = "";
+    slots?.clear();
     setRows(rows.filter((_, i) => i !== index));
   }
   function add() {
@@ -80,6 +87,7 @@
   let dragOver = -1;
   function drop(index: number) {
     if (dragFrom < 0 || dragFrom === index) { dragFrom = dragOver = -1; return; }
+    slots?.clear();
     const next = [...rows];
     const [moved] = next.splice(dragFrom, 1);
     next.splice(index, 0, moved);
@@ -151,20 +159,26 @@
   // --- Title logo (transparent PNG through the branding upload) ---
   let logoBusy = -1;
   let logoError = "";
+  /** Stores a title logo in the workspace branding; returns its /api/storage URL. */
+  async function uploadLogoFile(file: File): Promise<string> {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("category", "ranking-logo");
+    const response = await fetch("/api/branding/upload", { method: "POST", body: form });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.url) throw new Error(payload.message || payload.error || "Logo gagal diunggah.");
+    return payload.url;
+  }
   async function uploadLogo(event: Event, index: number) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) return;
+    if (!file || index < 0) return;
     logoBusy = index;
     logoError = "";
+    const rowId = rows[index]?.id;
     try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("category", "ranking-logo");
-      const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.url) throw new Error(payload.message || payload.error || "Logo gagal diunggah.");
-      patchRow(index, { titleMode: "logo", titleLogo: payload.url });
+      const url = await uploadLogoFile(file);
+      patchRowById(rowId, { titleMode: "logo", titleLogo: url });
     } catch (error) {
       logoError = error instanceof Error ? error.message : "Logo gagal diunggah.";
     } finally {
@@ -173,6 +187,60 @@
     }
   }
 
+  // --- Image slots (preview click, paste, drop) ---
+  /** Patch a row by id: an upload may finish after rows moved. */
+  function patchRowById(rowId: string | undefined, next: Partial<RankingRow>) {
+    const index = rows.findIndex((row) => row.id === rowId);
+    if (index < 0) throw new Error("Baris ini sudah dihapus.");
+    patchRow(index, next);
+  }
+  $: slotState = $slots;
+  $: activeSlot = slotState?.selected ? parseRankingSlot(slotState.selected) : null;
+  let root: HTMLElement;
+  let logoPickRow = -1;
+  let logoPickInput: HTMLInputElement;
+  function selectSlot(index: number, part: "still" | "logo") {
+    slots?.select(rankingSlotId(index, part), "panel");
+  }
+  /** Upload a pasted or dropped image into a row: a still to the content's images, a logo to the branding. */
+  async function assignSlot(slot: string, file: File) {
+    const target = parseRankingSlot(slot);
+    const rowId = target ? rows[target.index]?.id : undefined;
+    if (!target || !rowId) throw new Error("Baris ini sudah tidak ada. Pilih gambar lain di preview.");
+    if (target.part === "still") {
+      if (!uploadImage) throw new Error("Gambar tidak bisa diunggah di sini.");
+      const asset = await uploadImage(file);
+      patchRowById(rowId, { image: asset.id, cropX: 50, cropY: 50, zoom: 1 });
+      if (rows[pickerRow]?.id === rowId) pickerRow = -1;
+    } else {
+      logoBusy = target.index;
+      try {
+        patchRowById(rowId, { titleMode: "logo", titleLogo: await uploadLogoFile(file) });
+      } finally {
+        logoBusy = -1;
+      }
+    }
+  }
+  function pickSlot(slot: string) {
+    const target = parseRankingSlot(slot);
+    if (!target || !rows[target.index]) return;
+    if (target.part === "still") { uploadError = ""; pickerRow = target.index; }
+    else { logoError = ""; logoPickRow = target.index; logoPickInput?.click(); }
+  }
+  onMount(() => {
+    if (!slots) return;
+    const release = slots.handle({ assign: assignSlot, pick: pickSlot });
+    // A slot clicked in the preview: open (full editor) and show its row.
+    const stop = slots.onSelect(async (slot, origin) => {
+      const target = slot ? parseRankingSlot(slot) : null;
+      if (!target || origin !== "preview" || !rows[target.index]) return;
+      if (!compact) openRow = rows[target.index].id;
+      await tick();
+      root?.querySelector(`[data-row-index="${target.index}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    return () => { release(); stop(); };
+  });
+
   const valueText = (row: RankingRow & { index: number }) => {
     const parts = formatRankingValue(list, row, placeOf.get(row.id) ?? row.index, rows.length);
     return `${parts.prefix}${parts.main}${parts.suffix}`;
@@ -180,7 +248,7 @@
   const id = (suffix: string) => `${idPrefix}-${suffix}`;
 </script>
 
-<div class="rk" class:rk--compact={compact}>
+<div class="rk" class:rk--compact={compact} bind:this={root}>
   {#if showHeader && !compact}
     <section class="ins-section rk-group" aria-labelledby={id("header")}>
       <div class="ins-heading"><h3 id={id("header")}>Judul daftar</h3></div>
@@ -251,12 +319,12 @@
   <section class="ins-section rk-group" aria-labelledby={id("rows")}>
     <div class="ins-heading"><h3 id={id("rows")}>Baris</h3><span class="form-hint tabular-nums">{rows.length} / {maxRows}</span></div>
     {#if autoSorted}<p class="form-hint mb-0">Baris diurutkan otomatis dari nilai tertinggi. Pilih urutan Manual untuk menggeser sendiri.</p>{/if}
-    <ol class="rk-rows">
+    <ol class="rk-rows" data-image-slot-keep>
       <!-- Listed as stored (a value being typed never jumps away); numbered by the row's place in the image. -->
       {#each rows as row, index (row.id)}
         {@const place = placeOf.get(row.id) ?? index}
         {@const shown = display[place]}
-        <li class="rk-row" class:is-open={compact || openRow === row.id} class:is-over={dragOver === index && dragFrom !== index}
+        <li class="rk-row" class:is-open={compact || openRow === row.id} class:is-over={dragOver === index && dragFrom !== index} class:is-slot={activeSlot?.index === index} data-row-index={index}
           draggable={!compact && !autoSorted && !disabled ? "true" : "false"}
           on:dragstart={(event) => { dragFrom = index; event.dataTransfer?.setData("text/plain", row.id); }}
           on:dragover|preventDefault={() => (dragOver = index)}
@@ -265,7 +333,7 @@
           on:dragend={() => (dragFrom = dragOver = -1)}>
           <div class="rk-row__head">
             {#if !compact && !autoSorted}<span class="rk-grip" aria-hidden="true" title="Seret untuk memindah"><Icon name="move" size={16} /></span>{/if}
-            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${place + 1}`} {disabled} on:click={() => { uploadError = ""; pickerRow = index; }}>
+            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${place + 1}`} aria-pressed={slots ? activeSlot?.index === index && activeSlot.part === "still" : undefined} {disabled} on:click={() => { selectSlot(index, "still"); uploadError = ""; pickerRow = index; }}>
               {#if urlOf(row.image)}<img src={urlOf(row.image)} alt="" style:object-position={`${row.cropX}% ${row.cropY}%`} />{:else}<Icon name="image" size={18} />{/if}
             </button>
             {#if compact}
@@ -308,7 +376,7 @@
                   </div>
                 {/if}
                 <div class="rk-actions">
-                  <button type="button" class="btn btn-outline-secondary" {disabled} on:click={() => { uploadError = ""; pickerRow = index; }}><Icon name="image" size={15} />{row.image ? "Ganti gambar" : "Pilih gambar"}</button>
+                  <button type="button" class="btn btn-outline-secondary" {disabled} on:click={() => { selectSlot(index, "still"); uploadError = ""; pickerRow = index; }}><Icon name="image" size={15} />{row.image ? "Ganti gambar" : "Pilih gambar"}</button>
                   {#if row.image}<button type="button" class="btn btn-ghost-secondary" {disabled} on:click={() => patchRow(index, { image: "" })}>Tanpa gambar</button>{/if}
                 </div>
               </div>
@@ -335,14 +403,14 @@
                 </div>
               {:else}
                 <div class="rk-logo">
-                  <span class="rk-logo__preview">{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${place + 1}`} />{:else}<Icon name="image" size={18} />{/if}</span>
+                  <button type="button" class="rk-logo__preview" aria-label={`Pilih slot logo baris ${place + 1} untuk ditempel`} aria-pressed={slots ? activeSlot?.index === index && activeSlot.part === "logo" : undefined} disabled={disabled || !slots} on:click={() => selectSlot(index, "logo")}>{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${place + 1}`} />{:else}<Icon name="image" size={18} />{/if}</button>
                   <label class="btn btn-outline-secondary rk-logo__upload">
                     <Icon name={logoBusy === index ? "refresh" : "upload"} size={15} />{logoBusy === index ? "Mengunggah…" : row.titleLogo ? "Ganti logo" : "Unggah logo"}
                     <input type="file" class="visually-hidden" accept="image/png,image/webp,image/svg+xml" disabled={disabled || logoBusy >= 0} on:change={(event) => uploadLogo(event, index)} />
                   </label>
                 </div>
                 <input type="text" class="form-control" aria-label={`Teks alternatif logo baris ${place + 1}`} placeholder="Nama judul (untuk teks alternatif)" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
-                <span class="form-hint">PNG transparan paling rapi. Logo tersimpan di branding workspace.</span>
+                <span class="form-hint">PNG transparan paling rapi. Logo tersimpan di branding workspace.{#if slots} Klik kotak logo, lalu tempel dengan Ctrl+V.{/if}</span>
                 {#if logoError && logoBusy < 0}<p class="text-danger small mb-0" role="alert">{logoError}</p>{/if}
               {/if}
 
@@ -374,6 +442,8 @@
         </li>
       {/each}
     </ol>
+    <input bind:this={logoPickInput} type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept="image/png,image/webp,image/svg+xml" on:change={(event) => { const index = logoPickRow; logoPickRow = -1; void uploadLogo(event, index); }} />
+    {#if logoError && logoBusy < 0 && compact}<p class="text-danger small mb-0" role="alert">{logoError}</p>{/if}
     <button type="button" class="btn btn-outline-secondary rk-add" disabled={disabled || rows.length >= maxRows} on:click={add}><Icon name="plus" size={14} />Tambah baris</button>
     {#if rows.length >= maxRows}<p class="form-hint mb-0">{maxRows === 6 ? "Maksimal 6 baris di format 4:5. Pilih 9:16 di Media & Gaya untuk 8 baris." : `Maksimal ${maxRows} baris.`}</p>{/if}
   </section>
@@ -388,7 +458,7 @@
     <div class="modal-body rk-picker__body">
       {#if uploadImage}
         <div class="rk-picker__upload">
-          <div><p class="fw-bold mb-0">Unggah gambar baru</p><p class="form-hint mb-0">JPG, PNG, atau WebP · maksimal 20 MB</p></div>
+          <div><p class="fw-bold mb-0">Unggah gambar baru</p><p class="form-hint mb-0">JPG, PNG, atau WebP · maksimal 20 MB{#if slots} · atau salin gambar lalu tekan Ctrl+V{/if}</p></div>
           <button type="button" class="btn btn-outline-secondary" disabled={uploading} on:click={() => uploadInput?.click()}><Icon name="upload" size={15} />{uploading ? "Mengunggah…" : "Unggah gambar"}</button>
           <input bind:this={uploadInput} class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadStill} />
         </div>
@@ -425,6 +495,9 @@
   .rk-rows { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
   .rk-row { display: grid; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); }
   .rk-row.is-open { border-color: var(--tblr-border-color-active); }
+  /* The row of the image slot selected in the preview: ink (DESIGN.md: selected states are ink). */
+  .rk-row.is-slot { border-color: var(--tblr-body-color); box-shadow: 0 0 0 1px var(--tblr-body-color); }
+  .rk-thumb[aria-pressed="true"], .rk-logo__preview[aria-pressed="true"] { border: 2px solid var(--tblr-body-color); }
   .rk-row.is-over { border-style: dashed; border-color: var(--tblr-body-color); }
   .rk-row__head { display: flex; align-items: center; gap: .4rem; min-width: 0; }
   .rk-grip { display: none; color: var(--tblr-secondary-color); cursor: grab; }
@@ -447,7 +520,9 @@
   .rk-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
   .rk-actions .btn, .rk-logo__upload { min-height: 2.75rem; }
   .rk-logo { display: flex; align-items: center; gap: .75rem; }
-  .rk-logo__preview { display: grid; width: 6rem; height: 3rem; place-items: center; overflow: hidden; border: 1px dashed var(--tblr-border-color-active); border-radius: .5rem; background: #1B2A47; color: #fff; }
+  .rk-logo__preview { display: grid; width: 6rem; height: 3rem; min-height: 2.75rem; place-items: center; overflow: hidden; padding: 0; border: 1px dashed var(--tblr-border-color-active); border-radius: .5rem; background: #1B2A47; color: #fff; cursor: pointer; }
+  .rk-logo__preview:disabled { cursor: default; opacity: 1; }
+  .rk-logo__preview:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
   .rk-logo__preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .rk-pill-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
   .rk-picker { max-height: min(46rem, 92dvh); }

@@ -7,6 +7,8 @@
   import { editorialInputFor } from "$lib/editorial-input";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import ImageSlotBar from "./ImageSlotBar.svelte";
+  import { createImageSlots } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import BrandKitApply from "./BrandKitApply.svelte";
@@ -47,6 +49,10 @@
   $: rankingStyle = isRanking && cover ? mergeSlideStyle(output?.config, cover.styleOverrides) : {};
   $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
   let layoutIssue = "";
+  // Image slots (Ranking List): click a still in the preview, paste or drop an image on it.
+  const imageSlots = createImageSlots();
+  $: slotController = isRanking ? imageSlots : null;
+  $: slideIndex, isRanking, imageSlots.clear();
   $: blockReason = !cover ? "Slide belum tersedia." : isRanking ? (!coverTitle ? "Isi judul dulu sebelum render." : rankingContentIssue(cover.content, rankingStyle) || layoutIssue) : spec.fields.some((field) => field.kind === "image") && !cover.content?.image ? "Pilih gambar dulu sebelum render." : !coverTitle ? "Isi judul dulu sebelum render." : "";
 
   // --- Saving: optimistic, debounced, serialized ---
@@ -219,8 +225,9 @@
     <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToSlide} />
     {#if previewInput}
       <div class="easy-preview__canvas">
-        <ScaledPreview baseWidth={360} ratio={isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5"}><EditorialPreview input={previewInput} on:layoutissue={(event) => (layoutIssue = event.detail)} /></ScaledPreview>
+        <ScaledPreview baseWidth={360} ratio={isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5"}><EditorialPreview input={previewInput} slots={slotController} on:layoutissue={(event) => (layoutIssue = event.detail)} /></ScaledPreview>
       </div>
+      {#if isRanking}<ImageSlotBar controller={imageSlots} />{/if}
     {/if}
   </div>
 
@@ -266,7 +273,7 @@
           {/if}
         </section>
         <section slot="ranking" class="easy-field" aria-label="Baris ranking">
-          <RankingListEditor compact showHeader={false} idPrefix="easy-ranking" content={c} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage}
+          <RankingListEditor compact showHeader={false} idPrefix="easy-ranking" content={c} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} slots={slotController}
             on:change={(event) => applyPatch({ rows: event.detail.rows, valueType: event.detail.valueType, sortMode: event.detail.sortMode })} />
           <p class="easy-hint">Logo judul, kredit, fokus gambar dan format 9:16 ada di Edit lanjutan.</p>
         </section>

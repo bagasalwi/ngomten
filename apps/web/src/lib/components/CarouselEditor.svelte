@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { modal } from "$lib/modal";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
@@ -12,6 +13,8 @@
   import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
+  import ImageSlotBar from "./ImageSlotBar.svelte";
+  import { createImageSlots } from "$lib/image-slots";
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
@@ -61,6 +64,15 @@
   $: rankingIssue = isRanking && currentSlide ? rankingContentIssue(currentSlide.content, rankingStyle) || layoutIssue : "";
   let layoutIssue = "";
   $: if (!isRanking) layoutIssue = "";
+  // Image slots (Ranking List): click a still or logo in the preview, paste or drop an image on it.
+  const imageSlots = createImageSlots();
+  $: slotController = isRanking ? imageSlots : null;
+  // Another page or template starts without a selection.
+  $: selectedSlideId, isRanking, imageSlots.clear();
+  onMount(() => imageSlots.onSelect((slot, origin) => {
+    // A slot clicked in the preview shows its row: the rows live in the Teks panel.
+    if (slot && origin === "preview" && !split && activePanel !== "text") activePanel = "text";
+  }));
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
   $: carouselTemplateOptions = IMAGE_DESIGNS
     .filter((definition) => definition.allowedModes.includes(currentImageMode as any))
@@ -408,7 +420,7 @@
     formData.append("file", file);
     const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: formData });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || "Gagal mengunggah gambar.");
+    if (!response.ok) throw new Error(payload.message || payload.error || "Gagal mengunggah gambar.");
     data = { ...data, assets: [payload.asset, ...(data.assets || []).filter((asset: any) => asset.id !== payload.asset.id)] };
     return payload.asset;
   }
@@ -515,7 +527,7 @@
       {#if currentSlide}
         {#if design}
           <div class="absolute inset-0">
-            <EditorialPreview input={editorialInput(currentSlide)} on:layoutissue={(event) => (layoutIssue = event.detail)} />
+            <EditorialPreview input={editorialInput(currentSlide)} slots={slotController} on:layoutissue={(event) => (layoutIssue = event.detail)} />
           </div>
         {:else if currentSlide.templateSlideType === "cover"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
@@ -581,6 +593,7 @@
         {/if}
       {/if}
     </ScaledPreview>
+    {#if isRanking && currentSlide}<ImageSlotBar controller={imageSlots} />{/if}
   </svelte:fragment>
 
   <svelte:fragment slot="filmstrip">
@@ -641,7 +654,7 @@
         <div class="ins-stack carousel-text-fields" class:ins-split__col={split} hidden={!split && activePanel !== "text"}>
           {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
           {#if isRanking}
-            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage}
+            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} slots={slotController}
               on:change={(event) => { currentSlide.content = event.detail; void handleUpdateSlideContent(); }} />
           {:else}
           <section class="ins-section">
