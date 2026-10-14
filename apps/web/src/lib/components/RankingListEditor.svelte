@@ -252,8 +252,10 @@
     <div class="ins-heading"><h3 id={id("rows")}>Baris</h3><span class="form-hint tabular-nums">{rows.length} / {maxRows}</span></div>
     {#if autoSorted}<p class="form-hint mb-0">Baris diurutkan otomatis dari nilai tertinggi. Pilih urutan Manual untuk menggeser sendiri.</p>{/if}
     <ol class="rk-rows">
+      <!-- Listed as stored (a value being typed never jumps away); numbered by the row's place in the image. -->
       {#each rows as row, index (row.id)}
-        {@const shown = display.find((item) => item.id === row.id)}
+        {@const place = placeOf.get(row.id) ?? index}
+        {@const shown = display[place]}
         <li class="rk-row" class:is-open={compact || openRow === row.id} class:is-over={dragOver === index && dragFrom !== index}
           draggable={!compact && !autoSorted && !disabled ? "true" : "false"}
           on:dragstart={(event) => { dragFrom = index; event.dataTransfer?.setData("text/plain", row.id); }}
@@ -263,35 +265,35 @@
           on:dragend={() => (dragFrom = dragOver = -1)}>
           <div class="rk-row__head">
             {#if !compact && !autoSorted}<span class="rk-grip" aria-hidden="true" title="Seret untuk memindah"><Icon name="move" size={16} /></span>{/if}
-            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${index + 1}`} {disabled} on:click={() => { uploadError = ""; pickerRow = index; }}>
+            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${place + 1}`} {disabled} on:click={() => { uploadError = ""; pickerRow = index; }}>
               {#if urlOf(row.image)}<img src={urlOf(row.image)} alt="" style:object-position={`${row.cropX}% ${row.cropY}%`} />{:else}<Icon name="image" size={18} />{/if}
             </button>
             {#if compact}
-              <span class="rk-row__num tabular-nums">#{(placeOf.get(row.id) ?? index) + 1}</span>
+              <span class="rk-row__num tabular-nums">#{place + 1}</span>
             {:else}
               <button type="button" class="rk-row__summary" aria-expanded={openRow === row.id} aria-controls={id(`row-${row.id}`)} on:click={() => (openRow = openRow === row.id ? "" : row.id)}>
-                <span class="rk-row__num tabular-nums">{(placeOf.get(row.id) ?? index) + 1}</span>
+                <span class="rk-row__num tabular-nums">{place + 1}</span>
                 <span class="rk-row__title">{row.titleMode === "logo" ? (row.titleLogo ? "Logo judul" : "Logo belum diunggah") : row.title || "Judul kosong"}</span>
                 {#if shown && list.valueType !== "none"}<span class="rk-row__value tabular-nums">{valueText(shown) || "–"}</span>{/if}
                 <Icon name={openRow === row.id ? "chevron-up" : "chevron-down"} size={14} />
               </button>
             {/if}
             <span class="rk-row__tools">
-              <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Naikkan baris ${index + 1}`} title="Naikkan" disabled={disabled || autoSorted || index === 0} on:click={() => move(index, -1)}><Icon name="chevron-up" size={15} /></button>
-              <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Turunkan baris ${index + 1}`} title="Turunkan" disabled={disabled || autoSorted || index === rows.length - 1} on:click={() => move(index, 1)}><Icon name="chevron-down" size={15} /></button>
-              <button type="button" class="btn btn-ghost-secondary rk-icon rk-danger" aria-label={`Hapus baris ${index + 1}`} title={rows.length <= RANKING_MIN_ROWS ? `Minimal ${RANKING_MIN_ROWS} baris` : "Hapus baris"} disabled={disabled || rows.length <= RANKING_MIN_ROWS} on:click={() => remove(index)}><Icon name="trash" size={15} /></button>
+              <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Naikkan baris ${place + 1}`} title="Naikkan" disabled={disabled || autoSorted || index === 0} on:click={() => move(index, -1)}><Icon name="chevron-up" size={15} /></button>
+              <button type="button" class="btn btn-ghost-secondary rk-icon" aria-label={`Turunkan baris ${place + 1}`} title="Turunkan" disabled={disabled || autoSorted || index === rows.length - 1} on:click={() => move(index, 1)}><Icon name="chevron-down" size={15} /></button>
+              <button type="button" class="btn btn-ghost-secondary rk-icon rk-danger" aria-label={`Hapus baris ${place + 1}`} title={rows.length <= RANKING_MIN_ROWS ? `Minimal ${RANKING_MIN_ROWS} baris` : "Hapus baris"} disabled={disabled || rows.length <= RANKING_MIN_ROWS} on:click={() => remove(index)}><Icon name="trash" size={15} /></button>
             </span>
           </div>
 
           {#if compact}
             <div class="rk-row__body rk-row__body--compact">
-              <input type="text" class="form-control fw-semibold" aria-label={`Judul baris ${index + 1}`} placeholder="Judul" maxlength={RANKING_TEXT_LIMITS.rowTitle} disabled={disabled || row.titleMode === "logo"} value={row.titleMode === "logo" ? "Logo judul (Edit lanjutan)" : row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
+              <input type="text" class="form-control fw-semibold" aria-label={`Judul baris ${place + 1}`} placeholder="Judul" maxlength={RANKING_TEXT_LIMITS.rowTitle} disabled={disabled || row.titleMode === "logo"} value={row.titleMode === "logo" ? "Logo judul (Edit lanjutan)" : row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
               <div class="rk-grid rk-grid--pill">
-                <input type="text" class="form-control" aria-label={`Label kiri baris ${index + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} {disabled} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
-                <input type="text" class="form-control" aria-label={`Label kanan baris ${index + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} {disabled} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
+                <input type="text" class="form-control" aria-label={`Label kiri baris ${place + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} {disabled} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
+                <input type="text" class="form-control" aria-label={`Label kanan baris ${place + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} {disabled} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
               </div>
               {#if list.valueType === "score" || list.valueType === "text"}
-                <input type="text" class="form-control tabular-nums" aria-label={`Nilai baris ${index + 1}`} placeholder={list.valueType === "score" ? "9.6" : "2,5 JT"} inputmode={list.valueType === "score" ? "decimal" : "text"} maxlength={RANKING_TEXT_LIMITS.value} {disabled} value={row.value} on:input={(e) => patchRow(index, { value: e.currentTarget.value })} />
+                <input type="text" class="form-control tabular-nums" aria-label={`Nilai baris ${place + 1}`} placeholder={list.valueType === "score" ? "9.6" : "2,5 JT"} inputmode={list.valueType === "score" ? "decimal" : "text"} maxlength={RANKING_TEXT_LIMITS.value} {disabled} value={row.value} on:input={(e) => patchRow(index, { value: e.currentTarget.value })} />
               {/if}
             </div>
           {:else if openRow === row.id}
@@ -299,7 +301,7 @@
               <div class="ins-label">
                 <span class="ins-label-row"><span>Gambar</span><span class="form-hint text-truncate">{nameOf(row.image) || "Belum dipilih"}</span></span>
                 {#if urlOf(row.image)}
-                  <div class="rk-pad" role="slider" tabindex="0" aria-label={`Fokus gambar baris ${index + 1}. Seret atau pakai tombol panah.`} aria-valuetext={`${row.cropX}% horizontal, ${row.cropY}% vertikal`} aria-valuenow={row.cropX} aria-valuemin={0} aria-valuemax={100}
+                  <div class="rk-pad" role="slider" tabindex="0" aria-label={`Fokus gambar baris ${place + 1}. Seret atau pakai tombol panah.`} aria-valuetext={`${row.cropX}% horizontal, ${row.cropY}% vertikal`} aria-valuenow={row.cropX} aria-valuemin={0} aria-valuemax={100}
                     on:pointerdown={(event) => startPan(event, index)} on:keydown={(event) => panKey(event, index)}>
                     <img src={urlOf(row.image)} alt="" draggable="false" style:object-position={`${row.cropX}% ${row.cropY}%`} style:transform={`scale(${row.zoom})`} style:transform-origin={`${row.cropX}% ${row.cropY}%`} />
                     <span class="rk-pad__hint"><Icon name="move" size={13} />Seret untuk mengatur fokus</span>
@@ -325,21 +327,21 @@
                 </div>
               </div>
               {#if row.titleMode === "text"}
-                <input type="text" class="form-control fw-semibold" aria-label={`Judul baris ${index + 1}`} placeholder="Judul" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
-                <div class="seg rk-seg" role="group" aria-label={`Gaya huruf judul baris ${index + 1}`}>
+                <input type="text" class="form-control fw-semibold" aria-label={`Judul baris ${place + 1}`} placeholder="Judul" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
+                <div class="seg rk-seg" role="group" aria-label={`Gaya huruf judul baris ${place + 1}`}>
                   {#each RANKING_TITLE_FONTS as font (font.id)}
                     <button type="button" aria-pressed={row.titleFont === font.id} {disabled} style:font-family={font.family} on:click={() => patchRow(index, { titleFont: font.id })}>{font.label}</button>
                   {/each}
                 </div>
               {:else}
                 <div class="rk-logo">
-                  <span class="rk-logo__preview">{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${index + 1}`} />{:else}<Icon name="image" size={18} />{/if}</span>
+                  <span class="rk-logo__preview">{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${place + 1}`} />{:else}<Icon name="image" size={18} />{/if}</span>
                   <label class="btn btn-outline-secondary rk-logo__upload">
                     <Icon name={logoBusy === index ? "refresh" : "upload"} size={15} />{logoBusy === index ? "Mengunggah…" : row.titleLogo ? "Ganti logo" : "Unggah logo"}
                     <input type="file" class="visually-hidden" accept="image/png,image/webp,image/svg+xml" disabled={disabled || logoBusy >= 0} on:change={(event) => uploadLogo(event, index)} />
                   </label>
                 </div>
-                <input type="text" class="form-control" aria-label={`Teks alternatif logo baris ${index + 1}`} placeholder="Nama judul (untuk teks alternatif)" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
+                <input type="text" class="form-control" aria-label={`Teks alternatif logo baris ${place + 1}`} placeholder="Nama judul (untuk teks alternatif)" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
                 <span class="form-hint">PNG transparan paling rapi. Logo tersimpan di branding workspace.</span>
                 {#if logoError && logoBusy < 0}<p class="text-danger small mb-0" role="alert">{logoError}</p>{/if}
               {/if}
@@ -347,12 +349,12 @@
               <div class="ins-label" role="group" aria-labelledby={id(`pill-${row.id}`)}>
                 <span id={id(`pill-${row.id}`)}>Label pil</span>
                 <div class="rk-pill-field">
-                  <input type="text" class="form-control" aria-label={`Label kiri baris ${index + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillLeft} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
-                  <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" aria-label={`Tampilkan label kiri baris ${index + 1}`} {disabled} checked={row.showPillLeft} on:change={(e) => patchRow(index, { showPillLeft: e.currentTarget.checked })} /><span class="form-check-label">Isi</span></label>
+                  <input type="text" class="form-control" aria-label={`Label kiri baris ${place + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillLeft} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
+                  <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" aria-label={`Tampilkan label kiri baris ${place + 1}`} {disabled} checked={row.showPillLeft} on:change={(e) => patchRow(index, { showPillLeft: e.currentTarget.checked })} /><span class="form-check-label">Isi</span></label>
                 </div>
                 <div class="rk-pill-field">
-                  <input type="text" class="form-control" aria-label={`Label kanan baris ${index + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillRight} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
-                  <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" aria-label={`Tampilkan label kanan baris ${index + 1}`} {disabled} checked={row.showPillRight} on:change={(e) => patchRow(index, { showPillRight: e.currentTarget.checked })} /><span class="form-check-label">Garis</span></label>
+                  <input type="text" class="form-control" aria-label={`Label kanan baris ${place + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillRight} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
+                  <label class="form-check form-switch rk-switch"><input class="form-check-input" type="checkbox" role="switch" aria-label={`Tampilkan label kanan baris ${place + 1}`} {disabled} checked={row.showPillRight} on:change={(e) => patchRow(index, { showPillRight: e.currentTarget.checked })} /><span class="form-check-label">Garis</span></label>
                 </div>
               </div>
 
@@ -380,7 +382,7 @@
 <dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby={id("picker-title")} use:modal={pickerRow >= 0} on:close={() => (pickerRow = -1)}>
   <div class="modal-content rk-picker">
     <div class="modal-header">
-      <h3 id={id("picker-title")} class="modal-title">Gambar untuk baris {pickerRow + 1}</h3>
+      <h3 id={id("picker-title")} class="modal-title">Gambar untuk baris {(placeOf.get(rows[pickerRow]?.id) ?? pickerRow) + 1}</h3>
       <button type="button" class="btn-close" aria-label="Tutup pemilih gambar" on:click={() => (pickerRow = -1)}></button>
     </div>
     <div class="modal-body rk-picker__body">

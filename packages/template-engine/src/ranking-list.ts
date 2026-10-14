@@ -306,7 +306,10 @@ export function formatRankingValue(content: RankingContent, row: RankingRow, pla
   if (content.valueType === "text") return { prefix: "", main: row.value.trim(), suffix: "" };
   const n = parseRankingNumber(row.value);
   if (n === null) return { prefix: "", main: row.value.trim(), suffix: "" };
-  const main = n.toFixed(content.scoreDecimals).replace(".", content.scoreSeparator);
+  // Half up as editors expect (8.95 → 9.0), not the binary float's 8.949999…
+  const factor = 10 ** content.scoreDecimals;
+  const rounded = Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON * 8) * factor) / factor;
+  const main = rounded.toFixed(content.scoreDecimals).replace(".", content.scoreSeparator);
   return { prefix: "", main, suffix: content.scoreOutOf ? `/${content.scoreOutOf}` : "" };
 }
 
@@ -369,8 +372,9 @@ export function rankingContentIssue(contentInput: unknown, styleInput?: Record<s
   const count = content.rows.length;
   if (count < RANKING_MIN_ROWS) return `Tambahkan minimal ${RANKING_MIN_ROWS} baris.`;
   if (count > format.maxRows) return `Format ${style.format} memuat maksimal ${format.maxRows} baris. Hapus ${count - format.maxRows} baris atau pilih format 9:16.`;
-  for (const [index, row] of content.rows.entries()) {
-    const n = index + 1;
+  // Rows are named by their place in the image ("baris 2"), as the editor lists them.
+  for (const [place, row] of orderedRankingRows(content).entries()) {
+    const n = place + 1;
     if (row.titleMode === "logo" ? !row.titleLogo : !row.title.trim()) return row.titleMode === "logo" ? `Unggah logo judul untuk baris ${n} atau pakai judul teks.` : `Isi judul baris ${n}.`;
     if (content.valueType === "score" && parseRankingNumber(row.value) === null) return `Nilai baris ${n} harus angka, misalnya 9.6.`;
     if (content.valueType === "score" && content.scoreOutOf && (parseRankingNumber(row.value) ?? 0) > content.scoreOutOf) return `Nilai baris ${n} melebihi skala /${content.scoreOutOf}.`;
