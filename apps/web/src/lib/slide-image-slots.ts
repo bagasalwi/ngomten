@@ -45,8 +45,3 @@ export function withCustomFooter(styleOverrides: Record<string, any> | null | un
   if (nested && typeof nested === "object" && ("footerType" in nested || "customFooterUrl" in nested)) next.editorialStyle = { ...nested, footerType: "custom", customFooterUrl: url };
   return next;
 }
-
-/** The Indonesian name of a slide slot key, for panel labels. */
-export const SLIDE_SLOT_NAMES: Record<SlideSlotKey, string> = {
-  image: "Gambar utama", secondaryImage: "Gambar 2", tertiaryImage: "Gambar 3", footer: "Gambar footer",
-};
