@@ -22,6 +22,8 @@ const MOKULTUR_TEMPLATE_NAMES: Record<string, string> = {
   // 0018: the music layouts.
   tmpl_music_now_playing: "Mokultur Music · Now Playing", tmpl_music_big_lyrics: "Mokultur Music · Lirik Besar", tmpl_music_vinyl: "Mokultur Music · Vinyl",
   tmpl_music_anime_credit: "Mokultur Music · Anime OP", tmpl_music_lyric_meaning: "Mokultur Music · Arti Lirik",
+  // 0019: Reels Quote, Compare and Facts.
+  tmpl_reels_quote: "Mokultur Reels · Kutipan Karakter", tmpl_reels_compare: "Mokultur Reels · Perbandingan", tmpl_reels_facts: "Mokultur Reels · Fakta Menarik",
 };
 import { eq } from "drizzle-orm";
 
@@ -266,6 +268,10 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     { id: "tmpl_music_vinyl", name: "Music Vinyl", slug: "music-vinyl", type: "video" as const },
     { id: "tmpl_music_anime_credit", name: "Music Anime Credit", slug: "music-anime-credit", type: "video" as const },
     { id: "tmpl_music_lyric_meaning", name: "Music Lyric Meaning", slug: "music-lyric-meaning", type: "video" as const },
+    // 0019: Reels Quote, Compare and Facts (their design comes from reels-designs.ts).
+    { id: "tmpl_reels_quote", name: "Reels Quote", slug: "reels-quote", type: "video" as const },
+    { id: "tmpl_reels_compare", name: "Reels Compare", slug: "reels-compare", type: "video" as const },
+    { id: "tmpl_reels_facts", name: "Reels Facts", slug: "reels-facts", type: "video" as const },
   ];
 
   for (const nt of newsTemplates) {
@@ -282,8 +288,8 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
         slug: nt.slug,
         type: nt.type,
         version: 1,
-        renderer: nt.type === "video" && !nt.id.startsWith("tmpl_music_") ? "remotion" : "html",
-        defaultConfig: nt.id.startsWith("tmpl_music_") ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: nt.slug }
+        renderer: nt.type === "video" && !nt.id.startsWith("tmpl_music_") && !nt.id.startsWith("tmpl_reels_") ? "remotion" : "html",
+        defaultConfig: nt.id.startsWith("tmpl_music_") || nt.id.startsWith("tmpl_reels_") ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: nt.slug }
           : nt.id === "tmpl_mokultur_white_reels"
           ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white", headlineLetterSpacing: -3, mediaScale: 1.5 }
           : nt.id === "tmpl_news_split_card"
