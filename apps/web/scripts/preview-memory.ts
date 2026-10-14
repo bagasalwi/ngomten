@@ -85,8 +85,10 @@ async function cleanup() {
 /** Sum of RSS (KB) of the renderer processes started for this profile directory. */
 async function rendererRss(profile: string): Promise<number> {
   const out = await new Response(Bun.spawn(["ps", "-eo", "rss=,args="], { stdout: "pipe" }).stdout).text();
-  return out.split("\n").filter((line) => line.includes("--type=renderer") && line.includes(profile))
-    .reduce((sum, line) => sum + Number(line.trim().split(/\s+/)[0] || 0), 0);
+  const lines = out.split("\n").filter((line) => line.includes("--type=renderer") && line.includes(profile));
+  // MEM_DEBUG=1: each renderer process (sandboxed editorial frames may run in their own).
+  if (process.env.MEM_DEBUG) console.log("[memory]   renderers:", lines.map((line) => `${Math.round(Number(line.trim().split(/\s+/)[0]) / MB)} MB`).join(", "));
+  return lines.reduce((sum, line) => sum + Number(line.trim().split(/\s+/)[0] || 0), 0);
 }
 
 async function measure(template: (typeof TEMPLATES)[number], output: { id: string; contentId: string }, cookie: Array<{ name: string; value: string }>) {
@@ -148,6 +150,9 @@ async function measure(template: (typeof TEMPLATES)[number], output: { id: strin
     for (let i = 0; i < 60; i++) { await page.keyboard.press("Backspace"); await page.waitForTimeout(100); }
     await page.waitForTimeout(2000);
     const after = await rendererRss(profile);
+    if (process.env.MEM_DEBUG) for (const frame of page.frames().slice(1)) {
+      console.log("[memory]   frame:", await frame.evaluate(() => JSON.stringify({ elements: document.querySelectorAll("*").length, images: Array.from(document.images).map((img) => img.src.slice(0, 80)), scripts: document.scripts.length, data: { ...document.body.dataset }, design: document.body.getAttribute("data-design") || document.querySelector("[data-design]")?.getAttribute("data-design") })).catch((error: Error) => error.message));
+    }
     const domAfter = await cdp.send("Memory.getDOMCounters");
     const frameEvents = await page.evaluate(() => (window as any).__memtest);
     const heapEdited = await cdp.send("Runtime.getHeapUsage");
