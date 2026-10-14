@@ -123,7 +123,8 @@ export function patchDocument(doc: Document, html: string, previous?: string | n
  * hold one more decoded copy of each logo until the next garbage collection.
  */
 export function imagesReady(doc: Document): Promise<unknown> {
-  return Promise.all(Array.from(doc.images).map((img) => !img.complete ? img.decode() : img.naturalWidth ? undefined : Promise.reject(new Error(`Image failed: ${img.src}`))));
+  // Still loading, broken, or without an intrinsic size (some SVGs): decode() decides, as before.
+  return Promise.all(Array.from(doc.images).map((img) => img.complete && img.naturalWidth ? undefined : img.decode()));
 }
 
 export function liveDocument(iframe: HTMLIFrameElement, options: LiveDocumentOptions) {

@@ -1,0 +1,140 @@
+import { expect, test } from "bun:test";
+import { createRequire } from "node:module";
+import { writeFile, unlink, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { MOKULTUR } from "./helpers/mokultur-brand";
+const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
+
+/**
+ * The editor previews keep one document per iframe and update it in place (liveDocument). For
+ * every iframe preview (Reels Card, Music, Highlight, the music layouts, Reels Quote / Compare /
+ * Facts, the editorial image designs and pop-culture reels) a "live" preview goes through a run of
+ * edits, ending on a config that a "fresh" preview renders directly: both must look the same
+ * (pixel-identical screenshots), measure the same drag targets, and the live one must not have
+ * reloaded its frames for body-only edits. Mismatching screenshots go to PREVIEW_LIVE_SCREENSHOTS.
+ */
+const PORT = 3024;
+const SAMPLE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
+
+/** A preview, the config it starts from, the edits, and whether those edits may reload a frame (head changes). */
+type Case = { name: string; kind: string; start: Record<string, any>; steps: Array<Record<string, any>>; reloads?: boolean };
+const typed = (key: string, text: string, base: Record<string, any> = {}) => Array.from({ length: Math.ceil(text.length / 3) }, (_, i) => ({ ...base, [key]: text.slice(0, (i + 1) * 3) }));
+const editorial = (design: string, extra: Record<string, any> = {}) => ({ design, headline: "Judul awal", category: "Anime", summary: "Ringkasan singkat cerita.", source: "© Pemilik karya", imageUrl: SAMPLE, style: {}, ...extra });
+const CASES: Case[] = [
+  { name: "reels-card", kind: "reels-card", start: { headline: "Judul awal" }, steps: [...typed("headline", "Cerita **di balik** layar yang cukup panjang"), { headline: "Cerita **di balik** layar", source: "© Studio" }] },
+  { name: "music", kind: "music", start: { songTitle: "Awal", songArtist: "Artis" }, steps: [...typed("songTitle", "Judul lagu yang baru"), { songTitle: "Judul lagu yang baru", songArtist: "YOASOBI", creditLine: "© Label" }] },
+  { name: "highlight", kind: "highlight", start: { headline: "Judul awal" }, steps: [...typed("headline", "Momen terbaik\nminggu ini"), { headline: "Momen terbaik\nminggu ini", labelLine1: "Artis", labelLine2: "Lagu" }] },
+  // Japanese text adds Noto Sans JP to the overlay's fonts: a different head, so the frame reloads once.
+  { name: "now-playing", kind: "music-layout", start: { layoutStyle: "music-now-playing", songTitle: "Awal", songArtist: "Artis" }, reloads: true,
+    steps: [...typed("songTitle", "Judul baru", { layoutStyle: "music-now-playing" }), { layoutStyle: "music-now-playing", songTitle: "夜に駆ける" }, { layoutStyle: "music-now-playing", songTitle: "Judul baru", songArtist: "YOASOBI" }] },
+  { name: "anime-credit", kind: "music-layout", start: { layoutStyle: "music-anime-credit", songTitle: "Awal", seriesName: "Seri" }, steps: typed("seriesName", "Judul anime panjang", { layoutStyle: "music-anime-credit", songTitle: "Awal" }) },
+  { name: "quote", kind: "reels-design", start: { layoutStyle: "reels-quote", quoteText: "Awal" }, steps: typed("quoteText", "Kalau besok kota ini hilang, aku mau mengingat senjanya.", { layoutStyle: "reels-quote" }) },
+  { name: "compare", kind: "reels-design", start: { layoutStyle: "reels-compare", headline: "Awal" }, steps: typed("headline", "Versi 1 vs Versi 2: **apa yang berubah?**", { layoutStyle: "reels-compare" }) },
+  { name: "facts", kind: "reels-design", start: { layoutStyle: "reels-facts", facts: [{ title: "Awal", body: "Isi", source: "Sumber", seconds: null }] },
+    steps: Array.from({ length: 8 }, (_, i) => ({ layoutStyle: "reels-facts", facts: [{ title: "Fakta pertama yang menarik".slice(0, 4 + i * 3), body: "Satu atau dua kalimat penjelas.", source: "Sumber", seconds: null }] })) },
+  ...["classic", "cinema", "news-poster", "fact-card", "single-image", "pop-culture-spotlight"].map((design): Case => ({
+    name: `editorial-${design}`, kind: "editorial", start: editorial(design),
+    steps: [...typed("headline", "Cerita **di balik** layar yang cukup panjang", editorial(design)).map((step) => ({ ...editorial(design), ...step })), editorial(design, { headline: "Cerita **di balik** layar", summary: "Ringkasan baru." })],
+  })),
+];
+
+test("editor previews updated in place look and measure like freshly rendered ones", async () => {
+  const root = resolve("apps/web");
+  const shots = process.env.PREVIEW_LIVE_SCREENSHOTS || await mkdtemp(join(tmpdir(), "preview-live-"));
+  const files = ["preview-live.html", "preview-live.ts", "preview-live.vite.ts", "PreviewLiveHarness.svelte"].map((name) => resolve(root, name));
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; export default defineConfig({publicDir:"static",plugins:[svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link href="/fonts/google/app.css" rel="stylesheet"></head><body><div style="display:flex;gap:24px;align-items:flex-start"><div id="live" data-side="live" style="width:360px"></div><div id="fresh" data-side="fresh" style="width:360px"></div></div><script type="module" src="/preview-live.ts"></script></body></html>');
+  await writeFile(files[3], `<script>
+    import ReelsCardPreview from './src/lib/components/ReelsCardPreview.svelte';
+    import MusicLyricsPreview from './src/lib/components/MusicLyricsPreview.svelte';
+    import HighlightPreview from './src/lib/components/HighlightPreview.svelte';
+    import MusicLayoutPreview from './src/lib/components/MusicLayoutPreview.svelte';
+    import ReelsDesignPreview from './src/lib/components/ReelsDesignPreview.svelte';
+    import EditorialPreview from './src/lib/components/EditorialPreview.svelte';
+    export let state;
+  </script>
+  {#if $state}
+    {#key $state.key}
+      {#if $state.kind === 'reels-card'}<ReelsCardPreview config={$state.config} />
+      {:else if $state.kind === 'music'}<MusicLyricsPreview config={$state.config} />
+      {:else if $state.kind === 'highlight'}<HighlightPreview config={$state.config} />
+      {:else if $state.kind === 'music-layout'}<MusicLayoutPreview config={$state.config} />
+      {:else if $state.kind === 'reels-design'}<ReelsDesignPreview config={$state.config} />
+      {:else if $state.kind === 'editorial'}<div class="editorial-box" style="width:360px;height:450px"><EditorialPreview input={$state.config} /></div>{/if}
+    {/key}
+  {/if}`);
+  await writeFile(files[1], `
+    import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
+    import Harness from './PreviewLiveHarness.svelte';
+    import './src/app.css';
+    const context = () => new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]);
+    const live = writable(null), fresh = writable(null);
+    mount(Harness, { target: document.getElementById('live')!, props: { state: live }, context: context() });
+    mount(Harness, { target: document.getElementById('fresh')!, props: { state: fresh }, context: context() });
+    Object.assign(window as any, { live, fresh });
+  `);
+  const server = Bun.spawn([process.execPath, "x", "vite", "--config", "preview-live.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
+  const failures: string[] = [];
+  try {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      try { if ((await fetch(`http://127.0.0.1:${PORT}/preview-live.html`)).ok) break; } catch {}
+      await Bun.sleep(500);
+    }
+    const page = await browser.newPage({ viewport: { width: 1000, height: 1100 } });
+    const errors: string[] = [];
+    page.on("pageerror", (error: Error) => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${PORT}/preview-live.html`);
+    await page.waitForFunction(() => (window as any).live);
+
+    /** Every preview frame of one side has its document (same-origin ones: a body; editorial ones: loaded). */
+    const settle = async (side: string) => {
+      await page.waitForFunction((side: string) => {
+        const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>(`[data-side=${side}] iframe`));
+        return frames.length > 0 && frames.every((frame) => frame.sandbox.contains("allow-same-origin") ? (frame.contentDocument?.body?.childElementCount || 0) > 0 : true);
+      }, side, { timeout: 15000 });
+      await page.waitForTimeout(1200);
+    };
+    const shoot = (side: string) => page.locator(`[data-side=${side}] :is(.canva-preview-canvas, .editorial-box)`).first().screenshot({ animations: "disabled" });
+    const targets = (side: string) => page.evaluate((side: string) => Array.from(document.querySelectorAll(`[data-side=${side}] .drag-layer`)).map((el) => el.getAttribute("style")), side);
+
+    for (const [index, item] of CASES.entries()) {
+      const key = `${item.name}-${index}`;
+      await page.evaluate(({ key, item }) => { (window as any).fresh.set(null); (window as any).live.set({ key, kind: item.kind, config: item.start }); }, { key, item });
+      await settle("live");
+      await page.evaluate(() => {
+        const w = window as any;
+        w.reloads = 0;
+        document.querySelectorAll("[data-side=live] iframe").forEach((frame) => frame.addEventListener("load", () => { w.reloads += 1; }));
+      });
+      for (const step of item.steps) {
+        await page.evaluate(({ key, item, step }) => (window as any).live.set({ key, kind: item.kind, config: step }), { key, item, step });
+        await page.waitForTimeout(40);
+      }
+      const last = item.steps[item.steps.length - 1];
+      await settle("live");
+      await page.evaluate(({ key, item, last }) => (window as any).fresh.set({ key, kind: item.kind, config: last }), { key, item, last });
+      await settle("fresh");
+      const [a, b] = [await shoot("live"), await shoot("fresh")];
+      const reloads = await page.evaluate(() => (window as any).reloads);
+      const [ta, tb] = [await targets("live"), await targets("fresh")];
+      if (!a.equals(b)) {
+        failures.push(`${item.name}: the live preview differs from a fresh one`);
+        await writeFile(join(shots, `${item.name}-live.png`), a);
+        await writeFile(join(shots, `${item.name}-fresh.png`), b);
+      }
+      if (JSON.stringify(ta) !== JSON.stringify(tb)) failures.push(`${item.name}: drag targets ${JSON.stringify(ta)} vs ${JSON.stringify(tb)}`);
+      if (!item.reloads && item.kind !== "editorial" && reloads > 0) failures.push(`${item.name}: ${reloads} frame reloads for body-only edits`);
+      if (item.reloads && reloads === 0) failures.push(`${item.name}: a head change should reload the frame`);
+      console.log(`${item.name}: ${a.equals(b) ? "identical" : "DIFFERENT"}, ${ta.length} drag targets, ${reloads} reloads`);
+    }
+    expect(errors).toEqual([]);
+    expect(failures).toEqual([]);
+  } finally {
+    await browser.close();
+    server.kill();
+    await Promise.all(files.map((file) => unlink(file).catch(() => {})));
+  }
+}, 240000);
