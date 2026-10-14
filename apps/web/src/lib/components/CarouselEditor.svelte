@@ -94,12 +94,12 @@
     const stop = imageSlots.onSelect(async (slot, origin) => {
       if (!slot || origin !== "preview") return;
       // Ranking List: a slot clicked in the preview shows its row, in the Teks panel.
-      if (isRanking) { if (!split && activePanel !== "text") activePanel = "text"; return; }
+      if (isRanking) { if (activePanel === "template" || (!split && activePanel !== "text")) activePanel = "text"; return; }
       // Its page and its control in Media & Gaya.
       const target = slideSlotTarget(slot, currentSlide?.id);
       if (!target) return;
       if (target.slideId !== selectedSlideId && currentSlides.some((item: any) => item.id === target.slideId)) selectedSlideId = target.slideId;
-      if (!split && activePanel !== "design") activePanel = "design";
+      if (activePanel === "template" || (!split && activePanel !== "design")) activePanel = "design";
       await tick();
       const control = document.querySelector<HTMLElement>(`.carousel-media-controls [data-slot-control="${target.key}"]`);
       if (control) revealSlotControl(control);
