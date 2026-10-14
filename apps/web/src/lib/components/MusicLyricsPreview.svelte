@@ -5,7 +5,7 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
-  import { liveDocument } from "$lib/live-document";
+  import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { MUSIC_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, musicSelection, onCanvas, type MusicPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
@@ -86,7 +86,7 @@
       await doc.fonts.load('400 64px Inter');
       await doc.fonts.load('700 64px Inter');
       await doc.fonts.ready;
-      await Promise.all(Array.from(doc.images).map(img => img.decode()));
+      await imagesReady(doc);
       if (doc !== iframe.contentDocument) return;
       layoutIssue = musicLyricsOverflow(doc) || '';
       measure();

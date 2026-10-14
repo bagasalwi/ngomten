@@ -6,7 +6,7 @@
   } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
-  import { liveDocument } from "$lib/live-document";
+  import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, union, type Box, type CornerResize } from "$lib/element-edit";
   import { cardReelsStepValue } from "$lib/card-reels-edit";
   import { reelsClipMediaStyle, reelsClips, reelsDesignDragPatch, reelsDesignEdgePatch, reelsDesignParts, reelsDesignSelection, reelsDesignSizePatch, reelsPartSizeSpec } from "$lib/reels-design-edit";
@@ -107,7 +107,7 @@
     try {
       await doc.fonts.load("400 64px Inter");
       await doc.fonts.ready;
-      await Promise.all(Array.from(doc.images).map((img) => img.decode()));
+      await imagesReady(doc);
       if (doc !== frames[layer]?.contentDocument) return;
       if (layer === "over") {
         layoutIssue = reelsDesignOverflow(doc) || "";

@@ -4,7 +4,7 @@
   import { highlightSelection, type HighlightPart } from "$lib/highlight-selection";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
-  import { liveDocument } from "$lib/live-document";
+  import { imagesReady, liveDocument } from "$lib/live-document";
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -66,7 +66,7 @@
       await doc.fonts.load('400 64px Inter');
       await doc.fonts.load('800 64px Inter');
       await doc.fonts.ready;
-      await Promise.all(Array.from(doc.images).map(img => img.decode()));
+      await imagesReady(doc);
       if (doc !== iframe.contentDocument) return;
       layoutIssue = highlightOverflow(doc) || '';
       measure();

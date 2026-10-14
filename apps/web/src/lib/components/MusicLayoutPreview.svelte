@@ -8,7 +8,7 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
-  import { liveDocument } from "$lib/live-document";
+  import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, type Box, type CornerResize } from "$lib/element-edit";
   import { cardReelsStepValue } from "$lib/card-reels-edit";
   import { canvasMeasure, musicLayoutDragPatch, musicLayoutLyricsBox, musicLayoutMediaBox, musicLayoutParts, musicLayoutResizeValue, musicLayoutSelection, partSizeSpec } from "$lib/music-layout-edit";
@@ -107,7 +107,7 @@
     try {
       await doc.fonts.load("400 64px Inter");
       await doc.fonts.ready;
-      await Promise.all(Array.from(doc.images).map((img) => img.decode()));
+      await imagesReady(doc);
       if (doc !== frames[layer]?.contentDocument) return;
       if (layer === "over" || layer === "credits") {
         const problems = ["over", "credits"].map((name) => frames[name]?.contentDocument).filter(Boolean).map((d) => musicLayoutOverflow(d!)).filter(Boolean);

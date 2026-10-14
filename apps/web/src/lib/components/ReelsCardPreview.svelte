@@ -3,7 +3,7 @@
   import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
-  import { liveDocument } from "$lib/live-document";
+  import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { REELS_CARD_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, onCanvas, reelsCardSelection, type ReelsCardPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
@@ -73,7 +73,7 @@
       await doc.fonts.load('400 64px Inter');
       await doc.fonts.load('700 64px Inter');
       await doc.fonts.ready;
-      await Promise.all(Array.from(doc.images).map(img => img.decode()));
+      await imagesReady(doc);
       if (doc !== iframe.contentDocument) return;
       layoutIssue = reelsCardOverflow(doc) || '';
       setCardVisibility(reelsCardShown(c, time, duration));
