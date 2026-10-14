@@ -207,8 +207,18 @@ export function revealSlotControl(element: HTMLElement, margin = 16) {
     return;
   }
   const box = panel.getBoundingClientRect(), rect = element.getBoundingClientRect();
+  // A sticky heading at the top of the panel (e.g. the split inspector's "Teks") covers that much.
+  let cover = 0;
+  for (let node = element.parentElement; node && node !== panel.parentElement; node = node.parentElement) {
+    for (const child of Array.from(node.children)) {
+      if (child === element || child.contains(element) || getComputedStyle(child).position !== "sticky") continue;
+      const sticky = child.getBoundingClientRect();
+      if (sticky.top <= box.top + 2) cover = Math.max(cover, sticky.bottom - box.top);
+    }
+  }
+  const top = box.top + cover;
   let delta = 0;
-  if (rect.height > box.height - margin * 2 || rect.top < box.top + margin) delta = rect.top - box.top - margin;
+  if (rect.height > box.bottom - top - margin * 2 || rect.top < top + margin) delta = rect.top - top - margin;
   else if (rect.bottom > box.bottom - margin) delta = rect.bottom - box.bottom + margin;
   if (delta) panel.scrollTo({ top: panel.scrollTop + delta, behavior: "smooth" });
 }
