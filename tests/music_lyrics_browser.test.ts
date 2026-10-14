@@ -125,7 +125,10 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     await page.getByText("Dipakai untuk Generate lirik. Isi judul resmi lagu saja, bukan judul berita.").waitFor();
     expect(await page.getByRole("button", { name: "Cari lirik" }).count()).toBe(0);
     await page.getByRole("button", { name: "Generate lirik" }).click();
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyrics?.status === 'pending');
+    // The request itself (the saved "pending" can be replaced by "ready" at once when a poll timer of
+    // the first search is still armed, so wait for the POST rather than for that state).
+    for (let i = 0; i < 300 && requests.length < 2; i++) await Bun.sleep(50);
+    expect(requests).toHaveLength(2);
     expect(requests.at(-1)).toEqual({ title: "夜に駆ける", artist: "YOASOBI" });
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyrics?.status === 'ready', undefined, { timeout: 15000 });
 
