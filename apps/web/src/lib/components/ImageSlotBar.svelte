@@ -9,7 +9,7 @@
   export let controller: ImageSlotController;
   $: state = $controller;
   $: selected = state.selected;
-  $: label = controller.label(selected);
+  $: label = (state.slots, controller.label(selected));
   $: isLogo = state.slots.find((slot) => slot.id === selected)?.kind === "logo";
   let mod = "Ctrl";
   onMount(() => { if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) mod = "Cmd"; });
