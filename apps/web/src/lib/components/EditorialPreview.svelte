@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { brandEditorialInput, renderImageSlideHtml, renderEditorialHtml, isPopCultureReel, type EditorialInput, type ImageDesign } from "@mokusocial/template-engine";
+  import { brandEditorialInput, linkEmbeddedFonts, renderImageSlideHtml, renderEditorialHtml, isPopCultureReel, type EditorialInput, type ImageDesign } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
+  import { liveDocument } from "$lib/live-document";
   export let input: EditorialInput;
   // The active workspace's logos, handles and texts, unless the caller passes its own.
   const workspaceBrand = useWorkspaceBrand();
@@ -8,15 +9,20 @@
   $: logoUrl = input.logoUrl ?? brandInput.logoUrl;
   $: logoAltUrl = input.logoAltUrl ?? brandInput.logoAltUrl;
   $: footerUrl = input.footerUrl ?? brandInput.footerUrl;
-  $: previewHtml = isPopCultureReel(input.design) ? renderEditorialHtml({ ...input, brand: brandInput.brand, logoUrl, footerUrl }) : renderImageSlideHtml({
+  // The embedded fonts load by URL (cached once) instead of about 480 KB of data URIs per document.
+  $: previewHtml = linkEmbeddedFonts(isPopCultureReel(input.design) ? renderEditorialHtml({ ...input, brand: brandInput.brand, logoUrl, footerUrl }) : renderImageSlideHtml({
     design: input.design as ImageDesign, slideType: input.slideType,
     content: { title: input.headline, heading: input.headline, headline: input.headline, quote: input.headline, cta: input.headline, subtitle: input.summary, body: input.summary, note: input.summary, handle: input.summary, badge: input.category, facts: input.facts, source: input.source, author: input.author, bylinePrefix: input.bylinePrefix, overlay: input.overlay, cropX: input.cropX, cropY: input.cropY, secondaryCropX: input.secondaryCropX, secondaryCropY: input.secondaryCropY, tertiaryCropX: input.tertiaryCropX, tertiaryCropY: input.tertiaryCropY },
     images: { primary: input.imageUrl, secondary: input.secondaryImageUrl, tertiary: input.tertiaryImageUrl },
     logoUrl, logoAltUrl, footerUrl, brand: brandInput.brand, style: input.style || {},
-  });
+  }));
+  // The frame runs its own layout scripts (opaque origin), so each change reloads it; liveDocument
+  // holds changes back while typing. The attribute carries the first document (server render).
+  let srcdoc: string | undefined;
+  $: if (srcdoc === undefined) srcdoc = previewHtml;
 </script>
 
-<iframe title="Preview template" sandbox="allow-scripts" srcdoc={previewHtml} class="editorial-preview-frame"></iframe>
+<iframe title="Preview template" sandbox="allow-scripts" {srcdoc} use:liveDocument={{ html: previewHtml }} class="editorial-preview-frame"></iframe>
 
 <style>
   .editorial-preview-frame { display: block; width: 100%; height: 100%; border: 0; }

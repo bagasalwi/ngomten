@@ -36,6 +36,50 @@ export function editorialFontCss(fontOrigin = ""): string {
 /** editorialFontCss() for the page's own origin. */
 export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
+// ---------------------------------------------------------------------------------------------
+// The embedded faces as files, for the editor previews.
+
+/** The app route that serves the embedded faces as files, with CORS (sandboxed previews have an opaque origin). */
+export const EMBEDDED_FONTS_CORS_PATH = "/fonts-cors/embedded/";
+/** The embedded part of editorialFontCss(), as it appears in every editorial document. */
+const EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+const DATA_FONT = /url\(data:(font\/[a-z0-9]+);base64,([A-Za-z0-9+/=]+)\)/;
+/** Short content hash for the file name, so a changed font never meets a cached old file. */
+const hash = (text: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+};
+let embeddedFiles: { css: string; files: Map<string, { type: string; base64: string }> } | null = null;
+/** Each embedded @font-face rule's data as a named file, and the CSS with those files linked. */
+function embedded() {
+  if (embeddedFiles) return embeddedFiles;
+  const files = new Map<string, { type: string; base64: string }>();
+  const css = EMBEDDED_FONT_CSS.replace(/@font-face\{[^}]*\}/g, (rule) => {
+    const data = DATA_FONT.exec(rule);
+    if (!data) return rule;
+    const family = /font-family:\s*'?([^;']+)'?/.exec(rule)?.[1].trim() || "font";
+    const weight = /font-weight:\s*([\d ]+)/.exec(rule)?.[1].trim().replace(/\s+/g, "-") || "400";
+    const name = `${family.toLowerCase().replace(/\s+/g, "-")}-${weight}.${hash(data[2])}.${data[1] === "font/ttf" ? "ttf" : "woff2"}`;
+    files.set(name, { type: data[1], base64: data[2] });
+    return rule.replace(DATA_FONT, `url(@@ORIGIN@@${EMBEDDED_FONTS_CORS_PATH}${name})`);
+  });
+  return (embeddedFiles = { css, files });
+}
+/** One embedded font file by name (the CORS route), or null. */
+export function embeddedFontFile(name: string): { type: string; base64: string } | null {
+  return embedded().files.get(name) ?? null;
+}
+/**
+ * An editorial document with its embedded faces (Lilita One, Barlow Condensed, Inter) loaded by URL
+ * from `${origin}/fonts-cors/embedded/` instead of as data URIs: the same bytes, so the same
+ * rendering, but the browser caches and shares one decoded copy instead of decoding about 480 KB
+ * of fonts again for every preview document. Editor previews only; renders keep the embedded faces.
+ */
+export function linkEmbeddedFonts(html: string, origin = ""): string {
+  return html.includes(EMBEDDED_FONT_CSS) ? html.split(EMBEDDED_FONT_CSS).join(embedded().css.split("@@ORIGIN@@").join(origin)) : html;
+}
+
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
 
 export interface EditorialTextStyle {
