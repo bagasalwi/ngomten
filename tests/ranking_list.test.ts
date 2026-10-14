@@ -252,3 +252,40 @@ describe("Ranking List: outputs", () => {
     expect(fields.fields[2].kind).toBe("ranking");
   });
 });
+
+import { renderRankingListHtml as renderRanking, rankingLayout as layoutOf, validateRankingStyle as validateStyle, resolveRankingStyle as resolveStyle } from "../packages/template-engine/src/ranking-list";
+import { EMPTY_BRAND as NO_BRAND } from "../packages/template-engine/src/brand";
+
+describe("value outline thickness and footer", () => {
+  const rows = [0, 1, 2].map((i) => ({ id: `r${i}`, title: `Judul ${i + 1}`, value: String(9 - i) }));
+  const content = { title: "TOP 3", subtitle: "", valueType: "score", rows };
+  const brand = { ...NO_BRAND, instagram: "@mokultur", website: "mokultur.com" };
+
+  test("the outline thickness is adjustable and defaults to the original .034em", () => {
+    expect(resolveStyle({}).valueStroke).toBe(4);
+    expect(renderRanking({ content, style: {} })).toContain("-webkit-text-stroke:.034em");
+    expect(renderRanking({ content, style: { rankingValueStroke: 10 } })).toContain("-webkit-text-stroke:.085em");
+    expect(resolveStyle({ rankingValueStroke: 99 }).valueStroke).toBe(12);
+    expect(validateStyle({ rankingValueStroke: 0 })).toContain("rankingValueStroke");
+    expect(validateStyle({ rankingValueStroke: 6.5 })).toBeNull();
+  });
+
+  test("a footer is drawn by default from the brand, takes room under the rows, and can be turned off", () => {
+    const withFooter = renderRanking({ content, style: {}, brand });
+    expect(withFooter).toContain('class="rl-footer');
+    expect(withFooter).toContain("@mokultur");
+    expect(renderRanking({ content, style: { footerType: "none" }, brand })).not.toContain('class="rl-footer');
+    const plain = layoutOf(3, { format: "4:5", rowGap: 14 }, { logos: false, subtitle: false });
+    const footed = layoutOf(3, { format: "4:5", rowGap: 14 }, { logos: false, subtitle: false, footer: 34 });
+    expect(footed.footer?.height).toBe(34);
+    expect(footed.rows[0].height).toBeLessThan(plain.rows[0].height);
+    expect(footed.rows.at(-1)!.top + footed.rows.at(-1)!.height).toBeLessThanOrEqual(footed.footer!.top);
+  });
+
+  test("the brand's socials footer image turns white on a dark page only", () => {
+    const image = { brand, footerUrl: "/logos/footer.png" };
+    expect(renderRanking({ content, style: {}, ...image })).toContain(`class="rl-footer rl-footer--light"`);
+    expect(renderRanking({ content, style: { rankingBackground: "#F2F0EA" }, ...image })).not.toContain(`class="rl-footer rl-footer--light"`);
+    expect(renderRanking({ content, style: { footerType: "logo-single" }, ...image, logoUrl: "/logo.png" })).not.toContain(`class="rl-footer rl-footer--light"`);
+  });
+});

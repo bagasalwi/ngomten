@@ -80,7 +80,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   }
 
   if (design === "ranking-list") {
-    return renderRankingListHtml({ content: c, style, rowImages: images.rows, rowLogos: images.rowLogos, brand, logoUrl, logoAltUrl: input.logoAltUrl, fontOrigin, imageSlots: input.imageSlots });
+    return renderRankingListHtml({ content: c, style, rowImages: images.rows, rowLogos: images.rowLogos, brand, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, customFooterUrl: input.customFooterUrl, fontOrigin, imageSlots: input.imageSlots });
   }
 
   if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin });

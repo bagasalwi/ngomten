@@ -1,10 +1,8 @@
 <script lang="ts">
   import HexColorControl from "./HexColorControl.svelte";
+  import EditorialFooterControls from "./EditorialFooterControls.svelte";
   import { createEventDispatcher } from "svelte";
-  import { EDITORIAL_FONT_OPTIONS, FOOTER_CHOICE_LABELS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
-  import { useWorkspaceBrand } from "$lib/workspace-brand";
-  // A text footer without its own text shows the workspace brand's Instagram handle.
-  const workspaceBrand = useWorkspaceBrand();
+  import { EDITORIAL_FONT_OPTIONS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
 
   export let value: EditorialStyleOverrides | Record<string, any> = {};
   export let source = "";
@@ -21,30 +19,6 @@
   /** Image templates: reels-style footer (socials, logo, text, upload, none). */
   export let showFooter = false;
 
-  let footerUploading = false;
-  let footerUploadError = "";
-  async function uploadFooter(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    footerUploading = true;
-    footerUploadError = "";
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("category", "footer");
-      const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || "Gagal mengunggah gambar footer.");
-      value = { ...value, footerType: "custom", customFooterUrl: `/api/storage/${body.storageKey}` };
-      dispatch("change", value as EditorialStyleOverrides);
-    } catch (error) {
-      footerUploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar footer.";
-    } finally {
-      footerUploading = false;
-      input.value = "";
-    }
-  }
   export let compact = false;
   export let adaptiveHeadline = false;
 
@@ -334,50 +308,7 @@
   {/if}
 
   {#if showFooter}
-    <div class="esc-group row g-3">
-      <div class="col-12">
-        <label class="ins-label">Footer
-          <select aria-label="Isi footer" class="form-select" value={(value as any).footerType || ""} on:change={(event) => setTop("footerType", event.currentTarget.value || undefined)}>
-            <option value="">Bawaan template</option>
-            <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
-            <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
-            <option value="text">Teks</option>
-            <option value="custom">Unggah gambar sendiri</option>
-            <option value="none">Tanpa footer</option>
-          </select>
-        </label>
-      </div>
-      {#if (value as any).footerType === "text"}
-        <div class="col-12">
-          <label class="ins-label">Teks footer
-            <input type="text" class="form-control" maxlength="60" value={(value as any).footerText ?? $workspaceBrand.instagram} on:input={(event) => setTop("footerText", event.currentTarget.value)} placeholder={$workspaceBrand.instagram || "@akun"} />
-          </label>
-        </div>
-      {/if}
-      {#if (value as any).footerType === "custom"}
-        <div class="col-12 upload-box">
-          {#if (value as any).customFooterUrl}<img src={(value as any).customFooterUrl} alt="Footer terpasang" class="footer-thumb" />{/if}
-          <label class="btn btn-sm btn-outline-secondary mb-0">{footerUploading ? "Mengunggah…" : (value as any).customFooterUrl ? "Ganti gambar" : "Pilih gambar footer"}
-            <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="visually-hidden" on:change={uploadFooter} disabled={footerUploading} />
-          </label>
-          <span class="form-hint">PNG transparan disarankan.</span>
-          {#if footerUploadError}<p class="w-100 text-danger small mb-0" role="alert">{footerUploadError}</p>{/if}
-        </div>
-      {/if}
-      {#if (value as any).footerType !== "none"}
-        <div class="col-sm-6">
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Ukuran footer</span><span class="badge bg-secondary-lt tabular-nums">{Math.round(Number((value as any).footerScale ?? 1) * 100)}%</span></span>
-            <input type="range" class="form-range" min="0.4" max="1.8" step="0.05" value={(value as any).footerScale ?? 1} aria-label="Ukuran footer" on:input={(event) => setTop("footerScale", Number(event.currentTarget.value))} />
-          </label>
-        </div>
-        <div class="col-sm-6">
-          <label class="ins-label">Posisi footer
-            <select aria-label="Posisi footer" class="form-select" value={(value as any).footerAlign || "center"} on:change={(event) => setTop("footerAlign", event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
-          </label>
-        </div>
-      {/if}
-    </div>
+    <EditorialFooterControls {value} on:change={(event) => { value = { ...value, ...event.detail }; dispatch("change", value as EditorialStyleOverrides); }} />
   {/if}
 </div>
 
@@ -393,7 +324,6 @@
   .esc-group.row { margin-top: 0; }
   .esc fieldset { margin: 0; padding: 0; border: 0; }
   .esc legend { float: none; width: auto; font-size: .8125rem; }
-  .footer-thumb { height: 1.5rem; max-width: 10rem; object-fit: contain; }
 
   .type-references { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
   .type-reference { display: grid; gap: .35rem; padding: .65rem .3rem; border: 1px solid var(--tblr-border-color); border-radius: .5rem; text-align: center; color: var(--tblr-body-color); background: var(--tblr-bg-surface-secondary); font-size: .75rem; font-weight: 600; cursor: pointer; }

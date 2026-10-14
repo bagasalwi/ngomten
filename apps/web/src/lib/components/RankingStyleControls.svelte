@@ -1,12 +1,13 @@
 <script lang="ts">
   /**
    * Ranking List look (Media & Gaya): format, header logos and fonts, row spacing, the darkening
-   * and desaturation of the stills, the value's look and the colours. Emits `change` with a patch
+   * and desaturation of the stills, the value's look (and outline thickness), the footer and the colours. Emits `change` with a patch
    * of the flat `ranking*` style keys; the page merges it into the page style.
    */
   import { createEventDispatcher } from "svelte";
   import { RANKING_FORMATS, RANKING_STYLE_KEYS as K, resolveRankingStyle, type RankingFormat, type WorkspaceBrand } from "@mokusocial/template-engine";
   import HexColorControl from "./HexColorControl.svelte";
+  import EditorialFooterControls from "./EditorialFooterControls.svelte";
 
   /** The merged page style (template default + page). */
   export let value: Record<string, any> = {};
@@ -75,6 +76,16 @@
     <button type="button" aria-pressed={style.valueFont === "condensed"} style:font-family="'Barlow Condensed',sans-serif" on:click={() => set(K.valueFont, "condensed")}>Condensed</button>
     <button type="button" aria-pressed={style.valueFont === "sans"} on:click={() => set(K.valueFont, "sans")}>Sans</button>
   </div>
+  {#if style.valueStyle === "outline"}
+    <label class="ins-label"><span class="ins-label-row"><span>Tebal garis angka</span><span class="badge bg-secondary-lt tabular-nums">{style.valueStroke}</span></span>
+      <input type="range" class="form-range" min="1" max="12" step="0.5" value={style.valueStroke} aria-label="Tebal garis angka" on:input={(e) => set(K.valueStroke, Number(e.currentTarget.value))} />
+    </label>
+  {/if}
+</section>
+
+<section class="ins-section rk-style" aria-labelledby="rk-style-footer">
+  <div class="ins-heading"><h3 id="rk-style-footer">Footer</h3></div>
+  <EditorialFooterControls {value} on:change={(e) => dispatch("change", e.detail)} />
 </section>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-colors">

@@ -15,7 +15,8 @@
  * (`body[data-overflow]`, plus a message to the preview's parent). Browser-safe.
  */
 import type { TemplateDefinition } from "./index";
-import { editorialFontCss } from "./editorial-style";
+import { editorialFontCss, resolveEditorialStyles } from "./editorial-style";
+import { editorialFooterHtml } from "./editorial-footer";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { validReelsBrandUrl } from "./reels-card";
@@ -122,6 +123,8 @@ export interface RankingStyle {
   /** Desaturation of the left part of each still, 0–100. */
   desaturate: number;
   valueStyle: "outline" | "filled";
+  /** Outline thickness of the value, 1–12 (4 = the original .034em). */
+  valueStroke: number;
   valueFont: "rounded" | "condensed" | "sans";
   valueColor: string;
   titleFont: "condensed" | "sans" | "rounded";
@@ -136,13 +139,13 @@ export interface RankingStyle {
 }
 
 export const RANKING_STYLE_DEFAULTS: RankingStyle = {
-  format: "4:5", rowGap: 14, darken: 70, desaturate: 45, valueStyle: "outline", valueFont: "rounded", valueColor: "#FFFFFF",
+  format: "4:5", rowGap: 14, darken: 70, desaturate: 45, valueStyle: "outline", valueStroke: 4, valueFont: "rounded", valueColor: "#FFFFFF",
   titleFont: "condensed", titleUppercase: true, logos: "dual", background: "#0D1528", accent: "", rowBorder: true,
 };
 /** The style keys (flat, prefixed) as they are stored in a slide style or the template default. */
 export const RANKING_STYLE_KEYS: Record<keyof RankingStyle, string> = {
   format: "rankingFormat", rowGap: "rankingRowGap", darken: "rankingDarken", desaturate: "rankingDesaturate", valueStyle: "rankingValueStyle",
-  valueFont: "rankingValueFont", valueColor: "rankingValueColor", titleFont: "rankingTitleFont", titleUppercase: "rankingTitleUppercase",
+  valueStroke: "rankingValueStroke", valueFont: "rankingValueFont", valueColor: "rankingValueColor", titleFont: "rankingTitleFont", titleUppercase: "rankingTitleUppercase",
   logos: "rankingLogos", background: "rankingBackground", accent: "rankingAccent", rowBorder: "rankingRowBorder",
 };
 
@@ -247,6 +250,7 @@ export function resolveRankingStyle(style: Record<string, any> | undefined, bran
     darken: Math.round(clamp(s[k.darken], 0, 100, d.darken)),
     desaturate: Math.round(clamp(s[k.desaturate], 0, 100, d.desaturate)),
     valueStyle: s[k.valueStyle] === "filled" ? "filled" : "outline",
+    valueStroke: Math.round(clamp(s[k.valueStroke], 1, 12, d.valueStroke) * 2) / 2,
     valueFont: pick(s[k.valueFont], ["rounded", "condensed", "sans"] as const, d.valueFont),
     valueColor: typeof s[k.valueColor] === "string" && HEX.test(s[k.valueColor]) ? s[k.valueColor].toUpperCase() : d.valueColor,
     titleFont: pick(s[k.titleFont], ["condensed", "sans", "rounded"] as const, d.titleFont),
@@ -264,7 +268,7 @@ export function validateRankingStyle(style: Record<string, any> | undefined): st
   const s = style || {};
   const k = RANKING_STYLE_KEYS;
   if (s[k.format] !== undefined && !["4:5", "9:16"].includes(s[k.format])) return "Format Ranking List harus 4:5 atau 9:16.";
-  for (const [key, min, max] of [[k.rowGap, 0, 48], [k.darken, 0, 100], [k.desaturate, 0, 100]] as const) {
+  for (const [key, min, max] of [[k.rowGap, 0, 48], [k.darken, 0, 100], [k.desaturate, 0, 100], [k.valueStroke, 1, 12]] as const) {
     if (s[key] !== undefined && (!Number.isFinite(Number(s[key])) || Number(s[key]) < min || Number(s[key]) > max)) return `${key} harus antara ${min} dan ${max}.`;
   }
   for (const key of [k.valueColor, k.background, k.accent]) {
@@ -395,19 +399,29 @@ export interface RankingLayout {
   title: RankingRect;
   subtitle: RankingRect | null;
   rows: RankingRect[];
+  /** The footer box under the rows, or null without a footer. */
+  footer: RankingRect | null;
   /** Row inset from the canvas sides. */
   side: number;
   /** Size factor for the row parts (title, pill, credit): 1 at the reference's four 4:5 rows. */
   rowScale: number;
 }
 
-const HEADER: Record<RankingFormat, { top: number; logo: number; title: number; subtitle: number; gap: number; after: number; bottom: number }> = {
-  "4:5": { top: 56, logo: 46, title: 104, subtitle: 30, gap: 10, after: 16, bottom: 46 },
-  "9:16": { top: 90, logo: 52, title: 118, subtitle: 34, gap: 14, after: 26, bottom: 70 },
+const HEADER: Record<RankingFormat, { top: number; logo: number; title: number; subtitle: number; gap: number; after: number; bottom: number; footerGap: number }> = {
+  "4:5": { top: 56, logo: 46, title: 104, subtitle: 30, gap: 10, after: 16, bottom: 46, footerGap: 18 },
+  "9:16": { top: 90, logo: 52, title: 118, subtitle: 34, gap: 14, after: 26, bottom: 70, footerGap: 30 },
 };
 
+const shadeRgb = (hex: string): [number, number, number] => {
+  const h = HEX.test(hex) ? hex.slice(1) : "0D1528";
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+};
+
+/** Footer row height per format, export px at 100% scale. */
+const RANKING_FOOTER_HEIGHT: Record<RankingFormat, number> = { "4:5": 34, "9:16": 40 };
+
 /** Header boxes and row boxes: rows share the space under the header evenly, `rowGap` apart. */
-export function rankingLayout(count: number, style: Pick<RankingStyle, "format" | "rowGap">, parts: { logos: boolean; subtitle: boolean }): RankingLayout {
+export function rankingLayout(count: number, style: Pick<RankingStyle, "format" | "rowGap">, parts: { logos: boolean; subtitle: boolean; footer?: number }): RankingLayout {
   const f = RANKING_FORMATS[style.format];
   const h = HEADER[style.format];
   let y = h.top;
@@ -419,9 +433,13 @@ export function rankingLayout(count: number, style: Pick<RankingStyle, "format" 
   if (subtitle) y += h.subtitle;
   y += h.after;
   const n = Math.max(1, count);
-  const rowHeight = (f.height - y - h.bottom - style.rowGap * (n - 1)) / n;
+  // A footer (export px tall) sits in the bottom margin, which grows to hold it.
+  const footerHeight = Math.max(0, parts.footer || 0);
+  const bottom = footerHeight ? footerHeight + h.footerGap * 2 : h.bottom;
+  const footer = footerHeight ? { top: f.height - h.footerGap - footerHeight, height: footerHeight } : null;
+  const rowHeight = (f.height - y - bottom - style.rowGap * (n - 1)) / n;
   const rows = Array.from({ length: count }, (_, i) => ({ top: y + i * (rowHeight + style.rowGap), height: rowHeight }));
-  return { width: f.width, height: f.height, logos, title, subtitle, rows, side: 34, rowScale: Math.min(1.2, Math.max(0.62, rowHeight / 250)) };
+  return { width: f.width, height: f.height, logos, title, subtitle, rows, footer, side: 34, rowScale: Math.min(1.2, Math.max(0.62, rowHeight / 250)) };
 }
 
 /** The subtitle's parts ("A • B | C" or one per line). */
@@ -441,6 +459,9 @@ export interface RankingListInput {
   brand?: WorkspaceBrand;
   logoUrl?: string;
   logoAltUrl?: string;
+  /** The brand's social footer image and a pre-resolved custom footer (editorialFooterHtml). */
+  footerUrl?: string;
+  customFooterUrl?: string;
   /** Origin of /fonts-cors/google/ (editorialFontCss); renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
   /**
@@ -488,7 +509,18 @@ export function renderRankingListHtml(input: RankingListInput): string {
   const rows = orderedRankingRows(content);
   const logos = style.logos === "none" ? [] : brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logos);
   const subtitleParts = rankingSubtitleParts(content.subtitle);
-  const layout = rankingLayout(rows.length, style, { logos: logos.length > 0, subtitle: subtitleParts.length > 0 });
+  // Footer: the same choices as every image design (socials, logo, text, upload, none), from the
+  // editorial footer keys in the same page style. Its height is the format's footer row × scale.
+  const footerStyle = resolveEditorialStyles(input.style, "ranking-list");
+  const footerBase = RANKING_FOOTER_HEIGHT[style.format];
+  const footerInner = editorialFooterHtml(footerStyle, { brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, customFooterUrl: input.customFooterUrl }, (footerBase / 10.8), "#FFFFFF");
+  const footerPx = footerInner ? footerBase * footerStyle.footerScale * (footerStyle.footerType === "logo-single" ? 1.6 : 1) : 0;
+  const layout = rankingLayout(rows.length, style, { logos: logos.length > 0, subtitle: subtitleParts.length > 0, footer: footerPx });
+  // The brand's socials footer image is drawn for light pages (dark icons); on a dark page it is
+  // shown white. Logos and uploaded footers keep their own colours.
+  const [br, bg, bb] = shadeRgb(style.background);
+  const darkPage = (0.2126 * br + 0.7152 * bg + 0.0722 * bb) / 255 < 0.5;
+  const invertFooter = darkPage && footerStyle.footerType === "official-socials" && Boolean(input.footerUrl);
   const s = layout.rowScale;
   const nine = style.format === "9:16";
   const accent = style.accentColor;
@@ -556,8 +588,10 @@ export function renderRankingListHtml(input: RankingListInput): string {
       ${valueHtml}${credit}</section>`;
   }).join("");
 
+  // Written like the original ".034em" (no leading zero) so the default output stays the same.
+  const strokeEm = String(Math.round(style.valueStroke * 0.0085 * 10000) / 10000).replace(/^0\./, ".");
   const valueFill = style.valueStyle === "outline"
-    ? `color:transparent;-webkit-text-stroke:.034em ${style.valueColor};paint-order:stroke fill`
+    ? `color:transparent;-webkit-text-stroke:${strokeEm}em ${style.valueColor};paint-order:stroke fill`
     : `color:${style.valueColor};text-shadow:0 .03em .12em rgba(0,0,0,.45)`;
   const maskStart = Math.round(28 + (1 - style.desaturate / 100) * 6);
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
@@ -588,6 +622,8 @@ export function renderRankingListHtml(input: RankingListInput): string {
   .rl-value{position:absolute;display:flex;align-items:center;justify-content:flex-end;font:${VALUE_FONTS[style.valueFont]};letter-spacing:.02em;white-space:nowrap;overflow:hidden;${valueFill}}
   .rl-value span{display:block;padding:0 .04em}.rl-pre{font-size:.62em;margin-right:.04em;vertical-align:.12em}.rl-suf{font-size:.34em;margin-left:.06em}
   .rl-credit{position:absolute;display:flex;align-items:center;justify-content:flex-end;gap:.4em;max-width:${cq(380)};font-weight:600;line-height:1;color:rgba(255,255,255,.92);text-shadow:0 .1em .4em rgba(0,0,0,.6);white-space:nowrap;overflow:hidden}
-  .rl-credit svg{flex:none}
-  </style>${imageSlotHead(slots)}</head><body><main data-design="ranking-list" data-format="${style.format}" data-adaptive-frame>${header}${rowHtml}</main>${fitScript()}</body></html>`;
+  .rl-credit svg{flex:none}${layout.footer && footerInner ? `
+  .rl-footer{position:absolute;left:${cq(layout.side + 6)};right:${cq(layout.side + 6)};display:flex;align-items:center;color:#fff}
+  .rl-footer--light img{filter:brightness(0) invert(1)}` : ""}
+  </style>${imageSlotHead(slots)}</head><body><main data-design="ranking-list" data-format="${style.format}" data-adaptive-frame>${header}${rowHtml}${layout.footer && footerInner ? `<div class="rl-footer${invertFooter ? " rl-footer--light" : ""}" style="top:${cq(layout.footer.top)};height:${cq(layout.footer.height)}">${footerInner}</div>` : ""}</main>${fitScript()}</body></html>`;
 }

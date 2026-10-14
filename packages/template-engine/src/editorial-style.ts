@@ -9,7 +9,7 @@ import { validateRankingStyle } from "./ranking-list";
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
 /** Designs whose layout has always carried the social footer; the rest default to none. */
-const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster"];
+const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster", "ranking-list"];
 export type EditorialTextAlign = "left" | "center" | "right";
 
 
