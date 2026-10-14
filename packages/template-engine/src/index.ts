@@ -28,6 +28,7 @@ export * from "./classic-white-reels";
 export * from "./news-new";
 export * from "./fact-card";
 export * from "./ranking-list";
+export * from "./image-slots";
 import { RANKING_LIST_TEMPLATE } from "./ranking-list";
 export * from "./image-slide";
 import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";

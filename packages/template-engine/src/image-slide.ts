@@ -47,6 +47,8 @@ export interface ImageSlideInput {
   brand?: WorkspaceBrand;
   /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
+  /** Editor preview only: mark the image slots and show placeholders (image-slots.ts). Designs that support it: ranking-list. */
+  imageSlots?: boolean;
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -78,7 +80,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   }
 
   if (design === "ranking-list") {
-    return renderRankingListHtml({ content: c, style, rowImages: images.rows, rowLogos: images.rowLogos, brand, logoUrl, logoAltUrl: input.logoAltUrl, fontOrigin });
+    return renderRankingListHtml({ content: c, style, rowImages: images.rows, rowLogos: images.rowLogos, brand, logoUrl, logoAltUrl: input.logoAltUrl, fontOrigin, imageSlots: input.imageSlots });
   }
 
   if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin });

@@ -19,6 +19,7 @@ import { editorialFontCss } from "./editorial-style";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { validReelsBrandUrl } from "./reels-card";
+import { imageSlotAttrs, imageSlotHead, imageSlotPlaceholder } from "./image-slots";
 
 export const RANKING_LIST_ID = "tmpl_ranking_list_images";
 export const RANKING_LIST_SLUG = "ranking-list-images";
@@ -442,6 +443,20 @@ export interface RankingListInput {
   logoAltUrl?: string;
   /** Origin of /fonts-cors/google/ (editorialFontCss); renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
+  /**
+   * Editor preview only: marks the image slots (`rows.<stored index>.still` on each row,
+   * `rows.<stored index>.logo` on a logo title) and shows a placeholder in the empty ones (see
+   * image-slots.ts). Renders and exports leave it off, so their HTML stays the same.
+   */
+  imageSlots?: boolean;
+}
+
+/** The image slot ids of a stored row: its background still and its title logo. */
+export const rankingSlotId = (index: number, part: "still" | "logo") => `rows.${index}.${part}`;
+/** The stored row index and part of a ranking slot id, or null. */
+export function parseRankingSlot(slot: string): { index: number; part: "still" | "logo" } | null {
+  const match = /^rows\.(\d{1,2})\.(still|logo)$/.exec(slot);
+  return match ? { index: Number(match[1]), part: match[2] as "still" | "logo" } : null;
 }
 
 /** The layout-issue message type a ranking document posts to its parent (the editor preview). */
@@ -485,6 +500,10 @@ export function renderRankingListHtml(input: RankingListInput): string {
   const padLeft = 54, padRight = 60;
   const leftWidth = hasValue ? 340 : rowWidth - padLeft * 2;
   const valueWidth = 380;
+  const slots = input.imageSlots === true;
+  // Editor placeholder for an empty still: between the title column and the value.
+  const phLeft = hasValue ? padLeft + leftWidth + 18 : rowWidth - 370;
+  const phWidth = hasValue ? rowWidth - phLeft - padRight - 250 : 340;
 
   const header = [
     layout.logos ? `<div class="rl-logos" style="top:${cq(layout.logos.top)};height:${cq(layout.logos.height)}">${logos.map((logo, i) => `${i ? '<span class="rl-spark" aria-hidden="true"></span>' : ""}<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("")}</div>` : "",
@@ -509,8 +528,11 @@ export function renderRankingListHtml(input: RankingListInput): string {
     const media = image
       ? `${img("rl-img")}${style.desaturate > 0 ? img("rl-img rl-mono") : ""}`
       : '<div class="rl-empty"></div>';
+    const logoHeight = cq(Math.min(nameHeight, box.height * 0.42));
+    const logoSlot = imageSlotAttrs(slots, { id: rankingSlotId(row.index, "logo"), label: `Logo baris ${n}`, kind: "logo", empty: !logo });
     const title = row.titleMode === "logo"
-      ? (logo ? `<div class="rl-name rl-name--logo" style="height:${cq(Math.min(nameHeight, box.height * 0.42))}"><img src="${esc(logo)}" alt="${esc(row.title || `Logo baris ${n}`)}"></div>` : "")
+      ? (logo ? `<div class="rl-name rl-name--logo"${logoSlot} style="height:${logoHeight}"><img src="${esc(logo)}" alt="${esc(row.title || `Logo baris ${n}`)}"></div>`
+        : slots ? `<div class="rl-name rl-name--logo"${logoSlot} style="height:${logoHeight};position:relative">${imageSlotPlaceholder(slots, "inset:0")}</div>` : "")
       : `<div class="rl-name" data-fit data-fit-max="${nameMax}" data-fit-min="${Math.min(nameMax, 22)}" data-fit-label="Judul baris ${n} terlalu panjang. Persingkat atau pakai logo judul." style="max-height:${cq(nameHeight)};font-size:${cq(nameMax)};font-family:${font.family};font-weight:${font.weight};${font.upper ? "text-transform:uppercase;" : ""}"><span>${esc(row.title)}</span></div>`;
     const pillMax = Math.round(19 * s * 4) / 4;
     const pill = pills.length
@@ -526,8 +548,10 @@ export function renderRankingListHtml(input: RankingListInput): string {
     const credit = creditText
       ? `<div class="rl-credit" data-fit data-fit-line data-fit-max="${creditSize}" data-fit-min="11" data-fit-label="Kredit baris ${n} terlalu panjang." style="top:${cq(Math.max(10, box.height * 0.09))};right:${cq(30)};height:${cq(creditSize * 1.4)};font-size:${cq(creditSize)}">${creditText.startsWith("@") ? INSTAGRAM : ""}<span>${esc(creditText)}</span></div>`
       : "";
-    return `<section class="rl-row" data-row="${n}" style="top:${cq(box.top)};height:${cq(box.height)}">
-      <div class="rl-media">${media}</div><div class="rl-shade"></div>
+    const stillSlot = imageSlotAttrs(slots, { id: rankingSlotId(row.index, "still"), label: `Gambar baris ${n}`, empty: !image });
+    const placeholder = image ? "" : imageSlotPlaceholder(slots, `left:${cq(phLeft)};width:${cq(phWidth)};top:50%;transform:translateY(-50%)`);
+    return `<section class="rl-row" data-row="${n}"${stillSlot} style="top:${cq(box.top)};height:${cq(box.height)}">
+      <div class="rl-media">${media}</div><div class="rl-shade"></div>${placeholder}
       <div class="rl-left" style="left:${cq(padLeft)};width:${cq(leftWidth)};top:${cq(pad)};bottom:${cq(pad)};gap:${cq(innerGap)}">${title}${pill}</div>
       ${valueHtml}${credit}</section>`;
   }).join("");
@@ -565,5 +589,5 @@ export function renderRankingListHtml(input: RankingListInput): string {
   .rl-value span{display:block;padding:0 .04em}.rl-pre{font-size:.62em;margin-right:.04em;vertical-align:.12em}.rl-suf{font-size:.34em;margin-left:.06em}
   .rl-credit{position:absolute;display:flex;align-items:center;justify-content:flex-end;gap:.4em;max-width:${cq(380)};font-weight:600;line-height:1;color:rgba(255,255,255,.92);text-shadow:0 .1em .4em rgba(0,0,0,.6);white-space:nowrap;overflow:hidden}
   .rl-credit svg{flex:none}
-  </style></head><body><main data-design="ranking-list" data-format="${style.format}" data-adaptive-frame>${header}${rowHtml}</main>${fitScript()}</body></html>`;
+  </style>${imageSlotHead(slots)}</head><body><main data-design="ranking-list" data-format="${style.format}" data-adaptive-frame>${header}${rowHtml}</main>${fitScript()}</body></html>`;
 }
