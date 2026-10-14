@@ -8,7 +8,7 @@
 //   bun --env-file=/home/ubuntu/mokusocial/.env.preview scripts/preview-memory.ts [--json out.json] [template ids…]
 //   bun --env-file=/home/ubuntu/mokusocial/.env.preview scripts/preview-memory.ts cleanup   # removes the seeded outputs
 //
-// Per template: a fresh persistent Chromium profile (unique user-data-dir), every non-GET request
+// Classic White (inline DOM, no iframe) runs as the reference. Per template: a fresh persistent Chromium profile (unique user-data-dir), every non-GET request
 // aborted (nothing saves), the editor page of the newest output of that template, one text field
 // focused, 60 characters typed 150 ms apart, deleted again 100 ms apart, 2 s wait. RSS is the sum
 // over the `--type=renderer` processes whose command line names that profile directory.
@@ -39,7 +39,8 @@ if (/:300[56]\b/.test(BASE)) {
 }
 
 /** Template, the text field to type into, and a label. */
-const TEMPLATES: Array<{ id: string; label: string; field: string }> = [
+/** `frames`: the preview iframes (default the reels/music stage's); `opaque`: sandboxed without same origin. */
+const TEMPLATES: Array<{ id: string; label: string; field: string; inline?: boolean; frames?: string; opaque?: boolean; outputType?: string }> = [
   { id: "tmpl_mokultur_music_lyrics", label: "Music", field: "#music-song-title" },
   { id: "tmpl_mokultur_highlight", label: "Highlight", field: 'textarea[aria-labelledby="hl-headline-heading"]' },
   { id: "tmpl_mokultur_reels_card", label: "Reels Card", field: 'textarea[aria-labelledby="reels-headline-heading"]' },
@@ -47,6 +48,10 @@ const TEMPLATES: Array<{ id: string; label: string; field: string }> = [
   { id: "tmpl_reels_quote", label: "Quote", field: "#rq-quote-text" },
   { id: "tmpl_reels_compare", label: "Compare", field: 'textarea[aria-labelledby="rc-headline-heading"]' },
   { id: "tmpl_reels_facts", label: "Facts", field: "#rf-fact-0-title" },
+  // Reference: inline DOM, no iframe.
+  { id: "tmpl_mokultur_white_reels", label: "Classic White", field: 'textarea[aria-labelledby="reels-headline-heading"]', inline: true },
+  // Image designs (EditorialPreview: sandboxed srcdoc frames with scripts), the newest carousel output.
+  { id: "carousel", label: "Carousel", field: "#slide-field-2", frames: ".carousel-preview iframe", opaque: true, outputType: "carousel" },
 ];
 const SEEDED = ["tmpl_music_now_playing", "tmpl_reels_quote", "tmpl_reels_compare", "tmpl_reels_facts"];
 
@@ -102,7 +107,8 @@ async function measure(template: (typeof TEMPLATES)[number], output: { id: strin
     const errors: string[] = [];
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.goto(`${BASE}/content/${output.contentId}?output=${output.id}`, { waitUntil: "load" });
-    const field = page.locator(template.field).first();
+    // MEM_FIELD types into another field instead (to tell the preview's share from the editor's).
+    const field = page.locator(process.env.MEM_FIELD || template.field).first();
     if (!(await field.isVisible().catch(() => false))) {
       for (const name of ["Teks", "Edit"]) {
         const tab = page.getByRole("tab", { name, exact: true });
@@ -111,18 +117,30 @@ async function measure(template: (typeof TEMPLATES)[number], output: { id: strin
     }
     await field.waitFor({ state: "visible", timeout: 20000 });
     // The preview iframes have their documents and fonts.
-    await page.waitForFunction(() => {
-      const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>(".canva-preview-canvas iframe"));
-      return frames.length > 0 && frames.every((frame) => (frame.contentDocument?.body?.childElementCount || 0) > 0);
-    }, null, { timeout: 20000 });
-    const frames = await page.evaluate(() => document.querySelectorAll(".canva-preview-canvas iframe").length);
+    const selector = template.frames || ".canva-preview-canvas iframe";
+    if (!template.inline) await page.waitForFunction(({ selector, opaque }) => {
+      const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>(selector));
+      return frames.length > 0 && (opaque || frames.every((frame) => (frame.contentDocument?.body?.childElementCount || 0) > 0));
+    }, { selector, opaque: Boolean(template.opaque) }, { timeout: 20000 });
+    const frames = await page.evaluate((selector) => document.querySelectorAll(selector).length, selector);
     const cdp = await context.newCDPSession(page);
     const gc = async () => { await cdp.send("HeapProfiler.collectGarbage"); await page.waitForTimeout(500); await cdp.send("HeapProfiler.collectGarbage"); await page.waitForTimeout(1000); };
     await page.waitForTimeout(3000);
     await gc();
     const before = await rendererRss(profile);
     const heapBefore = (await cdp.send("Runtime.getHeapUsage")).usedSize;
+    const domBefore = await cdp.send("Memory.getDOMCounters");
 
+    // Count the preview frames' reloads and in-place updates while typing.
+    await page.evaluate((selector) => {
+      const w = window as any;
+      w.__memtest = { reloads: 0, updates: 0 };
+      for (const frame of Array.from(document.querySelectorAll<HTMLIFrameElement>(selector))) {
+        frame.addEventListener("load", () => { w.__memtest.reloads += 1; });
+        const body = frame.contentDocument?.body;
+        if (body) new MutationObserver(() => { w.__memtest.updates += 1; }).observe(body, { subtree: true, childList: true, attributes: true, characterData: true });
+      }
+    }, selector);
     await field.click();
     await page.keyboard.press("End");
     const text = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do";
@@ -130,11 +148,15 @@ async function measure(template: (typeof TEMPLATES)[number], output: { id: strin
     for (let i = 0; i < 60; i++) { await page.keyboard.press("Backspace"); await page.waitForTimeout(100); }
     await page.waitForTimeout(2000);
     const after = await rendererRss(profile);
+    const domAfter = await cdp.send("Memory.getDOMCounters");
+    const frameEvents = await page.evaluate(() => (window as any).__memtest);
+    const heapEdited = await cdp.send("Runtime.getHeapUsage");
     await gc();
     const afterGc = await rendererRss(profile);
     const heapAfter = (await cdp.send("Runtime.getHeapUsage")).usedSize;
     return { template: template.label, templateId: template.id, output: output.id, frames, before: Math.round(before / MB), after: Math.round(after / MB), afterGc: Math.round(afterGc / MB),
-      growth: Math.round((after - before) / MB), growthAfterGc: Math.round((afterGc - before) / MB), heapBefore: Math.round(heapBefore / 1048576), heapAfter: Math.round(heapAfter / 1048576), blocked, errors };
+      growth: Math.round((after - before) / MB), growthAfterGc: Math.round((afterGc - before) / MB), heapBefore: Math.round(heapBefore / 1048576), heapAfter: Math.round(heapAfter / 1048576), heapEdited: `${Math.round(heapEdited.usedSize / 1048576)}/${Math.round(heapEdited.totalSize / 1048576)}`,
+      reloads: frameEvents.reloads, updates: frameEvents.updates, documents: `${domBefore.documents} → ${domAfter.documents}`, nodes: `${domBefore.nodes} → ${domAfter.nodes}`, blocked, errors };
   } finally {
     await context.close();
     await rm(profile, { recursive: true, force: true });
@@ -157,13 +179,13 @@ const results: any[] = [];
 for (const template of TEMPLATES.filter((t) => !only.length || only.includes(t.id) || only.includes(t.label))) {
   const [output] = await db.select({ id: schema.contentOutputs.id, contentId: schema.contentOutputs.contentId }).from(schema.contentOutputs)
     .innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
-    .where(and(eq(schema.contents.workspaceId, WORKSPACE), eq(schema.contentOutputs.templateId, template.id)))
+    .where(and(eq(schema.contents.workspaceId, WORKSPACE), template.outputType ? eq(schema.contentOutputs.type, template.outputType) : eq(schema.contentOutputs.templateId, template.id)))
     .orderBy(desc(schema.contentOutputs.updatedAt)).limit(1);
   if (!output) { console.log(`[memory] ${template.label}: no output (run "seed" first)`); continue; }
   try {
     const result = await measure(template, output, cookies);
     results.push(result);
-    console.log(`[memory] ${result.template.padEnd(12)} frames ${result.frames}  RSS ${result.before} → ${result.after} MB (+${result.growth}; after GC ${result.afterGc}, +${result.growthAfterGc})  heap ${result.heapBefore} → ${result.heapAfter} MB${result.errors.length ? `  errors: ${result.errors.join(" | ")}` : ""}`);
+    console.log(`[memory] ${result.template.padEnd(12)} frames ${result.frames}  RSS ${result.before} → ${result.after} MB (+${result.growth}; after GC ${result.afterGc}, +${result.growthAfterGc})  heap ${result.heapBefore} → ${result.heapAfter} MB (used/total at measure ${result.heapEdited})  frame reloads ${result.reloads}, update batches ${result.updates}, documents ${result.documents}, nodes ${result.nodes}${result.errors.length ? `  errors: ${result.errors.join(" | ")}` : ""}`);
   } catch (error) {
     console.log(`[memory] ${template.label}: FAILED ${error instanceof Error ? error.message : String(error)}`);
     results.push({ template: template.label, templateId: template.id, failed: String(error) });
