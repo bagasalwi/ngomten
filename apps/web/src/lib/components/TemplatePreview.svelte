@@ -9,7 +9,7 @@
   import {
     brandAssets, brandCategory, brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
     renderHighlightHtml, renderMusicLyricsHtml, renderReelsCardHtml, resolveHighlight, resolveMusicLyrics, resolveReelsCard, templateSlug,
-    isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout,
+    isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout, isReelsDesign, renderReelsDesignHtml, resolveReelsDesign,
   } from "@mokusocial/template-engine";
   import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@mokusocial/video-renderer/src/news-overlay";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -26,6 +26,12 @@
   const SAMPLE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
 
   $: defaults = { ...getBuiltInTemplateDefaults(template.id), ...(template.defaultConfig || {}) };
+  /** Sample texts of the reels designs (whichever the template reads). */
+  const REELS_SAMPLE = {
+    quoteText: "Kalau besok kota ini hilang, aku mau mengingat senjanya.", quoteOriginal: "明日この街が消えても、夕焼けだけは覚えていたい。", quoteCharacter: "Karakter", quoteSeries: "Judul seri", quoteEpisode: "1",
+    headline: "Versi 1 vs Versi 2: **apa yang berubah?**", caption: "Satu baris keterangan perbandingan.",
+    facts: [{ title: "Fakta pertama yang menarik", body: "Satu atau dua kalimat penjelas fakta.", source: "Sumber fakta", seconds: null }, { title: "Fakta kedua", body: "Penjelas.", source: "Sumber", seconds: null }, { title: "Fakta ketiga", body: "Penjelas.", source: "Sumber", seconds: null }],
+  };
   $: design = imageDesignForTemplate(template.id);
   $: slug = templateSlug(template.id) || "";
   $: reel = isPopCultureReel(slug);
@@ -36,6 +42,8 @@
       if (isMusicLyrics(template.id)) return renderMusicLyricsHtml(resolveMusicLyrics({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", lyrics: { status: "ready", lines: [] } }, $workspaceBrand), assets);
       // Music layouts: every layer at once, with the sample frame where the clip goes.
       if (isMusicLayout(template.id)) return renderMusicLayoutHtml(resolveMusicLayout({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", seriesName: "Judul anime", lyrics: { status: "ready", lines: [] } }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, duration: 90 });
+      // Reels Quote / Compare / Facts: both layers, the sample frame in each clip, the first fact.
+      if (isReelsDesign(template.id)) return renderReelsDesignHtml(resolveReelsDesign({ ...defaults, ...REELS_SAMPLE }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, at: 0, duration: 30 });
       if (isHighlight(template.id)) return renderHighlightHtml(resolveHighlight({ ...defaults, headline: "Momen terbaik\nminggu ini", labelLine1: "Artis", labelLine2: "Lagu" }), assets);
     } catch {
       return "";
