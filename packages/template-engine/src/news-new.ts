@@ -4,6 +4,7 @@ import type { TemplateDefinition } from "./index";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
 import { adaptiveImageLayoutScript, escapeEditorialText, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
+import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export const MOKULTUR_NEWS_NEW_IMAGES: TemplateDefinition = {
   id: "tmpl_mokultur_news_new_images",
@@ -59,7 +60,18 @@ export interface MokulturNewsNewInput {
   style?: EditorialStyleOverrides | Record<string, any>;
   /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
+  /**
+   * Editor preview only: each source is an image slot (`image`, `secondaryImage`,
+   * `tertiaryImage` of the slide, see image-slots.ts); empty ones get a placeholder or an add
+   * button. Renders leave it off.
+   */
+  imageSlots?: boolean;
+  /** The slide whose slots the preview marks. */
+  slideId?: string;
 }
+
+/** The slide keys of the three sources, in order. */
+const SOURCE_KEYS = ["image", "secondaryImage", "tertiaryImage"] as const;
 
 function crop(value?: number): number {
   const number = Number(value);
@@ -74,7 +86,23 @@ function panelMarkup(images: MokulturNewsNewImage[]): string {
   )).join("");
 }
 
+/**
+ * The editor preview's media: the filled sources as panels (each marked with its own slot, so a
+ * gap keeps "Gambar 3" on the third source), a placeholder when none is filled, and an add button
+ * per empty source.
+ */
+function slotPanelMarkup(images: MokulturNewsNewImage[], slots: SlideSlots): string {
+  const sources = SOURCE_KEYS.map((key, index) => ({ key, label: `Gambar ${index + 1}`, image: images[index] }));
+  const filled = sources.filter((source) => source.image?.url);
+  const panels = filled.length
+    ? filled.map((source, index) => `<div class="panel panel-${index + 1}"${slideSlotAttrs(slots, source.key, source.label, false)}><img src="${escapeEditorialText(source.image.url)}" alt="" style="object-position:${crop(source.image.cropX)}% ${crop(source.image.cropY)}%"></div>`).join("")
+    : `<div class="missing" style="position:relative"${slideSlotAttrs(slots, "image", "Gambar 1", true)}>${imageSlotPlaceholder(true, "inset:0", "lg")}</div>`;
+  const add = sources.filter((source) => !source.image?.url && (filled.length || source.key !== "image")).map((source) => slideSlotAddButton(slots, source.key, source.label, source.key !== "image")).join("");
+  return panels + imageSlotAddRow(add, "right:2.6cqw;bottom:2.6cqw;justify-content:flex-end");
+}
+
 export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
+  const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const images = input.images.filter((image) => image?.url).slice(0, 3);
   const count = Math.max(1, images.length);
   const styles = resolveEditorialStyles({ logoPosition: "center", ...input.style }, "news-new");
@@ -99,8 +127,8 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
   .source{width:94%;margin-top:1.4%;font-family:${fontFamily(styles.source.fontFamily)};font-size:${(styles.source.fontSize || 18) / 10.8}cqw;line-height:1.25;font-weight:${styles.source.fontWeight};color:${styles.source.color};text-align:${styles.source.textAlign};overflow-wrap:anywhere}.summary{width:94%;margin:2.3% 0 0;font-family:${fontFamily(styles.summary.fontFamily)};font-size:${(styles.summary.fontSize || 24) / 10.8}cqw;line-height:${styles.summary.lineHeight};font-weight:${styles.summary.fontWeight};color:${styles.summary.color};text-align:${styles.summary.textAlign};overflow-wrap:anywhere}
   .footer{width:100%;margin-top:auto}
   ${editorialDecorationCss(styles, ".highlight")}
-  </style></head><body><main data-adaptive-canvas data-adaptive-frame data-media-max="783" data-media-min="548" data-headline-min="28">
-    <div class="media count-${count}" data-adaptive-media>${panelMarkup(images)}</div>
+  </style>${imageSlotHead(slots.on)}</head><body><main data-adaptive-canvas data-adaptive-frame data-media-max="783" data-media-min="548" data-headline-min="28">
+    <div class="media count-${count}" data-adaptive-media>${slots.on ? slotPanelMarkup(input.images, slots) : panelMarkup(images)}</div>
     ${styles.logoVisible && logo ? `<div class="logo-tile" style="transform:translateX(-50%) scale(${styles.logoScale});transform-origin:center top"><img src="${logo}" alt="${escapeEditorialText(primaryLogoName(brand))}"></div>` : ""}
     <section class="copy" data-adaptive-copy>
       ${brandLine}
@@ -108,7 +136,7 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
       <h1 data-adaptive-headline data-auto-fit="${styles.headline.autoFit}">${formatEditorialText(headline)}</h1>
       ${source ? `<div class="source">${escapeEditorialText(source)}</div>` : ""}
       ${summary ? `<p class="summary">${escapeEditorialText(summary)}</p>` : ""}
-      <div class="footer">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl }, 2.78)}</div>
+      <div class="footer">${editorialFooterHtml(styles, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 2.78)}</div>
     </section>
   </main>${adaptiveImageLayoutScript()}${editorialHighlightScript(styles)}</body></html>`;
 }

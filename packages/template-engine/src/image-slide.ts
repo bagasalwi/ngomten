@@ -97,7 +97,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   if (design === "fact-card") {
     return renderMokulturFactCardHtml({
       highlight: text(c.badge), headline, facts: text(c.facts), source: text(c.source),
-      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin,
+      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId,
     });
   }
 
@@ -109,7 +109,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
         { url: images.secondary || "", cropX: num(c.secondaryCropX), cropY: num(c.secondaryCropY) },
         { url: images.tertiary || "", cropX: num(c.tertiaryCropX), cropY: num(c.tertiaryCropY) },
       ],
-      logoUrl, footerUrl, brand, style, fontOrigin,
+      logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId,
     });
   }
 

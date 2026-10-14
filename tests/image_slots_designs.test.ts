@@ -1,7 +1,106 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { renderImageSlideHtml } from "../packages/template-engine/src";
+import { IMAGE_DESIGNS, IMAGE_SLOT_PLACEHOLDER, parseSlideSlot, renderImageSlideHtml, slideSlotId, type ImageSlideInput } from "../packages/template-engine/src";
 import { designCases } from "./image_slots_designs.fixtures";
+
+/** The slots a preview document marks: id, then ":empty" and ":optional" flags, in document order. */
+const slotsOf = (html: string) => [...html.matchAll(/data-slot="([^"]+)"([^>]*)>/g)]
+  .map((m) => `${m[1]}${m[2].includes(" data-slot-empty") ? ":empty" : ""}${m[2].includes(" data-slot-optional") ? ":optional" : ""}`);
+const placeholders = (html: string) => html.split(IMAGE_SLOT_PLACEHOLDER).length - 1;
+const preview = (input: ImageSlideInput) => renderImageSlideHtml({ ...input, imageSlots: true, slideId: "sld_17_2_ab" });
+const S = (key: string) => `slides.sld_17_2_ab.${key}`;
+const cases = new Map(designCases().map((c) => [c.name, c.input]));
+const at = (name: string) => cases.get(name)!;
+
+describe("slide slot ids", () => {
+  test("address the slide and key, and parse back", () => {
+    expect(slideSlotId("sld_1700000000_1_x9z", "image")).toBe("slides.sld_1700000000_1_x9z.image");
+    expect(slideSlotId("sld_1", "secondaryImage")).toBe("slides.sld_1.secondaryImage");
+    // Without a usable slide id the slot is the bare key.
+    expect(slideSlotId(undefined, "tertiaryImage")).toBe("tertiaryImage");
+    expect(slideSlotId("bad id.with dots", "image")).toBe("image");
+    expect(parseSlideSlot("slides.sld_1.footer")).toEqual({ slideId: "sld_1", key: "footer" });
+    expect(parseSlideSlot("image")).toEqual({ slideId: null, key: "image" });
+    for (const bad of ["rows.1.still", "slides.sld_1.cover", "slides..image", "slides.sld_1.image.x", "", null]) expect(parseSlideSlot(bad as any)).toBeNull();
+  });
+});
+
+describe("image slots in every single-image and carousel design (preview only)", () => {
+  const designs = [...new Map(IMAGE_DESIGNS.filter((d) => d.design !== "ranking-list").map((d) => [d.id, d])).values()];
+
+  test("every design marks the slide's main image on every slide type, with a placeholder only when empty", () => {
+    for (const definition of designs) {
+      const types = definition.allowedModes.includes("carousel") ? ["cover", "textImage", "quote", "closing", "fullImage"] : ["cover"];
+      for (const type of types) {
+        const full = preview(at(`${definition.id}/${type}/full`));
+        const empty = preview(at(`${definition.id}/${type}/empty`));
+        expect(slotsOf(full)[0]).toBe(S("image"));
+        expect(slotsOf(empty)[0]).toBe(`${S("image")}:empty`);
+        expect(placeholders(full)).toBe(0);
+        expect(placeholders(empty)).toBe(1);
+        expect(full.indexOf("<script data-image-slots>")).toBeLessThan(full.indexOf("</head>"));
+        expect(full.indexOf("<script data-image-slots>")).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("renders and exports carry no slot markup", () => {
+    for (const c of designCases()) {
+      const html = renderImageSlideHtml({ ...c.input, slideId: "sld_17_2_ab" });
+      expect(html).not.toContain("data-slot");
+      expect(html).not.toContain("ms-slot");
+      expect(html).not.toContain(IMAGE_SLOT_PLACEHOLDER);
+    }
+  });
+
+  test("the slots per design", () => {
+    const expected: Record<string, string[]> = {
+      "tmpl_mokultur_single_image/cover/full": [S("image")],
+      "tmpl_mokultur_news_poster_images/cover/full": [S("image")],
+      "tmpl_mokultur_white_images/cover/full": [S("image")],
+      // Spotlight and Editorial V1: the inset, or a "+ Foto inset" button without one.
+      "tmpl_mokultur_spotlight_images/cover/full": [S("image"), S("secondaryImage")],
+      "tmpl_mokultur_spotlight_images/cover/primary-only": [S("image"), `${S("secondaryImage")}:empty:optional`],
+      "tmpl_carousel_mokultur_v1/textImage/full": [S("image"), S("secondaryImage")],
+      "tmpl_carousel_mokultur_v1/fullImage/full": [S("image")],
+      "tmpl_mokultur_news_new_images/cover/full": [S("image"), S("secondaryImage"), S("tertiaryImage")],
+      "tmpl_mokultur_fact_card_images/cover/full": [S("image")],
+      "tmpl_mokultur_cinema_images/cover/full": [S("image")],
+      "tmpl_mokultur_notes_images/closing/full": [S("image")],
+      // A custom footer: its slot (a placeholder until uploaded) in the designs that draw a footer.
+      "tmpl_mokultur_single_image/cover/custom-footer": [S("image"), S("footer")],
+      "tmpl_mokultur_white_images/cover/custom-footer-empty": [S("image"), `${S("footer")}:empty:optional`],
+      "tmpl_mokultur_news_new_images/cover/custom-footer-empty": [S("image"), S("secondaryImage"), S("tertiaryImage"), `${S("footer")}:empty:optional`],
+      "tmpl_mokultur_spotlight_images/cover/custom-footer-empty": [S("image"), S("secondaryImage")],
+    };
+    for (const [name, slots] of Object.entries(expected)) expect([name, slotsOf(preview(at(name)))]).toEqual([name, slots]);
+    expect(placeholders(preview(at("tmpl_mokultur_white_images/cover/custom-footer-empty")))).toBe(1);
+  });
+
+  test("News New: each source keeps its own slot when another is empty", () => {
+    const expected: Record<number, string[]> = {
+      0: [`${S("image")}:empty`, `${S("secondaryImage")}:empty:optional`, `${S("tertiaryImage")}:empty:optional`],
+      1: [S("image"), `${S("secondaryImage")}:empty:optional`, `${S("tertiaryImage")}:empty:optional`],
+      // Only the second source: it fills the first panel but stays "Gambar 2"; Gambar 1 is required.
+      2: [S("secondaryImage"), `${S("image")}:empty`, `${S("tertiaryImage")}:empty:optional`],
+      5: [S("image"), S("tertiaryImage"), `${S("secondaryImage")}:empty:optional`],
+      7: [S("image"), S("secondaryImage"), S("tertiaryImage")],
+    };
+    for (const [mask, slots] of Object.entries(expected)) expect(slotsOf(preview(at(`news-new/mask-${mask}`)))).toEqual(slots);
+    const html = preview(at("news-new/mask-2"));
+    expect(html).toContain('data-slot-label="Gambar 2"');
+    expect(html).toContain("panel panel-1");
+    expect(html).not.toContain("panel panel-2");
+  });
+
+  test("the preview keeps the render's composition", () => {
+    // Same layout classes and images as the render; only slot markup is added.
+    const strip = (html: string) => html.replace(/<style data-image-slots>[\s\S]*?<\/script>/, "").replace(/ data-slot[a-z-]*(="[^"]*")?/g, "").replace(/<div class="ms-slot-adds"[\s\S]*?<\/div><\/div>/g, "").replace(' style="position:relative"', "");
+    for (const name of ["tmpl_mokultur_single_image/cover/full", "tmpl_mokultur_white_images/cover/full", "tmpl_mokultur_spotlight_images/cover/full", "news-new/mask-5", "tmpl_mokultur_fact_card_images/cover/full", "tmpl_mokultur_cinema_images/cover/full", "tmpl_mokultur_news_poster_images/fullImage/full"]) {
+      expect([name, strip(preview(at(name)))]).toEqual([name, renderImageSlideHtml({ ...at(name), slideId: "sld_17_2_ab" })]);
+    }
+  });
+});
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
