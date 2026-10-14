@@ -82,6 +82,7 @@ describe.skipIf(!allowed)("ranking list (database)", () => {
         const ids = outputs.map((o: any) => o.id);
         await db.delete(schema.renders).where(inArray(schema.renders.outputId, ids)).catch(() => undefined);
         await db.delete(schema.carouselSlides).where(inArray(schema.carouselSlides.outputId, ids)).catch(() => undefined);
+        await db.delete(schema.auditLogs).where(inArray(schema.auditLogs.entityId, ids)).catch(() => undefined);
       }
       await db.delete(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, contentId)).catch(() => undefined);
       await db.delete(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId)).catch(() => undefined);
@@ -89,6 +90,8 @@ describe.skipIf(!allowed)("ranking list (database)", () => {
       await db.delete(schema.contents).where(eq(schema.contents.id, contentId)).catch(() => undefined);
     }
     for (const key of storageKeys) await storage.delete(key).catch(() => undefined);
+    // Local storage keeps the emptied content/<id> folders; remove them too.
+    if (process.env.STORAGE_LOCAL_DIR) for (const contentId of contents) await fs.rm(path.join(process.env.STORAGE_LOCAL_DIR, "content", contentId), { recursive: true, force: true }).catch(() => undefined);
     if (user) await db.delete(schema.users).where(eq(schema.users.id, user.id)).catch(() => undefined);
     await fs.rm(tmp, { recursive: true, force: true }).catch(() => undefined);
     await mods.renderer.closeBrowser?.().catch?.(() => undefined);
