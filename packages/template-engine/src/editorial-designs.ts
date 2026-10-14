@@ -2,11 +2,12 @@ import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "pop-culture-spotlight" | "culture-collage";
+import { defaultRankingContent } from "./ranking-list";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
@@ -17,6 +18,8 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_news_new_images", name: "News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
   { id: "tmpl_mokultur_fact_card_images", name: "Kartu Fakta", design: "fact-card", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  // One still per row (ranking-list.ts): up to eight rows in the 9:16 story format.
+  { id: "tmpl_ranking_list_images", name: "Ranking List", design: "ranking-list", allowedModes: ["single"], maxSingleSources: 8 },
   { id: "tmpl_mokultur_cinema_images", name: "Cinema", design: "cinema", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_carousel_mokultur_v1", name: "Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
@@ -28,6 +31,8 @@ export function easyImageTemplate(id: unknown): ImageDesignDefinition | undefine
 }
 /** Empty cover for easy mode: the template's placeholder until the five fields are filled. */
 export function easyCoverContent(design: ImageDesignDefinition["design"], author = ""): Record<string, unknown> {
+  // The ranking list keeps its rows in the cover content; it starts with the sample list.
+  if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
     badge: "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
     ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
@@ -43,7 +48,7 @@ export function isPopCultureReel(value: string): value is "pop-culture-spotlight
 export function editorialOutputDefaults(slug?: string): Record<string, unknown> {
   return getBuiltInTemplateDefaults(slug);
 }
-export function imageDesignForTemplate(id?: string): "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | undefined {
+export function imageDesignForTemplate(id?: string): ImageDesignDefinition["design"] | undefined {
   return IMAGE_DESIGNS.find(d => d.id === id)?.design;
 }
 export function resolveEditorialAsset<T extends { id: string; type: string; storageKey: string }>(reference: string | undefined, owned: T[]): T | undefined {
@@ -121,6 +126,11 @@ export interface EditorialInput {
   overlay?: boolean | string;
   /** Origin of /fonts-cors/google/ (editorialFontCss); empty = the page's own, renderers pass RENDER_ASSET_ORIGIN. */
   fontOrigin?: string;
+  /** Designs that read the whole slide content (ranking-list: rows, value options). */
+  content?: Record<string, any>;
+  /** Ranking list: resolved still and title-logo URL per stored row. */
+  rowImageUrls?: Array<string | undefined>;
+  rowLogoUrls?: Array<string | undefined>;
 }
 
 export function renderFullImageHtml(input: Pick<EditorialInput, "imageUrl" | "cropX" | "cropY" | "headline" | "source" | "fontOrigin"> & { overlay?: unknown; style?: Record<string, any> }): string {

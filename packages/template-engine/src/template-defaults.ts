@@ -21,6 +21,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_mokultur_spotlight_images: "mokultur-spotlight-images",
   tmpl_mokultur_news_new_images: "mokultur-news-new-images",
   tmpl_mokultur_fact_card_images: "mokultur-fact-card-images",
+  tmpl_ranking_list_images: "ranking-list-images",
   tmpl_pop_culture_spotlight_reels: "pop-culture-spotlight",
   tmpl_culture_collage_reels: "culture-collage",
   tmpl_news_headline_atas: "berita-headline-atas",
@@ -79,6 +80,11 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
       source: { fontFamily: "inter", fontSize: 16, fontWeight: 500, color: "#555555", textAlign: "left" },
       logoScale: 1, logoVisible: true, logoPosition: "left",
     },
+  },
+  // Ranking List (ranking-list.ts): rows and texts are per output; the format and look are defaults.
+  "ranking-list-images": {
+    width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic",
+    editorialStyle: { rankingFormat: "4:5", rankingRowGap: 14, rankingDarken: 70, rankingDesaturate: 45, rankingValueStyle: "outline", rankingValueFont: "rounded", rankingTitleFont: "condensed", rankingLogos: "dual" },
   },
   "mokultur-news-new-images": {
     width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", variantId: "classic",

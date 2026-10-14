@@ -4,9 +4,10 @@ import { renderCinemaImageHtml } from "./cinema-images";
 import { renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
+import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -26,7 +27,11 @@ export interface ImageSlideInput {
   slideType?: string;
   content: Record<string, any>;
   /** URL gambar yang sudah di-resolve oleh pemanggil (storage URL, route renderer, dsb). */
-  images: { primary?: string; secondary?: string; tertiary?: string };
+  images: {
+    primary?: string; secondary?: string; tertiary?: string;
+    /** Ranking list: the still and the title logo of each stored row (content.rows order). */
+    rows?: Array<string | undefined>; rowLogos?: Array<string | undefined>;
+  };
   /** The workspace brand's main logo (resolved URL or data URI); empty = no logo. */
   logoUrl?: string;
   /** The brand's second logo, for designs with a double-logo option. */
@@ -70,6 +75,10 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
       headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin,
     });
+  }
+
+  if (design === "ranking-list") {
+    return renderRankingListHtml({ content: c, style, rowImages: images.rows, rowLogos: images.rowLogos, brand, logoUrl, logoAltUrl: input.logoAltUrl, fontOrigin });
   }
 
   if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin });

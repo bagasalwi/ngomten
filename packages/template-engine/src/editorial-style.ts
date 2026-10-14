@@ -4,6 +4,7 @@ import { INTER_FONT_FACE } from "./fonts/inter";
 import { nunitoSansFontFaces } from "./fonts/nunito-sans";
 export { FONTS_CORS_PATH } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
+import { validateRankingStyle } from "./ranking-list";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
@@ -291,6 +292,9 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.footerScale !== undefined && (!Number.isFinite(Number(value.footerScale)) || Number(value.footerScale) < 0.4 || Number(value.footerScale) > 1.8)) return "footerScale must be between 0.4 and 1.8";
   if (value.footerAlign !== undefined && !alignments.has(value.footerAlign)) return "footerAlign must be left, center, or right";
   if (value.gradientStrength !== undefined && (!Number.isFinite(Number(value.gradientStrength)) || Number(value.gradientStrength) < 0 || Number(value.gradientStrength) > 100)) return "gradientStrength must be between 0 and 100";
+  // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
+  const rankingIssue = validateRankingStyle(value);
+  if (rankingIssue) return rankingIssue;
   for (const key of ["headline", "category", "source", "summary", "byline"]) {
     const style = value[key];
     if (!style) continue;
