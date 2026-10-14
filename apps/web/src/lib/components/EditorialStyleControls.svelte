@@ -334,7 +334,8 @@
   {/if}
 
   {#if showFooter}
-    <div class="esc-group row g-3">
+    <!-- data-slot-control: the editor reveals and outlines this group when the preview's footer slot is selected. -->
+    <div class="esc-group row g-3" data-slot-control="footer">
       <div class="col-12">
         <label class="ins-label">Footer
           <select aria-label="Isi footer" class="form-select" value={(value as any).footerType || ""} on:change={(event) => setTop("footerType", event.currentTarget.value || undefined)}>
