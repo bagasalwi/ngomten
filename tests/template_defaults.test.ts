@@ -39,3 +39,12 @@ describe("template design defaults", () => {
     expect(validateTemplateDefaultConfig({ cardBg: "#123456", mediaScale: 1.2 })).toBeNull();
   });
 });
+
+import { pickTemplateDefaultConfig as pickDefaults, validateTemplateDefaultConfig as validateDefaults } from "../packages/template-engine/src/template-defaults";
+test("an empty colour left over from another template does not block saving a default", () => {
+  // Outputs switched between templates can carry cardBg: "" (unset); it must neither fail nor be saved.
+  expect(validateDefaults({ layoutStyle: "music-now-playing", cardBg: "" })).toBeNull();
+  expect("cardBg" in pickDefaults({ cardBg: "", cardOffsetY: 10 })).toBe(false);
+  expect(pickDefaults({ cardBg: "#0F172A" }).cardBg).toBe("#0F172A");
+  expect(validateDefaults({ cardBg: "red" })).toContain("heks enam digit");
+});

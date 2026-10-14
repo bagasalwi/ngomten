@@ -137,10 +137,13 @@ export function resolveTemplateConfig(templateIdOrSlug: string | undefined, stor
   return { ...getBuiltInTemplateDefaults(templateIdOrSlug), ...(brand ? brandTemplateDefaults(templateSlug(templateIdOrSlug), brand) : {}), ...(stored || {}), ...(explicit || {}) };
 }
 
+/** Colour keys left empty ("") mean "not set": they keep the template's own colour. */
+const isEmptyColor = (key: string, value: unknown) => value === "" && /(Bg|Color)$/.test(key);
+
 export function pickTemplateDefaultConfig(config: TemplateDesignConfig): TemplateDesignConfig {
   const picked: TemplateDesignConfig = {};
   for (const key of TEMPLATE_DEFAULT_KEYS) {
-    if (config[key] !== undefined) picked[key] = config[key];
+    if (config[key] !== undefined && !isEmptyColor(key, config[key])) picked[key] = config[key];
   }
   return picked;
 }
@@ -162,7 +165,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   for (const key of Object.keys(value)) {
     if (key === "__proto__" || key === "constructor" || key === "prototype") return "unsupported config key";
   }
-  if (value.cardBg !== undefined && (typeof value.cardBg !== "string" || !/^#[0-9a-f]{6}$/i.test(value.cardBg))) return "cardBg must be a six-digit hex color";
+  if (value.cardBg !== undefined && value.cardBg !== "" && (typeof value.cardBg !== "string" || !/^#[0-9a-f]{6}$/i.test(value.cardBg))) return "Warna kartu (cardBg) harus kode heks enam digit, misalnya #0F172A.";
   const enumFields: Record<string, string[]> = {
     aspectRatio: ["9:16", "4:5", "1:1"],
     mediaFit: ["contain", "cover", "blur-backdrop"],
