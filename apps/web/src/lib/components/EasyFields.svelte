@@ -9,6 +9,7 @@
   import { easyFramingCurrent, easyFramingPatch, type EasyField } from "@mokusocial/template-engine";
   import { capitalizeWords } from "$lib/text";
   import Icon from "./Icon.svelte";
+  import FactsListEditor from "./FactsListEditor.svelte";
 
   export let fields: readonly EasyField[] = [];
   /** Current values, keyed by `keyFor(field)`. */
@@ -59,6 +60,12 @@
           <span class="form-check-label">{field.label}</span>
         </label>
         {#if field.hint}<p class="easy-field__hint">{field.hint}</p>{/if}
+      </div>
+    {:else if field.kind === "facts"}
+      <div class="easy-field" role="group" aria-labelledby={`${id(field)}-label`}>
+        <span class="easy-field__label" id={`${id(field)}-label`}>{field.label}</span>
+        {#if field.hint}<p class="easy-field__hint">{field.hint}</p>{/if}
+        <FactsListEditor facts={values[keyFor(field)] || []} idPrefix={id(field)} {disabled} on:change={(event) => set(field, event.detail)} />
       </div>
     {:else if field.kind === "framing" && field.presets}
       {@const current = easyFramingCurrent(field.presets, values, defaults)}

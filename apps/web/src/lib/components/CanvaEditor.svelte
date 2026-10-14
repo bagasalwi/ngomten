@@ -16,6 +16,11 @@
   import HighlightPanel from "./HighlightPanel.svelte";
   import HighlightControls from "./HighlightControls.svelte";
   import HighlightPreview from "./HighlightPreview.svelte";
+  import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_OUTPUT_KEYS, REELS_TEXT_LIMITS, isReelsCompare, isReelsDesign, reelsDesignOf, resolveReelsDesign, validateReelsDesign } from "@mokusocial/template-engine";
+  import ReelsDesignPanel from "./ReelsDesignPanel.svelte";
+  import ReelsDesignControls from "./ReelsDesignControls.svelte";
+  import ReelsDesignPreview from "./ReelsDesignPreview.svelte";
+  import CompareMediaPicker from "./CompareMediaPicker.svelte";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
@@ -99,6 +104,7 @@
     { ...REELS_CARD_DEFAULTS, ...brandTemplateDefaults("mokultur-reels-card", brand), id: "mokultur-reels-card", name: templateName(REELS_CARD_ID, "Reels Card"), icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
     { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), id: "mokultur-music-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
     ...MUSIC_LAYOUTS.map((layout): Record<string, any> => ({ ...MUSIC_LAYOUT_DEFAULTS[layout.kind], layoutStyle: layout.slug, ...brandTemplateDefaults(layout.slug, brand), id: layout.slug, name: templateName(layout.id, layout.name), icon: "music", desc: layout.desc, variantId: "classic" })),
+    ...REELS_DESIGNS.map((design): Record<string, any> => ({ ...REELS_DESIGN_DEFAULTS[design.kind], ...brandTemplateDefaults(design.slug, brand), id: design.slug, name: templateName(design.id, design.name), icon: design.kind === "compare" ? "columns" : design.kind === "facts" ? "newspaper" : "message", desc: design.desc, variantId: "classic" })),
     { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
@@ -349,6 +355,10 @@
     // Generic fallbacks above (footer "text", main logo…) do not apply to this layout.
     config = { ...config, ...resolveHighlight({ ...initialDefaults, ...output?.config }) };
   }
+  if (isReelsDesign(output?.templateId) || isReelsDesign(output?.config?.layoutStyle)) {
+    // Reels Quote / Compare / Facts: their own texts and design; the generic fallbacks above do not apply.
+    config = { ...config, ...resolveReelsDesign({ ...initialDefaults, ...output?.config }, isReelsDesign(output?.templateId) ? output.templateId : output?.config?.layoutStyle, brand) };
+  }
   let cardPreviewIssue = "";
   // Auto subtitles: resolved lines (edited copy or transcript) and the row being edited.
   let subtitleLines: any[] = [];
@@ -356,8 +366,14 @@
   let saveError = "";
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
 
+  // Media added in this editor (Compare's media B: uploads and imported links) until the page reloads.
+  let addedAssets: any[] = [];
+  $: allAssets = [...(assets || []), ...addedAssets.filter((added) => !(assets || []).some((a) => a.id === added.id))];
   // Video frames (role "frame") are cover candidates, not media for the reel itself.
-  $: sourceAssets = (assets || []).filter((a) => !isRenderedRole(a.role) && a.role !== "frame");
+  $: sourceAssets = allAssets.filter((a) => !isRenderedRole(a.role) && a.role !== "frame");
+  // Compare's media B may also be a video frame.
+  $: secondaryChoices = allAssets.filter((a) => !isRenderedRole(a.role));
+  $: secondaryAsset = isReelsCompare(config.layoutStyle) ? secondaryChoices.find((a) => a.id === config.secondaryAssetId) || null : null;
   $: coverImageAssets = (assets || []).filter((a) => a.type === "image" && !isRenderedRole(a.role));
   $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
@@ -566,6 +582,16 @@
       triggerAutoSave();
       return;
     }
+    if (isReelsDesign(preset.layoutStyle)) {
+      const design = reelsDesignOf(preset.layoutStyle)!;
+      const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
+      // Quotes, media B, headlines and facts stay with this output across these designs.
+      const keys = [...new Set(Object.values(REELS_OUTPUT_KEYS).flat())];
+      const keep = Object.fromEntries(keys.filter(key => config[key] !== undefined && (key !== "headline" || String(config[key]).length <= REELS_TEXT_LIMITS.headline)).map(key => [key, config[key]]));
+      config = { ...config, ...REELS_DESIGN_DEFAULTS[design.kind], ...brandTemplateDefaults(design.slug, brand), ...stored, ...keep, layoutStyle: design.slug, mediaAssetId: config.mediaAssetId, variantId: "classic" };
+      triggerAutoSave();
+      return;
+    }
     if (isHighlight(preset.layoutStyle)) {
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
       // Headline, label, source and media stay with this output when switching back and forth.
@@ -630,6 +656,8 @@
 
   onMount(() => {
     let changed = false;
+    // Reels Quote / Compare / Facts keep their own texts (no caption headline or copyright fill-in).
+    if (isReelsDesign(config.layoutStyle)) return;
     if (
       config.layoutStyle === "mokultur-white" &&
       aiCopyright &&
@@ -685,6 +713,10 @@
       saveError = validateHighlight(config) || "";
       if (saveError) return;
     }
+    if (isReelsDesign(config.layoutStyle)) {
+      saveError = validateReelsDesign(config) || "";
+      if (saveError) return;
+    }
     saveTimeout = setTimeout(async () => {
       isSaving = true;
       try {
@@ -738,6 +770,13 @@
     }
     if (isHighlight(config.layoutStyle)) {
       const issue = validateHighlight(config) || cardPreviewIssue;
+      if (issue) { saveError = issue; return; }
+      clearTimeout(saveTimeout);
+      try { await onSave(config, activeTemplateId); saveError = ""; }
+      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
+    }
+    if (isReelsDesign(config.layoutStyle)) {
+      const issue = validateReelsDesign(config, { forRender: true }) || cardPreviewIssue;
       if (issue) { saveError = issue; return; }
       clearTimeout(saveTimeout);
       try { await onSave(config, activeTemplateId); saveError = ""; }
@@ -814,7 +853,7 @@
         <button
           type="button"
           aria-pressed={config.aspectRatio === option.value}
-          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle) || isMusicLayout(config.layoutStyle) || isHighlight(config.layoutStyle))}
+          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle) || isMusicLayout(config.layoutStyle) || isHighlight(config.layoutStyle) || isReelsDesign(config.layoutStyle))}
           title={option.hint}
           on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
         >{option.value}</button>
@@ -844,7 +883,9 @@
         {#if content?.sourceUrl && isVideo}
           <button type="button" role="menuitem" on:click={checkBetterSource}><Icon name="search" size={16} />Cek kualitas sumber</button>
         {/if}
-        <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
+        {#if !isReelsDesign(config.layoutStyle)}
+          <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
+        {/if}
         {#if renderedCoverAsset}
           <a role="menuitem" href="/api/storage/{renderedCoverAsset.storageKey}?download=1&filename={encodeURIComponent(renderedCoverAsset.originalFilename || 'cover.jpg')}" download={renderedCoverAsset.originalFilename || "cover.jpg"}><Icon name="image" size={16} />Unduh cover<small>JPEG</small></a>
         {/if}
@@ -920,6 +961,8 @@
           <MusicLayoutPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isReelsDesign(config.layoutStyle)}
+          <ReelsDesignPanel value={config} outputId={output?.id} contentId={content?.id} assetId={currentAsset?.id ?? null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <section class="ins-section" aria-labelledby="reels-headline-heading" on:focusin={() => selectClassic("headline")}>
           <div class="ins-heading">
@@ -1066,9 +1109,17 @@
           <HighlightControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <HighlightControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
+        {#if isReelsDesign(config.layoutStyle)}
+          {#if isReelsCompare(config.layoutStyle)}
+            <CompareMediaPicker value={config} contentId={content?.id || ""} assets={secondaryChoices} mainAssetId={currentAsset?.id ?? null}
+              on:change={e => { config = e.detail; triggerAutoSave(); }} on:asset={e => { addedAssets = [...addedAssets.filter((a) => a.id !== e.detail.id), e.detail]; }} />
+          {/if}
+          <ReelsDesignControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <ReelsDesignControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {/if}
 
         <section class="ins-section reels-media">
-          <div class="ins-heading"><h3>Media sumber</h3><span class="form-hint">{sourceAssets.length} file</span></div>
+          <div class="ins-heading"><h3>{isReelsCompare(config.layoutStyle) ? "Media A" : "Media sumber"}</h3><span class="form-hint">{sourceAssets.length} file</span></div>
           {#if sourceAssets.length === 0}
             <p class="form-hint">Belum ada media. Tambahkan link atau unggah file di tab Sumber.</p>
           {:else}
@@ -1101,7 +1152,7 @@
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
-        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle)}
+        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle)}
           {#if isClassicWhite}
             <section class="ins-section">
               <div class="ins-heading">
@@ -1323,7 +1374,7 @@
       {/if}
     </div>
 
-    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
         <button type="button" on:click={togglePlayVideo} class="btn btn-sm btn-outline-secondary">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
@@ -1343,6 +1394,8 @@
           <MusicLayoutPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isReelsDesign(config.layoutStyle)}
+          <ReelsDesignPreview {config} asset={currentAsset} secondary={secondaryAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <!-- Interactive Canvas Container (Simulating 1080x1920 or 1080x1350) -->
         <ScaledPreview
