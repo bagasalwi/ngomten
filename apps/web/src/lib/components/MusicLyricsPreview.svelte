@@ -5,19 +5,20 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
+  import { liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { MUSIC_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, musicSelection, onCanvas, type MusicPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
+  import VideoBackdrop from "./VideoBackdrop.svelte";
   export let config: Record<string, any>;
   export let asset: any = null;
   export let showSafeZone = false;
   const dispatch = createEventDispatcher();
   let iframe: HTMLIFrameElement;
   let video: HTMLVideoElement;
-  let mirror: HTMLVideoElement;
   let stage: HTMLDivElement;
   let time = 0, playing = false, measuredDuration = 0;
   let layoutIssue = "", mediaIssue = "";
@@ -30,6 +31,9 @@
   $: validationIssue = validateMusicLyrics(c, { duration });
   // The static layer only changes with design/song fields, not with every lyric edit.
   $: html = validationIssue ? "" : renderMusicLyricsHtml({ ...c, lyrics: { status: "ready", lines: [] } }, brandRenderAssets($workspaceBrand));
+  // The frame keeps its document (liveDocument); the attribute only carries the first one.
+  let srcdoc: string | undefined;
+  $: if (srcdoc === undefined) srcdoc = html;
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? 'Pilih media utama sebelum render.' : '');
   $: dispatch('validation', issue);
   $: lines = effectiveLyricLines(c, duration);
@@ -91,14 +95,13 @@
   function seek(next: number) {
     time = Math.max(0, Math.min(next, duration));
     if (video) video.currentTime = time;
-    if (mirror) mirror.currentTime = time;
   }
   async function toggle() {
     if (!asset) return;
     try {
       if (isVideo && video) {
-        if (playing) { video.pause(); mirror?.pause(); playing = false; }
-        else { await video.play(); await mirror?.play(); playing = true; }
+        if (playing) { video.pause(); playing = false; }
+        else { await video.play(); playing = true; }
       } else playing = !playing;
     } catch { mediaIssue = 'Video tidak dapat diputar. Periksa format media.'; }
   }
@@ -266,13 +269,12 @@
         if (isVideo && video) {
           time = video.currentTime;
           if (time >= duration) seek(0);
-          if (mirror && Math.abs(mirror.currentTime - time) > .1) mirror.currentTime = time;
         } else time = (time + (now - last) / 1000) % duration;
       }
       last = now; frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); video?.pause(); mirror?.pause(); musicSelection.set(null); };
+    return () => { cancelAnimationFrame(frame); video?.pause(); musicSelection.set(null); };
   });
 </script>
 
@@ -286,7 +288,7 @@
       {#if asset}
         {#if c.mediaFit === 'blur-backdrop'}
           {#if isVideo}
-            <video bind:this={mirror} src="/api/storage/{asset.storageKey}" muted playsinline loop aria-hidden="true" style="position:absolute;width:100%;height:100%;object-fit:cover;filter:blur({c.blurIntensity}px);transform:scale(1.06)"></video>
+            <VideoBackdrop {video} blur={c.blurIntensity} style="position:absolute;width:100%;height:100%;filter:blur({c.blurIntensity}px);transform:scale(1.06)" />
           {:else}<img src="/api/storage/{asset.storageKey}" alt="" style="position:absolute;width:100%;height:100%;object-fit:cover;filter:blur({c.blurIntensity}px);transform:scale(1.06)" />{/if}
         {/if}
         {#if isVideo}
@@ -297,7 +299,7 @@
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media musik" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video musik untuk Reels</div>{/if}
     </div>
-    <iframe bind:this={iframe} title="Preview Music" sandbox="allow-same-origin" srcdoc={html} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
+    <iframe bind:this={iframe} title="Preview Music" sandbox="allow-same-origin" {srcdoc} use:liveDocument={{ html, onupdate: loaded }} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
     <!-- Lyrics overlay mirrors the ASS burn-in (position, outline, karaoke fill, romaji/terjemahan). -->
     <div class="music-lyrics-layer" aria-live="off">{@html lyricsHtml}</div>
     {#if asset}

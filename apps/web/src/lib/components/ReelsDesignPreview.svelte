@@ -6,6 +6,7 @@
   } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
+  import { liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, union, type Box, type CornerResize } from "$lib/element-edit";
   import { cardReelsStepValue } from "$lib/card-reels-edit";
   import { reelsClipMediaStyle, reelsClips, reelsDesignDragPatch, reelsDesignEdgePatch, reelsDesignParts, reelsDesignSelection, reelsDesignSizePatch, reelsPartSizeSpec } from "$lib/reels-design-edit";
@@ -13,6 +14,7 @@
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
+  import VideoBackdrop from "./VideoBackdrop.svelte";
 
   /**
    * Preview of the reels designs (reels-designs.ts): the overlay layers in iframes (the documents the
@@ -31,7 +33,6 @@
 
   let stage: HTMLDivElement;
   const videos: Record<string, HTMLVideoElement | undefined> = {};
-  let mirror: HTMLVideoElement | undefined;
   const frames: Record<string, HTMLIFrameElement | undefined> = {};
   let time = 0, playing = false, measuredA = 0, measuredB = 0;
   let layoutIssue = "", mediaIssue = "";
@@ -61,6 +62,9 @@
     // The units start as at 0 s; the opacities below follow the playhead.
     over: renderReelsDesignHtml(base, "over", assets, { at: 0, duration: 180 }),
   };
+  // The frames keep their documents (liveDocument); the attributes only carry the first ones.
+  let srcdocs: { under: string; over: string } | null | undefined;
+  $: if (srcdocs === undefined) srcdocs = docs;
   $: animations = validationIssue ? [] : reelsUnitAnimations(c, duration);
   $: applyOpacities(animations, time, overVersion);
   $: clips = reelsClips(c);
@@ -147,11 +151,6 @@
       if (Math.abs(video.currentTime - target.time) > (run ? 0.3 : 0.01)) video.currentTime = Math.min(target.time, video.duration);
       if (run && video.paused) video.play().catch(() => (mediaIssue = "Video tidak dapat diputar. Periksa format media."));
       if (!run && !video.paused) video.pause();
-    }
-    if (mirror && mirror.duration) {
-      if (Math.abs(mirror.currentTime - targets.a.time) > (play ? 0.3 : 0.01)) mirror.currentTime = Math.min(targets.a.time, mirror.duration);
-      if (play && targets.a.active && mirror.paused) mirror.play().catch(() => {});
-      if (!(play && targets.a.active) && !mirror.paused) mirror.pause();
     }
   }
   function seek(next: number) {
@@ -271,7 +270,7 @@
       last = now; frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); Object.values(videos).forEach((video) => video?.pause()); mirror?.pause(); reelsDesignSelection.set(null); };
+    return () => { cancelAnimationFrame(frame); Object.values(videos).forEach((video) => video?.pause()); reelsDesignSelection.set(null); };
   });
 </script>
 
@@ -283,11 +282,11 @@
     {#if kind === "quote" && asset}
       <!-- The clip's blurred copy, as ffmpeg's boxblur (σ of two box passes). -->
       <div class="rd-backdrop" aria-hidden="true" style="inset:{-Math.round(blurSigma * 2)}px;filter:blur({blurSigma.toFixed(1)}px)">
-        {#if isVideoA}<video bind:this={mirror} src={mediaSrc(asset)} muted playsinline style="width:100%;height:100%;object-fit:cover"></video>
+        {#if isVideoA}<VideoBackdrop video={videos.a} blur={blurSigma} style="display:block;width:100%;height:100%" />
         {:else}<img src={mediaSrc(asset)} alt="" style="width:100%;height:100%;object-fit:cover" />{/if}
       </div>
     {/if}
-    {#if docs}<iframe bind:this={frames.under} title="Latar template reels" sandbox="allow-same-origin" srcdoc={docs.under} on:load={() => loaded("under")} class="rd-frame"></iframe>{/if}
+    {#if docs}<iframe bind:this={frames.under} title="Latar template reels" sandbox="allow-same-origin" srcdoc={srcdocs?.under} use:liveDocument={{ html: docs.under, onupdate: () => loaded("under") }} on:load={() => loaded("under")} class="rd-frame"></iframe>{/if}
 
     {#each clips as clip (clip.id)}
       {@const media = clip.id === "a" ? asset : secondary}
@@ -305,7 +304,7 @@
       </div>
     {/each}
 
-    {#if docs}<iframe bind:this={frames.over} title="Preview template reels" sandbox="allow-same-origin" srcdoc={docs.over} on:load={() => loaded("over")} class="rd-frame"></iframe>{/if}
+    {#if docs}<iframe bind:this={frames.over} title="Preview template reels" sandbox="allow-same-origin" srcdoc={srcdocs?.over} use:liveDocument={{ html: docs.over, onupdate: () => { applyOpacities(animations, time, overVersion); loaded("over"); } }} on:load={() => loaded("over")} class="rd-frame"></iframe>{/if}
 
     {#if !validationIssue}
       {#each parts as part (part.id)}

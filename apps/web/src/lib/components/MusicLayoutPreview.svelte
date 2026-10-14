@@ -8,6 +8,7 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
+  import { liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, type Box, type CornerResize } from "$lib/element-edit";
   import { cardReelsStepValue } from "$lib/card-reels-edit";
   import { canvasMeasure, musicLayoutDragPatch, musicLayoutLyricsBox, musicLayoutMediaBox, musicLayoutParts, musicLayoutResizeValue, musicLayoutSelection, partSizeSpec } from "$lib/music-layout-edit";
@@ -15,6 +16,7 @@
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
+  import VideoBackdrop from "./VideoBackdrop.svelte";
 
   /**
    * Preview of a music layout (music-layouts.ts): the overlay layers in iframes (the documents the
@@ -29,7 +31,6 @@
 
   let stage: HTMLDivElement;
   let video: HTMLVideoElement;
-  let mirror: HTMLVideoElement;
   const frames: Record<string, HTMLIFrameElement> = {};
   let time = 0, playing = false, measuredDuration = 0;
   let layoutIssue = "", mediaIssue = "";
@@ -52,6 +53,9 @@
   $: assets = brandRenderAssets($workspaceBrand);
   $: layers = validationIssue ? [] : musicLayoutLayers(base).filter((layer) => layer !== "knob");
   $: docs = Object.fromEntries(layers.map((layer) => [layer, renderMusicLayoutHtml({ ...base, lyrics: { status: "ready", lines: [] } }, layer, assets, { duration })])) as Record<string, string>;
+  // The frames keep their documents (liveDocument); the attributes only carry the first ones.
+  let srcdocs: Record<string, string> | undefined;
+  $: if (srcdocs === undefined) srcdocs = docs;
   $: lines = effectiveLyricLines(c, duration);
   $: lyricsHtml = validationIssue ? "" : musicLayoutLyricsHtml(c, lines, time, measure);
   $: media = musicLayoutMediaBox(c);
@@ -131,14 +135,13 @@
   function seek(next: number) {
     time = Math.max(0, Math.min(next, duration));
     if (video) video.currentTime = time;
-    if (mirror) mirror.currentTime = time;
   }
   async function toggle() {
     if (!asset) return;
     try {
       if (isVideo && video) {
-        if (playing) { video.pause(); mirror?.pause(); playing = false; }
-        else { await video.play(); await mirror?.play(); playing = true; }
+        if (playing) { video.pause(); playing = false; }
+        else { await video.play(); playing = true; }
       } else playing = !playing;
     } catch { mediaIssue = "Video tidak dapat diputar. Periksa format media."; }
   }
@@ -238,13 +241,12 @@
         if (isVideo && video) {
           time = video.currentTime;
           if (time >= duration) seek(0);
-          if (mirror && Math.abs(mirror.currentTime - time) > .1) mirror.currentTime = time;
         } else time = (time + (now - last) / 1000) % duration;
       }
       last = now; frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); video?.pause(); mirror?.pause(); musicLayoutSelection.set(null); };
+    return () => { cancelAnimationFrame(frame); video?.pause(); musicLayoutSelection.set(null); };
   });
 </script>
 
@@ -256,16 +258,16 @@
     <div class="ml-backdrop">
       {#if asset && blurred}
         {#if isVideo}
-          <video bind:this={mirror} src={mediaSrc} muted playsinline loop aria-hidden="true" style="position:absolute;width:100%;height:100%;object-fit:cover;filter:blur({c.blurIntensity}px);transform:scale(1.06)"></video>
+          <VideoBackdrop {video} blur={c.blurIntensity} style="position:absolute;width:100%;height:100%;filter:blur({c.blurIntensity}px);transform:scale(1.06)" />
         {:else}<img src={mediaSrc} alt="" style="position:absolute;width:100%;height:100%;object-fit:cover;filter:blur({c.blurIntensity}px);transform:scale(1.06)" />{/if}
       {/if}
     </div>
-    {#if docs.under}<iframe bind:this={frames.under} title="Latar layout musik" sandbox="allow-same-origin" srcdoc={docs.under} on:load={() => loaded("under")} class="ml-frame"></iframe>{/if}
+    {#if docs.under}<iframe bind:this={frames.under} title="Latar layout musik" sandbox="allow-same-origin" srcdoc={srcdocs?.under} use:liveDocument={{ html: docs.under, onupdate: () => loaded("under") }} on:load={() => loaded("under")} class="ml-frame"></iframe>{/if}
 
     {#if kind === "vinyl" && label}
       <!-- The record and its label turn together, as ffmpeg rotates them. -->
       <div class="ml-disc" style="left:{media.left}px;top:{media.top}px;width:{media.width}px;height:{media.height}px;transform:rotate({angle}deg)">
-        {#if docs.record}<iframe bind:this={frames.record} title="Piringan" sandbox="allow-same-origin" srcdoc={docs.record} on:load={() => loaded("record")} class="ml-frame" style="left:{-media.left}px;top:{-media.top}px"></iframe>{/if}
+        {#if docs.record}<iframe bind:this={frames.record} title="Piringan" sandbox="allow-same-origin" srcdoc={srcdocs?.record} use:liveDocument={{ html: docs.record, onupdate: () => loaded("record") }} on:load={() => loaded("record")} class="ml-frame" style="left:{-media.left}px;top:{-media.top}px"></iframe>{/if}
         <div class="ml-clip" style="left:{label.left - media.left}px;top:{label.top - media.top}px;width:{label.width}px;height:{label.height}px;border-radius:50%">
           {#if asset}
             {#if isVideo}
@@ -295,8 +297,8 @@
       <div class="ml-progress" style="left:{player.fill.left}px;top:{player.fill.top}px;width:{progress.fillWidth}px;height:{player.fill.height}px;background:{c.textColor}"></div>
       <div class="ml-progress" style="left:{progress.knobLeft}px;top:{player.knobTop}px;width:{player.knobSize}px;height:{player.knobSize}px;border-radius:50%;background:{c.textColor}"></div>
     {/if}
-    {#if docs.over}<iframe bind:this={frames.over} title="Preview layout musik" sandbox="allow-same-origin" srcdoc={docs.over} on:load={() => loaded("over")} class="ml-frame"></iframe>{/if}
-    {#if docs.credits}<iframe bind:this={frames.credits} title="Kredit layout musik" sandbox="allow-same-origin" srcdoc={docs.credits} on:load={() => loaded("credits")} class="ml-frame" style="opacity:{fade}"></iframe>{/if}
+    {#if docs.over}<iframe bind:this={frames.over} title="Preview layout musik" sandbox="allow-same-origin" srcdoc={srcdocs?.over} use:liveDocument={{ html: docs.over, onupdate: () => loaded("over") }} on:load={() => loaded("over")} class="ml-frame"></iframe>{/if}
+    {#if docs.credits}<iframe bind:this={frames.credits} title="Kredit layout musik" sandbox="allow-same-origin" srcdoc={srcdocs?.credits} use:liveDocument={{ html: docs.credits, onupdate: () => loaded("credits") }} on:load={() => loaded("credits")} class="ml-frame" style="opacity:{fade}"></iframe>{/if}
     <div class="ml-lyrics-layer" aria-live="off">{@html elapsedHtml}{@html lyricsHtml}</div>
 
     {#if !validationIssue}
