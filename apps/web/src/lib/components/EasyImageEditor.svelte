@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
+  import { parseSlideSlot, slideSlotId } from "@mokusocial/template-engine";
+  import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
   import { IMAGE_DESIGNS, RANKING_FORMATS, easyFieldsFor, easyFieldsForSlide, easySlideKey, imageDesignForTemplate, mergeSlideStyle, rankingContentIssue, resolveRankingStyle, slideTextKeys, type EasyField } from "@mokusocial/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import EasyFields from "./EasyFields.svelte";
@@ -8,7 +10,7 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
-  import { createImageSlots } from "$lib/image-slots";
+  import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import BrandKitApply from "./BrandKitApply.svelte";
@@ -49,10 +51,38 @@
   $: rankingStyle = isRanking && cover ? mergeSlideStyle(output?.config, cover.styleOverrides) : {};
   $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
   let layoutIssue = "";
-  // Image slots (Ranking List): click a still in the preview, paste or drop an image on it.
+  // Image slots: click an image in the preview, paste (Ctrl+V / Cmd+V) or drop an image on it.
+  // Ranking List: its rows' stills (RankingListEditor). Other designs: the page's image, inset,
+  // sources and custom footer (`slides.<slideId>.<key>`), the image field showing the main one.
   const imageSlots = createImageSlots();
-  $: slotController = isRanking ? imageSlots : null;
-  $: slideIndex, isRanking, imageSlots.clear();
+  $: slotController = design ? imageSlots : null;
+  // Another page starts without a selection, unless the selected slot is on it.
+  $: keepSlotFor(slide?.id, design);
+  function keepSlotFor(slideId: string | undefined, _design: unknown) {
+    const target = parseSlideSlot($imageSlots.selected);
+    if (!target?.slideId || target.slideId !== slideId) imageSlots.clear();
+  }
+  $: activeSlotKey = (() => {
+    const target = isRanking ? null : slideSlotTarget($imageSlots.selected || "", slide?.id);
+    return target && target.slideId === slide?.id ? target.key : "";
+  })();
+  let releaseSlideSlots = () => {};
+  $: registerSlideSlots(Boolean(design) && !isRanking);
+  function registerSlideSlots(on: boolean) {
+    releaseSlideSlots();
+    releaseSlideSlots = on ? imageSlots.handle({ assign: assignSlideSlot, pick: pickSlideSlot }) : () => {};
+  }
+  let imageField: HTMLElement;
+  onMount(() => {
+    // A preview click on the main image shows the image field.
+    const stop = imageSlots.onSelect(async (slot, origin) => {
+      const target = slot && origin === "preview" && !isRanking ? slideSlotTarget(slot, slide?.id) : null;
+      if (target?.key !== "image") return;
+      await tick();
+      if (imageField) revealSlotControl(imageField);
+    });
+    return () => { stop(); releaseSlideSlots(); };
+  });
   $: blockReason = !cover ? "Slide belum tersedia." : isRanking ? (!coverTitle ? "Isi judul dulu sebelum render." : rankingContentIssue(cover.content, rankingStyle) || layoutIssue) : spec.fields.some((field) => field.kind === "image") && !cover.content?.image ? "Pilih gambar dulu sebelum render." : !coverTitle ? "Isi judul dulu sebelum render." : "";
 
   // --- Saving: optimistic, debounced, serialized ---
@@ -66,18 +96,18 @@
     return saveChain.catch(() => undefined);
   }
 
-  function patchLocal(next: Record<string, any>) {
-    data = { ...data, slides: (data.slides || []).map((item: any) => item.id === slide.id ? { ...item, ...next } : item) };
+  function patchLocal(next: Record<string, any>, slideId: string = slide.id) {
+    data = { ...data, slides: (data.slides || []).map((item: any) => item.id === slideId ? { ...item, ...next } : item) };
     if (output?.status === "rendered") data = { ...data, outputs: (data.outputs || []).map((item: any) => item.id === output.id ? { ...item, status: "ready" } : item) };
   }
 
   let pending: Record<string, any> | null = null;
   /** The slide the pending patch belongs to; a patch for another page flushes it first. */
   let pendingSlideId = "";
-  function queue(patch: Record<string, any>, delay = 400) {
-    if (!slide) return;
-    if (pending && pendingSlideId !== slide.id) flush();
-    pendingSlideId = slide.id;
+  function queue(patch: Record<string, any>, delay = 400, slideId: string = slide?.id) {
+    if (!slideId) return;
+    if (pending && pendingSlideId !== slideId) flush();
+    pendingSlideId = slideId;
     pending = { ...(pending || {}), ...patch };
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, delay);
@@ -159,6 +189,53 @@
     }
   }
 
+  // --- Image slots of the slide designs (paste, drop, the bar's picker) ---
+  /**
+   * A pasted or dropped image into a page's slot: a content image into its key (as the image field
+   * does: the focus stays), or a custom footer into the page's style. Saved at once, by page id.
+   */
+  async function assignSlideSlot(slot: string, file: File) {
+    const target = slideSlotTarget(slot, slide?.id);
+    const gone = "Halaman ini sudah tidak ada. Klik gambar lain di preview.";
+    const find = () => (data.slides || []).find((item: any) => item.id === target?.slideId);
+    if (!target || !find()) throw new Error(gone);
+    let patch: Record<string, any>;
+    if (target.key === "footer") {
+      const url = await uploadFooterImage(file);
+      const item = find();
+      if (!item) throw new Error(gone);
+      patch = { styleOverrides: withCustomFooter(item.styleOverrides, url) };
+    } else {
+      const asset = await uploadContentImage(output.contentId, file);
+      data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+      const item = find();
+      if (!item) throw new Error(gone);
+      patch = { content: { ...item.content, [target.key]: asset.id } };
+    }
+    patchLocal(patch, target.slideId);
+    queue(patch, 0, target.slideId);
+    clearTimeout(saveTimer);
+    flush();
+    await saveChain.catch(() => { throw new Error("Gambar sudah terunggah, tetapi halaman belum tersimpan. Coba lagi."); });
+  }
+  /** The bar's "Pilih gambar" / "Unggah footer": a file chooser, then the same checks as a paste. */
+  let pickInput: HTMLInputElement;
+  let pickSlot = "";
+  function pickSlideSlot(slot: string) {
+    pickSlot = slot;
+    pickInput?.click();
+  }
+  function picked(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file && pickSlot) void imageSlots.paste([file], { slot: pickSlot, source: "drop" });
+  }
+  /** The image field's own controls select the main image slot (outlined in the preview). */
+  function selectImageSlot() {
+    if (slide && !isRanking) imageSlots.select(slideSlotId(slide.id, "image"), "panel");
+  }
+
   /** Ranking List rows: a still uploaded from a row becomes a content image. */
   async function uploadRankingImage(file: File) {
     const form = new FormData();
@@ -227,7 +304,8 @@
       <div class="easy-preview__canvas">
         <ScaledPreview baseWidth={360} ratio={isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5"}><EditorialPreview input={previewInput} slots={slotController} on:layoutissue={(event) => (layoutIssue = event.detail)} /></ScaledPreview>
       </div>
-      {#if isRanking}<ImageSlotBar controller={imageSlots} />{/if}
+      {#if slotController}<ImageSlotBar controller={imageSlots} />{/if}
+      <input bind:this={pickInput} type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp" on:change={picked} />
     {/if}
   </div>
 
@@ -251,14 +329,15 @@
       {#key slide.id}
       <EasyFields {fields} values={c} {keyFor} idPrefix="easy-image" placeholders={userName ? { author: userName } : {}} suggestions={slideIndex === 0 ? { headline: suggestedTitle, copyright: suggestedSource } : {}}
         on:change={(event) => applyPatch(event.detail, Object.keys(event.detail).some((key) => key.startsWith("show")) ? 0 : 400)}>
-        <section slot="image" class="easy-field" aria-labelledby="easy-image">
+        <section slot="image" class="easy-field" class:is-slot={activeSlotKey === "image"} aria-labelledby="easy-image" bind:this={imageField} data-image-slot-keep data-slot-control="image">
           <div class="easy-label"><h3 id="easy-image">Gambar</h3>{#if c.image}<span class="easy-hint">Klik gambar lain untuk mengganti</span>{/if}</div>
+          {#if !isRanking}<p class="easy-hint easy-hint--keys">Atau klik gambar di preview, lalu tempel dengan Ctrl+V.</p>{/if}
           <div class="easy-images">
-            <button type="button" class="easy-upload" on:click={() => uploadInput.click()} disabled={isUploading}>
+            <button type="button" class="easy-upload" on:click={() => { selectImageSlot(); uploadInput.click(); }} disabled={isUploading}>
               <Icon name={isUploading ? "refresh" : "plus"} size={18} /><span>{isUploading ? "Mengunggah…" : "Unggah"}</span>
             </button>
             {#each imageAssets as asset (asset.id)}
-              <button type="button" class="easy-thumb" aria-pressed={c.image === asset.id} aria-label={`Pakai ${asset.originalFilename || "gambar"}`} on:click={() => setField("image", asset.id, 0)}>
+              <button type="button" class="easy-thumb" aria-pressed={c.image === asset.id} aria-label={`Pakai ${asset.originalFilename || "gambar"}`} on:click={() => { selectImageSlot(); setField("image", asset.id, 0); }}>
                 <img src={`/api/storage/${asset.storageKey}`} alt="" />
               </button>
             {/each}
@@ -297,7 +376,10 @@
   .easy-action { display: grid; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--tblr-border-color); }
   /* Phones already have the page's bottom dock for render; keep only the hint here. */
   @media (max-width: 767px) { .easy-action__slot { display: none; } .easy-action:not(:has(.easy-hint)) { display: none; } }
-  .easy-field { display: grid; gap: .5rem; min-width: 0; }
+  .easy-field { display: grid; gap: .5rem; min-width: 0; scroll-margin: 1rem; }
+  /* The field of the image slot selected in the preview: ink (DESIGN.md: selected states are ink). */
+  .easy-field.is-slot { margin: -.5rem; padding: .5rem; border-radius: .75rem; box-shadow: 0 0 0 2px var(--tblr-body-color); }
+  @media (hover: none) and (pointer: coarse) { .easy-hint--keys { display: none; } }
   .easy-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
   .easy-label h3 { margin: 0; font-size: .875rem; font-weight: 750; }
   .easy-hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.45; }
