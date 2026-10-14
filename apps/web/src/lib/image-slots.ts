@@ -189,6 +189,30 @@ export function createImageSlots(): ImageSlotController {
   return controller;
 }
 
+/**
+ * Shows an editor control for the selected slot (e.g. its row) inside its own scrolling panel only,
+ * so the page and the preview beside it stay put: a short control comes fully into view, a tall
+ * one shows its top. Without a scrolling panel (phones, where the page scrolls) the page scrolls,
+ * honouring the control's scroll-margin.
+ */
+export function revealSlotControl(element: HTMLElement, margin = 16) {
+  let panel: HTMLElement | null = element.parentElement;
+  while (panel && panel !== document.body) {
+    const overflow = getComputedStyle(panel).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && panel.scrollHeight > panel.clientHeight) break;
+    panel = panel.parentElement;
+  }
+  if (!panel || panel === document.body) {
+    element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  const box = panel.getBoundingClientRect(), rect = element.getBoundingClientRect();
+  let delta = 0;
+  if (rect.height > box.height - margin * 2 || rect.top < box.top + margin) delta = rect.top - box.top - margin;
+  else if (rect.bottom > box.bottom - margin) delta = rect.bottom - box.bottom + margin;
+  if (delta) panel.scrollTo({ top: panel.scrollTop + delta, behavior: "smooth" });
+}
+
 const TEXT_INPUTS = new Set(["text", "search", "url", "email", "tel", "number", "password", ""]);
 /** A text field has focus: its paste is the browser's, never an image upload. */
 export function isTextField(element: Element | null): boolean {

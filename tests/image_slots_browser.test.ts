@@ -188,7 +188,10 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
       await until("row 2 highlighted", async () => (await row2.getAttribute("class"))?.includes("is-slot"));
       expect(await row2.locator(".rk-row__summary").getAttribute("aria-expanded")).toBe("true");
       await bar(page).getByText("Gambar baris 2", { exact: true }).waitFor();
-      // The outline sits on the slot: compare with the slot's box in the frame, scaled to the page.
+      // The outline sits on the slot: compare with the slot's box in the frame, scaled to the page
+      // (after the outline's short move transition and the panel's smooth scroll).
+      await Bun.sleep(600);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       const frameBox = await page.locator(".carousel-preview iframe.editorial-preview-frame").boundingBox();
       const slotBox = await frame.locator('[data-slot="rows.1.still"]').evaluate((el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth }; });
       const outlineBox = await outline(page).boundingBox();

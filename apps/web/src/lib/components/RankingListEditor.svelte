@@ -15,7 +15,7 @@
     type RankingContent, type RankingRow,
   } from "@mokusocial/template-engine";
   import { modal } from "$lib/modal";
-  import type { ImageSlotController } from "$lib/image-slots";
+  import { revealSlotControl, type ImageSlotController } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
 
   export let content: Record<string, any> = {};
@@ -236,10 +236,8 @@
       if (!target || origin !== "preview" || !rows[target.index]) return;
       if (!compact) openRow = rows[target.index].id;
       await tick();
-      // A short row comes fully into view; an open (tall) row shows its head at the top.
       const row = root?.querySelector<HTMLElement>(`[data-row-index="${target.index}"]`);
-      const tall = Boolean(row && row.offsetHeight > window.innerHeight * 0.5);
-      (tall ? row?.querySelector(".rk-row__head") : row)?.scrollIntoView({ block: tall ? "start" : "nearest", behavior: "smooth" });
+      if (row) revealSlotControl(row);
     });
     return () => { release(); stop(); };
   });
@@ -502,10 +500,10 @@
   .rk-row.is-slot { border-color: var(--tblr-body-color); box-shadow: 0 0 0 1px var(--tblr-body-color); }
   .rk-thumb[aria-pressed="true"], .rk-logo__preview[aria-pressed="true"] { border: 2px solid var(--tblr-body-color); }
   .rk-row.is-over { border-style: dashed; border-color: var(--tblr-body-color); }
-  .rk-row, .rk-row__head { scroll-margin: 1rem; }
   .rk-row__head { display: flex; align-items: center; gap: .4rem; min-width: 0; }
-  /* Phones: the preview stays stuck under the app bar; scroll a row in below it. */
-  @media (max-width: 767px) { .rk-row, .rk-row__head { scroll-margin-top: calc(min(46dvh, 27rem) + 6rem); } }
+  /* Phones (the page scrolls): the preview stays stuck under the app bar; scroll a row in below it. */
+  .rk-row { scroll-margin: 1rem; }
+  @media (max-width: 767px) { .rk-row { scroll-margin-top: calc(min(46dvh, 27rem) + 6rem); } }
   .rk-grip { display: none; color: var(--tblr-secondary-color); cursor: grab; }
   @media (hover: hover) and (pointer: fine) { .rk-grip { display: inline-flex; } }
   .rk-thumb { flex: none; display: grid; width: 3.5rem; height: 2.75rem; place-items: center; overflow: hidden; padding: 0; border: 1px solid var(--tblr-border-color); border-radius: .5rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-secondary-color); cursor: pointer; }
