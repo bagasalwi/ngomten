@@ -23,6 +23,24 @@ test('searches the proxy /v1/search and turns results into sources with snippets
   expect(formatSearchResultsForPrompt(web!)).toContain('[1] Firefly Wedding - Wikipedia (https://en.wikipedia.org/wiki/Firefly_Wedding)');
 });
 
+test('a Tavily key searches Tavily directly with that key, not the AI proxy', async () => {
+  let called = ''; let auth = '';
+  globalThis.fetch = (async (url: string, init: any) => {
+    called = url; auth = init.headers.Authorization;
+    return new Response(JSON.stringify({ query: 'q', results: [
+      { title: 'Firefly Wedding', url: 'https://example.com/fw', content: 'Produced by David Production.', score: 0.9 },
+    ] }), { status: 200 });
+  }) as any;
+  const web = await searchWebForCaption('http://127.0.0.1:8990/v1', 'proxy-key', 'Firefly Wedding', undefined, 'tvly-test');
+  expect(called).toBe('https://api.tavily.com/search');
+  expect(auth).toBe('Bearer tvly-test');
+  expect(web?.supports[0].text).toBe('Produced by David Production.');
+  // A blank Tavily key keeps the proxy route.
+  await searchWebForCaption('http://127.0.0.1:20128/v1', 'proxy-key', 'q', undefined, '  ');
+  expect(called).toBe('http://127.0.0.1:20128/v1/search');
+  expect(auth).toBe('Bearer proxy-key');
+});
+
 test('search failures never block the caption', async () => {
   globalThis.fetch = (async () => new Response('nope', { status: 500 })) as any;
   expect(await searchWebForCaption('http://x/v1', 'k', 'q')).toBeUndefined();

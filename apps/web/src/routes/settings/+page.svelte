@@ -15,7 +15,9 @@
     temperature: typeof aiConfig?.temperature === "number" ? aiConfig.temperature : 0.7,
     maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 4096,
     webSearch: aiConfig?.webSearch !== false,
+    searchApiKey: "",
   };
+  let hasSearchApiKey = Boolean(aiConfig?.hasSearchApiKey);
 
   let showApiKey = false;
   let isTestingAi = false;
@@ -111,6 +113,17 @@
     }
   }
 
+  async function clearSearchApiKey() {
+    const res = await fetch("/api/settings/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clearSearchApiKey: true }) });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json.success) {
+      hasSearchApiKey = false;
+      aiStatusMessage = { type: "success", text: "Kunci Tavily dihapus. Pencarian web kembali lewat endpoint /v1/search proxy AI." };
+    } else {
+      aiStatusMessage = { type: "error", text: json.error || "Gagal menghapus kunci Tavily" };
+    }
+  }
+
   async function saveAiSettings() {
     isSavingAi = true;
     aiStatusMessage = null;
@@ -127,7 +140,8 @@
           text: "Konfigurasi AI berhasil disimpan dan aktif digunakan!",
         };
         if (json.config) {
-          aiFormData = { ...aiFormData, ...json.config };
+          aiFormData = { ...aiFormData, ...json.config, searchApiKey: "" };
+          hasSearchApiKey = Boolean(json.config.hasSearchApiKey);
         }
       } else {
         aiStatusMessage = {
@@ -259,6 +273,16 @@
           <input type="checkbox" bind:checked={aiFormData.webSearch} class="form-check-input" />
           <span class="form-check-label"><strong class="d-block">Riset dengan pencarian web</strong><span class="text-secondary">AI mencari studio, tanggal rilis, dan pemegang hak cipta di internet sebelum menulis. Fakta yang punya sumber dipakai di caption, dan sumbernya tampil di tab Caption.</span></span>
         </label>
+          {#if aiFormData.webSearch}
+            <div class="mt-3">
+              <label for="ai-search-key" class="form-label">Tavily API Key</label>
+              <input id="ai-search-key" type="password" autocomplete="off" bind:value={aiFormData.searchApiKey} placeholder={hasSearchApiKey ? "Tersimpan — isi untuk mengganti" : "tvly-..."} class="form-control font-monospace" />
+              <div class="form-hint">
+                {#if hasSearchApiKey}Pencarian web langsung ke Tavily. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" on:click={clearSearchApiKey}>Hapus kunci</button>
+                {:else}Kosong: pencarian lewat endpoint <code>/v1/search</code> proxy AI (OmniRoute). Isi jika proxy AI tidak punya pencarian, misalnya kiro.rs.{/if}
+              </div>
+            </div>
+          {/if}
         </div></div>
 
         <p class="form-hint mb-0">Gaya caption (prompt, format, penutup) diatur per workspace oleh admin workspace di halaman Caption Profiles. Pengaturan di sini hanya provider AI yang dipakai semua workspace.</p>

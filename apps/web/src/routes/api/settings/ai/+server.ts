@@ -28,6 +28,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     if (body.maxTokens !== undefined) updates.maxTokens = parseInt(body.maxTokens, 10);
     // The caption prompt is per workspace (caption_profiles) since 0017; it is not a global setting.
     if (body.webSearch !== undefined) updates.webSearch = Boolean(body.webSearch);
+    // Blank keeps the stored Tavily key; clearSearchApiKey removes it (search falls back to the proxy).
+    if (body.searchApiKey !== undefined && String(body.searchApiKey).trim()) updates.searchApiKey = String(body.searchApiKey).trim();
+    if (body.clearSearchApiKey === true) updates.searchApiKey = undefined;
 
     const saved = await saveAiConfig(updates);
     return json({

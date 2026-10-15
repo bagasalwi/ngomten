@@ -266,6 +266,8 @@ export interface CaptionAiConfig {
   maxTokens?: number;
   /** Use Google Search grounding when the model supports it (Gemini). Defaults to on. */
   webSearch?: boolean;
+  /** Tavily key: search Tavily directly instead of the proxy's `/v1/search`. */
+  searchApiKey?: string;
 }
 
 export interface CaptionGenerationInput {

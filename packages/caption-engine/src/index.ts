@@ -178,21 +178,25 @@ export interface WebGrounding {
   queries: string[];
 }
 
+export const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
+
 /**
- * Web search through the AI proxy's `/v1/search` endpoint (OmniRoute: Tavily, Serper, …),
- * run before the AI call so every model gets sourced results, not only Gemini.
+ * Web search run before the AI call so every model gets sourced results, not only Gemini.
+ * With a Tavily key it calls Tavily directly; otherwise it goes through the AI proxy's
+ * `/v1/search` endpoint (OmniRoute: Tavily, Serper, …). Both return `results[]` with url/title/content.
  * Fail-soft: any error or empty result returns undefined and the caption carries on.
  */
-export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000): Promise<WebGrounding | undefined> {
+export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebGrounding | undefined> {
   const q = query.replace(/\s+/g, " ").trim().slice(0, 200);
-  if (!q || !apiKey) return undefined;
-  const root = apiBase.replace(/\/+$/, "").replace(/\/v1$/, "");
+  const key = searchApiKey?.trim() || apiKey;
+  if (!q || !key) return undefined;
+  const url = searchApiKey?.trim() ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${root}/v1/search`, {
+    const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({ query: q, max_results: 6 }),
       signal: controller.signal,
     });
@@ -732,7 +736,7 @@ export class CaptionEngine {
 
     // Every model: search first through the proxy, so facts come with sources.
     const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? context.slice(0, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
-    const searched = searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery) : undefined;
+    const searched = searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
     const hasWeb = webSearch || !!searched;
 
     const userPrompt = [

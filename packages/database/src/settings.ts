@@ -17,6 +17,8 @@ export interface StoredAiConfig {
   systemPrompt?: string;
   /** Google Search grounding for Gemini models (via Sumopod). Defaults to on. */
   webSearch?: boolean;
+  /** Tavily API key for web search. Empty: search through the AI proxy's `/v1/search` (OmniRoute). */
+  searchApiKey?: string;
 }
 
 export const DEFAULT_AI_CONFIG: StoredAiConfig = {
@@ -48,6 +50,7 @@ export async function getAiConfig(): Promise<StoredAiConfig> {
         maxTokens: typeof val.maxTokens === "number" ? val.maxTokens : DEFAULT_AI_CONFIG.maxTokens,
         systemPrompt: val.systemPrompt || undefined,
         webSearch: typeof val.webSearch === "boolean" ? val.webSearch : DEFAULT_AI_CONFIG.webSearch,
+        searchApiKey: typeof val.searchApiKey === "string" && val.searchApiKey ? val.searchApiKey : undefined,
       });
     }
   } catch (err) {

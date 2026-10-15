@@ -9,6 +9,8 @@ export interface LyricsAiConfig {
   maxTokens?: number;
   /** Tavily/Serper search through the AI proxy (`searchWebForCaption`), when enabled. */
   webSearch?: boolean;
+  /** Tavily key for direct search (see `searchWebForCaption`). */
+  searchApiKey?: string;
 }
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;

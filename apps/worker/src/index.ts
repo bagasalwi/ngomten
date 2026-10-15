@@ -370,6 +370,7 @@ export class JobWorker {
                 temperature: aiConfig.temperature,
                 maxTokens: aiConfig.maxTokens,
                 webSearch: aiConfig.webSearch,
+                searchApiKey: aiConfig.searchApiKey,
               },
             });
             generatedCaption = autoReport.caption;
@@ -679,6 +680,7 @@ export class JobWorker {
             temperature: aiConfig.temperature,
             maxTokens: aiConfig.maxTokens,
             webSearch: aiConfig.webSearch,
+            searchApiKey: aiConfig.searchApiKey,
           },
         });
         const captionResult = report.caption;

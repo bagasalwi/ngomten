@@ -120,6 +120,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       temperature: aiConfig.temperature,
       maxTokens: aiConfig.maxTokens,
       webSearch: aiConfig.webSearch,
+      searchApiKey: aiConfig.searchApiKey,
     },
   });
   const captionResult = report.caption;

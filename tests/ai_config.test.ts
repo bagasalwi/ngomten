@@ -27,3 +27,10 @@ test("preserves custom endpoints and redacts API keys", () => {
   expect(publicConfig.hasApiKey).toBe(true);
   expect("apiKey" in publicConfig).toBe(false);
 });
+
+test("public config hides the Tavily key", () => {
+  const publicConfig = toPublicAiConfig(normalizeAiConfig({ ...base, searchApiKey: "tvly-secret" }));
+  expect(publicConfig.hasSearchApiKey).toBe(true);
+  expect("searchApiKey" in publicConfig).toBe(false);
+  expect(JSON.stringify(publicConfig)).not.toContain("tvly-secret");
+});
