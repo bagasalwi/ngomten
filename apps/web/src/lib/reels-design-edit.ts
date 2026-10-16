@@ -19,7 +19,7 @@ const CENTRED_X = new Set(["logoX", "boxX", "frameAX", "frameBX", "headlineX", "
 /** Which part an inspector group edits. */
 export function reelsDesignPartForGroup(kind: ReelsDesignKind, group: string): string | null {
   if (group === "Logo") return "logo";
-  if (kind === "quote") return group === "Video" || group === "Latar" ? "media" : group === "Kutipan" ? "text" : null;
+  if (kind === "quote") return group === "Video" || group === "Latar" ? "media" : group === "Kutipan" || group === "Teks tambahan" ? "text" : group === "Footer" ? "footer" : null;
   if (kind === "compare") return ({ "Media A": "frameA", "Media B": "frameB", Judul: "headline", Label: "labelA", VS: "vs", Keterangan: "caption" } as Record<string, string>)[group] ?? null;
   return ({ Video: "media", Kartu: "card", "Teks fakta": "card", Footer: "footer" } as Record<string, string>)[group] ?? null;
 }

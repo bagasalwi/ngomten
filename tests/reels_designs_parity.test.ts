@@ -21,12 +21,19 @@ const PORT = 3149;
 type Box = { left: number; top: number; width: number; height: number };
 type Rgb = (r: number, g: number, b: number) => boolean;
 const WORDS = [{ start: 0.5, end: 1, text: "Kalau" }, { start: 1, end: 1.5, text: "besok" }, { start: 1.5, end: 2, text: "kota" }, { start: 2, end: 2.5, text: "ini" }, { start: 2.5, end: 3, text: "hilang," }];
-const CASES: Record<ReelsDesignKind, { config: Record<string, unknown>; times: number[]; secondary?: boolean }> = {
+const CASES: Record<string, { config: Record<string, unknown>; times: number[]; secondary?: boolean }> = {
   // The clip narrower (its height follows), moved right; the text block lower and smaller.
   quote: {
     config: { layoutStyle: "reels-quote", quoteText: "Kalau besok kota ini hilang,", quoteOriginal: "明日この街が消えても", quoteCharacter: "Aoi", quoteSeries: "Kota Senja", quoteEpisode: "7",
       quoteTiming: { start: 0.5, end: 3, words: WORDS, language: "id" }, revealFade: 0.3, boxWidth: 800, boxHeight: 872, boxX: 40, boxTop: 240, textTop: 1260, textScale: 0.9, mediaFocusX: 30, mediaZoom: 1.2 },
     times: [1.4, 1.6, 3.5],
+  },
+  // Quote with a colour background, a **bold** word in its colour, extra text and the footer.
+  quoteStyled: {
+    config: { layoutStyle: "reels-quote", quoteText: "Kalau **besok** kota ini hilang,", quoteSubtext: "Sumber: Kota Senja", bgMode: "color", bgColor: "#1B2A4A",
+      quoteBoldColor: "#FF5A5F", footerType: "official-socials", footerTone: "light", quoteTiming: { start: 0.5, end: 3, words: WORDS, language: "id" }, revealFade: 0.3,
+      boxWidth: 800, boxHeight: 872, boxX: 40, boxTop: 240, textTop: 1260, textScale: 0.9 },
+    times: [1.6, 3.5],
   },
   // Bergantian; media B shorter and lower, its label and the VS moved.
   compare: {
@@ -120,13 +127,15 @@ test("reels designs: the preview and the MP4 draw the same frame", async () => {
       await Bun.sleep(500);
     }
     const bytes: Record<string, Buffer> = { a: await readFile(videoA), b: await readFile(videoB) };
-    for (const [kind, spec] of Object.entries(CASES) as Array<[ReelsDesignKind, typeof CASES.quote]>) {
+    for (const [name, spec] of Object.entries(CASES)) {
+      const kind = String(spec.config.layoutStyle).replace("reels-", "") as ReelsDesignKind;
+      const caseName = name;
       const config = resolveReelsDesign(spec.config, undefined, MOKULTUR);
       // 1. Render path.
       const a = await probeReelsMedia(videoA, true, config.mediaDuration);
       const b = spec.secondary ? await probeReelsMedia(videoB, true, config.mediaDuration) : null;
       const duration = reelsDesignDuration(config, a, b);
-      const dir = await mkdtemp(join(work, `${kind}-`));
+      const dir = await mkdtemp(join(work, `${name}-`));
       const capture = await captureReelsDesign(browser, config, dir, brand, duration);
       const mp4 = join(dir, "out.mp4");
       await run(["ffmpeg", ...reelsDesignFfmpegArgs({ input: videoA, secondary: spec.secondary ? videoB : null }, capture, mp4, config, { duration, a, b }, 16, "veryfast")]);
@@ -157,7 +166,7 @@ test("reels designs: the preview and the MP4 draw the same frame", async () => {
         await page.getByLabel("Posisi playback").fill(String(time));
         await page.waitForFunction(() => Array.from(document.querySelectorAll(".rd-clip video")).every((v: any) => !v.seeking && v.readyState >= 2));
         await page.waitForTimeout(500);
-        const previewPng = join(evidence, `${kind}-${frameIndex}-preview.png`), framePng = join(evidence, `${kind}-${frameIndex}-mp4.png`);
+        const previewPng = join(evidence, `${name}-${frameIndex}-preview.png`), framePng = join(evidence, `${name}-${frameIndex}-mp4.png`);
         await page.locator(".rd-stage").screenshot({ path: previewPng });
         await run(["ffmpeg", "-y", "-v", "error", "-i", mp4, "-vf", `select=eq(n\\,${frameIndex})`, "-frames:v", "1", framePng]);
         await run(["ffmpeg", "-y", "-v", "error", "-i", previewPng, "-i", framePng, "-filter_complex", "[0:v]scale=1080:1920:flags=lanczos[a];[a][1:v]hstack=inputs=2", join(evidence, `${kind}-${frameIndex}-side-by-side.png`)]);
@@ -174,7 +183,14 @@ test("reels designs: the preview and the MP4 draw the same frame", async () => {
           parts.words = { win: shrink(unionBox(capture.unitBoxes), 8), match: white, tolerance: 6 };
           parts.credit = { win: text, match: yellow, tolerance: 6 };
           // A word mid-fade (time 1.6: "kota" at a third), the same grey in both.
-          means.fading = { win: shrink(capture.unitBoxes[2], 6), tolerance: 10 };
+          if (caseName === "quote") means.fading = { win: shrink(capture.unitBoxes[2], 6), tolerance: 10 };
+        }
+        if (caseName === "quoteStyled") {
+          // The colour background (left of the clip), the bold word in its colour, the white footer.
+          means.background = { win: { left: 20, top: 420, width: 110, height: 380 }, tolerance: 6 };
+          parts.bold = { win: shrink(capture.unitBoxes[1], 4), match: red, tolerance: 6 };
+          // Away from the preview's rounded corners (the page around them is white too).
+          parts.footer = { win: { left: 120, top: 1920 - 70 - 40 - 20, width: 840, height: 80 }, match: white, tolerance: 6 };
         }
         if (kind === "compare") {
           parts.clipB = { win: inner(grow(boxes[1].box, 12)), match: time < 3 ? dimmed : clipB, tolerance: 4 };
@@ -195,20 +211,20 @@ test("reels designs: the preview and the MP4 draw the same frame", async () => {
         for (const [name, { win, match, tolerance }] of Object.entries(parts)) {
           const pa = ink(p, win, match), ma = ink(m, win, match);
           result[name] = { preview: pa, mp4: ma, delta: pa && ma ? delta(pa, ma) : pa === ma ? 0 : null, tolerance };
-          if (result[name].delta === null || result[name].delta > tolerance) failures.push(`${kind} ${time}s ${name}: ${JSON.stringify(result[name])}`);
+          if (result[name].delta === null || result[name].delta > tolerance) failures.push(`${caseName} ${time}s ${name}: ${JSON.stringify(result[name])}`);
         }
         for (const [name, { win, tolerance }] of Object.entries(means)) {
           const pm = mean(p, win), mm = mean(m, win);
           const diff = Math.max(...pm.map((v, i) => Math.abs(v - mm[i])));
           result[name] = { preview: pm.map((v) => Math.round(v)), mp4: mm.map((v) => Math.round(v)), delta: Math.round(diff * 10) / 10, tolerance };
-          if (diff > tolerance) failures.push(`${kind} ${time}s ${name}: ${JSON.stringify(result[name])}`);
+          if (diff > tolerance) failures.push(`${caseName} ${time}s ${name}: ${JSON.stringify(result[name])}`);
         }
         report.times[time] = result;
       }
       await context.close();
-      await writeFile(join(evidence, `${kind}-parity.json`), JSON.stringify(report, null, 2));
-      summary[kind] = Object.fromEntries(Object.entries(report.times).map(([time, parts]: [string, any]) => [time, Object.fromEntries(Object.entries(parts).map(([name, r]: [string, any]) => [name, r.delta]))]));
-      console.log(`${kind}: ${JSON.stringify(summary[kind])}`);
+      await writeFile(join(evidence, `${name}-parity.json`), JSON.stringify(report, null, 2));
+      summary[name] = Object.fromEntries(Object.entries(report.times).map(([time, parts]: [string, any]) => [time, Object.fromEntries(Object.entries(parts).map(([name, r]: [string, any]) => [name, r.delta]))]));
+      console.log(`${name}: ${JSON.stringify(summary[name])}`);
     }
     await writeFile(join(evidence, "summary.json"), JSON.stringify(summary, null, 2));
     console.log(`Reels design parity evidence: ${evidence}`);

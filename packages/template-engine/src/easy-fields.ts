@@ -134,7 +134,8 @@ const VIDEO_FIELDS: Record<string, readonly EasyField[]> = {
   ...Object.fromEntries(MUSIC_LAYOUTS.map((layout) => [layout.id, musicLayoutEasyFields(layout.kind)])),
   // Reels Quote / Compare / Facts: their texts. Picking a subtitle line, media B and the AI drafts are in the full editor.
   [REELS_QUOTE_ID]: [
-    { key: "quoteText", label: "Kutipan", kind: "textarea", rows: 3, maxLength: REELS_TEXT_LIMITS.quoteText, placeholder: "Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya.", hint: "Pilih baris dari subtitle di Edit lanjutan agar kutipan muncul kata demi kata." },
+    { key: "quoteText", label: "Kutipan", kind: "textarea", rows: 3, maxLength: REELS_TEXT_LIMITS.quoteText, placeholder: "Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya.", hint: "Tulis **kata** untuk warna sorotan. Pilih baris dari subtitle di Edit lanjutan agar kutipan muncul kata demi kata." },
+    { key: "quoteSubtext", label: "Teks tambahan (opsional)", kind: "text", maxLength: REELS_TEXT_LIMITS.quoteSubtext, placeholder: "Contoh: Sumber: Crunchyroll · Frieren", hint: "Tampil tepat di bawah kutipan." },
     { key: "quoteOriginal", label: "Baris asli (opsional)", kind: "textarea", rows: 2, maxLength: REELS_TEXT_LIMITS.quoteOriginal, placeholder: "Contoh: 明日この街が消えても、夕焼けだけは覚えていたい。" },
     { key: "quoteCharacter", label: "Karakter", kind: "text", maxLength: REELS_TEXT_LIMITS.quoteCharacter, placeholder: "Contoh: Aoi" },
     { key: "quoteSeries", label: "Seri", kind: "text", maxLength: REELS_TEXT_LIMITS.quoteSeries, placeholder: "Contoh: Kota Senja" },

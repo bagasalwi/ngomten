@@ -373,3 +373,89 @@ describe("reels designs: editor parts", () => {
     expect([reelsDesignPartForGroup("compare", "Media B"), reelsDesignPartForGroup("facts", "Teks fakta"), reelsDesignPartForGroup("quote", "Kutipan")]).toEqual(["frameB", "card", "text"]);
   });
 });
+
+describe("reels quote: bold colour, background colour, extra text, footer", () => {
+  const assets = brandRenderAssets(MOKULTUR);
+
+  test("**bold** marks leave the text and the reveal timing alone, and are kept per character", () => {
+    const tokens = quoteTokens("Aku **pasti** kembali,\n**janji**.");
+    expect(tokens.map((t) => t.text)).toEqual(["Aku", "pasti", "kembali,", "janji."]);
+    expect(tokens.map((t) => t.sep)).toEqual(["", " ", " ", "\n"]);
+    expect(tokens[0].bold).toBeUndefined();
+    expect(tokens[1].bold).toEqual([true, true, true, true, true]);
+    expect(tokens[3].bold).toEqual([true, true, true, true, true, false]);
+    // Japanese runs split per character as before, with the mark carried along.
+    const jp = quoteTokens("明日**この**街");
+    expect(jp.map((t) => t.text)).toEqual(["明", "日", "こ", "の", "街"]);
+    expect(jp.map((t) => Boolean(t.bold?.[0]))).toEqual([false, false, true, true, false]);
+    // An unmatched ** stays literal; the spoken-word matching ignores the marks.
+    expect(quoteTokens("5 ** 3").map((t) => t.text)).toEqual(["5", "**", "3"]);
+    const timing = { start: 1, end: 3, words: [{ start: 1, end: 1.4, text: "aku" }, { start: 1.4, end: 2, text: "pasti" }, { start: 2, end: 3, text: "kembali" }] };
+    expect(quoteRevealTimes(quote({ quoteText: "Aku **pasti** kembali", quoteTiming: timing, quoteOffset: 0 }))).toEqual([1, 1.4, 2]);
+  });
+
+  test("bold words are drawn in the bold colour", () => {
+    const html = renderReelsDesignHtml(quote({ quoteText: "Aku **pasti** kembali", quoteBoldColor: "#FF5A5F", quoteColor: "#FAFAFA" }), "over", assets);
+    expect(html).toContain('<span style="color:#FF5A5F">pasti</span>');
+    expect(html).toContain("color:#FAFAFA");
+    expect(html).not.toContain("**");
+  });
+
+  test("a colour background replaces the darkened blur, and the graph skips the blur", () => {
+    const blurred = quote();
+    expect(blurred.bgMode).toBe("blur");
+    expect(renderReelsDesignHtml(blurred, "under", assets)).toContain("linear-gradient(");
+    const plan = { duration: 8, a: { duration: 8, isVideo: true, hasAudio: true } };
+    expect(reelsDesignVideoFilter(blurred, plan).graph).toContain("boxblur=");
+
+    const coloured = quote({ bgMode: "color", bgColor: "#1B2A4A" });
+    const under = renderReelsDesignHtml(coloured, "under", assets);
+    expect(under).toContain("background:#1B2A4A");
+    expect(under).not.toContain("linear-gradient(");
+    expect(reelsDesignVideoFilter(coloured, plan).graph).not.toContain("boxblur=");
+    // A broken colour (from an older config) falls back to the default instead of blocking the render.
+    expect(resolveReelsDesign({ ...coloured, bgColor: "merah" }).bgColor).toBe("#111111");
+  });
+
+  test("the extra text sits right under the quote", () => {
+    const html = renderReelsDesignHtml(quote({ quoteSubtext: "Frieren · Sumber: Crunchyroll", subtextColor: "#DDDDDD", subtextOpacity: 1 }), "over", assets);
+    const quoteAt = html.indexOf('id="rq-quote"'), subAt = html.indexOf('id="rq-sub"'), originalAt = html.indexOf('id="rq-original"');
+    expect(quoteAt).toBeGreaterThan(0);
+    expect(subAt).toBeGreaterThan(quoteAt);
+    expect(originalAt).toBeGreaterThan(subAt);
+    expect(html).toContain("Frieren · Sumber: Crunchyroll");
+    expect(html).toContain("rgba(221,221,221,1)");
+    expect(renderReelsDesignHtml(quote(), "over", assets)).not.toContain("rq-sub");
+    expect(validateReelsDesign(quote({ quoteSubtext: "x".repeat(161) }))).toContain("Teks tambahan");
+    // Per-output text: never part of a template default.
+    expect(pickTemplateDefaultConfig("reels-quote", quote({ quoteSubtext: "Sumber" }))).not.toHaveProperty("quoteSubtext");
+  });
+
+  test("footer at the bottom, white on the dark background by default, and it can be hidden", () => {
+    const html = renderReelsDesignHtml(quote(), "over", assets);
+    expect(html).toContain('id="rf-footer"');
+    expect(html).toContain("bottom:70px");
+    expect(html).toContain("filter:brightness(0) invert(1)");
+    expect(renderReelsDesignHtml(quote({ footerTone: "dark" }), "over", assets)).toContain("filter:brightness(0)\"");
+    expect(renderReelsDesignHtml(quote({ footerType: "none" }), "over", assets)).not.toContain("rf-footer");
+    expect(reelsDesignParts("quote").map((part) => part.id)).toContain("footer");
+    expect(reelsDesignPartForGroup("quote", "Footer")).toBe("footer");
+    expect(reelsDesignPartForGroup("quote", "Teks tambahan")).toBe("text");
+  });
+
+  test("values left over from another template fall back to Quote's defaults", () => {
+    // A real output switched from Classic White carries footerType "text" and an empty bgColor.
+    const c = resolveReelsDesign({ layoutStyle: "reels-quote", quoteText: "Halo", footerType: "text", bgColor: "", footerHeight: 999 });
+    expect([c.footerType, c.bgColor, c.footerHeight]).toEqual(["official-socials", "#111111", 40]);
+    expect(validateReelsDesign(c)).toBeNull();
+  });
+
+  test("the brand highlight colours the bold words too; editor-only fields follow their switch", () => {
+    expect(resolveReelsDesign({ layoutStyle: "reels-quote" }, undefined, normalizeBrand({ ...MOKULTUR, highlight: "#00C2FF" })).quoteBoldColor).toBe("#00C2FF");
+    const field = (key: string) => REELS_DESIGN_FIELDS.quote.find((f) => f.key === key)!;
+    expect(field("bgColor").when).toEqual({ key: "bgMode", equals: "color" });
+    expect(field("blurIntensity").when).toEqual({ key: "bgMode", equals: "blur" });
+    expect(field("footerHeight").when).toEqual({ key: "footerType", equals: "official-socials" });
+    expect(EASY_FIELDS.quote?.some?.((f: any) => f.key === "quoteSubtext") ?? JSON.stringify(EASY_FIELDS).includes("quoteSubtext")).toBe(true);
+  });
+});

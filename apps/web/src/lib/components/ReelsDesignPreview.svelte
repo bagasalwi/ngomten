@@ -280,7 +280,7 @@
 <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host {kind === 'facts' ? 'preview-host--light' : 'preview-host--dark'}">
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div bind:this={stage} class="rd-stage" data-design={kind} on:pointerdown={(e) => { if (!(e.target instanceof Element) || !e.target.closest(".drag-layer, .sel-handle")) select(null); }}>
-    {#if kind === "quote" && asset}
+    {#if kind === "quote" && asset && c.bgMode !== "color"}
       <!-- The clip's blurred copy, as ffmpeg's boxblur (σ of two box passes). -->
       <div class="rd-backdrop" aria-hidden="true" style="inset:{-Math.round(blurSigma * 2)}px;filter:blur({blurSigma.toFixed(1)}px)">
         {#if isVideoA}<VideoBackdrop video={videos.a} blur={blurSigma} style="display:block;width:100%;height:100%" />

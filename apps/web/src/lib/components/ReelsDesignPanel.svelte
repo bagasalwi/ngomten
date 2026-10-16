@@ -176,6 +176,10 @@
     {/if}
     <label class="ins-label" for="rq-quote-text">Teks kutipan</label>
     <textarea id="rq-quote-text" rows="3" class="form-control fw-semibold" maxlength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText} placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." on:input={(e) => set({ quoteText: e.currentTarget.value })}></textarea>
+    <p class="form-hint">Tulis <code>**kata**</code> untuk warna sorotan (atur di Media &amp; Gaya → Kutipan).</p>
+    <label class="ins-label" for="rq-subtext">Teks tambahan (opsional)</label>
+    <input id="rq-subtext" type="text" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteSubtext} value={c.quoteSubtext} placeholder="Contoh: Frieren: Beyond Journey's End · Sumber: Crunchyroll" on:input={(e) => set({ quoteSubtext: e.currentTarget.value })} />
+    <p class="form-hint">Tampil tepat di bawah kutipan, mis. sumber atau judul anime.</p>
     <div class="ins-label">
       <label for="rq-original">Baris asli (opsional)</label>
       <textarea id="rq-original" rows="2" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteOriginal} value={c.quoteOriginal} placeholder="Contoh: 明日この街が消えても、夕焼けだけは覚えていたい。" on:input={(e) => set({ quoteOriginal: e.currentTarget.value })}></textarea>

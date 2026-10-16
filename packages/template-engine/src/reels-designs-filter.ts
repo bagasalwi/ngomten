@@ -4,7 +4,8 @@
  * masks (rounded corners) and one looped image per animated unit. Each clip is cropped to its frame
  * around the focus point and zoomed (CSS object-fit: cover + object-position + scale about the same
  * point) and placed on even pixels. Animated parts:
- *  - Quote: the clip's blurred copy as the background; each word (unit) fades in at its time;
+ *  - Quote: the clip's blurred copy as the background (or a colour, drawn by the under layer); each
+ *    word (unit) fades in at its time;
  *  - Compare: Bersamaan plays both clips (audio from A, B holds its last frame); Bergantian plays A,
  *    then B (each holds a frame and is darkened while the other plays; audio A then B);
  *  - Facts: the fact contents fade out and the next one fades in over the card.
@@ -68,7 +69,9 @@ export function reelsDesignVideoFilter(config: ReelsDesignConfig, plan: ReelsDes
 
   if (kind === "quote") {
     const [a] = clips;
-    steps.push(`${pre("[0:v]")},split[forbg][forclip]`, `[forbg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920${c.blurIntensity > 0 ? `,boxblur=${c.blurIntensity}:2` : ""}[bg]`);
+    // A colour background is opaque in the under layer: the copy below needs no blur then.
+    const blur = c.bgMode !== "color" && c.blurIntensity > 0 ? `,boxblur=${c.blurIntensity}:2` : "";
+    steps.push(`${pre("[0:v]")},split[forbg][forclip]`, `[forbg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920${blur}[bg]`);
     clip(a, "[forclip]");
     steps.push("[bg][1:v]overlay=0:0:eof_action=repeat[under]", `[under][clip-a]overlay=x=${a.box.left}:y=${a.box.top}:shortest=1[s0]`);
   } else if (kind === "facts") {

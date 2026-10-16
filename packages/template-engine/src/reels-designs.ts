@@ -16,6 +16,7 @@
  */
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 import { CJK_CHAR } from "./timed-text";
+import { boldRuns } from "./music-layouts";
 
 export type ReelsDesignKind = "quote" | "compare" | "facts";
 export interface ReelsDesignInfo {
@@ -54,7 +55,10 @@ export interface ReelsDesignField {
   default: string | number | boolean; min?: number; max?: number; step?: number; options?: string[];
   /** Option labels shown in the editor (same order as options). */
   optionLabels?: string[];
+  /** Shown in the editor only while another field has this value (e.g. the colour of a colour background). */
+  when?: { key: string; equals: string | number | boolean };
 }
+const when = (field: ReelsDesignField, key: string, equals: ReelsDesignField["default"]): ReelsDesignField => ({ ...field, when: { key, equals } });
 const number = (key: string, label: string, group: string, value: number, min: number, max: number, step = 1): ReelsDesignField => ({ key, label, group, type: "number", default: value, min, max, step });
 const color = (key: string, label: string, group: string, value: string): ReelsDesignField => ({ key, label, group, type: "color", default: value });
 const select = (key: string, label: string, group: string, value: string, options: string[], optionLabels?: string[]): ReelsDesignField => ({ key, label, group, type: "select", default: value, options, optionLabels });
@@ -89,7 +93,10 @@ export const QUOTE_FONTS = ["Noto Serif JP", "Noto Sans JP", "Inter"];
 
 export const REELS_DESIGN_FIELDS: Record<ReelsDesignKind, ReelsDesignField[]> = {
   quote: [
-    number("blurIntensity", "Blur latar", "Latar", 40, 0, 40), number("bgDim", "Gelapkan latar", "Latar", 0.75, 0, 1, 0.05),
+    select("bgMode", "Jenis latar", "Latar", "blur", ["blur", "color"], ["Blur video", "Warna"]),
+    when(color("bgColor", "Warna latar", "Latar", "#111111"), "bgMode", "color"),
+    when(number("blurIntensity", "Blur latar", "Latar", 40, 0, 40), "bgMode", "blur"),
+    when(number("bgDim", "Gelapkan latar", "Latar", 0.75, 0, 1, 0.05), "bgMode", "blur"),
     ...logoFields(64, 90),
     ...clipFields("Video", 900, 980, 220, 30),
     toggle("coverShadow", "Bayangan video", "Video"),
@@ -98,11 +105,17 @@ export const REELS_DESIGN_FIELDS: Record<ReelsDesignKind, ReelsDesignField[]> = 
     number("textWidth", "Lebar (px)", "Kutipan", 860, 300, 1080, 2), number("textScale", "Skala teks", "Kutipan", 1, 0.5, 1.6, 0.01),
     toggle("showMark", "Tanda kutip besar", "Kutipan"), number("markSize", "Ukuran tanda kutip (px)", "Kutipan", 200, 60, 320),
     number("quoteSize", "Ukuran kutipan (px)", "Kutipan", 60, 24, 120), number("quoteLineHeight", "Jarak baris", "Kutipan", 1.25, 1, 2, 0.05),
-    color("quoteColor", "Warna kutipan", "Kutipan", "#FFFFFF"),
+    color("quoteColor", "Warna kutipan", "Kutipan", "#FFFFFF"), color("quoteBoldColor", "Warna kata **tebal**", "Kutipan", "#F1FF32"),
     number("originalSize", "Ukuran baris asli (px)", "Kutipan", 32, 14, 80), color("originalColor", "Warna baris asli", "Kutipan", "#FFFFFF"),
     number("originalOpacity", "Opasitas baris asli", "Kutipan", 0.67, 0, 1, 0.05),
     number("creditSize", "Ukuran nama karakter (px)", "Kutipan", 34, 14, 80), color("accentColor", "Warna aksen", "Kutipan", "#F1FF32"),
     number("revealFade", "Durasi muncul per kata (detik)", "Kutipan", 0.25, 0, 1, 0.05),
+    number("subtextSize", "Ukuran (px)", "Teks tambahan", 34, 14, 80), color("subtextColor", "Warna", "Teks tambahan", "#FFFFFF"),
+    number("subtextOpacity", "Opasitas", "Teks tambahan", 0.85, 0, 1, 0.05),
+    select("footerType", "Footer", "Footer", "official-socials", ["official-socials", "none"], ["Sosial resmi", "Tanpa footer"]),
+    when(select("footerTone", "Warna footer", "Footer", "light", ["light", "dark"], ["Terang", "Gelap"]), "footerType", "official-socials"),
+    when(number("footerHeight", "Tinggi footer (px)", "Footer", 40, 16, 120), "footerType", "official-socials"),
+    when(number("footerBottom", "Jarak bawah (px)", "Footer", 70, 0, 600), "footerType", "official-socials"),
     mediaDuration,
   ],
   compare: [
@@ -168,7 +181,7 @@ export interface QuoteTiming {
 }
 
 export const REELS_TEXT_LIMITS = {
-  quoteText: 300, quoteOriginal: 300, quoteCharacter: 80, quoteSeries: 120, quoteEpisode: 20,
+  quoteText: 300, quoteOriginal: 300, quoteCharacter: 80, quoteSeries: 120, quoteEpisode: 20, quoteSubtext: 160,
   headline: 200, caption: 240, labelA: 30, labelB: 30,
   factLabel: 20, factTitle: 120, factBody: 400, factSource: 160,
 } as const;
@@ -178,13 +191,13 @@ export const FACT_SECONDS = { min: 0.5, max: 60 } as const;
 export const emptyFact = (): ReelsFact => ({ title: "", body: "", source: "", seconds: null });
 
 const OUTPUT_DEFAULTS: Record<ReelsDesignKind, Record<string, unknown>> = {
-  quote: { quoteText: "", quoteOriginal: "", quoteCharacter: "", quoteSeries: "", quoteEpisode: "", quoteReveal: true, quoteTiming: null, quoteOffset: 0 },
+  quote: { quoteText: "", quoteOriginal: "", quoteCharacter: "", quoteSeries: "", quoteEpisode: "", quoteSubtext: "", quoteReveal: true, quoteTiming: null, quoteOffset: 0 },
   compare: { headline: "", caption: "", labelA: "TRAILER 1", labelB: "TRAILER 2", secondaryAssetId: "", playbackMode: "together" },
   facts: { factLabel: "FAKTA", facts: [emptyFact(), emptyFact()] },
 };
 /** Per-output keys: kept when switching between these designs' outputs, never a template default. */
 export const REELS_OUTPUT_KEYS: Record<ReelsDesignKind, readonly string[]> = {
-  quote: ["quoteText", "quoteOriginal", "quoteCharacter", "quoteSeries", "quoteEpisode", "quoteReveal", "quoteTiming", "quoteOffset"],
+  quote: ["quoteText", "quoteOriginal", "quoteCharacter", "quoteSeries", "quoteEpisode", "quoteSubtext", "quoteReveal", "quoteTiming", "quoteOffset"],
   compare: ["headline", "caption", "labelA", "labelB", "secondaryAssetId", "playbackMode"],
   facts: ["factLabel", "facts"],
 };
@@ -208,7 +221,23 @@ export function resolveReelsDesign(config: ReelsDesignConfig = {}, idOrSlug?: st
   // With a brand: its highlight colour is the yellow of Quote and Compare (Mokultur: #F1FF32).
   const resolved = { ...REELS_DESIGN_DEFAULTS[design.kind], ...(brand ? brandTemplateDefaults(design.slug, brand) : {}), ...config };
   if (design.kind === "facts" && Array.isArray(resolved.facts)) resolved.facts = resolved.facts.map((fact: any) => ({ ...emptyFact(), ...(fact && typeof fact === "object" ? fact : {}) }));
+  // Keys added to Quote later can already sit in an output's config with another template's value
+  // (e.g. footerType "text" from Classic White): those fall back to Quote's default.
+  if (design.kind === "quote") {
+    for (const field of REELS_DESIGN_FIELDS.quote) {
+      if (QUOTE_LATER_KEYS.has(field.key) && !fieldValueOk(field, resolved[field.key])) resolved[field.key] = field.default;
+    }
+  }
   return resolved;
+}
+
+/** Quote keys added after the first release (background colour, bold colour, extra text, footer). */
+const QUOTE_LATER_KEYS = new Set(["bgMode", "bgColor", "quoteBoldColor", "subtextSize", "subtextColor", "subtextOpacity", "footerType", "footerTone", "footerHeight", "footerBottom"]);
+function fieldValueOk(f: ReelsDesignField, v: unknown): boolean {
+  if (f.type === "number") return typeof v === "number" && Number.isFinite(v) && v >= f.min! && v <= f.max!;
+  if (f.type === "color") return typeof v === "string" && /^#[\da-f]{6}$/i.test(v);
+  if (f.type === "select") return f.options!.includes(v as string);
+  return typeof v === "boolean";
 }
 
 const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value);
@@ -274,7 +303,7 @@ export function validateReelsDesign(input: unknown, options: { duration?: number
   const forRender = Boolean(options.forRender);
 
   if (design.kind === "quote") {
-    for (const key of ["quoteText", "quoteOriginal", "quoteCharacter", "quoteSeries", "quoteEpisode"] as const) {
+    for (const key of ["quoteText", "quoteOriginal", "quoteCharacter", "quoteSeries", "quoteEpisode", "quoteSubtext"] as const) {
       if (!text(c[key], REELS_TEXT_LIMITS[key])) return `${QUOTE_LABELS[key]}: teks maksimal ${REELS_TEXT_LIMITS[key]} karakter.`;
     }
     if (typeof c.quoteReveal !== "boolean") return "Muncul kata demi kata: nilai tidak valid.";
@@ -310,7 +339,7 @@ export function validateReelsDesign(input: unknown, options: { duration?: number
   if (options.duration !== undefined && !(options.duration > 0)) return "Durasi media tidak valid.";
   return null;
 }
-const QUOTE_LABELS = { quoteText: "Kutipan", quoteOriginal: "Baris asli", quoteCharacter: "Karakter", quoteSeries: "Seri", quoteEpisode: "Episode" } as const;
+const QUOTE_LABELS = { quoteText: "Kutipan", quoteOriginal: "Baris asli", quoteCharacter: "Karakter", quoteSeries: "Seri", quoteEpisode: "Episode", quoteSubtext: "Teks tambahan" } as const;
 const COMPARE_LABELS = { headline: "Judul", caption: "Keterangan", labelA: "Label A", labelB: "Label B" } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -362,30 +391,75 @@ export function compareVsBox(config: ReelsDesignConfig): ReelsBox {
 // ---------------------------------------------------------------------------------------------
 // Quote: words and their reveal
 
-export interface QuoteToken { text: string; /** Whitespace before the token in the quote. */ sep: "" | " " | "\n" }
+export interface QuoteToken {
+  text: string;
+  /** Whitespace before the token in the quote. */
+  sep: "" | " " | "\n";
+  /** Per character of `text` (code points): written as **bold** in the quote (drawn in quoteBoldColor). */
+  bold?: boolean[];
+}
 const CLOSING = /^[、。，．！？」』）)・…,.!?:;]$/;
 
-/** The quote as tokens: words, and for Japanese/Chinese/Korean runs one character each (punctuation stays with the one before). */
+/** The quote's characters with their **bold** marks removed (an unmatched ** stays literal). */
+function quoteChars(value: unknown): Array<{ ch: string; bold: boolean }> {
+  return boldRuns(String(value ?? "").replace(/\r\n?/g, "\n")).flatMap((run) => Array.from(run.text, (ch) => ({ ch, bold: run.bold })));
+}
+
+/**
+ * The quote as tokens: words, and for Japanese/Chinese/Korean runs one character each (punctuation
+ * stays with the one before). `**bold**` marks are removed from the text and kept per character.
+ */
 export function quoteTokens(value: unknown): QuoteToken[] {
   const out: QuoteToken[] = [];
-  const lines = String(value ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const push = (chars: Array<{ ch: string; bold: boolean }>, sep: QuoteToken["sep"]) => {
+    const token: QuoteToken = { text: chars.map((c) => c.ch).join(""), sep };
+    if (chars.some((c) => c.bold)) token.bold = chars.map((c) => c.bold);
+    out.push(token);
+  };
+  const lines: Array<Array<{ ch: string; bold: boolean }>> = [[]];
+  for (const c of quoteChars(value)) {
+    if (c.ch === "\n") lines.push([]);
+    else lines[lines.length - 1].push(c);
+  }
   lines.forEach((line, lineIndex) => {
-    line.trim().split(/\s+/).filter(Boolean).forEach((word, wordIndex) => {
+    const words: Array<Array<{ ch: string; bold: boolean }>> = [];
+    let word: Array<{ ch: string; bold: boolean }> = [];
+    for (const c of line) {
+      if (/\s/.test(c.ch)) { if (word.length) words.push(word); word = []; }
+      else word.push(c);
+    }
+    if (word.length) words.push(word);
+    words.forEach((chars, wordIndex) => {
       const sep: QuoteToken["sep"] = wordIndex > 0 ? " " : lineIndex > 0 && out.length ? "\n" : "";
-      if (!CJK_CHAR.test(word)) { out.push({ text: word, sep }); return; }
-      let piece = "", first = true;
-      for (const ch of word) {
-        if (piece && !CLOSING.test(ch) && (CJK_CHAR.test(ch) || CJK_CHAR.test(piece.slice(-1)))) {
-          out.push({ text: piece, sep: first ? sep : "" });
+      const text = chars.map((c) => c.ch).join("");
+      if (!CJK_CHAR.test(text)) { push(chars, sep); return; }
+      let piece: Array<{ ch: string; bold: boolean }> = [], first = true;
+      for (const c of chars) {
+        const last = piece.length ? piece[piece.length - 1].ch : "";
+        if (piece.length && !CLOSING.test(c.ch) && (CJK_CHAR.test(c.ch) || CJK_CHAR.test(last))) {
+          push(piece, first ? sep : "");
           first = false;
-          piece = "";
+          piece = [];
         }
-        piece += ch;
+        piece.push(c);
       }
-      if (piece) out.push({ text: piece, sep: first ? sep : "" });
+      if (piece.length) push(piece, first ? sep : "");
     });
   });
   return out;
+}
+
+/** A token's text split where its **bold** marks change. */
+export function quoteTokenRuns(token: QuoteToken): Array<{ text: string; bold: boolean }> {
+  const chars = Array.from(token.text);
+  const runs: Array<{ text: string; bold: boolean }> = [];
+  chars.forEach((ch, i) => {
+    const bold = Boolean(token.bold?.[i]);
+    const last = runs[runs.length - 1];
+    if (last && last.bold === bold) last.text += ch;
+    else runs.push({ text: ch, bold });
+  });
+  return runs;
 }
 
 /** Reveal steps are capped: longer quotes reveal a few words per step (each step is one capture). */
@@ -592,6 +666,7 @@ export function reelsDesignParts(kind: ReelsDesignKind): ReelsDesignPart[] {
       { id: "media", label: "Video", clip: "a", x: "boxX", y: "boxTop", size: sizeOf(kind, "boxWidth", "Video", 10), aspectKey: "boxHeight", edge: { key: "boxHeight", label: "Ubah tinggi video: tarik ke atas atau bawah" } },
       logo,
       { id: "text", label: "Kutipan", element: "rq-text", x: "textX", y: "textTop", size: sizeOf(kind, "textScale", "Kutipan", 0.05, "×") },
+      { id: "footer", label: "Footer", element: "rf-footer", y: "footerBottom", invertY: true, size: sizeOf(kind, "footerHeight", "Footer", 2) },
     ];
   }
   if (kind === "compare") {

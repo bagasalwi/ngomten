@@ -15,7 +15,7 @@ import { CJK_CHAR } from "./timed-text";
 import { LYRICS_FONT_URL, lyricsFont } from "./lyrics-fonts";
 import { boldRuns } from "./music-layouts";
 import {
-  compareVsBox, quoteCreditLine, quoteTokens, quoteUnits, reelsClips, reelsDesignKind, reelsUnitAnimations, resolveReelsDesign, unitElementId, unitOpacity, validateReelsDesign,
+  compareVsBox, quoteCreditLine, quoteTokenRuns, quoteTokens, quoteUnits, reelsClips, reelsDesignKind, reelsUnitAnimations, resolveReelsDesign, unitElementId, unitOpacity, validateReelsDesign,
   type ReelsDesignConfig, type ReelsFact,
 } from "./reels-designs";
 
@@ -40,7 +40,7 @@ export function quoteFontStack(family: string): string {
 /** Texts drawn in the overlay (to decide which Japanese faces it needs). */
 function overlayTexts(c: ReelsDesignConfig): string[] {
   const kind = reelsDesignKind(c);
-  if (kind === "quote") return [c.quoteText, c.quoteOriginal, quoteCreditLine(c)];
+  if (kind === "quote") return [c.quoteText, c.quoteOriginal, c.quoteSubtext, quoteCreditLine(c)];
   if (kind === "compare") return [c.headline, c.caption, c.labelA, c.labelB];
   return [c.factLabel, ...((c.facts || []) as ReelsFact[]).flatMap((fact) => [fact.title, fact.body, fact.source])];
 }
@@ -78,25 +78,48 @@ function logoRow(c: ReelsDesignConfig, assets: ReelsDesignAssets): string {
 const boxCss = (b: { left: number; top: number; width: number; height: number }) => `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
 const unitStyle = (opacity: number | undefined) => opacity === undefined ? "" : ` style="opacity:${opacity}"`;
 
+/**
+ * The social footer at the bottom (Facts, Quote). `tone` recolours it for the background: "light"
+ * draws it white (dark backgrounds), "dark" black; without a tone the brand image keeps its colours.
+ */
+function footerHtml(c: ReelsDesignConfig, assets: ReelsDesignAssets, tone?: "light" | "dark"): string {
+  if (c.footerType === "none") return "";
+  const ink = tone === "light" ? "#FFFFFF" : "#111111";
+  const filter = tone === "light" ? ";filter:brightness(0) invert(1)" : tone === "dark" ? ";filter:brightness(0)" : "";
+  const inner = assets.socialFooter
+    ? `<img src="${esc(assets.socialFooter)}" alt="" style="display:block;height:${c.footerHeight}px;width:auto;max-width:1000px;object-fit:contain${filter}">`
+    : brandSocialFooterHtml(assets.brand, { fontSize: px(c.footerHeight * 0.6), color: ink });
+  return inner ? `<div id="rf-footer" style="position:absolute;left:0;right:0;bottom:${c.footerBottom}px;display:flex;justify-content:center"><div style="max-width:1000px">${inner}</div></div>` : "";
+}
+
 function quoteLayers(c: ReelsDesignConfig, assets: ReelsDesignAssets, opacity: (index: number) => number | undefined) {
   const clip = reelsClips(c)[0];
   const s = c.textScale;
   const tokens = quoteTokens(c.quoteText);
   const sep = (value: string) => value === "\n" ? "<br>" : value;
+  // **bold** words: the bold colour (the whole quote is already weight 700).
+  const word = (token: (typeof tokens)[number]) => quoteTokenRuns(token).map((run) => run.bold ? `<span style="color:${c.quoteBoldColor}">${esc(run.text)}</span>` : esc(run.text)).join("");
   const words = quoteUnits(tokens).map((unit, index) => {
-    const inner = unit.map((token, k) => (k ? sep(tokens[token].sep) : "") + esc(tokens[token].text)).join("");
+    const inner = unit.map((token, k) => (k ? sep(tokens[token].sep) : "") + word(tokens[token])).join("");
     return `${sep(tokens[unit[0]].sep)}<span id="${unitElementId(index)}" data-unit="${index}"${unitStyle(opacity(index))}>${inner}</span>`;
   }).join("");
   const credit = quoteCreditLine(c);
   const mark = c.showMark ? `<div id="rq-mark" style="height:${px(c.markSize * s * 0.725)};margin-left:${px(-0.07 * c.markSize * s)};font:700 ${px(c.markSize * s)}/1 ${SERIF};color:${c.accentColor}">“</div>` : "";
-  const under = `<div style="position:absolute;inset:0;background:linear-gradient(${rgba("#000000", Math.min(1, c.bgDim * 0.89))},${rgba("#000000", Math.min(1, c.bgDim * 1.156))})"></div>`
+  // Background: the clip's blurred copy (drawn below by ffmpeg / the preview) darkened, or one colour.
+  const background = c.bgMode === "color"
+    ? `<div style="position:absolute;inset:0;background:${c.bgColor}"></div>`
+    : `<div style="position:absolute;inset:0;background:linear-gradient(${rgba("#000000", Math.min(1, c.bgDim * 0.89))},${rgba("#000000", Math.min(1, c.bgDim * 1.156))})"></div>`;
+  const subtext = String(c.quoteSubtext ?? "").trim();
+  const under = background
     + (c.coverShadow ? `<div style="position:absolute;${boxCss(clip.box)};border-radius:${clip.radius}px;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.73)"></div>` : "");
   const over = logoRow(c, assets)
     + `<div id="rq-text" style="position:absolute;left:${c.textX}px;top:${c.textTop}px;width:${c.textWidth}px">${mark}`
     + (tokens.length ? `<div id="rq-quote" style="font:700 ${px(c.quoteSize * s)}/${c.quoteLineHeight} ${quoteFontStack(c.quoteFont)};color:${c.quoteColor};overflow-wrap:anywhere">${words}</div>` : "")
+    + (subtext ? `<div id="rq-sub" style="margin-top:${px(24 * s)};font:500 ${px(c.subtextSize * s)}/1.3 ${REELS_SANS};color:${rgba(c.subtextColor, c.subtextOpacity)};overflow-wrap:anywhere;white-space:pre-line">${esc(subtext)}</div>` : "")
     + (String(c.quoteOriginal ?? "").trim() ? `<div id="rq-original" style="margin-top:${px(40 * s)};font:400 ${px(c.originalSize * s)} ${SERIF};color:${rgba(c.originalColor, c.originalOpacity)};overflow-wrap:anywhere;white-space:pre-line">${esc(String(c.quoteOriginal).trim())}</div>` : "")
     + (credit ? `<div id="rq-credit" style="margin-top:${px(44 * s)};font:700 ${px(c.creditSize * s)} ${REELS_SANS};color:${c.accentColor};overflow-wrap:anywhere">${esc(credit)}</div>` : "")
-    + `</div>`;
+    + `</div>`
+    + footerHtml(c, assets, c.footerTone === "dark" ? "dark" : "light");
   return { under, over };
 }
 
@@ -130,10 +153,7 @@ function factsLayers(c: ReelsDesignConfig, assets: ReelsDesignAssets, opacity: (
     + (fact.source.trim() ? `<div style="font:500 ${px(c.sourceSize * s)} ${REELS_SANS};color:${c.sourceColor};margin-top:${px(30 * s)};overflow-wrap:anywhere">Sumber: ${esc(fact.source.trim())}</div>` : "")
     + `</div>`).join("");
   const card = `<section id="rf-card" style="position:absolute;left:${left}px;top:${c.cardTop}px;width:${c.cardWidth}px;padding:${px(50 * s)} ${px(54 * s)};border-radius:${c.cardRadius}px;background:${c.cardBg};${c.cardShadow ? "box-shadow:0 30px 70px rgba(43,16,85,.12);" : ""}display:grid">${content}</section>`;
-  const footerInner = c.footerType === "none" ? "" : assets.socialFooter
-    ? `<img src="${esc(assets.socialFooter)}" alt="" style="display:block;height:${c.footerHeight}px;width:auto;max-width:1000px;object-fit:contain">`
-    : brandSocialFooterHtml(assets.brand, { fontSize: px(c.footerHeight * 0.6), color: "#111111" });
-  const footer = footerInner ? `<div id="rf-footer" style="position:absolute;left:0;right:0;bottom:${c.footerBottom}px;display:flex;justify-content:center"><div style="max-width:1000px">${footerInner}</div></div>` : "";
+  const footer = footerHtml(c, assets);
   return { under: `<div style="position:absolute;inset:0;background:${c.bgColor}"></div>`, over: logoRow(c, assets) + card + footer };
 }
 

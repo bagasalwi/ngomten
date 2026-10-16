@@ -12,7 +12,8 @@
   const TITLES: Record<string, string> = { Video: "Bingkai video", "Media A": "Bingkai media A", "Media B": "Bingkai media B", Bingkai: "Sudut & giliran", Media: "Foto", "Teks fakta": "Teks fakta" };
   $: config = resolveReelsDesign(value);
   $: kind = reelsDesignKind(config);
-  $: fields = REELS_DESIGN_FIELDS[kind].filter((f) => (section === "media") === MEDIA_GROUPS.includes(f.group));
+  // A field with `when` shows only while the other field has that value (e.g. the background colour).
+  $: fields = REELS_DESIGN_FIELDS[kind].filter((f) => (section === "media") === MEDIA_GROUPS.includes(f.group) && (!f.when || config[f.when.key] === f.when.equals));
   $: groups = [...new Set(fields.map((f) => f.group))];
   const FRAME_RESET: Record<string, Record<string, number>> = {
     quote: { boxX: 0, mediaFocusX: 50, mediaFocusY: 50, mediaZoom: 1 },
