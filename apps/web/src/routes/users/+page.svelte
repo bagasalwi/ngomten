@@ -67,13 +67,13 @@
     try {
       const response = await fetch("/api/users?page=" + nextPage + "&limit=" + limit, { cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Unable to load users.");
+      if (!response.ok) throw new Error(payload.error || "Gagal memuat pengguna.");
       users = payload.users || [];
       page = payload.page;
       limit = payload.limit;
       total = payload.total;
     } catch (error) {
-      listError = error instanceof Error ? error.message : "Unable to load users.";
+      listError = error instanceof Error ? error.message : "Gagal memuat pengguna.";
     } finally {
       listLoading = false;
     }
@@ -128,13 +128,13 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         fieldErrors = payload.fields || {};
-        formError = payload.error || "Unable to save the user.";
+        formError = payload.error || "Gagal menyimpan pengguna.";
         return;
       }
 
       statusMessage = dialogMode === "create"
-        ? "Created " + payload.user.name + ". Share the credentials privately."
-        : "Saved changes for " + payload.user.name + ".";
+        ? "Akun " + payload.user.name + " dibuat. Bagikan data loginnya secara pribadi."
+        : "Perubahan untuk " + payload.user.name + " disimpan.";
       userDialog.close();
       if (payload.sessionRevoked) {
         window.location.href = "/login";
@@ -142,7 +142,7 @@
       }
       await loadUsers(dialogMode === "create" ? 1 : page);
     } catch (error) {
-      formError = error instanceof Error ? error.message : "Unable to save the user.";
+      formError = error instanceof Error ? error.message : "Gagal menyimpan pengguna.";
     } finally {
       formPending = false;
     }
@@ -170,15 +170,15 @@
       const response = await fetch("/api/users/" + deletingUser.id, { method: "DELETE" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        deleteError = payload.error || "Unable to delete the user.";
+        deleteError = payload.error || "Gagal menghapus pengguna.";
         return;
       }
-      statusMessage = "Deleted " + deletingUser.name + ". Historical content was preserved.";
+      statusMessage = deletingUser.name + " dihapus. Konten lamanya tetap tersimpan.";
       deleteDialog.close();
       const nextPage = users.length === 1 && page > 1 ? page - 1 : page;
       await loadUsers(nextPage);
     } catch (error) {
-      deleteError = error instanceof Error ? error.message : "Unable to delete the user.";
+      deleteError = error instanceof Error ? error.message : "Gagal menghapus pengguna.";
     } finally {
       deletePending = false;
     }
@@ -186,17 +186,17 @@
 </script>
 
 <svelte:head>
-  <title>Users · Mokusocial</title>
+  <title>Pengguna · Mokusocial</title>
 </svelte:head>
 
 <div class="page-header mb-3">
   <div class="row align-items-center g-3">
     <div class="col">
-      <div class="page-pretitle">Administration</div>
-      <h1 class="page-title">Users</h1>
-      <p class="text-secondary mb-0">Create editor accounts, update login details, reset passwords, and remove editor access. Add accounts to a workspace on <a href="/workspaces">Workspaces</a>.</p>
+      <div class="page-pretitle">Admin aplikasi</div>
+      <h1 class="page-title">Pengguna</h1>
+      <p class="text-secondary mb-0">Buat akun, ubah data login, reset password, dan hapus akses. Masukkan akun ke workspace di halaman <a href="/workspaces">Workspace</a>.</p>
     </div>
-    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-100" type="button" on:click={openCreate}>Add user</button></div>
+    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-100" type="button" on:click={openCreate}>Tambah pengguna</button></div>
   </div>
 </div>
 
@@ -207,30 +207,30 @@
 {#if listError}
   <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert">
     <span>{listError}</span>
-    <button class="btn btn-sm btn-outline-danger" type="button" on:click={() => loadUsers(page)}>Try again</button>
+    <button class="btn btn-sm btn-outline-danger" type="button" on:click={() => loadUsers(page)}>Coba lagi</button>
   </div>
 {/if}
 
 <section class="card" aria-labelledby="user-list-heading" aria-busy={listLoading}>
   <div class="card-header">
     <div>
-      <h2 id="user-list-heading" class="card-title mb-0">Workspace accounts</h2>
+      <h2 id="user-list-heading" class="card-title mb-0">Akun</h2>
       <div class="text-secondary small">{total} {total === 1 ? "account" : "accounts"}</div>
     </div>
-    {#if listLoading}<div class="card-actions text-secondary small" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading users...</div>{/if}
+    {#if listLoading}<div class="card-actions text-secondary small" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memuat pengguna...</div>{/if}
   </div>
 
   {#if !listLoading && users.length === 0 && !listError}
     <div class="empty">
-      <p class="empty-title">No workspace accounts</p>
-      <p class="empty-subtitle text-secondary">Create an editor account to give someone access to the shared workspace.</p>
-      <div class="empty-action"><button class="btn btn-primary" type="button" on:click={openCreate}>Add the first user</button></div>
+      <p class="empty-title">Belum ada akun</p>
+      <p class="empty-subtitle text-secondary">Buat akun supaya anggota tim bisa masuk.</p>
+      <div class="empty-action"><button class="btn btn-primary" type="button" on:click={openCreate}>Tambah pengguna pertama</button></div>
     </div>
   {:else if users.length > 0}
     <div class="table-responsive d-none d-md-block">
       <table class="table table-vcenter card-table">
         <thead>
-          <tr><th>Name</th><th>Login</th><th>Role</th><th>Workspace</th><th>Created</th><th class="text-end">Actions</th></tr>
+          <tr><th>Nama</th><th>Login</th><th>Peran</th><th>Workspace</th><th>Dibuat</th><th class="text-end">Aksi</th></tr>
         </thead>
         <tbody>
           {#each users as user (user.id)}
@@ -238,7 +238,7 @@
               <td>
                 <div class="d-flex align-items-center gap-2">
                   <span class="avatar avatar-sm">{(user.name || user.email).slice(0, 2).toUpperCase()}</span>
-                  <div><div class="fw-bold">{user.name}</div>{#if user.id === currentUserId}<div class="text-secondary small">Signed in</div>{/if}</div>
+                  <div><div class="fw-bold">{user.name}</div>{#if user.id === currentUserId}<div class="text-secondary small">Sedang masuk</div>{/if}</div>
                 </div>
               </td>
               <td><div>@{user.username}</div><div class="text-secondary small">{user.email}</div></td>
@@ -251,9 +251,9 @@
               <td class="text-secondary">{formatDate(user.createdAt)}</td>
               <td class="text-end">
                 <div class="btn-list flex-nowrap justify-content-end">
-                  <button class="btn btn-sm btn-outline-secondary" type="button" aria-label={`Edit ${user.name}`} on:click={(event) => openEdit(user, event)}>Edit</button>
+                  <button class="btn btn-sm btn-outline-secondary" type="button" aria-label={`Ubah ${user.name}`} on:click={(event) => openEdit(user, event)}>Ubah</button>
                   {#if user.role === "editor" && user.id !== currentUserId}
-                    <button class="btn btn-sm btn-outline-danger" type="button" aria-label={`Delete ${user.name}`} on:click={(event) => openDelete(user, event)}>Delete</button>
+                    <button class="btn btn-sm btn-outline-danger" type="button" aria-label={`Hapus ${user.name}`} on:click={(event) => openDelete(user, event)}>Hapus</button>
                   {/if}
                 </div>
               </td>
@@ -278,15 +278,15 @@
             {#each user.memberships || [] as membership (membership.workspaceId)}<span class="badge bg-secondary-lt">{membership.workspaceName} · {ROLE_LABEL[membership.role]}</span>{:else}<span class="text-secondary small">{user.role === "admin" ? "Semua workspace" : "Belum ada workspace"}</span>{/each}
           </div>
           <div class="d-flex align-items-center justify-content-between text-secondary small mt-2">
-            <span>{formatDate(user.createdAt)}</span>{#if user.id === currentUserId}<span>Signed in</span>{/if}
+            <span>{formatDate(user.createdAt)}</span>{#if user.id === currentUserId}<span>Sedang masuk</span>{/if}
           </div>
           <div class="row g-2 mt-1">
-            <div class="col-6"><button class="btn btn-outline-secondary w-100" type="button" on:click={(event) => openEdit(user, event)}>Edit user</button></div>
+            <div class="col-6"><button class="btn btn-outline-secondary w-100" type="button" on:click={(event) => openEdit(user, event)}>Ubah pengguna</button></div>
             <div class="col-6">
               {#if user.role === "editor" && user.id !== currentUserId}
-                <button class="btn btn-outline-danger w-100" type="button" on:click={(event) => openDelete(user, event)}>Delete user</button>
+                <button class="btn btn-outline-danger w-100" type="button" on:click={(event) => openDelete(user, event)}>Hapus pengguna</button>
               {:else}
-                <span class="btn btn-ghost-secondary w-100 disabled">Protected account</span>
+                <span class="btn btn-ghost-secondary w-100 disabled">Akun terlindungi</span>
               {/if}
             </div>
           </div>
@@ -296,10 +296,10 @@
   {/if}
 
   {#if totalPages > 1}
-    <div class="card-footer d-flex align-items-center justify-content-between gap-3" aria-label="User list pages">
-      <button class="btn btn-outline-secondary" type="button" disabled={page <= 1 || listLoading} on:click={() => loadUsers(page - 1)}>Previous</button>
+    <div class="card-footer d-flex align-items-center justify-content-between gap-3" aria-label="Halaman daftar pengguna">
+      <button class="btn btn-outline-secondary" type="button" disabled={page <= 1 || listLoading} on:click={() => loadUsers(page - 1)}>Sebelumnya</button>
       <span class="text-secondary">Page {page} of {totalPages}</span>
-      <button class="btn btn-outline-secondary" type="button" disabled={page >= totalPages || listLoading} on:click={() => loadUsers(page + 1)}>Next</button>
+      <button class="btn btn-outline-secondary" type="button" disabled={page >= totalPages || listLoading} on:click={() => loadUsers(page + 1)}>Berikutnya</button>
     </div>
   {/if}
 </section>
@@ -308,16 +308,16 @@
   <form class="modal-content" on:submit|preventDefault={submitUser}>
     <div class="modal-header">
       <div>
-        <h2 id="user-dialog-title" class="modal-title">{dialogMode === "create" ? "Create editor account" : "Edit user"}</h2>
-        <div class="text-secondary small">{dialogMode === "create" ? "Add login access to the shared workspace." : "Update profile details or set a new password."}</div>
+        <h2 id="user-dialog-title" class="modal-title">{dialogMode === "create" ? "Buat akun" : "Ubah pengguna"}</h2>
+        <div class="text-secondary small">{dialogMode === "create" ? "Beri akses login untuk anggota tim." : "Ubah data profil atau atur password baru."}</div>
       </div>
-      <button class="btn-close" type="button" aria-label="Close user form" on:click={closeUserDialog}></button>
+      <button class="btn-close" type="button" aria-label="Tutup formulir pengguna" on:click={closeUserDialog}></button>
     </div>
     <div class="modal-body">
       {#if formError}<div class="alert alert-danger" role="alert">{formError}</div>{/if}
       <div class="row g-3">
         <div class="col-sm-6">
-          <label class="form-label" for="user-name">Name</label>
+          <label class="form-label" for="user-name">Nama</label>
           <input bind:this={firstInput} id="user-name" class="form-control" class:is-invalid={Boolean(fieldErrors.name)} bind:value={form.name} maxlength="255" required autocomplete="name" aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "user-name-error" : undefined} />
           {#if fieldErrors.name}<div id="user-name-error" class="invalid-feedback d-block">{fieldErrors.name}</div>{/if}
         </div>
@@ -334,26 +334,26 @@
       </div>
 
       <fieldset class="mt-4 pt-3 border-top">
-        <legend class="form-label fw-bold">{dialogMode === "create" ? "Account password" : "New password (optional)"}</legend>
-        <p class="form-hint mb-3">{dialogMode === "create" ? "Use 12 to 128 characters." : "Leave both fields empty to keep the current password. Setting a new password signs the user out everywhere."}</p>
+        <legend class="form-label fw-bold">{dialogMode === "create" ? "Password akun" : "Password baru (opsional)"}</legend>
+        <p class="form-hint mb-3">{dialogMode === "create" ? "Gunakan 12 sampai 128 karakter." : "Kosongkan keduanya untuk tetap memakai password lama. Password baru membuat pengguna keluar dari semua perangkat."}</p>
         <div class="row g-3">
           <div class="col-sm-6">
-            <label class="form-label" for="user-password">{dialogMode === "create" ? "Password" : "New password"}</label>
+            <label class="form-label" for="user-password">{dialogMode === "create" ? "Password" : "Password baru"}</label>
             <input id="user-password" class="form-control" class:is-invalid={Boolean(fieldErrors.password)} bind:value={form.password} type={showPassword ? "text" : "password"} minlength={dialogMode === "create" || form.password ? 12 : undefined} maxlength="128" required={dialogMode === "create"} autocomplete="new-password" aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? "user-password-error" : undefined} />
             {#if fieldErrors.password}<div id="user-password-error" class="invalid-feedback d-block">{fieldErrors.password}</div>{/if}
           </div>
           <div class="col-sm-6">
-            <label class="form-label" for="user-confirm-password">Confirm password</label>
+            <label class="form-label" for="user-confirm-password">Ulangi password</label>
             <input id="user-confirm-password" class="form-control" class:is-invalid={Boolean(fieldErrors.confirmPassword)} bind:value={form.confirmPassword} type={showPassword ? "text" : "password"} minlength={dialogMode === "create" || form.password ? 12 : undefined} maxlength="128" required={dialogMode === "create" || Boolean(form.password)} autocomplete="new-password" aria-invalid={Boolean(fieldErrors.confirmPassword)} aria-describedby={fieldErrors.confirmPassword ? "user-confirm-password-error" : undefined} />
             {#if fieldErrors.confirmPassword}<div id="user-confirm-password-error" class="invalid-feedback d-block">{fieldErrors.confirmPassword}</div>{/if}
           </div>
         </div>
-        <button class="btn btn-outline-secondary btn-sm mt-3" type="button" aria-pressed={showPassword} class:active={showPassword} on:click={() => (showPassword = !showPassword)}>{showPassword ? "Hide passwords" : "Show passwords"}</button>
+        <button class="btn btn-outline-secondary btn-sm mt-3" type="button" aria-pressed={showPassword} class:active={showPassword} on:click={() => (showPassword = !showPassword)}>{showPassword ? "Sembunyikan password" : "Tampilkan password"}</button>
       </fieldset>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-link link-secondary" type="button" disabled={formPending} on:click={closeUserDialog}>Cancel</button>
-      <button class="btn btn-primary ms-auto" type="submit" disabled={formPending}>{formPending ? "Saving user..." : dialogMode === "create" ? "Create editor account" : "Save changes"}</button>
+      <button class="btn btn-link link-secondary" type="button" disabled={formPending} on:click={closeUserDialog}>Batal</button>
+      <button class="btn btn-primary ms-auto" type="submit" disabled={formPending}>{formPending ? "Menyimpan..." : dialogMode === "create" ? "Buat akun" : "Simpan perubahan"}</button>
     </div>
   </form>
 </dialog>
@@ -363,14 +363,14 @@
     <div class="modal-status bg-danger"></div>
     <div class="modal-body text-center py-4">
       <Icon name="alert-triangle" size={48} class="text-danger mb-2" />
-      <h2 id="delete-dialog-title" class="modal-title">Delete {deletingUser?.name}?</h2>
-      <p class="text-secondary">This permanently removes login access for <strong class="text-break">{deletingUser?.email}</strong>. Historical content and attribution records remain available.</p>
+      <h2 id="delete-dialog-title" class="modal-title">Hapus {deletingUser?.name}?</h2>
+      <p class="text-secondary">Akses login untuk <strong class="text-break">{deletingUser?.email}</strong> dihapus permanen. Konten dan riwayat lamanya tetap tersimpan.</p>
       {#if deleteError}<div class="alert alert-danger text-start" role="alert">{deleteError}</div>{/if}
     </div>
     <div class="modal-footer">
       <div class="row g-2 w-100">
-        <div class="col"><button bind:this={deleteCancelButton} class="btn btn-outline-secondary w-100" type="button" disabled={deletePending} on:click={closeDeleteDialog}>Cancel</button></div>
-        <div class="col"><button class="btn btn-danger w-100" type="button" disabled={deletePending} on:click={deleteUser}>{deletePending ? "Deleting user..." : "Delete user"}</button></div>
+        <div class="col"><button bind:this={deleteCancelButton} class="btn btn-outline-secondary w-100" type="button" disabled={deletePending} on:click={closeDeleteDialog}>Batal</button></div>
+        <div class="col"><button class="btn btn-danger w-100" type="button" disabled={deletePending} on:click={deleteUser}>{deletePending ? "Menghapus..." : "Hapus pengguna"}</button></div>
       </div>
     </div>
   </div>

@@ -194,7 +194,7 @@
 <style>
   .easy-create { display: grid; gap: 1rem; min-width: 0; }
   .easy-step__title { display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; font-size: 1rem; font-weight: 700; }
-  .easy-step__num { display: inline-grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: 999px; background: var(--tblr-body-color); color: var(--tblr-bg-surface); font-size: .8125rem; font-weight: 750; }
+  .easy-step__num { display: inline-grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: 999px; background: var(--tblr-body-color); color: var(--tblr-bg-surface); font-size: .8125rem; font-weight: 700; }
   .easy-step.is-waiting .easy-step__num { background: var(--tblr-border-color-active); }
   .easy-step__meta { margin-left: auto; color: var(--tblr-secondary-color); font-size: .8125rem; font-weight: 600; }
   .easy-or { display: flex; align-items: center; gap: .75rem; margin: .75rem 0; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }

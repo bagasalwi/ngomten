@@ -23,23 +23,25 @@
 
   type Access = "member" | "workspaceAdmin" | "appAdmin";
   // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.
-  // Creator: Dashboard, Content, Create, Assets. Workspace admin: + workspace settings. App Admin: + app settings.
+  // Creator: Dashboard, Konten, Aset (+ the create button). Workspace admin: + the workspace group. App Admin: + the app group.
+  // Groups get a heading only when more than one group is visible, so a creator sees a plain list.
   const navItems: Array<{ label: string; href: string; icon: string; access: Access }> = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard", access: "member" },
-    { label: "Content", href: "/content", icon: "content", access: "member" },
+    { label: "Konten", href: "/content", icon: "content", access: "member" },
+    { label: "Aset", href: "/assets", icon: "assets", access: "member" },
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
-    { label: "Templates", href: "/templates", icon: "templates", access: "workspaceAdmin" },
+    { label: "Template", href: "/templates", icon: "templates", access: "workspaceAdmin" },
     { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
     { label: "Brand kit", href: "/templates/brand-kits", icon: "palette", access: "workspaceAdmin" },
-    { label: "Caption Profiles", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
+    { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
     { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
-    { label: "Assets", href: "/assets", icon: "assets", access: "member" },
-    { label: "Jobs", href: "/jobs", icon: "jobs", access: "appAdmin" },
-    { label: "Settings", href: "/settings", icon: "settings", access: "appAdmin" },
-    { label: "Users", href: "/users", icon: "users", access: "appAdmin" },
+    { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
+    { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
+    { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },
     { label: "Bank template", href: "/template-bank", icon: "bank", access: "appAdmin" },
-    { label: "Workspaces", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
+    { label: "Pengaturan", href: "/settings", icon: "settings", access: "appAdmin" },
   ];
+  const navGroupHeading: Record<Access, string> = { member: "", workspaceAdmin: "Workspace", appAdmin: "Admin aplikasi" };
 
   $: activeWorkspace = data?.workspace ?? null;
   $: workspaceOptions = data?.workspaces ?? [];
@@ -48,6 +50,9 @@
   $: visibleNavItems = navItems.filter((item) => item.access === "appAdmin" ? isAppAdmin
     : item.access === "workspaceAdmin" ? Boolean(activeWorkspace) && isWorkspaceAdmin
     : Boolean(activeWorkspace));
+  $: navGroups = (["member", "workspaceAdmin", "appAdmin"] as Access[])
+    .map((access) => ({ access, items: visibleNavItems.filter((item) => item.access === access) }))
+    .filter((group) => group.items.length);
 
   let switcherOpen = false;
   let switching = "";
@@ -72,8 +77,8 @@
 
   const mobilePrimaryNav = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Content", href: "/content", icon: "content" },
-    { label: "Create", href: "/content/new", icon: "plus" },
+    { label: "Konten", href: "/content", icon: "content" },
+    { label: "Buat", href: "/content/new", icon: "plus" },
   ];
 
   let menuOpen = false;
@@ -183,7 +188,7 @@
   <div class="page" class:page--workspace={isContentWorkspace}>
     <aside class="navbar navbar-vertical navbar-expand-lg" aria-label="Primary navigation">
       <div class="container-fluid">
-        <button bind:this={menuButton} type="button" class="navbar-toggler" class:collapsed={!menuOpen} aria-expanded={menuOpen} aria-controls="sidebar-menu" aria-label={menuOpen ? "Close navigation" : "Menu"} on:click={() => setMenuOpen(!menuOpen)}>
+        <button bind:this={menuButton} type="button" class="navbar-toggler" class:collapsed={!menuOpen} aria-expanded={menuOpen} aria-controls="sidebar-menu" aria-label={menuOpen ? "Tutup menu" : "Menu"} on:click={() => setMenuOpen(!menuOpen)}>
           <span class="navbar-toggler-icon"></span>
         </button>
 
@@ -196,10 +201,10 @@
 
         <!-- Phone / tablet header actions; the sidebar footer covers these on desktop. -->
         <div class="navbar-nav flex-row d-lg-none align-items-center gap-1">
-          <button type="button" class="btn btn-icon btn-ghost-secondary" on:click={toggleTheme} title={isDark ? "Switch to light mode" : "Switch to dark mode"} aria-label="Toggle theme">
+          <button type="button" class="btn btn-icon btn-ghost-secondary" on:click={toggleTheme} title={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"} aria-label="Ganti tema">
             <Icon name={isDark ? "sun" : "moon"} size={18} />
           </button>
-          <a href="/content/new" class="btn btn-icon btn-primary" aria-current={isCreateActive ? "page" : undefined} aria-label="New content" title="New content"><Icon name="plus" size={18} /></a>
+          <a href="/content/new" class="btn btn-icon btn-primary" aria-current={isCreateActive ? "page" : undefined} aria-label="Buat konten" title="Buat konten"><Icon name="plus" size={18} /></a>
         </div>
 
         <div id="sidebar-menu" class="collapse navbar-collapse" class:show={menuOpen}>
@@ -230,7 +235,11 @@
             </div>
           {/if}
           <ul class="navbar-nav pt-lg-3">
-            {#each visibleNavItems as item (item.href)}
+            {#each navGroups as group (group.access)}
+            {#if navGroups.length > 1 && navGroupHeading[group.access]}
+              <li class="app-nav-heading" role="presentation">{navGroupHeading[group.access]}</li>
+            {/if}
+            {#each group.items as item (item.href)}
               <li class="nav-item" class:active={isDesktopActive(item.href)}>
                 <a class="nav-link" href={item.href} aria-current={isDesktopActive(item.href) ? "page" : undefined} title={item.label}>
                   <span class="nav-link-icon d-md-none d-lg-inline-block"><Icon name={item.icon} size={20} /></span>
@@ -238,26 +247,27 @@
                 </a>
               </li>
             {/each}
+            {/each}
           </ul>
 
           <div class="navbar-footer app-sidebar-footer">
-            <a href="/content/new" class="btn btn-primary w-100 app-sidebar-create" aria-current={isCreateActive ? "page" : undefined} title="New content">
-              <Icon name="plus" size={16} /><span class="app-sidebar-label">New content</span>
+            <a href="/content/new" class="btn btn-primary w-100 app-sidebar-create" aria-current={isCreateActive ? "page" : undefined} title="Buat konten">
+              <Icon name="plus" size={16} /><span class="app-sidebar-label">Buat konten</span>
             </a>
-            <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={toggleTheme} title={isDark ? "Switch to light mode" : "Switch to dark mode"} aria-label="Toggle theme">
-              <Icon name={isDark ? "sun" : "moon"} size={16} /><span class="app-sidebar-label">{isDark ? "Light mode" : "Dark mode"}</span>
+            <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={toggleTheme} title={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"} aria-label="Ganti tema">
+              <Icon name={isDark ? "sun" : "moon"} size={16} /><span class="app-sidebar-label">{isDark ? "Mode terang" : "Mode gelap"}</span>
             </button>
             <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={() => { setMenuOpen(false); shortcutHelp?.open(); }} title="Pintasan keyboard">
               <Icon name="zap" size={16} /><span class="app-sidebar-label">Pintasan keyboard</span>
             </button>
             {#if currentUser}
-              <a href="/api/auth/logout" class="btn btn-ghost-secondary w-100 justify-content-start app-sidebar-user" title={`Log out @${currentUser.username}`}>
+              <a href="/api/auth/logout" class="btn btn-ghost-secondary w-100 justify-content-start app-sidebar-user" title={`Keluar dari @${currentUser.username}`}>
                 <span class="avatar avatar-xs">{initials}</span>
                 <span class="app-sidebar-label text-truncate">@{currentUser.username}</span>
                 <Icon name="log-out" size={16} class="ms-auto app-sidebar-label" />
               </a>
             {:else}
-              <a href="/login" class="btn btn-ghost-secondary w-100 justify-content-start"><Icon name="user" size={16} /><span class="app-sidebar-label">Log in</span></a>
+              <a href="/login" class="btn btn-ghost-secondary w-100 justify-content-start"><Icon name="user" size={16} /><span class="app-sidebar-label">Masuk</span></a>
             {/if}
           </div>
         </div>
@@ -290,7 +300,7 @@
             </a>
           {/each}
           <button type="button" on:click={() => { window.scrollTo({ top: 0 }); setMenuOpen(true); }} class:is-active={isMoreActive} class="app-bottom-nav__item" aria-expanded={menuOpen} aria-controls="sidebar-menu">
-            <Icon name="menu" size={20} /><span>More</span>
+            <Icon name="menu" size={20} /><span>Lainnya</span>
           </button>
         </div>
       </nav>
@@ -320,6 +330,9 @@
   #sidebar-menu .app-workspace-switcher__menu :global(.dropdown-item:hover) { background: var(--tblr-bg-surface-secondary); }
   @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-workspace-switcher { padding-inline: .5rem; } :global(html[data-bs-sidebar="folded"]) .app-workspace-switcher :global(.app-workspace-switcher__label) { display: none; } }
   .app-sidebar-user .avatar { flex: 0 0 auto; }
+  /* Group headings between nav sections (admins only); hidden in the folded sidebar. */
+  .app-nav-heading { list-style: none; padding: 1rem .75rem .35rem; color: var(--tblr-secondary-color); font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-nav-heading { display: none; } }
   /* Folded (icon-only) sidebar hides the footer labels, same as Tabler does for nav titles. */
   @media (min-width: 992px) { :global(html[data-bs-sidebar="folded"]) .app-sidebar-footer :global(.app-sidebar-label) { display: none; } }
 

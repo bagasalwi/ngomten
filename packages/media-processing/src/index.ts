@@ -9,6 +9,7 @@ import ffprobeInstaller from "@ffprobe-installer/ffprobe";
 import { parseVideoLink } from "@mokusocial/shared";
 export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
 export * from "./video-frames";
+export * from "./browser-preview";
 
 export interface MediaMetadata {
   width?: number;

@@ -105,12 +105,12 @@
   }
 </script>
 
-<svelte:head><title>Caption Profiles · Mokusocial</title></svelte:head>
+<svelte:head><title>Profil caption · Mokusocial</title></svelte:head>
 
 <div class="page-header mb-3">
   <div class="row align-items-end g-3">
     <div class="col">
-      <h1 class="page-title">Caption Profiles</h1>
+      <h1 class="page-title">Profil caption</h1>
       <p class="text-secondary mb-0">Gaya caption untuk {workspaceName}: prompt, format, gaya bahasa, penutup, dan kalimat penafian. Profil yang dipakai berlaku untuk setiap caption baru di workspace ini. Provider AI (model, kunci, pencarian web) diatur App Admin.</p>
     </div>
     <div class="col-12 col-sm-auto">

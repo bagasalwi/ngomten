@@ -163,11 +163,13 @@
   /* Phones: the preview stays in view while editing, below the app bar. */
   @media (max-width: 767px) {
     .studio-toolbar { padding: .5rem; }
-    .studio-toolbar__status { flex: 1; }
+    /* The save state never shrinks below its text; without room it wraps to the next row. */
+    .studio-toolbar__status { flex: 1 0 auto; }
     .studio-toolbar__primary { display: none; }
     .studio-stage {
       position: sticky; top: var(--app-topbar-height, 4.25rem); z-index: 20; gap: .5rem;
-      margin-inline: -1rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--tblr-body-bg) 96%, transparent);
+      /* Bleeds to the screen edge by exactly the container gutter (Tabler: half of --tblr-gutter-x). */
+      margin-inline: calc(var(--tblr-gutter-x, 1rem) * -.5); padding: .5rem calc(var(--tblr-gutter-x, 1rem) * .5); background: color-mix(in srgb, var(--tblr-body-bg) 96%, transparent);
       backdrop-filter: blur(12px); border-bottom: 1px solid var(--tblr-border-color);
     }
     .studio-stage__toggle {

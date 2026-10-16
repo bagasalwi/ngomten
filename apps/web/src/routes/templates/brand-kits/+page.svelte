@@ -375,7 +375,7 @@
   .brand-kit-form__error { grid-column: 1 / -1; }
   .brand-kit-preview { overflow: hidden; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius-lg, .5rem); background: var(--tblr-bg-surface-secondary); pointer-events: none; }
   .brand-kit-group { display: grid; gap: .75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-  .brand-kit-group legend { margin-bottom: .25rem; font-size: .8125rem; font-weight: 750; letter-spacing: .01em; }
+  .brand-kit-group legend { margin-bottom: .25rem; font-size: .8125rem; font-weight: 700; letter-spacing: .01em; }
   .brand-kit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .brand-kit-upload { display: flex; align-items: center; gap: .75rem; }
   .brand-kit-upload img { max-width: 8rem; max-height: 2.75rem; padding: .25rem; border: 1px dashed var(--tblr-border-color-active); border-radius: var(--tblr-border-radius); background: var(--tblr-bg-surface-secondary); object-fit: contain; }

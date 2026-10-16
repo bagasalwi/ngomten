@@ -184,10 +184,10 @@
   }
 </script>
 
-<svelte:head><title>Settings · Mokusocial</title></svelte:head>
+<svelte:head><title>Pengaturan · Mokusocial</title></svelte:head>
 
 <div class="page-header mb-3">
-  <h1 class="page-title">System settings</h1>
+  <h1 class="page-title">Pengaturan sistem</h1>
   <p class="text-secondary mb-0">Configure AI generation and local storage.</p>
 </div>
 

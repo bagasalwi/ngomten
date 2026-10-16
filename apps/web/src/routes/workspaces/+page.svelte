@@ -165,13 +165,13 @@
   }
 </script>
 
-<svelte:head><title>Workspaces · Mokusocial</title></svelte:head>
+<svelte:head><title>Workspace · Mokusocial</title></svelte:head>
 
 <div class="page-header mb-3">
   <div class="row align-items-center g-3">
     <div class="col">
       <div class="page-pretitle">Administration</div>
-      <h1 class="page-title">Workspaces</h1>
+      <h1 class="page-title">Workspace</h1>
       <p class="text-secondary mb-0">Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.</p>
     </div>
     <div class="col-12 col-sm-auto"><button class="btn btn-primary w-100" type="button" on:click={openCreate}><Icon name="plus" size={16} class="me-1" />Buat workspace</button></div>

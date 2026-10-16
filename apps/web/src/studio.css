@@ -8,7 +8,8 @@
 .ins-section { display: grid; gap: .75rem; min-width: 0; }
 .ins-section + .ins-section { padding-top: 1.5rem; border-top: 1px solid var(--tblr-border-color); }
 .ins-heading { display: flex; min-height: 2rem; align-items: center; justify-content: space-between; gap: .75rem; }
-.ins-heading h3, .ins-title { margin: 0; font-size: .8125rem; font-weight: 750; letter-spacing: .01em; }
+/* 700, not 750: the self-hosted Inter has static weights, and an in-between weight renders with uneven spacing at 1x. */
+.ins-heading h3, .ins-title { margin: 0; font-size: .8125rem; font-weight: 700; letter-spacing: 0; }
 .ins-title { display: block; }
 .ins-label { display: grid; gap: .4rem; min-width: 0; margin: 0; font-size: .8125rem; font-weight: 600; color: var(--tblr-body-color); }
 .ins-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
@@ -31,7 +32,7 @@
 .ins-split { display: grid; flex: 1; min-width: 0; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ins-split__col { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
 .ins-split__col + .ins-split__col { border-left: 1px solid var(--tblr-border-color); }
-.ins-split__title { position: sticky; top: 0; z-index: 1; margin: 0 -1rem -.5rem; padding: .85rem 1rem .6rem; border-bottom: 1px solid var(--tblr-border-color); background: var(--tblr-bg-surface); color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 750; letter-spacing: .02em; }
+.ins-split__title { position: sticky; top: 0; z-index: 1; margin: 0 -1rem -.5rem; padding: .85rem 1rem .6rem; border-bottom: 1px solid var(--tblr-border-color); background: var(--tblr-bg-surface); color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 700; letter-spacing: .02em; }
 
 /* --- Studio-only controls --------------------------------------------------------------- */
 /* Segmented control: one choice from a few, state carried by aria-pressed (tests assert it). */
@@ -48,7 +49,8 @@
 .choice strong { display: block; font-size: .8125rem; font-weight: 700; line-height: 1.3; }
 .choice small { display: block; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.35; }
 .choice:hover { border-color: var(--tblr-border-color-active); background: var(--tblr-bg-surface-secondary); }
-.choice[aria-pressed="true"] { border-color: var(--tblr-primary); background: var(--tblr-primary-lt); }
+/* Selected: a primary outline on the normal surface; a red-tinted fill read as an error state. */
+.choice[aria-pressed="true"] { border-color: var(--tblr-primary); background: var(--tblr-bg-surface); box-shadow: inset 0 0 0 1px var(--tblr-primary); }
 .choice:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -59,7 +61,7 @@
 .color-dot { display: inline-block; width: .8rem; height: .8rem; flex-shrink: 0; border: 1px solid rgba(0,0,0,.25); border-radius: 999px; }
 .title-case-button { padding-inline: .65rem; font-size: .75rem; }
 .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .75rem; }
-.badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
 
 /* Playback: one row under the canvas so a narrow preview column keeps its height. */

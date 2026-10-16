@@ -3,6 +3,7 @@ import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
 import { sourceAdapters } from "@mokusocial/source-adapters";
 import { mediaProcessingService, VideoImportRejection } from "@mokusocial/media-processing";
+import { sweepBrowserPreviews } from "./browser-preview";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { renderCarousel } from "@mokusocial/image-renderer";
 import { renderVideo } from "@mokusocial/video-renderer";
@@ -54,7 +55,13 @@ export class JobWorker {
     if (this.lane.bootstrap) await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
 
     let lastRenderSweep = 0;
+    let lastPreviewSweep = 0;
     while (this.isRunning) {
+      // Main lane: H.264 copies for source videos the browser cannot play (HEVC), in the background.
+      if (this.lane.bootstrap && Date.now() - lastPreviewSweep > 30 * 1000) {
+        lastPreviewSweep = Date.now();
+        void sweepBrowserPreviews().catch((error) => console.warn("[BrowserPreview] Sweep skipped:", error?.message || error));
+      }
       // Main lane: end browser renders whose lease ran out (closed tabs), every 5 minutes.
       if (this.lane.bootstrap && Date.now() - lastRenderSweep > 5 * 60 * 1000) {
         lastRenderSweep = Date.now();

@@ -41,7 +41,7 @@
 </script>
 
 <svelte:head>
-  <title>Login — Mokusocial</title>
+  <title>Masuk · Mokusocial</title>
 </svelte:head>
 
 <div class="page page-center">

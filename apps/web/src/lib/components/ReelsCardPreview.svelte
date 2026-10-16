@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
@@ -277,7 +278,7 @@
         {/if}
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
-          <video bind:this={video} src="/api/storage/{asset.storageKey}" playsinline loop style={mediaStyle}
+          <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle}
             on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
             on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}

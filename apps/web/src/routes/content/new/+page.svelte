@@ -127,7 +127,7 @@
       return;
     }
     if (mode === "upload" && !context.trim() && !sourceText.trim()) {
-      errorMessage = "Editorial Context wajib untuk upload agar AI memahami isi media.";
+      errorMessage = "Konteks & sudut pandang wajib diisi untuk upload agar AI memahami isi media.";
       return;
     }
     // Only send a plan the user changed, so the default path stays exactly as before.
@@ -182,7 +182,7 @@
   }
 </script>
 
-<svelte:head><title>Create Content · Mokusocial</title></svelte:head>
+<svelte:head><title>Buat konten · Mokusocial</title></svelte:head>
 
 {#if mode === "easy"}
 <div class="easy-page">
@@ -198,8 +198,8 @@
 {:else}
 <div class="create-header">
   <div>
-    <h1 class="page-title">Create Content</h1>
-    <p class="text-secondary mb-0">Tambahkan satu source. AI Caption dibuat otomatis; jika source berisi video, draft Studio &amp; Reels juga langsung disiapkan.</p>
+    <h1 class="page-title">Buat konten</h1>
+    <p class="text-secondary mb-0">Tambahkan satu sumber. Caption AI dibuat otomatis; jika sumbernya video, draft reels juga langsung disiapkan.</p>
   </div>
   <a href="/content/new?mode=easy" class="btn btn-outline-secondary create-header__switch"><Icon name="zap" size={16} class="me-1" />Mode mudah</a>
 </div>
@@ -211,13 +211,13 @@
 <div class="card">
   <div class="card-body create-workspace">
     <fieldset class="create-source-kind">
-      <legend class="form-label">Pilih source content</legend>
+      <legend class="form-label">Pilih sumber konten</legend>
       <div class="row g-2">
         {#each [
           { key: "template", label: "Pakai template", icon: "templates", description: "Langsung isi gambar, judul, sumber" },
-          { key: "url", label: "Post / video link", icon: "video", description: "X, YouTube, TikTok, Facebook" },
-          { key: "upload", label: "Upload", icon: "assets", description: "Video, gambar, atau dokumen" },
-          { key: "text", label: "Source Text", icon: "captions", description: "Materi editorial tertulis" },
+          { key: "url", label: "Link post / video", icon: "video", description: "X, YouTube, TikTok, Facebook" },
+          { key: "upload", label: "Unggah", icon: "assets", description: "Video, gambar, atau dokumen" },
+          { key: "text", label: "Teks sumber", icon: "captions", description: "Materi editorial tertulis" },
         ] as option}
           <div class="col-6 col-xl-3">
             <button type="button" aria-pressed={mode === option.key} class="btn btn-outline-secondary w-100 h-100 text-start d-block source-kind" class:active={mode === option.key} on:click={() => selectMode(option.key as typeof mode)}>
@@ -258,9 +258,9 @@
         </div>
       {:else if mode === "upload"}
         <div>
-          <label for="sourceFile" class="form-label">File source</label>
+          <label for="sourceFile" class="form-label">File sumber</label>
           <input id="sourceFile" type="file" multiple accept="video/*,image/*,.pdf" on:change={handleFileChange} class="form-control" />
-          <div class="form-hint">Pilih satu gambar untuk Gambar Tunggal atau beberapa gambar untuk Carousel. File yang sama akan membuka content existing.</div>
+          <div class="form-hint">Pilih satu gambar untuk Gambar Tunggal atau beberapa gambar untuk Carousel. File yang sama akan membuka konten yang sudah ada.</div>
           {#if sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/"))}
             <div class="card card-sm mt-3">
               <div class="card-body vstack gap-3">
@@ -286,7 +286,7 @@
         </div>
       {:else}
         <div>
-          <label for="sourceText" class="form-label">Source text</label>
+          <label for="sourceText" class="form-label">Teks sumber</label>
           <textarea id="sourceText" bind:value={sourceText} rows="6" placeholder="Tempel materi, kutipan, atau catatan sumber…" class="form-control"></textarea>
         </div>
       {/if}
@@ -298,7 +298,7 @@
       {#if mode !== "template"}
       <div>
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <label for="context" class="form-label mb-0">Editorial Context &amp; Angle</label>
+          <label for="context" class="form-label mb-0">Konteks &amp; sudut pandang</label>
           <span class="form-hint mt-0">{mode === "upload" ? "Wajib untuk upload" : "Opsional"}</span>
         </div>
         <textarea id="context" bind:value={context} rows="4" placeholder="Sudut pandang, fokus cerita, dan konteks yang harus dipahami AI…" class="form-control mt-2"></textarea>
@@ -310,12 +310,12 @@
     {#if mode !== "template"}<aside class="create-identity"><WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} /></aside>{/if}
 
     <div class="create-submit d-flex flex-column-reverse flex-sm-row align-items-sm-center justify-content-sm-between gap-2 border-top pt-3">
-      <a href="/content" class="btn btn-link link-secondary">Cancel</a>
+      <a href="/content" class="btn btn-link link-secondary">Batal</a>
       <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn btn-primary" aria-busy={isSubmitting}>
         {#if isSubmitting}
           <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{mode === "template" ? "Menyiapkan template…" : "Menyimpan source…"}
         {:else}
-          <Icon name="sparkles" size={16} class="me-1" />{mode === "template" ? "Mulai dengan template ini" : "Create Content"}
+          <Icon name="sparkles" size={16} class="me-1" />{mode === "template" ? "Mulai dengan template ini" : "Buat konten"}
         {/if}
       </button>
     </div>

@@ -3,6 +3,7 @@
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import Icon from "$lib/components/Icon.svelte";
+  import { workflowStageLabel } from "$lib/workflow";
   import QuickActions from "$lib/components/QuickActions.svelte";
 
   export let data;
@@ -11,9 +12,9 @@
     { key: "all", label: "Semua" },
     { key: "draft", label: "Draft" },
     { key: "generated", label: "Siap render" },
-    { key: "rendered", label: "Rendered" },
+    { key: "rendered", label: "Dirender" },
   ] as const;
-  const stageLabel: Record<string, string> = { draft: "Draft", generated: "Generated", rendered: "Rendered" };
+  const stageLabel: Record<string, string> = workflowStageLabel;
   const stageColor: Record<string, string> = { draft: "secondary", generated: "blue", rendered: "green" };
 
   let searchTerm = data.q || "";
@@ -157,7 +158,7 @@
   <div class="row align-items-center g-3">
     <div class="col">
       <h1 class="page-title">Konten</h1>
-      <p class="text-secondary mb-0 tabular-nums">{data.counts.all} konten · {data.counts.draft} draft · {data.counts.generated} siap render · {data.counts.rendered} rendered</p>
+      <p class="text-secondary mb-0 tabular-nums">{data.counts.all} konten · {data.counts.draft} draft · {data.counts.generated} siap render · {data.counts.rendered} dirender</p>
     </div>
     <div class="col-12 col-sm-auto">
       <a href="/content/new" class="btn btn-primary w-100" aria-keyshortcuts="N"><Icon name="plus" size={16} class="me-1" />Buat konten</a>
@@ -245,7 +246,7 @@
             <small class="text-secondary">
               <span class="text-capitalize">{content.sourceType}</span>
               {#if content.createdBy?.startsWith("srcmon:")}· <span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}
-              · {content.outputCount ? `${content.renderedCount}/${content.outputCount} output rendered` : "Belum ada output"}
+              · {content.outputCount ? `${content.renderedCount}/${content.outputCount} output dirender` : "Belum ada output"}
               · <time datetime={new Date(content.updatedAt || content.createdAt).toISOString()}>{formatDate(content.updatedAt || content.createdAt)}</time>
             </small>
           </a>

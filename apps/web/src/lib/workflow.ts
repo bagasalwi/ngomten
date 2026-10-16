@@ -71,6 +71,6 @@ export const outputStatusLabel: Record<OutputRenderState, string> = {
 
 export const workflowStageLabel: Record<WorkflowStage, string> = {
   draft: "Draft",
-  generated: "Generated",
-  rendered: "Rendered",
+  generated: "Siap render",
+  rendered: "Dirender",
 };

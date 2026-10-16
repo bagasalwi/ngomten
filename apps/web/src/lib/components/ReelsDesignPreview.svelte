@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import {
     brandRenderAssets, comparePlayback, compareState, reelsDesignDuration, reelsDesignKind, reelsDesignOverflow, reelsUnitAnimations, renderReelsDesignHtml, resolveReelsDesign,
@@ -70,7 +71,7 @@
   $: clips = reelsClips(c);
   $: state = playback ? compareState(c, playback, time, infoB) : null;
   $: blurSigma = Math.sqrt((2 * c.blurIntensity * c.blurIntensity + 2 * c.blurIntensity) / 3);
-  const mediaSrc = (item: any) => item ? `/api/storage/${item.storageKey}` : "";
+  const mediaSrc = (item: any) => item?.type === "video" ? playableVideoSrc(item) : item ? `/api/storage/${item.storageKey}` : "";
   $: mediaKey = `${asset?.id || ""}|${secondary?.id || ""}`;
   $: if (mediaKey !== previousMedia) { previousMedia = mediaKey; time = 0; playing = false; measuredA = 0; measuredB = 0; mediaIssue = ""; }
   $: if (videos.a) videos.a.muted = $previewMuted;

@@ -65,11 +65,13 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
       await page.locator("#sidebar-menu").waitFor({ state: "attached", timeout: 15000 });
     };
     const navLabels = () => page.locator("#sidebar-menu .navbar-nav .nav-link-title").allInnerTexts();
+    const navHeadings = () => page.locator("#sidebar-menu .app-nav-heading").allInnerTexts();
 
-    // Creator: Dashboard, Content and Assets in the nav (Create is the "New content" button).
+    // Creator: Dashboard, Konten and Aset in the nav, no group headings (create is the "Buat konten" button).
     await open("as=creator");
-    expect(await navLabels()).toEqual(["Dashboard", "Content", "Assets"]);
-    await expect(page.getByRole("link", { name: "New content" }).first().isVisible()).resolves.toBe(true);
+    expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset"]);
+    expect(await navHeadings()).toEqual([]);
+    await expect(page.getByRole("link", { name: "Buat konten" }).first().isVisible()).resolves.toBe(true);
     await page.screenshot({ path: `${shots}/creator-nav.png` });
 
     // Switcher: shows the active workspace, lists both with the role, and switches through the API.
@@ -88,18 +90,20 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
 
     // Workspace admin: the workspace settings, not the app settings; one workspace -> a static label.
     await open("as=wsadmin");
-    expect(await navLabels()).toEqual(["Dashboard", "Content", "Sumber otomatis", "Templates", "Brand", "Brand kit", "Caption Profiles", "Akun publikasi", "Assets"]);
+    expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset", "Sumber otomatis", "Template", "Brand", "Brand kit", "Profil caption", "Akun publikasi"]);
+    expect(await navHeadings()).toEqual(["WORKSPACE"]);
     expect(await page.locator(".app-workspace-switcher__static").innerText()).toContain("Seputarotaku");
 
     // App Admin: everything.
     await open("as=appadmin");
-    expect(await navLabels()).toEqual(["Dashboard", "Content", "Sumber otomatis", "Templates", "Brand", "Brand kit", "Caption Profiles", "Akun publikasi", "Assets", "Jobs", "Settings", "Users", "Bank template", "Workspaces"]);
+    expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset", "Sumber otomatis", "Template", "Brand", "Brand kit", "Profil caption", "Akun publikasi", "Antrian proses", "Workspace", "Pengguna", "Bank template", "Pengaturan"]);
+    expect(await navHeadings()).toEqual(["WORKSPACE", "ADMIN APLIKASI"]);
     await page.screenshot({ path: `${shots}/appadmin-nav.png` });
 
     // /workspaces: members per workspace, add a member, change a role, create a workspace.
     calls.length = 0;
     await open("as=appadmin&page=workspaces");
-    await page.getByRole("heading", { name: "Workspaces", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Workspace", level: 1 }).waitFor();
     const otakuCard = page.locator('[data-workspace="seputarotaku"]');
     expect(await otakuCard.getByText("Redaktur").count()).toBeGreaterThan(0);
     await otakuCard.getByLabel("Tambah akun").selectOption("u1");
@@ -121,7 +125,7 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
     // Phone width: no horizontal scroll, 44px controls in the add-member row.
     await page.setViewportSize({ width: 375, height: 812 });
     await open("as=appadmin&page=workspaces");
-    await page.getByRole("heading", { name: "Workspaces", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Workspace", level: 1 }).waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const addButton = await page.locator('[data-workspace="mokultur"]').getByRole("button", { name: "Tambah" }).boundingBox();
     expect(addButton!.height).toBeGreaterThanOrEqual(43.5);

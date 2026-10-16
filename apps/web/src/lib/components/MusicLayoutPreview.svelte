@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import {
     brandRenderAssets, creditsOpacity, effectiveLyricLines, musicLayoutKind, musicLayoutLayers, musicLayoutLyricsHtml, musicLayoutOverflow, nowPlayingElapsedHtml,
@@ -65,7 +66,7 @@
   $: progress = player ? nowPlayingProgress(c, time, duration) : null;
   $: elapsedHtml = player ? nowPlayingElapsedHtml(c, time) : "";
   $: fade = kind === "anime-credit" ? creditsOpacity(c, time) : 1;
-  $: mediaSrc = asset ? `/api/storage/${asset.storageKey}` : "";
+  $: mediaSrc = asset?.type === "video" ? playableVideoSrc(asset) : asset ? `/api/storage/${asset.storageKey}` : "";
   $: fit = `width:100%;height:100%;object-fit:cover;object-position:${c.mediaFocusX}% ${c.mediaFocusY}%;display:block`;
   $: blurred = kind === "now-playing" || kind === "big-lyrics";
 

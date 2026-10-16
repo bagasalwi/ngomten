@@ -206,17 +206,17 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByLabel('Judul anime / film / topik').fill('Another');
     await page.getByLabel('Season / Format').selectOption('Season 2');
     await page.getByLabel('Link post atau video').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-    await page.getByRole('button',{name:'Create Content',exact:true}).click();
+    await page.getByRole('button',{name:'Buat konten',exact:true}).click();
     await page.waitForFunction(()=>(window as any).__goto);
     expect(requests.at(-1).workIdentity).toEqual({title:'Another',entityType:'anime',season:'Season 2'});
-    await page.getByRole('button',{name:'Source Text Materi editorial tertulis'}).click();
-    await page.getByLabel('Source text',{exact:true}).fill('Materi editorial');
-    await page.getByRole('button',{name:'Create Content',exact:true}).click();
+    await page.getByRole('button',{name:'Teks sumber Materi editorial tertulis'}).click();
+    await page.getByLabel('Teks sumber',{exact:true}).fill('Materi editorial');
+    await page.getByRole('button',{name:'Buat konten',exact:true}).click();
     await page.waitForTimeout(100); expect(requests.at(-1).workIdentity.title).toBe('Another');
-    await page.getByRole('button',{name:'Upload Video, gambar, atau dokumen'}).click();
-    await page.getByLabel('File source').setInputFiles({name:'source.mp4',mimeType:'video/mp4',buffer:Buffer.from('fixture')});
-    await page.getByLabel('Editorial Context & Angle').fill('Konteks untuk video');
-    await page.getByRole('button',{name:'Create Content',exact:true}).click();
+    await page.getByRole('button',{name:'Unggah Video, gambar, atau dokumen'}).click();
+    await page.getByLabel('File sumber').setInputFiles({name:'source.mp4',mimeType:'video/mp4',buffer:Buffer.from('fixture')});
+    await page.getByLabel('Konteks & sudut pandang').fill('Konteks untuk video');
+    await page.getByRole('button',{name:'Buat konten',exact:true}).click();
     await page.waitForTimeout(100); expect(requests.at(-1)).toContain('"title":"Another"');
     await page.screenshot({path:'docs/validation/editor-workspace/create-mobile.png',fullPage:true});
     // Existing metadata hydrates and can be saved independently of AI generation.

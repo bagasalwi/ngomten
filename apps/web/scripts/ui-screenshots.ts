@@ -26,8 +26,17 @@ for (const [w, h] of [[1440, 900], [375, 812]]) {
       if (only.length && !only.includes(name)) continue;
       await page.goto(B + path, { waitUntil: "networkidle" }).catch(() => {});
       await page.waitForTimeout(700);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      if (overflow > 0) errors.push(`${w}/${theme} ${name}: horizontal overflow +${overflow}px`);
+      // body too: with overflow-x hidden on <html> the page cannot scroll, but wide elements still get cut off.
+      const overflow = await page.evaluate(() => {
+        const W = window.innerWidth;
+        // Children of a horizontal scroller (e.g. the quick-create strip) may extend past the screen on purpose.
+        const inScroller = (e: Element) => { for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(n).overflowX)) return true; return false; };
+        const wide = [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > W + 1 || b.left < -1) && !inScroller(e); })
+          .filter((e, _, all) => !all.some((o) => o !== e && o.contains(e)))
+          .slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).replace(/svelte-\w+/g, "").trim().split(/\s+/)[0]}`);
+        return { px: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W, wide };
+      });
+      if (overflow.px > 0 || overflow.wide.length) errors.push(`${w}/${theme} ${name}: horizontal overflow +${overflow.px}px ${overflow.wide.join(", ")}`);
       await page.screenshot({ path: `${S}/${name}-${w}-${theme}.png`, fullPage: w === 375 });
     }
     await ctx.close();

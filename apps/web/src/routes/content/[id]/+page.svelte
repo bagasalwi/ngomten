@@ -566,7 +566,7 @@
 </script>
 
 <svelte:head>
-  <title>{content?.title || "Content"} · Mokusocial</title>
+  <title>{content?.title || "Konten"} · Mokusocial</title>
 </svelte:head>
 
 <svelte:window on:keydown={onWindowKeydown} />
@@ -574,7 +574,7 @@
 <div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && !showEasyProgress} class:is-easy={easyView} data-editor-mode={viewMode}>
   <!-- Header: back · title · stage · more -->
   <header class="editor-header">
-    <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Content</span></a>
+    <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Konten</span></a>
     <h1 class="editor-title" title={content.title}>{content.title}</h1>
     <ol class="stage-stepper" aria-label={`Tahap: ${workflowStageLabel[workflow.stage]}`}>
       {#each stages as stage, index}
@@ -986,7 +986,7 @@
           <div>
             <h3 class="ins-title">Progres render</h3>
             <p class="overview-progress"><strong>{workflow.renderedCount}</strong> dari {workflow.outputCount} output siap diunduh</p>
-            <p class="form-hint">Tahap Rendered tercapai saat semua output sudah dirender.</p>
+            <p class="form-hint">Tahap "Dirender" tercapai saat semua output sudah dirender.</p>
           </div>
         </div>
       </section>
@@ -1172,7 +1172,7 @@
   /* Caption preview (hidden on the one-screen desktop workspace) */
   .output-caption-preview { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
   .output-caption-preview__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-  .output-caption-preview h2 { font-size: .9375rem; font-weight: 750; }
+  .output-caption-preview h2 { font-size: .9375rem; font-weight: 700; }
   .output-caption-preview .caption-text { max-height: 12rem; overflow-y: auto; }
   @media (min-width: 1200px) and (min-height: 680px) { .output-caption-preview { display: none; } }
   .caption-text { color: var(--tblr-body-color); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1186,7 +1186,7 @@
   .editor-card__head h2 { color: var(--tblr-body-color); font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
   .editor-card__foot { display: flex; justify-content: flex-end; }
   .editor-subcard { display: grid; gap: .75rem; padding: 1rem; border-radius: .85rem; background: var(--tblr-bg-surface-secondary); }
-  .editor-primary { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; padding: .55rem 1.1rem; border-radius: .75rem; background: var(--tblr-primary); color: var(--tblr-primary-fg); font-size: .875rem; font-weight: 750; }
+  .editor-primary { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; padding: .55rem 1.1rem; border-radius: .75rem; background: var(--tblr-primary); color: var(--tblr-primary-fg); font-size: .875rem; font-weight: 700; }
   .editor-primary:hover:not(:disabled) { background: var(--tblr-primary); }
   .editor-primary:disabled { opacity: .6; }
   .caption-version-select { width: auto; min-width: 7rem; }

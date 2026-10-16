@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/stores";
   import Icon from "$lib/components/Icon.svelte";
+  import { workflowStageLabel } from "$lib/workflow";
   import QuickActions from "$lib/components/QuickActions.svelte";
 
   export let data;
@@ -8,7 +9,7 @@
   $: ({ contents, counts, renderedOutputs, activeJobs, recentJobs } = data);
   $: firstName = String($page.data?.user?.name || $page.data?.user?.username || "").split(" ")[0];
 
-  const stageLabel: Record<string, string> = { draft: "Draft", generated: "Generated", rendered: "Rendered" };
+  const stageLabel: Record<string, string> = workflowStageLabel;
   const stageColor: Record<string, string> = { draft: "secondary", generated: "blue", rendered: "green", failed: "red" };
   const jobLabel: Record<string, string> = {
     "content.process": "Proses konten", "media.download": "Unduh media", "media.normalize": "Normalisasi media",
@@ -31,7 +32,7 @@
     { label: "Semua konten", value: counts.all, href: "/content", color: "" },
     { label: "Draft", value: counts.draft, href: "/content?stage=draft", color: "" },
     { label: "Siap render", value: counts.generated, href: "/content?stage=generated", color: "text-blue" },
-    { label: "Rendered", value: counts.rendered, href: "/content?stage=rendered", color: "text-green" },
+    { label: "Dirender", value: counts.rendered, href: "/content?stage=rendered", color: "text-green" },
     { label: "Antrian aktif", value: activeJobs, href: "/jobs", color: "" },
     { label: "File siap unduh", value: renderedOutputs, href: "/assets", color: "" },
   ];

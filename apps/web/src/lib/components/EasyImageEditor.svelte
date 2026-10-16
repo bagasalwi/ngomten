@@ -383,7 +383,7 @@
   .easy-field.is-slot { margin: -.5rem; padding: .5rem; border-radius: .75rem; box-shadow: 0 0 0 2px var(--tblr-body-color); }
   @media (hover: none) and (pointer: coarse) { .easy-hint--keys { display: none; } }
   .easy-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-  .easy-label h3 { margin: 0; font-size: .875rem; font-weight: 750; }
+  .easy-label h3 { margin: 0; font-size: .875rem; font-weight: 700; }
   .easy-hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.45; }
   .easy-error { margin: 0; color: var(--tblr-primary); font-size: .8125rem; }
   .easy-images { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }

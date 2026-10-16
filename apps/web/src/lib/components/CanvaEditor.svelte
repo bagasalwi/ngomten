@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, onDestroy } from "svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import { REELS_CARD_DEFAULTS, isReelsCard, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
@@ -462,6 +463,8 @@
   $: if (videoEl) videoEl.muted = $previewMuted;
   let classicTime = 0;
   let classicDuration = 0;
+  // A small H.264 preview copy can finish loading metadata before hydration attaches on:loadedmetadata.
+  $: if (videoEl && videoEl.readyState >= 1 && !classicDuration) classicDuration = videoEl.duration || 0;
   // Classic White: config plus the values of an element being dragged or resized in the preview.
   let cwLive: Record<string, number> = {};
   $: cw = { ...config, ...cwLive };
@@ -1420,7 +1423,7 @@
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
                 <video
-                  src="/api/storage/{currentAsset.storageKey}"
+                  src={playableVideoSrc(currentAsset)}
                   class="w-full h-full object-cover scale-125 opacity-70"
                   style="filter: blur({config.blurIntensity * 0.4}px);"
                   muted
@@ -1442,7 +1445,7 @@
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
                 <video
-                  src="/api/storage/{currentAsset.storageKey}"
+                  src={playableVideoSrc(currentAsset)}
                   class="w-full h-full object-cover"
                   muted
                   playsinline
@@ -1472,7 +1475,7 @@
               {#if isVideo}
                 <video
                   bind:this={videoEl}
-                  src="/api/storage/{currentAsset.storageKey}"
+                  src={playableVideoSrc(currentAsset)}
                   class="w-full h-full object-cover"
                   playsinline
                   controls={false}
@@ -1512,7 +1515,7 @@
               {#if isVideo}
                 <video
                   bind:this={videoEl}
-                  src="/api/storage/{currentAsset.storageKey}"
+                  src={playableVideoSrc(currentAsset)}
                   class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform"
                   style={config.layoutStyle === "split" ? `width: ${splitPreviewMediaWidth}px; transform: none;` : `transform: scale(${config.mediaScale});`}
                   playsinline
@@ -1979,7 +1982,7 @@
   .asset-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   @media (min-width: 576px) { .asset-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
-  .badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+  .badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .75rem; }
   /* Phones: one row of playback buttons; the scrubber needs a wider screen. */
   @media (max-width: 767px) {

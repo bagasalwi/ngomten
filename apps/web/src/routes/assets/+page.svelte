@@ -40,65 +40,65 @@
 
   async function deleteAllRendered() {
     if (!data.canDeleteRendered || (renderedFileCount === 0 && renderedAssetCount === 0)) return;
-    const confirmed = confirm(`Delete all ${renderedFileCount} rendered files (${formatBytes(renderedFileBytes)}) from local storage? This cannot be undone.`);
+    const confirmed = confirm(`Hapus semua ${renderedFileCount} file hasil render (${formatBytes(renderedFileBytes)}) dari storage? Tindakan ini tidak bisa dibatalkan.`);
     if (!confirmed) return;
 
     deletingAllRendered = true;
     try {
       const response = await fetch("/api/assets/rendered", { method: "DELETE" });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Failed to delete rendered files.");
+      if (!response.ok) throw new Error(result.error || "Gagal menghapus file hasil render.");
 
       await invalidateAll();
 
       const summary = `${result.deletedFileCount || 0} files deleted (${formatBytes(result.deletedBytes || 0)}).`;
       alert(result.failedCount ? `${summary} ${result.failedCount} files could not be deleted.` : summary);
     } catch (err: any) {
-      alert(err.message || "Failed to delete rendered files.");
+      alert(err.message || "Gagal menghapus file hasil render.");
     } finally {
       deletingAllRendered = false;
     }
   }
 </script>
 
-<svelte:head><title>Assets · Mokusocial</title></svelte:head>
+<svelte:head><title>Aset · Mokusocial</title></svelte:head>
 
 <div class="page-header mb-3">
   <div class="row align-items-center g-3">
     <div class="col">
-      <h1 id="assets-title" class="page-title">Asset library</h1>
-      <p class="text-secondary mb-0">Source files and completed render outputs kept in one local inventory.</p>
+      <h1 id="assets-title" class="page-title">Pustaka aset</h1>
+      <p class="text-secondary mb-0">File sumber dan hasil render tersimpan di satu tempat.</p>
     </div>
     <div class="col-auto">
-      <span class="badge bg-secondary-lt fs-5 fw-normal"><Icon name="assets" size={16} class="me-1" /><strong>{totalStorageCount}</strong>&nbsp;files · <strong>{formatBytes(totalStorageBytes)}</strong></span>
+      <span class="badge bg-secondary-lt fs-5 fw-normal"><Icon name="assets" size={16} class="me-1" /><strong>{totalStorageCount}</strong>&nbsp;file · <strong>{formatBytes(totalStorageBytes)}</strong></span>
     </div>
   </div>
 </div>
 
-<div class="row row-cards g-2 mb-3" aria-label="Asset summary">
-  {#each [[totalStorageCount, "available"], [formatBytes(totalStorageBytes), "total size"], [renderedCount, "rendered"], [localCount, "source & local"]] as [value, label]}
+<div class="row row-cards g-2 mb-3" aria-label="Ringkasan aset">
+  {#each [[totalStorageCount, "tersedia"], [formatBytes(totalStorageBytes), "total ukuran"], [renderedCount, "hasil render"], [localCount, "sumber & lokal"]] as [value, label]}
     <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body py-2"><div class="h3 mb-0 tabular-nums">{value}</div><div class="text-secondary small">{label}</div></div></div></div>
   {/each}
   {#if data.missingCount > 0}
-    <div class="col-6 col-md-3"><div class="card card-sm border-danger"><div class="card-body py-2"><div class="h3 mb-0 text-danger tabular-nums">{data.missingCount}</div><div class="text-secondary small">missing records</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-sm border-danger"><div class="card-body py-2"><div class="h3 mb-0 text-danger tabular-nums">{data.missingCount}</div><div class="text-secondary small">data tanpa file</div></div></div></div>
   {/if}
 </div>
 
 <section class="card" aria-labelledby="assets-results-title">
   <div class="card-header flex-wrap gap-2">
     <div>
-      <h2 id="assets-results-title" class="card-title mb-0">Storage inventory</h2>
-      <div class="text-secondary small">{filteredAssets.length} of {data.total} files shown · Storage totals refresh every minute</div>
+      <h2 id="assets-results-title" class="card-title mb-0">Isi storage</h2>
+      <div class="text-secondary small">{filteredAssets.length} dari {data.total} file ditampilkan · Total storage diperbarui tiap menit</div>
     </div>
-    <div class="card-actions d-flex flex-wrap gap-2 ms-auto" role="group" aria-label="Filter assets">
+    <div class="card-actions d-flex flex-wrap gap-2 ms-auto" role="group" aria-label="Saring aset">
       {#if data.canDeleteRendered && (renderedFileCount > 0 || renderedAssetCount > 0)}
         <button type="button" class="btn btn-outline-danger btn-sm" on:click={deleteAllRendered} disabled={deletingAllRendered || Boolean(deletingId)}>
           <Icon name={deletingAllRendered ? "refresh" : "trash"} size={15} class={deletingAllRendered ? "is-spinning me-1" : "me-1"} />
-          {deletingAllRendered ? "Deleting…" : `Delete all rendered (${renderedFileCount})`}
+          {deletingAllRendered ? "Menghapus…" : `Hapus semua hasil render (${renderedFileCount})`}
         </button>
       {/if}
       <div class="btn-group">
-        {#each [{ id: "all", label: "All" }, { id: "rendered", label: "Rendered" }, { id: "local", label: "Source & local" }, { id: "missing", label: "Missing" }] as option}
+        {#each [{ id: "all", label: "Semua" }, { id: "rendered", label: "Hasil render" }, { id: "local", label: "Sumber & lokal" }, { id: "missing", label: "Hilang" }] as option}
           <a class="btn btn-outline-secondary btn-sm" class:active={filter === option.id} aria-current={filter === option.id ? "page" : undefined} href={`?filter=${option.id}`}>{option.label}</a>
         {/each}
       </div>
@@ -107,8 +107,8 @@
   {#if filteredAssets.length === 0}
     <div class="empty">
       <div class="empty-icon"><Icon name="assets" size={28} /></div>
-      <p class="empty-title">No matching files</p>
-      <p class="empty-subtitle text-secondary">Try another storage filter.</p>
+      <p class="empty-title">Tidak ada file yang cocok</p>
+      <p class="empty-subtitle text-secondary">Coba filter lain.</p>
     </div>
   {:else}
     <div class="card-body">
@@ -122,15 +122,15 @@
                   {:else if asset.type === "video"}<Icon name="film" size={28} />
                   {:else}<Icon name="assets" size={28} />{/if}
                 </div>
-                <span class="badge position-absolute top-0 start-0 m-2 w-auto h-auto {asset.isStored ? 'bg-green-lt' : 'bg-red-lt'}">{asset.isStored ? "Stored" : "Missing"}</span>
+                <span class="badge position-absolute top-0 start-0 m-2 w-auto h-auto {asset.isStored ? 'bg-green-lt' : 'bg-red-lt'}">{asset.isStored ? "Tersimpan" : "Hilang"}</span>
               </div>
               <div class="card-body d-flex flex-column gap-1 p-2">
-                <div class="d-flex justify-content-between text-secondary small text-uppercase"><span class:text-green={asset.role === "render" || asset.role === "cover"} class="fw-bold">{asset.role === "render" ? "Rendered" : asset.role === "cover" ? "Cover" : asset.role}</span><span>{asset.type}</span></div>
+                <div class="d-flex justify-content-between text-secondary small text-uppercase"><span class:text-green={asset.role === "render" || asset.role === "cover"} class="fw-bold">{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "source" ? "Sumber" : asset.role}</span><span>{asset.type}</span></div>
                 <strong class="text-truncate" title={asset.originalFilename || asset.id}>{asset.originalFilename || asset.id}</strong>
                 <span class="text-secondary small">{asset.isStored ? `${formatBytes(asset.sizeBytes)} · ` : ""}{formatDate(asset.createdAt)}</span>
                 <div class="btn-list flex-nowrap mt-auto pt-1">
-                  {#if asset.isStored}<a class="btn btn-sm btn-outline-secondary flex-fill" href="/api/storage/{asset.storageKey}?download=1&amp;filename={encodeURIComponent(asset.originalFilename || asset.id)}" download={asset.originalFilename || asset.id} aria-label={`Download ${asset.originalFilename || asset.id}`}><Icon name="download" size={15} class="me-1" />Download</a>{/if}
-                  <button type="button" class="btn btn-sm btn-outline-danger flex-fill" on:click={() => deleteAsset(asset)} disabled={deletingAllRendered || deletingId === asset.id} aria-label={`Delete ${asset.originalFilename || asset.id}`}><Icon name={deletingId === asset.id ? "refresh" : "trash"} size={15} class={deletingId === asset.id ? "is-spinning me-1" : "me-1"} />Delete</button>
+                  {#if asset.isStored}<a class="btn btn-sm btn-outline-secondary flex-fill" href="/api/storage/{asset.storageKey}?download=1&amp;filename={encodeURIComponent(asset.originalFilename || asset.id)}" download={asset.originalFilename || asset.id} aria-label={`Unduh ${asset.originalFilename || asset.id}`}><Icon name="download" size={15} class="me-1" />Unduh</a>{/if}
+                  <button type="button" class="btn btn-sm btn-outline-danger flex-fill" on:click={() => deleteAsset(asset)} disabled={deletingAllRendered || deletingId === asset.id} aria-label={`Hapus ${asset.originalFilename || asset.id}`}><Icon name={deletingId === asset.id ? "refresh" : "trash"} size={15} class={deletingId === asset.id ? "is-spinning me-1" : "me-1"} />Hapus</button>
                 </div>
               </div>
             </article>
@@ -141,10 +141,10 @@
   {/if}
   {#if data.pages > 1}
     <div class="card-footer d-flex align-items-center justify-content-between">
-      <span class="text-secondary small">Page {data.page} of {data.pages}</span>
-      <nav class="btn-list" aria-label="Asset pages">
-        {#if data.page > 1}<a class="btn btn-outline-secondary btn-sm" href={`?filter=${filter}&page=${data.page - 1}`}>Previous</a>{/if}
-        {#if data.page < data.pages}<a class="btn btn-outline-secondary btn-sm" href={`?filter=${filter}&page=${data.page + 1}`}>Next</a>{/if}
+      <span class="text-secondary small">Halaman {data.page} dari {data.pages}</span>
+      <nav class="btn-list" aria-label="Halaman aset">
+        {#if data.page > 1}<a class="btn btn-outline-secondary btn-sm" href={`?filter=${filter}&page=${data.page - 1}`}>Sebelumnya</a>{/if}
+        {#if data.page < data.pages}<a class="btn btn-outline-secondary btn-sm" href={`?filter=${filter}&page=${data.page + 1}`}>Berikutnya</a>{/if}
       </nav>
     </div>
   {/if}
