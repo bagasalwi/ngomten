@@ -124,6 +124,8 @@ export interface EditorialStyleOverrides {
   logoPlacement?: "inline" | "top";
   /** Brand logo: "mokultur" = main logo, "ngobrolin" = second logo, "dual" = both (keys kept for saved outputs; see brand.ts). */
   logoVariant?: "mokultur" | "ngobrolin" | "dual";
+  /** Classic White: the carousel icon at the top corner (carousels only). */
+  carouselIcon?: boolean;
   /** Footer, same choices as reels: social image, logo, text, uploaded image, none. */
   footerType?: EditorialFooterType;
   customFooterUrl?: string;
@@ -150,6 +152,7 @@ export interface ResolvedEditorialStyles {
   bylineGap: number;
   logoPlacement: "inline" | "top";
   logoVariant: "mokultur" | "ngobrolin" | "dual";
+  carouselIcon: boolean;
   footerType: EditorialFooterType;
   customFooterUrl: string;
   /** Text footer copy; undefined = the workspace brand's Instagram handle. */
@@ -250,7 +253,7 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
     summary: textStyle(root.summary, { ...defaults.headline, fontSize: 24, fontWeight: 500, lineHeight: 1.4, color: isWhite ? "#475569" : "#D5D0C3", ...(poster ? { textAlign: "center", color: "#222222", lineHeight: 1.25 } : {}) }, root, "summary"),
     backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : single ? "#13151B" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
     mediaFit: root.mediaFit === "contain" ? "contain" : "cover",
-    mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 32 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
+    mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 24 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
     logoScale: clamp(root.logoScale, 0.4, 1.8, 1),
     logoVisible: root.logoVisible !== false,
     logoPosition: align(root.logoPosition, "left"),
@@ -259,7 +262,9 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
     sourceGap: clamp(root.sourceGap, 0, 120, 16),
     bylineGap: clamp(root.bylineGap, 0, 240, 56),
     logoPlacement: root.logoPlacement === "top" ? "top" : "inline",
-    logoVariant: root.logoVariant === "ngobrolin" || root.logoVariant === "dual" ? root.logoVariant : "mokultur",
+    // Classic White shows both brand logos unless one was picked.
+    logoVariant: root.logoVariant === "mokultur" || root.logoVariant === "ngobrolin" || root.logoVariant === "dual" ? root.logoVariant : design === "classic" ? "dual" : "mokultur",
+    carouselIcon: root.carouselIcon !== false,
     footerType: EDITORIAL_FOOTER_TYPES.includes(root.footerType) ? root.footerType : FOOTER_BY_DEFAULT.includes(design) ? "official-socials" : "none",
     customFooterUrl: typeof root.customFooterUrl === "string" && validReelsBrandUrl(root.customFooterUrl) ? root.customFooterUrl : "",
     footerText: typeof root.footerText === "string" ? root.footerText.slice(0, 60) : undefined,
@@ -286,6 +291,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.bylineGap !== undefined && (!Number.isFinite(Number(value.bylineGap)) || Number(value.bylineGap) < 0 || Number(value.bylineGap) > 240)) return "bylineGap must be between 0 and 240";
   if (value.logoPlacement !== undefined && !["inline", "top"].includes(value.logoPlacement)) return "logoPlacement must be inline or top";
   if (value.logoVariant !== undefined && !["mokultur", "ngobrolin", "dual"].includes(value.logoVariant)) return "logoVariant is invalid";
+  if (value.carouselIcon !== undefined && typeof value.carouselIcon !== "boolean") return "carouselIcon must be boolean";
   if (value.footerType !== undefined && !EDITORIAL_FOOTER_TYPES.includes(value.footerType)) return "footerType is invalid";
   if (value.customFooterUrl !== undefined && !validReelsBrandUrl(value.customFooterUrl)) return "Gunakan gambar footer yang diunggah ke Mokusocial.";
   if (value.footerText !== undefined && (typeof value.footerText !== "string" || value.footerText.length > 60)) return "footerText must be at most 60 characters";

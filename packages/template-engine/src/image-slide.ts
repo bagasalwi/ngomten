@@ -119,7 +119,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     // Inset hanya dipakai Spotlight; desain lain mengabaikannya (sama seperti render server sebelumnya).
     secondaryImageUrl: design === "spotlight" ? images.secondary : undefined,
     headline, category: text(c.badge), summary, source: text(c.source),
-    logoUrl, footerUrl, brand,
+    logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand,
     cropX: num(c.cropX), cropY: num(c.cropY),
     secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
     style, fontOrigin, imageSlots, slideId,

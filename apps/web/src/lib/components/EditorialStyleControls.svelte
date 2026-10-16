@@ -2,7 +2,7 @@
   import HexColorControl from "./HexColorControl.svelte";
   import EditorialFooterControls from "./EditorialFooterControls.svelte";
   import { createEventDispatcher } from "svelte";
-  import { EDITORIAL_FONT_OPTIONS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
+  import { EDITORIAL_FONT_OPTIONS, LOGO_CHOICE_LABELS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
 
   export let value: EditorialStyleOverrides | Record<string, any> = {};
   export let source = "";
@@ -14,6 +14,8 @@
   export let showDecorations = false;
   export let showSourceInput = true;
   export let showLogo = true;
+  /** Classic White header: which brand logos, and the carousel icon. */
+  export let classicHeader = false;
   /** Single image: typography for the "Oleh <nama>" byline. */
   export let showByline = false;
   /** Image templates: reels-style footer (socials, logo, text, upload, none). */
@@ -304,6 +306,16 @@
       <div class="col-6 d-flex align-items-end">
         <label class="form-check mb-0"><input type="checkbox" class="form-check-input" checked={value.logoVisible !== false} on:change={(event) => setTop("logoVisible", event.currentTarget.checked)} /><span class="form-check-label">Tampilkan logo</span></label>
       </div>
+      {#if classicHeader}
+        <div class="col-6">
+          <label class="ins-label">Logo
+            <select class="form-select" value={value.logoVariant || "dual"} aria-label="Pilihan logo" on:change={(event) => setTop("logoVariant", event.currentTarget.value)}><option value="dual">{LOGO_CHOICE_LABELS.dual}</option><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option></select>
+          </label>
+        </div>
+        <div class="col-6 d-flex align-items-end">
+          <label class="form-check mb-0"><input type="checkbox" class="form-check-input" checked={value.carouselIcon !== false} on:change={(event) => setTop("carouselIcon", event.currentTarget.checked)} /><span class="form-check-label">Ikon carousel</span></label>
+        </div>
+      {/if}
     </div>
   {/if}
 

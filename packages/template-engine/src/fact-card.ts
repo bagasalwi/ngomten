@@ -82,7 +82,8 @@ const crop = (value?: number) => {
 
 export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string {
   const esc = escapeEditorialText;
-  const styles = resolveEditorialStyles(input.style, "classic");
+  // Classic White's styles, but the card keeps its own 32 px media corners (Classic White uses 24).
+  const styles = resolveEditorialStyles({ ...input.style, mediaRadius: (input.style as Record<string, any> | undefined)?.mediaRadius ?? 32 }, "classic");
   const font = (id: string) => EDITORIAL_FONT_OPTIONS.find((f) => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
   const rows = parseFactRows(input.facts);
   const headline = input.headline?.trim() || "Judul berita";

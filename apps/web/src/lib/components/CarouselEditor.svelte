@@ -941,6 +941,7 @@
             showCategory={currentSlide.templateSlideType !== "fullImage"}
             showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images"}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
+            classicHeader={design === "classic" && currentSlide.templateSlideType !== "fullImage"}
             showByline={isSingleImage}
             showFooter={currentSlide.templateSlideType !== "fullImage"}
             adaptiveHeadline={false}
