@@ -17,11 +17,22 @@ export const load: PageServerLoad = async ({ locals }) => {
     db.select().from(schema.jobs).where(and(eq(schema.jobs.workspaceId, workspace.id), ne(schema.jobs.type, JobType.SOURCE_MONITOR_POLL))).orderBy(desc(schema.jobs.createdAt)).limit(5),
   ]);
 
+  // Name each job after its content, so the queue reads "Render video · <judul>" instead of a bare type.
+  const contentIds = [...new Set(recentJobs.map((job) => (job.payload as any)?.contentId).filter((id): id is string => typeof id === "string"))];
+  const titles = contentIds.length
+    ? await db.select({ id: schema.contents.id, title: schema.contents.title }).from(schema.contents)
+      .where(and(eq(schema.contents.workspaceId, workspace.id), inArray(schema.contents.id, contentIds)))
+    : [];
+  const titleById = new Map(titles.map((row) => [row.id, row.title]));
+
   return {
     contents: library.contents,
     counts: library.counts,
     renderedOutputs,
     activeJobs,
-    recentJobs,
+    recentJobs: recentJobs.map((job) => {
+      const contentId = (job.payload as any)?.contentId as string | undefined;
+      return { id: job.id, type: job.type, status: job.status, createdAt: job.createdAt, contentId: contentId && titleById.has(contentId) ? contentId : null, contentTitle: contentId ? titleById.get(contentId) ?? null : null };
+    }),
   };
 };

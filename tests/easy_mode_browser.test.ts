@@ -85,10 +85,13 @@ test("easy mode: creation flow, progress, failure and retry, review, render, mod
     };
     /** Scrolls like a phone user: the control lands just under the sticky preview, above the action dock. */
     const tap = async (locator: any) => {
+      // Instant scroll, repeated: the preview only sticks once scrolled, which moves its bottom edge.
       await locator.evaluate((element: HTMLElement) => {
-        const stage = document.querySelector(".studio-stage");
-        const sticky = stage && getComputedStyle(stage).position === "sticky" ? stage.getBoundingClientRect().bottom : 0;
-        window.scrollBy(0, element.getBoundingClientRect().top - sticky - 12);
+        for (let i = 0; i < 3; i++) {
+          const stage = document.querySelector(".studio-stage");
+          const sticky = stage && getComputedStyle(stage).position === "sticky" ? stage.getBoundingClientRect().bottom : 0;
+          window.scrollBy({ top: element.getBoundingClientRect().top - sticky - 12, behavior: "instant" as ScrollBehavior });
+        }
       });
       await locator.click();
     };

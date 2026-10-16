@@ -4,7 +4,7 @@
   import { page } from "$app/stores";
   import Icon from "$lib/components/Icon.svelte";
   import { workflowStageLabel } from "$lib/workflow";
-  import QuickActions from "$lib/components/QuickActions.svelte";
+  import ContentThumb from "$lib/components/ContentThumb.svelte";
 
   export let data;
 
@@ -160,13 +160,12 @@
       <h1 class="page-title">Konten</h1>
       <p class="text-secondary mb-0 tabular-nums">{data.counts.all} konten · {data.counts.draft} draft · {data.counts.generated} siap render · {data.counts.rendered} dirender</p>
     </div>
-    <div class="col-12 col-sm-auto">
+    <!-- Phones already have "+" in the top bar and "Buat" in the bottom nav. -->
+    <div class="col-sm-auto d-none d-sm-block">
       <a href="/content/new" class="btn btn-primary w-100" aria-keyshortcuts="N"><Icon name="plus" size={16} class="me-1" />Buat konten</a>
     </div>
   </div>
 </div>
-
-<div class="mb-3"><QuickActions variant="compact" label="Buat cepat" /></div>
 
 <section class="row g-2 align-items-center mb-3" aria-label="Cari dan saring konten">
   <div class="col-12 col-md">
@@ -241,6 +240,8 @@
         <li class="list-group-item content-item" class:active-row={selectedIds.has(content.id)}>
           <input type="checkbox" class="form-check-input flex-shrink-0 m-0" checked={selectedIds.has(content.id)} on:change={() => toggleSelected(content.id)} aria-label={`Pilih ${content.title}`} />
           <a href="/content/{content.id}" class="content-item__main text-reset text-decoration-none">
+            <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
+            <span class="content-item__text">
             <strong class="d-block">{content.title}</strong>
             {#if content.context}<span class="d-block text-secondary small text-truncate">{content.context}</span>{/if}
             <small class="text-secondary">
@@ -249,6 +250,7 @@
               · {content.outputCount ? `${content.renderedCount}/${content.outputCount} output dirender` : "Belum ada output"}
               · <time datetime={new Date(content.updatedAt || content.createdAt).toISOString()}>{formatDate(content.updatedAt || content.createdAt)}</time>
             </small>
+            </span>
           </a>
           <span class="status status-{stageColor[content.stage] || 'secondary'}">{stageLabel[content.stage] || content.stage}</span>
           <button type="button" class="btn btn-icon btn-ghost-secondary content-item__delete" on:click={() => deleteOne(content.id, content.title)} disabled={deletingId === content.id} aria-label={`Hapus ${content.title}`} title="Hapus konten">
@@ -276,7 +278,8 @@
 
   .content-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; padding-block: .625rem; }
   .content-item.active-row { background: var(--tblr-bg-surface-secondary); }
-  .content-item__main { display: grid; min-width: 0; gap: .125rem; }
+  .content-item__main { display: flex; min-width: 0; align-items: center; gap: .75rem; }
+  .content-item__text { display: grid; min-width: 0; gap: .125rem; }
   .content-item__main:hover strong { color: var(--tblr-primary); }
   .content-item__main .small { max-width: 70ch; }
   /* Delete is a quiet secondary action; it only turns red when pointed at. */

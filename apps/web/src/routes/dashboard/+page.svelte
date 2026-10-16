@@ -3,6 +3,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { workflowStageLabel } from "$lib/workflow";
   import QuickActions from "$lib/components/QuickActions.svelte";
+  import ContentThumb from "$lib/components/ContentThumb.svelte";
 
   export let data;
 
@@ -54,11 +55,6 @@
         {/if}
       </p>
     </div>
-    <div class="col-12 col-sm-auto">
-      <a href="/content/new" class="btn btn-primary w-100" aria-keyshortcuts="N">
-        <Icon name="plus" size={16} class="me-1" />Buat konten<kbd class="ms-2 d-none d-sm-inline">N</kbd>
-      </a>
-    </div>
   </div>
 </div>
 
@@ -67,7 +63,7 @@
     <h2 id="shortcuts-title" class="h3 mb-0">Mulai cepat</h2>
     <span class="text-secondary small d-none d-sm-inline-flex align-items-center gap-1">Tekan <kbd>?</kbd> untuk semua pintasan</span>
   </div>
-  <QuickActions label="Mulai cepat" />
+  <QuickActions label="Mulai cepat" exclude={["queue"]} />
 </section>
 
 <nav class="row row-cards g-2 mb-4" aria-label="Ringkasan produksi">
@@ -101,7 +97,8 @@
         <div class="list-group list-group-flush">
           {#each contents as content (content.id)}
             <a href="/content/{content.id}" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-3">
-              <span class="min-w-0">
+              <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} size="sm" />
+              <span class="min-w-0 flex-fill">
                 <strong class="d-block text-truncate">{content.title}</strong>
                 <small class="text-secondary">{content.sourceType} · {relativeTime(content.updatedAt || content.createdAt)}{content.outputCount ? ` · ${content.renderedCount}/${content.outputCount} output` : ""}</small>
               </span>
@@ -117,17 +114,20 @@
     <section class="card" aria-labelledby="queue-title">
       <div class="card-header">
         <h2 id="queue-title" class="card-title">Antrian</h2>
-        <div class="card-actions"><a class="btn btn-ghost-secondary btn-sm" href="/jobs">Buka</a></div>
+        <div class="card-actions"><a class="btn btn-ghost-secondary btn-sm" href="/jobs">Lihat semua</a></div>
       </div>
       {#if recentJobs.length === 0}
         <div class="card-body text-secondary">Belum ada pekerjaan latar. Render dan unduhan media muncul di sini.</div>
       {:else}
         <div class="list-group list-group-flush">
           {#each recentJobs as job (job.id)}
-            <div class="list-group-item d-flex align-items-center justify-content-between gap-3">
-              <span class="min-w-0"><strong class="d-block">{jobLabel[job.type] || job.type}</strong><small class="text-secondary">{relativeTime(job.createdAt)}</small></span>
+            <svelte:element this={job.contentId ? "a" : "div"} href={job.contentId ? `/content/${job.contentId}` : undefined} class="list-group-item d-flex align-items-center justify-content-between gap-3" class:list-group-item-action={job.contentId}>
+              <span class="min-w-0">
+                <strong class="d-block text-truncate" title={job.contentTitle || undefined}>{job.contentTitle || jobLabel[job.type] || job.type}</strong>
+                <small class="text-secondary">{job.contentTitle ? `${jobLabel[job.type] || job.type} · ` : ""}{relativeTime(job.createdAt)}</small>
+              </span>
               <span class="status status-{jobStatusColor[job.status] || 'secondary'} flex-shrink-0">{jobStatusLabel[job.status] || job.status}</span>
-            </div>
+            </svelte:element>
           {/each}
         </div>
       {/if}

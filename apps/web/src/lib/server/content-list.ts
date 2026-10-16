@@ -1,6 +1,7 @@
 import { db, schema } from "@mokusocial/database";
 import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { WorkflowStage } from "$lib/workflow";
+import { thumbnailAssetIds } from "./content-thumbnails";
 
 export type StageFilter = WorkflowStage | "all";
 export const STAGE_FILTERS: StageFilter[] = ["all", "draft", "generated", "rendered"];
@@ -65,9 +66,12 @@ export async function listContents(query: ContentListQuery) {
     counts[row.stage] = row.total;
     counts.all += row.total;
   }
+  const thumbs = await thumbnailAssetIds(rows.map((row) => row.id));
   const contents = rows.map((row) => ({
     ...row,
     isProcessing: ["ingesting", "preparing", "rendering"].includes(row.contentStatus || ""),
+    /** Asset for /api/assets/<id>/thumbnail, or null when the content has no media yet. */
+    thumbAssetId: thumbs.get(row.id) ?? null,
   }));
   const total = counts[query.stage || "all"];
   const nextOffset = queries.offset + contents.length;

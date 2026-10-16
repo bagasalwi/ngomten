@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 // Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole('tab', { name: 'Edit', exact: true }).click(); };
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole('button', { name: 'Kembali ke edit' }); if (await back.count()) await back.click(); } };
 test("Create identity, carousel workspace, and non-sticky downloads work across viewports", async () => {
   const root = resolve("apps/web"), prefix = "editor-validation";
   const files: string[] = [];
@@ -101,7 +101,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].styleOverrides.mediaFit).toBe('contain');
     expect(fixture.slides[1].styleOverrides.backgroundColor).toBe('#F2EDE3');
     expect(await page.getByLabel('Warna kanvas',{exact:true}).inputValue()).toBe('#f2ede3');
-    await page.getByRole('tab',{name:'Template',exact:true}).click();
+    await page.getByRole('button', { name: /Buka pilihan template/ }).first().click();
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_cinema_images');
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="cinema"'));
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_notes_images');

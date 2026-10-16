@@ -5,12 +5,15 @@
   /** "full" shows hints (dashboard); "compact" is one scrollable row (content list). */
   export let variant: "full" | "compact" = "full";
   export let label = "Pintasan";
+  /** Action ids to leave out (their keyboard shortcut still works). */
+  export let exclude: string[] = [];
+  $: actions = QUICK_ACTIONS.filter((action) => !exclude.includes(action.id));
 </script>
 
 {#if variant === "full"}
   <nav class="row row-cards g-2" aria-label={label}>
-    {#each QUICK_ACTIONS as action (action.id)}
-      <div class="col-6 col-md-4 col-xl-3">
+    {#each actions as action (action.id)}
+      <div class="col-6 col-md-4">
         <a class="card card-sm card-link h-100" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
           <div class="card-body d-flex align-items-center gap-3 py-3">
             <span class="text-secondary" aria-hidden="true"><Icon name={action.icon} size={20} /></span>
@@ -27,7 +30,7 @@
 {:else}
   <nav class="quick-strip" aria-label={label}>
     <span class="quick-strip__label">{label}</span>
-    {#each QUICK_ACTIONS as action (action.id)}
+    {#each actions as action (action.id)}
       <a class="btn btn-sm btn-ghost-secondary quick-strip__item" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
         <Icon name={action.icon} size={15} />{action.label}<kbd class="quick-key quick-key--sm" aria-hidden="true">{action.key.toUpperCase()}</kbd>
       </a>

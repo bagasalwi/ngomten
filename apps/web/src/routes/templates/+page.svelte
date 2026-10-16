@@ -1,6 +1,7 @@
 <script lang="ts">
   import TemplatePreview from '$lib/components/TemplatePreview.svelte';
   import Icon from '$lib/components/Icon.svelte';
+  import MoreMenu from '$lib/components/MoreMenu.svelte';
   import { modal } from '$lib/modal';
   import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults } from '@mokusocial/template-engine';
   import { invalidateAll } from '$app/navigation';
@@ -75,6 +76,7 @@
   let bankOpen = false;
   let bankFilter = 'all';
   $: bankVisible = addable.filter((template) => bankFilter === 'all' || template.type === bankFilter);
+  const dims = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return { w: Number(d.width) || 1080, h: Number(d.height) || (template.type === 'video' ? 1920 : 1350) }; };
   const size = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return `${d.width || 1080} × ${d.height || (template.type === 'video' ? 1920 : 1350)}`; };
 </script>
 
@@ -112,20 +114,23 @@
       {@const position = mine.findIndex((item) => item.id === template.id)}
       <div class="col-sm-6 col-lg-4 col-xl-3">
         <article class="card h-100" aria-label={`Template ${template.name}`}>
-          <div class="card-body bg-surface-secondary catalog-preview"><TemplatePreview {template} /></div>
+          <!-- Same preview height on every card; the width follows the format (9:16 or 4:5). -->
+          <div class="card-body bg-surface-secondary catalog-preview"><div class="catalog-frame" style:aspect-ratio={`${dims(template).w} / ${dims(template).h}`}><TemplatePreview {template} /></div></div>
           <div class="card-body">
             <h2 class="card-title mb-1">{template.name}</h2>
             <p class="text-secondary small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}{#if template.displayName} · bank: {template.bankName}{/if}</p>
             {#if !template.bankActive}<p class="small text-warning mb-0 mt-1">Dinonaktifkan di bank oleh App Admin; tidak bisa dipilih untuk output baru.</p>{/if}
           </div>
-          <div class="card-footer vstack gap-2">
-            <div class="d-flex gap-2">
-              <button type="button" class="btn btn-ghost-secondary btn-icon template-icon" aria-label={`Naikkan ${template.name}`} disabled={position <= 0 || !!busy} on:click={() => move(template, -1)}><Icon name="arrow-up" size={16} /></button>
-              <button type="button" class="btn btn-ghost-secondary btn-icon template-icon" aria-label={`Turunkan ${template.name}`} disabled={position >= mine.length - 1 || !!busy} on:click={() => move(template, 1)}><Icon name="arrow-down" size={16} /></button>
-              <button type="button" class="btn btn-ghost-secondary flex-grow-1" on:click={() => openRename(template)}><Icon name="edit" size={15} class="me-1" />Ganti nama</button>
-              <button type="button" class="btn btn-ghost-secondary btn-icon template-icon template-remove" aria-label={`Hapus ${template.name} dari workspace`} disabled={!!busy} on:click={() => remove(template)}><Icon name="trash" size={16} /></button>
-            </div>
-            <a class="btn btn-outline-secondary w-100" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}>Buat konten <Icon name="plus" size={14} class="ms-1" /></a>
+          <!-- One row: the main action, everything else (rename, order, remove) in the menu. -->
+          <div class="card-footer d-flex gap-2">
+            <a class="btn btn-outline-secondary flex-fill" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}><Icon name="plus" size={15} class="me-1" />Buat konten</a>
+            <MoreMenu label={`Opsi ${template.name}`} direction="up">
+              <button type="button" role="menuitem" on:click={() => openRename(template)}><Icon name="edit" size={16} />Ganti nama</button>
+              <button type="button" role="menuitem" disabled={position <= 0 || !!busy} on:click={() => move(template, -1)}><Icon name="arrow-up" size={16} />Pindah ke atas</button>
+              <button type="button" role="menuitem" disabled={position >= mine.length - 1 || !!busy} on:click={() => move(template, 1)}><Icon name="arrow-down" size={16} />Pindah ke bawah</button>
+              <hr />
+              <button type="button" role="menuitem" class="text-danger" disabled={!!busy} on:click={() => remove(template)}><Icon name="trash" size={16} />Hapus dari workspace</button>
+            </MoreMenu>
           </div>
         </article>
       </div>
@@ -201,9 +206,7 @@
 {/if}
 
 <style>
-  .catalog-preview { pointer-events: none; }
-  .template-icon { min-width: 2.75rem; min-height: 2.75rem; }
-  /* Quiet destruction: secondary at rest, danger on hover or focus. */
-  .template-remove { color: var(--tblr-secondary-color); }
-  .template-remove:hover, .template-remove:focus-visible { color: var(--tblr-danger); }
+  .catalog-preview { display: grid; flex: 0 0 18rem; height: 18rem; place-items: center; padding: 1rem; pointer-events: none; }
+  .catalog-frame { height: 100%; max-width: 100%; overflow: hidden; border-radius: .5rem; }
+  .catalog-frame :global(.template-preview-placeholder) { height: 100%; max-height: none; border: 1px dashed var(--tblr-border-color); border-radius: .5rem; }
 </style>

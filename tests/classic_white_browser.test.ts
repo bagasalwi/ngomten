@@ -9,7 +9,7 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
 
 const PORT = 3018;
 // Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole("tab", { name: "Edit", exact: true }).click(); };
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole("button", { name: "Kembali ke edit" }); if (await back.count()) await back.click(); } };
 const stored = (page: any) => page.evaluate(() => JSON.parse(localStorage.getItem("classic-config") || "{}"));
 /** Waits until `fn(savedConfig, arg)` (source text, evaluated in the page) is true. */
 const waitStored = (page: any, fn: string, arg?: unknown) => page.waitForFunction(([source, value]: [string, unknown]) => {

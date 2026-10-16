@@ -125,7 +125,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
         await page.locator("button.choice", { hasText: layout.name }).click();
         await page.waitForFunction((slug: string) => JSON.parse(localStorage.getItem("ml-config") || "{}").layoutStyle === slug, layout.slug);
         expect(await page.evaluate(() => localStorage.getItem("ml-template"))).toBe(layout.id);
-        await page.getByRole("tab", { name: "Edit", exact: true }).click();
+        await page.getByRole("button", { name: "Kembali ke edit" }).click();
         if (await contentTab.count()) await contentTab.click();
       }
       // Song, credit and lyrics stay across designs.

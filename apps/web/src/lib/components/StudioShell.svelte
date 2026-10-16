@@ -43,9 +43,14 @@
   });
   // Re-evaluate when the template tab comes or goes (easy mode has none, so it never splits).
   $: templateTab, update();
-  $: visibleTabs = split
-    ? [{ id: editTab, label: "Edit" }, ...tabs.filter((tab) => tab.id === templateTab)]
-    : tabs;
+  // The template view opens from the toolbar's template button, not from a tab: one tab layer less.
+  // Split (wide desktop) shows the edit sections side by side, so it needs no tabs at all.
+  $: visibleTabs = split ? [] : tabs.filter((tab) => tab.id !== templateTab);
+  $: inTemplateView = !!templateTab && activeTab === templateTab;
+  /** Where "Kembali ke edit" returns: the last edit section, else editTab. */
+  let lastEditTab = "";
+  $: if (activeTab && activeTab !== templateTab) lastEditTab = activeTab;
+  function leaveTemplateView() { activeTab = lastEditTab || editTab || tabs.find((tab) => tab.id !== templateTab)?.id || ""; }
   // Inline so Svelte tracks split/activeTab as dependencies of the markup.
   $: selectedTabId = split && activeTab !== templateTab ? editTab : activeTab;
 
@@ -88,7 +93,12 @@
     </div>
 
     <aside class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
-      {#if visibleTabs.length > 1}
+      {#if inTemplateView}
+        <div class="studio-template-head">
+          <h3 class="studio-template-head__title">Pilih template</h3>
+          <button type="button" class="btn btn-sm btn-ghost-secondary" on:click={leaveTemplateView}><Icon name="arrow-left" size={15} class="me-1" />Kembali ke edit</button>
+        </div>
+      {:else if visibleTabs.length > 1}
         <div class="nav nav-tabs studio-tabs" role="tablist" aria-label="Bagian pengaturan">
           {#each visibleTabs as tab, index (tab.id)}
             <button
@@ -106,7 +116,7 @@
           {/each}
         </div>
       {/if}
-      <div class="studio-inspector__body" id={`studio-panel-${uid}`} role="tabpanel" aria-labelledby={`studio-tab-${uid}-${selectedTabId}`} tabindex="-1">
+      <div class="studio-inspector__body" id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
         <slot name="inspector" />
       </div>
     </aside>
@@ -143,6 +153,8 @@
   .studio-preview[hidden] { display: none; }
 
   .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
+  .studio-template-head { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .studio-template-head__title { margin: 0; font-size: .8125rem; font-weight: 700; }
   /* Same language as the page tabs (Desain · Caption · Sumber): no boxes, an ink underline marks the active tab. */
   .studio-tabs { flex-wrap: nowrap; justify-content: flex-start; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--tblr-border-color); }
   .studio-tabs .nav-link { flex: 0 0 auto; }
@@ -179,9 +191,11 @@
       color: var(--tblr-body-color); font-size: .8125rem; font-weight: 650;
     }
     .studio-stage.is-collapsed .studio-stage__toggle { position: static; align-self: stretch; border-style: dashed; }
-    .studio-preview { --fit-bounded: 1; height: min(46dvh, 27rem); padding: .5rem 3.5rem .5rem .5rem; }
+    /* Half the screen: the design is readable (about 175 px wide for 9:16 on a 375×812 phone) and
+       about 260 px stay free for the fields between the sticky preview and the action dock. */
+    .studio-preview { --fit-bounded: 1; height: min(50dvh, 28rem); padding: .5rem 3.5rem .5rem .5rem; }
     .studio-stage :global(.studio-results) { display: none; }
-    .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: min(38dvh, 22rem); }
+    .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: min(42dvh, 24rem); }
     .studio-inspector { border-radius: 1rem; }
     .studio-inspector__body { padding: .875rem .875rem 2rem; }
   }

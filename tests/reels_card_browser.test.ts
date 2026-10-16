@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 // Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole('tab', { name: 'Edit', exact: true }).click(); };
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole('button', { name: 'Kembali ke edit' }); if (await back.count()) await back.click(); } };
 test("Reels editor persists customization and scrubs the card independently of the logo", async () => {
   const root = resolve("apps/web");
   const mediaDir = await mkdtemp(resolve(tmpdir(), "reels-browser-"));
@@ -131,7 +131,7 @@ test("Reels editor persists customization and scrubs the card independently of t
         expect(metrics.overflow).toBeLessThanOrEqual(1);
         expect(metrics.mode).not.toBe('auto');
       }
-      await page.getByRole('tab', { name: 'Template', exact: true }).click();
+      await page.getByRole('button', { name: /Buka pilihan template/ }).first().click();
       await page.getByRole('button').filter({hasText:'Mokultur Classic White'}).first().click();
       await page.waitForFunction(() => !document.querySelector('iframe[title="Preview Reels Card"]'));
       await page.evaluate(() => window.scrollTo(0, 0));

@@ -9,7 +9,7 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
 
 const PORT = 3016;
 // Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); else await page.getByRole("tab", { name: "Edit", exact: true }).click(); };
+const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole("button", { name: "Kembali ke edit" }); if (await back.count()) await back.click(); } };
 const stored = (page: any) => page.evaluate(() => JSON.parse(localStorage.getItem("highlight-config") || "{}"));
 
 test("Mokultur Highlight editor: choose template, headline boxes per line, AI label, drag, partner logo, persists", async () => {

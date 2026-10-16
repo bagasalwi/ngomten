@@ -373,7 +373,7 @@ describe.skipIf(!allowed)("Image slots in the editorial image templates (browser
       await shot(page, "designs-09-white-page2-dropped-1440");
 
       // The Template tab: a click on a slot goes back to the page's media.
-      await page.getByRole("tab", { name: "Template" }).click();
+      await page.getByRole("button", { name: /Buka pilihan template/ }).first().click();
       await page.getByRole("heading", { name: "Template carousel" }).waitFor();
       await frame.locator(`[data-slot="${S(s2, "image")}"]`).click();
       await page.getByRole("heading", { name: "Media halaman 2" }).waitFor();
