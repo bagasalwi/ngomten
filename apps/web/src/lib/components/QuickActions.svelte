@@ -7,7 +7,10 @@
   export let label = "Pintasan";
   /** Action ids to leave out (their keyboard shortcut still works). */
   export let exclude: string[] = [];
-  $: actions = QUICK_ACTIONS.filter((action) => !exclude.includes(action.id));
+  /** Easy mode: "Dari link" and "Unggah media" open the easy create page, which takes both. */
+  export let easy = false;
+  $: actions = QUICK_ACTIONS.filter((action) => !exclude.includes(action.id))
+    .map((action) => (easy && (action.id === "link" || action.id === "upload") ? { ...action, href: "/content/new?mode=easy" } : action));
 </script>
 
 {#if variant === "full"}

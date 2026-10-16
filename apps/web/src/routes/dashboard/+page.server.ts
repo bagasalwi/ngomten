@@ -4,9 +4,10 @@ import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { JobType } from "@mokusocial/shared";
 import { listContents } from "$lib/server/content-list";
 import { requireWorkspace } from "$lib/server/workspace";
+import { EDITOR_MODE_COOKIE, resolveEditorMode } from "$lib/editor-mode";
 
-export const load: PageServerLoad = async ({ locals }) => {
-  const { workspace } = requireWorkspace(locals);
+export const load: PageServerLoad = async ({ locals, cookies }) => {
+  const { user, workspace, membership } = requireWorkspace(locals);
   const [library, [{ renderedOutputs }], [{ activeJobs }], recentJobs] = await Promise.all([
     listContents({ workspaceId: workspace.id, limit: 6 }),
     db.select({ renderedOutputs: count() }).from(schema.contentOutputs)
@@ -26,6 +27,8 @@ export const load: PageServerLoad = async ({ locals }) => {
   const titleById = new Map(titles.map((row) => [row.id, row.title]));
 
   return {
+    // Easy-mode users (creators by default) start link and upload shortcuts in easy create.
+    editorMode: resolveEditorMode(cookies.get(EDITOR_MODE_COOKIE), user.id, membership.role),
     contents: library.contents,
     counts: library.counts,
     renderedOutputs,

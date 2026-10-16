@@ -672,15 +672,15 @@
     {/if}
     {#if activeTab === "outputs" || activeTab === "caption" || activeTab === "source"}
       <div class="editor-mode" role="group" aria-label="Mode editor">
-        <button type="button" aria-pressed={easyView} on:click={() => setViewMode("easy")}><Icon name="zap" size={14} />Mode mudah</button>
-        <button type="button" aria-pressed={!easyView} on:click={() => setViewMode("full")}><Icon name="sliders" size={14} />Edit lanjutan</button>
+        <button type="button" aria-pressed={easyView} aria-label="Mode mudah" on:click={() => setViewMode("easy")}><Icon name="zap" size={14} /><span class="editor-mode__long">Mode mudah</span><span class="editor-mode__short" aria-hidden="true">Mudah</span></button>
+        <button type="button" aria-pressed={!easyView} aria-label="Edit lanjutan" on:click={() => setViewMode("full")}><Icon name="sliders" size={14} /><span class="editor-mode__long">Edit lanjutan</span><span class="editor-mode__short" aria-hidden="true">Lanjutan</span></button>
       </div>
     {/if}
     {#if activeTab === "outputs" && outputs.length > 1 && currentOutput}
       <!-- Output switcher: only when there is more than one output to choose from. -->
       {@const state = currentRenderState}
       <button type="button" class="output-chip" aria-haspopup="dialog" on:click={() => (showOutputSheet = true)}>
-        <Icon name={currentOutput.type === "carousel" ? "assets" : "film"} size={15} />
+        <Icon name={currentOutput.type === "carousel" ? "assets" : "film"} size={15} class="output-chip__icon" />
         <span class="output-pill__text"><strong>{outputLabels.get(currentOutput.id)}</strong><small>{outputMetas.get(currentOutput.id)} · {outputStatusLabel[state]}</small></span>
         <span class="output-dot" data-state={state} aria-hidden="true"></span>
         <Icon name="chevron-down" size={15} />
@@ -1157,6 +1157,26 @@
   .editor-mode button:hover { background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
   .editor-mode button[aria-pressed="true"] { background: var(--tblr-body-color); color: var(--tblr-bg-surface); }
   .editor-mode button:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
+  .editor-mode__short { display: none; }
+
+  /* Phones: less chrome above the preview. The stage shows as one pill next to the back link,
+     the mode switch (short labels) and the output switcher share a row. */
+  @media (max-width: 575.98px) {
+    .editor-header { grid-template-areas: "back stage menu" "title title title"; }
+    .stage-stepper { justify-self: center; }
+    .stage-step:not(.is-current) { display: none; }
+    .stage-step.is-current::before { display: none; }
+    .editor-title { font-size: 1.25rem; }
+    .editor-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    .editor-nav .editor-tabs { flex: 1 0 100%; }
+    .editor-mode__long { display: none; }
+    .editor-mode__short { display: inline; }
+    .editor-nav .output-chip { flex: 1 1 0; max-width: none; }
+    .editor-nav .output-chip small { display: none; }
+    .editor-mode button { padding-inline: .6rem; }
+    .editor-nav .output-chip { gap: .4rem; padding-inline: .6rem; }
+    .editor-nav .output-chip :global(.output-chip__icon) { display: none; }
+  }
   .output-chip { display: inline-flex; min-width: 0; max-width: min(24rem, 100%); min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .55rem; padding: .3rem .7rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface); color: var(--tblr-body-color); text-align: left; }
   .output-chip:hover { border-color: var(--tblr-border-color-active); }
   .output-pill__text { display: grid; min-width: 0; line-height: 1.2; }

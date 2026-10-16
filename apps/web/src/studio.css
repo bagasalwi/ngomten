@@ -81,6 +81,8 @@ span.studio-template-button:hover { border-color: transparent; }
 .studio-save { display: inline-flex; align-items: center; gap: .35rem; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .studio-save[data-state="saved"] { color: var(--tblr-green); }
 .studio-save[data-state="error"] { color: var(--tblr-danger); }
+/* Phones: the resting "Tersimpan otomatis" adds a row; saving, saved and errors still show. */
+@media (max-width: 767.98px) { .studio-save[data-state="idle"] { display: none; } }
 
 /* Notices use Tabler's alert tokens; the tone attribute keeps the call sites small. */
 .studio-notice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0; padding: .6rem .85rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius-lg, .75rem); background: var(--tblr-bg-surface); color: var(--tblr-body-color); font-size: .8125rem; }
