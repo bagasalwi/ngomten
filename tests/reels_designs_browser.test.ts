@@ -209,7 +209,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       // The quote stays with the output across designs.
       expect((await page.evaluate(saved)).quoteText).toBe("Kalau besok kota ini hilang, aku mau mengingat senjanya.");
       await page.getByRole("heading", { name: "Judul", exact: true }).waitFor();
-      await page.locator('textarea[aria-labelledby="rc-headline-heading"]').fill("Trailer 1 vs Trailer 2: **apa yang berubah?**");
+      await page.getByRole("textbox", { name: "Judul", exact: true }).fill("Trailer 1 vs Trailer 2: **apa yang berubah?**");
       await page.getByRole("textbox", { name: "Keterangan", exact: true }).fill("Palet warna lebih gelap, suasana kota jadi malam hari.");
       await page.getByLabel("Label B", { exact: true }).fill("TRAILER 2");
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").caption?.startsWith("Palet"));

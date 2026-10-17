@@ -7,10 +7,6 @@
   import { onMount, tick } from "svelte";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
-  import EasyImageEditor from "$lib/components/EasyImageEditor.svelte";
-  import EasyCaption from "$lib/components/EasyCaption.svelte";
-  import EasyProgress from "$lib/components/EasyProgress.svelte";
-  import { rememberEditorMode, type EditorMode } from "$lib/editor-mode";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
@@ -267,30 +263,8 @@
   // --- Rendering ---
   let canvaEditor: any;
   let carouselEditor: any;
-  let easyEditor: any;
-  let easyBlockReason = "";
-  /**
-   * "Mode mudah" (easy review) or the full editor, for every output of this page. Remembered per
-   * user in a cookie (see $lib/editor-mode); without a choice, creators start easy, admins full.
-   */
-  let viewMode: EditorMode = data.editorMode === "easy" ? "easy" : "full";
-  $: easyView = viewMode === "easy";
-  $: editorMode = easyView ? "easy" : "full";
-  /** The easy image editor is the one reporting why a render is blocked (easyBlockReason). */
-  $: imageEasy = easyView && currentOutput?.type === "carousel";
-  async function setViewMode(next: EditorMode) {
-    if (viewMode === next) return;
-    // Image editors are separate components: save pending edits before swapping. The video studio
-    // stays mounted (its `easy` prop changes), so its state and autosave carry over.
-    if (currentOutput?.type === "carousel") await (viewMode === "easy" ? easyEditor : carouselEditor)?.pendingSave();
-    viewMode = next;
-    rememberEditorMode($page.data.user?.id, next);
-    if (next === "easy" && activeTab !== "outputs") activeTab = "outputs";
-  }
-  // Easy review shows the worker's progress in place of the studio until the source is ready.
-  $: preparationFailed = ["ingest_failed", "processing_failed"].includes(content.contentStatus);
-  $: showEasyProgress = easyView && (isAutoProcessing || preparationFailed);
-  $: failureDetail = preparationFailed ? String(auditLogs.find((entry: any) => entry.eventType === (content.contentStatus === "ingest_failed" ? "content.import_failed" : "content.processing_failed"))?.details?.message || "") : "";
+  // One editor for everyone: "Mode mudah" and "Edit lanjutan" were merged (the redesign keeps the
+  // simple tasks up front and the technical settings behind "Lanjutan" sections).
   let isRendering = false;
   let renderingOutputId = "";
   let renderStatusMessage = "";
@@ -302,7 +276,7 @@
   async function runRender() {
     if (!currentOutput || isRendering) return;
     if (currentOutput.type === "video" && canvaEditor) return canvaEditor.renderSavedOutput();
-    if (currentOutput.type === "carousel") await (editorMode === "easy" ? easyEditor : carouselEditor)?.pendingSave();
+    if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
     return handleRenderOutput();
   }
 
@@ -588,7 +562,7 @@
 
 <svelte:window on:keydown={onWindowKeydown} />
 
-<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && !showEasyProgress} class:is-easy={easyView} data-editor-mode={viewMode}>
+<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput}>
   <!-- Header: back · title · stage · more -->
   <header class="editor-header">
     <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Konten</span></a>
@@ -632,9 +606,7 @@
     </div>
   {/if}
 
-  {#if easyView && (isAutoProcessing || preparationFailed || content.contentStatus === "caption_failed")}
-    <!-- Easy review: progress and failures are shown by EasyProgress, caption failures next to the caption. -->
-  {:else if isAutoProcessing}
+  {#if isAutoProcessing}
     <div class="editor-notice editor-notice--processing" role="status" aria-live="polite">
       <span class="editor-spinner" aria-hidden="true"></span>
       <div>
@@ -667,8 +639,6 @@
   <div class="editor-nav">
     {#if activeTab === "overview" || activeTab === "activity"}
       <button type="button" class="editor-subpage-back" on:click={() => (activeTab = "outputs")}><Icon name="arrow-left" size={15} />Kembali ke desain</button>
-    {:else if easyView}
-      <!-- Easy review is one view: preview, fields, caption. -->
     {:else}
       <div class="editor-tabs" role="tablist" aria-label="Bagian content">
         {#each mainTabs as tab, index}
@@ -690,12 +660,6 @@
         {/each}
       </div>
     {/if}
-    {#if activeTab === "outputs" || activeTab === "caption" || activeTab === "source"}
-      <div class="editor-mode" role="group" aria-label="Mode editor">
-        <button type="button" aria-pressed={easyView} aria-label="Mode mudah" on:click={() => setViewMode("easy")}><Icon name="zap" size={14} /><span class="editor-mode__long">Mode mudah</span><span class="editor-mode__short" aria-hidden="true">Mudah</span></button>
-        <button type="button" aria-pressed={!easyView} aria-label="Edit lanjutan" on:click={() => setViewMode("full")}><Icon name="sliders" size={14} /><span class="editor-mode__long">Edit lanjutan</span><span class="editor-mode__short" aria-hidden="true">Lanjutan</span></button>
-      </div>
-    {/if}
     {#if activeTab === "outputs" && outputs.length > 1 && currentOutput}
       <!-- Output switcher: only when there is more than one output to choose from. -->
       {@const state = currentRenderState}
@@ -712,9 +676,7 @@
   <div id="content-panel" role={activeTab === "outputs" || activeTab === "caption" || activeTab === "source" ? "tabpanel" : undefined} aria-labelledby={activeTab === "outputs" || activeTab === "caption" || activeTab === "source" ? `content-tab-${activeTab}` : undefined} class="editor-panel">
   {#if activeTab === "outputs"}
     <div class="outputs-workspace">
-      {#if showEasyProgress}
-        <EasyProgress {content} {assets} {captions} {failureDetail} retrying={isRetryingPreparation} onRetry={retryPreparation} />
-      {:else if outputs.length === 0}
+      {#if outputs.length === 0}
         <div class="editor-empty">
           <Icon name="templates" size={28} />
           <h2>Belum ada output</h2>
@@ -723,15 +685,7 @@
         </div>
       {:else}
         {#if currentOutput}
-          {#if currentOutput.type === "carousel" && editorMode === "easy"}
-            {#key currentOutput.id}
-              <EasyImageEditor bind:this={easyEditor} bind:data bind:blockReason={easyBlockReason} output={currentOutput} userName={$page.data.user?.name || $page.data.user?.username || ""}>
-                <svelte:fragment slot="action">
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing || !!easyBlockReason} blockedReason={easyBlockReason || "Tunggu sampai sumber selesai diproses"} onRender={runRender} />
-                </svelte:fragment>
-              </EasyImageEditor>
-            {/key}
-          {:else if currentOutput.type === "carousel"}
+          {#if currentOutput.type === "carousel"}
             {#key currentOutput.id}
               <CarouselEditor
                 bind:this={carouselEditor}
@@ -772,20 +726,15 @@
                 renderMessage={renderStatusMessage}
                 pendingRender={pendingClientRender ? { type: pendingClientRender.manifest.type } : null}
                 onDownloadPendingRender={downloadPendingRender}
-                easy={easyView}
               >
                 <svelte:fragment slot="action" let:render>
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} coverLabel={easyView ? "Cover" : ""} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} />
-                </svelte:fragment>
-                <svelte:fragment slot="easy-after">
-                  <EasyCaption caption={currentCaption} busy={isGeneratingCaption} error={captionError} onCopy={copyCaption} onRegenerate={handleGenerateCaption}
-                    failedNotice={content.contentStatus === "caption_failed" ? "Caption AI belum berhasil dibuat. Klik Tulis ulang untuk mencoba lagi." : ""} />
+                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} />
                 </svelte:fragment>
               </CanvaEditor>
             {/key}
           {/if}
 
-          {#if currentCaption && editorMode !== "easy"}
+          {#if currentCaption}
             <section class="output-caption-preview" aria-labelledby="caption-preview-heading">
               <div class="output-caption-preview__head">
                 <h2 id="caption-preview-heading">Caption</h2>
@@ -1033,9 +982,9 @@
   </div>
 
   <!-- Mobile action dock: the next production step in thumb reach. -->
-  {#if activeTab === "outputs" && currentOutput && !showEasyProgress}
+  {#if activeTab === "outputs" && currentOutput}
     <div class="editor-action-dock">
-      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={easyView ? currentCoverFile : null} coverLabel={easyView ? "Cover" : ""} formatLabel={currentFormatLabel} blocked={isAutoProcessing || (imageEasy && !!easyBlockReason)} blockedReason={imageEasy && easyBlockReason ? easyBlockReason : "Tunggu sampai sumber selesai diproses"} onRender={runRender} />
+      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} />
       {#if currentCaption}
         <button type="button" class="dock-secondary" on:click={copyCaption} aria-label={copyFeedback ? "Caption tersalin" : "Salin caption"}>
           <Icon name={copyFeedback ? "check" : "copy"} size={18} /><span>{copyFeedback ? "Tersalin" : "Caption"}</span>
@@ -1072,7 +1021,7 @@
         <span class="text-sm font-medium" id="new-output-type">Jenis</span>
         <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="new-output-type">
           {#each [{ id: "video", label: "Reel / video", icon: "film" }, { id: "carousel", label: "Carousel", icon: "assets" }, { id: "single", label: "Gambar tunggal", icon: "image" }] as kind (kind.id)}
-            <Button variant={newOutputType === kind.id ? "secondary" : "outline"} class={newOutputType === kind.id ? "ring-foreground ring-1" : ""} aria-pressed={newOutputType === kind.id} onclick={() => (newOutputType = kind.id as typeof newOutputType)}><Icon name={kind.icon} />{kind.label}</Button>
+            <Button variant={newOutputType === kind.id ? "secondary" : "outline"} class={["h-auto min-h-11 flex-col gap-1 py-2 text-xs whitespace-normal sm:flex-row sm:text-sm", newOutputType === kind.id && "ring-foreground ring-1"]} aria-pressed={newOutputType === kind.id} onclick={() => (newOutputType = kind.id as typeof newOutputType)}><Icon name={kind.icon} />{kind.label}</Button>
           {/each}
         </div>
       </div>
@@ -1171,15 +1120,9 @@
 
   /* Output switcher (only with 2+ outputs): sized to its content. */
   .outputs-workspace { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
-  .editor-mode { display: inline-flex; align-self: flex-start; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); }
-  .editor-mode button { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .375rem; padding: .375rem .875rem; border: 0; border-radius: .5rem; background: transparent; color: var(--foreground); font-size: .8125rem; font-weight: 700; cursor: pointer; }
-  .editor-mode button:hover { background: var(--muted); color: var(--foreground); }
-  .editor-mode button[aria-pressed="true"] { background: var(--foreground); color: var(--card); }
-  .editor-mode button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-  .editor-mode__short { display: none; }
 
   /* Phones: less chrome above the preview. The stage shows as one pill next to the back link,
-     the mode switch (short labels) and the output switcher share a row. */
+     the tabs and the output switcher share a row. */
   @media (max-width: 575.98px) {
     .editor-header { grid-template-areas: "back stage menu" "title title title"; }
     .stage-stepper { justify-self: center; }
@@ -1188,11 +1131,8 @@
     .editor-title { font-size: 1.25rem; }
     .editor-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
     .editor-nav .editor-tabs { flex: 1 0 100%; }
-    .editor-mode__long { display: none; }
-    .editor-mode__short { display: inline; }
     .editor-nav .output-chip { flex: 1 1 0; max-width: none; }
     .editor-nav .output-chip small { display: none; }
-    .editor-mode button { padding-inline: .6rem; }
     .editor-nav .output-chip { gap: .4rem; padding-inline: .6rem; }
     .editor-nav .output-chip :global(.output-chip__icon) { display: none; }
   }

@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { uploadLimitError } from "$lib/easy-create";
+import { uploadLimitError } from "$lib/upload-limits";
 import { db, schema } from "@mokusocial/database";
 import { buildSourceKey, inferMediaType, isSupportedImageBytes } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";

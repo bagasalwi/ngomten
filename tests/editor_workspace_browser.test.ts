@@ -203,20 +203,22 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.screenshot({path:'docs/validation/editor-workspace/carousel-dark.png',fullPage:true});
     // Creation sends the same identity for every transport.
     await page.goto(`http://localhost:3138/${prefix}.html?mode=create`);
+    await page.getByRole('button',{name:/^Link/}).click();
+    await page.getByText('Opsi lain').click();
     await page.getByLabel('Judul anime / film / topik').fill('Another');
     await page.getByLabel('Season / Format').selectOption('Season 2');
     await page.getByLabel('Link post atau video').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-    await page.getByRole('button',{name:'Buat konten',exact:true}).click();
+    await page.getByRole('button',{name:'Mulai',exact:true}).click();
     await page.waitForFunction(()=>(window as any).__goto);
     expect(requests.at(-1).workIdentity).toEqual({title:'Another',entityType:'anime',season:'Season 2'});
-    await page.getByRole('button',{name:'Teks sumber Materi editorial tertulis'}).click();
+    await page.getByRole('button',{name:'atau mulai dari teks sumber'}).click();
     await page.getByLabel('Teks sumber',{exact:true}).fill('Materi editorial');
-    await page.getByRole('button',{name:'Buat konten',exact:true}).click();
+    await page.getByRole('button',{name:'Mulai',exact:true}).click();
     await page.waitForTimeout(100); expect(requests.at(-1).workIdentity.title).toBe('Another');
-    await page.getByRole('button',{name:'Unggah Video, gambar, atau dokumen'}).click();
-    await page.getByLabel('File sumber').setInputFiles({name:'source.mp4',mimeType:'video/mp4',buffer:Buffer.from('fixture')});
-    await page.getByLabel('Konteks & sudut pandang').fill('Konteks untuk video');
-    await page.getByRole('button',{name:'Buat konten',exact:true}).click();
+    await page.getByRole('button',{name:/^Gambar atau video/}).click();
+    await page.getByLabel('File dari perangkat').setInputFiles({name:'source.mp4',mimeType:'video/mp4',buffer:Buffer.from('fixture')});
+    await page.getByLabel('Tentang apa?').fill('Konteks untuk video');
+    await page.getByRole('button',{name:'Mulai',exact:true}).click();
     await page.waitForTimeout(100); expect(requests.at(-1)).toContain('"title":"Another"');
     await page.screenshot({path:'docs/validation/editor-workspace/create-mobile.png',fullPage:true});
     // Existing metadata hydrates and can be saved independently of AI generation.

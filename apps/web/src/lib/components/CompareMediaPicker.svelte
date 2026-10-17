@@ -3,7 +3,7 @@
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onDestroy } from "svelte";
   import { COMPARE_MODES, COMPARE_MODE_LABELS, resolveReelsDesign } from "@mokusocial/template-engine";
-  import { uploadLimitError } from "$lib/easy-create";
+  import { uploadLimitError } from "$lib/upload-limits";
   import { reelsDesignSelection } from "$lib/reels-design-edit";
   import Icon from "./Icon.svelte";
 

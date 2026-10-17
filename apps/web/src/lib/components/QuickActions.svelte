@@ -7,19 +7,15 @@
     variant = "full",
     label = "Pintasan",
     exclude = [],
-    easy = false,
   }: {
     /** "full" shows hints (dashboard); "compact" is one scrollable row (content list). */
     variant?: "full" | "compact";
     label?: string;
     /** Action ids to leave out (their keyboard shortcut still works). */
     exclude?: string[];
-    /** Easy mode: "Dari link" and "Unggah media" open the easy create page, which takes both. */
-    easy?: boolean;
   } = $props();
 
-  const actions = $derived(QUICK_ACTIONS.filter((action) => !exclude.includes(action.id))
-    .map((action) => (easy && (action.id === "link" || action.id === "upload") ? { ...action, href: "/content/new?mode=easy" } : action)));
+  const actions = $derived(QUICK_ACTIONS.filter((action) => !exclude.includes(action.id)));
 </script>
 
 {#if variant === "full"}

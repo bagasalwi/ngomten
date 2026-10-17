@@ -61,7 +61,7 @@
       <h2 id="shortcuts-title" class="text-base font-semibold">Mulai cepat</h2>
       <span class="text-muted-foreground hidden items-center gap-1 text-xs sm:inline-flex">Tekan <Kbd>?</Kbd> untuk semua pintasan</span>
     </div>
-    <QuickActions label="Mulai cepat" exclude={["queue"]} easy={data.editorMode === "easy"} />
+    <QuickActions label="Mulai cepat" exclude={["queue"]} />
   </section>
 
   <nav class="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Ringkasan produksi">

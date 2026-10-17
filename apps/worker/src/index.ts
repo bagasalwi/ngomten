@@ -349,7 +349,11 @@ export class JobWorker {
           captionError = "Deskripsi video tidak tersedia. Tambahkan editorial context untuk membuat caption.";
         }
 
-        if (!generatedCaption && !captionError) {
+        // An upload started without context or text ("Mulai dari Gambar"): the caption is written
+        // later, from the editor, once the design says what the post is about.
+        const captionDeferred = !generatedCaption && content.sourceType === "upload" && !content.context && !content.sourceText;
+
+        if (!generatedCaption && !captionError && !captionDeferred) {
           try {
             const aiConfig = await getAiConfig();
             // The content's workspace caption style; provider settings stay global.
@@ -602,7 +606,7 @@ export class JobWorker {
             contentStatus: getContentCompletionStatus({
               hasVideo: Boolean(primaryVideo),
               hasImage: sourceImages.length > 0,
-              captionSucceeded,
+              captionSucceeded: captionSucceeded || captionDeferred,
             }),
             updatedAt: new Date(),
           })
@@ -610,11 +614,11 @@ export class JobWorker {
 
         await db.insert(schema.auditLogs).values({
           id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          eventType: captionSucceeded ? "content.prepared" : "content.caption_failed",
+          eventType: captionSucceeded || captionDeferred ? "content.prepared" : "content.caption_failed",
           entityType: "content",
           entityId: contentId,
           actorId: "system",
-          details: { hasVideo: Boolean(primaryVideo), captionError },
+          details: { hasVideo: Boolean(primaryVideo), captionError, ...(captionDeferred ? { captionDeferred: true } : {}) },
         });
         break;
       }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
 
@@ -28,6 +28,11 @@
   export let split = false;
   /** Easy mode: the preview leads (left from 768px, already first on phones) and gets more room. */
   export let previewFirst = false;
+  /**
+   * Phones: the "Gambar" task. Opens the editor's image picker when given, else shows the media
+   * section (the tab after Teks).
+   */
+  export let imageTask: (() => void) | null = null;
 
   let inspector: HTMLElement;
   /** Set on mount (browser only); null during SSR, where split stays false. */
@@ -58,6 +63,35 @@
   const uid = Math.random().toString(36).slice(2, 8);
   let previewOpen = true;
 
+  // Phones: four tasks under the preview instead of the tab row (Gambar · Teks · Template · Gaya).
+  $: textTab = editTab || tabs.find((tab) => tab.id !== templateTab)?.id || "";
+  $: styleTab = tabs.find((tab) => tab.id !== templateTab && tab.id !== textTab)?.id || textTab;
+  $: tasks = [
+    { id: "image", label: "Gambar", icon: "image", on: false },
+    { id: textTab, label: "Teks", icon: "pen", on: activeTab === textTab },
+    ...(templateTab ? [{ id: templateTab, label: "Template", icon: "templates", on: inTemplateView }] : []),
+    { id: styleTab, label: "Gaya", icon: "palette", on: activeTab === styleTab && styleTab !== textTab },
+  ].filter((task) => task.id);
+  async function runTask(id: string) {
+    if (id === "image") {
+      if (imageTask) { imageTask(); return; }
+      activeTab = styleTab;
+      await tick();
+      inspector?.querySelector<HTMLElement>("[data-task-image]")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    activeTab = id;
+    await tick();
+    if (id === textTab) inspector?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  // Phones: while typing in the panel the preview shrinks, so the field stays above the keyboard.
+  let typing = false;
+  let typingTimer: ReturnType<typeof setTimeout>;
+  const isTextField = (node: EventTarget | null) => node instanceof HTMLTextAreaElement || (node instanceof HTMLInputElement && ["text", "search", "url", "number", ""].includes(node.type));
+  function onFocusIn(event: FocusEvent) { if (isTextField(event.target)) { clearTimeout(typingTimer); typing = true; } }
+  function onFocusOut() { clearTimeout(typingTimer); typingTimer = setTimeout(() => (typing = isTextField(document.activeElement)), 120); }
+
   function onTabKeydown(event: KeyboardEvent, index: number) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
@@ -67,7 +101,7 @@
   }
 </script>
 
-<section class="studio" data-stage={stageWidth} data-preview-first={previewFirst || undefined} aria-label={label} bind:this={element} use:workspaceHeight>
+<section class="studio" class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
   <header class="studio-toolbar">
     <div class="studio-toolbar__lead"><slot name="template" /></div>
     <div class="studio-toolbar__format"><slot name="format" /></div>
@@ -91,6 +125,17 @@
       </div>
       <slot name="filmstrip" />
       <slot name="results" />
+      {#if tasks.length > 1}
+        <!-- Phones: the tasks are the inspector's tabs (plus "Gambar", which opens the image picker). -->
+        <div class="studio-tasks">
+          <button type="button" class="studio-task" on:click={() => runTask("image")}><Icon name="image" size={18} /><span>Gambar</span></button>
+          <div class="studio-tasks__tabs" role="tablist" aria-label="Bagian pengaturan">
+            {#each tasks.filter((task) => task.id !== "image") as task (task.label)}
+              <button type="button" class="studio-task" role="tab" aria-selected={task.on} aria-controls={`studio-panel-${uid}`} aria-label={task.id === styleTab ? tabs.find((tab) => tab.id === styleTab)?.label : task.label} on:click={() => runTask(task.id)}><Icon name={task.icon} size={18} /><span>{task.label}</span></button>
+            {/each}
+          </div>
+        </div>
+      {/if}
     </div>
 
     <section class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
@@ -200,6 +245,20 @@
     .studio-inspector { border-radius: 1rem; }
     .studio-inspector__body { padding: .875rem .875rem 2rem; }
   }
+
+  .studio-tasks { display: none; }
+  @media (max-width: 767px) {
+    /* First in the sticky stage, so the tasks stay in reach above the preview. */
+    .studio-tasks { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: .25rem; padding-right: 3.25rem; }
+    .studio-tasks__tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .25rem; }
+    .studio-task { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .25rem; border: 0; border-radius: .6rem; background: transparent; color: var(--muted-foreground); font-size: .6875rem; font-weight: 650; cursor: pointer; }
+    .studio-task[aria-selected="true"] { background: var(--muted); color: var(--foreground); box-shadow: inset 0 -2px var(--foreground); }
+    /* The tasks replace the tab row and the template view's header on phones. */
+    .studio-tabs, .studio-template-head { display: none; }
+    .studio.is-typing .studio-preview { height: min(24dvh, 12rem); }
+    .studio-preview { transition: height .2s var(--ease-out, ease); }
+  }
+  @media (max-width: 767px) and (prefers-reduced-motion: reduce) { .studio-preview { transition: none; } }
 
   /* Tablet: preview beside the inspector, page scrolls naturally. */
   @media (min-width: 768px) {

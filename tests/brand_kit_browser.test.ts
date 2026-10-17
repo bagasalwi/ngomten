@@ -26,7 +26,7 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
   await write("stores.ts", 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"admin",name:"Admin"},workspaceRole:"admin",workspace:{id:"ws_mokultur",name:"Mokultur",slug:"mokultur"}},url:new URL("http://localhost/templates/brand-kits")});');
   await write("svelte", `<script lang="ts">
     import Layout from './src/routes/+layout.svelte'; import BrandKits from './src/routes/templates/brand-kits/+page.svelte'; import Catalog from './src/routes/templates/+page.svelte';
-    import CanvaEditor from './src/lib/components/CanvaEditor.svelte'; import CarouselEditor from './src/lib/components/CarouselEditor.svelte'; import EasyImageEditor from './src/lib/components/EasyImageEditor.svelte';
+    import CanvaEditor from './src/lib/components/CanvaEditor.svelte'; import CarouselEditor from './src/lib/components/CarouselEditor.svelte';
     const mode = new URLSearchParams(location.search).get('mode');
     let data = { slides: ${JSON.stringify(slides)}, assets: [{ id: 'image', role: 'source', type: 'image', storageKey: 'fixture.svg', originalFilename: 'fixture.svg' }], outputs: [], captions: [] };
     let output = ${JSON.stringify(carouselOutput)};
@@ -37,7 +37,6 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
   {#if mode === 'page'}<BrandKits data={{ kits: ${JSON.stringify(kits)}, loadError: '', brandKit: ${JSON.stringify(mokultur)} }} />
   {:else if mode === 'catalog'}<Catalog data={{templates:[]}} />
   {:else if mode === 'video'}<CanvaEditor content={{id:'fixture',title:'Cerita'}} output={{id:'video',type:'video',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',category:'Film, Anime',source:'© Studio',mediaAssetId:'image'}}} assets={data.assets} onSave={async (config) => { (window as any).saved = structuredClone(config); }} onRender={async () => {}} />
-  {:else if mode === 'easy'}<EasyImageEditor bind:data output={{id:'carousel',contentId:'fixture',type:'carousel',templateId:'tmpl_mokultur_single_image',config:{editorMode:'easy',editorialStyle:{headline:{fontSize:64}}}}} />
   {:else}<CarouselEditor bind:data {output} templates={[]} onSaveOutputConfig={saveOutput} onSaveTemplateDefault={async () => {}} />{/if}
   </Layout>`);
   await write("ts", `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);
@@ -168,22 +167,6 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     expect(output.config.editorialStyle).toEqual({});
     expect(slideState[0].styleOverrides).toEqual({ headline: { fontSize: 72, color: "#000000" } });
 
-    // --- Easy editor: menu in the preview header ---
-    await go("easy");
-    await page.getByRole("button", { name: "Opsi gambar" }).click();
-    await page.getByRole("menuitem", { name: "Terapkan brand kit…" }).click();
-    await page.getByRole("dialog", { name: "Terapkan brand kit" }).getByRole("button", { name: "Terapkan", exact: true }).click();
-    await page.getByText("Brand kit “Ngobrolin Kultur” diterapkan.").waitFor();
-    await page.waitForFunction(() => true);
-    await page.waitForTimeout(300);
-    const easyWrite = writes.filter((w) => w[0] === "SLIDE").at(-1);
-    expect(easyWrite[2].styleOverrides).toMatchObject({ backgroundColor: "#1B1A2E", logoVariant: "ngobrolin", headline: { fontSize: 72, color: "#FAF4E3", fontFamily: "georgia" }, byline: { color: "#C9C3B4" } });
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole("button", { name: "Opsi gambar" }).click();
-    await page.getByRole("menuitem", { name: "Terapkan brand kit…" }).click();
-    await page.getByRole("dialog", { name: "Terapkan brand kit" }).getByRole("button", { name: /Ngobrolin Kultur/ }).waitFor();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${shots}/apply-dialog-easy-375.png` });
     expect(errors).toEqual([]);
   } finally { await browser.close(); server.kill(); await Promise.all(files.map((file) => unlink(file))); }
 }, 180000);

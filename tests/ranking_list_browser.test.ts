@@ -279,19 +279,5 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
     } finally {
       await phone.ctx.close();
     }
-
-    // Easy mode: the title, subtitle and compact rows.
-    const easy = await open(1440, 900, true);
-    try {
-      await easy.page.locator('[data-editor-mode="easy"]').first().waitFor();
-      const firstTitle = easy.page.getByRole("textbox", { name: /Judul baris 2/ });
-      await firstTitle.fill("Langit Senja Mudah");
-      await until("easy preview", async () => (await previewRows(easy.page, ".easy-preview__canvas")).some((row) => row.title === "Langit Senja Mudah"));
-      await until("easy saved", async () => (await storedContent()).content.rows.some((row: any) => row.title === "Langit Senja Mudah"), 10_000);
-      await shot(easy.page, "e2e-08-easy-1440");
-      expect(easy.errors).toEqual([]);
-    } finally {
-      await easy.ctx.close();
-    }
   }, 240_000);
 });

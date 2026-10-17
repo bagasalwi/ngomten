@@ -82,6 +82,10 @@
   <div class="template-preview-reel" style:background={overlayBackground}>
     <ScaledPreview baseWidth={1080} ratio="9 / 16">
       <div class="template-preview-news">
+        {#if sample.imageUrl && !isHighlight(template.id)}
+          <!-- The content's own picture where the clip goes (full bleed under the overlay). -->
+          <img src={SAMPLE} alt="" class="template-preview-media template-preview-media--bleed" />
+        {/if}
         {#if isHighlight(template.id)}
           {@const highlight = resolveHighlight(defaults)}
           <!-- The clip sits in the full-width frame under the transparent overlay. -->

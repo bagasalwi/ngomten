@@ -30,7 +30,7 @@
   import TemplatePreview from "./TemplatePreview.svelte";
   import { toast } from "svelte-sonner";
   import { pickerImages } from "$lib/picker-images";
-  import { uploadLimitError } from "$lib/easy-create";
+  import { uploadLimitError } from "$lib/upload-limits";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
@@ -60,8 +60,6 @@
   import SubtitleControls from "./SubtitleControls.svelte";
   import SubtitleOverlay from "./SubtitleOverlay.svelte";
   import { subtitleBlock } from "$lib/subtitles";
-  import EasyFields from "./EasyFields.svelte";
-  import { easyFieldsFor } from "@mokusocial/template-engine";
 
   const sourceLabelByType: Record<string, string> = {
     x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
@@ -83,8 +81,6 @@
   export let renderState: OutputRenderState = "idle";
   export let userRole: string = "editor";
   export let onSaveDefault: ((templateId: string, config: any) => Promise<void>) | null = null;
-  /** Easy mode ("Mode mudah"): the template's easy fields replace the inspector; slot "easy-after" follows them. */
-  export let easy = false;
   let upgradeMessage = "";
 
   async function checkBetterSource() {
@@ -878,27 +874,24 @@
 
 <StudioShell
   label="Studio reels"
-  tabs={easy ? [] : inspectorTabs}
+  tabs={inspectorTabs}
   bind:activeTab={activeToolTab}
   bind:split
-  templateTab={easy ? "" : "presets"}
-  previewFirst={easy}
+  templateTab="presets"
   editTab="content"
   stageWidth="narrow"
   bind:element={studioElement}
   previewClass="canva-preview-panel"
 >
   <svelte:fragment slot="template">
-    {#if easy}<span class="studio-template-button"><Icon name="templates" size={16} /><span>{activePresetName}</span></span>{:else}
     <button type="button" class="studio-template-button" on:click={() => (activeToolTab = "presets")} aria-label={`Template: ${activePresetName}. Buka pilihan template`}>
       <Icon name="templates" size={16} />
       <span>{activePresetName}</span>
       <Icon name="chevron-down" size={14} />
-    </button>{/if}
+    </button>
   </svelte:fragment>
 
   <svelte:fragment slot="format">
-    {#if !easy}
     <div class="seg" role="group" aria-label="Rasio video">
       {#each aspectOptions as option}
         <button
@@ -910,7 +903,6 @@
         >{option.value}</button>
       {/each}
     </div>
-    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="status">
@@ -926,7 +918,6 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
-    {#if !easy}
     <MoreMenu label="Opsi studio reels">
         {#if fullscreenAvailable}
           <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>
@@ -945,7 +936,6 @@
           <button type="button" role="menuitem" disabled={isSavingDefault} on:click={saveAsDefault}><Icon name="templates" size={16} />{isSavingDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
         {/if}
       </MoreMenu>
-    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="action">
@@ -975,16 +965,12 @@
   </svelte:fragment>
 
   <svelte:fragment slot="inspector">
-    {#if easy}
-      <EasyFields fields={easyFieldsFor(activeTemplateId, "video").fields} values={config} defaults={{ ...initialDefaults, ...(templates.find((t) => t.id === activeTemplateId)?.defaultConfig || {}) }} suggestions={{ headline: aiHeadline, copyright: aiCopyright }} idPrefix="easy-video"
-        on:change={(e) => { config = { ...config, ...e.detail }; triggerAutoSave(); }} on:focuspart={(e) => selectClassic(e.detail as ClassicWhitePart)} />
-      <slot name="easy-after" />
-    {:else if activeToolTab === "presets"}
+    {#if activeToolTab === "presets"}
       <div class="ins-stack">
         <div class="ins-section">
           <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{presets.length} pilihan</span></div>
           <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambarmu. Ganti template kapan saja; judul, kategori, sumber, dan media tetap.</p>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="preset-grid">
             {#each visiblePresets as p}
               {@const tpl = templates.find((t) => t.id === presetTemplateId(p))}
               <button type="button" class="preset-card" aria-pressed={isActivePreset(p)} aria-label={`Pakai template ${p.name}`} on:click={() => applyPreset(p)}>
@@ -1149,7 +1135,7 @@
           <ReelsDesignControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
 
-        <section class="ins-section reels-media relative">
+        <section class="ins-section reels-media relative" data-task-image>
           <div class="ins-heading"><h3>{isReelsCompare(config.layoutStyle) ? "Media A" : "Media sumber"}</h3><span class="text-muted-foreground text-xs">{sourceAssets.length} file</span></div>
           <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} disabled={mediaUploading} on:click={() => mediaInput?.click()}>
             <Icon name={mediaUploading ? "loader" : "upload"} size={15} class={mediaUploading ? "is-spinning" : ""} />{mediaUploading ? "Mengunggah…" : "Unggah video atau gambar"}
@@ -2045,6 +2031,7 @@
     font-weight: 100 900;
     font-display: swap;
   }
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .75rem; }
   .preset-card { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: .4rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
   .preset-card:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
   .preset-card[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }

@@ -545,7 +545,7 @@
 </script>
 
 
-<StudioShell label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
+<StudioShell imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
   <svelte:fragment slot="template">
     <button type="button" class="studio-template-button carousel-template-shortcut" on:click={() => (activePanel = "template")} aria-label={`Template: ${activeTemplateLabel}. Buka pilihan template`}>
       <Icon name="templates" size={16} /><span>{activeTemplateLabel}</span><Icon name="chevron-down" size={14} />

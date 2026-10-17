@@ -4,7 +4,6 @@ import { eq, desc, asc, inArray } from "drizzle-orm";
 import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listWorkspaceTemplates, workspaceCaptionProfile } from "@mokusocial/content-engine";
-import { EDITOR_MODE_COOKIE, resolveEditorMode } from "$lib/editor-mode";
 
 export const load: PageServerLoad = async ({ params, locals, cookies }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
@@ -78,6 +77,5 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
     // The workspace caption profile's trigger word, shown in the caption form.
     captionTrigger: (await workspaceCaptionProfile(workspace.id)).profile.trigger || "",
     // Easy review or full editor: the user's remembered choice, else creators easy, admins full.
-    editorMode: resolveEditorMode(cookies.get(EDITOR_MODE_COOKIE), user.id, membership.role),
   };
 };

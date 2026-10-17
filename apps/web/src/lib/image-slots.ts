@@ -1,6 +1,6 @@
 import { writable, type Readable } from "svelte/store";
 import { IMAGE_SLOT_COMMAND, readImageSlotMessage, type ImageSlotInfo, type ImageSlotRect } from "@mokusocial/template-engine";
-import { uploadLimitError } from "./easy-create";
+import { uploadLimitError } from "./upload-limits";
 
 /**
  * Image slots in an editor preview: click a slot to select it, paste (Ctrl+V / Cmd+V) or drop an
