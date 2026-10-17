@@ -224,3 +224,15 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }
 
 }
+
+/* Phones: 16px inputs stop iOS zooming; tap targets on the shadcn controls are at least 44px (36px for
+   the small ones), the same rule the Tabler controls follow above. Unlayered so it holds over the
+   size utilities; min-height never shrinks a control that is already taller. */
+@media (max-width: 767px) {
+  :where([data-slot="button"], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"]) { min-height: 2.75rem; }
+  :where([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) { font-size: 16px; }
+  :where([data-slot="button"][data-size="icon"]) { min-width: 2.75rem; }
+  :where([data-slot="button"][data-size="sm"], [data-slot="button"][data-size="icon-sm"]) { min-height: 2.25rem; }
+  :where([data-slot="button"][data-size="icon-sm"]) { min-width: 2.25rem; }
+  :where([data-slot="button"][data-size="xs"], [data-slot="button"][data-size="icon-xs"]) { min-height: 0; }
+}

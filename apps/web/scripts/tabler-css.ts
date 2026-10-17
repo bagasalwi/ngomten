@@ -16,6 +16,8 @@ const OUT = join(WEB, "src/vendor/tabler.css");
 
 const root = postcss.parse(readFileSync(TABLER, "utf8"));
 const SINGLE_CLASS = /^\.((?:[A-Za-z0-9_-]|\\.)+)$/;
+/** A utility selector: one class, optionally followed by a child/descendant part (.divide-y > :not(:last-child)). */
+const LEADING_CLASS = /^\.((?:[A-Za-z0-9_-]|\\.)+)(?=$|\s*[> +~]|:)/;
 const unescape = (name: string) => name.replace(/\\(.)/g, "$1");
 
 // Bootstrap utilities: single-class selectors whose declarations are all !important.
@@ -25,7 +27,7 @@ root.walkRules((rule) => {
   const decls = (rule.nodes.filter((node) => node.type === "decl") as postcss.Declaration[]).filter((decl) => !decl.prop.startsWith("--"));
   if (!decls.length || !decls.every((decl) => decl.important)) return;
   for (const selector of rule.selectors) {
-    const match = SINGLE_CLASS.exec(selector.trim());
+    const match = LEADING_CLASS.exec(selector.trim());
     if (match) candidates.add(unescape(match[1]));
   }
 });
@@ -43,7 +45,8 @@ const generated = postcss.parse(tailwind.build([...candidates]));
 const clashing = new Set<string>();
 generated.walkRules((rule) => {
   for (const selector of rule.selectors) {
-    const match = SINGLE_CLASS.exec(selector.trim());
+    // Tailwind writes child-targeting utilities as :where(.divide-y > :not(:last-child)).
+    const match = LEADING_CLASS.exec(selector.trim().replace(/^:where\((?=\.)/, ""));
     if (match && candidates.has(unescape(match[1]))) clashing.add(unescape(match[1]));
   }
 });
@@ -61,7 +64,7 @@ root.walkRules((rule) => {
 // Drop the clashing selectors (and rules left without any).
 root.walkRules((rule) => {
   const keep = rule.selectors.filter((selector) => {
-    const match = SINGLE_CLASS.exec(selector.trim());
+    const match = LEADING_CLASS.exec(selector.trim());
     return !(match && clashing.has(unescape(match[1])) && rule.nodes.every((node) => node.type !== "decl" || (node as postcss.Declaration).important || (node as postcss.Declaration).prop.startsWith("--")));
   });
   if (keep.length === rule.selectors.length) return;

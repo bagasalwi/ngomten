@@ -110,7 +110,7 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
     await otakuCard.getByLabel("Tambah akun").selectOption("u1");
     await otakuCard.getByLabel("Peran", { exact: true }).selectOption("creator");
     await otakuCard.getByRole("button", { name: "Tambah" }).click();
-    await page.getByRole("status").waitFor();
+    await page.getByText(/ditambahkan ke Seputarotaku/).waitFor();
     expect(calls.at(-1)).toEqual({ method: "POST", path: "/api/workspaces/ws_otaku/members", body: { userId: "u1", role: "creator" } });
     await page.locator('[data-workspace="mokultur"]').getByLabel("Peran Kreator").selectOption("admin");
     await page.waitForTimeout(200);
@@ -118,7 +118,7 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
     await page.getByRole("button", { name: "Buat workspace" }).first().click();
     await page.getByLabel("Nama media").fill("Media Baru");
     await page.screenshot({ path: `${shots}/workspaces-create.png` });
-    await page.locator("dialog[open]").getByRole("button", { name: "Buat workspace" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Buat workspace" }).click();
     await page.waitForTimeout(200);
     expect(calls.at(-1)).toEqual({ method: "POST", path: "/api/workspaces", body: { name: "Media Baru" } });
     await page.screenshot({ path: `${shots}/workspaces-page.png`, fullPage: true });

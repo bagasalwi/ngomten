@@ -9,6 +9,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import Icon from "$lib/components/Icon.svelte";
   import ShortcutHelp from "$lib/components/ShortcutHelp.svelte";
+  import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import AppSidebar, { type NavGroup } from "$lib/components/shell/AppSidebar.svelte";
   import BottomNav from "$lib/components/shell/BottomNav.svelte";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
@@ -123,6 +124,7 @@
 <!-- "theme" (light/dark) was the storage key before mode-watcher; app.html carries it over once. -->
 <ModeWatcher defaultMode="system" />
 <Toaster richColors closeButton position="top-center" />
+<ConfirmHost />
 
 {#if isAuthPage}
   {@render children()}

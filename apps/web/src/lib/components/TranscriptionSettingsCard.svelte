@@ -1,10 +1,23 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import StatusBadge from "$lib/components/StatusBadge.svelte";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
 
-  /** Public transcription config (no API key) from the settings load. */
-  export let config: Record<string, any> | null = null;
-  /** Local ggml model names found on the server, e.g. ["base", "small"]. */
-  export let localModels: string[] = [];
+  let {
+    config = null,
+    localModels = [],
+  }: {
+    /** Public transcription config (no API key) from the settings load. */
+    config?: Record<string, any> | null;
+    /** Local ggml model names found on the server, e.g. ["base", "small"]. */
+    localModels?: string[];
+  } = $props();
 
   const PRESETS = [
     { id: "groq", label: "Groq", apiBaseUrl: "https://api.groq.com/openai/v1", model: "whisper-large-v3-turbo" },
@@ -19,22 +32,23 @@
     { value: "zh", label: "Mandarin" },
   ];
 
-  let form = {
-    provider: config?.provider || "whisper-local",
-    apiBaseUrl: config?.apiBaseUrl || "https://api.groq.com/openai/v1",
+  const initial = untrack(() => config);
+  let form = $state({
+    provider: initial?.provider || "whisper-local",
+    apiBaseUrl: initial?.apiBaseUrl || "https://api.groq.com/openai/v1",
     apiKey: "",
-    model: config?.model || "whisper-large-v3-turbo",
-    localModel: config?.localModel || "",
-    language: config?.language || "",
-  };
-  let hasApiKey = Boolean(config?.hasApiKey);
-  let showKey = false;
-  let testing = false;
-  let saving = false;
-  let status: { type: "success" | "error"; text: string } | null = null;
+    model: initial?.model || "whisper-large-v3-turbo",
+    localModel: initial?.localModel || "",
+    language: initial?.language || "",
+  });
+  let hasApiKey = $state(Boolean(initial?.hasApiKey));
+  let showKey = $state(false);
+  let testing = $state(false);
+  let saving = $state(false);
+  let status = $state<{ type: "success" | "error"; text: string } | null>(null);
 
-  $: isApi = form.provider === "openai-compatible";
-  $: languageKnown = LANGUAGES.some(option => option.value === form.language);
+  const isApi = $derived(form.provider === "openai-compatible");
+  const languageKnown = $derived(LANGUAGES.some((option) => option.value === form.language));
 
   function usePreset(preset: (typeof PRESETS)[number]) {
     form = { ...form, apiBaseUrl: preset.apiBaseUrl, model: preset.model };
@@ -78,94 +92,93 @@
       saving = false;
     }
   }
+  const code = "bg-muted rounded px-1 font-mono text-[0.8em]";
 </script>
 
-<section class="card" aria-labelledby="transcription-settings-title">
-  <div class="card-header flex-wrap gap-2">
-    <div>
-      <h2 id="transcription-settings-title" class="card-title mb-0 d-flex align-items-center gap-2"><Icon name="audio" size={18} />Transkripsi audio</h2>
-      <div class="text-muted-foreground small">Mesin yang mengubah ucapan di video menjadi subtitle otomatis dan lirik berwaktu.</div>
+<Card.Root role="region" aria-labelledby="transcription-settings-title">
+  <Card.Header class="flex flex-wrap items-start gap-3">
+    <div class="grid gap-1.5">
+      <Card.Title id="transcription-settings-title" class="flex items-center gap-2 text-base"><Icon name="audio" />Transkripsi audio</Card.Title>
+      <Card.Description>Mesin yang mengubah ucapan di video menjadi subtitle otomatis dan lirik berwaktu.</Card.Description>
     </div>
-    <div class="card-actions ms-auto">
-      <span class="status status-secondary"><span class="status-dot"></span>{isApi ? "API" : "whisper.cpp lokal"}</span>
-    </div>
-  </div>
-  <div class="card-body vstack gap-4">
+    <StatusBadge class="ml-auto" label={isApi ? "API" : "whisper.cpp lokal"} />
+  </Card.Header>
+  <Card.Content class="grid gap-5">
     {#if status}
-      <div class="alert alert-dismissible mb-0 {status.type === 'success' ? 'alert-success' : 'alert-danger'}" role={status.type === "success" ? "status" : "alert"}>
-        <div class="d-flex align-items-center gap-2"><Icon name={status.type === "success" ? "check-circle" : "warning"} size={16} />{status.text}</div>
-        <button type="button" class="btn-close" on:click={() => (status = null)} aria-label="Tutup"></button>
-      </div>
+      <Alert.Root variant={status.type === "success" ? "default" : "destructive"} role={status.type === "success" ? "status" : "alert"}>
+        <Icon name={status.type === "success" ? "check-circle" : "warning"} />
+        <Alert.Description>{status.text}</Alert.Description>
+      </Alert.Root>
     {/if}
 
-    <div class="row g-3">
-      <div class="col-md-6">
-        <label for="transcription-provider" class="form-label">Provider</label>
-        <select id="transcription-provider" class="form-select" bind:value={form.provider}>
-          <option value="whisper-local">whisper.cpp lokal (gratis, di server ini)</option>
-          <option value="openai-compatible">API OpenAI-compatible (Groq, OpenAI)</option>
-        </select>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="grid gap-2">
+        <Label for="transcription-provider">Provider</Label>
+        <NativeSelect.Root id="transcription-provider" class="w-full" bind:value={form.provider}>
+          <NativeSelect.Option value="whisper-local">whisper.cpp lokal (gratis, di server ini)</NativeSelect.Option>
+          <NativeSelect.Option value="openai-compatible">API OpenAI-compatible (Groq, OpenAI)</NativeSelect.Option>
+        </NativeSelect.Root>
       </div>
-      <div class="col-md-6">
-        <label for="transcription-language" class="form-label">Bahasa default</label>
-        <select id="transcription-language" class="form-select" bind:value={form.language}>
-          {#each LANGUAGES as option}<option value={option.value}>{option.label}</option>{/each}
-          {#if !languageKnown}<option value={form.language}>{form.language}</option>{/if}
-        </select>
-        <div class="form-hint">Bisa diganti per video di editor.</div>
+      <div class="grid gap-2">
+        <Label for="transcription-language">Bahasa default</Label>
+        <NativeSelect.Root id="transcription-language" class="w-full" bind:value={form.language}>
+          {#each LANGUAGES as option (option.value)}<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>{/each}
+          {#if !languageKnown}<NativeSelect.Option value={form.language}>{form.language}</NativeSelect.Option>{/if}
+        </NativeSelect.Root>
+        <p class="text-muted-foreground text-xs">Bisa diganti per video di editor.</p>
       </div>
 
       {#if isApi}
-        <div class="col-12">
-          <span class="form-label d-block">Preset</span>
-          <div class="btn-list">
-            {#each PRESETS as preset}
+        <div class="grid gap-2 md:col-span-2">
+          <span class="text-sm font-medium">Preset</span>
+          <div class="flex flex-wrap gap-2">
+            {#each PRESETS as preset (preset.id)}
               {@const selected = form.apiBaseUrl === preset.apiBaseUrl}
-              <button type="button" class="btn btn-outline-secondary" class:active={selected} aria-pressed={selected} on:click={() => usePreset(preset)}>{preset.label}</button>
+              <Button variant={selected ? "secondary" : "outline"} aria-pressed={selected} onclick={() => usePreset(preset)}>{#if selected}<Icon name="check" />{/if}{preset.label}</Button>
             {/each}
           </div>
         </div>
-        <div class="col-md-6">
-          <label for="transcription-base-url" class="form-label">API Base URL</label>
-          <input id="transcription-base-url" type="text" class="form-control font-monospace" bind:value={form.apiBaseUrl} placeholder="https://api.groq.com/openai/v1" />
-          <div class="form-hint">Dipanggil sebagai <code>/audio/transcriptions</code> dengan timestamp per kata.</div>
+        <div class="grid gap-2">
+          <Label for="transcription-base-url">API Base URL</Label>
+          <Input id="transcription-base-url" class="font-mono" bind:value={form.apiBaseUrl} placeholder="https://api.groq.com/openai/v1" />
+          <p class="text-muted-foreground text-xs">Dipanggil sebagai <code class={code}>/audio/transcriptions</code> dengan timestamp per kata.</p>
         </div>
-        <div class="col-md-6">
-          <label for="transcription-model" class="form-label">Model</label>
-          <input id="transcription-model" type="text" class="form-control font-monospace" bind:value={form.model} placeholder="whisper-large-v3-turbo" />
-          <div class="form-hint">Contoh: <code>whisper-large-v3-turbo</code> (Groq), <code>whisper-1</code> (OpenAI).</div>
+        <div class="grid gap-2">
+          <Label for="transcription-model">Model</Label>
+          <Input id="transcription-model" class="font-mono" bind:value={form.model} placeholder="whisper-large-v3-turbo" />
+          <p class="text-muted-foreground text-xs">Contoh: <code class={code}>whisper-large-v3-turbo</code> (Groq), <code class={code}>whisper-1</code> (OpenAI).</p>
         </div>
-        <div class="col-12">
-          <label for="transcription-key" class="form-label">API key</label>
-          <div class="input-group">
-            <input id="transcription-key" type={showKey ? "text" : "password"} class="form-control font-monospace" bind:value={form.apiKey} placeholder={hasApiKey ? "Tersimpan. Kosongkan jika tidak diubah" : "gsk_… / sk-…"} autocomplete="off" />
-            <button type="button" class="btn btn-outline-secondary" on:click={() => (showKey = !showKey)} aria-pressed={showKey}>{showKey ? "Sembunyikan" : "Tampilkan"}</button>
+        <div class="grid gap-2 md:col-span-2">
+          <Label for="transcription-key">API key</Label>
+          <div class="flex gap-2">
+            <Input id="transcription-key" type={showKey ? "text" : "password"} class="font-mono" bind:value={form.apiKey} placeholder={hasApiKey ? "Tersimpan. Kosongkan jika tidak diubah" : "gsk_… / sk-…"} autocomplete="off" />
+            <Button variant="outline" onclick={() => (showKey = !showKey)} aria-pressed={showKey}>{showKey ? "Sembunyikan" : "Tampilkan"}</Button>
           </div>
-          <div class="form-hint">Kunci disimpan di server dan tidak pernah dikirim kembali ke browser. Mengganti domain endpoint menghapus kunci lama.</div>
+          <p class="text-muted-foreground text-xs">Kunci disimpan di server dan tidak pernah dikirim kembali ke browser. Mengganti domain endpoint menghapus kunci lama.</p>
         </div>
       {:else}
-        <div class="col-md-6">
-          <label for="transcription-local-model" class="form-label">Model lokal</label>
-          <select id="transcription-local-model" class="form-select" bind:value={form.localModel}>
-            <option value="">Otomatis (small, lalu base)</option>
-            {#each localModels as name}<option value={name}>{name}</option>{/each}
-            {#if form.localModel && !localModels.includes(form.localModel)}<option value={form.localModel}>{form.localModel} (tidak ditemukan)</option>{/if}
-          </select>
-          <div class="form-hint"><code>small</code> paling akurat untuk server 2 vCPU (±1–1,5× durasi video); <code>base</code> ±3× lebih cepat.</div>
+        <div class="grid gap-2">
+          <Label for="transcription-local-model">Model lokal</Label>
+          <NativeSelect.Root id="transcription-local-model" class="w-full" bind:value={form.localModel}>
+            <NativeSelect.Option value="">Otomatis (small, lalu base)</NativeSelect.Option>
+            {#each localModels as name (name)}<NativeSelect.Option value={name}>{name}</NativeSelect.Option>{/each}
+            {#if form.localModel && !localModels.includes(form.localModel)}<NativeSelect.Option value={form.localModel}>{form.localModel} (tidak ditemukan)</NativeSelect.Option>{/if}
+          </NativeSelect.Root>
+          <p class="text-muted-foreground text-xs"><code class={code}>small</code> paling akurat untuk server 2 vCPU (±1–1,5× durasi video); <code class={code}>base</code> ±3× lebih cepat.</p>
         </div>
-        <div class="col-md-6">
-          <span class="form-label d-block">Lokasi</span>
-          <div class="text-muted-foreground small">Binary dan model diatur lewat <code>WHISPER_CPP_BIN</code>, <code>WHISPER_MODEL_PATH</code> dan <code>WHISPER_THREADS</code> di <code>.env</code>.</div>
+        <div class="grid content-start gap-2">
+          <span class="text-sm font-medium">Lokasi</span>
+          <p class="text-muted-foreground text-xs">Binary dan model diatur lewat <code class={code}>WHISPER_CPP_BIN</code>, <code class={code}>WHISPER_MODEL_PATH</code> dan <code class={code}>WHISPER_THREADS</code> di <code class={code}>.env</code>.</p>
         </div>
       {/if}
     </div>
-  </div>
-  <div class="card-footer d-flex flex-column flex-sm-row justify-content-between gap-2">
-    <button type="button" class="btn btn-outline-secondary" on:click={test} disabled={testing || saving}>
-      {#if testing}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Menguji…{:else}<Icon name="activity" size={14} class="me-1" />Tes transkripsi{/if}
-    </button>
-    <button type="button" class="btn btn-primary" on:click={save} disabled={testing || saving}>
-      {#if saving}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Menyimpan…{:else}Simpan pengaturan transkripsi{/if}
-    </button>
-  </div>
-</section>
+  </Card.Content>
+  <Card.Footer class="flex flex-col justify-between gap-2 border-t sm:flex-row">
+    <Button variant="outline" onclick={test} disabled={testing || saving}>
+      {#if testing}<Icon name="loader" class="animate-spin" />Menguji…{:else}<Icon name="activity" />Tes transkripsi{/if}
+    </Button>
+    <Button onclick={save} disabled={testing || saving}>
+      {#if saving}<Icon name="loader" class="animate-spin" />Menyimpan…{:else}Simpan pengaturan transkripsi{/if}
+    </Button>
+  </Card.Footer>
+</Card.Root>

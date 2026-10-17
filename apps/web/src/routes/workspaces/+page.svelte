@@ -1,9 +1,20 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { invalidateAll } from "$app/navigation";
+  import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
+  import { confirmAction } from "$lib/confirm.svelte";
 
-  export let data;
+  let { data } = $props();
 
   type Role = "admin" | "creator";
   type Member = { userId: string; name: string; username: string | null; email: string; appRole: string; role: Role };
@@ -16,31 +27,27 @@
     creator: "Membuat, mengedit, merender dan mengunduh konten.",
   };
 
-  $: workspaces = (data.workspaces || []) as Workspace[];
-  $: users = (data.users || []) as UserOption[];
+  const workspaces = $derived((data.workspaces || []) as Workspace[]);
+  const users = $derived((data.users || []) as UserOption[]);
 
-  let notice: { tone: "success" | "error"; text: string } | null = null;
-  let busy = "";
+  let busy = $state("");
   /** Per-workspace "add member" selections. */
-  let addUser: Record<string, string> = {};
-  let addRole: Record<string, Role> = {};
+  let addUser = $state<Record<string, string>>({});
+  let addRole = $state<Record<string, Role>>({});
   /** Workspace being renamed and its draft name. */
-  let renamingId = "";
-  let renameDraft = "";
-  let renameInput: HTMLInputElement;
+  let renamingId = $state("");
+  let renameDraft = $state("");
 
-  let deleteDialog: HTMLDialogElement;
-  let deleteTarget: Workspace | null = null;
-  let deleteConfirm = "";
-  let deleteError = "";
-  let deleteInput: HTMLInputElement;
+  let deleteOpen = $state(false);
+  let deleteTarget = $state<Workspace | null>(null);
+  let deleteConfirm = $state("");
+  let deleteError = $state("");
 
-  let createDialog: HTMLDialogElement;
-  let createName = "";
-  let createSlug = "";
-  let createError = "";
-  let createFields: Record<string, string> = {};
-  let createInput: HTMLInputElement;
+  let createOpen = $state(false);
+  let createName = $state("");
+  let createSlug = $state("");
+  let createError = $state("");
+  let createFields = $state<Record<string, string>>({});
 
   function candidates(workspace: Workspace): UserOption[] {
     const members = new Set(workspace.members.map((member) => member.userId));
@@ -49,73 +56,72 @@
 
   async function call(key: string, url: string, method: string, body?: unknown): Promise<any | null> {
     busy = key;
-    notice = null;
     try {
       const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        notice = { tone: "error", text: payload.message && payload.error !== payload.message ? payload.message : payload.error || "Permintaan gagal." };
+        toast.error(payload.message && payload.error !== payload.message ? payload.message : payload.error || "Permintaan gagal.");
         return null;
       }
       await invalidateAll();
       return payload;
     } catch (error) {
-      notice = { tone: "error", text: error instanceof Error ? error.message : "Permintaan gagal." };
+      toast.error(error instanceof Error ? error.message : "Permintaan gagal.");
       return null;
     } finally {
       busy = "";
     }
   }
 
-  async function addMember(workspace: Workspace) {
+  async function addMember(event: SubmitEvent, workspace: Workspace) {
+    event.preventDefault();
     const userId = addUser[workspace.id];
     const role = addRole[workspace.id] || "creator";
     if (!userId) return;
     const user = users.find((item) => item.id === userId);
     if (await call(`add:${workspace.id}`, `/api/workspaces/${workspace.id}/members`, "POST", { userId, role })) {
-      addUser = { ...addUser, [workspace.id]: "" };
-      notice = { tone: "success", text: `${user?.name || "Pengguna"} ditambahkan ke ${workspace.name} sebagai ${ROLE_LABEL[role]}.` };
+      addUser[workspace.id] = "";
+      toast.success(`${user?.name || "Pengguna"} ditambahkan ke ${workspace.name} sebagai ${ROLE_LABEL[role]}.`);
     }
   }
 
   async function changeRole(workspace: Workspace, member: Member, role: Role) {
     if (role === member.role) return;
     if (await call(`role:${workspace.id}:${member.userId}`, `/api/workspaces/${workspace.id}/members/${member.userId}`, "PATCH", { role })) {
-      notice = { tone: "success", text: `${member.name} sekarang ${ROLE_LABEL[role]} di ${workspace.name}.` };
+      toast.success(`${member.name} sekarang ${ROLE_LABEL[role]} di ${workspace.name}.`);
     }
   }
 
   async function removeMember(workspace: Workspace, member: Member) {
-    if (!window.confirm(`Keluarkan ${member.name} dari ${workspace.name}? Konten yang sudah dibuat tetap ada.`)) return;
+    const confirmed = await confirmAction({ title: `Keluarkan ${member.name}?`, description: `${member.name} dikeluarkan dari ${workspace.name}. Konten yang sudah dibuat tetap ada.`, confirmLabel: "Keluarkan", destructive: true });
+    if (!confirmed) return;
     if (await call(`remove:${workspace.id}:${member.userId}`, `/api/workspaces/${workspace.id}/members/${member.userId}`, "DELETE")) {
-      notice = { tone: "success", text: `${member.name} dikeluarkan dari ${workspace.name}.` };
+      toast.success(`${member.name} dikeluarkan dari ${workspace.name}.`);
     }
   }
 
-  async function startRename(workspace: Workspace) {
+  function startRename(workspace: Workspace) {
     renamingId = workspace.id;
     renameDraft = workspace.name;
-    await tick();
-    renameInput?.focus();
   }
 
-  async function saveRename(workspace: Workspace) {
+  async function saveRename(event: SubmitEvent, workspace: Workspace) {
+    event.preventDefault();
     if (await call(`rename:${workspace.id}`, `/api/workspaces/${workspace.id}`, "PATCH", { name: renameDraft })) {
-      notice = { tone: "success", text: `Workspace diganti nama menjadi ${renameDraft.trim()}.` };
+      toast.success(`Workspace diganti nama menjadi ${renameDraft.trim()}.`);
       renamingId = "";
     }
   }
 
-  async function openDelete(workspace: Workspace) {
+  function openDelete(workspace: Workspace) {
     deleteTarget = workspace;
     deleteConfirm = "";
     deleteError = "";
-    deleteDialog.showModal();
-    await tick();
-    deleteInput?.focus();
+    deleteOpen = true;
   }
 
-  async function submitDelete() {
+  async function submitDelete(event: SubmitEvent) {
+    event.preventDefault();
     if (!deleteTarget || deleteConfirm.trim() !== deleteTarget.name) return;
     busy = "delete";
     deleteError = "";
@@ -126,25 +132,24 @@
         deleteError = payload.error || "Workspace gagal dihapus.";
         return;
       }
-      deleteDialog.close();
-      notice = { tone: "success", text: `Workspace ${payload.deleted.name} dihapus beserta ${payload.deleted.contents} konten.` };
+      deleteOpen = false;
+      toast.success(`Workspace ${payload.deleted.name} dihapus beserta ${payload.deleted.contents} konten.`);
       await invalidateAll();
     } finally {
       busy = "";
     }
   }
 
-  async function openCreate() {
+  function openCreate() {
     createName = "";
     createSlug = "";
     createError = "";
     createFields = {};
-    createDialog.showModal();
-    await tick();
-    createInput?.focus();
+    createOpen = true;
   }
 
-  async function submitCreate() {
+  async function submitCreate(event: SubmitEvent) {
+    event.preventDefault();
     busy = "create";
     createError = "";
     createFields = {};
@@ -156,8 +161,8 @@
         createError = payload.error || "Workspace gagal dibuat.";
         return;
       }
-      createDialog.close();
-      notice = { tone: "success", text: `Workspace ${payload.workspace.name} dibuat. Tambahkan anggotanya di bawah.` };
+      createOpen = false;
+      toast.success(`Workspace ${payload.workspace.name} dibuat. Tambahkan anggotanya di bawah.`);
       await invalidateAll();
     } finally {
       busy = "";
@@ -167,169 +172,137 @@
 
 <svelte:head><title>Workspace · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-4">
-  <div class="row align-items-center g-3">
-    <div class="col">
-      <div class="page-pretitle">Administration</div>
-      <h1 class="page-title">Workspace</h1>
-      <p class="text-muted-foreground mb-0">Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.</p>
-    </div>
-    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-full" type="button" on:click={openCreate}><Icon name="plus" size={16} class="me-1" />Buat workspace</button></div>
-  </div>
-</div>
+<div data-slot="page" class="grid gap-6">
+  <PageHeader title="Workspace" description="Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.">
+    {#snippet actions()}<Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button>{/snippet}
+  </PageHeader>
 
-{#if notice}
-  <div class="alert alert-dismissible {notice.tone === 'success' ? 'alert-success' : 'alert-danger'}" role={notice.tone === "success" ? "status" : "alert"}>
-    {notice.text}
-    <button type="button" class="btn-close" aria-label="Tutup pesan" on:click={() => (notice = null)}></button>
-  </div>
-{/if}
+  {#if workspaces.length === 0}
+    <Empty.Root class="border">
+      <Empty.Header>
+        <Empty.Media variant="icon"><Icon name="workspace" /></Empty.Media>
+        <Empty.Title>Belum ada workspace</Empty.Title>
+        <Empty.Description>Buat workspace pertama untuk media Anda.</Empty.Description>
+      </Empty.Header>
+      <Empty.Content><Button variant="outline" onclick={openCreate}>Buat workspace</Button></Empty.Content>
+    </Empty.Root>
+  {/if}
 
-{#if workspaces.length === 0}
-  <div class="card">
-    <div class="empty">
-      <div class="empty-icon"><Icon name="workspace" size={32} /></div>
-      <p class="empty-title">Belum ada workspace</p>
-      <p class="empty-subtitle text-muted-foreground">Buat workspace pertama untuk media Anda.</p>
-      <div class="empty-action"><button class="btn btn-outline-secondary" type="button" on:click={openCreate}>Buat workspace</button></div>
-    </div>
-  </div>
-{/if}
-
-<div class="vstack gap-4">
   {#each workspaces as workspace (workspace.id)}
-    <section class="card" aria-labelledby={`ws-${workspace.id}`} data-workspace={workspace.slug}>
-      <div class="card-header flex-wrap gap-2">
+    <Card.Root class="gap-0 py-0" role="region" aria-labelledby={`ws-${workspace.id}`} data-workspace={workspace.slug}>
+      <Card.Header class="flex flex-wrap items-center gap-2 border-b py-4">
         {#if renamingId === workspace.id}
-          <form class="d-flex flex-wrap gap-2 align-items-center flex-grow-1" on:submit|preventDefault={() => saveRename(workspace)}>
-            <label class="visually-hidden" for={`rename-${workspace.id}`}>Nama workspace</label>
-            <input bind:this={renameInput} id={`rename-${workspace.id}`} class="form-control workspace-name-input" bind:value={renameDraft} maxlength="100" required />
-            <button class="btn btn-outline-secondary" type="submit" disabled={busy === `rename:${workspace.id}`}>Simpan</button>
-            <button class="btn btn-link link-secondary" type="button" on:click={() => (renamingId = "")}>Batal</button>
+          <form class="flex flex-1 flex-wrap items-center gap-2" onsubmit={(event) => saveRename(event, workspace)}>
+            <Label class="sr-only" for={`rename-${workspace.id}`}>Nama workspace</Label>
+            <!-- svelte-ignore a11y_autofocus -->
+            <Input id={`rename-${workspace.id}`} class="max-w-80" bind:value={renameDraft} maxlength={100} required autofocus />
+            <Button variant="outline" type="submit" disabled={busy === `rename:${workspace.id}`}>Simpan</Button>
+            <Button variant="ghost" type="button" onclick={() => (renamingId = "")}>Batal</Button>
           </form>
         {:else}
-          <div class="flex-grow-1">
-            <h2 id={`ws-${workspace.id}`} class="card-title mb-0 d-flex align-items-center gap-2"><Icon name="workspace" size={18} />{workspace.name}</h2>
-            <div class="text-muted-foreground small"><span class="font-monospace">{workspace.slug}</span> · {workspace.members.length} anggota</div>
+          <div class="grid flex-1 gap-1">
+            <Card.Title id={`ws-${workspace.id}`} class="flex items-center gap-2 text-base"><Icon name="workspace" />{workspace.name}</Card.Title>
+            <Card.Description><span class="font-mono">{workspace.slug}</span> · {workspace.members.length} anggota</Card.Description>
           </div>
-          <button class="btn btn-ghost-secondary" type="button" on:click={() => startRename(workspace)}><Icon name="edit" size={16} class="me-1" />Ganti nama</button>
+          <Button variant="ghost" onclick={() => startRename(workspace)}><Icon name="edit" />Ganti nama</Button>
           {#if workspaces.length > 1}
-            <button class="btn btn-ghost-secondary workspace-delete" type="button" on:click={() => openDelete(workspace)}><Icon name="trash" size={16} class="me-1" />Hapus</button>
+            <Button variant="ghost" class="hover:text-destructive" onclick={() => openDelete(workspace)}><Icon name="trash" />Hapus</Button>
           {/if}
         {/if}
-      </div>
+      </Card.Header>
 
       {#if workspace.members.length}
-        <div class="list-group list-group-flush">
+        <ul class="divide-y">
           {#each workspace.members as member (member.userId)}
-            <div class="list-group-item">
-              <div class="row g-2 align-items-center">
-                <div class="col-12 col-md">
-                  <div class="fw-bold">{member.name}{#if member.appRole === "admin"}<span class="badge bg-secondary-lt ms-2">App Admin</span>{/if}</div>
-                  <div class="text-muted-foreground small">@{member.username} · {member.email}</div>
-                </div>
-                <div class="col col-md-auto">
-                  <label class="visually-hidden" for={`role-${workspace.id}-${member.userId}`}>Peran {member.name}</label>
-                  <select id={`role-${workspace.id}-${member.userId}`} class="form-select" value={member.role} disabled={busy === `role:${workspace.id}:${member.userId}`}
-                    on:change={(event) => changeRole(workspace, member, event.currentTarget.value === "admin" ? "admin" : "creator")}>
-                    <option value="admin">Admin</option>
-                    <option value="creator">Creator</option>
-                  </select>
-                </div>
-                <div class="col-auto">
-                  <button class="btn btn-icon btn-ghost-secondary member-remove" type="button" aria-label={`Keluarkan ${member.name} dari ${workspace.name}`} title="Keluarkan" disabled={busy === `remove:${workspace.id}:${member.userId}`} on:click={() => removeMember(workspace, member)}><Icon name="trash" size={16} /></button>
-                </div>
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
+              <div class="w-full min-w-0 md:w-auto md:flex-1">
+                <div class="flex items-center gap-2 font-medium">{member.name}{#if member.appRole === "admin"}<Badge variant="secondary">App Admin</Badge>{/if}</div>
+                <div class="text-muted-foreground truncate text-xs">@{member.username} · {member.email}</div>
               </div>
-            </div>
+              <Label class="sr-only" for={`role-${workspace.id}-${member.userId}`}>Peran {member.name}</Label>
+              <NativeSelect.Root id={`role-${workspace.id}-${member.userId}`} class="flex-1 md:w-36 md:flex-none" value={member.role} disabled={busy === `role:${workspace.id}:${member.userId}`}
+                onchange={(event) => changeRole(workspace, member, event.currentTarget.value === "admin" ? "admin" : "creator")}>
+                <NativeSelect.Option value="admin">Admin</NativeSelect.Option>
+                <NativeSelect.Option value="creator">Creator</NativeSelect.Option>
+              </NativeSelect.Root>
+              <Button variant="ghost" size="icon" class="hover:text-destructive" aria-label={`Keluarkan ${member.name} dari ${workspace.name}`} title="Keluarkan" disabled={busy === `remove:${workspace.id}:${member.userId}`} onclick={() => removeMember(workspace, member)}><Icon name="trash" /></Button>
+            </li>
           {/each}
-        </div>
+        </ul>
       {:else}
-        <div class="card-body text-muted-foreground">Belum ada anggota.</div>
+        <p class="text-muted-foreground px-6 py-4 text-sm">Belum ada anggota.</p>
       {/if}
 
-      <div class="card-footer">
-        <form class="row g-2 align-items-end" on:submit|preventDefault={() => addMember(workspace)}>
-          <div class="col-12 col-md">
-            <label class="form-label" for={`add-user-${workspace.id}`}>Tambah akun</label>
-            <select id={`add-user-${workspace.id}`} class="form-select" bind:value={addUser[workspace.id]}>
-              <option value="">Pilih akun…</option>
-              {#each candidates(workspace) as user (user.id)}<option value={user.id}>{user.name} (@{user.username})</option>{/each}
-            </select>
-          </div>
-          <div class="col-7 col-md-auto">
-            <label class="form-label" for={`add-role-${workspace.id}`}>Peran</label>
-            <select id={`add-role-${workspace.id}`} class="form-select" bind:value={addRole[workspace.id]}>
-              <option value="creator">Creator</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-          <div class="col-5 col-md-auto">
-            <button class="btn btn-outline-secondary w-full" type="submit" disabled={!addUser[workspace.id] || busy === `add:${workspace.id}`}><Icon name="plus" size={16} class="me-1" />Tambah</button>
-          </div>
-          <div class="col-12 form-hint mt-1">{ROLE_HINT[addRole[workspace.id] || "creator"]}</div>
-        </form>
-      </div>
-    </section>
+      <form class="bg-muted/40 grid grid-cols-[1fr_auto] items-end gap-3 border-t px-6 py-4 md:grid-cols-[1fr_auto_auto]" onsubmit={(event) => addMember(event, workspace)}>
+        <div class="col-span-2 grid gap-2 md:col-span-1">
+          <Label for={`add-user-${workspace.id}`}>Tambah akun</Label>
+          <NativeSelect.Root id={`add-user-${workspace.id}`} class="w-full" bind:value={addUser[workspace.id]}>
+            <NativeSelect.Option value="">Pilih akun…</NativeSelect.Option>
+            {#each candidates(workspace) as user (user.id)}<NativeSelect.Option value={user.id}>{user.name} (@{user.username})</NativeSelect.Option>{/each}
+          </NativeSelect.Root>
+        </div>
+        <div class="grid gap-2">
+          <Label for={`add-role-${workspace.id}`}>Peran</Label>
+          <NativeSelect.Root id={`add-role-${workspace.id}`} class="w-full" bind:value={addRole[workspace.id]}>
+            <NativeSelect.Option value="creator">Creator</NativeSelect.Option>
+            <NativeSelect.Option value="admin">Admin</NativeSelect.Option>
+          </NativeSelect.Root>
+        </div>
+        <Button variant="outline" type="submit" disabled={!addUser[workspace.id] || busy === `add:${workspace.id}`}><Icon name="plus" />Tambah</Button>
+        <p class="text-muted-foreground col-span-full text-xs">{ROLE_HINT[addRole[workspace.id] || "creator"]}</p>
+      </form>
+    </Card.Root>
   {/each}
 </div>
 
-<dialog bind:this={deleteDialog} class="app-dialog" aria-labelledby="delete-ws-title" on:cancel={(event) => { if (busy === "delete") event.preventDefault(); }}>
-  <form class="modal-content" on:submit|preventDefault={submitDelete}>
-    <div class="modal-status bg-danger"></div>
-    <div class="modal-header">
-      <h2 id="delete-ws-title" class="modal-title">Hapus workspace {deleteTarget?.name ?? ""}?</h2>
-      <button class="btn-close" type="button" aria-label="Tutup" disabled={busy === "delete"} on:click={() => deleteDialog.close()}></button>
-    </div>
-    <div class="modal-body vstack gap-4">
-      {#if deleteError}<div class="alert alert-danger mb-0" role="alert">{deleteError}</div>{/if}
+<Dialog.Root bind:open={deleteOpen}>
+  <Dialog.Content escapeKeydownBehavior={busy === "delete" ? "ignore" : "close"} interactOutsideBehavior={busy === "delete" ? "ignore" : "close"}>
+    <form class="grid gap-4" onsubmit={submitDelete}>
+      <Dialog.Header>
+        <Dialog.Title>Hapus workspace {deleteTarget?.name ?? ""}?</Dialog.Title>
+        {#if deleteTarget}
+          <Dialog.Description>
+            Semua isi workspace ini terhapus permanen: <strong class="text-foreground">{deleteTarget.contentCount} konten</strong> beserta output, file render dan caption,
+            juga brand kit, caption profile, sumber otomatis, akun publikasi dan default template.
+            {deleteTarget.members.length} anggota dikeluarkan, tetapi akunnya tetap ada. Tindakan ini tidak bisa dibatalkan.
+          </Dialog.Description>
+        {/if}
+      </Dialog.Header>
+      {#if deleteError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{deleteError}</Alert.Description></Alert.Root>{/if}
       {#if deleteTarget}
-        <p class="mb-0">
-          Semua isi workspace ini terhapus permanen: <strong>{deleteTarget.contentCount} konten</strong> beserta output, file render dan caption,
-          juga brand kit, caption profile, sumber otomatis, akun publikasi dan default template.
-          {deleteTarget.members.length} anggota dikeluarkan, tetapi akunnya tetap ada. Tindakan ini tidak bisa dibatalkan.
-        </p>
-        <div>
-          <label class="form-label" for="ws-delete-confirm">Ketik <strong>{deleteTarget.name}</strong> untuk konfirmasi</label>
-          <input bind:this={deleteInput} id="ws-delete-confirm" class="form-control" bind:value={deleteConfirm} autocomplete="off" required />
+        <div class="grid gap-2">
+          <Label for="ws-delete-confirm">Ketik <strong>{deleteTarget.name}</strong> untuk konfirmasi</Label>
+          <Input id="ws-delete-confirm" bind:value={deleteConfirm} autocomplete="off" required />
         </div>
       {/if}
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-link link-secondary" type="button" disabled={busy === "delete"} on:click={() => deleteDialog.close()}>Batal</button>
-      <button class="btn btn-danger ms-auto" type="submit" disabled={busy === "delete" || !deleteTarget || deleteConfirm.trim() !== deleteTarget.name}>{busy === "delete" ? "Menghapus…" : "Hapus workspace"}</button>
-    </div>
-  </form>
-</dialog>
+      <Dialog.Footer>
+        <Button type="button" variant="ghost" disabled={busy === "delete"} onclick={() => (deleteOpen = false)}>Batal</Button>
+        <Button type="submit" variant="destructive" disabled={busy === "delete" || !deleteTarget || deleteConfirm.trim() !== deleteTarget.name}>{busy === "delete" ? "Menghapus…" : "Hapus workspace"}</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
 
-<dialog bind:this={createDialog} class="app-dialog" aria-labelledby="create-ws-title" on:cancel={(event) => { if (busy === "create") event.preventDefault(); }}>
-  <form class="modal-content" on:submit|preventDefault={submitCreate}>
-    <div class="modal-header">
-      <h2 id="create-ws-title" class="modal-title">Buat workspace</h2>
-      <button class="btn-close" type="button" aria-label="Tutup" on:click={() => createDialog.close()}></button>
-    </div>
-    <div class="modal-body vstack gap-4">
-      {#if createError}<div class="alert alert-danger mb-0" role="alert">{createError}</div>{/if}
-      <div>
-        <label class="form-label" for="ws-name">Nama media</label>
-        <input bind:this={createInput} id="ws-name" class="form-control" class:is-invalid={Boolean(createFields.name)} bind:value={createName} maxlength="100" required placeholder="Seputarotaku" />
-        {#if createFields.name}<div class="invalid-feedback d-block">{createFields.name}</div>{/if}
+<Dialog.Root bind:open={createOpen}>
+  <Dialog.Content escapeKeydownBehavior={busy === "create" ? "ignore" : "close"} interactOutsideBehavior={busy === "create" ? "ignore" : "close"}>
+    <form class="grid gap-4" onsubmit={submitCreate}>
+      <Dialog.Header><Dialog.Title>Buat workspace</Dialog.Title></Dialog.Header>
+      {#if createError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{createError}</Alert.Description></Alert.Root>{/if}
+      <div class="grid gap-2">
+        <Label for="ws-name">Nama media</Label>
+        <Input id="ws-name" bind:value={createName} maxlength={100} required placeholder="Seputarotaku" aria-invalid={Boolean(createFields.name)} />
+        {#if createFields.name}<p class="text-destructive text-xs">{createFields.name}</p>{/if}
       </div>
-      <div>
-        <label class="form-label" for="ws-slug">Slug (opsional)</label>
-        <input id="ws-slug" class="form-control font-monospace" class:is-invalid={Boolean(createFields.slug)} bind:value={createSlug} maxlength="64" placeholder="seputarotaku" />
-        {#if createFields.slug}<div class="invalid-feedback d-block">{createFields.slug}</div>{/if}
-        <div class="form-hint">Semua template aktif dengan default bawaan. Atur default dan brand kit dari dalam workspace.</div>
+      <div class="grid gap-2">
+        <Label for="ws-slug">Slug (opsional)</Label>
+        <Input id="ws-slug" class="font-mono" bind:value={createSlug} maxlength={64} placeholder="seputarotaku" aria-invalid={Boolean(createFields.slug)} />
+        {#if createFields.slug}<p class="text-destructive text-xs">{createFields.slug}</p>{/if}
+        <p class="text-muted-foreground text-xs">Semua template aktif dengan default bawaan. Atur default dan brand kit dari dalam workspace.</p>
       </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-link link-secondary" type="button" disabled={busy === "create"} on:click={() => createDialog.close()}>Batal</button>
-      <button class="btn btn-primary ms-auto" type="submit" disabled={busy === "create"}>{busy === "create" ? "Membuat…" : "Buat workspace"}</button>
-    </div>
-  </form>
-</dialog>
-
-<style>
-  .workspace-name-input { max-width: 20rem; }
-  .member-remove:hover, .member-remove:focus-visible,
-  .workspace-delete:hover, .workspace-delete:focus-visible { color: var(--tblr-danger); }
-</style>
+      <Dialog.Footer>
+        <Button type="button" variant="ghost" disabled={busy === "create"} onclick={() => (createOpen = false)}>Batal</Button>
+        <Button type="submit" disabled={busy === "create"}>{busy === "create" ? "Membuat…" : "Buat workspace"}</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
