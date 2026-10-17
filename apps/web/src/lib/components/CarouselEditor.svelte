@@ -840,7 +840,7 @@
                   </label>
                 </div>
                 {#if currentUserName && currentSlide.content.author !== currentUserName}
-                  <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => updateSlideField("author", currentUserName)}><span>Nama akun: {currentUserName}</span><strong>Pakai</strong></button>
+                  <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => updateSlideField("author", currentUserName)}><span>Nama akun: {currentUserName}</span><strong>Pakai</strong></button>
                 {/if}
               {/if}
             </section>
@@ -852,7 +852,7 @@
                 <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="form-control" />
               </label>
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && captions[0].structuredContent.copyright[0] !== currentSlide.content.source}
-                <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
+                <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
                   <span>Saran AI: {captions[0].structuredContent.copyright[0]}</span><strong>Pakai</strong>
                 </button>
               {/if}
@@ -977,7 +977,7 @@
       </div>
       {#if assetUploadError}<p class="text-danger small mb-0" role="alert">{assetUploadError}</p>{/if}
       {#if imageAssets.length === 0}
-        <p class="py-5 text-center text-secondary mb-0">Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini.</p>
+        <p class="py-8 text-center text-muted-foreground mb-0">Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini.</p>
       {:else}
         <div class="asset-picker__grid" aria-label="Daftar gambar content">
           {#each imageAssets as ast}

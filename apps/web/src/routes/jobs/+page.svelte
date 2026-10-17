@@ -20,9 +20,9 @@
 
 <svelte:head><title>Antrian proses · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <h1 class="page-title">Antrian proses</h1>
-  <p class="text-secondary mb-0">Pantau proses latar: ambil sumber, olah media, render, dan publikasi.</p>
+  <p class="text-muted-foreground mb-0">Pantau proses latar: ambil sumber, olah media, render, dan publikasi.</p>
 </div>
 
 <div class="card">
@@ -46,10 +46,10 @@
         <tbody>
           {#each jobs as job}
             <tr>
-              <td class="font-monospace text-secondary">{job.id}</td>
+              <td class="font-monospace text-muted-foreground">{job.id}</td>
               <td class="font-monospace fw-bold">{job.type}</td>
               <td><span class="badge bg-{statusColor[job.status] || 'secondary'}-lt ">{statusLabel[job.status] || job.status}</span></td>
-              <td class="font-monospace text-secondary">{job.attempt} / {job.maxAttempt}</td>
+              <td class="font-monospace text-muted-foreground">{job.attempt} / {job.maxAttempt}</td>
               <td class="text-danger font-monospace small text-truncate" style="max-width: 20rem">{job.error || "—"}</td>
               <td class="text-end">
                 {#if job.status === 'failed'}

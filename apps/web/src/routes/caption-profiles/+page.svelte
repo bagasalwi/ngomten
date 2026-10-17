@@ -107,14 +107,14 @@
 
 <svelte:head><title>Profil caption · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-end g-3">
     <div class="col">
       <h1 class="page-title">Profil caption</h1>
-      <p class="text-secondary mb-0">Gaya caption untuk {workspaceName}: prompt, format, gaya bahasa, penutup, dan kalimat penafian. Profil yang dipakai berlaku untuk setiap caption baru di workspace ini. Provider AI (model, kunci, pencarian web) diatur App Admin.</p>
+      <p class="text-muted-foreground mb-0">Gaya caption untuk {workspaceName}: prompt, format, gaya bahasa, penutup, dan kalimat penafian. Profil yang dipakai berlaku untuk setiap caption baru di workspace ini. Provider AI (model, kunci, pencarian web) diatur App Admin.</p>
     </div>
     <div class="col-12 col-sm-auto">
-      <button type="button" class="btn btn-outline-secondary w-100" on:click={createStarter} disabled={busy === "new"}><Icon name="plus" size={16} class="me-1" />Profil baru</button>
+      <button type="button" class="btn btn-outline-secondary w-full" on:click={createStarter} disabled={busy === "new"}><Icon name="plus" size={16} class="me-1" />Profil baru</button>
     </div>
   </div>
 </div>
@@ -133,7 +133,7 @@
               <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                 {#if prof.id === usedId}<span class="badge bg-dark text-white">Dipakai untuk caption</span>{/if}
                 <span class="badge bg-secondary-lt font-monospace text-uppercase">Trigger: {prof.trigger}</span>
-                <span class="text-secondary small">{languageLabel(prof.language)} · versi {prof.version}</span>
+                <span class="text-muted-foreground small">{languageLabel(prof.language)} · versi {prof.version}</span>
               </div>
               <h2 class="card-title mb-0">{prof.name}</h2>
             </div>
@@ -143,11 +143,11 @@
             </div>
           </div>
           <div class="card-body">
-            {#if prof.description}<p class="text-secondary">{prof.description}</p>{/if}
-            <div class="row g-3 mb-3">
+            {#if prof.description}<p class="text-muted-foreground">{prof.description}</p>{/if}
+            <div class="row g-3 mb-4">
               {#each [["Instruksi format", prof.formatInstruction], ["Instruksi gaya", prof.styleInstruction], ["Instruksi penutup", prof.footerInstruction], ["Kalimat penafian", prof.disclaimer]] as [label, value]}
                 <div class="col-sm-6 col-lg-3">
-                  <div class="card card-sm bg-surface-secondary h-100"><div class="card-body">
+                  <div class="card card-sm bg-surface-secondary h-full"><div class="card-body">
                     <div class="subheader">{label}</div>
                     <div class="small">{value || "–"}</div>
                   </div></div>
@@ -155,7 +155,7 @@
               {/each}
             </div>
             <details>
-              <summary class="profile-summary">Prompt yang dikirim ke AI <span class="text-secondary small font-monospace">({assembleCaptionSystemPrompt(prof).length} karakter)</span></summary>
+              <summary class="profile-summary">Prompt yang dikirim ke AI <span class="text-muted-foreground small font-monospace">({assembleCaptionSystemPrompt(prof).length} karakter)</span></summary>
               <pre class="profile-prompt mt-2">{assembleCaptionSystemPrompt(prof)}</pre>
             </details>
           </div>
@@ -168,7 +168,7 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="captions" size={40} /></div>
       <p class="empty-title">Belum ada caption profile</p>
-      <p class="empty-subtitle text-secondary">Tanpa profil, caption memakai gaya standar. Buat profil awal lalu sesuaikan dengan suara media Anda.</p>
+      <p class="empty-subtitle text-muted-foreground">Tanpa profil, caption memakai gaya standar. Buat profil awal lalu sesuaikan dengan suara media Anda.</p>
       <div class="empty-action"><button type="button" class="btn btn-primary" on:click={createStarter} disabled={busy === "new"}><Icon name="plus" size={16} class="me-1" />Buat profil awal</button></div>
     </div>
   </div>
@@ -180,7 +180,7 @@
       <div class="modal-header">
         <div>
           <h3 class="modal-title" id="edit-profile-title">Ubah caption profile</h3>
-          <div class="text-secondary small">Gaya dan susunan caption untuk {workspaceName}</div>
+          <div class="text-muted-foreground small">Gaya dan susunan caption untuk {workspaceName}</div>
         </div>
         <button type="button" class="btn-close" on:click={closeEditModal} aria-label="Tutup"></button>
       </div>
@@ -229,7 +229,7 @@
           </div>
           <div class="col-12">
             <details>
-              <summary class="profile-summary">Prompt yang dikirim ke AI <span class="text-secondary small font-monospace">({assembled.length} karakter)</span></summary>
+              <summary class="profile-summary">Prompt yang dikirim ke AI <span class="text-muted-foreground small font-monospace">({assembled.length} karakter)</span></summary>
               <pre class="profile-prompt mt-2">{assembled}</pre>
             </details>
           </div>

@@ -67,7 +67,7 @@
             <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="visually-hidden" on:change={uploadFooter} disabled={footerUploading} />
           </label>
           <span class="form-hint">PNG transparan disarankan.</span>
-          {#if footerUploadError}<p class="w-100 text-danger small mb-0" role="alert">{footerUploadError}</p>{/if}
+          {#if footerUploadError}<p class="w-full text-danger small mb-0" role="alert">{footerUploadError}</p>{/if}
         </div>
       {/if}
       {#if value.footerType !== "none"}

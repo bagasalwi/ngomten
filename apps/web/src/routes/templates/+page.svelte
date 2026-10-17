@@ -82,11 +82,11 @@
 
 <svelte:head><title>Template · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-end g-3">
     <div class="col">
       <h1 class="page-title">Template</h1>
-      <p class="text-secondary mb-0">Template yang dipakai {$page.data.workspace?.name || 'workspace ini'}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default desain disimpan dari editor (“Simpan sebagai default”).</p>
+      <p class="text-muted-foreground mb-0">Template yang dipakai {$page.data.workspace?.name || 'workspace ini'}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default desain disimpan dari editor (“Simpan sebagai default”).</p>
     </div>
     <div class="col-12 col-sm-auto d-flex flex-wrap gap-2">
       <a class="btn btn-outline-secondary" href="/brand"><Icon name="brand" size={16} class="me-1" />Brand</a>
@@ -98,13 +98,13 @@
 
 {#if notice}<div class="alert {noticeTone === 'error' ? 'alert-danger' : 'alert-success'}" role="status">{notice}</div>{/if}
 
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
   <div class="seg" role="group" aria-label="Filter format template">
     {#each [{ id: 'all', label: 'Semua' }, { id: 'carousel', label: 'Gambar & carousel' }, { id: 'video', label: 'Video & reels' }] as option}
       <button type="button" aria-pressed={filter === option.id} on:click={() => (filter = option.id)}>{option.label}</button>
     {/each}
   </div>
-  <span class="text-secondary small ms-auto tabular-nums">{mine.length} template aktif · {addable.length} lagi di bank</span>
+  <span class="text-muted-foreground small ms-auto tabular-nums">{mine.length} template aktif · {addable.length} lagi di bank</span>
 </div>
 
 {#if visible.length}
@@ -113,12 +113,12 @@
       {@const design = imageDesignForTemplate(template.id)}
       {@const position = mine.findIndex((item) => item.id === template.id)}
       <div class="col-sm-6 col-lg-4 col-xl-3">
-        <article class="card h-100" aria-label={`Template ${template.name}`}>
+        <article class="card h-full" aria-label={`Template ${template.name}`}>
           <!-- Same preview height on every card; the width follows the format (9:16 or 4:5). -->
           <div class="card-body bg-surface-secondary catalog-preview"><div class="catalog-frame" style:aspect-ratio={`${dims(template).w} / ${dims(template).h}`}><TemplatePreview {template} /></div></div>
           <div class="card-body">
             <h2 class="card-title mb-1">{template.name}</h2>
-            <p class="text-secondary small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}{#if template.displayName} · bank: {template.bankName}{/if}</p>
+            <p class="text-muted-foreground small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}{#if template.displayName} · bank: {template.bankName}{/if}</p>
             {#if !template.bankActive}<p class="small text-warning mb-0 mt-1">Dinonaktifkan di bank oleh App Admin; tidak bisa dipilih untuk output baru.</p>{/if}
           </div>
           <!-- One row: the main action, everything else (rename, order, remove) in the menu. -->
@@ -141,7 +141,7 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="templates" size={40} /></div>
       <p class="empty-title">{mine.length ? 'Tidak ada template untuk format ini' : 'Belum ada template di workspace ini'}</p>
-      <p class="empty-subtitle text-secondary">Tambahkan layout dari bank template. Creator hanya bisa memakai template yang ada di sini.</p>
+      <p class="empty-subtitle text-muted-foreground">Tambahkan layout dari bank template. Creator hanya bisa memakai template yang ada di sini.</p>
       <div class="empty-action"><button type="button" class="btn btn-outline-secondary" on:click={() => (bankOpen = true)}><Icon name="add-template" size={16} class="me-1" />Tambah dari bank</button></div>
     </div>
   </div>
@@ -155,7 +155,7 @@
         <button type="button" class="btn-close" aria-label="Tutup" on:click={() => (bankOpen = false)}></button>
       </div>
       <div class="modal-body">
-        <div class="seg mb-3" role="group" aria-label="Filter format bank">
+        <div class="seg mb-4" role="group" aria-label="Filter format bank">
           {#each [{ id: 'all', label: 'Semua' }, { id: 'carousel', label: 'Gambar & carousel' }, { id: 'video', label: 'Video & reels' }] as option}
             <button type="button" aria-pressed={bankFilter === option.id} on:click={() => (bankFilter = option.id)}>{option.label}</button>
           {/each}
@@ -164,19 +164,19 @@
           <div class="row g-3">
             {#each bankVisible as template (template.id)}
               <div class="col-sm-6 col-lg-4">
-                <article class="card h-100" aria-label={`Bank ${template.name}`}>
+                <article class="card h-full" aria-label={`Bank ${template.name}`}>
                   <div class="card-body bg-surface-secondary catalog-preview"><TemplatePreview {template} baseWidth={200} /></div>
                   <div class="card-body">
                     <h3 class="card-title mb-1">{template.bankName}</h3>
-                    <p class="text-secondary small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}</p>
+                    <p class="text-muted-foreground small mb-0">{template.type === 'carousel' ? 'Gambar & carousel' : 'Video & reels'} · {size(template)}</p>
                   </div>
-                  <div class="card-footer"><button type="button" class="btn btn-outline-secondary w-100" disabled={busy === template.id} on:click={() => add(template)}><Icon name="plus" size={15} class="me-1" />{busy === template.id ? 'Menambahkan…' : 'Tambah'}</button></div>
+                  <div class="card-footer"><button type="button" class="btn btn-outline-secondary w-full" disabled={busy === template.id} on:click={() => add(template)}><Icon name="plus" size={15} class="me-1" />{busy === template.id ? 'Menambahkan…' : 'Tambah'}</button></div>
                 </article>
               </div>
             {/each}
           </div>
         {:else}
-          <p class="text-secondary mb-0">Semua template aktif di bank sudah ada di workspace ini.</p>
+          <p class="text-muted-foreground mb-0">Semua template aktif di bank sudah ada di workspace ini.</p>
         {/if}
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" on:click={() => (bankOpen = false)}>Selesai</button></div>

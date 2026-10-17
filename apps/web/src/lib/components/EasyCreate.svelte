@@ -141,7 +141,7 @@
             </li>
           {/each}
         </ul>
-        <label class="form-label mt-3" for="easy-context">Tentang apa ini?</label>
+        <label class="form-label mt-4" for="easy-context">Tentang apa ini?</label>
         <textarea id="easy-context" class="form-control" rows="2" maxlength="1000" bind:value={context} disabled={isSubmitting} placeholder="Contoh: Trailer kedua anime Frieren musim 2, tayang Januari." aria-describedby="easy-context-hint"></textarea>
         <p class="form-hint" id="easy-context-hint">Satu kalimat cukup. AI menulis caption dari sini.</p>
       {:else}

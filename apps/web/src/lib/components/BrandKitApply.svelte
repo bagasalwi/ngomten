@@ -94,11 +94,11 @@
       <div class="modal-body brand-kit-apply">
         <p class="form-hint mb-0">Warna, font, logo, dan footer diganti. Teks, gambar, dan tata letak tetap.</p>
         {#if loading}
-          <p class="text-secondary mb-0" aria-live="polite">Memuat brand kit…</p>
+          <p class="text-muted-foreground mb-0" aria-live="polite">Memuat brand kit…</p>
         {:else if !kits.length && !error}
-          <div class="empty py-3">
+          <div class="empty py-4">
             <p class="empty-title">Belum ada brand kit</p>
-            <p class="empty-subtitle text-secondary">Buat brand kit di halaman Template untuk menerapkannya di sini.</p>
+            <p class="empty-subtitle text-muted-foreground">Buat brand kit di halaman Template untuk menerapkannya di sini.</p>
           </div>
         {:else}
           <div class="brand-kit-apply__list" role="group" aria-label="Pilih brand kit">

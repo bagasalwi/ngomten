@@ -167,14 +167,14 @@
 
 <svelte:head><title>Workspace · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-center g-3">
     <div class="col">
       <div class="page-pretitle">Administration</div>
       <h1 class="page-title">Workspace</h1>
-      <p class="text-secondary mb-0">Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.</p>
+      <p class="text-muted-foreground mb-0">Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.</p>
     </div>
-    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-100" type="button" on:click={openCreate}><Icon name="plus" size={16} class="me-1" />Buat workspace</button></div>
+    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-full" type="button" on:click={openCreate}><Icon name="plus" size={16} class="me-1" />Buat workspace</button></div>
   </div>
 </div>
 
@@ -190,13 +190,13 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="workspace" size={32} /></div>
       <p class="empty-title">Belum ada workspace</p>
-      <p class="empty-subtitle text-secondary">Buat workspace pertama untuk media Anda.</p>
+      <p class="empty-subtitle text-muted-foreground">Buat workspace pertama untuk media Anda.</p>
       <div class="empty-action"><button class="btn btn-outline-secondary" type="button" on:click={openCreate}>Buat workspace</button></div>
     </div>
   </div>
 {/if}
 
-<div class="vstack gap-3">
+<div class="vstack gap-4">
   {#each workspaces as workspace (workspace.id)}
     <section class="card" aria-labelledby={`ws-${workspace.id}`} data-workspace={workspace.slug}>
       <div class="card-header flex-wrap gap-2">
@@ -210,7 +210,7 @@
         {:else}
           <div class="flex-grow-1">
             <h2 id={`ws-${workspace.id}`} class="card-title mb-0 d-flex align-items-center gap-2"><Icon name="workspace" size={18} />{workspace.name}</h2>
-            <div class="text-secondary small"><span class="font-monospace">{workspace.slug}</span> · {workspace.members.length} anggota</div>
+            <div class="text-muted-foreground small"><span class="font-monospace">{workspace.slug}</span> · {workspace.members.length} anggota</div>
           </div>
           <button class="btn btn-ghost-secondary" type="button" on:click={() => startRename(workspace)}><Icon name="edit" size={16} class="me-1" />Ganti nama</button>
           {#if workspaces.length > 1}
@@ -226,7 +226,7 @@
               <div class="row g-2 align-items-center">
                 <div class="col-12 col-md">
                   <div class="fw-bold">{member.name}{#if member.appRole === "admin"}<span class="badge bg-secondary-lt ms-2">App Admin</span>{/if}</div>
-                  <div class="text-secondary small">@{member.username} · {member.email}</div>
+                  <div class="text-muted-foreground small">@{member.username} · {member.email}</div>
                 </div>
                 <div class="col col-md-auto">
                   <label class="visually-hidden" for={`role-${workspace.id}-${member.userId}`}>Peran {member.name}</label>
@@ -244,7 +244,7 @@
           {/each}
         </div>
       {:else}
-        <div class="card-body text-secondary">Belum ada anggota.</div>
+        <div class="card-body text-muted-foreground">Belum ada anggota.</div>
       {/if}
 
       <div class="card-footer">
@@ -264,7 +264,7 @@
             </select>
           </div>
           <div class="col-5 col-md-auto">
-            <button class="btn btn-outline-secondary w-100" type="submit" disabled={!addUser[workspace.id] || busy === `add:${workspace.id}`}><Icon name="plus" size={16} class="me-1" />Tambah</button>
+            <button class="btn btn-outline-secondary w-full" type="submit" disabled={!addUser[workspace.id] || busy === `add:${workspace.id}`}><Icon name="plus" size={16} class="me-1" />Tambah</button>
           </div>
           <div class="col-12 form-hint mt-1">{ROLE_HINT[addRole[workspace.id] || "creator"]}</div>
         </form>
@@ -280,7 +280,7 @@
       <h2 id="delete-ws-title" class="modal-title">Hapus workspace {deleteTarget?.name ?? ""}?</h2>
       <button class="btn-close" type="button" aria-label="Tutup" disabled={busy === "delete"} on:click={() => deleteDialog.close()}></button>
     </div>
-    <div class="modal-body vstack gap-3">
+    <div class="modal-body vstack gap-4">
       {#if deleteError}<div class="alert alert-danger mb-0" role="alert">{deleteError}</div>{/if}
       {#if deleteTarget}
         <p class="mb-0">
@@ -307,7 +307,7 @@
       <h2 id="create-ws-title" class="modal-title">Buat workspace</h2>
       <button class="btn-close" type="button" aria-label="Tutup" on:click={() => createDialog.close()}></button>
     </div>
-    <div class="modal-body vstack gap-3">
+    <div class="modal-body vstack gap-4">
       {#if createError}<div class="alert alert-danger mb-0" role="alert">{createError}</div>{/if}
       <div>
         <label class="form-label" for="ws-name">Nama media</label>

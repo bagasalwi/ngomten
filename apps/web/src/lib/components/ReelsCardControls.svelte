@@ -35,7 +35,7 @@
               {:else if field.type === 'select'}
                 <label class="ins-label">{field.label}<select class="form-select" value={config[field.key]} on:change={e => update(field.key, e.currentTarget.value)}>{#each field.options || [] as option}<option value={option}>{option}</option>{/each}</select></label>
               {:else if field.type === 'color'}
-                <label class="ins-label">{field.label}<input type="color" class="form-control form-control-color w-100" value={config[field.key]} on:input={e => update(field.key, e.currentTarget.value)} /></label>
+                <label class="ins-label">{field.label}<input type="color" class="form-control form-control-color w-full" value={config[field.key]} on:input={e => update(field.key, e.currentTarget.value)} /></label>
               {:else}
                 <label class="ins-label">{field.label}<input type="number" class="form-control" min={field.min} max={field.max} step={field.step} value={config[field.key]} on:input={e => update(field.key, e.currentTarget.valueAsNumber)} /></label>
               {/if}

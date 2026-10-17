@@ -17,12 +17,12 @@
   <nav class="row row-cards g-2" aria-label={label}>
     {#each actions as action (action.id)}
       <div class="col-6 col-md-4">
-        <a class="card card-sm card-link h-100" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
-          <div class="card-body d-flex align-items-center gap-3 py-3">
-            <span class="text-secondary" aria-hidden="true"><Icon name={action.icon} size={20} /></span>
+        <a class="card card-sm card-link h-full" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
+          <div class="card-body d-flex align-items-center gap-4 py-4">
+            <span class="text-muted-foreground" aria-hidden="true"><Icon name={action.icon} size={20} /></span>
             <span class="flex-fill min-w-0">
               <strong class="d-block text-truncate">{action.label}</strong>
-              <small class="d-none d-md-block text-secondary text-truncate">{action.hint}</small>
+              <small class="d-none d-md-block text-muted-foreground text-truncate">{action.hint}</small>
             </span>
             <kbd class="quick-key" aria-hidden="true">{action.key.toUpperCase()}</kbd>
           </div>

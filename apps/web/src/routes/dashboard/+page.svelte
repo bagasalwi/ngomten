@@ -43,11 +43,11 @@
   <title>Dashboard · Mokusocial</title>
 </svelte:head>
 
-<div class="page-header mb-4">
+<div class="page-header mb-6">
   <div class="row align-items-center g-3">
     <div class="col">
       <h1 class="page-title">{firstName ? `Halo, ${firstName}` : "Dashboard"}</h1>
-      <p class="text-secondary mb-0">
+      <p class="text-muted-foreground mb-0">
         {#if counts.all === 0}
           Belum ada konten. Mulai dari salah satu pintasan di bawah.
         {:else}
@@ -58,21 +58,21 @@
   </div>
 </div>
 
-<section aria-labelledby="shortcuts-title" class="mb-4">
-  <div class="d-flex align-items-baseline justify-content-between gap-3 mb-2">
+<section aria-labelledby="shortcuts-title" class="mb-6">
+  <div class="d-flex align-items-baseline justify-content-between gap-4 mb-2">
     <h2 id="shortcuts-title" class="h3 mb-0">Mulai cepat</h2>
-    <span class="text-secondary small d-none d-sm-inline-flex align-items-center gap-1">Tekan <kbd>?</kbd> untuk semua pintasan</span>
+    <span class="text-muted-foreground small d-none d-sm-inline-flex align-items-center gap-1">Tekan <kbd>?</kbd> untuk semua pintasan</span>
   </div>
   <QuickActions label="Mulai cepat" exclude={["queue"]} easy={data.editorMode === "easy"} />
 </section>
 
-<nav class="row row-cards g-2 mb-4" aria-label="Ringkasan produksi">
+<nav class="row row-cards g-2 mb-6" aria-label="Ringkasan produksi">
   {#each stageCards as card (card.label)}
     <div class="col-6 col-md-4 col-xl-2">
-      <a href={card.href} class="card card-sm card-link h-100">
-        <div class="card-body py-3">
+      <a href={card.href} class="card card-sm card-link h-full">
+        <div class="card-body py-4">
           <div class="h2 mb-0 tabular-nums {card.color}">{card.value}</div>
-          <div class="text-secondary small">{card.label}</div>
+          <div class="text-muted-foreground small">{card.label}</div>
         </div>
       </a>
     </div>
@@ -90,17 +90,17 @@
         <div class="empty">
           <div class="empty-icon"><Icon name="content" size={28} /></div>
           <p class="empty-title">Belum ada konten</p>
-          <p class="empty-subtitle text-secondary">Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</p>
+          <p class="empty-subtitle text-muted-foreground">Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</p>
           <div class="empty-action"><a href="/content/new" class="btn btn-primary"><Icon name="plus" size={16} class="me-1" />Buat konten pertama</a></div>
         </div>
       {:else}
         <div class="list-group list-group-flush">
           {#each contents as content (content.id)}
-            <a href="/content/{content.id}" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-3">
+            <a href="/content/{content.id}" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-4">
               <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} size="sm" />
               <span class="min-w-0 flex-fill">
                 <strong class="d-block text-truncate">{content.title}</strong>
-                <small class="text-secondary">{content.sourceType} · {relativeTime(content.updatedAt || content.createdAt)}{content.outputCount ? ` · ${content.renderedCount}/${content.outputCount} output` : ""}</small>
+                <small class="text-muted-foreground">{content.sourceType} · {relativeTime(content.updatedAt || content.createdAt)}{content.outputCount ? ` · ${content.renderedCount}/${content.outputCount} output` : ""}</small>
               </span>
               <span class="status status-{stageColor[content.stage] || 'secondary'} flex-shrink-0">{stageLabel[content.stage] || content.stage}</span>
             </a>
@@ -117,14 +117,14 @@
         <div class="card-actions"><a class="btn btn-ghost-secondary btn-sm" href="/jobs">Lihat semua</a></div>
       </div>
       {#if recentJobs.length === 0}
-        <div class="card-body text-secondary">Belum ada pekerjaan latar. Render dan unduhan media muncul di sini.</div>
+        <div class="card-body text-muted-foreground">Belum ada pekerjaan latar. Render dan unduhan media muncul di sini.</div>
       {:else}
         <div class="list-group list-group-flush">
           {#each recentJobs as job (job.id)}
-            <svelte:element this={job.contentId ? "a" : "div"} href={job.contentId ? `/content/${job.contentId}` : undefined} class="list-group-item d-flex align-items-center justify-content-between gap-3" class:list-group-item-action={job.contentId}>
+            <svelte:element this={job.contentId ? "a" : "div"} href={job.contentId ? `/content/${job.contentId}` : undefined} class="list-group-item d-flex align-items-center justify-content-between gap-4" class:list-group-item-action={job.contentId}>
               <span class="min-w-0">
                 <strong class="d-block text-truncate" title={job.contentTitle || undefined}>{job.contentTitle || jobLabel[job.type] || job.type}</strong>
-                <small class="text-secondary">{job.contentTitle ? `${jobLabel[job.type] || job.type} · ` : ""}{relativeTime(job.createdAt)}</small>
+                <small class="text-muted-foreground">{job.contentTitle ? `${jobLabel[job.type] || job.type} · ` : ""}{relativeTime(job.createdAt)}</small>
               </span>
               <span class="status status-{jobStatusColor[job.status] || 'secondary'} flex-shrink-0">{jobStatusLabel[job.status] || job.status}</span>
             </svelte:element>

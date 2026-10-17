@@ -57,7 +57,7 @@
     placeholder={"Contoh:\nSalah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥"}></textarea>
   <p class="form-hint">Setiap baris tampil di kotak sendiri. Tekan Enter untuk baris baru; tulis **kata** untuk menebalkan.</p>
   {#if aiHeadline && aiHeadline !== value.headline}
-    <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => update({ headline: aiHeadline })}>
+    <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => update({ headline: aiHeadline })}>
       <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
     </button>
   {/if}
@@ -77,7 +77,7 @@
     <input type="text" class="form-control fw-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.labelLine2} value={value.labelLine2 || ""} on:input={e => update({ labelLine2: e.currentTarget.value })} placeholder="Contoh: Oddloop" />
   </label>
   {#if suggestionShown && suggestion}
-    <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { if (suggestion) update({ labelLine1: suggestion.line1, labelLine2: suggestion.line2 }); }}>
+    <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => { if (suggestion) update({ labelLine1: suggestion.line1, labelLine2: suggestion.line2 }); }}>
       <span>Saran AI: {suggestion.line1} · {suggestion.line2}</span><strong>Pakai</strong>
     </button>
     {#if suggestion.source === "heuristic"}<p class="form-hint">Ditebak dari judul sumber. Periksa sebelum dipakai.</p>{/if}

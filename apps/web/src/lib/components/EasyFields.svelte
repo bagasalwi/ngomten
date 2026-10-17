@@ -113,7 +113,7 @@
             {#if field.maxLength}<span class="easy-field__count tabular-nums" class:is-over={value.length > field.maxLength}>{value.length}/{field.maxLength}</span>{/if}
           </div>
           {#if suggestion}
-            <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" {disabled} on:click={() => set(field, suggestion)}>
+            <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" {disabled} on:click={() => set(field, suggestion)}>
               <span><Icon name="sparkles" size={13} /> Saran AI: {suggestion}</span><strong>Pakai</strong>
             </button>
           {/if}

@@ -23,7 +23,7 @@ test("blurred backdrops drawn from the playing video look like a second blurred 
   expect(await ffmpeg.exited).toBe(0);
   const bytes = await readFile(clip);
   const files = ["video-backdrop.html", "video-backdrop.ts", "video-backdrop.vite.ts", "VideoBackdropHarness.svelte"].map((name) => resolve(root, name));
-  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; export default defineConfig({publicDir:"static",plugins:[svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app" style="width:360px"></div><script type="module" src="/video-backdrop.ts"></script></body></html>');
   await writeFile(files[3], `<script>
     import MusicLyricsPreview from './src/lib/components/MusicLyricsPreview.svelte';

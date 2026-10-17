@@ -986,7 +986,7 @@
           ></textarea>
           <p class="form-hint">Pilih kata lalu tekan Tebalkan, atau tulis **kata**.</p>
           {#if aiHeadline && aiHeadline !== config.headline}
-            <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}>
+            <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}>
               <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
             </button>
           {/if}
@@ -1047,7 +1047,7 @@
             </label>
           {/if}
           {#if aiCopyright && aiCopyright !== config.source}
-            <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
+            <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
               <span>Saran AI: {aiCopyright}</span><strong>Pakai</strong>
             </button>
           {/if}

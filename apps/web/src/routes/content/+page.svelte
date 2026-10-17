@@ -154,20 +154,20 @@
   <title>Konten · Mokusocial</title>
 </svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-center g-3">
     <div class="col">
       <h1 class="page-title">Konten</h1>
-      <p class="text-secondary mb-0 tabular-nums">{data.counts.all} konten · {data.counts.draft} draft · {data.counts.generated} siap render · {data.counts.rendered} dirender</p>
+      <p class="text-muted-foreground mb-0 tabular-nums">{data.counts.all} konten · {data.counts.draft} draft · {data.counts.generated} siap render · {data.counts.rendered} dirender</p>
     </div>
     <!-- Phones already have "+" in the top bar and "Buat" in the bottom nav. -->
     <div class="col-sm-auto d-none d-sm-block">
-      <a href="/content/new" class="btn btn-primary w-100" aria-keyshortcuts="N"><Icon name="plus" size={16} class="me-1" />Buat konten</a>
+      <a href="/content/new" class="btn btn-primary w-full" aria-keyshortcuts="N"><Icon name="plus" size={16} class="me-1" />Buat konten</a>
     </div>
   </div>
 </div>
 
-<section class="row g-2 align-items-center mb-3" aria-label="Cari dan saring konten">
+<section class="row g-2 align-items-center mb-4" aria-label="Cari dan saring konten">
   <div class="col-12 col-md">
     <label class="visually-hidden" for="content-search">Cari konten</label>
     <div class="input-icon">
@@ -204,11 +204,11 @@
   <div class="card-header">
     <h2 id="results-title" class="card-title d-flex align-items-baseline gap-2">
       {#if data.q}Hasil untuk "{data.q}"{:else if data.stage !== "all"}{stageTabs.find((tab) => tab.key === data.stage)?.label}{:else}Semua konten{/if}
-      <span class="text-secondary fw-normal tabular-nums">{data.total}</span>
+      <span class="text-muted-foreground fw-normal tabular-nums">{data.total}</span>
     </h2>
     <div class="card-actions">
       {#if selectedIds.size > 0}
-        <span class="text-secondary me-2">{selectedIds.size} dipilih</span>
+        <span class="text-muted-foreground me-2">{selectedIds.size} dipilih</span>
         <button type="button" class="btn btn-outline-danger btn-sm" on:click={deleteSelected} disabled={isDeletingSelection}>
           <Icon name="trash" size={15} class="me-1" />{isDeletingSelection ? "Menghapus…" : "Hapus"}
         </button>
@@ -223,17 +223,17 @@
       <div class="empty-icon"><Icon name="content" size={28} /></div>
       {#if isFiltered}
         <p class="empty-title">{data.q ? "Tidak ada yang cocok" : "Tahap ini kosong"}</p>
-        <p class="empty-subtitle text-secondary">{data.q ? "Coba kata lain atau pilih tahap berbeda." : "Belum ada konten di tahap ini. Pilih tahap lain untuk melihatnya."}</p>
+        <p class="empty-subtitle text-muted-foreground">{data.q ? "Coba kata lain atau pilih tahap berbeda." : "Belum ada konten di tahap ini. Pilih tahap lain untuk melihatnya."}</p>
         <div class="empty-action"><button type="button" class="btn btn-outline-secondary" on:click={clearFilters}>Tampilkan semua konten</button></div>
       {:else}
         <p class="empty-title">Belum ada konten</p>
-        <p class="empty-subtitle text-secondary">Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</p>
+        <p class="empty-subtitle text-muted-foreground">Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</p>
         <div class="empty-action"><a href="/content/new" class="btn btn-primary"><Icon name="plus" size={16} class="me-1" />Buat konten pertama</a></div>
       {/if}
     </div>
   {:else}
     <div class="card-body py-2 border-bottom">
-      <label class="form-check mb-0"><input type="checkbox" class="form-check-input" checked={allLoadedSelected} on:change={toggleAllLoaded} /><span class="form-check-label text-secondary">Pilih semua yang tampil</span></label>
+      <label class="form-check mb-0"><input type="checkbox" class="form-check-input" checked={allLoadedSelected} on:change={toggleAllLoaded} /><span class="form-check-label text-muted-foreground">Pilih semua yang tampil</span></label>
     </div>
     <ul class="list-group list-group-flush">
       {#each contentItems as content (content.id)}
@@ -243,8 +243,8 @@
             <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
             <span class="content-item__text">
             <strong class="d-block">{content.title}</strong>
-            {#if content.context}<span class="d-block text-secondary small text-truncate">{content.context}</span>{/if}
-            <small class="text-secondary">
+            {#if content.context}<span class="d-block text-muted-foreground small text-truncate">{content.context}</span>{/if}
+            <small class="text-muted-foreground">
               <span class="text-capitalize">{content.sourceType}</span>
               {#if content.createdBy?.startsWith("srcmon:")}· <span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}
               · {content.outputCount ? `${content.renderedCount}/${content.outputCount} output dirender` : "Belum ada output"}

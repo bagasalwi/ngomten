@@ -61,12 +61,12 @@
         <input id={`${idPrefix}-${index}-seconds`} type="number" class="form-control" min={FACT_SECONDS.min} max={FACT_SECONDS.max} step="0.5" {disabled} value={fact.seconds ?? ""} placeholder="Otomatis" on:change={(e) => setSeconds(index, e.currentTarget.value)} />
       </div>
       {#if fact.draft}
-        <button type="button" class="btn btn-outline-secondary w-100" {disabled} on:click={() => patch(index, { draft: false })}><Icon name="check" size={14} />Sudah saya periksa</button>
+        <button type="button" class="btn btn-outline-secondary w-full" {disabled} on:click={() => patch(index, { draft: false })}><Icon name="check" size={14} />Sudah saya periksa</button>
       {/if}
     </li>
   {/each}
 </ol>
-<button type="button" class="btn btn-outline-secondary w-100" disabled={disabled || list.length >= FACTS_MAX} on:click={add}><Icon name="plus" size={14} />Tambah fakta {list.length >= FACTS_MAX ? `(maksimal ${FACTS_MAX})` : ""}</button>
+<button type="button" class="btn btn-outline-secondary w-full" disabled={disabled || list.length >= FACTS_MAX} on:click={add}><Icon name="plus" size={14} />Tambah fakta {list.length >= FACTS_MAX ? `(maksimal ${FACTS_MAX})` : ""}</button>
 <p class="form-hint mb-0">Fakta berganti di atas klip. Durasi kosong dibagi rata dari sisa waktu video.</p>
 
 <style>

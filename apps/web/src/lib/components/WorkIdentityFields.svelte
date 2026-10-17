@@ -6,7 +6,7 @@
 
 <fieldset {disabled}>
   <legend class="form-label fw-bold">Identitas Anime / Film</legend>
-  <p class="form-hint mb-3">Opsional. Isi judul dan format yang Anda ketahui; identitas ini disimpan dan digunakan untuk caption.</p>
+  <p class="form-hint mb-4">Opsional. Isi judul dan format yang Anda ketahui; identitas ini disimpan dan digunakan untuk caption.</p>
   <div class="row g-3">
     <div class="col-12">
       <label class="form-label" for="work-identity-title">Judul anime / film / topik</label>

@@ -15,22 +15,22 @@
       <button type="button" class="btn-close" on:click={close} aria-label="Tutup"></button>
     </div>
     <div class="modal-body p-0">
-      <h3 class="subheader px-3 pt-3 mb-1">Di mana saja</h3>
+      <h3 class="subheader px-4 pt-4 mb-1">Di mana saja</h3>
       <div class="list-group list-group-flush">
         {#each GLOBAL_SHORTCUTS as item}
-          <div class="list-group-item d-flex align-items-center justify-content-between gap-3 py-2">
+          <div class="list-group-item d-flex align-items-center justify-content-between gap-4 py-2">
             <span>{item.label}</span>
-            <span class="d-flex align-items-center gap-1">{#each item.keys as key, index}{#if index > 0}<span class="text-secondary small">lalu</span>{/if}<kbd>{key}</kbd>{/each}</span>
+            <span class="d-flex align-items-center gap-1">{#each item.keys as key, index}{#if index > 0}<span class="text-muted-foreground small">lalu</span>{/if}<kbd>{key}</kbd>{/each}</span>
           </div>
         {/each}
       </div>
-      <h3 class="subheader px-3 pt-3 mb-1">Di Dashboard dan Konten</h3>
+      <h3 class="subheader px-4 pt-4 mb-1">Di Dashboard dan Konten</h3>
       <div class="list-group list-group-flush">
         {#each QUICK_ACTIONS as action}
-          <div class="list-group-item d-flex align-items-center justify-content-between gap-3 py-2"><span>{action.label}</span><kbd>{action.key.toUpperCase()}</kbd></div>
+          <div class="list-group-item d-flex align-items-center justify-content-between gap-4 py-2"><span>{action.label}</span><kbd>{action.key.toUpperCase()}</kbd></div>
         {/each}
       </div>
-      <p class="text-secondary small px-3 py-3 mb-0">Pintasan tidak aktif saat sedang mengetik di kolom isian.</p>
+      <p class="text-muted-foreground small px-4 py-4 mb-0">Pintasan tidak aktif saat sedang mengetik di kolom isian.</p>
     </div>
   </div>
 </dialog>

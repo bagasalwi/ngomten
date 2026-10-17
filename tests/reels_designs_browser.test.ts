@@ -38,7 +38,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
     "-vf", "drawbox=x=640:y=0:w=640:h=720:color=0xFFD38A:t=fill", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", clip]);
   const clipBytes = await readFile(clip);
   const files = ["reels-designs.html", "reels-designs.ts", "reels-designs.vite.ts"].map((name) => resolve(root, name));
-  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; export default defineConfig({publicDir:"static",plugins:[svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link href="/fonts/google/app.css" rel="stylesheet"></head><body><div id="app"></div><script type="module" src="/reels-designs.ts"></script></body></html>');
   await writeFile(files[1], `
     import { mount } from 'svelte';

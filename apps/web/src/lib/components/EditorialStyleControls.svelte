@@ -198,7 +198,7 @@
         {#if showDecorations}
           <div class="col-12">
             <fieldset class="min-w-0">
-              <legend class="ins-title mb-2">Tema kategori <span class="fw-normal text-secondary">· {categoryThemes.find(theme => theme.id === activeCategoryTheme)?.name || 'Kustom'}</span></legend>
+              <legend class="ins-title mb-2">Tema kategori <span class="fw-normal text-muted-foreground">· {categoryThemes.find(theme => theme.id === activeCategoryTheme)?.name || 'Kustom'}</span></legend>
               <div class="category-themes">
                 {#each categoryThemes as theme}
                   <button type="button" class="category-theme" aria-label={`Tema kategori ${theme.name}`} aria-pressed={activeCategoryTheme === theme.id} on:click={() => applyCategoryTheme(theme)}>
@@ -246,7 +246,7 @@
             <input type="text" class="form-control" value={source} aria-label="Sumber Post atau Copyright" on:input={(event) => dispatch("sourceChange", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" />
           </label>
           {#if sourceSuggestion}
-            <button type="button" class="btn btn-outline-secondary w-100 text-start ins-suggestion" on:click={() => dispatch("applySource", sourceSuggestion)}><span>Gunakan sumber terdeteksi: {sourceSuggestion}</span></button>
+            <button type="button" class="btn btn-outline-secondary w-full text-start ins-suggestion" on:click={() => dispatch("applySource", sourceSuggestion)}><span>Gunakan sumber terdeteksi: {sourceSuggestion}</span></button>
           {/if}
         {/if}
         <div class="row g-3">

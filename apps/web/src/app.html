@@ -8,11 +8,12 @@
     <!-- Inter and JetBrains Mono, self-hosted with Google's own files and rules (scripts/mirror-google-fonts.ts). -->
     <link href="/fonts/google/app.css" rel="stylesheet">
     <script>
-      // Theme before first paint. Tabler reads data-bs-theme; "theme" is the long-standing storage key.
+      // Theme before first paint. Tabler reads data-bs-theme, shadcn the .dark class; "theme" is the long-standing storage key.
       (function() {
         try {
           var dark = localStorage.getItem('theme') === 'dark';
           document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+          document.documentElement.classList.toggle('dark', dark);
         } catch (_) {}
       })();
     </script>

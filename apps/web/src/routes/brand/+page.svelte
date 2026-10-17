@@ -99,9 +99,9 @@
 
 <svelte:head><title>Brand · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <h1 class="page-title">Brand</h1>
-  <p class="text-secondary mb-0">Logo, akun media sosial, dan teks yang dipakai setiap template untuk {workspaceName}. Bagian yang kosong tidak tampil di hasil render.</p>
+  <p class="text-muted-foreground mb-0">Logo, akun media sosial, dan teks yang dipakai setiap template untuk {workspaceName}. Bagian yang kosong tidak tampil di hasil render.</p>
 </div>
 
 {#if gaps.length}
@@ -112,10 +112,10 @@
 {/if}
 
 <form class="row g-3 align-items-start" on:submit|preventDefault={save} novalidate>
-  <div class="col-lg-7 vstack gap-3">
+  <div class="col-lg-7 vstack gap-4">
     <section class="card" aria-labelledby="brand-logos">
       <div class="card-header"><h2 class="card-title" id="brand-logos">Logo</h2></div>
-      <div class="card-body vstack gap-3">
+      <div class="card-body vstack gap-4">
         {#each LOGO_SLOTS as slot}
           {@const url = brand[slot.key]}
           <div class="brand-logo-row">
@@ -166,14 +166,14 @@
 
     <section class="card" aria-labelledby="brand-footer">
       <div class="card-header"><h2 class="card-title" id="brand-footer">Footer media sosial</h2></div>
-      <div class="card-body vstack gap-3">
+      <div class="card-body vstack gap-4">
         <p class="form-hint m-0">Tanpa gambar, footer dibuat otomatis dari akun di atas. Unggah gambar bila media punya desain footer sendiri.</p>
         {#if brand.socialFooterUrl}
           <div class="brand-footer-image"><img src={brand.socialFooterUrl} alt="Gambar footer media sosial" /></div>
         {:else if socialsPreview}
           <div class="brand-footer-auto" aria-label="Contoh footer otomatis">{@html socialsPreview}</div>
         {:else}
-          <p class="text-secondary small m-0">Isi minimal satu akun agar footer tampil.</p>
+          <p class="text-muted-foreground small m-0">Isi minimal satu akun agar footer tampil.</p>
         {/if}
         <div class="d-flex flex-wrap gap-2">
           <label class="btn btn-outline-secondary">

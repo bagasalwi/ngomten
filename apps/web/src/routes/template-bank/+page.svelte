@@ -58,41 +58,41 @@
 
 <svelte:head><title>Bank template · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <h1 class="page-title">Bank template</h1>
-  <p class="text-secondary mb-0">Semua layout yang bisa diambil workspace. Nama di sini netral; tiap workspace bisa memberi nama tampilannya sendiri. Template yang dinonaktifkan tidak bisa dipilih untuk output baru di workspace mana pun.</p>
+  <p class="text-muted-foreground mb-0">Semua layout yang bisa diambil workspace. Nama di sini netral; tiap workspace bisa memberi nama tampilannya sendiri. Template yang dinonaktifkan tidak bisa dipilih untuk output baru di workspace mana pun.</p>
 </div>
 
 {#if notice}<div class="alert {noticeTone === 'error' ? 'alert-danger' : 'alert-success'}" role="status">{notice}</div>{/if}
 
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
   <div class="seg" role="group" aria-label="Filter format">
     {#each [{ id: "all", label: "Semua" }, { id: "carousel", label: "Gambar & carousel" }, { id: "video", label: "Video & reels" }] as option}
       <button type="button" aria-pressed={filter === option.id} on:click={() => (filter = option.id)}>{option.label}</button>
     {/each}
   </div>
-  <span class="text-secondary small ms-auto tabular-nums">{templates.filter((template) => template.isActive).length} dari {templates.length} aktif</span>
+  <span class="text-muted-foreground small ms-auto tabular-nums">{templates.filter((template) => template.isActive).length} dari {templates.length} aktif</span>
 </div>
 
 <div class="row row-cards g-3">
   {#each visible as template (template.id)}
     <div class="col-sm-6 col-lg-4 col-xl-3">
-      <article class="card h-100" class:bank-inactive={!template.isActive} aria-label={`Bank ${template.name}`}>
+      <article class="card h-full" class:bank-inactive={!template.isActive} aria-label={`Bank ${template.name}`}>
         <div class="card-body bg-surface-secondary catalog-preview"><TemplatePreview {template} /></div>
         <div class="card-body">
           <div class="d-flex align-items-start gap-2">
             <h2 class="card-title mb-1 flex-grow-1">{template.name}</h2>
             {#if !template.isActive}<span class="badge bg-secondary-lt">Nonaktif</span>{/if}
           </div>
-          <p class="text-secondary small mb-1">{template.type === "carousel" ? "Gambar & carousel" : "Video & reels"} · {size(template)}</p>
-          <p class="text-secondary small mb-0"><span class="font-monospace">{template.id}</span> · dipakai {template.workspaceCount} workspace</p>
+          <p class="text-muted-foreground small mb-1">{template.type === "carousel" ? "Gambar & carousel" : "Video & reels"} · {size(template)}</p>
+          <p class="text-muted-foreground small mb-0"><span class="font-monospace">{template.id}</span> · dipakai {template.workspaceCount} workspace</p>
         </div>
         <div class="card-footer vstack gap-2">
           <label class="form-check form-switch mb-0 bank-switch">
             <input class="form-check-input" type="checkbox" checked={template.isActive} disabled={busy === template.id} on:change={(event) => setActive(template, event.currentTarget.checked)} />
             <span class="form-check-label">Aktif di bank</span>
           </label>
-          <button type="button" class="btn btn-outline-secondary w-100" on:click={() => { renaming = template; renameDraft = template.name; renameError = ""; }}><Icon name="edit" size={15} class="me-1" />Ganti nama</button>
+          <button type="button" class="btn btn-outline-secondary w-full" on:click={() => { renaming = template; renameDraft = template.name; renameError = ""; }}><Icon name="edit" size={15} class="me-1" />Ganti nama</button>
         </div>
       </article>
     </div>

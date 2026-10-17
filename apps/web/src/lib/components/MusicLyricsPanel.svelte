@@ -212,7 +212,7 @@
       <span class="form-hint" id="music-card-title-hint">{cardTitleHint}</span>
     </div>
   {/if}
-  <button type="button" class="btn btn-outline-secondary w-100" disabled={!outputId || busy || pending} on:click={() => request()}>
+  <button type="button" class="btn btn-outline-secondary w-full" disabled={!outputId || busy || pending} on:click={() => request()}>
     <Icon name="sparkles" size={16} />{pending ? "Membuat lirik…" : "Generate lirik"}
   </button>
   <p class="form-hint mb-0">Kosongkan judul lagu agar lagu dikenali otomatis dari sumber. Lirik diambil dari LRCLIB; bila tidak ada, dari transkripsi otomatis.</p>
@@ -242,7 +242,7 @@
     {#if creditMissing}<span class="invalid-feedback d-block">Isi pemegang hak lagu dan sumber lirik. Video tidak bisa dirender tanpa kredit.</span>{/if}
   </label>
   {#if suggestedCredit && suggestedCredit !== c.creditLine}
-    <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => set("creditLine", suggestedCredit)}>
+    <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => set("creditLine", suggestedCredit)}>
       <span>Saran: {suggestedCredit}</span><strong>Pakai</strong>
     </button>
   {/if}

@@ -793,7 +793,7 @@
 
         <div class="editor-subcard">
           <WorkIdentityFields bind:value={workIdentity} disabled={identitySaving || isGeneratingCaption} />
-          <div class="d-flex flex-wrap align-items-center gap-3">
+          <div class="d-flex flex-wrap align-items-center gap-4">
             <button type="button" on:click={saveIdentity} disabled={identitySaving || isGeneratingCaption} class="btn btn-sm btn-outline-secondary">{identitySaving ? "Menyimpan…" : "Simpan identitas"}</button>
             {#if identityMessage}<p class="form-hint" class:text-danger={identityError} role="status">{identityMessage}</p>{/if}
           </div>
@@ -887,7 +887,7 @@
               <div class="ins-label">
                 <span>Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
                 {#each captionMeta.copyrightSuggestions as suggestion}
-                  <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" disabled={currentCaption.renderedContent.includes(suggestion)} on:click={() => applyCopyrightSuggestion(suggestion)}>
+                  <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" disabled={currentCaption.renderedContent.includes(suggestion)} on:click={() => applyCopyrightSuggestion(suggestion)}>
                     <span>{suggestion}</span><strong>{currentCaption.renderedContent.includes(suggestion) ? "Terpakai" : "Pakai"}</strong>
                   </button>
                 {/each}
@@ -1045,7 +1045,7 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-outline-secondary w-100" on:click={openCreateOutput}><Icon name="plus" size={15} class="me-2" />Tambah output</button>
+      <button type="button" class="btn btn-outline-secondary w-full" on:click={openCreateOutput}><Icon name="plus" size={15} class="me-2" />Tambah output</button>
     </div>
   </div>
 </dialog>

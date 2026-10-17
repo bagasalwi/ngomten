@@ -189,7 +189,7 @@
       <Icon name="sparkles" size={14} />{translating ? "Menerjemahkan…" : "Saran terjemahan"}
     </button>
     {#if suggestion && suggestion !== c.quoteText}
-      <button type="button" class="btn btn-outline-secondary w-100 justify-content-between text-start ins-suggestion" on:click={() => { set({ quoteText: suggestion }); suggestion = ""; }}>
+      <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => { set({ quoteText: suggestion }); suggestion = ""; }}>
         <span>Saran AI: {suggestion}</span><strong>Pakai</strong>
       </button>
     {/if}
@@ -206,7 +206,7 @@
         <label class="ins-label col-6">Geser waktu (detik)
           <input type="number" class="form-control" min="-10" max="10" step="0.1" value={c.quoteOffset} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) set({ quoteOffset: Math.max(-10, Math.min(10, e.currentTarget.valueAsNumber)) }); }} />
         </label>
-        <div class="col-6"><button type="button" class="btn btn-outline-secondary w-100" on:click={() => set({ quoteTiming: null, quoteOffset: 0 })}>Lepas waktu dialog</button></div>
+        <div class="col-6"><button type="button" class="btn btn-outline-secondary w-full" on:click={() => set({ quoteTiming: null, quoteOffset: 0 })}>Lepas waktu dialog</button></div>
       </div>
     {:else}
       <p class="form-hint mb-0">Tanpa baris dari subtitle, kutipan tampil utuh sepanjang video.</p>

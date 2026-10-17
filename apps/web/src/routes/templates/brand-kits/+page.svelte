@@ -162,12 +162,12 @@
 
 <svelte:head><title>Brand kit · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-end g-3">
     <div class="col">
       <a class="brand-kit-back" href="/templates"><Icon name="arrow-left" size={15} />Template</a>
       <h1 class="page-title">Brand kit</h1>
-      <p class="text-secondary mb-0">Simpan warna, font, logo, footer, dan gaya kategori, lalu terapkan ke output mana pun dari menu editor. Brand kit <strong>default</strong> otomatis dipakai untuk output baru.</p>
+      <p class="text-muted-foreground mb-0">Simpan warna, font, logo, footer, dan gaya kategori, lalu terapkan ke output mana pun dari menu editor. Brand kit <strong>default</strong> otomatis dipakai untuk output baru.</p>
     </div>
     {#if canEdit}
       <div class="col-12 col-sm-auto d-flex flex-wrap gap-2">
@@ -180,25 +180,25 @@
 
 {#if data.loadError}<div class="alert alert-danger" role="alert">{data.loadError}</div>{/if}
 {#if notice}
-  <div class="studio-notice mb-3" data-tone={noticeTone} role="status" aria-live="polite">
+  <div class="studio-notice mb-4" data-tone={noticeTone} role="status" aria-live="polite">
     <span>{notice}</span>
     <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Tutup pemberitahuan" on:click={() => (notice = "")}><Icon name="close" size={14} /></button>
   </div>
 {/if}
-{#if !canEdit}<p class="form-hint mb-3">Hanya admin yang dapat membuat atau mengubah brand kit. Semua editor dapat menerapkannya dari menu editor.</p>{/if}
+{#if !canEdit}<p class="form-hint mb-4">Hanya admin yang dapat membuat atau mengubah brand kit. Semua editor dapat menerapkannya dari menu editor.</p>{/if}
 
 {#if kits.length}
   <div class="row row-cards g-3">
     {#each kits as record (record.id)}
       <div class="col-md-6 col-xl-4">
-        <article class="card h-100" aria-label={`Brand kit ${record.name}`}>
-          <div class="card-body d-grid gap-3">
+        <article class="card h-full" aria-label={`Brand kit ${record.name}`}>
+          <div class="card-body d-grid gap-4">
             <div class="d-flex align-items-center gap-2">
               <h2 class="card-title mb-0 text-truncate">{record.name}</h2>
               {#if record.isDefault}<span class="badge bg-secondary-lt">Default</span>{/if}
             </div>
             <BrandKitSwatches kit={record.config} />
-            <p class="text-secondary small mb-0">Logo {LOGO_LABELS[record.config.logo.variant]} · Footer {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}</p>
+            <p class="text-muted-foreground small mb-0">Logo {LOGO_LABELS[record.config.logo.variant]} · Footer {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}</p>
           </div>
           {#if canEdit}
             <div class="card-footer d-flex align-items-center gap-2">
@@ -216,7 +216,7 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="palette" size={40} /></div>
       <p class="empty-title">Belum ada brand kit</p>
-      <p class="empty-subtitle text-secondary">Mulai dari warna brand workspace dan gaya template yang sudah dipakai, lalu sesuaikan untuk rubrik atau kampanye lain.</p>
+      <p class="empty-subtitle text-muted-foreground">Mulai dari warna brand workspace dan gaya template yang sudah dipakai, lalu sesuaikan untuk rubrik atau kampanye lain.</p>
       {#if canEdit}
         <div class="empty-action"><button type="button" class="btn btn-outline-secondary" on:click={() => openEditor(undefined, data.brandKit || DEFAULT_BRAND_KIT, workspaceName)}><Icon name="sparkles" size={16} class="me-1" />Buat dari brand workspace</button></div>
       {/if}

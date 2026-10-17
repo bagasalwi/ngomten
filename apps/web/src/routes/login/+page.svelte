@@ -45,18 +45,18 @@
 </svelte:head>
 
 <div class="page page-center">
-  <div class="container container-tight py-4">
+  <div class="container container-tight py-6">
     <div class="login-layout">
       <div class="login-brand text-center">
         <span class="login-brand__mark" aria-hidden="true">M</span>
         <h1 class="login-brand__title">Mokusocial</h1>
-        <p class="text-secondary font-monospace small text-uppercase mb-0">Editorial Production &amp; Publishing System</p>
+        <p class="text-muted-foreground font-monospace small text-uppercase mb-0">Editorial Production &amp; Publishing System</p>
       </div>
 
       <div class="card card-md login-form">
         <div class="card-body">
           <h2 class="h2 mb-1">Masuk ke Akun Anda</h2>
-          <p class="text-secondary mb-4">Masukkan kredensial resmi editorial untuk mengakses dashboard.</p>
+          <p class="text-muted-foreground mb-6">Masukkan kredensial resmi editorial untuk mengakses dashboard.</p>
 
           {#if clientError || form?.error}
             <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
@@ -68,7 +68,7 @@
           <form on:submit={handleDirectSubmit} method="POST">
             <input type="hidden" name="redirectTo" value={data.redirectTo} />
 
-            <div class="mb-3">
+            <div class="mb-4">
               <label for="username" class="form-label">Username</label>
               <div class="input-icon">
                 <span class="input-icon-addon"><Icon name="user" size={18} /></span>
@@ -76,7 +76,7 @@
               </div>
             </div>
 
-            <div class="mb-3">
+            <div class="mb-4">
               <label for="password" class="form-label">Password</label>
               <div class="input-group input-group-flat">
                 <span class="input-group-text"><Icon name="lock" size={18} /></span>
@@ -88,7 +88,7 @@
             </div>
 
             <div class="form-footer">
-              <button type="submit" disabled={isSubmitting} class="btn btn-primary w-100" aria-busy={isSubmitting}>
+              <button type="submit" disabled={isSubmitting} class="btn btn-primary w-full" aria-busy={isSubmitting}>
                 {#if isSubmitting}
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memverifikasi...
                 {:else}
@@ -100,7 +100,7 @@
         </div>
       </div>
 
-      <p class="login-footer text-secondary small text-center d-flex align-items-center justify-content-center gap-2 mb-0">
+      <p class="login-footer text-muted-foreground small text-center d-flex align-items-center justify-content-center gap-2 mb-0">
         <Icon name="shield" size={14} />Akses Terenkripsi &amp; Sesi Terproteksi SHA-256
       </p>
     </div>

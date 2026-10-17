@@ -189,7 +189,7 @@
 <div class="create-header">
   <div>
     <h1 class="page-title">Buat konten</h1>
-    <p class="text-secondary mb-0">Tempel link atau unggah file, pilih format, lalu mulai. Caption dan desain disiapkan otomatis.</p>
+    <p class="text-muted-foreground mb-0">Tempel link atau unggah file, pilih format, lalu mulai. Caption dan desain disiapkan otomatis.</p>
   </div>
   <a href="/content/new?mode=url" class="btn btn-outline-secondary create-header__switch"><Icon name="sliders" size={16} class="me-1" />Semua opsi</a>
 </div>
@@ -199,7 +199,7 @@
 <div class="create-header">
   <div>
     <h1 class="page-title">Buat konten</h1>
-    <p class="text-secondary mb-0">Tambahkan satu sumber. Caption AI dibuat otomatis; jika sumbernya video, draft reels juga langsung disiapkan.</p>
+    <p class="text-muted-foreground mb-0">Tambahkan satu sumber. Caption AI dibuat otomatis; jika sumbernya video, draft reels juga langsung disiapkan.</p>
   </div>
   <a href="/content/new?mode=easy" class="btn btn-outline-secondary create-header__switch"><Icon name="zap" size={16} class="me-1" />Mode mudah</a>
 </div>
@@ -220,7 +220,7 @@
           { key: "text", label: "Teks sumber", icon: "captions", description: "Materi editorial tertulis" },
         ] as option}
           <div class="col-6 col-xl-3">
-            <button type="button" aria-pressed={mode === option.key} class="btn btn-outline-secondary w-100 h-100 text-start d-block source-kind" class:active={mode === option.key} on:click={() => selectMode(option.key as typeof mode)}>
+            <button type="button" aria-pressed={mode === option.key} class="btn btn-outline-secondary w-full h-full text-start d-block source-kind" class:active={mode === option.key} on:click={() => selectMode(option.key as typeof mode)}>
               <span class="d-flex align-items-center gap-2 fw-bold"><Icon name={option.icon} size={16} />{option.label}</span>
               <span class="d-block small opacity-75 mt-1">{option.description}</span>
             </button>
@@ -229,16 +229,16 @@
       </div>
     </fieldset>
 
-    <div class="create-source vstack gap-3">
+    <div class="create-source vstack gap-4">
       {#if mode === "template"}
         <fieldset>
           <legend class="form-label mb-1">Pilih template</legend>
-          <p class="form-hint mb-3">Tanpa link atau konteks. Template terbuka dengan placeholder, lalu isi gambar, kategori, judul, sumber, dan byline.</p>
-          {#if !easyTemplates.length}<p class="form-hint mb-3" role="note">Belum ada template gambar tunggal yang aktif di workspace ini. Admin workspace bisa menambahkannya dari bank di halaman Template.</p>{/if}
+          <p class="form-hint mb-4">Tanpa link atau konteks. Template terbuka dengan placeholder, lalu isi gambar, kategori, judul, sumber, dan byline.</p>
+          {#if !easyTemplates.length}<p class="form-hint mb-4" role="note">Belum ada template gambar tunggal yang aktif di workspace ini. Admin workspace bisa menambahkannya dari bank di halaman Template.</p>{/if}
           <div class="row row-cards g-2">
             {#each easyTemplates as template (template.id)}
               <div class="col-6 col-sm-4 col-lg-3">
-                <button type="button" class="card card-sm card-link w-100 h-100 text-start easy-template" aria-pressed={easyTemplateId === template.id} class:is-selected={easyTemplateId === template.id} on:click={() => (easyTemplateId = template.id)} on:dblclick={startFromTemplate}>
+                <button type="button" class="card card-sm card-link w-full h-full text-start easy-template" aria-pressed={easyTemplateId === template.id} class:is-selected={easyTemplateId === template.id} on:click={() => (easyTemplateId = template.id)} on:dblclick={startFromTemplate}>
                   <span class="card-body p-2 d-block">
                     <span class="easy-template__preview d-block" aria-hidden="true">
                       <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{ design: template.design, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
@@ -262,14 +262,14 @@
           <input id="sourceFile" type="file" multiple accept="video/*,image/*,.pdf" on:change={handleFileChange} class="form-control" />
           <div class="form-hint">Pilih satu gambar untuk Gambar Tunggal atau beberapa gambar untuk Carousel. File yang sama akan membuka konten yang sudah ada.</div>
           {#if sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/"))}
-            <div class="card card-sm mt-3">
-              <div class="card-body vstack gap-3">
+            <div class="card card-sm mt-4">
+              <div class="card-body vstack gap-4">
                 <div class="row g-2">
                   {#each previewUrls as url, index}
                     <div class="col-6 col-sm-3">
                       <div class="card card-sm">
                         <img src={url} alt={`Preview gambar ${index + 1}`} class="card-img-top ratio-1x1 object-cover" />
-                        <div class="card-body p-2 text-secondary small text-truncate">{index + 1}. {sourceFiles[index]?.name}</div>
+                        <div class="card-body p-2 text-muted-foreground small text-truncate">{index + 1}. {sourceFiles[index]?.name}</div>
                       </div>
                     </div>
                   {/each}
@@ -309,7 +309,7 @@
 
     {#if mode !== "template"}<aside class="create-identity"><WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} /></aside>{/if}
 
-    <div class="create-submit d-flex flex-column-reverse flex-sm-row align-items-sm-center justify-content-sm-between gap-2 border-top pt-3">
+    <div class="create-submit d-flex flex-column-reverse flex-sm-row align-items-sm-center justify-content-sm-between gap-2 border-top pt-4">
       <a href="/content" class="btn btn-link link-secondary">Batal</a>
       <button type="button" on:click={handleSubmit} disabled={isSubmitting} class="btn btn-primary" aria-busy={isSubmitting}>
         {#if isSubmitting}

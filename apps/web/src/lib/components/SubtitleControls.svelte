@@ -192,7 +192,7 @@
 
       <details class="ins-details" open>
         <summary>Gaya subtitle</summary>
-        <div class="vstack gap-3">
+        <div class="vstack gap-4">
           <label class="ins-label">
             <span class="ins-label-row"><span>Ukuran</span><span class="badge bg-secondary-lt tabular-nums">{style.fontSize}px</span></span>
             <input type="range" class="form-range" min="32" max="96" step="2" value={style.fontSize} on:input={e => setStyle("fontSize", e.currentTarget.valueAsNumber)} />

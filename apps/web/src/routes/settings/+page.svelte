@@ -186,9 +186,9 @@
 
 <svelte:head><title>Pengaturan · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <h1 class="page-title">Pengaturan sistem</h1>
-  <p class="text-secondary mb-0">Configure AI generation and local storage.</p>
+  <p class="text-muted-foreground mb-0">Configure AI generation and local storage.</p>
 </div>
 
 
@@ -199,14 +199,14 @@
       <div class="card-header flex-wrap gap-2">
         <div>
           <h2 id="ai-settings-title" class="card-title mb-0 d-flex align-items-center gap-2"><Icon name="sparkles" size={18} />AI Generation &amp; Model Configuration</h2>
-          <div class="text-secondary small">Konfigurasi provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan AI Caption otomatis.</div>
+          <div class="text-muted-foreground small">Konfigurasi provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan AI Caption otomatis.</div>
         </div>
         <div class="card-actions d-flex align-items-center gap-2 ms-auto">
           <span class="status status-secondary"><span class="status-dot"></span>{aiFormData.provider.toUpperCase()} Active</span>
           {#if aiConfig?.hasApiKey}<span class="text-success small">API key tersimpan</span>{/if}
         </div>
       </div>
-      <div class="card-body vstack gap-4">
+      <div class="card-body vstack gap-6">
         {#if aiStatusMessage}
           <div class="alert alert-dismissible mb-0 {aiStatusMessage.type === 'success' ? 'alert-success' : 'alert-danger'}" role={aiStatusMessage.type === "success" ? "status" : "alert"}>
             <div class="d-flex align-items-center gap-2 fw-semibold"><Icon name={aiStatusMessage.type === 'success' ? 'check-circle' : 'warning'} size={16} />{aiStatusMessage.text}</div>
@@ -225,7 +225,7 @@
             {#each aiPresets as preset}
               {@const isSelected = aiFormData.provider === preset.provider && (preset.id === "gemini-sumopod") === /gemini/i.test(aiFormData.model)}
               <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
-                <button type="button" on:click={() => selectAiPreset(preset)} aria-pressed={isSelected} class="btn btn-outline-secondary w-100 h-100 text-start d-flex flex-column align-items-stretch preset-button" class:active={isSelected}>
+                <button type="button" on:click={() => selectAiPreset(preset)} aria-pressed={isSelected} class="btn btn-outline-secondary w-full h-full text-start d-flex flex-column align-items-stretch preset-button" class:active={isSelected}>
                   <span class="d-flex align-items-center justify-content-between fw-bold">{preset.name}{#if isSelected}<Icon name="check" size={14} />{/if}</span>
                   <span class="small opacity-75 mt-1 preset-desc">{preset.desc}</span>
                   <span class="font-monospace small opacity-75 mt-2 text-truncate">{preset.model}</span>
@@ -271,10 +271,10 @@
         <div class="card card-sm"><div class="card-body">
           <label class="form-check form-switch mb-0">
           <input type="checkbox" bind:checked={aiFormData.webSearch} class="form-check-input" />
-          <span class="form-check-label"><strong class="d-block">Riset dengan pencarian web</strong><span class="text-secondary">AI mencari studio, tanggal rilis, dan pemegang hak cipta di internet sebelum menulis. Fakta yang punya sumber dipakai di caption, dan sumbernya tampil di tab Caption.</span></span>
+          <span class="form-check-label"><strong class="d-block">Riset dengan pencarian web</strong><span class="text-muted-foreground">AI mencari studio, tanggal rilis, dan pemegang hak cipta di internet sebelum menulis. Fakta yang punya sumber dipakai di caption, dan sumbernya tampil di tab Caption.</span></span>
         </label>
           {#if aiFormData.webSearch}
-            <div class="mt-3">
+            <div class="mt-4">
               <label for="ai-search-key" class="form-label">Tavily API Key</label>
               <input id="ai-search-key" type="password" autocomplete="off" bind:value={aiFormData.searchApiKey} placeholder={hasSearchApiKey ? "Tersimpan — isi untuk mengganti" : "tvly-..."} class="form-control font-monospace" />
               <div class="form-hint">
@@ -297,16 +297,16 @@
       </div>
     </section>
 
-    <div class="mt-3"><TranscriptionSettingsCard config={data.transcriptionConfig} localModels={data.whisperModels} /></div>
+    <div class="mt-4"><TranscriptionSettingsCard config={data.transcriptionConfig} localModels={data.whisperModels} /></div>
   </div>
 
-  <div class="col-12 col-xxl-4 vstack gap-3">
+  <div class="col-12 col-xxl-4 vstack gap-4">
     <!-- Infrastructure & Storage -->
     <section class="card" aria-labelledby="infra-title">
       <div class="card-header flex-wrap gap-2">
         <div>
           <h2 id="infra-title" class="card-title mb-0">Infrastructure &amp; Public Media Access</h2>
-          <div class="text-secondary small">Penyimpanan aset video dan URL publik untuk crawler jejaring sosial.</div>
+          <div class="text-muted-foreground small">Penyimpanan aset video dan URL publik untuk crawler jejaring sosial.</div>
         </div>
         <span class="status status-green ms-auto"><span class="status-dot"></span>Local Storage Active</span>
       </div>
@@ -329,21 +329,21 @@
       <div class="card-header flex-wrap gap-2">
         <div>
           <h2 id="danger-title" class="card-title mb-0">Data Management &amp; Storage</h2>
-          <div class="text-secondary small">Kelola penghapusan massal konten editorial dan pembersihan media storage.</div>
+          <div class="text-muted-foreground small">Kelola penghapusan massal konten editorial dan pembersihan media storage.</div>
         </div>
         <span class="badge bg-red-lt ms-auto flex-shrink-0">Danger Zone</span>
       </div>
-      <div class="card-body vstack gap-3">
+      <div class="card-body vstack gap-4">
         {#if deleteSuccessMessage}
           <div class="alert alert-success alert-dismissible mb-0" role="status">
             <div class="d-flex align-items-center gap-2"><Icon name="check-circle" size={16} />{deleteSuccessMessage}</div>
             <button type="button" class="btn-close" on:click={() => (deleteSuccessMessage = "")} aria-label="Tutup"></button>
           </div>
         {/if}
-        <div class="d-flex flex-column align-items-start gap-3">
+        <div class="d-flex flex-column align-items-start gap-4">
           <div>
             <h3 class="h4 mb-1">Hapus Semua Konten {$page.data.workspace?.name || ""}</h3>
-            <p class="text-secondary small mb-0">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): output video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
+            <p class="text-muted-foreground small mb-0">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): output video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
           </div>
           <button type="button" on:click={() => (showDeleteAllModal = true)} disabled={!$page.data.workspace} class="btn btn-outline-danger flex-shrink-0"><Icon name="trash" size={14} class="me-1" />Hapus Semua Konten</button>
         </div>
@@ -355,16 +355,16 @@
 <dialog class="app-dialog" use:modal={showDeleteAllModal} on:close={() => { if (!isDeletingAll) showDeleteAllModal = false; }} aria-labelledby="delete-all-title">
   <div class="modal-content">
     <div class="modal-status bg-danger"></div>
-    <div class="modal-body text-center py-4">
+    <div class="modal-body text-center py-6">
       <Icon name="trash" size={48} class="text-danger mb-2" />
       <h3 id="delete-all-title" class="modal-title">Hapus semua konten {$page.data.workspace?.name || ""}?</h3>
-      <p class="text-secondary">Tindakan ini akan menghapus seluruh konten editorial workspace {$page.data.workspace?.name || "aktif"}: render video MP4, carousel gambar, AI caption, publikasi, dan file medianya di penyimpanan lokal. Workspace lain tidak tersentuh.</p>
+      <p class="text-muted-foreground">Tindakan ini akan menghapus seluruh konten editorial workspace {$page.data.workspace?.name || "aktif"}: render video MP4, carousel gambar, AI caption, publikasi, dan file medianya di penyimpanan lokal. Workspace lain tidak tersentuh.</p>
       <p class="fw-bold mb-0">Tindakan ini bersifat permanen dan tidak dapat dibatalkan.</p>
     </div>
     <div class="modal-footer">
-      <div class="row g-2 w-100">
-        <div class="col"><button type="button" disabled={isDeletingAll} on:click={() => (showDeleteAllModal = false)} class="btn btn-outline-secondary w-100">Batal</button></div>
-        <div class="col"><button type="button" disabled={isDeletingAll} on:click={handleDeleteAllContent} class="btn btn-danger w-100">
+      <div class="row g-2 w-full">
+        <div class="col"><button type="button" disabled={isDeletingAll} on:click={() => (showDeleteAllModal = false)} class="btn btn-outline-secondary w-full">Batal</button></div>
+        <div class="col"><button type="button" disabled={isDeletingAll} on:click={handleDeleteAllContent} class="btn btn-danger w-full">
           {#if isDeletingAll}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Menghapus Semua...{:else}<Icon name="trash" size={14} class="me-1" />Ya, Hapus Semua Konten{/if}
         </button></div>
       </div>

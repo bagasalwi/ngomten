@@ -466,7 +466,7 @@
       {/if}
       {#if uploadError}<p class="text-danger small mb-0" role="alert">{uploadError}</p>{/if}
       {#if imageAssets.length === 0}
-        <p class="py-4 text-center text-secondary mb-0">Belum ada gambar di konten ini. Unggah gambar atau ambil frame dari video.</p>
+        <p class="py-6 text-center text-muted-foreground mb-0">Belum ada gambar di konten ini. Unggah gambar atau ambil frame dari video.</p>
       {:else}
         <div class="rk-picker__grid" aria-label="Gambar konten">
           {#each imageAssets as asset (asset.id)}

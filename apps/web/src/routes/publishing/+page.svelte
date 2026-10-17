@@ -60,9 +60,9 @@
 
 <svelte:head><title>Akun publikasi · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <h1 class="page-title">Akun publikasi</h1>
-  <p class="text-secondary mb-0">Akun Instagram, Facebook dan TikTok milik {$page.data.workspace?.name || "workspace ini"}. Publikasi langsung sedang dinonaktifkan; unduh hasil render dari halaman konten.</p>
+  <p class="text-muted-foreground mb-0">Akun Instagram, Facebook dan TikTok milik {$page.data.workspace?.name || "workspace ini"}. Publikasi langsung sedang dinonaktifkan; unduh hasil render dari halaman konten.</p>
 </div>
 
 {#if statusMessage}
@@ -77,19 +77,19 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="users" size={32} /></div>
       <p class="empty-title">Belum ada akun publikasi</p>
-      <p class="empty-subtitle text-secondary">Akun untuk workspace ini ditambahkan oleh App Admin saat publikasi diaktifkan.</p>
+      <p class="empty-subtitle text-muted-foreground">Akun untuk workspace ini ditambahkan oleh App Admin saat publikasi diaktifkan.</p>
     </div>
   {:else}
     <div class="list-group list-group-flush">
       {#each socialAccounts as account (account.id)}
         {@const editing = editingId === account.id}
-        <div class="list-group-item vstack gap-3">
-          <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-            <div class="d-flex align-items-center gap-3">
+        <div class="list-group-item vstack gap-4">
+          <div class="d-flex flex-wrap align-items-start justify-content-between gap-4">
+            <div class="d-flex align-items-center gap-4">
               <span class="avatar bg-secondary-lt"><Icon name={account.platform} size={22} /></span>
               <div>
                 <div class="d-flex align-items-center gap-2"><h2 class="h4 mb-0">{account.displayName}</h2><span class="badge {account.isActive ? 'bg-green-lt' : 'bg-secondary-lt'}">{account.isActive ? "Aktif" : "Nonaktif"}</span></div>
-                <span class="text-secondary small font-monospace">{account.platform} · ID {account.externalAccountId}</span>
+                <span class="text-muted-foreground small font-monospace">{account.platform} · ID {account.externalAccountId}</span>
               </div>
             </div>
             {#if !editing}
@@ -100,7 +100,7 @@
             {/if}
           </div>
           {#if editing}
-            <form class="row g-3 border-top pt-3" on:submit|preventDefault={() => saveAccount(account.id)}>
+            <form class="row g-3 border-top pt-4" on:submit|preventDefault={() => saveAccount(account.id)}>
               <div class="col-md-6"><label class="form-label" for="acc-name">Nama tampilan</label><input id="acc-name" class="form-control" bind:value={formData.displayName} /></div>
               <div class="col-md-6"><label class="form-label" for="acc-ext">ID akun / halaman</label><input id="acc-ext" class="form-control font-monospace" bind:value={formData.externalAccountId} /></div>
               {#if account.platform === "instagram"}

@@ -244,15 +244,15 @@
   <title>Sumber otomatis · Mokusocial</title>
 </svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-center g-3">
     <div class="col">
       <div class="page-pretitle">Otomasi</div>
       <h1 class="page-title">Sumber otomatis</h1>
-      <p class="text-secondary mb-0">Pantau channel, feed, dan akun. Post baru masuk ke Content sebagai Draft lengkap dengan media dan caption AI.</p>
+      <p class="text-muted-foreground mb-0">Pantau channel, feed, dan akun. Post baru masuk ke Content sebagai Draft lengkap dengan media dan caption AI.</p>
     </div>
     <div class="col-12 col-sm-auto">
-      <button class="btn btn-primary w-100" type="button" on:click={openCreate} disabled={Boolean(data.setupError)}><Icon name="plus" size={16} class="me-1" />Tambah sumber</button>
+      <button class="btn btn-primary w-full" type="button" on:click={openCreate} disabled={Boolean(data.setupError)}><Icon name="plus" size={16} class="me-1" />Tambah sumber</button>
     </div>
   </div>
 </div>
@@ -272,7 +272,7 @@
   <div class="card-header">
     <div>
       <h2 id="sources-heading" class="card-title mb-0">Sumber yang dipantau</h2>
-      <div class="text-secondary small tabular-nums">{monitors.length} sumber · {activeCount} aktif · {createdTotal} konten dibuat</div>
+      <div class="text-muted-foreground small tabular-nums">{monitors.length} sumber · {activeCount} aktif · {createdTotal} konten dibuat</div>
     </div>
     {#if monitors.length}
       <div class="card-actions">
@@ -285,7 +285,7 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="rss" size={40} /></div>
       <p class="empty-title">Belum ada sumber</p>
-      <p class="empty-subtitle text-secondary">Tambahkan channel YouTube, feed berita, atau akun X. Post yang sudah ada tidak diimpor kecuali Anda memintanya.</p>
+      <p class="empty-subtitle text-muted-foreground">Tambahkan channel YouTube, feed berita, atau akun X. Post yang sudah ada tidak diimpor kecuali Anda memintanya.</p>
       {#if !data.setupError}<div class="empty-action"><button class="btn btn-outline-secondary" type="button" on:click={openCreate}><Icon name="plus" size={16} class="me-1" />Tambah sumber pertama</button></div>{/if}
     </div>
   {:else}
@@ -299,11 +299,11 @@
               <strong class="text-truncate">{monitor.label}</strong>
               <span class="status status-{badge.tone}">{badge.label}</span>
             </div>
-            <div class="text-secondary small font-monospace text-truncate" title={displayTarget(monitor)}>{KIND_META[monitor.kind]?.label} · {displayTarget(monitor)}{monitor.options?.shortsOnly ? " · Shorts" : ""}</div>
+            <div class="text-muted-foreground small font-monospace text-truncate" title={displayTarget(monitor)}>{KIND_META[monitor.kind]?.label} · {displayTarget(monitor)}{monitor.options?.shortsOnly ? " · Shorts" : ""}</div>
             {#if monitor.options?.outputs?.length}
-              <div class="text-secondary small">Output: {outputSummary(monitor.options.outputs)}</div>
+              <div class="text-muted-foreground small">Output: {outputSummary(monitor.options.outputs)}</div>
             {/if}
-            <div class="text-secondary small tabular-nums">
+            <div class="text-muted-foreground small tabular-nums">
               {intervalLabel(monitor.intervalMinutes)} · Dicek {ago(monitor.lastCheckedAt)} · {monitor.counts?.created || 0} konten dibuat{#if monitor.counts?.lastCreatedAt}, terakhir {ago(monitor.counts.lastCreatedAt)}{/if}
             </div>
             {#if monitor.lastError}
@@ -326,10 +326,10 @@
   {/if}
 </section>
 
-<section class="card mt-3" aria-labelledby="sources-help-heading">
+<section class="card mt-4" aria-labelledby="sources-help-heading">
   <div class="card-body">
     <h2 id="sources-help-heading" class="card-title">Cara kerja</h2>
-    <ul class="text-secondary small mb-0 ps-3 source-help">
+    <ul class="text-muted-foreground small mb-0 ps-4 source-help">
       <li>Setiap sumber dicek sesuai jadwal (paling cepat tiap 15 menit). Satu cek membuat paling banyak sesuai "Maks per cek" (bawaan 3), mulai dari yang terbaru; sisanya dilewati agar library tidak banjir.</li>
       <li>Saat sumber baru ditambahkan, post yang sudah ada hanya ditandai terlihat, kecuali "Ambil 3 terbaru sekarang" dicentang.</li>
       <li>Konten yang sama tidak dibuat dua kali, termasuk jika link-nya sudah pernah diimpor manual.</li>
@@ -345,13 +345,13 @@
     <div class="modal-header">
       <div>
         <h2 id="source-dialog-title" class="modal-title">{editing ? "Ubah sumber" : "Tambah sumber"}</h2>
-        <div class="text-secondary small">{editing ? "Jenis sumber tidak bisa diganti." : "Post baru dari sumber ini dibuat sebagai Draft secara otomatis."}</div>
+        <div class="text-muted-foreground small">{editing ? "Jenis sumber tidak bisa diganti." : "Post baru dari sumber ini dibuat sebagai Draft secara otomatis."}</div>
       </div>
       <button class="btn-close" type="button" aria-label="Tutup" on:click={closeForm}></button>
     </div>
     <div class="modal-body">
       {#if formError}<div class="alert alert-danger" role="alert">{formError}</div>{/if}
-      <div class="mb-3">
+      <div class="mb-4">
         <div class="form-label" id="source-kind-label">Jenis sumber</div>
         <div class="seg source-kinds" role="group" aria-labelledby="source-kind-label">
           {#each kinds as info (info.kind)}
@@ -407,7 +407,7 @@
             <label class="form-check mb-0">
               <input class="form-check-input" type="checkbox" bind:checked={form.backfill} />
               <span class="form-check-label">Ambil 3 terbaru sekarang</span>
-              <span class="form-check-description text-secondary small d-block">Tanpa ini, post yang sudah ada hanya ditandai terlihat dan hanya post baru yang masuk.</span>
+              <span class="form-check-description text-muted-foreground small d-block">Tanpa ini, post yang sudah ada hanya ditandai terlihat dan hanya post baru yang masuk.</span>
             </label>
           </div>
         {/if}
@@ -425,16 +425,16 @@
 <dialog class="app-dialog" use:modal={Boolean(deleting)} on:close={() => { if (!deletePending) deleting = null; }} aria-labelledby="source-delete-title">
   <div class="modal-content">
     <div class="modal-status bg-danger"></div>
-    <div class="modal-body text-center py-4">
+    <div class="modal-body text-center py-6">
       <Icon name="alert-triangle" size={48} class="text-danger mb-2" />
       <h2 id="source-delete-title" class="modal-title">Hapus {deleting?.label}?</h2>
-      <p class="text-secondary mb-0">Sumber berhenti dipantau dan riwayatnya dihapus. Konten yang sudah dibuat tetap ada di Content.</p>
-      {#if deleteError}<div class="alert alert-danger text-start mt-3" role="alert">{deleteError}</div>{/if}
+      <p class="text-muted-foreground mb-0">Sumber berhenti dipantau dan riwayatnya dihapus. Konten yang sudah dibuat tetap ada di Content.</p>
+      {#if deleteError}<div class="alert alert-danger text-start mt-4" role="alert">{deleteError}</div>{/if}
     </div>
     <div class="modal-footer">
-      <div class="row g-2 w-100">
-        <div class="col"><button class="btn btn-outline-secondary w-100" type="button" disabled={deletePending} on:click={() => (deleting = null)}>Batal</button></div>
-        <div class="col"><button class="btn btn-danger w-100" type="button" disabled={deletePending} on:click={confirmDelete}>{deletePending ? "Menghapus…" : "Hapus sumber"}</button></div>
+      <div class="row g-2 w-full">
+        <div class="col"><button class="btn btn-outline-secondary w-full" type="button" disabled={deletePending} on:click={() => (deleting = null)}>Batal</button></div>
+        <div class="col"><button class="btn btn-danger w-full" type="button" disabled={deletePending} on:click={confirmDelete}>{deletePending ? "Menghapus…" : "Hapus sumber"}</button></div>
       </div>
     </div>
   </div>

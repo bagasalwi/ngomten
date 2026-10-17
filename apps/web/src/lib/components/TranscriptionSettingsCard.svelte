@@ -84,13 +84,13 @@
   <div class="card-header flex-wrap gap-2">
     <div>
       <h2 id="transcription-settings-title" class="card-title mb-0 d-flex align-items-center gap-2"><Icon name="audio" size={18} />Transkripsi audio</h2>
-      <div class="text-secondary small">Mesin yang mengubah ucapan di video menjadi subtitle otomatis dan lirik berwaktu.</div>
+      <div class="text-muted-foreground small">Mesin yang mengubah ucapan di video menjadi subtitle otomatis dan lirik berwaktu.</div>
     </div>
     <div class="card-actions ms-auto">
       <span class="status status-secondary"><span class="status-dot"></span>{isApi ? "API" : "whisper.cpp lokal"}</span>
     </div>
   </div>
-  <div class="card-body vstack gap-3">
+  <div class="card-body vstack gap-4">
     {#if status}
       <div class="alert alert-dismissible mb-0 {status.type === 'success' ? 'alert-success' : 'alert-danger'}" role={status.type === "success" ? "status" : "alert"}>
         <div class="d-flex align-items-center gap-2"><Icon name={status.type === "success" ? "check-circle" : "warning"} size={16} />{status.text}</div>
@@ -155,7 +155,7 @@
         </div>
         <div class="col-md-6">
           <span class="form-label d-block">Lokasi</span>
-          <div class="text-secondary small">Binary dan model diatur lewat <code>WHISPER_CPP_BIN</code>, <code>WHISPER_MODEL_PATH</code> dan <code>WHISPER_THREADS</code> di <code>.env</code>.</div>
+          <div class="text-muted-foreground small">Binary dan model diatur lewat <code>WHISPER_CPP_BIN</code>, <code>WHISPER_MODEL_PATH</code> dan <code>WHISPER_THREADS</code> di <code>.env</code>.</div>
         </div>
       {/if}
     </div>

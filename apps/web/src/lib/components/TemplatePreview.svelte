@@ -100,7 +100,7 @@
     </ScaledPreview>
   </div>
 {:else}
-  <div class="template-preview-placeholder text-secondary" style:aspect-ratio={`${defaults.width || 1080} / ${defaults.height || (template.type === "video" ? 1920 : 1350)}`}>
+  <div class="template-preview-placeholder text-muted-foreground" style:aspect-ratio={`${defaults.width || 1080} / ${defaults.height || (template.type === "video" ? 1920 : 1350)}`}>
     <Icon name={template.type === "video" ? "film" : "image"} size={32} />
     <span>{template.type === "video" ? "Template video" : "Template gambar"}</span>
     <span class="small">{defaults.width || 1080} × {defaults.height || (template.type === "video" ? 1920 : 1350)}</span>

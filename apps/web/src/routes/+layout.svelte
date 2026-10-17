@@ -178,7 +178,9 @@
   }
 
   function applyTheme(dark: boolean) {
+    // Tabler reads data-bs-theme, the shadcn components the .dark class.
     document.documentElement.setAttribute("data-bs-theme", dark ? "dark" : "light");
+    document.documentElement.classList.toggle("dark", dark);
   }
 </script>
 
@@ -211,7 +213,7 @@
           {#if activeWorkspace}
             <div class="app-workspace-switcher dropdown" class:show={switcherOpen}>
               {#if workspaceOptions.length > 1}
-                <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start app-workspace-switcher__button" aria-haspopup="menu" aria-expanded={switcherOpen} aria-label={`Workspace: ${activeWorkspace.name}. Ganti workspace`} title={`Workspace: ${activeWorkspace.name}`} on:click={() => (switcherOpen = !switcherOpen)}>
+                <button type="button" class="btn btn-ghost-secondary w-full justify-content-start app-workspace-switcher__button" aria-haspopup="menu" aria-expanded={switcherOpen} aria-label={`Workspace: ${activeWorkspace.name}. Ganti workspace`} title={`Workspace: ${activeWorkspace.name}`} on:click={() => (switcherOpen = !switcherOpen)}>
                   <Icon name="workspace" size={18} /><span class="app-workspace-switcher__label text-truncate">{activeWorkspace.name}</span><Icon name="selector" size={16} class="ms-auto app-workspace-switcher__label" />
                 </button>
                 {#if switcherOpen}
@@ -220,7 +222,7 @@
                     {#each workspaceOptions as option (option.id)}
                       <button type="button" class="dropdown-item" class:fw-bold={option.id === activeWorkspace.id} role="menuitemradio" aria-checked={option.id === activeWorkspace.id} disabled={Boolean(switching)} on:click={() => switchWorkspace(option.id)}>
                         <span class="text-truncate">{option.name}</span>
-                        <span class="ms-auto ps-2 text-secondary small">{option.role === "admin" ? "Admin" : "Creator"}</span>
+                        <span class="ms-auto ps-2 text-muted-foreground small">{option.role === "admin" ? "Admin" : "Creator"}</span>
                         {#if option.id === activeWorkspace.id}<Icon name="check" size={16} class="ms-2" />{:else if switching === option.id}<span class="spinner-border spinner-border-sm ms-2" aria-hidden="true"></span>{/if}
                       </button>
                     {/each}
@@ -251,23 +253,23 @@
           </ul>
 
           <div class="navbar-footer app-sidebar-footer">
-            <a href="/content/new" class="btn btn-primary w-100 app-sidebar-create" aria-current={isCreateActive ? "page" : undefined} title="Buat konten">
+            <a href="/content/new" class="btn btn-primary w-full app-sidebar-create" aria-current={isCreateActive ? "page" : undefined} title="Buat konten">
               <Icon name="plus" size={16} /><span class="app-sidebar-label">Buat konten</span>
             </a>
-            <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={toggleTheme} title={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"} aria-label="Ganti tema">
+            <button type="button" class="btn btn-ghost-secondary w-full justify-content-start" on:click={toggleTheme} title={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"} aria-label="Ganti tema">
               <Icon name={isDark ? "sun" : "moon"} size={16} /><span class="app-sidebar-label">{isDark ? "Mode terang" : "Mode gelap"}</span>
             </button>
-            <button type="button" class="btn btn-ghost-secondary w-100 justify-content-start" on:click={() => { setMenuOpen(false); shortcutHelp?.open(); }} title="Pintasan keyboard">
+            <button type="button" class="btn btn-ghost-secondary w-full justify-content-start" on:click={() => { setMenuOpen(false); shortcutHelp?.open(); }} title="Pintasan keyboard">
               <Icon name="zap" size={16} /><span class="app-sidebar-label">Pintasan keyboard</span>
             </button>
             {#if currentUser}
-              <a href="/api/auth/logout" class="btn btn-ghost-secondary w-100 justify-content-start app-sidebar-user" title={`Keluar dari @${currentUser.username}`}>
+              <a href="/api/auth/logout" class="btn btn-ghost-secondary w-full justify-content-start app-sidebar-user" title={`Keluar dari @${currentUser.username}`}>
                 <span class="avatar avatar-xs">{initials}</span>
                 <span class="app-sidebar-label text-truncate">@{currentUser.username}</span>
                 <Icon name="log-out" size={16} class="ms-auto app-sidebar-label" />
               </a>
             {:else}
-              <a href="/login" class="btn btn-ghost-secondary w-100 justify-content-start"><Icon name="user" size={16} /><span class="app-sidebar-label">Masuk</span></a>
+              <a href="/login" class="btn btn-ghost-secondary w-full justify-content-start"><Icon name="user" size={16} /><span class="app-sidebar-label">Masuk</span></a>
             {/if}
           </div>
         </div>

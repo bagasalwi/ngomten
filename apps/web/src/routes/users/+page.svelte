@@ -189,14 +189,14 @@
   <title>Pengguna · Mokusocial</title>
 </svelte:head>
 
-<div class="page-header mb-3">
+<div class="page-header mb-4">
   <div class="row align-items-center g-3">
     <div class="col">
       <div class="page-pretitle">Admin aplikasi</div>
       <h1 class="page-title">Pengguna</h1>
-      <p class="text-secondary mb-0">Buat akun, ubah data login, reset password, dan hapus akses. Masukkan akun ke workspace di halaman <a href="/workspaces">Workspace</a>.</p>
+      <p class="text-muted-foreground mb-0">Buat akun, ubah data login, reset password, dan hapus akses. Masukkan akun ke workspace di halaman <a href="/workspaces">Workspace</a>.</p>
     </div>
-    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-100" type="button" on:click={openCreate}>Tambah pengguna</button></div>
+    <div class="col-12 col-sm-auto"><button class="btn btn-primary w-full" type="button" on:click={openCreate}>Tambah pengguna</button></div>
   </div>
 </div>
 
@@ -205,7 +205,7 @@
 {/if}
 
 {#if listError}
-  <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert">
+  <div class="alert alert-danger d-flex align-items-center justify-content-between gap-4" role="alert">
     <span>{listError}</span>
     <button class="btn btn-sm btn-outline-danger" type="button" on:click={() => loadUsers(page)}>Coba lagi</button>
   </div>
@@ -215,15 +215,15 @@
   <div class="card-header">
     <div>
       <h2 id="user-list-heading" class="card-title mb-0">Akun</h2>
-      <div class="text-secondary small">{total} {total === 1 ? "account" : "accounts"}</div>
+      <div class="text-muted-foreground small">{total} {total === 1 ? "account" : "accounts"}</div>
     </div>
-    {#if listLoading}<div class="card-actions text-secondary small" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memuat pengguna...</div>{/if}
+    {#if listLoading}<div class="card-actions text-muted-foreground small" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memuat pengguna...</div>{/if}
   </div>
 
   {#if !listLoading && users.length === 0 && !listError}
     <div class="empty">
       <p class="empty-title">Belum ada akun</p>
-      <p class="empty-subtitle text-secondary">Buat akun supaya anggota tim bisa masuk.</p>
+      <p class="empty-subtitle text-muted-foreground">Buat akun supaya anggota tim bisa masuk.</p>
       <div class="empty-action"><button class="btn btn-primary" type="button" on:click={openCreate}>Tambah pengguna pertama</button></div>
     </div>
   {:else if users.length > 0}
@@ -238,17 +238,17 @@
               <td>
                 <div class="d-flex align-items-center gap-2">
                   <span class="avatar avatar-sm">{(user.name || user.email).slice(0, 2).toUpperCase()}</span>
-                  <div><div class="fw-bold">{user.name}</div>{#if user.id === currentUserId}<div class="text-secondary small">Sedang masuk</div>{/if}</div>
+                  <div><div class="fw-bold">{user.name}</div>{#if user.id === currentUserId}<div class="text-muted-foreground small">Sedang masuk</div>{/if}</div>
                 </div>
               </td>
-              <td><div>@{user.username}</div><div class="text-secondary small">{user.email}</div></td>
+              <td><div>@{user.username}</div><div class="text-muted-foreground small">{user.email}</div></td>
               <td><span class="badge bg-secondary-lt text-capitalize">{user.role === "admin" ? "App Admin" : user.role}</span></td>
               <td>
                 {#if user.memberships?.length}
                   <div class="d-flex flex-wrap gap-1">{#each user.memberships as membership (membership.workspaceId)}<span class="badge bg-secondary-lt">{membership.workspaceName} · {ROLE_LABEL[membership.role]}</span>{/each}</div>
-                {:else}<span class="text-secondary small">{user.role === "admin" ? "Semua workspace" : "Belum ada"}</span>{/if}
+                {:else}<span class="text-muted-foreground small">{user.role === "admin" ? "Semua workspace" : "Belum ada"}</span>{/if}
               </td>
-              <td class="text-secondary">{formatDate(user.createdAt)}</td>
+              <td class="text-muted-foreground">{formatDate(user.createdAt)}</td>
               <td class="text-end">
                 <div class="btn-list flex-nowrap justify-content-end">
                   <button class="btn btn-sm btn-outline-secondary" type="button" aria-label={`Ubah ${user.name}`} on:click={(event) => openEdit(user, event)}>Ubah</button>
@@ -266,27 +266,27 @@
     <div class="list-group list-group-flush d-md-none">
       {#each users as user (user.id)}
         <article class="list-group-item">
-          <div class="d-flex align-items-start justify-content-between gap-3">
+          <div class="d-flex align-items-start justify-content-between gap-4">
             <div class="min-w-0">
               <h3 class="h4 mb-1">{user.name}</h3>
               <div>@{user.username}</div>
-              <div class="text-secondary small text-break">{user.email}</div>
+              <div class="text-muted-foreground small text-break">{user.email}</div>
             </div>
             <span class="badge bg-secondary-lt text-capitalize flex-shrink-0">{user.role === "admin" ? "App Admin" : user.role}</span>
           </div>
           <div class="d-flex flex-wrap gap-1 mt-2">
-            {#each user.memberships || [] as membership (membership.workspaceId)}<span class="badge bg-secondary-lt">{membership.workspaceName} · {ROLE_LABEL[membership.role]}</span>{:else}<span class="text-secondary small">{user.role === "admin" ? "Semua workspace" : "Belum ada workspace"}</span>{/each}
+            {#each user.memberships || [] as membership (membership.workspaceId)}<span class="badge bg-secondary-lt">{membership.workspaceName} · {ROLE_LABEL[membership.role]}</span>{:else}<span class="text-muted-foreground small">{user.role === "admin" ? "Semua workspace" : "Belum ada workspace"}</span>{/each}
           </div>
-          <div class="d-flex align-items-center justify-content-between text-secondary small mt-2">
+          <div class="d-flex align-items-center justify-content-between text-muted-foreground small mt-2">
             <span>{formatDate(user.createdAt)}</span>{#if user.id === currentUserId}<span>Sedang masuk</span>{/if}
           </div>
           <div class="row g-2 mt-1">
-            <div class="col-6"><button class="btn btn-outline-secondary w-100" type="button" on:click={(event) => openEdit(user, event)}>Ubah pengguna</button></div>
+            <div class="col-6"><button class="btn btn-outline-secondary w-full" type="button" on:click={(event) => openEdit(user, event)}>Ubah pengguna</button></div>
             <div class="col-6">
               {#if user.role === "editor" && user.id !== currentUserId}
-                <button class="btn btn-outline-danger w-100" type="button" on:click={(event) => openDelete(user, event)}>Hapus pengguna</button>
+                <button class="btn btn-outline-danger w-full" type="button" on:click={(event) => openDelete(user, event)}>Hapus pengguna</button>
               {:else}
-                <span class="btn btn-ghost-secondary w-100 disabled">Akun terlindungi</span>
+                <span class="btn btn-ghost-secondary w-full disabled">Akun terlindungi</span>
               {/if}
             </div>
           </div>
@@ -296,9 +296,9 @@
   {/if}
 
   {#if totalPages > 1}
-    <div class="card-footer d-flex align-items-center justify-content-between gap-3" aria-label="Halaman daftar pengguna">
+    <div class="card-footer d-flex align-items-center justify-content-between gap-4" aria-label="Halaman daftar pengguna">
       <button class="btn btn-outline-secondary" type="button" disabled={page <= 1 || listLoading} on:click={() => loadUsers(page - 1)}>Sebelumnya</button>
-      <span class="text-secondary">Page {page} of {totalPages}</span>
+      <span class="text-muted-foreground">Page {page} of {totalPages}</span>
       <button class="btn btn-outline-secondary" type="button" disabled={page >= totalPages || listLoading} on:click={() => loadUsers(page + 1)}>Berikutnya</button>
     </div>
   {/if}
@@ -309,7 +309,7 @@
     <div class="modal-header">
       <div>
         <h2 id="user-dialog-title" class="modal-title">{dialogMode === "create" ? "Buat akun" : "Ubah pengguna"}</h2>
-        <div class="text-secondary small">{dialogMode === "create" ? "Beri akses login untuk anggota tim." : "Ubah data profil atau atur password baru."}</div>
+        <div class="text-muted-foreground small">{dialogMode === "create" ? "Beri akses login untuk anggota tim." : "Ubah data profil atau atur password baru."}</div>
       </div>
       <button class="btn-close" type="button" aria-label="Tutup formulir pengguna" on:click={closeUserDialog}></button>
     </div>
@@ -333,9 +333,9 @@
         </div>
       </div>
 
-      <fieldset class="mt-4 pt-3 border-top">
+      <fieldset class="mt-6 pt-4 border-top">
         <legend class="form-label fw-bold">{dialogMode === "create" ? "Password akun" : "Password baru (opsional)"}</legend>
-        <p class="form-hint mb-3">{dialogMode === "create" ? "Gunakan 12 sampai 128 karakter." : "Kosongkan keduanya untuk tetap memakai password lama. Password baru membuat pengguna keluar dari semua perangkat."}</p>
+        <p class="form-hint mb-4">{dialogMode === "create" ? "Gunakan 12 sampai 128 karakter." : "Kosongkan keduanya untuk tetap memakai password lama. Password baru membuat pengguna keluar dari semua perangkat."}</p>
         <div class="row g-3">
           <div class="col-sm-6">
             <label class="form-label" for="user-password">{dialogMode === "create" ? "Password" : "Password baru"}</label>
@@ -348,7 +348,7 @@
             {#if fieldErrors.confirmPassword}<div id="user-confirm-password-error" class="invalid-feedback d-block">{fieldErrors.confirmPassword}</div>{/if}
           </div>
         </div>
-        <button class="btn btn-outline-secondary btn-sm mt-3" type="button" aria-pressed={showPassword} class:active={showPassword} on:click={() => (showPassword = !showPassword)}>{showPassword ? "Sembunyikan password" : "Tampilkan password"}</button>
+        <button class="btn btn-outline-secondary btn-sm mt-4" type="button" aria-pressed={showPassword} class:active={showPassword} on:click={() => (showPassword = !showPassword)}>{showPassword ? "Sembunyikan password" : "Tampilkan password"}</button>
       </fieldset>
     </div>
     <div class="modal-footer">
@@ -361,16 +361,16 @@
 <dialog bind:this={deleteDialog} class="app-dialog" aria-labelledby="delete-dialog-title" on:close={restoreDialogFocus} on:cancel={(event) => { event.preventDefault(); closeDeleteDialog(); }} on:click={(event) => { if (event.target === deleteDialog) closeDeleteDialog(); }}>
   <div class="modal-content">
     <div class="modal-status bg-danger"></div>
-    <div class="modal-body text-center py-4">
+    <div class="modal-body text-center py-6">
       <Icon name="alert-triangle" size={48} class="text-danger mb-2" />
       <h2 id="delete-dialog-title" class="modal-title">Hapus {deletingUser?.name}?</h2>
-      <p class="text-secondary">Akses login untuk <strong class="text-break">{deletingUser?.email}</strong> dihapus permanen. Konten dan riwayat lamanya tetap tersimpan.</p>
+      <p class="text-muted-foreground">Akses login untuk <strong class="text-break">{deletingUser?.email}</strong> dihapus permanen. Konten dan riwayat lamanya tetap tersimpan.</p>
       {#if deleteError}<div class="alert alert-danger text-start" role="alert">{deleteError}</div>{/if}
     </div>
     <div class="modal-footer">
-      <div class="row g-2 w-100">
-        <div class="col"><button bind:this={deleteCancelButton} class="btn btn-outline-secondary w-100" type="button" disabled={deletePending} on:click={closeDeleteDialog}>Batal</button></div>
-        <div class="col"><button class="btn btn-danger w-100" type="button" disabled={deletePending} on:click={deleteUser}>{deletePending ? "Menghapus..." : "Hapus pengguna"}</button></div>
+      <div class="row g-2 w-full">
+        <div class="col"><button bind:this={deleteCancelButton} class="btn btn-outline-secondary w-full" type="button" disabled={deletePending} on:click={closeDeleteDialog}>Batal</button></div>
+        <div class="col"><button class="btn btn-danger w-full" type="button" disabled={deletePending} on:click={deleteUser}>{deletePending ? "Menghapus..." : "Hapus pengguna"}</button></div>
       </div>
     </div>
   </div>
