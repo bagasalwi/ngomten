@@ -201,7 +201,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
 
       // ------------------------------------------------------------ Compare
       await page.locator(".studio-template-button").click();
-      await page.locator("button.choice", { hasText: "Mokultur Reels Compare" }).click();
+      await page.getByRole("button", { name: "Pakai template Mokultur Reels Compare", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-compare");
       expect(await page.evaluate(() => localStorage.getItem("rd-template"))).toBe("tmpl_reels_compare");
       await page.getByRole("button", { name: "Kembali ke edit" }).click();
@@ -255,7 +255,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
 
       // ------------------------------------------------------------ Facts
       await page.locator(".studio-template-button").click();
-      await page.locator("button.choice", { hasText: "Mokultur Reels Facts" }).click();
+      await page.getByRole("button", { name: "Pakai template Mokultur Reels Facts", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-facts");
       await page.getByRole("button", { name: "Kembali ke edit" }).click();
       await toContent();

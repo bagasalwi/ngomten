@@ -122,7 +122,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     for (const layout of MUSIC_LAYOUTS) {
       if (layout.kind !== "now-playing") {
         await page.locator(".studio-template-button").click();
-        await page.locator("button.choice", { hasText: layout.name }).click();
+        await page.getByRole("button", { name: `Pakai template ${layout.name}`, exact: true }).click();
         await page.waitForFunction((slug: string) => JSON.parse(localStorage.getItem("ml-config") || "{}").layoutStyle === slug, layout.slug);
         expect(await page.evaluate(() => localStorage.getItem("ml-template"))).toBe(layout.id);
         await page.getByRole("button", { name: "Kembali ke edit" }).click();

@@ -27,6 +27,8 @@
   import CompareMediaPicker from "./CompareMediaPicker.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
+  import TemplatePreview from "./TemplatePreview.svelte";
+  import { toast } from "svelte-sonner";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/easy-create";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
@@ -475,6 +477,9 @@
   const presetTemplateId = (p: any): string | undefined => p.templateId || templateIdForSlug(p.id) || templateIdForSlug(p.layoutStyle);
   $: knowsEnabled = templates.some((template) => typeof template?.isActive === "boolean");
   $: enabledTemplateIds = new Set(templates.filter((template) => template?.isActive).map((template) => template.id));
+  // The gallery draws each template with this content's own words and picture.
+  $: presetImage = currentAsset?.type === "image" ? currentAsset : allAssets.find((a) => a.type === "image" && !isRenderedRole(a.role));
+  $: presetSample = { headline: config.headline || "", category: config.category || "", source: config.source || "", imageUrl: presetImage ? `/api/storage/${presetImage.storageKey}` : undefined };
   $: visiblePresets = presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || ""));
   $: activePresetName = presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
   function exportDetailLabel(crf: number) {
@@ -591,7 +596,16 @@
     return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-bold" style="color: ${clr}; font-family: 'Inter', sans-serif; font-weight: 700;">$1</strong>`);
   }
 
+  /** A template from the gallery: applied at once, with a toast to undo it. */
   function applyPreset(preset: typeof presets[0]) {
+    const before = { config: JSON.parse(JSON.stringify(config)), templateId: activeTemplateId };
+    applyPresetNow(preset);
+    toast(`Template diganti ke ${preset.name}`, {
+      description: "Judul, kategori, sumber, dan media tetap.",
+      action: { label: "Kembalikan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+    });
+  }
+  function applyPresetNow(preset: typeof presets[0]) {
     activeTemplateId = (preset as any).templateId || templateIdForSlug((preset as any).layoutStyle) || activeTemplateId;
     if (isReelsCard(preset.layoutStyle)) {
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
@@ -969,19 +983,20 @@
       <div class="ins-stack">
         <div class="ins-section">
           <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{presets.length} pilihan</span></div>
-          <p class="text-muted-foreground text-xs">Mengganti template mempertahankan judul, kategori, sumber, dan media.</p>
-          <div class="grid gap-2">
+          <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambarmu. Ganti template kapan saja; judul, kategori, sumber, dan media tetap.</p>
+          <div class="grid grid-cols-2 gap-3">
             {#each visiblePresets as p}
-              <button type="button" class="choice" aria-pressed={isActivePreset(p)} on:click={() => applyPreset(p)}>
-                <span class="preset-icon" aria-hidden="true">
-                  {#if isReelsCard(p.id)}
-                    <span class="preset-mini"><span class="preset-mini__badge"></span><span class="preset-mini__card"></span></span>
-                  {:else if isHighlight(p.id)}
-                    <span class="preset-mini preset-mini--highlight"><span class="preset-mini__line"></span><span class="preset-mini__line preset-mini__line--short"></span><span class="preset-mini__video"></span></span>
-                  {:else}<Icon name={p.icon} size={20} />{/if}
+              {@const tpl = templates.find((t) => t.id === presetTemplateId(p))}
+              <button type="button" class="preset-card" aria-pressed={isActivePreset(p)} aria-label={`Pakai template ${p.name}`} on:click={() => applyPreset(p)}>
+                <span class="preset-card__art" aria-hidden="true" inert>
+                  {#if tpl}
+                    <TemplatePreview template={tpl} baseWidth={150} sample={presetSample} />
+                  {:else}
+                    <span class="preset-icon"><Icon name={p.icon} size={20} /></span>
+                  {/if}
                 </span>
-                <span class="min-w-0 flex-1"><strong>{p.name}</strong><small>{p.desc}</small></span>
-                {#if isActivePreset(p)}<Icon name="check-circle" size={18} />{/if}
+                <span class="preset-card__name"><strong>{p.name}</strong>{#if isActivePreset(p)}<span class="text-xs font-semibold">Dipakai</span>{/if}</span>
+                <small class="preset-card__desc">{p.desc}</small>
               </button>
             {/each}
           </div>
@@ -2030,4 +2045,10 @@
     font-weight: 100 900;
     font-display: swap;
   }
+  .preset-card { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: .4rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
+  .preset-card:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
+  .preset-card[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
+  .preset-card__art { display: block; overflow: hidden; border-radius: .55rem; background: var(--muted); pointer-events: none; }
+  .preset-card__name { display: flex; align-items: center; justify-content: space-between; gap: .35rem; padding: 0 .15rem; font-size: .8125rem; }
+  .preset-card__desc { padding: 0 .15rem .15rem; color: var(--muted-foreground); font-size: .6875rem; line-height: 1.35; }
 </style>

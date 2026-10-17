@@ -20,11 +20,16 @@
   export let template: { id: string; name: string; type: string; defaultConfig?: Record<string, any> | null };
   export let baseWidth = 240;
   /** Sample texts drawn in the example; the defaults read as a generic post. */
-  export let sample: { headline?: string; category?: string; source?: string } = {};
+  export let sample: { headline?: string; category?: string; source?: string; imageUrl?: string } = {};
 
   const workspaceBrand = useWorkspaceBrand();
-  const SAMPLE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
+  const SAMPLE_ART = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
 
+  // The content's own picture and words when given (editor galleries), else a neutral sample.
+  $: SAMPLE = sample.imageUrl || SAMPLE_ART;
+  $: H = sample.headline?.trim() || "";
+  $: C = sample.category?.trim() || "";
+  $: S = sample.source?.trim() || "";
   $: defaults = { ...getBuiltInTemplateDefaults(template.id), ...(template.defaultConfig || {}) };
   /** Sample texts of the reels designs (whichever the template reads). */
   const REELS_SAMPLE = {
@@ -38,13 +43,13 @@
   $: assets = brandRenderAssets($workspaceBrand);
   $: overlay = (() => {
     try {
-      if (isReelsCard(template.id)) return renderReelsCardHtml(resolveReelsCard({ ...defaults, headline: "Cerita **di balik** layar", source: "© Pemilik karya" }, $workspaceBrand), "all", assets);
+      if (isReelsCard(template.id)) return renderReelsCardHtml(resolveReelsCard({ ...defaults, headline: H || "Cerita **di balik** layar", source: S || "© Pemilik karya", ...(C ? { category: C } : {}) }, $workspaceBrand), "all", assets);
       if (isMusicLyrics(template.id)) return renderMusicLyricsHtml(resolveMusicLyrics({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", lyrics: { status: "ready", lines: [] } }, $workspaceBrand), assets);
       // Music layouts: every layer at once, with the sample frame where the clip goes.
       if (isMusicLayout(template.id)) return renderMusicLayoutHtml(resolveMusicLayout({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", seriesName: "Judul anime", lyrics: { status: "ready", lines: [] } }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, duration: 90 });
       // Reels Quote / Compare / Facts: both layers, the sample frame in each clip, the first fact.
       if (isReelsDesign(template.id)) return renderReelsDesignHtml(resolveReelsDesign({ ...defaults, ...REELS_SAMPLE }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, at: 0, duration: 30 });
-      if (isHighlight(template.id)) return renderHighlightHtml(resolveHighlight({ ...defaults, headline: "Momen terbaik\nminggu ini", labelLine1: "Artis", labelLine2: "Lagu" }), assets);
+      if (isHighlight(template.id)) return renderHighlightHtml(resolveHighlight({ ...defaults, headline: H || "Momen terbaik\nminggu ini", labelLine1: "Artis", labelLine2: "Lagu" }), assets);
     } catch {
       return "";
     }
@@ -70,9 +75,9 @@
 </script>
 
 {#if design}
-  <ScaledPreview {baseWidth} ratio="4 / 5"><EditorialPreview input={{ design, headline: "Cerita di balik layar", category: $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: "© Pemilik karya", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
+  <ScaledPreview {baseWidth} ratio="4 / 5"><EditorialPreview input={{ design, headline: H || "Cerita di balik layar", category: C || $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: S || "© Pemilik karya", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if reel}
-  <ScaledPreview {baseWidth} ratio="9 / 16"><EditorialPreview input={{ design: slug as any, headline: "Cerita di balik layar", category: "Pop culture", summary: "Ringkasan singkat.", source: "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
+  <ScaledPreview {baseWidth} ratio="9 / 16"><EditorialPreview input={{ design: slug as any, headline: H || "Cerita di balik layar", category: C || "Pop culture", summary: "Ringkasan singkat.", source: S || "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if overlay}
   <div class="template-preview-reel" style:background={overlayBackground}>
     <ScaledPreview baseWidth={1080} ratio="9 / 16">

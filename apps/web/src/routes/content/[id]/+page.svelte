@@ -22,6 +22,8 @@
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import Icon from "$lib/components/Icon.svelte";
+  import TemplatePreview from "$lib/components/TemplatePreview.svelte";
+  import { isRenderedRole } from "$lib/asset-roles";
   const RENDER_TONE: Record<string, StatusTone> = { rendered: "success", stale: "warning", rendering: "info", idle: "info", failed: "danger" };
   import { getOutputRenderState, getWorkflowProgress, isContentProcessing, outputStatusLabel, workflowStageLabel, type WorkflowStage } from "$lib/workflow";
   import { renderClientCarousel, renderClientVideo } from "$lib/client-renderer";
@@ -36,7 +38,13 @@
   $: captions = data.captions || [];
   $: auditLogs = data.auditLogs || [];
   $: templates = data.templates || [];
-  $: availableTemplates = templates.filter((template) => template.isActive && template.type === newOutputType);
+  // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
+  $: availableTemplates = templates.filter((template) => template.isActive && (newOutputType === "video"
+    ? template.type === "video"
+    : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType)));
+  $: newOutputImage = assets.find((asset: any) => asset.type === "image" && !isRenderedRole(asset.role));
+  $: newOutputSample = { headline: content?.title || "", imageUrl: newOutputImage ? `/api/storage/${newOutputImage.storageKey}` : undefined };
+  const NEW_OUTPUT_NAMES = { video: "Instagram Reel", carousel: "Instagram Carousel", single: "Gambar Tunggal" } as const;
   $: if (availableTemplates.length > 0 && !availableTemplates.some((template) => template.id === newOutputTemplate)) {
     newOutputTemplate = availableTemplates[0].id;
   }
@@ -188,7 +196,7 @@
 
   // --- Create output modal ---
   let showCreateOutputModal = false;
-  let newOutputType: "carousel" | "video" = "video";
+  let newOutputType: "carousel" | "video" | "single" = "video";
   let newOutputName = "";
   let newOutputTemplate = "tmpl_mokultur_white_reels";
   let isCreatingOutput = false;
@@ -208,8 +216,9 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type: newOutputType,
-          name: newOutputName.trim() || (newOutputType === "carousel" ? "Instagram Carousel" : "Instagram Reel"),
+          type: newOutputType === "video" ? "video" : "carousel",
+          ...(newOutputType === "video" ? {} : { imageMode: newOutputType }),
+          name: newOutputName.trim() || NEW_OUTPUT_NAMES[newOutputType],
           templateId: newOutputTemplate,
         }),
       });
@@ -1056,34 +1065,41 @@
 
 <!-- Create output -->
 <Dialog.Root bind:open={showCreateOutputModal}>
-  <Dialog.Content class="sm:max-w-md">
+  <Dialog.Content class="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
     <form class="grid gap-4" on:submit|preventDefault={handleCreateOutput}>
       <Dialog.Header><Dialog.Title>Tambah output</Dialog.Title></Dialog.Header>
       <div class="grid gap-2">
         <span class="text-sm font-medium" id="new-output-type">Jenis</span>
-        <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="new-output-type">
-          <Button variant={newOutputType === "video" ? "secondary" : "outline"} class={newOutputType === "video" ? "ring-foreground ring-1" : ""} aria-pressed={newOutputType === "video"} onclick={() => (newOutputType = "video")}><Icon name="film" />Reel / video</Button>
-          <Button variant={newOutputType === "carousel" ? "secondary" : "outline"} class={newOutputType === "carousel" ? "ring-foreground ring-1" : ""} aria-pressed={newOutputType === "carousel"} onclick={() => (newOutputType = "carousel")}><Icon name="assets" />Carousel</Button>
+        <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="new-output-type">
+          {#each [{ id: "video", label: "Reel / video", icon: "film" }, { id: "carousel", label: "Carousel", icon: "assets" }, { id: "single", label: "Gambar tunggal", icon: "image" }] as kind (kind.id)}
+            <Button variant={newOutputType === kind.id ? "secondary" : "outline"} class={newOutputType === kind.id ? "ring-foreground ring-1" : ""} aria-pressed={newOutputType === kind.id} onclick={() => (newOutputType = kind.id as typeof newOutputType)}><Icon name={kind.icon} />{kind.label}</Button>
+          {/each}
         </div>
       </div>
       <div class="grid gap-2">
-        <Label for="new-output-template">Template</Label>
-        <NativeSelect.Root id="new-output-template" class="w-full" bind:value={newOutputTemplate}>
-          {#if availableTemplates.length > 0}
-            {#each availableTemplates as template}<NativeSelect.Option value={template.id}>{template.name}</NativeSelect.Option>{/each}
-          {:else}
-            <NativeSelect.Option value={newOutputType === "carousel" ? "mokultur-editorial-v1" : "tmpl_mokultur_white_reels"}>{newOutputType === "carousel" ? "Editorial V1" : "Classic White (Reels)"}</NativeSelect.Option>
-          {/if}
-        </NativeSelect.Root>
+        <span class="text-sm font-medium" id="new-output-template">Template</span>
+        {#if availableTemplates.length > 0}
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-labelledby="new-output-template">
+            {#each availableTemplates as template (template.id)}
+              <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
+                <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>
+                <span class="px-1 pb-0.5 text-xs font-semibold">{template.name}</span>
+              </button>
+            {/each}
+          </div>
+          <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambar konten ini.</p>
+        {:else}
+          <p class="text-muted-foreground text-sm">Belum ada template aktif untuk jenis ini. Aktifkan di Bank template.</p>
+        {/if}
       </div>
       <div class="grid gap-2">
         <Label for="new-output-name">Nama (opsional)</Label>
-        <Input id="new-output-name" bind:value={newOutputName} placeholder={newOutputType === "carousel" ? "Instagram Carousel" : "Instagram Reel"} />
+        <Input id="new-output-name" bind:value={newOutputName} placeholder={NEW_OUTPUT_NAMES[newOutputType]} />
       </div>
       {#if createOutputError}<p class="text-destructive text-xs" role="alert">{createOutputError}</p>{/if}
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={() => (showCreateOutputModal = false)}>Batal</Button>
-        <Button type="submit" disabled={isCreatingOutput}>{isCreatingOutput ? "Membuat…" : "Buat output"}</Button>
+        <Button type="submit" disabled={isCreatingOutput || availableTemplates.length === 0}>{isCreatingOutput ? "Membuat…" : "Buat output"}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
