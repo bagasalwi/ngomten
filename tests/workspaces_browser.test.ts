@@ -62,10 +62,11 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
     });
     const open = async (query: string) => {
       await page.goto(`http://127.0.0.1:${port}/${prefix}.html?${query}`);
-      await page.locator("#sidebar-menu").waitFor({ state: "attached", timeout: 15000 });
+      // The shell is up (at phone width the sidebar menu itself only exists while its sheet is open).
+      await page.locator('[data-slot="sidebar-wrapper"]').waitFor({ state: "attached", timeout: 15000 });
     };
-    const navLabels = () => page.locator("#sidebar-menu .navbar-nav .nav-link-title").allInnerTexts();
-    const navHeadings = () => page.locator("#sidebar-menu .app-nav-heading").allInnerTexts();
+    const navLabels = () => page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link").allInnerTexts();
+    const navHeadings = () => page.locator('#sidebar-menu [data-sidebar="group-label"]').allInnerTexts();
 
     // Creator: Dashboard, Konten and Aset in the nav, no group headings (create is the "Buat konten" button).
     await open("as=creator");
@@ -91,13 +92,13 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
     // Workspace admin: the workspace settings, not the app settings; one workspace -> a static label.
     await open("as=wsadmin");
     expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset", "Sumber otomatis", "Template", "Brand", "Brand kit", "Profil caption", "Akun publikasi"]);
-    expect(await navHeadings()).toEqual(["WORKSPACE"]);
+    expect(await navHeadings()).toEqual(["Workspace"]);
     expect(await page.locator(".app-workspace-switcher__static").innerText()).toContain("Seputarotaku");
 
     // App Admin: everything.
     await open("as=appadmin");
     expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset", "Sumber otomatis", "Template", "Brand", "Brand kit", "Profil caption", "Akun publikasi", "Antrian proses", "Workspace", "Pengguna", "Bank template", "Pengaturan"]);
-    expect(await navHeadings()).toEqual(["WORKSPACE", "ADMIN APLIKASI"]);
+    expect(await navHeadings()).toEqual(["Workspace", "Admin aplikasi"]);
     await page.screenshot({ path: `${shots}/appadmin-nav.png` });
 
     // /workspaces: members per workspace, add a member, change a role, create a workspace.

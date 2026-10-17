@@ -48,6 +48,16 @@ generated.walkRules((rule) => {
   }
 });
 
+// Tabler components the app never uses whose class names Tailwind also generates with another
+// meaning: the CSS grid (.grid with .g-col-*) would give every Tailwind `grid` 12 columns and a gap.
+const UNUSED_COMPONENTS = /^\.grid(?![\w-])/;
+root.walkRules((rule) => {
+  const keep = rule.selectors.filter((selector) => !UNUSED_COMPONENTS.test(selector.trim()));
+  if (keep.length === rule.selectors.length) return;
+  if (keep.length) rule.selectors = keep;
+  else rule.remove();
+});
+
 // Drop the clashing selectors (and rules left without any).
 root.walkRules((rule) => {
   const keep = rule.selectors.filter((selector) => {

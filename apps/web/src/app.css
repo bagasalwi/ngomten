@@ -10,6 +10,8 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
+/* shadcn-svelte's variants (data-open, data-active, … that ignore ="false") and utilities. */
+@import "shadcn-svelte/tailwind.css";
 @import "./vendor/tabler.css" layer(tabler);
 @import "./studio.css" layer(tabler);
 @import "./preview-utilities.css";
@@ -137,25 +139,52 @@
   * { border-color: var(--border); outline-color: color-mix(in oklab, var(--ring) 50%, transparent); }
 }
 
+/* Tailwind's preflight, scoped to the shadcn components (their elements carry data-slot) until Tabler
+   is gone; the layer sits above Tabler's reboot and below the utilities. The sidebar wrapper and inset
+   are left out: the pages inside them are still Tabler. */
+@layer components {
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])),
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(*, ::before, ::after) {
+    box-sizing: border-box; margin: 0; padding: 0; border-width: 0; border-style: solid;
+  }
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(ul, ol, menu),
+  :where([data-slot]):where(ul, ol, menu) { list-style: none; }
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(h1, h2, h3, h4, h5, h6),
+  :where([data-slot]):where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; line-height: inherit; }
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(a),
+  :where([data-slot]):where(a) { color: inherit; text-decoration: inherit; }
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(button, input, select, textarea),
+  :where([data-slot]):where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; color: inherit; background-color: transparent; border-radius: 0; }
+  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(img, svg, video),
+  :where([data-slot]):where(img, svg, video) { display: block; vertical-align: middle; }
+}
+
 @layer tabler {
-/* Tabler UI 1.6.1: Mokultur's brand on top via tokens (until the pages move to shadcn). */
+/* Tabler UI 1.6.1, repainted with the shadcn neutral palette so the pages that still use Tabler match
+   the shadcn shell (light-dark() follows the color-scheme Tabler and mode-watcher set). */
 :root {
-  /* Brand: terracotta primary, Inter type. Tabler derives every tint/shade from --tblr-primary. */
-  --tblr-primary: #B7442B;
-  --tblr-primary-rgb: 183, 68, 43;
-  --tblr-primary-fg: #FFFFFF;
-  --tblr-link-color: var(--tblr-primary);
-  --tblr-link-hover-color: #93361F;
+  --tblr-primary: light-dark(#171717, #e5e5e5);
+  --tblr-primary-rgb: 23, 23, 23;
+  --tblr-primary-fg: light-dark(#fafafa, #171717);
+  --tblr-primary-darken: light-dark(#2e2e2e, #cfcfcf);
+  --tblr-link-color: var(--tblr-body-color);
+  --tblr-link-hover-color: var(--tblr-body-color);
   --tblr-font-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --tblr-font-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Warm cream surfaces in light, deep warm neutrals in dark. */
-  --tblr-body-bg: light-dark(#F3F0E9, #11110F);
-  --tblr-bg-surface: light-dark(#FFFCF7, #1A1916);
-  --tblr-bg-surface-secondary: light-dark(#F8F5EF, #211F1B);
-  --tblr-bg-surface-tertiary: light-dark(#F3F0E9, #262420);
-  --tblr-border-color: light-dark(#D8D1C5, #37332E);
-  --tblr-border-color-active: light-dark(#B9AE9E, #5A544B);
+  --tblr-body-color: light-dark(#0a0a0a, #fafafa);
+  --tblr-secondary: light-dark(#737373, #a3a3a3);
+  --tblr-secondary-color: light-dark(#737373, #a3a3a3);
+  --tblr-body-bg: light-dark(#ffffff, #0a0a0a);
+  --tblr-bg-surface: light-dark(#ffffff, #171717);
+  --tblr-bg-surface-secondary: light-dark(#f5f5f5, #262626);
+  --tblr-bg-surface-tertiary: light-dark(#f5f5f5, #262626);
+  --tblr-border-color: light-dark(#e5e5e5, #2e2e2e);
+  --tblr-border-color-translucent: light-dark(#e5e5e5, #2e2e2e);
+  --tblr-border-color-active: light-dark(#d4d4d4, #404040);
+  --tblr-border-radius: .5rem;
+  --tblr-border-radius-lg: .625rem;
+  --tblr-box-shadow-card: 0 1px 2px 0 rgb(0 0 0 / .05);
 
   /* Shell metrics shared with the studio (sticky stage offset on phones). */
   --app-topbar-height: 3.5rem;
@@ -170,9 +199,9 @@ html, body { overflow-x: clip; }
    because :where() has zero specificity. */
 :where(button) { padding: 0; border: 0; background: transparent; color: inherit; }
 
-/* One focus ring for the whole app; Tabler's box-shadow ring is too faint on cream. */
+/* One focus ring for the whole app (shadcn's ring colour). */
 :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--tblr-primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -184,8 +213,8 @@ html, body { overflow-x: clip; }
   .btn-sm { min-height: 2.25rem; }
 }
 
-/* Tabler icons inside buttons and flex rows must never shrink. */
-.tabler-icon { flex-shrink: 0; vertical-align: middle; }
+/* Icons inside buttons and flex rows must never shrink. */
+.tabler-icon, .lucide-icon { flex-shrink: 0; vertical-align: middle; }
 
 .is-spinning { animation: app-spin 900ms linear infinite; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
