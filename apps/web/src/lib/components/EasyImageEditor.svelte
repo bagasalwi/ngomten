@@ -10,6 +10,9 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import ImagePicker from "./editor/ImagePicker.svelte";
+  import { pickerImages, cropKeys } from "$lib/picker-images";
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
   import MoreMenu from "./MoreMenu.svelte";
@@ -79,7 +82,10 @@
     // A preview click on the main image shows the image field.
     const stop = imageSlots.onSelect(async (slot, origin) => {
       const target = slot && origin === "preview" && !isRanking ? slideSlotTarget(slot, slide?.id) : null;
-      if (target?.key !== "image") return;
+      // An image goes straight to the picker; a footer keeps the bar's upload button.
+      if (!target || target.key === "footer") return;
+      openPicker(target.key);
+      if (target.key !== "image") return;
       await tick();
       if (imageField) revealSlotControl(imageField);
     });
@@ -166,29 +172,20 @@
   }
 
   // --- Image ---
-  let uploadInput: HTMLInputElement;
-  let isUploading = false;
-  let uploadError = "";
-  async function upload(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    isUploading = true;
-    uploadError = "";
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: form });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || payload.message || "Gagal mengunggah gambar.");
-      data = { ...data, assets: [payload.asset, ...(data.assets || []).filter((asset: any) => asset.id !== payload.asset.id)] };
-      setField("image", payload.asset.id, 0);
-    } catch (error) {
-      uploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar.";
-    } finally {
-      isUploading = false;
-      input.value = "";
-    }
+  // --- The shared image picker (image field, preview click, the bar's "Pilih gambar") ---
+  let pickerOpen = false;
+  let pickerKey = "image";
+  $: pickerList = pickerImages(imageAssets);
+  $: pickerKeys = cropKeys(pickerKey);
+  $: pickerCrop = c?.[pickerKey] ? { x: Number(c[pickerKeys.x] ?? 50), y: Number(c[pickerKeys.y] ?? 50) } : null;
+  function openPicker(key = "image") {
+    pickerKey = key;
+    pickerOpen = true;
+  }
+  async function uploadPicked(file: File) {
+    const asset = await uploadContentImage(output.contentId, file);
+    data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+    setField(pickerKey, asset.id, 0);
   }
 
   // --- Image slots of the slide designs (paste, drop, the bar's picker) ---
@@ -224,6 +221,8 @@
   let pickInput: HTMLInputElement;
   let pickSlot = "";
   function pickSlideSlot(slot: string) {
+    const target = slideSlotTarget(slot, slide?.id);
+    if (target && target.key !== "footer") { openPicker(target.key); return; }
     pickSlot = slot;
     pickInput?.click();
   }
@@ -333,10 +332,9 @@
         on:change={(event) => applyPatch(event.detail, Object.keys(event.detail).some((key) => key.startsWith("show")) ? 0 : 400)}>
         <section slot="image" class="easy-field" class:is-slot={activeSlotKey === "image"} aria-labelledby="easy-image" bind:this={imageField} data-image-slot-keep data-slot-control="image">
           <div class="easy-label"><h3 id="easy-image">Gambar</h3>{#if c.image}<span class="easy-hint">Klik gambar lain untuk mengganti</span>{/if}</div>
-          {#if !isRanking}<p class="easy-hint easy-hint--keys">Atau klik gambar di preview, lalu tempel dengan Ctrl+V.</p>{/if}
           <div class="easy-images">
-            <button type="button" class="easy-upload" on:click={() => { selectImageSlot(); uploadInput.click(); }} disabled={isUploading}>
-              <Icon name={isUploading ? "refresh" : "plus"} size={18} /><span>{isUploading ? "Mengunggah…" : "Unggah"}</span>
+            <button type="button" class="easy-upload" on:click={() => { selectImageSlot(); openPicker("image"); }}>
+              <Icon name="plus" size={18} /><span>Unggah</span>
             </button>
             {#each imageAssets as asset (asset.id)}
               <button type="button" class="easy-thumb" aria-pressed={c.image === asset.id} aria-label={`Pakai ${asset.originalFilename || "gambar"}`} on:click={() => { selectImageSlot(); setField("image", asset.id, 0); }}>
@@ -344,13 +342,8 @@
               </button>
             {/each}
           </div>
-          <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" on:change={upload} />
-          {#if uploadError}<p class="easy-error" role="alert">{uploadError}</p>{/if}
           {#if c.image && !isRanking}
-            <label class="easy-range">
-              <span>Posisi gambar</span>
-              <input type="range" min="0" max="100" value={c.cropY ?? 50} on:input={(event) => setField("cropY", Number(event.currentTarget.value))} aria-label="Posisi vertikal gambar" />
-            </label>
+            <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} on:click={() => { selectImageSlot(); openPicker("image"); }}><Icon name="move" size={15} />Atur posisi gambar</button>
           {/if}
         </section>
         <section slot="ranking" class="easy-field" aria-label="Baris ranking">
@@ -365,6 +358,19 @@
     {/if}
   </div>
 </section>
+
+<ImagePicker
+  bind:open={pickerOpen}
+  title={pickerKey === "image" ? "Gambar" : pickerKey === "secondaryImage" ? "Gambar kedua" : "Gambar ketiga"}
+  images={pickerList}
+  selectedId={c?.[pickerKey] || ""}
+  onPick={(assetId) => setField(pickerKey, assetId, 0)}
+  onUpload={uploadPicked}
+  onRemove={pickerKey !== "image" ? () => setField(pickerKey, "", 0) : undefined}
+  crop={pickerCrop}
+  onCrop={(value) => applyPatch({ [pickerKeys.x]: value.x, [pickerKeys.y]: value.y }, 300)}
+  cropAspect={4 / 5}
+/>
 
 <style>
   .easy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 1.25rem; align-items: start; min-width: 0; }
@@ -395,8 +401,6 @@
   /* Selected in ink (DESIGN.md: The One Voice Rule). */
   .easy-thumb[aria-pressed="true"] { border-color: var(--foreground); }
   .easy-upload:focus-visible, .easy-thumb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-  .easy-range { display: grid; gap: .25rem; color: var(--muted-foreground); font-size: .75rem; }
-  .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--primary); }
   .easy-pages { display: grid; gap: .4rem; }
   .easy-pages__label { font-size: .875rem; font-weight: 700; }
   .easy-pages__seg { justify-self: start; max-width: 100%; grid-auto-columns: minmax(2.75rem, max-content); overflow-x: auto; }

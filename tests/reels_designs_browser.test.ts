@@ -223,7 +223,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await page.getByRole("button", { name: /frame-2s\.jpg/ }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").secondaryAssetId === "frame");
       await page.locator('.rd-clip[data-clip="b"] img').waitFor();
-      await page.locator('input[type="file"][accept*="video/mp4"]').setInputFiles({ name: "trailer-2.mp4", mimeType: "video/mp4", buffer: clipBytes.subarray(0, 4096) });
+      await page.locator('label', { hasText: 'Unggah media B' }).locator('input[type="file"]').setInputFiles({ name: "trailer-2.mp4", mimeType: "video/mp4", buffer: clipBytes.subarray(0, 4096) });
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").secondaryAssetId === "uploaded");
       expect(calls.upload[0]).toEqual({ accept: true, video: true });
       await page.getByRole("group", { name: "Media B" }).getByRole("button", { name: /trailer-2\.png/ }).waitFor();

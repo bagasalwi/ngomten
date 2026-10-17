@@ -3,7 +3,6 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { onMount, tick } from "svelte";
-  import { modal } from "$lib/modal";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
@@ -17,6 +16,8 @@
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
+  import ImagePicker from "./editor/ImagePicker.svelte";
+  import { pickerImages, cropKeys } from "$lib/picker-images";
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
   import { parseSlideSlot, slideSlotId, type SlideSlotKey } from "@mokusocial/template-engine";
@@ -103,6 +104,8 @@
       if (!target) return;
       if (target.slideId !== selectedSlideId && currentSlides.some((item: any) => item.id === target.slideId)) selectedSlideId = target.slideId;
       if (activePanel === "template" || (!split && activePanel !== "design")) activePanel = "design";
+      // An image goes straight to the picker (a footer keeps the bar's upload button).
+      if (target.key !== "footer") { openAssetPicker(target.key); return; }
       await tick();
       const control = document.querySelector<HTMLElement>(`.carousel-media-controls [data-slot-control="${target.key}"]`);
       if (control) revealSlotControl(control);
@@ -412,42 +415,41 @@
     };
   }
 
-  // --- Asset picker ---
+  // --- Image picker (one for every slot of the page) ---
   let showAssetPickerModal = false;
   let assetPickerSlot = "image";
-  let assetUploadInput: HTMLInputElement;
-  let isUploadingAsset = false;
-  let assetUploadError = "";
+  $: pickerList = pickerImages(imageAssets);
+  $: pickerCropKeys = cropKeys(assetPickerSlot);
+  $: pickerCrop = currentSlide?.content?.[assetPickerSlot]
+    ? { x: Number(currentSlide.content[pickerCropKeys.x] ?? 50), y: Number(currentSlide.content[pickerCropKeys.y] ?? 50) }
+    : null;
+  $: pickerTitle = design === "news-new"
+    ? `${assetPickerSlot === "image" ? "Gambar 1" : assetPickerSlot === "secondaryImage" ? "Gambar 2" : "Gambar 3"} · halaman ${slideIndex + 1}`
+    : `Pilih gambar untuk halaman ${slideIndex + 1}`;
 
   function openAssetPicker(slot = "image") {
     assetPickerSlot = slot;
-    assetUploadError = "";
     showAssetPickerModal = true;
   }
 
-  async function uploadContentAsset(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file || !currentSlide) return;
-    isUploadingAsset = true;
-    assetUploadError = "";
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: formData });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Gagal mengunggah gambar.");
-      const nextAsset = payload.asset;
-      data = { ...data, assets: [nextAsset, ...(data.assets || []).filter((asset: any) => asset.id !== nextAsset.id)] };
-      currentSlide.content[assetPickerSlot] = nextAsset.id;
-      await handleUpdateSlideContent();
-      showAssetPickerModal = false;
-    } catch (error) {
-      assetUploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar.";
-    } finally {
-      isUploadingAsset = false;
-      input.value = "";
-    }
+  async function pickAsset(id: string) {
+    if (!currentSlide) return;
+    currentSlide.content[assetPickerSlot] = id;
+    await handleUpdateSlideContent();
+  }
+
+  async function uploadPickerAsset(file: File) {
+    if (!currentSlide) return;
+    const asset = await uploadContentImage(output.contentId, file);
+    data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+    await pickAsset(asset.id);
+  }
+
+  function cropPickerAsset(value: { x: number; y: number }) {
+    if (!currentSlide) return;
+    currentSlide.content[pickerCropKeys.x] = value.x;
+    currentSlide.content[pickerCropKeys.y] = value.y;
+    void handleUpdateSlideContent();
   }
 
   /** Ranking List: a still uploaded from the row picker becomes a content image. */
@@ -535,7 +537,6 @@
   }
 </script>
 
-<svelte:window on:keydown={(event) => { if (showAssetPickerModal && event.key === "Escape") showAssetPickerModal = false; }} />
 
 <StudioShell label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
   <svelte:fragment slot="template">
@@ -961,50 +962,20 @@
 <!-- The image bar's "Unggah footer" for a custom-footer slot (same checks and messages as a paste). -->
 <input bind:this={footerPickInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp" on:change={pickedFooter} />
 
-<dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby="asset-picker-title" use:modal={showAssetPickerModal} on:close={() => (showAssetPickerModal = false)}>
-  <div class="app-dialog__content asset-picker">
-    <div class="app-dialog__header">
-      <h3 id="asset-picker-title" class="app-dialog__title">Pilih gambar untuk halaman {slideIndex + 1}</h3>
-      <button type="button" class="{buttonVariants({ variant: "ghost", size: "icon-sm" })}" on:click={() => (showAssetPickerModal = false)} aria-label="Tutup pemilih gambar"><Icon name="close" /></button>
-    </div>
-    <div class="app-dialog__body asset-picker__body">
-      <div class="asset-picker__upload">
-        <div>
-          <p class="font-bold mb-0">Unggah gambar baru</p>
-          <p class="text-muted-foreground text-xs">JPG, PNG, atau WebP · maksimal 20 MB</p>
-        </div>
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={isUploadingAsset} on:click={() => assetUploadInput?.click()}>
-          <Icon name="image" size={15} /><span>{isUploadingAsset ? "Mengunggah…" : "Unggah gambar"}</span>
-        </button>
-        <input bind:this={assetUploadInput} class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadContentAsset} />
-      </div>
-      {#if assetUploadError}<p class="text-destructive text-sm mb-0" role="alert">{assetUploadError}</p>{/if}
-      {#if imageAssets.length === 0}
-        <p class="py-8 text-center text-muted-foreground mb-0">Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini.</p>
-      {:else}
-        <div class="asset-picker__grid" aria-label="Daftar gambar content">
-          {#each imageAssets as ast}
-            <button
-              type="button"
-              class:is-selected={currentSlide?.content?.[assetPickerSlot] === ast.id}
-              class="asset-picker__asset"
-              on:click={() => {
-                if (currentSlide) {
-                  currentSlide.content[assetPickerSlot] = ast.id;
-                  void handleUpdateSlideContent();
-                }
-                showAssetPickerModal = false;
-              }}
-            >
-              <img src="/api/storage/{ast.storageKey}" alt={ast.originalFilename || "Gambar content"} />
-              <span>{ast.originalFilename || ast.id}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
-</dialog>
+<ImagePicker
+  bind:open={showAssetPickerModal}
+  title={pickerTitle}
+  images={pickerList}
+  selectedId={currentSlide?.content?.[assetPickerSlot] || ""}
+  onPick={pickAsset}
+  onUpload={uploadPickerAsset}
+  onRemove={assetPickerSlot !== "image" ? () => pickAsset("") : undefined}
+  removeLabel={assetPickerSlot === "secondaryImage" && design === "spotlight" ? "Tanpa foto inset" : "Tanpa gambar"}
+  crop={pickerCrop}
+  onCrop={cropPickerAsset}
+  cropAspect={4 / 5}
+  emptyText="Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini."
+/>
 
 <style>
   .byline-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
@@ -1067,15 +1038,4 @@
     .media-slot, :global([data-slot-control="footer"]) { scroll-margin-top: calc(min(46dvh, 27rem) + 6rem); }
   }
 
-  .asset-picker { max-height: min(46rem, 92dvh); }
-  .asset-picker__body { display: flex; min-height: 0; flex-direction: column; gap: 1rem; }
-  .asset-picker__upload { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .85rem; background: var(--muted); }
-  .asset-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .65rem; overflow-y: auto; padding: .2rem; }
-  .asset-picker__asset { overflow: hidden; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); text-align: left; }
-  .asset-picker__asset:hover, .asset-picker__asset.is-selected { border-color: var(--foreground); }
-  .asset-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #18181b; }
-  .asset-picker__asset span { display: block; overflow: hidden; padding: .45rem; color: var(--foreground); font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  @media (max-width: 640px) {
-    .asset-picker__upload { align-items: flex-start; flex-direction: column; }
-  }
 </style>

@@ -17,7 +17,8 @@
     formatRankingValue, newRankingRow, normalizeRankingContent, orderedRankingRows, parseRankingSlot, rankingSlotId, rankingSubtitleParts,
     type RankingContent, type RankingRow,
   } from "@mokusocial/template-engine";
-  import { modal } from "$lib/modal";
+  import ImagePicker from "./editor/ImagePicker.svelte";
+  import { pickerImages } from "$lib/picker-images";
   import { revealSlotControl, type ImageSlotController } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
 
@@ -106,27 +107,21 @@
     return asset ? `/api/storage/${asset.storageKey}` : "";
   };
   const nameOf = (reference: string) => imageAssets.find((item: any) => item.id === reference)?.originalFilename || (reference ? "Gambar" : "");
+  // The shared image picker, for one row's still.
   let pickerRow = -1;
-  let uploading = false;
+  let pickerOpen = false;
   let uploadError = "";
-  let uploadInput: HTMLInputElement;
-  async function uploadStill(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file || !uploadImage || pickerRow < 0) return;
-    uploading = true;
-    uploadError = "";
-    try {
-      const asset = await uploadImage(file);
-      patchRow(pickerRow, { image: asset.id });
-      pickerRow = -1;
-    } catch (error) {
-      uploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar.";
-    } finally {
-      uploading = false;
-      input.value = "";
-    }
+  function openPicker(index: number) { pickerRow = index; pickerOpen = true; }
+  $: if (!pickerOpen && pickerRow >= 0) pickerRow = -1;
+  $: pickerRowData = pickerRow >= 0 ? rows[pickerRow] : null;
+  $: pickerList = pickerImages(imageAssets);
+  async function uploadStill(file: File) {
+    if (!uploadImage || pickerRow < 0) throw new Error("Gambar tidak bisa diunggah di sini.");
+    const rowId = rows[pickerRow]?.id;
+    const asset = await uploadImage(file);
+    patchRowById(rowId, { image: asset.id, cropX: 50, cropY: 50, zoom: 1 });
   }
+
 
   // Drag on the still to move its focus point.
   let panFrame = 0;
@@ -214,7 +209,6 @@
       if (!uploadImage) throw new Error("Gambar tidak bisa diunggah di sini.");
       const asset = await uploadImage(file);
       patchRowById(rowId, { image: asset.id, cropX: 50, cropY: 50, zoom: 1 });
-      if (rows[pickerRow]?.id === rowId) pickerRow = -1;
     } else {
       logoBusy = target.index;
       try {
@@ -227,7 +221,7 @@
   function pickSlot(slot: string) {
     const target = parseRankingSlot(slot);
     if (!target || !rows[target.index]) return;
-    if (target.part === "still") { uploadError = ""; pickerRow = target.index; }
+    if (target.part === "still") { uploadError = ""; openPicker(target.index); }
     else { logoError = ""; logoPickRow = target.index; logoPickInput?.click(); }
   }
   onMount(() => {
@@ -238,6 +232,8 @@
       const target = slot ? parseRankingSlot(slot) : null;
       if (!target || origin !== "preview" || !rows[target.index]) return;
       if (!compact) openRow = rows[target.index].id;
+      // A still goes straight to the picker; a logo shows its row.
+      if (target.part === "still" && uploadImage) { openPicker(target.index); return; }
       await tick();
       const row = root?.querySelector<HTMLElement>(`[data-row-index="${target.index}"]`);
       if (row) revealSlotControl(row);
@@ -337,7 +333,7 @@
           on:dragend={() => (dragFrom = dragOver = -1)}>
           <div class="rk-row__head">
             {#if !compact && !autoSorted}<span class="rk-grip" aria-hidden="true" title="Seret untuk memindah"><Icon name="move" size={16} /></span>{/if}
-            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${place + 1}`} aria-pressed={slots ? activeSlot?.index === index && activeSlot.part === "still" : undefined} {disabled} on:click={() => { selectSlot(index, "still"); uploadError = ""; pickerRow = index; }}>
+            <button type="button" class="rk-thumb" aria-label={`Pilih gambar baris ${place + 1}`} aria-pressed={slots ? activeSlot?.index === index && activeSlot.part === "still" : undefined} {disabled} on:click={() => { selectSlot(index, "still"); uploadError = ""; openPicker(index); }}>
               {#if urlOf(row.image)}<img src={urlOf(row.image)} alt="" style:object-position={`${row.cropX}% ${row.cropY}%`} />{:else}<Icon name="image" size={18} />{/if}
             </button>
             {#if compact}
@@ -380,7 +376,7 @@
                   </div>
                 {/if}
                 <div class="rk-actions">
-                  <button type="button" class="{buttonVariants({ variant: "outline" })}" {disabled} on:click={() => { selectSlot(index, "still"); uploadError = ""; pickerRow = index; }}><Icon name="image" size={15} />{row.image ? "Ganti gambar" : "Pilih gambar"}</button>
+                  <button type="button" class="{buttonVariants({ variant: "outline" })}" {disabled} on:click={() => { selectSlot(index, "still"); uploadError = ""; openPicker(index); }}><Icon name="image" size={15} />{row.image ? "Ganti gambar" : "Pilih gambar"}</button>
                   {#if row.image}<button type="button" class="{buttonVariants({ variant: "ghost" })}" {disabled} on:click={() => patchRow(index, { image: "" })}>Tanpa gambar</button>{/if}
                 </div>
               </div>
@@ -414,7 +410,7 @@
                   </label>
                 </div>
                 <input type="text" class="{ui.input}" aria-label={`Teks alternatif logo baris ${place + 1}`} placeholder="Nama judul (untuk teks alternatif)" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
-                <span class="text-muted-foreground text-xs">PNG transparan paling rapi. Logo tersimpan di branding workspace.{#if slots}{" "}Klik kotak logo, lalu tempel dengan Ctrl+V.{/if}</span>
+                <span class="text-muted-foreground text-xs">PNG transparan paling rapi. Logo tersimpan di branding workspace.{#if slots}{" "}Klik kotak logo, lalu tempel (Ctrl/⌘+V).{/if}</span>
                 {#if logoError && logoBusy < 0}<p class="text-destructive text-sm mb-0" role="alert">{logoError}</p>{/if}
               {/if}
 
@@ -453,36 +449,19 @@
   </section>
 </div>
 
-<dialog class="app-dialog app-dialog--lg app-dialog--sheet" aria-labelledby={id("picker-title")} use:modal={pickerRow >= 0} on:close={() => (pickerRow = -1)}>
-  <div class="app-dialog__content rk-picker">
-    <div class="app-dialog__header">
-      <h3 id={id("picker-title")} class="app-dialog__title">Gambar untuk baris {(placeOf.get(rows[pickerRow]?.id) ?? pickerRow) + 1}</h3>
-      <button type="button" class="{buttonVariants({ variant: "ghost", size: "icon-sm" })}" aria-label="Tutup pemilih gambar" on:click={() => (pickerRow = -1)}><Icon name="close" /></button>
-    </div>
-    <div class="app-dialog__body rk-picker__body">
-      {#if uploadImage}
-        <div class="rk-picker__upload">
-          <div><p class="font-bold mb-0">Unggah gambar baru</p><p class="text-muted-foreground text-xs mb-0">JPG, PNG, atau WebP · maksimal 20 MB{#if slots} · atau salin gambar lalu tekan Ctrl+V{/if}</p></div>
-          <button type="button" class="{buttonVariants({ variant: "outline" })}" disabled={uploading} on:click={() => uploadInput?.click()}><Icon name="upload" size={15} />{uploading ? "Mengunggah…" : "Unggah gambar"}</button>
-          <input bind:this={uploadInput} class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" on:change={uploadStill} />
-        </div>
-      {/if}
-      {#if uploadError}<p class="text-destructive text-sm mb-0" role="alert">{uploadError}</p>{/if}
-      {#if imageAssets.length === 0}
-        <p class="py-6 text-center text-muted-foreground mb-0">Belum ada gambar di konten ini. Unggah gambar atau ambil frame dari video.</p>
-      {:else}
-        <div class="rk-picker__grid" aria-label="Gambar konten">
-          {#each imageAssets as asset (asset.id)}
-            <button type="button" class="rk-picker__asset" aria-pressed={pickerRow >= 0 && rows[pickerRow]?.image === asset.id} on:click={() => { patchRow(pickerRow, { image: asset.id, cropX: 50, cropY: 50, zoom: 1 }); pickerRow = -1; }}>
-              <img src={`/api/storage/${asset.storageKey}`} alt="" />
-              <span>{asset.role === "frame" ? "Frame video" : asset.originalFilename || asset.id}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
-</dialog>
+<ImagePicker
+  bind:open={pickerOpen}
+  title={`Gambar untuk baris ${(placeOf.get(pickerRowData?.id ?? "") ?? pickerRow) + 1}`}
+  images={pickerList}
+  selectedId={pickerRowData?.image || ""}
+  onPick={(assetId) => { if (pickerRow >= 0) patchRow(pickerRow, { image: assetId, cropX: 50, cropY: 50, zoom: 1 }); }}
+  onUpload={uploadStill}
+  onRemove={() => { if (pickerRow >= 0) patchRow(pickerRow, { image: "" }); }}
+  crop={pickerRowData?.image ? { x: pickerRowData.cropX, y: pickerRowData.cropY, zoom: pickerRowData.zoom } : null}
+  onCrop={(value) => { if (pickerRow >= 0) patchRow(pickerRow, { cropX: value.x, cropY: value.y, zoom: value.zoom ?? 1 }); }}
+  cropAspect={2}
+  emptyText="Belum ada gambar di konten ini. Unggah gambar atau ambil frame dari video."
+/>
 
 <style>
   .rk { display: grid; gap: 1.25rem; min-width: 0; }
@@ -532,13 +511,4 @@
   .rk-logo__preview:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .rk-logo__preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .rk-pill-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
-  .rk-picker { max-height: min(46rem, 92dvh); }
-  .rk-picker__body { display: flex; min-height: 0; flex-direction: column; gap: 1rem; }
-  .rk-picker__upload { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .85rem; background: var(--muted); }
-  .rk-picker__upload button { min-height: 2.75rem; }
-  .rk-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .65rem; overflow-y: auto; padding: .2rem; }
-  .rk-picker__asset { overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); text-align: left; cursor: pointer; }
-  .rk-picker__asset:hover, .rk-picker__asset[aria-pressed="true"] { border-color: var(--foreground); }
-  .rk-picker__asset img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #18181b; }
-  .rk-picker__asset span { display: block; overflow: hidden; padding: .45rem; color: var(--foreground); font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 </style>

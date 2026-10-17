@@ -194,7 +194,7 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
       // Add a fifth row and give it an image from the picker, then remove it.
       await page.getByRole("button", { name: "Tambah baris" }).click();
       await page.getByRole("button", { name: "Pilih gambar baris 5" }).click();
-      await page.locator(".rk-picker__asset").nth(3).click();
+      await page.getByRole("dialog").getByRole("button", { name: /^Pakai / }).nth(3).click();
       await page.getByRole("textbox", { name: "Judul baris 5" }).fill("Baris Baru");
       await page.getByPlaceholder("9.6").last().fill("7.5");
       await until("five rows", async () => { const rows = await previewRows(page); return rows.length === 5 && rows[4].image && rows[4].title === "Baris Baru"; });

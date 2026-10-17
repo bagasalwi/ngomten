@@ -25,6 +25,9 @@
   import ReelsDesignControls from "./ReelsDesignControls.svelte";
   import ReelsDesignPreview from "./ReelsDesignPreview.svelte";
   import CompareMediaPicker from "./CompareMediaPicker.svelte";
+  import ImagePicker from "./editor/ImagePicker.svelte";
+  import { pickerImages } from "$lib/picker-images";
+  import { uploadLimitError } from "$lib/easy-create";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
@@ -372,6 +375,48 @@
 
   // Media added in this editor (Compare's media B: uploads and imported links) until the page reloads.
   let addedAssets: any[] = [];
+  // Main media can be uploaded right here (video or image), like Media B.
+  let mediaInput: HTMLInputElement;
+  let mediaUploading = false;
+  let mediaMessage = "";
+  async function uploadMainMedia(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || !content?.id) return;
+    mediaMessage = uploadLimitError([file]) || "";
+    if (mediaMessage) return;
+    mediaUploading = true;
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("accept", "video");
+      const response = await fetch(`/api/content/${content.id}/assets`, { method: "POST", body: form });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.asset) throw new Error(body.message || body.error || "Media gagal diunggah.");
+      addedAssets = [...addedAssets.filter((a) => a.id !== body.asset.id), body.asset];
+      config.mediaAssetId = body.asset.id;
+      triggerAutoSave();
+      mediaMessage = body.reused ? "File ini sudah ada di konten, dipakai sebagai media." : "Media terunggah dan dipakai.";
+    } catch (error) {
+      mediaMessage = error instanceof Error ? error.message : "Media gagal diunggah.";
+    } finally {
+      mediaUploading = false;
+    }
+  }
+  // The inset photo of the pop-culture reels: the shared image picker, with its focus point.
+  let insetPickerOpen = false;
+  async function uploadInset(file: File) {
+    if (!content?.id) throw new Error("Konten belum tersedia.");
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`/api/content/${content.id}/assets`, { method: "POST", body: form });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body.asset) throw new Error(body.message || body.error || "Gambar gagal diunggah.");
+    addedAssets = [...addedAssets.filter((a) => a.id !== body.asset.id), body.asset];
+    config.secondaryImage = body.asset.id;
+    triggerAutoSave();
+  }
   $: allAssets = [...(assets || []), ...addedAssets.filter((added) => !(assets || []).some((a) => a.id === added.id))];
   // Video frames (role "frame") are cover candidates, not media for the reel itself.
   $: sourceAssets = allAssets.filter((a) => !isRenderedRole(a.role) && a.role !== "frame");
@@ -1124,10 +1169,15 @@
           <ReelsDesignControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
 
-        <section class="ins-section reels-media">
+        <section class="ins-section reels-media relative">
           <div class="ins-heading"><h3>{isReelsCompare(config.layoutStyle) ? "Media A" : "Media sumber"}</h3><span class="text-muted-foreground text-xs">{sourceAssets.length} file</span></div>
+          <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} disabled={mediaUploading} on:click={() => mediaInput?.click()}>
+            <Icon name={mediaUploading ? "loader" : "upload"} size={15} class={mediaUploading ? "is-spinning" : ""} />{mediaUploading ? "Mengunggah…" : "Unggah video atau gambar"}
+          </button>
+          <input bind:this={mediaInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" on:change={uploadMainMedia} />
+          {#if mediaMessage}<p class="text-muted-foreground text-xs" role="status">{mediaMessage}</p>{/if}
           {#if sourceAssets.length === 0}
-            <p class="text-muted-foreground text-xs">Belum ada media. Tambahkan link atau unggah file di tab Sumber.</p>
+            <p class="text-muted-foreground text-xs">Belum ada media. Unggah video atau gambar di sini, atau tambahkan link di tab Sumber.</p>
           {:else}
             <div class="asset-choices">
               {#each sourceAssets as a}
@@ -1139,12 +1189,12 @@
             </div>
           {/if}
           {#if isPopCultureReel(config.layoutStyle)}
-            <label class="ins-label">Foto inset (opsional)
-              <select bind:value={config.secondaryImage} on:change={triggerAutoSave} class="{ui.select}">
-                <option value="">Tanpa inset</option>
-                {#each sourceAssets.filter(a => a.type === 'image') as asset}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
-              </select>
-            </label>
+            <div class="ins-label">
+              <span>Foto inset (opsional)</span>
+              <button type="button" class="choice" aria-haspopup="dialog" on:click={() => (insetPickerOpen = true)}>
+                <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{sourceAssets.find((a) => a.id === config.secondaryImage)?.originalFilename || (config.secondaryImage ? "Gambar" : "Tanpa inset")}</span><Icon name="chevron-right" size={14} />
+              </button>
+            </div>
             {#each ['cropX', 'cropY', ...(config.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
               <label class="ins-label">
                 <span class="ins-label-row"><span>{key.startsWith('secondary') ? 'Inset' : 'Media utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{(config as any)[key]}%</span></span>
@@ -1969,6 +2019,20 @@
       {#if isVideo && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle)}<SubtitleOverlay block={subtitleBlock(config.subtitles)} lines={subtitleLines} video={videoEl} pinned={pinnedSubtitle} />{/if}
   </svelte:fragment>
 </StudioShell>
+
+<ImagePicker
+  bind:open={insetPickerOpen}
+  title="Foto inset"
+  images={pickerImages(sourceAssets.filter((a) => a.type === "image"))}
+  selectedId={config.secondaryImage || ""}
+  onPick={(assetId) => { config.secondaryImage = assetId; triggerAutoSave(); }}
+  onUpload={uploadInset}
+  onRemove={() => { config.secondaryImage = ""; triggerAutoSave(); }}
+  removeLabel="Tanpa inset"
+  crop={config.secondaryImage ? { x: Number(config.secondaryCropX ?? 50), y: Number(config.secondaryCropY ?? 50) } : null}
+  onCrop={(value) => { config.secondaryCropX = value.x; config.secondaryCropY = value.y; triggerAutoSave(); }}
+  cropAspect={1}
+/>
 
 <style>
   .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; }

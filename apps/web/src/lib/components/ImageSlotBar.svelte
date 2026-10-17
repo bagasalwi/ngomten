@@ -28,7 +28,7 @@
         <button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={() => controller.clear()}>Selesai</button>
       </span>
     {:else}
-      <span class="slot-bar__hint"><Icon name="image" size={14} /><span class="slot-bar__hint--keys">Klik gambar di preview, lalu tempel dengan {mod}+V.</span><span class="slot-bar__hint--touch">Ketuk gambar di preview untuk menggantinya.</span></span>
+      <span class="slot-bar__hint"><Icon name="image" size={14} /><span class="slot-bar__hint--keys">Klik gambar di preview untuk menggantinya, atau tempel dengan {mod}+V.</span><span class="slot-bar__hint--touch">Ketuk gambar di preview untuk menggantinya.</span></span>
     {/if}
   </div>
   {#if state.status?.tone === "error"}

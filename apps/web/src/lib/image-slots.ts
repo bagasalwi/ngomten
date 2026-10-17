@@ -233,7 +233,7 @@ export function isTextField(element: Element | null): boolean {
 }
 
 /** Elements inside these keep the selection when pressed (the preview, the bar, the editor's slot controls, dialogs). */
-const KEEP_SELECTOR = "[data-image-slot-keep], dialog";
+const KEEP_SELECTOR = "[data-image-slot-keep], dialog, [role=\"dialog\"]";
 
 export interface ImageSlotsActionOptions { controller: ImageSlotController | null }
 
@@ -291,7 +291,7 @@ export function imageSlots(iframe: HTMLIFrameElement, options: ImageSlotsActionO
     void controller.paste(files, { source: "paste" });
   };
   const onKeydown = (event: KeyboardEvent) => {
-    if (!controller || event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (!controller || event.key !== "Escape" || document.querySelector("dialog[open], [role=\"dialog\"]")) return;
     controller.clear();
   };
   const onPointerdown = (event: PointerEvent) => {
