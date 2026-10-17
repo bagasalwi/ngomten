@@ -65,7 +65,7 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
       // The shell is up (at phone width the sidebar menu itself only exists while its sheet is open).
       await page.locator('[data-slot="sidebar-wrapper"]').waitFor({ state: "attached", timeout: 15000 });
     };
-    const navLabels = () => page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link").allInnerTexts();
+    const navLabels = () => page.locator("#sidebar-menu").getByRole("link").allInnerTexts();
     const navHeadings = () => page.locator('#sidebar-menu [data-sidebar="group-label"]').allInnerTexts();
 
     // Creator: Dashboard, Konten and Aset in the nav, no group headings (create is the "Buat konten" button).

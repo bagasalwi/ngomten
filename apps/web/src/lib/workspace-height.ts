@@ -12,8 +12,8 @@ export function workspaceHeight(node: HTMLElement) {
   let frame = 0;
   const measure = () => {
     const top = node.getBoundingClientRect().top + window.scrollY;
-    // Bottom gap = the page's own vertical padding (Tabler token, usually in rem), so the grid ends where the page does.
-    const padding = toPx(getComputedStyle(node).getPropertyValue('--tblr-page-padding-y'), 16);
+    // Bottom gap = the page's own vertical padding (--page-padding-y, usually in rem), so the grid ends where the page does.
+    const padding = toPx(getComputedStyle(node).getPropertyValue('--page-padding-y'), 16);
     node.style.setProperty('--workspace-height', `${Math.max(320, window.innerHeight - top - padding * 2)}px`);
   };
   const schedule = () => {

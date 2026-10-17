@@ -1,24 +1,12 @@
-/* Mokusocial is moving from Tabler UI (Bootstrap 5) to shadcn-svelte (Tailwind v4), page by page.
-   While both live side by side the cascade is layered:
-   - theme / base: Tailwind's theme and shadcn's base rules (Tailwind's preflight stays out until Tabler
-     is gone: Tabler's reboot is the base, and the preflight would turn every img/svg into a block);
-   - tabler: Tabler without the Bootstrap utilities Tailwind also generates (src/vendor/tabler.css,
-     scripts/tabler-css.ts), the studio vocabulary and the app rules below;
-   - utilities: Tailwind, so the shadcn components' utilities win over Tabler.
-   preview-utilities.css stays unlayered: the post mock-ups must never change. */
-@layer theme, base, tabler, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+/* Mokusocial UI: shadcn-svelte on Tailwind v4.
+   Layers: theme, base (Tailwind preflight + the rules below), components (studio vocabulary, slider),
+   utilities. preview-utilities.css stays unlayered: the post mock-ups must never change. */
+@import "tailwindcss";
 @import "tw-animate-css";
 /* shadcn-svelte's variants (data-open, data-active, … that ignore ="false") and utilities. */
 @import "shadcn-svelte/tailwind.css";
-@import "./vendor/tabler.css" layer(tabler);
-@import "./studio.css" layer(tabler);
+@import "./studio.css" layer(components);
 @import "./preview-utilities.css";
-
-/* Tabler component classes Tailwind would otherwise read as utilities (grid-column, visibility:
-   collapse, …). Removed with Tabler. */
-@source not inline("{col-{1,2,3,4,5,6,7,8,9,10,11,12,auto},collapse,container,table}");
 
 @custom-variant dark (&:is(.dark *));
 
@@ -143,10 +131,12 @@
   * { border-color: var(--border); outline-color: color-mix(in oklab, var(--ring) 50%, transparent); }
 }
 
-/* Tailwind's preflight, scoped to the shadcn components (their elements carry data-slot) until Tabler
-   is gone; the layer sits above Tabler's reboot and below the utilities. The sidebar wrapper and inset
-   are left out: the pages inside them are still Tabler. */
 @layer components {
+  /* Icons inside buttons and flex rows must never shrink. */
+  .lucide-icon { flex-shrink: 0; vertical-align: middle; }
+  .is-spinning { animation: app-spin 900ms linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }
+
   /* Native range drawn as shadcn's Slider: thin muted track, white thumb ringed in primary. */
   .ui-range { appearance: none; background: transparent; }
   .ui-range::-webkit-slider-runnable-track { height: .375rem; border-radius: 999px; background: var(--muted); }
@@ -158,92 +148,72 @@
   .ui-range:focus-visible { outline: none; }
 }
 
-@layer components {
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])),
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(*, ::before, ::after) {
-    box-sizing: border-box; margin: 0; padding: 0; border-width: 0; border-style: solid;
+@layer base {
+  :root {
+    /* Shell metrics shared with the studio (sticky stage offset on phones). */
+    --app-topbar-height: 3.5rem;
+    /* Page rhythm: vertical padding of the page body and the side gutter of its container. */
+    --page-padding-y: 1.5rem;
+    --page-gutter-x: 2rem;
+    /* Motion curve shared by the studio and editor transitions. */
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
   }
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(ul, ol, menu),
-  :where([data-slot]):where(ul, ol, menu) { list-style: none; }
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(h1, h2, h3, h4, h5, h6),
-  :where([data-slot]):where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; line-height: inherit; }
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(a),
-  :where([data-slot]):where(a) { color: inherit; text-decoration: inherit; }
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(button, input, select, textarea),
-  :where([data-slot]):where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; color: inherit; background-color: transparent; border-radius: 0; }
-  :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(img, svg, video),
-  :where([data-slot]):where(img, svg, video) { display: block; vertical-align: middle; }
+  @media (max-width: 767px) { :root { --page-padding-y: 1rem; --page-gutter-x: 1rem; } }
+
+  /* light-dark() colours and native controls follow the theme class mode-watcher sets. */
+  :root { color-scheme: light; }
+  :root.dark { color-scheme: dark; }
+  html, body { overflow-x: clip; }
+  body {
+    background: var(--background); color: var(--foreground); font-family: var(--font-sans);
+    font-size: .875rem; line-height: 1.4285714; font-feature-settings: "liga" 0, "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; touch-action: manipulation;
+  }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
+  textarea { resize: vertical; }
+  /* A fieldset legend sits in the flow like a label, so its margin spaces the controls below. */
+  legend { float: inline-start; width: 100%; }
+  legend + * { clear: inline-start; }
+  ::-webkit-color-swatch-wrapper { padding: 0; }
+
+  /* One focus ring for the whole app (shadcn's ring colour). */
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* Phones: 16px inputs stop iOS zooming. */
+  @media (max-width: 767px) { input, textarea, select { font-size: 16px; } }
+
+  /* Legacy reboot: the editors in /content/[id] (CarouselEditor, CanvaEditor, the Reels/Music/Highlight
+     panels) were drawn on Bootstrap's reboot: block-spaced headings and paragraphs, inline icons and
+     images. Everything outside a shadcn component ([data-slot]) keeps that look until the editors are
+     redesigned; the shell wrapper and inset do not count as components. */
+  h1:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), h2:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), h3:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), h4:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), h5:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), h6:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { margin-bottom: .5rem; font-weight: 600; line-height: 1.2; }
+  h1:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: 1.5rem; line-height: 2rem; }
+  h2:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: 1.25rem; line-height: 1.75rem; }
+  h3:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: 1rem; line-height: 1.5rem; }
+  h4:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: .875rem; line-height: 1.25rem; }
+  h5:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: .75rem; line-height: 1rem; }
+  h6:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: .625rem; line-height: 1rem; }
+  p:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), dl:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), ol:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), ul:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), figure:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), blockquote:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { margin-bottom: 1rem; }
+  ol:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), ul:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { padding-inline-start: 1.5rem; }
+  ol:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { list-style: decimal; }
+  ul:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { list-style: disc; }
+  ol ol:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), ol ul:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), ul ol:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), ul ul:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { margin-bottom: 0; }
+  img:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), svg:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), video:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), canvas:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), iframe:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { display: inline; vertical-align: middle; }
+  small:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-size: .875em; }
+  label:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), output:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { display: inline-block; }
+  hr:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { margin-block: 2rem; border-top: 1px solid; opacity: .119; }
+  code:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { padding: 2px 4px; border-radius: .5rem; background: var(--muted); color: color-mix(in oklab, var(--foreground) 70%, transparent); font-size: .857em; }
+  kbd:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { padding: .25rem .5rem; border-radius: 4px; background: var(--muted); color: var(--muted-foreground); font-size: .75rem; }
+  button:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), input:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), select:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), textarea:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-weight: 400; font-feature-settings: normal; }
+  b:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)), strong:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { font-weight: 600; }
+  legend:not(:where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]), [data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"]) *)) { margin-bottom: .5rem; }
 }
 
-@layer tabler {
-/* Tabler UI 1.6.1, repainted with the shadcn neutral palette so the pages that still use Tabler match
-   the shadcn shell (light-dark() follows the color-scheme Tabler and mode-watcher set). */
-:root {
-  --tblr-primary: light-dark(#171717, #e5e5e5);
-  --tblr-primary-rgb: 23, 23, 23;
-  --tblr-primary-fg: light-dark(#fafafa, #171717);
-  --tblr-primary-darken: light-dark(#2e2e2e, #cfcfcf);
-  --tblr-link-color: var(--tblr-body-color);
-  --tblr-link-hover-color: var(--tblr-body-color);
-  --tblr-font-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --tblr-font-monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --tblr-body-color: light-dark(#0a0a0a, #fafafa);
-  --tblr-secondary: light-dark(#737373, #a3a3a3);
-  --tblr-secondary-color: light-dark(#737373, #a3a3a3);
-  --tblr-body-bg: light-dark(#ffffff, #0a0a0a);
-  --tblr-bg-surface: light-dark(#ffffff, #171717);
-  --tblr-bg-surface-secondary: light-dark(#f5f5f5, #262626);
-  --tblr-bg-surface-tertiary: light-dark(#f5f5f5, #262626);
-  --tblr-border-color: light-dark(#e5e5e5, #2e2e2e);
-  --tblr-border-color-translucent: light-dark(#e5e5e5, #2e2e2e);
-  --tblr-border-color-active: light-dark(#d4d4d4, #404040);
-  --tblr-border-radius: .5rem;
-  --tblr-border-radius-lg: .625rem;
-  --tblr-box-shadow-card: 0 1px 2px 0 rgb(0 0 0 / .05);
-
-  /* Shell metrics shared with the studio (sticky stage offset on phones). */
-  --app-topbar-height: 3.5rem;
-
-  /* Motion curve shared by the studio and editor transitions. */
-  --ease-out: cubic-bezier(.2, .8, .2, 1);
-}
-
-html, body { overflow-x: clip; }
-
-/* Bare <button>s (custom tabs, tiles, chips) start unstyled; any class (.btn, .nav-link, …) wins
-   because :where() has zero specificity. */
-:where(button) { padding: 0; border: 0; background: transparent; color: inherit; }
-
-/* One focus ring for the whole app (shadcn's ring colour). */
-:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* Phones: 16px inputs stop iOS zooming; every tap target is at least 44px. */
-@media (max-width: 767px) {
-  :root { --tblr-page-padding-y: 1rem; }
-  :where(input, textarea, select) { font-size: 16px; }
-  .btn:not(.btn-sm), .form-control, .form-select, .nav-link, .dropdown-item, .list-group-item-action { min-height: 2.75rem; }
-  .btn-sm { min-height: 2.25rem; }
-}
-
-/* Icons inside buttons and flex rows must never shrink. */
-.tabler-icon, .lucide-icon { flex-shrink: 0; vertical-align: middle; }
-
-.is-spinning { animation: app-spin 900ms linear infinite; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
-.min-w-0 { min-width: 0; }
-.d-contents { display: contents; }
-.tabular-nums { font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }
 
-}
-
-/* Phones: 16px inputs stop iOS zooming; tap targets on the shadcn controls are at least 44px (36px for
-   the small ones), the same rule the Tabler controls follow above. Unlayered so it holds over the
-   size utilities; min-height never shrinks a control that is already taller. */
+/* Phones: tap targets on the shadcn controls are at least 44px (36px for the small ones) and their text is
+   16px (no iOS zoom). Unlayered so it
+   holds over the size utilities; min-height never shrinks a control that is already taller. */
 @media (max-width: 767px) {
   :where([data-slot="button"], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"]) { min-height: 2.75rem; }
   :where([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) { font-size: 16px; }

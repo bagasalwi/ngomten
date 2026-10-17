@@ -88,7 +88,7 @@ test("Reels editor persists customization and scrubs the card independently of t
     await mkdir("docs/validation/editor-workspace/reels", { recursive: true });
     for (const [name, width, height, dark] of [["desktop", 1440, 1100, false], ["mobile", 390, 844, false], ["mobile-dark", 390, 844, true]] as const) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(dark => document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light'), dark);
+      await page.evaluate(dark => document.documentElement.classList.toggle('dark', dark), dark);
       await page.waitForTimeout(200);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.evaluate(() => { window.scrollTo(0, 0); const panel = document.querySelector(".canva-preview-panel"); if (panel) panel.scrollTop = 0; });
@@ -97,7 +97,7 @@ test("Reels editor persists customization and scrubs the card independently of t
     // Repeat seeking, pause, replay and loop against a real HTML video clock.
     // The scrubber is a wide-screen control; phones keep the play buttons only.
     await page.setViewportSize({ width: 1440, height: 1100 });
-    await page.evaluate(() => document.documentElement.setAttribute('data-bs-theme', 'light'));
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
     await page.evaluate(() => { localStorage.setItem('use-video', '1'); localStorage.removeItem('reels-config'); });
     await page.reload();
     await page.waitForFunction(() => { const v = document.querySelector('video'); return v && v.readyState >= 2; });

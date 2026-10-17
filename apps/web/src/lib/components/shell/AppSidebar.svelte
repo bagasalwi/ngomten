@@ -42,6 +42,8 @@
 </script>
 
 <Sidebar.Root collapsible="icon">
+  <!-- One landmark for the whole sidebar (brand, workspace, menu, account), so nothing sits outside a region. -->
+  <nav aria-label="Navigasi utama" class="contents">
   <Sidebar.Header>
     <Sidebar.Menu>
       <Sidebar.MenuItem>
@@ -61,7 +63,6 @@
   </Sidebar.Header>
 
   <Sidebar.Content id="sidebar-menu">
-    <nav aria-label="Navigasi utama" class="contents">
       {#each groups as group (group.key)}
         <Sidebar.Group>
           {#if group.heading}<Sidebar.GroupLabel>{group.heading}</Sidebar.GroupLabel>{/if}
@@ -81,7 +82,6 @@
           </Sidebar.Menu>
         </Sidebar.Group>
       {/each}
-    </nav>
   </Sidebar.Content>
 
   <Sidebar.Footer>
@@ -147,5 +147,6 @@
       </Sidebar.MenuItem>
     </Sidebar.Menu>
   </Sidebar.Footer>
+  </nav>
   <Sidebar.Rail />
 </Sidebar.Root>

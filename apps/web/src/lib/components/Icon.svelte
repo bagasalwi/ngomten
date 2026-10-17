@@ -78,33 +78,35 @@
   import XIcon from "@lucide/svelte/icons/x";
   import ZapIcon from "@lucide/svelte/icons/zap";
   import DotIcon from "@lucide/svelte/icons/dot";
-  import IconBrandFacebook from "@tabler/icons-svelte/icons/brand-facebook";
-  import IconBrandInstagram from "@tabler/icons-svelte/icons/brand-instagram";
-  import IconBrandTiktok from "@tabler/icons-svelte/icons/brand-tiktok";
-  import IconBrandX from "@tabler/icons-svelte/icons/brand-x";
-  import IconBrandYoutube from "@tabler/icons-svelte/icons/brand-youtube";
 
   /** App-level icon names (kept stable for callers) → icon components. */
   const ICONS: Record<string, any> = {
     "chevron-left": ChevronLeftIcon, "chevron-right": ChevronRightIcon, "chevron-down": ChevronDownIcon, "chevron-up": ChevronUpIcon, "arrow-left": ArrowLeftIcon, "dashboard": LayoutDashboardIcon, "content": FolderIcon, "folder": FolderIcon, "publishing": RocketIcon, "rocket": RocketIcon, "templates": LayoutTemplateIcon, "palette": PaletteIcon, "captions": PencilIcon, "pen": PencilIcon, "edit": PencilIcon, "assets": ImageIcon, "image": ImageIcon, "photo": ImageIcon, "carousel": GalleryHorizontalIcon, "jobs": ListTodoIcon, "gear": SettingsIcon, "cog": SettingsIcon, "settings": SettingsIcon, "sliders": SlidersHorizontalIcon, "menu": MenuIcon, "newspaper": NewspaperIcon, "news": NewspaperIcon, "siren": TriangleAlertIcon, "alert-triangle": TriangleAlertIcon, "warning": TriangleAlertIcon, "columns": Columns2Icon, "split": Columns2Icon, "film": FilmIcon, "reel": FilmIcon, "video": VideoIcon, "shield": ShieldIcon, "safe-zone": ShieldIcon, "coffee": CoffeeIcon, "search": SearchIcon, "zap": ZapIcon, "lightning": ZapIcon, "sparkles": SparklesIcon, "sun": SunIcon, "moon": MoonIcon, "download": DownloadIcon, "upload": UploadIcon, "play": PlayIcon, "pause": PauseIcon, "send": SendIcon, "paper-plane": SendIcon, "copy": CopyIcon, "check": CheckIcon, "flag": FlagIcon, "heart": HeartIcon, "like": HeartIcon, "message": MessageCircleIcon, "comment": MessageCircleIcon, "share": Share2Icon, "music": ListMusicIcon, "audio": ListMusicIcon, "inbox": InboxIcon, "check-circle": CircleCheckIcon, "x-circle": CircleXIcon, "plus": PlusIcon, "minus": MinusIcon, "clock": ClockIcon, "lock": LockIcon, "user": UserIcon, "users": UsersIcon, "eye": EyeIcon, "eye-off": EyeOffIcon, "log-out": LogOutIcon, "logout": LogOutIcon, "trash": TrashIcon, "trash-2": TrashIcon, "delete": TrashIcon, "refresh": RefreshCwIcon, "close": XIcon, "more": EllipsisIcon, "external-link": ExternalLinkIcon, "maximize": MaximizeIcon, "info": InfoIcon, "volume": Volume2Icon, "volume-off": VolumeXIcon, "move": MoveIcon, "activity": ActivityIcon, "rss": RssIcon, "sources": RssIcon, "workspace": BuildingIcon, "workspaces": BuildingIcon, "selector": ChevronsUpDownIcon, "brand": IdCardIcon, "bank": LandmarkIcon, "website": GlobeIcon, "add-template": CopyPlusIcon, "arrow-up": ArrowUpIcon, "arrow-down": ArrowDownIcon, "monitor": MonitorIcon, "panel-left": PanelLeftIcon, "loader": LoaderCircleIcon,
   };
-  const BRANDS: Record<string, any> = {
-    instagram: IconBrandInstagram, facebook: IconBrandFacebook, tiktok: IconBrandTiktok, youtube: IconBrandYoutube, x: IconBrandX, twitter: IconBrandX,
+  /** Brand marks (Lucide ships none): path data from Tabler Icons (MIT), drawn as outline strokes. */
+  const BRAND_PATHS: Record<string, string[]> = {
+    instagram: ["M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4l0 -10", "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 0 0 -7 0", "M17 7v.01"],
+    facebook: ["M7 10v4h3v7h4v-7h3l1 -4h-4v-2a1 1 0 0 1 1 -1h3v-4h-3a5 5 0 0 0 -5 5v2h-3"],
+    tiktok: ["M21 7.917v4.034a9.948 9.948 0 0 1 -5 -1.951v4.5a6.5 6.5 0 1 1 -8 -6.326v4.326a2.5 2.5 0 1 0 4 2v-11.5h4.083a6.005 6.005 0 0 0 4.917 4.917"],
+    youtube: ["M2 8a4 4 0 0 1 4 -4h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12a4 4 0 0 1 -4 -4v-8", "M10 9l5 3l-5 3l0 -6"],
+    x: ["M4 4l11.733 16h4.267l-11.733 -16l-4.267 0", "M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"],
   };
+  BRAND_PATHS.twitter = BRAND_PATHS.x;
 </script>
 
 <script lang="ts">
   let { name, size = 16, class: className = "" }: { name: string; size?: number | string; class?: string } = $props();
 
   const px = $derived(typeof size === "number" ? size : parseFloat(String(size)) || 16);
-  const brand = $derived(BRANDS[name]);
+  const brand = $derived(BRAND_PATHS[name]);
   const Component = $derived(ICONS[name] ?? DotIcon);
-  $effect(() => { if (import.meta.env.DEV && !ICONS[name] && !BRANDS[name]) console.warn(`[Icon] unknown icon name "${name}"`); });
+  $effect(() => { if (import.meta.env.DEV && !ICONS[name] && !BRAND_PATHS[name]) console.warn(`[Icon] unknown icon name "${name}"`); });
 </script>
 
 {#if brand}
-  {@const Brand = brand}
-  <Brand size={px} stroke={2} class={className} aria-hidden="true" />
+  <svg xmlns="http://www.w3.org/2000/svg" width={px} height={px} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class={["lucide-icon", className]} aria-hidden="true">
+    {#each brand as d (d)}<path {d} />{/each}
+  </svg>
 {:else}
   <Component size={px} strokeWidth={2} class={className} aria-hidden="true" />
 {/if}

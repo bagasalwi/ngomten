@@ -9,7 +9,7 @@
     <link href="/fonts/google/app.css" rel="stylesheet">
     <script>
       // Theme before first paint: mode-watcher's key (light/dark/system, default system); the old
-      // "theme" key (light/dark) is carried over once. Tabler reads data-bs-theme, shadcn the .dark class.
+      // "theme" key (light/dark) is carried over once.
       (function() {
         try {
           var key = 'mode-watcher-mode', root = document.documentElement;
@@ -17,7 +17,6 @@
           var old = localStorage.getItem('theme');
           if (!mode && (old === 'light' || old === 'dark')) { mode = old; localStorage.setItem(key, old); }
           var dark = mode === 'dark' || ((!mode || mode === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          root.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
           root.classList.toggle('dark', dark);
           root.style.colorScheme = dark ? 'dark' : 'light';
         } catch (_) {}

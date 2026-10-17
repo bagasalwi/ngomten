@@ -195,11 +195,11 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     for(const [width,height] of [[1920,1080],[1440,1000],[1024,768],[768,1024],[414,896],[375,812],[320,740]]) {
       await page.setViewportSize({width,height}); await page.locator('.carousel-preview').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      expect(await page.evaluate(()=>{const w=document.querySelector('.page-wrapper') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
+      expect(await page.evaluate(()=>{const w=document.querySelector('[data-slot="sidebar-inset"]') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:`docs/validation/editor-workspace/carousel-${width}.png`,fullPage:true});
     }
-    await page.evaluate(()=>document.documentElement.setAttribute('data-bs-theme','dark'));
+    await page.evaluate(()=>document.documentElement.classList.add('dark'));
     await page.screenshot({path:'docs/validation/editor-workspace/carousel-dark.png',fullPage:true});
     // Creation sends the same identity for every transport.
     await page.goto(`http://localhost:3138/${prefix}.html?mode=create`);
@@ -246,7 +246,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
       for (const width of [1920,375]) {
         await page.setViewportSize({width,height:1080});
         await page.waitForTimeout(100);
-        expect(await page.evaluate(()=>{const w=document.querySelector('.page-wrapper') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
+        expect(await page.evaluate(()=>{const w=document.querySelector('[data-slot="sidebar-inset"]') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
         if (['create','settings','catalog','login'].includes(mode)) await page.screenshot({path:`docs/validation/editor-workspace/${mode}-${width}.png`,fullPage:true});
       }

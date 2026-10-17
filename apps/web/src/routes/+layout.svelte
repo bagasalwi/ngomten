@@ -3,7 +3,7 @@
   import { navigating, page } from "$app/stores";
   import { goto } from "$app/navigation";
   import { untrack, type Snippet } from "svelte";
-  import { ModeWatcher, mode } from "mode-watcher";
+  import { ModeWatcher } from "mode-watcher";
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -86,9 +86,6 @@
   let sidebarOpen = $state(untrack(() => !isContentWorkspace));
   $effect.pre(() => { const fold = isContentWorkspace; untrack(() => { sidebarOpen = !fold; }); });
 
-  // Tabler (pages not yet on shadcn) reads data-bs-theme; mode-watcher sets the .dark class.
-  $effect(() => { if (mode.current) document.documentElement.setAttribute("data-bs-theme", mode.current); });
-
   let helpOpen = $state(false);
   let pendingGo = 0;
 
@@ -140,7 +137,7 @@
       onShortcutHelp={() => (helpOpen = true)}
     />
 
-    <Sidebar.Inset class={["page-wrapper min-w-0", isContentWorkspace && "page--workspace"]}>
+    <Sidebar.Inset class={["min-w-0", isContentWorkspace && "page--workspace"]}>
       <!-- Phones: an app bar (the studio's sticky stage sits right below its 3.5rem). -->
       <header class="bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur md:hidden">
         <Sidebar.Trigger class="size-10" aria-label="Menu" />
@@ -161,8 +158,8 @@
         </div>
       {/if}
 
-      <main class={["page-body", !isContentWorkspace && "max-sm:pb-18"]} aria-busy={$navigating ? "true" : undefined}>
-        <div class={isContentWorkspace ? "container-fluid" : "container-xl"}>
+      <main class={["page-body my-(--page-padding-y)", !isContentWorkspace && "max-sm:pb-18"]} aria-busy={$navigating ? "true" : undefined}>
+        <div class={["w-full px-[calc(var(--page-gutter-x)/2)]", !isContentWorkspace && "mx-auto max-w-[1320px]"]}>
           {@render children()}
         </div>
       </main>
@@ -178,7 +175,7 @@
 
 <style>
   /* Studio workspace: tighter page padding so the one-screen grid keeps its height. */
-  :global(.page--workspace) { --tblr-page-padding-y: .75rem; }
+  :global(.page--workspace) { --page-padding-y: .75rem; }
   .app-route-loading__bar { animation: app-route-loading 1.1s ease-in-out infinite; }
   @keyframes app-route-loading { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
   @media (prefers-reduced-motion: reduce) { .app-route-loading__bar { animation: none; width: 100%; opacity: .6; } }

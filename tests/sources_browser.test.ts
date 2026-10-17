@@ -111,7 +111,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     const heights = await page.locator(".source-row__actions button").evaluateAll((buttons: HTMLElement[]) => buttons.map((button) => button.getBoundingClientRect().height));
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
     if (shots) await page.screenshot({ path: `${shots}/sources-375.png`, fullPage: true });
-    await page.evaluate(() => document.documentElement.setAttribute("data-bs-theme", "dark"));
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
     if (shots) await page.screenshot({ path: `${shots}/sources-375-dark.png`, fullPage: true });
     await page.goto(`http://localhost:${port}/${prefix}.html?mode=empty`);
     await page.getByText("Belum ada sumber").waitFor();

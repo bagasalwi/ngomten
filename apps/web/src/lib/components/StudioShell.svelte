@@ -93,7 +93,7 @@
       <slot name="results" />
     </div>
 
-    <aside class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
+    <section class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
       {#if inTemplateView}
         <div class="studio-template-head">
           <h3 class="studio-template-head__title">Pilih template</h3>
@@ -120,7 +120,7 @@
       <div class="studio-inspector__body" id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
         <slot name="inspector" />
       </div>
-    </aside>
+    </section>
   </div>
 </section>
 
@@ -181,8 +181,8 @@
     .studio-toolbar__primary { display: none; }
     .studio-stage {
       position: sticky; top: var(--app-topbar-height, 4.25rem); z-index: 20; gap: .5rem;
-      /* Bleeds to the screen edge by exactly the container gutter (Tabler: half of --tblr-gutter-x). */
-      margin-inline: calc(var(--tblr-gutter-x, 1rem) * -.5); padding: .5rem calc(var(--tblr-gutter-x, 1rem) * .5); background: color-mix(in srgb, var(--background) 96%, transparent);
+      /* Bleeds to the screen edge by exactly the container gutter (half of --page-gutter-x). */
+      margin-inline: calc(var(--page-gutter-x) * -.5); padding: .5rem calc(var(--page-gutter-x) * .5); background: color-mix(in srgb, var(--background) 96%, transparent);
       backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
     }
     .studio-stage__toggle {

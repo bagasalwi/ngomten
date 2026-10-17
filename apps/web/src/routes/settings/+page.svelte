@@ -129,7 +129,7 @@
       isDeletingAll = false;
     }
   }
-  const code = "bg-muted rounded px-1 font-mono text-[0.8em]";
+  const code = "bg-muted text-foreground/70 rounded px-1 font-mono text-[0.8em]";
 </script>
 
 <svelte:head><title>Pengaturan · Mokusocial</title></svelte:head>

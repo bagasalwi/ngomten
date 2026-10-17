@@ -23,8 +23,6 @@
     "@mokusocial/template-engine": "workspace:*",
     "@mokusocial/transcription": "workspace:*",
     "@mokusocial/video-renderer": "workspace:*",
-    "@tabler/core": "1.6.1",
-    "@tabler/icons-svelte": "^3.49.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.38.3",
     "kuromoji": "0.1.2",

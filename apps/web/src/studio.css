@@ -1,7 +1,7 @@
 /* Studio vocabulary shared by the Reels, Carousel and Easy editors, built on shadcn tokens.
    shadcn paints the controls (buttonVariants, $lib/ui-classes);
    these classes only add the inspector's layout rhythm and a few studio-only widgets.
-   Unlayered on purpose: Bootstrap's reboot is unlayered and would beat any @layer rule. */
+   Imported into the components layer, so Tailwind utilities on the same element win. */
 
 /* --- Inspector layout ------------------------------------------------------------------ */
 .ins-stack { display: grid; gap: 1.5rem; min-width: 0; }
