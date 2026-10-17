@@ -86,8 +86,8 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     // --- Brand kit page ---
     await go("page");
     await page.getByRole("heading", { name: "Brand kit", exact: true }).waitFor();
-    expect(await page.locator("article.card").count()).toBe(2);
-    expect(await page.locator("article.card").first().textContent()).toContain("Default");
+    expect(await page.getByRole("article").count()).toBe(2);
+    expect(await page.getByRole("article").first().textContent()).toContain("Default");
     await page.screenshot({ path: `${shots}/brand-kit-page-1440.png`, fullPage: true });
     await page.getByRole("button", { name: "Buat dari brand workspace" }).first().click();
     const editor = page.getByRole("dialog", { name: "Brand kit baru" });
@@ -101,18 +101,18 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     await editor.getByLabel("Teks footer").fill("@animekultur");
     await editor.frameLocator("iframe").locator("h1").waitFor();
     await page.waitForTimeout(300);
-    await editor.locator(".modal-body").evaluate((el: HTMLElement) => { el.scrollTop = 0; });
+    await editor.locator(".brand-kit-form").evaluate((el: HTMLElement) => { el.scrollTop = 0; });
     await page.screenshot({ path: `${shots}/brand-kit-editor-1440.png` });
     await editor.getByRole("button", { name: "Simpan brand kit" }).click();
     await page.getByText("Brand kit “Kampanye Anime” dibuat.").waitFor();
     const created = writes.find((w) => w[0] === "POST")[1];
     expect(created).toMatchObject({ name: "Kampanye Anime", isDefault: false, config: { categoryBackground: "#7C3AED", categoryText: "#FFFFFF", headlineFont: "barlow-condensed", footer: { type: "text", text: "@animekultur" } } });
-    expect(await page.locator("article.card").count()).toBe(3);
+    expect(await page.getByRole("article").count()).toBe(3);
     await page.getByRole("article", { name: "Brand kit Ngobrolin Kultur" }).getByRole("button", { name: "Jadikan default" }).click();
     await page.getByText("“Ngobrolin Kultur” sekarang brand kit default.").waitFor();
-    expect(await page.locator("article.card").first().getAttribute("aria-label")).toBe("Brand kit Ngobrolin Kultur");
+    expect(await page.getByRole("article").first().getAttribute("aria-label")).toBe("Brand kit Ngobrolin Kultur");
     await page.getByRole("button", { name: "Hapus brand kit Kampanye Anime" }).click();
-    await page.getByRole("dialog", { name: "Hapus brand kit?" }).getByRole("button", { name: "Hapus", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Hapus brand kit?" }).getByRole("button", { name: "Hapus", exact: true }).click();
     await page.getByText("Brand kit “Kampanye Anime” dihapus.").waitFor();
     expect(writes.map((w) => w[0])).toEqual(["POST", "PATCH", "DELETE"]);
     await page.setViewportSize({ width: 375, height: 812 });

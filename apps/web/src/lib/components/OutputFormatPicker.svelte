@@ -1,22 +1,35 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import Icon from "./Icon.svelte";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
+  import { cn } from "$lib/utils.js";
   import { DEFAULT_OUTPUT_TEMPLATE, OUTPUT_FORMATS, orderOutputRequests, templatesForFormat, type OutputFormat, type OutputRequest, type WorkspaceTemplateChoice } from "$lib/output-formats";
 
-  /** Chosen outputs, in display order (Reels, Carousel, Gambar tunggal). */
-  export let value: OutputRequest[] = [];
-  /** 1 when the source already makes an output by default, so one always stays chosen. */
-  export let minSelected = 1;
-  /** The workspace's templates (listWorkspaceTemplates): only the enabled ones are offered, under their names. */
-  export let workspaceTemplates: WorkspaceTemplateChoice[] | null = null;
-  export let disabled = false;
-  /** Extra hint per format, e.g. that a single image uses the first upload. */
-  export let notes: Partial<Record<OutputFormat, string>> = {};
-  export let legend = "Buat juga";
-  export let hint = "Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.";
+  let {
+    value = $bindable([]),
+    minSelected = 1,
+    workspaceTemplates = null,
+    disabled = false,
+    notes = {},
+    legend = "Buat juga",
+    hint = "Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.",
+  }: {
+    /** Chosen outputs, in display order (Reels, Carousel, Gambar tunggal). */
+    value?: OutputRequest[];
+    /** 1 when the source already makes an output by default, so one always stays chosen. */
+    minSelected?: number;
+    /** The workspace's templates (listWorkspaceTemplates): only the enabled ones are offered, under their names. */
+    workspaceTemplates?: WorkspaceTemplateChoice[] | null;
+    disabled?: boolean;
+    /** Extra hint per format, e.g. that a single image uses the first upload. */
+    notes?: Partial<Record<OutputFormat, string>>;
+    legend?: string;
+    hint?: string;
+  } = $props();
 
   const dispatch = createEventDispatcher<{ change: OutputRequest[] }>();
-  $: options = OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, workspaceTemplates) }));
+  const options = $derived(OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, workspaceTemplates) })));
 
   function emit(next: OutputRequest[]) {
     value = orderOutputRequests(next);
@@ -38,50 +51,35 @@
   }
 </script>
 
-<fieldset class="output-plan" {disabled}>
-  <legend class="form-label mb-1">{legend}</legend>
-  <p class="form-hint mt-0 mb-2">{hint}</p>
-  <div class="output-plan__grid">
+<fieldset class="m-0 grid min-w-0 gap-2 border-0 p-0" {disabled}>
+  <legend class="mb-1 text-sm font-medium">{legend}</legend>
+  <p class="text-muted-foreground text-xs">{hint}</p>
+  <div class="grid gap-2 md:grid-cols-3">
     {#each options as option (option.id)}
       {@const selected = value.find((request) => request.format === option.id)}
       {@const locked = !!selected && value.length <= minSelected}
-      <div class="output-plan__item" class:is-selected={!!selected}>
-        <button type="button" class="output-plan__toggle" aria-pressed={!!selected} aria-describedby={locked ? "output-plan-min" : undefined} disabled={!selected && !option.templates.length} on:click={() => toggle(option.id, option.templates)}>
-          <span class="output-plan__check" aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={14} /></span>
+      <!-- Selected outputs are marked in ink, never in an accent colour. -->
+      <div class={cn("bg-card grid min-w-0 content-start gap-2 rounded-lg border p-2", selected && "border-foreground ring-foreground ring-1")}>
+        <button type="button" class="hover:bg-accent focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-2.5 rounded-md p-1 text-left outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-60"
+          aria-pressed={!!selected} aria-describedby={locked ? "output-plan-min" : undefined} disabled={disabled || (!selected && !option.templates.length)} onclick={() => toggle(option.id, option.templates)}>
+          <span class={cn("grid size-5 shrink-0 place-items-center rounded border", selected ? "border-foreground bg-foreground text-background" : "text-muted-foreground")} aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={14} /></span>
           <Icon name={option.icon} size={18} />
-          <span class="min-w-0"><strong>{option.label}</strong><small>{option.templates.length ? option.hint : "Belum ada template aktif di workspace ini"}</small></span>
+          <span class="min-w-0">
+            <strong class="block text-[0.8125rem] leading-tight font-semibold">{option.label}</strong>
+            <small class="text-muted-foreground block text-xs leading-snug">{option.templates.length ? option.hint : "Belum ada template aktif di workspace ini"}</small>
+          </span>
         </button>
         {#if selected}
-          <label class="output-plan__template">
-            <span class="visually-hidden">Template {option.label}</span>
-            <select class="form-select" value={selected.templateId} on:change={(event) => setTemplate(option.id, event.currentTarget.value)}>
-              {#each option.templates as template (template.id)}<option value={template.id}>{template.name}</option>{/each}
-            </select>
-          </label>
-          {#if notes[option.id]}<p class="form-hint m-0">{notes[option.id]}</p>{/if}
+          <Label class="sr-only" for={`output-template-${option.id}`}>Template {option.label}</Label>
+          <NativeSelect.Root id={`output-template-${option.id}`} class="w-full" value={selected.templateId} {disabled} onchange={(event) => setTemplate(option.id, event.currentTarget.value)}>
+            {#each option.templates as template (template.id)}<NativeSelect.Option value={template.id}>{template.name}</NativeSelect.Option>{/each}
+          </NativeSelect.Root>
+          {#if notes[option.id]}<p class="text-muted-foreground text-xs">{notes[option.id]}</p>{/if}
         {/if}
       </div>
     {/each}
   </div>
-  <p class="form-hint mb-0 mt-2" id="output-plan-min">
+  <p class="text-muted-foreground text-xs" id="output-plan-min">
     {#if minSelected > 0}Minimal satu output tetap dipilih.{:else}Opsional. Tanpa pilihan, hanya caption yang dibuat; output bisa ditambahkan nanti.{/if}
   </p>
 </fieldset>
-
-<style>
-  .output-plan { min-width: 0; margin: 0; padding: 0; border: 0; }
-  .output-plan__grid { display: grid; gap: .5rem; }
-  @media (min-width: 768px) { .output-plan__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .output-plan__item { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius-lg, .5rem); background: var(--tblr-bg-surface); }
-  /* Selected toggles are ink, never terracotta (DESIGN.md: The One Voice Rule). */
-  .output-plan__item.is-selected { border-color: var(--tblr-body-color); box-shadow: inset 0 0 0 1px var(--tblr-body-color); }
-  .output-plan__toggle { display: flex; width: 100%; min-height: 2.75rem; align-items: center; gap: .6rem; padding: .25rem; border: 0; border-radius: .375rem; background: transparent; color: var(--tblr-body-color); text-align: left; cursor: pointer; }
-  .output-plan__toggle:hover { background: var(--tblr-bg-surface-secondary); }
-  .output-plan__toggle:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
-  .output-plan__toggle strong { display: block; font-size: .8125rem; font-weight: 700; line-height: 1.3; }
-  .output-plan__toggle small { display: block; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.35; }
-  .output-plan__check { display: inline-grid; width: 1.25rem; height: 1.25rem; flex-shrink: 0; place-items: center; border: 1px solid var(--tblr-border-color-active); border-radius: .3rem; color: var(--tblr-secondary-color); }
-  .output-plan__toggle[aria-pressed="true"] .output-plan__check { border-color: var(--tblr-body-color); background: var(--tblr-body-color); color: var(--tblr-bg-surface); }
-  .output-plan__template { display: block; min-width: 0; margin: 0; }
-  fieldset:disabled .output-plan__toggle, .output-plan__toggle:disabled { cursor: not-allowed; opacity: .6; }
-</style>

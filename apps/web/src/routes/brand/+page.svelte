@@ -1,7 +1,15 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
+  import { untrack } from "svelte";
+  import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
   import HexColorControl from "$lib/components/HexColorControl.svelte";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
@@ -11,19 +19,18 @@
     type WorkspaceBrand,
   } from "@mokusocial/template-engine";
 
-  export let data: { savedBrand: WorkspaceBrand };
+  let { data }: { data: { savedBrand: WorkspaceBrand } } = $props();
 
-  let brand: WorkspaceBrand = { ...data.savedBrand };
-  let saved = JSON.stringify(data.savedBrand);
-  $: dirty = JSON.stringify(brand) !== saved;
-  $: workspaceName = $page.data?.workspace?.name || brand.name || "workspace ini";
-  $: gaps = brandGaps(brand);
-  $: socialsPreview = brandSocialFooterHtml(brand, { fontSize: "14px", color: "currentColor", justify: "flex-start" });
+  let brand = $state<WorkspaceBrand>(untrack(() => ({ ...data.savedBrand })));
+  let saved = $state(untrack(() => JSON.stringify(data.savedBrand)));
+  const dirty = $derived(JSON.stringify(brand) !== saved);
+  const workspaceName = $derived($page.data?.workspace?.name || brand.name || "workspace ini");
+  const gaps = $derived(brandGaps(brand));
+  const socialsPreview = $derived(brandSocialFooterHtml(brand, { fontSize: "14px", color: "currentColor", justify: "flex-start" }));
 
-  let saving = false;
-  let uploading = "";
-  let formError = "";
-  let notice = "";
+  let saving = $state(false);
+  let uploading = $state("");
+  let formError = $state("");
 
   type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl";
   const LOGO_SLOTS: Array<{ key: UrlKey; nameKey: "primaryLogoName" | "secondaryLogoName"; label: string; hint: string }> = [
@@ -60,18 +67,18 @@
     }
   }
 
-  async function save() {
+  async function save(event: SubmitEvent) {
+    event.preventDefault();
     formError = validateBrand(brand) || "";
     if (formError) return;
     saving = true;
-    notice = "";
     try {
       const response = await fetch("/api/brand", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || payload.message || "Brand gagal disimpan.");
       brand = { ...payload.brand };
       saved = JSON.stringify(payload.brand);
-      notice = "Brand disimpan. Render berikutnya memakai logo, akun dan teks ini.";
+      toast.success("Brand disimpan. Render berikutnya memakai logo, akun dan teks ini.");
       // Previews everywhere read the brand from the layout.
       await invalidateAll();
     } catch (error) {
@@ -85,184 +92,163 @@
   const SAMPLE_IMAGE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
   const classicStyle = (getBuiltInTemplateDefaults("mokultur-white-images").editorialStyle as Record<string, any>) || {};
   const singleStyle = (getBuiltInTemplateDefaults("mokultur-single-image").editorialStyle as Record<string, any>) || {};
-  $: classicPreview = {
+  const classicPreview = $derived({
     design: "classic" as const, headline: "Cerita **di balik** layar", category: brand.category || "Kategori",
     source: "© Pemilik karya", imageUrl: SAMPLE_IMAGE, style: { ...classicStyle, footerType: "official-socials" },
     brand, logoUrl: brand.primaryLogoUrl, footerUrl: brand.socialFooterUrl,
-  };
-  $: singlePreview = {
+  });
+  const singlePreview = $derived({
     design: "single-image" as const, headline: "Judul berita **pilihan**", category: brand.tagline || "Berita",
     source: "© Pemilik karya", author: brand.byline, imageUrl: SAMPLE_IMAGE, style: { ...singleStyle, logoVariant: "dual" },
     brand, logoUrl: brand.primaryLogoUrl, logoAltUrl: brand.secondaryLogoUrl, footerUrl: brand.socialFooterUrl,
-  };
+  });
+  const hint = "text-muted-foreground text-xs";
 </script>
 
 <svelte:head><title>Brand · Mokusocial</title></svelte:head>
 
-<div class="page-header mb-4">
-  <h1 class="page-title">Brand</h1>
-  <p class="text-muted-foreground mb-0">Logo, akun media sosial, dan teks yang dipakai setiap template untuk {workspaceName}. Bagian yang kosong tidak tampil di hasil render.</p>
-</div>
+{#snippet uploadButton(key: UrlKey, newLabel: string, replaceLabel: string)}
+  <label class={buttonVariants({ variant: "outline" })}>
+    <Icon name="upload" />{uploading === key ? "Mengunggah…" : brand[key] ? replaceLabel : newLabel}
+    <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} onchange={(event) => upload(event, key)} />
+  </label>
+{/snippet}
 
-{#if gaps.length}
-  <div class="alert alert-warning brand-gaps" role="status">
-    <Icon name="info" size={16} />
-    <span>Belum diisi: {gaps.join(" dan ")}. Template tetap bisa dipakai, tetapi bagian itu tidak tampil.</span>
-  </div>
-{/if}
+<div data-slot="page" class="grid gap-6">
+  <PageHeader title="Brand" description={`Logo, akun media sosial, dan teks yang dipakai setiap template untuk ${workspaceName}. Bagian yang kosong tidak tampil di hasil render.`} />
 
-<form class="row g-3 align-items-start" on:submit|preventDefault={save} novalidate>
-  <div class="col-lg-7 vstack gap-4">
-    <section class="card" aria-labelledby="brand-logos">
-      <div class="card-header"><h2 class="card-title" id="brand-logos">Logo</h2></div>
-      <div class="card-body vstack gap-4">
-        {#each LOGO_SLOTS as slot}
-          {@const url = brand[slot.key]}
-          <div class="brand-logo-row">
-            <div class="brand-logo-thumbs" aria-hidden={!url}>
-              {#if url}
-                <span class="brand-thumb brand-thumb--light"><img src={url} alt={`${slot.label} di latar terang`} /></span>
-                <span class="brand-thumb brand-thumb--dark"><img src={url} alt={`${slot.label} di latar gelap`} /></span>
-              {:else}
-                <span class="brand-thumb brand-thumb--empty">Belum ada</span>
-              {/if}
-            </div>
-            <div class="min-w-0 vstack gap-2">
-              <span class="form-label mb-0">{slot.label}</span>
-              <span class="form-hint mt-0">{slot.hint} PNG transparan, WebP, atau SVG.</span>
-              <div class="d-flex flex-wrap gap-2">
-                <label class="btn btn-outline-secondary">
-                  <Icon name="upload" size={15} class="me-1" />{uploading === slot.key ? "Mengunggah…" : url ? "Ganti" : "Unggah"}
-                  <input class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} on:change={(event) => upload(event, slot.key)} />
-                </label>
-                {#if url}<button type="button" class="btn btn-ghost-secondary" on:click={() => (brand = { ...brand, [slot.key]: "" })}>Hapus</button>{/if}
+  {#if gaps.length}
+    <Alert.Root class="border-amber-500/50" role="status"><Icon name="info" /><Alert.Description>Belum diisi: {gaps.join(" dan ")}. Template tetap bisa dipakai, tetapi bagian itu tidak tampil.</Alert.Description></Alert.Root>
+  {/if}
+
+  <form class="grid items-start gap-4 lg:grid-cols-12" onsubmit={save} novalidate>
+    <div class="grid min-w-0 gap-4 lg:col-span-7">
+      <Card.Root role="region" aria-labelledby="brand-logos">
+        <Card.Header><Card.Title id="brand-logos" class="text-base">Logo</Card.Title></Card.Header>
+        <Card.Content class="grid gap-6">
+          {#each LOGO_SLOTS as slot (slot.key)}
+            {@const url = brand[slot.key]}
+            <div class="grid items-start gap-4 sm:grid-cols-[10.5rem_minmax(0,1fr)]">
+              <div class="grid gap-1.5" aria-hidden={!url}>
+                {#if url}
+                  <span class="flex h-13 items-center justify-center rounded-md border bg-white p-1.5"><img class="max-h-full max-w-full object-contain" src={url} alt={`${slot.label} di latar terang`} /></span>
+                  <span class="flex h-13 items-center justify-center rounded-md border bg-[#1A1916] p-1.5"><img class="max-h-full max-w-full object-contain" src={url} alt={`${slot.label} di latar gelap`} /></span>
+                {:else}
+                  <span class="bg-muted text-muted-foreground flex h-13 items-center justify-center rounded-md border border-dashed text-sm sm:h-28">Belum ada</span>
+                {/if}
               </div>
-              <label class="ins-label">Nama logo (teks alternatif)
-                <input class="form-control" type="text" maxlength={BRAND_LIMITS.name} placeholder={slot.key === "primaryLogoUrl" ? workspaceName : "Nama program atau mitra"} bind:value={brand[slot.nameKey]} />
-              </label>
+              <div class="grid min-w-0 gap-2">
+                <span class="text-sm font-medium">{slot.label}</span>
+                <span class={hint}>{slot.hint} PNG transparan, WebP, atau SVG.</span>
+                <div class="flex flex-wrap gap-2">
+                  {@render uploadButton(slot.key, "Unggah", "Ganti")}
+                  {#if url}<Button variant="ghost" onclick={() => (brand = { ...brand, [slot.key]: "" })}>Hapus</Button>{/if}
+                </div>
+                <Label for={`brand-${slot.nameKey}`}>Nama logo (teks alternatif)</Label>
+                <Input id={`brand-${slot.nameKey}`} maxlength={BRAND_LIMITS.name} placeholder={slot.key === "primaryLogoUrl" ? workspaceName : "Nama program atau mitra"} bind:value={brand[slot.nameKey]} />
+              </div>
             </div>
+          {/each}
+        </Card.Content>
+      </Card.Root>
+
+      <Card.Root role="region" aria-labelledby="brand-socials">
+        <Card.Header>
+          <Card.Title id="brand-socials" class="text-base">Akun media sosial</Card.Title>
+          <Card.Description>Dipakai di footer “Media sosial resmi” dan sebagai teks footer bawaan (Instagram).</Card.Description>
+        </Card.Header>
+        <Card.Content class="grid gap-4 sm:grid-cols-2">
+          {#each HANDLES as handle (handle.key)}
+            <div class="grid gap-2">
+              <Label for={`brand-${handle.key}`}>{handle.label}</Label>
+              <div class="relative">
+                <span class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"><Icon name={handle.icon} size={16} /></span>
+                <Input id={`brand-${handle.key}`} class="pl-8" maxlength={handle.key === "website" ? BRAND_LIMITS.website : BRAND_LIMITS.handle} placeholder={handle.placeholder} bind:value={brand[handle.key]} />
+              </div>
+            </div>
+          {/each}
+        </Card.Content>
+      </Card.Root>
+
+      <Card.Root role="region" aria-labelledby="brand-footer">
+        <Card.Header>
+          <Card.Title id="brand-footer" class="text-base">Footer media sosial</Card.Title>
+          <Card.Description>Tanpa gambar, footer dibuat otomatis dari akun di atas. Unggah gambar bila media punya desain footer sendiri.</Card.Description>
+        </Card.Header>
+        <Card.Content class="grid gap-4">
+          {#if brand.socialFooterUrl}
+            <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black"><img class="max-h-7 max-w-full object-contain" src={brand.socialFooterUrl} alt="Gambar footer media sosial" /></div>
+          {:else if socialsPreview}
+            <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black" aria-label="Contoh footer otomatis">{@html socialsPreview}</div>
+          {:else}
+            <p class="text-muted-foreground text-sm">Isi minimal satu akun agar footer tampil.</p>
+          {/if}
+          <div class="flex flex-wrap gap-2">
+            {@render uploadButton("socialFooterUrl", "Unggah gambar footer", "Ganti gambar footer")}
+            {#if brand.socialFooterUrl}<Button variant="ghost" onclick={() => (brand = { ...brand, socialFooterUrl: "" })}>Pakai footer otomatis</Button>{/if}
           </div>
-        {/each}
-      </div>
-    </section>
+        </Card.Content>
+      </Card.Root>
 
-    <section class="card" aria-labelledby="brand-socials">
-      <div class="card-header"><h2 class="card-title" id="brand-socials">Akun media sosial</h2></div>
-      <div class="card-body">
-        <p class="form-hint mt-0">Dipakai di footer “Media sosial resmi” dan sebagai teks footer bawaan (Instagram).</p>
-        <div class="row g-3">
-          {#each HANDLES as handle}
-            <div class="col-sm-6">
-              <label class="ins-label" for={`brand-${handle.key}`}>{handle.label}</label>
-              <div class="input-icon">
-                <span class="input-icon-addon"><Icon name={handle.icon} size={16} /></span>
-                <input id={`brand-${handle.key}`} class="form-control" type="text" maxlength={handle.key === "website" ? BRAND_LIMITS.website : BRAND_LIMITS.handle} placeholder={handle.placeholder} bind:value={brand[handle.key]} />
-              </div>
-            </div>
-          {/each}
-        </div>
-      </div>
-    </section>
+      <Card.Root role="region" aria-labelledby="brand-texts">
+        <Card.Header><Card.Title id="brand-texts" class="text-base">Teks brand</Card.Title></Card.Header>
+        <Card.Content class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-2">
+            <Label for="brand-watermark">Watermark</Label>
+            <Input id="brand-watermark" class="uppercase" maxlength={BRAND_LIMITS.watermark} placeholder="NAMAMEDIA" bind:value={brand.watermark} />
+            <span class={hint}>Teks pengganti logo dan label seperti “… PERSPEKTIF”.</span>
+          </div>
+          <div class="grid gap-2">
+            <Label for="brand-tagline">Tagline berita</Label>
+            <Input id="brand-tagline" maxlength={BRAND_LIMITS.tagline} placeholder="NAMAMEDIA NEWS" bind:value={brand.tagline} />
+            <span class={hint}>Label berita di reels dan poster berita.</span>
+          </div>
+          <div class="grid gap-2">
+            <Label for="brand-byline">Byline</Label>
+            <Input id="brand-byline" maxlength={BRAND_LIMITS.byline} placeholder="Redaksi" bind:value={brand.byline} />
+            <span class={hint}>Penulis bawaan “Oleh …” pada gambar dari sumber otomatis.</span>
+          </div>
+          <div class="grid gap-2">
+            <Label for="brand-category">Kategori utama</Label>
+            <Input id="brand-category" maxlength={BRAND_LIMITS.category} placeholder="Contoh: Pop Culture" bind:value={brand.category} />
+            <span class={hint}>Kategori pertama di setiap caption, mis. “{brand.category || "Pop Culture"}, Anime”.</span>
+          </div>
+        </Card.Content>
+      </Card.Root>
 
-    <section class="card" aria-labelledby="brand-footer">
-      <div class="card-header"><h2 class="card-title" id="brand-footer">Footer media sosial</h2></div>
-      <div class="card-body vstack gap-4">
-        <p class="form-hint m-0">Tanpa gambar, footer dibuat otomatis dari akun di atas. Unggah gambar bila media punya desain footer sendiri.</p>
-        {#if brand.socialFooterUrl}
-          <div class="brand-footer-image"><img src={brand.socialFooterUrl} alt="Gambar footer media sosial" /></div>
-        {:else if socialsPreview}
-          <div class="brand-footer-auto" aria-label="Contoh footer otomatis">{@html socialsPreview}</div>
-        {:else}
-          <p class="text-muted-foreground small m-0">Isi minimal satu akun agar footer tampil.</p>
-        {/if}
-        <div class="d-flex flex-wrap gap-2">
-          <label class="btn btn-outline-secondary">
-            <Icon name="upload" size={15} class="me-1" />{uploading === "socialFooterUrl" ? "Mengunggah…" : brand.socialFooterUrl ? "Ganti gambar footer" : "Unggah gambar footer"}
-            <input class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} on:change={(event) => upload(event, "socialFooterUrl")} />
-          </label>
-          {#if brand.socialFooterUrl}<button type="button" class="btn btn-ghost-secondary" on:click={() => (brand = { ...brand, socialFooterUrl: "" })}>Pakai footer otomatis</button>{/if}
-        </div>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="brand-texts">
-      <div class="card-header"><h2 class="card-title" id="brand-texts">Teks brand</h2></div>
-      <div class="card-body row g-3">
-        <div class="col-sm-6">
-          <label class="ins-label" for="brand-watermark">Watermark</label>
-          <input id="brand-watermark" class="form-control text-uppercase" type="text" maxlength={BRAND_LIMITS.watermark} placeholder="NAMAMEDIA" bind:value={brand.watermark} />
-          <span class="form-hint">Teks pengganti logo dan label seperti “… PERSPEKTIF”.</span>
-        </div>
-        <div class="col-sm-6">
-          <label class="ins-label" for="brand-tagline">Tagline berita</label>
-          <input id="brand-tagline" class="form-control" type="text" maxlength={BRAND_LIMITS.tagline} placeholder="NAMAMEDIA NEWS" bind:value={brand.tagline} />
-          <span class="form-hint">Label berita di reels dan poster berita.</span>
-        </div>
-        <div class="col-sm-6">
-          <label class="ins-label" for="brand-byline">Byline</label>
-          <input id="brand-byline" class="form-control" type="text" maxlength={BRAND_LIMITS.byline} placeholder="Redaksi" bind:value={brand.byline} />
-          <span class="form-hint">Penulis bawaan “Oleh …” pada gambar dari sumber otomatis.</span>
-        </div>
-        <div class="col-sm-6">
-          <label class="ins-label" for="brand-category">Kategori utama</label>
-          <input id="brand-category" class="form-control" type="text" maxlength={BRAND_LIMITS.category} placeholder="Contoh: Pop Culture" bind:value={brand.category} />
-          <span class="form-hint">Kategori pertama di setiap caption, mis. “{brand.category || "Pop Culture"}, Anime”.</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="brand-colors">
-      <div class="card-header"><h2 class="card-title" id="brand-colors">Warna</h2></div>
-      <div class="card-body">
-        <p class="form-hint mt-0">Dipakai saat membuat brand kit dari brand dan sebagai pilihan warna di editor. Kosongkan untuk memakai warna template.</p>
-        <div class="row g-3">
-          {#each COLORS as color}
-            <div class="col-sm-4 vstack gap-1">
+      <Card.Root role="region" aria-labelledby="brand-colors">
+        <Card.Header>
+          <Card.Title id="brand-colors" class="text-base">Warna</Card.Title>
+          <Card.Description>Dipakai saat membuat brand kit dari brand dan sebagai pilihan warna di editor. Kosongkan untuk memakai warna template.</Card.Description>
+        </Card.Header>
+        <Card.Content class="grid gap-4 sm:grid-cols-3">
+          {#each COLORS as color (color.key)}
+            <div class="grid content-start gap-1.5">
               <HexColorControl label={color.label} value={brand[color.key] || color.fallback} on:change={(event) => (brand = { ...brand, [color.key]: event.detail })} />
-              <span class="form-hint mt-0">{color.hint}{#if brand[color.key]} <button type="button" class="btn btn-link btn-sm p-0 align-baseline" on:click={() => (brand = { ...brand, [color.key]: "" })}>Kosongkan</button>{:else} Belum diatur.{/if}</span>
+              <span class={hint}>{color.hint}{#if brand[color.key]} <button type="button" class="text-foreground underline underline-offset-4" onclick={() => (brand = { ...brand, [color.key]: "" })}>Kosongkan</button>{:else} Belum diatur.{/if}</span>
             </div>
           {/each}
-        </div>
-      </div>
-    </section>
+        </Card.Content>
+      </Card.Root>
 
-    <div class="brand-actions">
-      {#if formError}<p class="text-danger small mb-0" role="alert">{formError}</p>{/if}
-      {#if notice && !dirty}<p class="small mb-0 brand-saved" role="status"><Icon name="check" size={14} />{notice}</p>{/if}
-      <button type="submit" class="btn btn-primary ms-auto" disabled={saving || !!uploading || !dirty}>{saving ? "Menyimpan…" : "Simpan brand"}</button>
-    </div>
-  </div>
-
-  <aside class="col-lg-5 brand-preview" aria-label="Contoh tampilan">
-    <div class="card">
-      <div class="card-header"><h2 class="card-title">Contoh</h2></div>
-      <div class="card-body">
-        <div class="row g-2">
-          <div class="col-6"><span class="ins-label">Classic White</span><div class="brand-preview-frame"><ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={classicPreview} /></ScaledPreview></div></div>
-          <div class="col-6"><span class="ins-label">Single Image</span><div class="brand-preview-frame"><ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={singlePreview} /></ScaledPreview></div></div>
-        </div>
-        <p class="form-hint mb-0">Contoh memakai isi yang belum disimpan. Output yang sudah dirender tidak berubah sampai dirender ulang.</p>
+      <div class="bg-background sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t py-3">
+        {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>{/if}
+        {#if !dirty}<p class="text-muted-foreground flex items-center gap-1.5 text-sm"><Icon name="check" size={14} />Semua perubahan tersimpan</p>{/if}
+        <Button type="submit" class="ml-auto" disabled={saving || !!uploading || !dirty}>{saving ? "Menyimpan…" : "Simpan brand"}</Button>
       </div>
     </div>
-  </aside>
-</form>
 
-<style>
-  .min-w-0 { min-width: 0; }
-  .brand-gaps { display: flex; align-items: center; gap: .5rem; }
-  .brand-logo-row { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 1rem; align-items: start; }
-  .brand-logo-thumbs { display: grid; gap: .4rem; }
-  .brand-thumb { display: flex; height: 3.25rem; align-items: center; justify-content: center; padding: .4rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
-  .brand-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .brand-thumb--light { background: #FFFFFF; }
-  .brand-thumb--dark { background: #1A1916; }
-  .brand-thumb--empty { height: 6.9rem; border-style: dashed; border-color: var(--tblr-border-color-active); color: var(--tblr-secondary-color); font-size: .8125rem; background: var(--tblr-bg-surface-secondary); }
-  .brand-footer-image, .brand-footer-auto { display: flex; min-height: 2.75rem; align-items: center; padding: .5rem .75rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); background: #FFFFFF; color: #000000; overflow-x: auto; }
-  .brand-footer-image img { max-height: 1.75rem; max-width: 100%; object-fit: contain; }
-  .brand-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem 0; background: var(--tblr-body-bg); border-top: 1px solid var(--tblr-border-color); }
-  .brand-saved { display: inline-flex; align-items: center; gap: .35rem; color: var(--tblr-green); }
-  .brand-preview { position: sticky; top: 1rem; }
-  .brand-preview-frame { overflow: hidden; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius-lg, .5rem); background: var(--tblr-bg-surface-secondary); pointer-events: none; }
-  @media (max-width: 991px) { .brand-preview { position: static; order: -1; } }
-  @media (max-width: 520px) { .brand-logo-row { grid-template-columns: minmax(0, 1fr); } .brand-thumb--empty { height: 3.25rem; } }
-</style>
+    <aside class="min-w-0 max-lg:order-first lg:sticky lg:top-4 lg:col-span-5" aria-label="Contoh tampilan">
+      <Card.Root>
+        <Card.Header><Card.Title class="text-base">Contoh</Card.Title></Card.Header>
+        <Card.Content class="grid gap-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div class="grid gap-1.5"><span class="text-sm font-medium">Classic White</span><div class="bg-muted pointer-events-none overflow-hidden rounded-lg border"><ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={classicPreview} /></ScaledPreview></div></div>
+            <div class="grid gap-1.5"><span class="text-sm font-medium">Single Image</span><div class="bg-muted pointer-events-none overflow-hidden rounded-lg border"><ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={singlePreview} /></ScaledPreview></div></div>
+          </div>
+          <p class={hint}>Contoh memakai isi yang belum disimpan. Output yang sudah dirender tidak berubah sampai dirender ulang.</p>
+        </Card.Content>
+      </Card.Root>
+    </aside>
+  </form>
+</div>

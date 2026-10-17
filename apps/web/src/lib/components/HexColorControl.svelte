@@ -1,17 +1,18 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
-  export let label: string;
-  export let value = '#000000';
-  export let hexLabel = '';
-  const dispatch = createEventDispatcher<{change:string}>();
-  let draft = value;
-  let previousValue = value;
-  let invalid = false;
-  $: if (value !== previousValue) {
-    draft = value;
-    previousValue = value;
-    invalid = false;
-  }
+  import { createEventDispatcher, untrack } from "svelte";
+  import { Input } from "$lib/components/ui/input/index.js";
+
+  let { label, value = "#000000", hexLabel = "" }: { label: string; value?: string; hexLabel?: string } = $props();
+  const dispatch = createEventDispatcher<{ change: string }>();
+
+  // The typed hex, kept while it is incomplete; a new value from outside replaces it.
+  let draft = $state(untrack(() => value));
+  let invalid = $state(false);
+  $effect.pre(() => {
+    const next = value;
+    untrack(() => { draft = next; invalid = false; });
+  });
+
   function update(next: string, validate = false) {
     draft = next;
     const match = /^#?([0-9a-f]{6})$/i.exec(next.trim());
@@ -19,24 +20,21 @@
       const color = `#${match[1].toUpperCase()}`;
       invalid = false;
       draft = color;
-      if (color !== value.toUpperCase()) dispatch('change', color);
+      if (color !== value.toUpperCase()) dispatch("change", color);
     } else {
       invalid = validate;
     }
   }
 </script>
 
-<div class="min-w-0">
-  <span class="form-label">{label}</span>
-  <div class="input-group">
-    <input type="color" aria-label={label} {value} on:input={e => update(e.currentTarget.value)} class="form-control form-control-color flex-grow-0" />
-    <input type="text" aria-label={hexLabel || `Kode ${label.toLowerCase()}`} aria-invalid={invalid} class:is-invalid={invalid} value={draft} placeholder="#A51D2D" spellcheck={false} autocomplete="off" autocapitalize="off" on:input={e => update(e.currentTarget.value)} on:blur={() => update(draft,true)} class="form-control font-monospace" />
+<div class="grid min-w-0 gap-2">
+  <span class="text-sm font-medium">{label}</span>
+  <div class="flex min-w-0">
+    <!-- A fixed square swatch; the hex field takes the rest of the row. -->
+    <input type="color" aria-label={label} {value} oninput={(e) => update(e.currentTarget.value)}
+      class="border-input h-9 w-11 shrink-0 cursor-pointer rounded-l-md border bg-transparent p-1 max-md:h-11" />
+    <Input aria-label={hexLabel || `Kode ${label.toLowerCase()}`} aria-invalid={invalid} value={draft} placeholder="#A51D2D" spellcheck={false} autocomplete="off" autocapitalize="off"
+      oninput={(e) => update(e.currentTarget.value)} onblur={() => update(draft, true)} class="-ml-px min-w-0 rounded-l-none font-mono" />
   </div>
-  {#if invalid}<div class="invalid-feedback d-block" role="alert">Gunakan 6 digit HEX, misalnya #A51D2D.</div>{/if}
+  {#if invalid}<p class="text-destructive text-xs" role="alert">Gunakan 6 digit HEX, misalnya #A51D2D.</p>{/if}
 </div>
-
-<style>
-  .min-w-0 { min-width: 0; }
-  /* Keep the swatch a fixed square; the hex field takes the rest of the row. */
-  .input-group .form-control-color { flex: 0 0 2.75rem; width: 2.75rem; padding: .25rem; }
-</style>

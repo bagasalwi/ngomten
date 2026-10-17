@@ -74,7 +74,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
 
     // Add dialog: TikTok is disabled with an explanation; YouTube with "ambil 3 terbaru".
     await page.getByRole("button", { name: "Tambah sumber", exact: true }).click();
-    const dialog = page.locator("dialog[open]");
+    const dialog = page.getByRole("dialog");
     expect(await dialog.getByRole("button", { name: /TikTok/ }).isDisabled()).toBe(true);
     await dialog.getByRole("button", { name: /YouTube/ }).click();
     await dialog.getByLabel("Channel YouTube").fill("@mokultur");
@@ -82,8 +82,8 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     await dialog.getByLabel("Ambil 3 terbaru sekarang").check();
     await dialog.getByLabel("Cek setiap", { exact: true }).selectOption("30");
     await page.waitForTimeout(400); // let the dialog fade-in finish before capturing
-    // The dialog surface must be opaque (Tabler's modal tokens reach native dialogs).
-    expect(await dialog.locator(".modal-content").evaluate((node: HTMLElement) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    // The dialog surface must be opaque.
+    expect(await dialog.evaluate((node: HTMLElement) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
     if (shots) await page.screenshot({ path: `${shots}/sources-dialog-1440.png` });
     await dialog.getByRole("button", { name: "Tambah sumber", exact: true }).click();
     await page.getByText(/Mokultur dipantau\. 15 post terbaca/).waitFor();
@@ -108,7 +108,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     await page.goto(`http://localhost:${port}/${prefix}.html`);
     await page.getByRole("heading", { name: "Sumber otomatis" }).waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const heights = await page.locator(".source-row__actions .btn").evaluateAll((buttons: HTMLElement[]) => buttons.map((button) => button.getBoundingClientRect().height));
+    const heights = await page.locator(".source-row__actions button").evaluateAll((buttons: HTMLElement[]) => buttons.map((button) => button.getBoundingClientRect().height));
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
     if (shots) await page.screenshot({ path: `${shots}/sources-375.png`, fullPage: true });
     await page.evaluate(() => document.documentElement.setAttribute("data-bs-theme", "dark"));
