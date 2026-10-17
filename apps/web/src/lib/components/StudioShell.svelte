@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { onMount } from "svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
@@ -83,7 +84,7 @@
     <div class="studio-stage" class:is-collapsed={!previewOpen}>
       <button type="button" class="studio-stage__toggle" aria-expanded={previewOpen} aria-label={previewOpen ? "Sembunyikan preview" : "Tampilkan preview"} on:click={() => (previewOpen = !previewOpen)}>
         <Icon name={previewOpen ? "chevron-up" : "chevron-down"} size={16} />
-        <span class:visually-hidden={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
+        <span class:sr-only={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
       </button>
       <div class="studio-preview {previewClass}" data-preview-panel data-fit-container hidden={!previewOpen}>
         <slot name="preview" />
@@ -96,15 +97,15 @@
       {#if inTemplateView}
         <div class="studio-template-head">
           <h3 class="studio-template-head__title">Pilih template</h3>
-          <button type="button" class="btn btn-sm btn-ghost-secondary" on:click={leaveTemplateView}><Icon name="arrow-left" size={15} class="me-1" />Kembali ke edit</button>
+          <button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={leaveTemplateView}><Icon name="arrow-left" size={15} class="me-1" />Kembali ke edit</button>
         </div>
       {:else if visibleTabs.length > 1}
-        <div class="nav nav-tabs studio-tabs" role="tablist" aria-label="Bagian pengaturan">
+        <div class="studio-tabs" role="tablist" aria-label="Bagian pengaturan">
           {#each visibleTabs as tab, index (tab.id)}
             <button
               type="button"
-              class="nav-link"
-              class:active={selectedTabId === tab.id}
+              class="studio-tab"
+              data-state={selectedTabId === tab.id ? "active" : "inactive"}
               role="tab"
               id={`studio-tab-${uid}-${tab.id}`}
               aria-selected={selectedTabId === tab.id}
@@ -125,17 +126,17 @@
 
 <style>
   .studio { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
-  .studio:fullscreen { box-sizing: border-box; height: 100dvh; padding: .75rem; overflow: auto; background: var(--tblr-body-bg); }
+  .studio:fullscreen { box-sizing: border-box; height: 100dvh; padding: .75rem; overflow: auto; background: var(--background); }
 
   /* Toolbar: template · format/pager · save status · menu + primary action, in that order everywhere. */
   .studio-toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
-    padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem;
-    background: var(--tblr-bg-surface);
+    padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--border); border-radius: 1rem;
+    background: var(--card);
   }
   .studio-toolbar__lead { display: flex; min-width: 0; align-items: center; gap: .5rem; }
   .studio-toolbar__format { display: flex; align-items: center; gap: .5rem; }
-  .studio-toolbar__status { display: flex; min-width: 0; flex: 1; align-items: center; color: var(--tblr-secondary-color); font-size: .75rem; }
+  .studio-toolbar__status { display: flex; min-width: 0; flex: 1; align-items: center; color: var(--muted-foreground); font-size: .75rem; }
   .studio-toolbar__actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
   .studio-toolbar__primary { display: flex; }
   .studio-toolbar__primary:empty { display: none; }
@@ -148,26 +149,26 @@
   .studio-stage__toggle { display: none; }
   .studio-preview {
     display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
-    padding: .75rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface-secondary);
+    padding: .75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--muted);
   }
   .studio-preview[hidden] { display: none; }
 
-  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
-  .studio-template-head { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+  .studio-template-head { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--border); }
   .studio-template-head__title { margin: 0; font-size: .8125rem; font-weight: 700; }
   /* Same language as the page tabs (Desain · Caption · Sumber): no boxes, an ink underline marks the active tab. */
-  .studio-tabs { flex-wrap: nowrap; justify-content: flex-start; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--tblr-border-color); }
-  .studio-tabs .nav-link { flex: 0 0 auto; }
+  .studio-tabs { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--border); }
+  .studio-tab { flex: 0 0 auto; }
   /* Phones: tabs share the width like the page tabs above them. */
-  @media (max-width: 767.98px) { .studio-tabs .nav-link { flex: 1 1 0; justify-content: center; } }
-  .studio-tabs .nav-link {
-    min-height: 3rem; margin: 0; padding: .5rem .75rem; border: 0; border-radius: 0; background: transparent;
-    color: var(--tblr-secondary-color); font-size: .8125rem; font-weight: 650; white-space: nowrap;
+  @media (max-width: 767.98px) { .studio-tab { flex: 1 1 0; justify-content: center; } }
+  .studio-tab {
+    display: inline-flex; align-items: center; min-height: 3rem; cursor: pointer; margin: 0; padding: .5rem .75rem; border: 0; border-radius: 0; background: transparent;
+    color: var(--muted-foreground); font-size: .8125rem; font-weight: 650; white-space: nowrap;
     box-shadow: inset 0 -2px transparent; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease);
   }
-  .studio-tabs .nav-link:hover { color: var(--tblr-body-color); }
-  .studio-tabs .nav-link.active { background: transparent; color: var(--tblr-body-color); box-shadow: inset 0 -2px var(--tblr-body-color); }
-  .studio-tabs .nav-link:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: -2px; }
+  .studio-tab:hover { color: var(--foreground); }
+  .studio-tab[data-state="active"] { background: transparent; color: var(--foreground); box-shadow: inset 0 -2px var(--foreground); }
+  .studio-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   /* Extra room at the end so the last control never sits against the panel edge. */
   .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
   .studio-inspector__body:focus { outline: none; }
@@ -181,14 +182,14 @@
     .studio-stage {
       position: sticky; top: var(--app-topbar-height, 4.25rem); z-index: 20; gap: .5rem;
       /* Bleeds to the screen edge by exactly the container gutter (Tabler: half of --tblr-gutter-x). */
-      margin-inline: calc(var(--tblr-gutter-x, 1rem) * -.5); padding: .5rem calc(var(--tblr-gutter-x, 1rem) * .5); background: color-mix(in srgb, var(--tblr-body-bg) 96%, transparent);
-      backdrop-filter: blur(12px); border-bottom: 1px solid var(--tblr-border-color);
+      margin-inline: calc(var(--tblr-gutter-x, 1rem) * -.5); padding: .5rem calc(var(--tblr-gutter-x, 1rem) * .5); background: color-mix(in srgb, var(--background) 96%, transparent);
+      backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
     }
     .studio-stage__toggle {
       position: absolute; top: 1rem; right: 1.5rem; z-index: 2;
       display: inline-flex; min-width: 2.75rem; min-height: 2.75rem; align-items: center; justify-content: center; gap: .35rem;
-      border: 1px solid var(--tblr-border-color); border-radius: .75rem; background: var(--tblr-bg-surface);
-      color: var(--tblr-body-color); font-size: .8125rem; font-weight: 650;
+      border: 1px solid var(--border); border-radius: .75rem; background: var(--card);
+      color: var(--foreground); font-size: .8125rem; font-weight: 650;
     }
     .studio-stage.is-collapsed .studio-stage__toggle { position: static; align-self: stretch; border-style: dashed; }
     /* Half the screen: the design is readable (about 175 px wide for 9:16 on a 375×812 phone) and

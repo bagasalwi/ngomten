@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import { ui } from "$lib/ui-classes";
   /**
    * The footer choices shared by the image designs (socials, single logo, text, an uploaded image,
    * none) with size and position. Emits `change` with a patch of the editorial footer keys.
@@ -40,10 +43,10 @@
 </script>
 
     <!-- data-slot-control: the editor reveals and outlines this group when the preview's footer slot is selected. -->
-    <div class="esc-group row g-3" data-slot-control="footer">
-      <div class="col-12">
+    <div class="grid grid-cols-12 gap-x-4 gap-y-4 esc-group" data-slot-control="footer">
+      <div class="col-span-12">
         <label class="ins-label">Footer
-          <select aria-label="Isi footer" class="form-select" value={value.footerType || ""} on:change={(event) => set("footerType", event.currentTarget.value || undefined)}>
+          <select aria-label="Isi footer" class="{ui.select}" value={value.footerType || ""} on:change={(event) => set("footerType", event.currentTarget.value || undefined)}>
             <option value="">Bawaan template</option>
             <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
             <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
@@ -54,32 +57,32 @@
         </label>
       </div>
       {#if value.footerType === "text"}
-        <div class="col-12">
+        <div class="col-span-12">
           <label class="ins-label">Teks footer
-            <input type="text" class="form-control" maxlength="60" value={value.footerText ?? $workspaceBrand.instagram} on:input={(event) => set("footerText", event.currentTarget.value)} placeholder={$workspaceBrand.instagram || "@akun"} />
+            <input type="text" class="{ui.input}" maxlength="60" value={value.footerText ?? $workspaceBrand.instagram} on:input={(event) => set("footerText", event.currentTarget.value)} placeholder={$workspaceBrand.instagram || "@akun"} />
           </label>
         </div>
       {/if}
       {#if value.footerType === "custom"}
-        <div class="col-12 upload-box">
+        <div class="col-span-12 upload-box">
           {#if value.customFooterUrl}<img src={value.customFooterUrl} alt="Footer terpasang" class="footer-thumb" />{/if}
-          <label class="btn btn-sm btn-outline-secondary mb-0">{footerUploading ? "Mengunggah…" : value.customFooterUrl ? "Ganti gambar" : "Pilih gambar footer"}
-            <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="visually-hidden" on:change={uploadFooter} disabled={footerUploading} />
+          <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0" })}>{footerUploading ? "Mengunggah…" : value.customFooterUrl ? "Ganti gambar" : "Pilih gambar footer"}
+            <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="sr-only" on:change={uploadFooter} disabled={footerUploading} />
           </label>
-          <span class="form-hint">PNG transparan disarankan.</span>
-          {#if footerUploadError}<p class="w-full text-danger small mb-0" role="alert">{footerUploadError}</p>{/if}
+          <span class="text-muted-foreground text-xs">PNG transparan disarankan.</span>
+          {#if footerUploadError}<p class="w-full text-destructive text-sm mb-0" role="alert">{footerUploadError}</p>{/if}
         </div>
       {/if}
       {#if value.footerType !== "none"}
-        <div class="col-sm-6">
+        <div class="col-span-12 sm:col-span-6">
           <label class="ins-label">
-            <span class="ins-label-row"><span>Ukuran footer</span><span class="badge bg-secondary-lt tabular-nums">{Math.round(Number(value.footerScale ?? 1) * 100)}%</span></span>
-            <input type="range" class="form-range" min="0.4" max="1.8" step="0.05" value={value.footerScale ?? 1} aria-label="Ukuran footer" on:input={(event) => set("footerScale", Number(event.currentTarget.value))} />
+            <span class="ins-label-row"><span>Ukuran footer</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(value.footerScale ?? 1) * 100)}%</span></span>
+            <input type="range" class="{ui.range}" min="0.4" max="1.8" step="0.05" value={value.footerScale ?? 1} aria-label="Ukuran footer" on:input={(event) => set("footerScale", Number(event.currentTarget.value))} />
           </label>
         </div>
-        <div class="col-sm-6">
+        <div class="col-span-12 sm:col-span-6">
           <label class="ins-label">Posisi footer
-            <select aria-label="Posisi footer" class="form-select" value={value.footerAlign || "center"} on:change={(event) => set("footerAlign", event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
+            <select aria-label="Posisi footer" class="{ui.select}" value={value.footerAlign || "center"} on:change={(event) => set("footerAlign", event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
           </label>
         </div>
       {/if}

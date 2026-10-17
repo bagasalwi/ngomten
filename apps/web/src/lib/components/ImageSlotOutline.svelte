@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ui } from "$lib/ui-classes";
   import type { ImageSlotController } from "$lib/image-slots";
   /**
    * Ink outline over the selected image slot, drawn next to the preview <iframe> in the same
@@ -12,7 +13,7 @@
 {#if box}
   <div class="slot-outline" class:is-busy={state.busy} aria-hidden="true" data-slot-outline={state.selected}
     style="left:{box.left}px;top:{box.top}px;width:{box.width}px;height:{box.height}px">
-    {#if state.busy}<span class="spinner-border spinner-border-sm slot-outline__spinner"></span>{/if}
+    {#if state.busy}<span class="{ui.spinnerSm} slot-outline__spinner"></span>{/if}
   </div>
 {/if}
 

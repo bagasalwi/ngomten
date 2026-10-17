@@ -92,6 +92,10 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Chevron for native selects drawn by ui.select ($lib/ui-classes.ts). */
+:root { --ui-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.dark { --ui-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+
 @theme inline {
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -142,6 +146,18 @@
 /* Tailwind's preflight, scoped to the shadcn components (their elements carry data-slot) until Tabler
    is gone; the layer sits above Tabler's reboot and below the utilities. The sidebar wrapper and inset
    are left out: the pages inside them are still Tabler. */
+@layer components {
+  /* Native range drawn as shadcn's Slider: thin muted track, white thumb ringed in primary. */
+  .ui-range { appearance: none; background: transparent; }
+  .ui-range::-webkit-slider-runnable-track { height: .375rem; border-radius: 999px; background: var(--muted); }
+  .ui-range::-moz-range-track { height: .375rem; border-radius: 999px; background: var(--muted); }
+  .ui-range::-moz-range-progress { height: .375rem; border-radius: 999px; background: var(--primary); }
+  .ui-range::-webkit-slider-thumb { appearance: none; width: 1rem; height: 1rem; margin-top: -.3125rem; border: 1px solid var(--primary); border-radius: 999px; background: var(--background); box-shadow: 0 1px 2px rgb(0 0 0 / .1); transition: box-shadow .15s; }
+  .ui-range::-moz-range-thumb { width: 1rem; height: 1rem; border: 1px solid var(--primary); border-radius: 999px; background: var(--background); }
+  .ui-range:hover::-webkit-slider-thumb, .ui-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent); }
+  .ui-range:focus-visible { outline: none; }
+}
+
 @layer components {
   :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])),
   :where([data-slot]:not([data-slot="sidebar-wrapper"], [data-slot="sidebar-inset"])) :where(*, ::before, ::after) {

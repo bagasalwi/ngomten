@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { modal } from "$lib/modal";
   import { loadBrandKits } from "$lib/brand-kits";
   import type { BrandKitRecord } from "@mokusocial/template-engine";
@@ -78,34 +80,34 @@
   <div class="studio-notice brand-kit-notice" data-tone={noticeTone} role="status" aria-live="polite">
     <span>{notice}</span>
     <span class="brand-kit-notice__actions">
-      {#if undo}<button type="button" class="btn btn-sm btn-outline-secondary" disabled={undoing} on:click={revert}>Urungkan</button>{/if}
-      <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Tutup pemberitahuan brand kit" on:click={() => { notice = ""; undo = null; }}><Icon name="close" size={14} /></button>
+      {#if undo}<button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={undoing} on:click={revert}>Urungkan</button>{/if}
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Tutup pemberitahuan brand kit" on:click={() => { notice = ""; undo = null; }}><Icon name="close" size={14} /></button>
     </span>
   </div>
 {/if}
 
 {#if open}
   <dialog class="app-dialog app-dialog--sheet" aria-labelledby={`brand-kit-apply-${uid}`} use:modal={open} on:close={() => (open = false)}>
-    <form class="modal-content" on:submit|preventDefault={confirm}>
-      <div class="modal-header">
-        <h2 class="modal-title" id={`brand-kit-apply-${uid}`}>Terapkan brand kit</h2>
-        <button type="button" class="btn-close" aria-label="Tutup" on:click={() => (open = false)}></button>
+    <form class="app-dialog__content" on:submit|preventDefault={confirm}>
+      <div class="app-dialog__header">
+        <h2 class="app-dialog__title" id={`brand-kit-apply-${uid}`}>Terapkan brand kit</h2>
+        <button type="button" class="{buttonVariants({ variant: "ghost", size: "icon-sm" })}" aria-label="Tutup" on:click={() => (open = false)}><Icon name="close" /></button>
       </div>
-      <div class="modal-body brand-kit-apply">
-        <p class="form-hint mb-0">Warna, font, logo, dan footer diganti. Teks, gambar, dan tata letak tetap.</p>
+      <div class="app-dialog__body brand-kit-apply">
+        <p class="text-muted-foreground text-xs mb-0">Warna, font, logo, dan footer diganti. Teks, gambar, dan tata letak tetap.</p>
         {#if loading}
           <p class="text-muted-foreground mb-0" aria-live="polite">Memuat brand kit…</p>
         {:else if !kits.length && !error}
-          <div class="empty py-4">
-            <p class="empty-title">Belum ada brand kit</p>
-            <p class="empty-subtitle text-muted-foreground">Buat brand kit di halaman Template untuk menerapkannya di sini.</p>
+          <div class="py-6 text-center">
+            <p class="mb-1 font-medium">Belum ada brand kit</p>
+            <p class="text-muted-foreground mb-0 text-sm">Buat brand kit di halaman Template untuk menerapkannya di sini.</p>
           </div>
         {:else}
           <div class="brand-kit-apply__list" role="group" aria-label="Pilih brand kit">
             {#each kits as kit (kit.id)}
               <button type="button" class="choice" aria-pressed={selectedId === kit.id} on:click={() => (selectedId = kit.id)}>
                 <span class="brand-kit-apply__body">
-                  <strong>{kit.name}{#if kit.isDefault}<span class="badge bg-secondary-lt ms-2">Default</span>{/if}</strong>
+                  <strong>{kit.name}{#if kit.isDefault}<span class={badgeVariants({ variant: "secondary", class: "ms-2" })}>Default</span>{/if}</strong>
                   <BrandKitSwatches kit={kit.config} />
                 </span>
                 {#if selectedId === kit.id}<Icon name="check" size={18} />{/if}
@@ -113,12 +115,12 @@
             {/each}
           </div>
         {/if}
-        {#if error}<p class="text-danger small mb-0" role="alert">{error}</p>{/if}
+        {#if error}<p class="text-destructive text-sm mb-0" role="alert">{error}</p>{/if}
       </div>
-      <div class="modal-footer">
-        <a class="btn btn-ghost-secondary me-auto" href="/templates/brand-kits">Kelola brand kit</a>
-        <button type="button" class="btn btn-outline-secondary" on:click={() => (open = false)}>Batal</button>
-        <button type="submit" class="btn btn-primary" disabled={!selectedId || loading || applying}>{applying ? "Menerapkan…" : "Terapkan"}</button>
+      <div class="app-dialog__footer">
+        <a class={buttonVariants({ variant: "ghost", class: "me-auto" })} href="/templates/brand-kits">Kelola brand kit</a>
+        <button type="button" class="{buttonVariants({ variant: "outline" })}" on:click={() => (open = false)}>Batal</button>
+        <button type="submit" class="{buttonVariants({ variant: "default" })}" disabled={!selectedId || loading || applying}>{applying ? "Menerapkan…" : "Terapkan"}</button>
       </div>
     </form>
   </dialog>

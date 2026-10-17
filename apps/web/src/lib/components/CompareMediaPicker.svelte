@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onDestroy } from "svelte";
   import { COMPARE_MODES, COMPARE_MODE_LABELS, resolveReelsDesign } from "@mokusocial/template-engine";
   import { uploadLimitError } from "$lib/easy-create";
@@ -104,46 +106,46 @@
       <button type="button" aria-pressed={c.playbackMode === mode} on:click={() => dispatch("change", { ...value, playbackMode: mode })}>{COMPARE_MODE_LABELS[mode]}</button>
     {/each}
   </div>
-  <p class="form-hint mb-0">{MODE_HINTS[c.playbackMode]}</p>
+  <p class="text-muted-foreground text-xs mb-0">{MODE_HINTS[c.playbackMode]}</p>
 </section>
 
 <section class="ins-section" aria-labelledby="rc-media-b-heading" on:focusin={() => reelsDesignSelection.set("frameB")}>
-  <div class="ins-heading"><h3 id="rc-media-b-heading">Media B</h3><span class="form-hint">{assets.length} file</span></div>
+  <div class="ins-heading"><h3 id="rc-media-b-heading">Media B</h3><span class="text-muted-foreground text-xs">{assets.length} file</span></div>
   {#if assets.length}
     <div class="asset-choices" role="group" aria-labelledby="rc-media-b-heading">
       {#each assets as asset (asset.id)}
         <button type="button" class="choice" aria-pressed={c.secondaryAssetId === asset.id} on:click={() => choose(asset)}>
           <Icon name={asset.type === "video" ? "film" : "image"} size={18} />
-          <span class="min-w-0 flex-fill"><strong>{asset.originalFilename || asset.id}</strong><small>{kindLabel(asset)}{asset.id === mainAssetId ? " · media A" : ""}{asset.width ? ` · ${asset.width}×${asset.height}` : ""}{asset.duration ? ` · ${Math.round(asset.duration)} dtk` : ""}</small></span>
+          <span class="min-w-0 flex-1"><strong>{asset.originalFilename || asset.id}</strong><small>{kindLabel(asset)}{asset.id === mainAssetId ? " · media A" : ""}{asset.width ? ` · ${asset.width}×${asset.height}` : ""}{asset.duration ? ` · ${Math.round(asset.duration)} dtk` : ""}</small></span>
         </button>
       {/each}
     </div>
   {/if}
   <div class="upload-box">
-    <label class="btn btn-sm btn-outline-secondary mb-0">
+    <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0" })}>
       <Icon name="upload" size={14} />{uploading ? "Mengunggah…" : "Unggah media B"}
-      <input type="file" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" class="visually-hidden" disabled={uploading} on:change={upload} />
+      <input type="file" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" class="sr-only" disabled={uploading} on:change={upload} />
     </label>
-    <span class="form-hint">Video sampai 95 MB, gambar sampai 20 MB.</span>
+    <span class="text-muted-foreground text-xs">Video sampai 95 MB, gambar sampai 20 MB.</span>
   </div>
-  {#if uploadMessage}<p class="form-hint" role="status">{uploadMessage}</p>{/if}
+  {#if uploadMessage}<p class="text-muted-foreground text-xs" role="status">{uploadMessage}</p>{/if}
   <form class="rc-link" on:submit|preventDefault={importLink}>
     <label class="ins-label" for="rc-link-input">Atau tempel link video kedua</label>
     <div class="rc-link__row">
-      <input id="rc-link-input" type="url" class="form-control" placeholder="https://www.youtube.com/watch?v=…" bind:value={link} disabled={importing} />
-      <button type="submit" class="btn btn-outline-secondary" disabled={importing || !link.trim()}><Icon name="download" size={14} />{importing ? "Mengimpor…" : "Impor"}</button>
+      <input id="rc-link-input" type="url" class="{ui.input}" placeholder="https://www.youtube.com/watch?v=…" bind:value={link} disabled={importing} />
+      <button type="submit" class="{buttonVariants({ variant: "outline" })}" disabled={importing || !link.trim()}><Icon name="download" size={14} />{importing ? "Mengimpor…" : "Impor"}</button>
     </div>
-    <span class="form-hint">YouTube, TikTok, atau Facebook; batasnya sama dengan impor konten (300 MB, 20 menit).</span>
+    <span class="text-muted-foreground text-xs">YouTube, TikTok, atau Facebook; batasnya sama dengan impor konten (300 MB, 20 menit).</span>
   </form>
-  {#if importMessage}<p class="form-hint" role="status">{importMessage}</p>{/if}
+  {#if importMessage}<p class="text-muted-foreground text-xs" role="status">{importMessage}</p>{/if}
 </section>
 
 <style>
   .rc-seg button { min-height: 2.75rem; }
-  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .75rem; }
-  .upload-box .btn { min-height: 2.75rem; }
+  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
+  .upload-box label { min-height: 2.75rem; }
   .rc-link { display: grid; gap: .35rem; }
   .rc-link__row { display: flex; gap: .5rem; }
-  .rc-link__row .form-control { min-width: 0; min-height: 2.75rem; }
-  .rc-link__row .btn { min-height: 2.75rem; white-space: nowrap; }
+  .rc-link__row input { min-width: 0; min-height: 2.75rem; }
+  .rc-link__row button { min-height: 2.75rem; white-space: nowrap; }
 </style>

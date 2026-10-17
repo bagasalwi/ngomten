@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { FACTS_MAX, REELS_TEXT_LIMITS, emptyFact, quoteRevealTimes, reelsDesignKind, resolveReelsDesign, type QuoteTiming, type ReelsFact } from "@mokusocial/template-engine";
   import { reelsDesignSelection } from "$lib/reels-design-edit";
@@ -152,7 +155,7 @@
   <section class="ins-section" aria-labelledby="rq-quote-heading" on:focusin={() => reelsDesignSelection.set("text")}>
     <div class="ins-heading">
       <h3 id="rq-quote-heading">Kutipan</h3>
-      <button type="button" class="btn btn-sm btn-outline-secondary" disabled={!contentId || loadingLines} on:click={loadLines} title="Pilih satu baris dialog dari transkrip ucapan video ini">
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!contentId || loadingLines} on:click={loadLines} title="Pilih satu baris dialog dari transkrip ucapan video ini">
         <Icon name="message" size={14} />{loadingLines ? "Memuat…" : "Ambil dari subtitle"}
       </button>
     </div>
@@ -162,123 +165,123 @@
           <button type="button" role="option" aria-selected={timing?.start === line.start && timing?.text === line.text} class="rq-line" on:click={() => pickLine(line)}>
             <span class="rq-line__time tabular-nums">{clock(line.start)}</span>
             <span class="rq-line__text">{line.text}{#if line.translation}<small>{line.translation}</small>{/if}</span>
-            {#if line.words?.length}<span class="badge bg-secondary-lt">kata</span>{/if}
+            {#if line.words?.length}<span class="{badgeVariants({ variant: "secondary" })}">kata</span>{/if}
           </button>
         {/each}
       </div>
-      <button type="button" class="btn btn-sm btn-ghost-secondary" on:click={() => (lines = null)}>Tutup daftar</button>
+      <button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={() => (lines = null)}>Tutup daftar</button>
     {/if}
     {#if linesMessage}
-      <p class="form-hint" role="status">{linesMessage}</p>
+      <p class="text-muted-foreground text-xs" role="status">{linesMessage}</p>
       {#if lines && !lines.length}
-        <button type="button" class="btn btn-sm btn-outline-secondary" disabled={requestingTranscript} on:click={requestTranscript}>{requestingTranscript ? "Menjadwalkan…" : "Buat transkrip ucapan"}</button>
+        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={requestingTranscript} on:click={requestTranscript}>{requestingTranscript ? "Menjadwalkan…" : "Buat transkrip ucapan"}</button>
       {/if}
     {/if}
     <label class="ins-label" for="rq-quote-text">Teks kutipan</label>
-    <textarea id="rq-quote-text" rows="3" class="form-control fw-semibold" maxlength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText} placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." on:input={(e) => set({ quoteText: e.currentTarget.value })}></textarea>
-    <p class="form-hint">Tulis <code>**kata**</code> untuk warna sorotan (atur di Media &amp; Gaya → Kutipan).</p>
+    <textarea id="rq-quote-text" rows="3" class="{ui.textarea} font-semibold" maxlength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText} placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." on:input={(e) => set({ quoteText: e.currentTarget.value })}></textarea>
+    <p class="text-muted-foreground text-xs">Tulis <code>**kata**</code> untuk warna sorotan (atur di Media &amp; Gaya → Kutipan).</p>
     <label class="ins-label" for="rq-subtext">Teks tambahan (opsional)</label>
-    <input id="rq-subtext" type="text" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteSubtext} value={c.quoteSubtext} placeholder="Contoh: Frieren: Beyond Journey's End · Sumber: Crunchyroll" on:input={(e) => set({ quoteSubtext: e.currentTarget.value })} />
-    <p class="form-hint">Tampil tepat di bawah kutipan, mis. sumber atau judul anime.</p>
+    <input id="rq-subtext" type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteSubtext} value={c.quoteSubtext} placeholder="Contoh: Frieren: Beyond Journey's End · Sumber: Crunchyroll" on:input={(e) => set({ quoteSubtext: e.currentTarget.value })} />
+    <p class="text-muted-foreground text-xs">Tampil tepat di bawah kutipan, mis. sumber atau judul anime.</p>
     <div class="ins-label">
       <label for="rq-original">Baris asli (opsional)</label>
-      <textarea id="rq-original" rows="2" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteOriginal} value={c.quoteOriginal} placeholder="Contoh: 明日この街が消えても、夕焼けだけは覚えていたい。" on:input={(e) => set({ quoteOriginal: e.currentTarget.value })}></textarea>
-      <span class="form-hint">Tampil kecil di bawah kutipan, biasanya dialog bahasa aslinya.</span>
+      <textarea id="rq-original" rows="2" class="{ui.textarea}" maxlength={REELS_TEXT_LIMITS.quoteOriginal} value={c.quoteOriginal} placeholder="Contoh: 明日この街が消えても、夕焼けだけは覚えていたい。" on:input={(e) => set({ quoteOriginal: e.currentTarget.value })}></textarea>
+      <span class="text-muted-foreground text-xs">Tampil kecil di bawah kutipan, biasanya dialog bahasa aslinya.</span>
     </div>
-    <button type="button" class="btn btn-sm btn-outline-secondary" disabled={!outputId || translating || !String(c.quoteOriginal || "").trim()} on:click={suggestTranslation} title="Terjemahkan baris asli ke Bahasa Indonesia dengan AI">
+    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!outputId || translating || !String(c.quoteOriginal || "").trim()} on:click={suggestTranslation} title="Terjemahkan baris asli ke Bahasa Indonesia dengan AI">
       <Icon name="sparkles" size={14} />{translating ? "Menerjemahkan…" : "Saran terjemahan"}
     </button>
     {#if suggestion && suggestion !== c.quoteText}
-      <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => { set({ quoteText: suggestion }); suggestion = ""; }}>
+      <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => { set({ quoteText: suggestion }); suggestion = ""; }}>
         <span>Saran AI: {suggestion}</span><strong>Pakai</strong>
       </button>
     {/if}
-    {#if translateMessage}<p class="form-hint" role="status">{translateMessage}</p>{/if}
+    {#if translateMessage}<p class="text-muted-foreground text-xs" role="status">{translateMessage}</p>{/if}
   </section>
 
   <section class="ins-section" aria-labelledby="rq-timing-heading" on:focusin={() => reelsDesignSelection.set("text")}>
     <div class="ins-heading"><h3 id="rq-timing-heading">Muncul bersama dialog</h3></div>
     <label class="ins-check"><input type="checkbox" checked={c.quoteReveal} on:change={(e) => set({ quoteReveal: e.currentTarget.checked })} />Muncul kata demi kata</label>
     {#if timing}
-      <p class="form-hint mb-0">Dialog {clock(timing.start)}–{clock(timing.end)}{wordCount ? ` · ${wordCount} kata bertiming` : ""}.
+      <p class="text-muted-foreground text-xs mb-0">Dialog {clock(timing.start)}–{clock(timing.end)}{wordCount ? ` · ${wordCount} kata bertiming` : ""}.
         {#if c.quoteReveal && !revealSteps}Baris ini tidak punya waktu per kata, jadi kutipan tampil utuh.{/if}</p>
-      <div class="row g-2 align-items-end">
-        <label class="ins-label col-6">Geser waktu (detik)
-          <input type="number" class="form-control" min="-10" max="10" step="0.1" value={c.quoteOffset} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) set({ quoteOffset: Math.max(-10, Math.min(10, e.currentTarget.valueAsNumber)) }); }} />
+      <div class="grid grid-cols-12 gap-x-2 gap-y-2 items-end">
+        <label class="col-span-6 ins-label">Geser waktu (detik)
+          <input type="number" class="{ui.input}" min="-10" max="10" step="0.1" value={c.quoteOffset} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) set({ quoteOffset: Math.max(-10, Math.min(10, e.currentTarget.valueAsNumber)) }); }} />
         </label>
-        <div class="col-6"><button type="button" class="btn btn-outline-secondary w-full" on:click={() => set({ quoteTiming: null, quoteOffset: 0 })}>Lepas waktu dialog</button></div>
+        <div class="col-span-6"><button type="button" class={buttonVariants({ variant: "outline", class: "w-full" })} on:click={() => set({ quoteTiming: null, quoteOffset: 0 })}>Lepas waktu dialog</button></div>
       </div>
     {:else}
-      <p class="form-hint mb-0">Tanpa baris dari subtitle, kutipan tampil utuh sepanjang video.</p>
+      <p class="text-muted-foreground text-xs mb-0">Tanpa baris dari subtitle, kutipan tampil utuh sepanjang video.</p>
     {/if}
   </section>
 
   <section class="ins-section" aria-labelledby="rq-credit-heading" on:focusin={() => reelsDesignSelection.set("text")}>
     <div class="ins-heading"><h3 id="rq-credit-heading">Karakter</h3></div>
     <label class="ins-label">Nama karakter
-      <input type="text" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteCharacter} value={c.quoteCharacter} placeholder="Contoh: Aoi" on:input={(e) => set({ quoteCharacter: e.currentTarget.value })} />
+      <input type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteCharacter} value={c.quoteCharacter} placeholder="Contoh: Aoi" on:input={(e) => set({ quoteCharacter: e.currentTarget.value })} />
     </label>
-    <div class="row g-2">
-      <label class="ins-label col-8">Seri
-        <input type="text" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteSeries} value={c.quoteSeries} placeholder="Contoh: Kota Senja" on:input={(e) => set({ quoteSeries: e.currentTarget.value })} />
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+      <label class="col-span-8 ins-label">Seri
+        <input type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteSeries} value={c.quoteSeries} placeholder="Contoh: Kota Senja" on:input={(e) => set({ quoteSeries: e.currentTarget.value })} />
       </label>
-      <label class="ins-label col-4">Episode
-        <input type="text" class="form-control" maxlength={REELS_TEXT_LIMITS.quoteEpisode} value={c.quoteEpisode} placeholder="7" on:input={(e) => set({ quoteEpisode: e.currentTarget.value })} />
+      <label class="col-span-4 ins-label">Episode
+        <input type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteEpisode} value={c.quoteEpisode} placeholder="7" on:input={(e) => set({ quoteEpisode: e.currentTarget.value })} />
       </label>
     </div>
-    <p class="form-hint mb-0">Tampil sebagai "Karakter · Seri, Episode N" dengan warna aksen.</p>
+    <p class="text-muted-foreground text-xs mb-0">Tampil sebagai "Karakter · Seri, Episode N" dengan warna aksen.</p>
   </section>
 {:else if kind === "compare"}
   <section class="ins-section" aria-labelledby="rc-headline-heading" on:focusin={() => reelsDesignSelection.set("headline")}>
     <div class="ins-heading">
       <h3 id="rc-headline-heading">Judul</h3>
-      <span class="d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-outline-secondary" title="Besarkan huruf awal setiap kata" on:click={() => set({ headline: capitalizeWords(value.headline || "") })}>Aa Kapital</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" title="Sorot kata yang dipilih dengan **kata**" on:click={toggleBold}><strong>B</strong> Sorot</button>
+      <span class="flex gap-2">
+        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Besarkan huruf awal setiap kata" on:click={() => set({ headline: capitalizeWords(value.headline || "") })}>Aa Kapital</button>
+        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Sorot kata yang dipilih dengan **kata**" on:click={toggleBold}><strong>B</strong> Sorot</button>
       </span>
     </div>
-    <textarea bind:this={headlineInput} rows="2" aria-labelledby="rc-headline-heading" class="form-control fw-semibold" maxlength={REELS_TEXT_LIMITS.headline} value={c.headline}
+    <textarea bind:this={headlineInput} rows="2" aria-labelledby="rc-headline-heading" class="{ui.textarea} font-semibold" maxlength={REELS_TEXT_LIMITS.headline} value={c.headline}
       placeholder="Contoh: Trailer 1 vs Trailer 2: **apa yang berubah?**" on:input={(e) => set({ headline: e.currentTarget.value })}></textarea>
-    <p class="form-hint">Tulis **kata** untuk menyorotnya dengan kotak warna.</p>
+    <p class="text-muted-foreground text-xs">Tulis **kata** untuk menyorotnya dengan kotak warna.</p>
   </section>
   <section class="ins-section" aria-labelledby="rc-labels-heading" on:focusin={() => reelsDesignSelection.set("labelA")}>
     <div class="ins-heading"><h3 id="rc-labels-heading">Label media</h3></div>
-    <div class="row g-2">
-      <label class="ins-label col-6">Label A
-        <input type="text" class="form-control fw-semibold" maxlength={REELS_TEXT_LIMITS.labelA} value={c.labelA} placeholder="TRAILER 1" on:input={(e) => set({ labelA: e.currentTarget.value })} />
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+      <label class="col-span-6 ins-label">Label A
+        <input type="text" class="{ui.input} font-semibold" maxlength={REELS_TEXT_LIMITS.labelA} value={c.labelA} placeholder="TRAILER 1" on:input={(e) => set({ labelA: e.currentTarget.value })} />
       </label>
-      <label class="ins-label col-6" on:focusin|stopPropagation={() => reelsDesignSelection.set("labelB")}>Label B
-        <input type="text" class="form-control fw-semibold" maxlength={REELS_TEXT_LIMITS.labelB} value={c.labelB} placeholder="TRAILER 2" on:input={(e) => set({ labelB: e.currentTarget.value })} />
+      <label class="col-span-6 ins-label" on:focusin|stopPropagation={() => reelsDesignSelection.set("labelB")}>Label B
+        <input type="text" class="{ui.input} font-semibold" maxlength={REELS_TEXT_LIMITS.labelB} value={c.labelB} placeholder="TRAILER 2" on:input={(e) => set({ labelB: e.currentTarget.value })} />
       </label>
     </div>
-    <p class="form-hint mb-0">Kosongkan label untuk menyembunyikannya. Media B dipilih di Media &amp; Gaya.</p>
+    <p class="text-muted-foreground text-xs mb-0">Kosongkan label untuk menyembunyikannya. Media B dipilih di Media &amp; Gaya.</p>
   </section>
   <section class="ins-section" aria-labelledby="rc-caption-heading" on:focusin={() => reelsDesignSelection.set("caption")}>
     <div class="ins-heading"><h3 id="rc-caption-heading">Keterangan</h3></div>
-    <input type="text" aria-labelledby="rc-caption-heading" class="form-control" maxlength={REELS_TEXT_LIMITS.caption} value={c.caption} placeholder="Contoh: Palet warna lebih gelap, suasana kota jadi malam hari." on:input={(e) => set({ caption: e.currentTarget.value })} />
+    <input type="text" aria-labelledby="rc-caption-heading" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.caption} value={c.caption} placeholder="Contoh: Palet warna lebih gelap, suasana kota jadi malam hari." on:input={(e) => set({ caption: e.currentTarget.value })} />
   </section>
 {:else}
   <section class="ins-section" aria-labelledby="rf-facts-heading" on:focusin={() => reelsDesignSelection.set("card")}>
     <div class="ins-heading">
       <h3 id="rf-facts-heading">Fakta</h3>
-      <button type="button" class="btn btn-sm btn-outline-secondary" disabled={!outputId || drafting} on:click={suggestFacts} title="Draf fakta dari teks sumber, caption, metadata, dan transkrip konten ini">
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!outputId || drafting} on:click={suggestFacts} title="Draf fakta dari teks sumber, caption, metadata, dan transkrip konten ini">
         <Icon name="sparkles" size={14} />{drafting ? "Mencari…" : "Saran AI"}
       </button>
     </div>
-    {#if draftMessage}<p class="form-hint" role="status">{draftMessage}</p>{/if}
+    {#if draftMessage}<p class="text-muted-foreground text-xs" role="status">{draftMessage}</p>{/if}
     <label class="ins-label">Label badge
-      <input type="text" class="form-control" maxlength={REELS_TEXT_LIMITS.factLabel} value={c.factLabel} placeholder="FAKTA" on:input={(e) => set({ factLabel: e.currentTarget.value })} />
+      <input type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.factLabel} value={c.factLabel} placeholder="FAKTA" on:input={(e) => set({ factLabel: e.currentTarget.value })} />
     </label>
     <FactsListEditor facts={c.facts} idPrefix="rf-fact" on:change={(e) => set({ facts: e.detail })} />
   </section>
 {/if}
 
 <style>
-  .rq-lines { display: grid; gap: .25rem; max-height: 16rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--tblr-border-color); border-radius: .75rem; }
+  .rq-lines { display: grid; gap: .25rem; max-height: 16rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--border); border-radius: .75rem; }
   .rq-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .375rem .5rem; border: 0; border-radius: .5rem; background: transparent; color: inherit; text-align: left; font-size: .8125rem; }
-  .rq-line:hover, .rq-line:focus-visible { background: var(--tblr-bg-surface-secondary); }
-  .rq-line[aria-selected="true"] { background: var(--tblr-bg-surface-secondary); font-weight: 600; }
-  .rq-line__time { color: var(--tblr-secondary-color); font-size: .75rem; }
+  .rq-line:hover, .rq-line:focus-visible { background: var(--muted); }
+  .rq-line[aria-selected="true"] { background: var(--muted); font-weight: 600; }
+  .rq-line__time { color: var(--muted-foreground); font-size: .75rem; }
   .rq-line__text { min-width: 0; overflow-wrap: anywhere; }
-  .rq-line__text small { display: block; color: var(--tblr-secondary-color); }
+  .rq-line__text small { display: block; color: var(--muted-foreground); }
 </style>

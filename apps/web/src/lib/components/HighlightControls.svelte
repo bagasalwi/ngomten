@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { ui } from "$lib/ui-classes";
   import { highlightSelection, partForGroup } from "$lib/highlight-selection";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@mokusocial/template-engine";
@@ -48,29 +50,29 @@
       {#if config.partnerLogoUrl}
         <img src={config.partnerLogoUrl} alt="Logo partner terpasang" class="partner-thumb" />
       {/if}
-      <label class="btn btn-sm btn-outline-secondary mb-0">
+      <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0" })}>
         <Icon name="image" size={14} />{uploading ? "Mengunggah…" : config.partnerLogoUrl ? "Ganti logo partner" : "Unggah logo partner"}
-        <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="visually-hidden" disabled={uploading} on:change={uploadPartner} />
+        <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="sr-only" disabled={uploading} on:change={uploadPartner} />
       </label>
       {#if config.partnerLogoUrl}
-        <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => update("partnerLogoUrl", "")}>Hapus logo partner</button>
+        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => update("partnerLogoUrl", "")}>Hapus logo partner</button>
       {/if}
     </div>
-    <p class="form-hint">Tampil di kanan logo brand. PNG transparan atau WebP. Admin bisa menyimpannya sebagai default template lewat menu ⋯.</p>
-    {#if uploadError}<p class="form-hint text-danger" role="alert">{uploadError}</p>{/if}
+    <p class="text-muted-foreground text-xs">Tampil di kanan logo brand. PNG transparan atau WebP. Admin bisa menyimpannya sebagai default template lewat menu ⋯.</p>
+    {#if uploadError}<p class="text-muted-foreground text-xs text-destructive" role="alert">{uploadError}</p>{/if}
   </section>
 {/if}
 
 {#snippet control(field: HighlightField)}
-  <div class={field.type === 'checkbox' ? 'col-12' : field.type === 'color' ? 'col-12 col-sm-6' : 'col-6'}>
+  <div class={field.type === 'checkbox' ? 'col-span-12' : field.type === 'color' ? 'col-span-12 sm:col-span-6' : 'col-span-6'}>
     {#if field.type === 'checkbox'}
       <label class="ins-check"><input type="checkbox" checked={config[field.key]} on:change={e => update(field.key, e.currentTarget.checked)} />{field.label}</label>
     {:else if field.type === 'select'}
-      <label class="ins-label">{field.label}<select class="form-select" value={config[field.key]} on:change={e => update(field.key, e.currentTarget.value)}>{#each field.options || [] as option, i}<option value={option}>{field.optionLabels?.[i] ?? option}</option>{/each}</select></label>
+      <label class="ins-label">{field.label}<select class="{ui.select}" value={config[field.key]} on:change={e => update(field.key, e.currentTarget.value)}>{#each field.options || [] as option, i}<option value={option}>{field.optionLabels?.[i] ?? option}</option>{/each}</select></label>
     {:else if field.type === 'color'}
       <HexColorControl label={field.label} value={config[field.key]} on:change={e => update(field.key, e.detail)} />
     {:else}
-      <label class="ins-label">{field.label}<input type="number" class="form-control" min={field.min} max={field.max} step={field.step} value={config[field.key]} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update(field.key, e.currentTarget.valueAsNumber); }} /></label>
+      <label class="ins-label">{field.label}<input type="number" class="{ui.input}" min={field.min} max={field.max} step={field.step} value={config[field.key]} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update(field.key, e.currentTarget.valueAsNumber); }} /></label>
     {/if}
   </div>
 {/snippet}
@@ -79,12 +81,12 @@
   <section class="ins-section" aria-labelledby="hl-frame-heading" on:focusin={() => highlightSelection.set("media")}>
     <div class="ins-heading">
       <h3 id="hl-frame-heading">Bingkai video</h3>
-      <button type="button" class="btn btn-sm btn-outline-secondary" title="Kembalikan zoom dan posisi video" disabled={!framingChanged} on:click={() => patch({ mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: 0 })}><Icon name="refresh" size={13} />Reset</button>
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan zoom dan posisi video" disabled={!framingChanged} on:click={() => patch({ mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: 0 })}><Icon name="refresh" size={13} />Reset</button>
     </div>
-    <div class="row g-2">
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2">
       {#each fields as field (field.key)}{@render control(field)}{/each}
     </div>
-    <p class="form-hint">Atau geser video, judul, label, dan logo langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil.</p>
+    <p class="text-muted-foreground text-xs">Atau geser video, judul, label, dan logo langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil.</p>
   </section>
 {:else}
   <div class="ins-section">
@@ -92,11 +94,11 @@
     {#each groups as group}
       <details class="ins-details" open={group === 'Judul' || group === 'Label'} on:focusin={() => { const part = partForGroup(group); if (part) highlightSelection.set(part); }}>
         <summary>{groupTitles[group] || group}</summary>
-        <div class="row g-2">
+        <div class="grid grid-cols-12 gap-x-2 gap-y-2">
           {#each fields.filter(f => f.group === group) as field (field.key)}{@render control(field)}{/each}
         </div>
         {#if group === 'Judul'}
-          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" on:click={() => patch(Object.fromEntries(fields.filter(f => f.group === 'Judul').map(f => [f.key, f.default])))}>Kembalikan gaya judul</button>
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "mt-2" })} on:click={() => patch(Object.fromEntries(fields.filter(f => f.group === 'Judul').map(f => [f.key, f.default])))}>Kembalikan gaya judul</button>
         {/if}
       </details>
     {/each}
@@ -104,6 +106,6 @@
 {/if}
 
 <style>
-  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed var(--tblr-border-color-active); border-radius: .75rem; }
+  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
   .partner-thumb { height: 2rem; max-width: 7.5rem; object-fit: contain; }
 </style>

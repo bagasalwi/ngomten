@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import {
@@ -330,23 +331,23 @@
   </div>
 </ScaledPreview>
 <div class="playback-bar">
-  <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class="btn btn-sm btn-outline-secondary reels-play-toggle" on:click={toggle} disabled={!asset}>
+  <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class={buttonVariants({ variant: "outline", size: "sm", class: "reels-play-toggle" })} on:click={toggle} disabled={!asset}>
     <Icon name={playing ? "pause" : "play"} size={14} />
   </button>
   {#if isVideoA || isVideoB}
-    <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update((m) => !m)}>
+    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update((m) => !m)}>
       <Icon name={$previewMuted ? "volume-off" : "volume"} size={14} />
     </button>
   {/if}
-  <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={(e) => seek(e.currentTarget.valueAsNumber)} /></label>
+  <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={(e) => seek(e.currentTarget.valueAsNumber)} /></label>
   <output class="playback-bar__time">{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk</output>
 </div>
-{#if playback?.sequence}<p class="form-hint mb-0">Bergantian: media A diputar dulu ({playback.switchAt.toFixed(1)} dtk), lalu media B.</p>{/if}
+{#if playback?.sequence}<p class="text-muted-foreground text-xs mb-0">Bergantian: media A diputar dulu ({playback.switchAt.toFixed(1)} dtk), lalu media B.</p>{/if}
 {#if selected && selSpec}
   <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
     hint={selected.edge ? "Tarik tepi bawah untuk tinggi" : ""} onStep={(d) => selected && stepSize(selected, d)} onDone={() => select(null)} />
 {/if}
-{#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
+{#if issue}<p role="alert" class="text-destructive text-sm mb-0">{issue}</p>{/if}
 
 <style>
   /* Coordinates are export pixels (1080 × 1920); the stage is scaled to fit. */

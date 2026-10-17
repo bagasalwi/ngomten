@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
@@ -311,23 +312,23 @@
     </div>
   </ScaledPreview>
   <div class="playback-bar">
-    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class="btn btn-sm btn-outline-secondary reels-play-toggle" on:click={toggle} disabled={!asset}>
+    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class={buttonVariants({ variant: "outline", size: "sm", class: "reels-play-toggle" })} on:click={toggle} disabled={!asset}>
       <Icon name={playing ? 'pause' : 'play'} size={14} />
     </button>
     {#if isVideo}
-      <button type="button" class="btn btn-sm btn-outline-secondary" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}>
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}>
         <Icon name={$previewMuted ? 'volume-off' : 'volume'} size={14} />
       </button>
     {/if}
-    <button type="button" class="btn btn-sm btn-outline-secondary" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
-    <label class="playback-bar__range"><span class="visually-hidden">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
-    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="visually-hidden"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
+    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
+    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
+    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
       hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
   {/if}
-  {#if issue}<p role="alert" class="text-danger small mb-0">{issue}</p>{/if}
+  {#if issue}<p role="alert" class="text-destructive text-sm mb-0">{issue}</p>{/if}
 
 <style>
   /* Coordinates are export pixels (1080 × 1920); the stage is scaled to fit. */

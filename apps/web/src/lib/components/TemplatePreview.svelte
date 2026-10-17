@@ -103,7 +103,7 @@
   <div class="template-preview-placeholder text-foreground/70" style:aspect-ratio={`${defaults.width || 1080} / ${defaults.height || (template.type === "video" ? 1920 : 1350)}`}>
     <Icon name={template.type === "video" ? "film" : "image"} size={32} />
     <span>{template.type === "video" ? "Template video" : "Template gambar"}</span>
-    <span class="small">{defaults.width || 1080} × {defaults.height || (template.type === "video" ? 1920 : 1350)}</span>
+    <span class="text-sm">{defaults.width || 1080} × {defaults.height || (template.type === "video" ? 1920 : 1350)}</span>
   </div>
 {/if}
 

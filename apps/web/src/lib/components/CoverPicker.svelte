@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { MAX_COVER_SECONDS, resolveCoverConfig, type OutputCoverConfig } from "@mokusocial/shared/src/output-cover";
   import Icon from "./Icon.svelte";
@@ -102,7 +105,7 @@
 </script>
 
 <section class="ins-section" aria-labelledby="reels-cover-heading">
-  <div class="ins-heading"><h3 id="reels-cover-heading">Cover</h3><span class="form-hint">JPEG 1080 × 1920</span></div>
+  <div class="ins-heading"><h3 id="reels-cover-heading">Cover</h3><span class="text-muted-foreground text-xs">JPEG 1080 × 1920</span></div>
   <div class="seg" role="group" aria-label="Sumber cover">
     {#each modes as mode}
       <button type="button" aria-pressed={activeMode === mode.id} disabled={mode.id === "frame" && !hasVideo} title={mode.id === "frame" && !hasVideo ? "Pilih video sebagai media utama untuk memilih frame" : undefined} on:click={() => setMode(mode.id)}>{mode.label}</button>
@@ -126,31 +129,31 @@
 
     <div class="cover-picker__controls">
       {#if activeMode === "auto"}
-        <p class="form-hint">Frame pertama video hasil render dipakai sebagai cover.</p>
+        <p class="text-muted-foreground text-xs">Frame pertama video hasil render dipakai sebagai cover.</p>
       {:else if activeMode === "frame"}
         <label class="ins-label">
-          <span class="ins-label-row"><span>Waktu frame</span><span class="badge bg-secondary-lt tabular-nums">{formatTime(previewEl ? previewTime : frameTime)}</span></span>
-          <input type="range" class="form-range" aria-label="Waktu frame cover" min="0" max={maxSeconds || 1} step="0.1" value={frameTime} disabled={!maxSeconds} on:input={scrub} on:change={commitFrame} />
+          <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{formatTime(previewEl ? previewTime : frameTime)}</span></span>
+          <input type="range" class="{ui.range}" aria-label="Waktu frame cover" min="0" max={maxSeconds || 1} step="0.1" value={frameTime} disabled={!maxSeconds} on:input={scrub} on:change={commitFrame} />
         </label>
-        <p class="form-hint">Pratinjau dari video sumber. Cover diambil dari video hasil render pada detik yang sama.</p>
+        <p class="text-muted-foreground text-xs">Pratinjau dari video sumber. Cover diambil dari video hasil render pada detik yang sama.</p>
       {:else if showUpload}
-        <label class="btn btn-outline-secondary cover-picker__upload">
+        <label class={buttonVariants({ variant: "outline", class: "cover-picker__upload" })}>
           <Icon name="image" size={15} />{isUploading ? "Mengunggah…" : coverAsset ? "Ganti gambar" : "Unggah gambar"}
-          <input type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" disabled={isUploading || !contentId} on:change={upload} />
+          <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" disabled={isUploading || !contentId} on:change={upload} />
         </label>
         {#if imageAssets.length > 0}
           <label class="ins-label">Atau pakai gambar yang ada
-            <select class="form-select" value={coverAsset?.id || ""} on:change={chooseAsset}>
+            <select class="{ui.select}" value={coverAsset?.id || ""} on:change={chooseAsset}>
               <option value="" disabled>Pilih gambar</option>
               {#each imageAssets as asset (asset.id)}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
             </select>
           </label>
         {/if}
-        <p class="form-hint">Gambar dipotong ke 9:16 dari tengah.</p>
-        {#if uploadError}<p class="form-hint text-danger" role="alert">{uploadError}</p>{/if}
+        <p class="text-muted-foreground text-xs">Gambar dipotong ke 9:16 dari tengah.</p>
+        {#if uploadError}<p class="text-muted-foreground text-xs text-destructive" role="alert">{uploadError}</p>{/if}
       {/if}
       {#if renderedCover}
-        <a class="btn btn-sm btn-outline-secondary cover-picker__download" href="/api/storage/{renderedCover.storageKey}?download=1&filename={encodeURIComponent(renderedCover.originalFilename || 'cover.jpg')}" download={renderedCover.originalFilename || "cover.jpg"}><Icon name="download" size={14} />Unduh cover</a>
+        <a class={buttonVariants({ variant: "outline", size: "sm", class: "cover-picker__download" })} href="/api/storage/{renderedCover.storageKey}?download=1&filename={encodeURIComponent(renderedCover.originalFilename || 'cover.jpg')}" download={renderedCover.originalFilename || "cover.jpg"}><Icon name="download" size={14} />Unduh cover</a>
       {/if}
     </div>
   </div>
@@ -158,11 +161,11 @@
 
 <style>
   .cover-picker { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; align-items: start; }
-  .cover-picker__frame { position: relative; overflow: hidden; aspect-ratio: 9 / 16; border: 1px solid var(--tblr-border-color); border-radius: .5rem; background: var(--tblr-bg-surface-secondary); }
+  .cover-picker__frame { position: relative; overflow: hidden; aspect-ratio: 9 / 16; border: 1px solid var(--border); border-radius: .5rem; background: var(--muted); }
   .cover-picker__frame video, .cover-picker__frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .cover-picker__empty { display: grid; height: 100%; place-items: center; color: var(--tblr-secondary-color); }
+  .cover-picker__empty { display: grid; height: 100%; place-items: center; color: var(--muted-foreground); }
   .cover-picker__controls { display: grid; gap: .6rem; min-width: 0; }
   .cover-picker__upload { gap: .4rem; justify-self: start; cursor: pointer; }
   .cover-picker__download { gap: .35rem; justify-self: start; }
-  @media (max-width: 767.98px) { .cover-picker__upload, .cover-picker :global(.btn-sm) { min-height: 2.75rem; } }
+  @media (max-width: 767.98px) { .cover-picker__upload, .cover-picker :global(button) { min-height: 2.75rem; } }
 </style>

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import { ui } from "$lib/ui-classes";
   /**
    * Ranking List look (Media & Gaya): format, header logos and fonts, row spacing, the darkening
    * and desaturation of the stills, the value's look (and outline thickness), the footer and the colours. Emits `change` with a patch
@@ -21,13 +24,13 @@
 </script>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-format">
-  <div class="ins-heading"><h3 id="rk-style-format">Format</h3><span class="form-hint tabular-nums">{RANKING_FORMATS[style.format].width} × {RANKING_FORMATS[style.format].height}</span></div>
+  <div class="ins-heading"><h3 id="rk-style-format">Format</h3><span class="text-muted-foreground text-xs tabular-nums">{RANKING_FORMATS[style.format].width} × {RANKING_FORMATS[style.format].height}</span></div>
   <div class="seg" role="group" aria-labelledby="rk-style-format">
     {#each formats as [id, format] (id)}
       <button type="button" aria-pressed={style.format === id} on:click={() => set(K.format, id)}>{format.label}</button>
     {/each}
   </div>
-  <p class="form-hint mb-0">4:5 memuat 2–6 baris, 9:16 sampai 8 baris.{#if style.format === "9:16" && rowCount > RANKING_FORMATS["4:5"].maxRows} Kurangi baris ke 6 sebelum kembali ke 4:5.{/if}</p>
+  <p class="text-muted-foreground text-xs mb-0">4:5 memuat 2–6 baris, 9:16 sampai 8 baris.{#if style.format === "9:16" && rowCount > RANKING_FORMATS["4:5"].maxRows} Kurangi baris ke 6 sebelum kembali ke 4:5.{/if}</p>
 </section>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-header">
@@ -48,21 +51,21 @@
       <button type="button" aria-pressed={style.titleFont === "rounded"} on:click={() => set(K.titleFont, "rounded")}>Bulat</button>
     </div>
   </div>
-  <label class="form-check form-switch rk-style__switch"><input class="form-check-input" type="checkbox" role="switch" checked={style.titleUppercase} on:change={(e) => set(K.titleUppercase, e.currentTarget.checked)} /><span class="form-check-label">Judul huruf kapital</span></label>
+  <label class="flex items-center gap-2 rk-style__switch"><input class="{ui.switch}" type="checkbox" role="switch" checked={style.titleUppercase} on:change={(e) => set(K.titleUppercase, e.currentTarget.checked)} /><span class="text-sm">Judul huruf kapital</span></label>
 </section>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-rows">
   <div class="ins-heading"><h3 id="rk-style-rows">Baris</h3></div>
-  <label class="ins-label"><span class="ins-label-row"><span>Jarak antarbaris</span><span class="badge bg-secondary-lt tabular-nums">{style.rowGap} px</span></span>
-    <input type="range" class="form-range" min="0" max="48" step="2" value={style.rowGap} on:input={(e) => set(K.rowGap, Number(e.currentTarget.value))} />
+  <label class="ins-label"><span class="ins-label-row"><span>Jarak antarbaris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.rowGap} px</span></span>
+    <input type="range" class="{ui.range}" min="0" max="48" step="2" value={style.rowGap} on:input={(e) => set(K.rowGap, Number(e.currentTarget.value))} />
   </label>
-  <label class="ins-label"><span class="ins-label-row"><span>Gelap di kiri</span><span class="badge bg-secondary-lt tabular-nums">{style.darken}%</span></span>
-    <input type="range" class="form-range" min="0" max="100" step="5" value={style.darken} on:input={(e) => set(K.darken, Number(e.currentTarget.value))} />
+  <label class="ins-label"><span class="ins-label-row"><span>Gelap di kiri</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.darken}%</span></span>
+    <input type="range" class="{ui.range}" min="0" max="100" step="5" value={style.darken} on:input={(e) => set(K.darken, Number(e.currentTarget.value))} />
   </label>
-  <label class="ins-label"><span class="ins-label-row"><span>Pudar warna di kiri</span><span class="badge bg-secondary-lt tabular-nums">{style.desaturate}%</span></span>
-    <input type="range" class="form-range" min="0" max="100" step="5" value={style.desaturate} on:input={(e) => set(K.desaturate, Number(e.currentTarget.value))} />
+  <label class="ins-label"><span class="ins-label-row"><span>Pudar warna di kiri</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.desaturate}%</span></span>
+    <input type="range" class="{ui.range}" min="0" max="100" step="5" value={style.desaturate} on:input={(e) => set(K.desaturate, Number(e.currentTarget.value))} />
   </label>
-  <label class="form-check form-switch rk-style__switch"><input class="form-check-input" type="checkbox" role="switch" checked={style.rowBorder} on:change={(e) => set(K.rowBorder, e.currentTarget.checked)} /><span class="form-check-label">Garis tepi baris</span></label>
+  <label class="flex items-center gap-2 rk-style__switch"><input class="{ui.switch}" type="checkbox" role="switch" checked={style.rowBorder} on:change={(e) => set(K.rowBorder, e.currentTarget.checked)} /><span class="text-sm">Garis tepi baris</span></label>
 </section>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-value">
@@ -77,8 +80,8 @@
     <button type="button" aria-pressed={style.valueFont === "sans"} on:click={() => set(K.valueFont, "sans")}>Sans</button>
   </div>
   {#if style.valueStyle === "outline"}
-    <label class="ins-label"><span class="ins-label-row"><span>Tebal garis angka</span><span class="badge bg-secondary-lt tabular-nums">{style.valueStroke}</span></span>
-      <input type="range" class="form-range" min="1" max="12" step="0.5" value={style.valueStroke} aria-label="Tebal garis angka" on:input={(e) => set(K.valueStroke, Number(e.currentTarget.value))} />
+    <label class="ins-label"><span class="ins-label-row"><span>Tebal garis angka</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.valueStroke}</span></span>
+      <input type="range" class="{ui.range}" min="1" max="12" step="0.5" value={style.valueStroke} aria-label="Tebal garis angka" on:input={(e) => set(K.valueStroke, Number(e.currentTarget.value))} />
     </label>
   {/if}
 </section>
@@ -96,9 +99,9 @@
     <HexColorControl label="Aksen" value={style.accentColor} on:change={(e) => set(K.accent, e.detail)} />
   </div>
   {#if style.accent}
-    <button type="button" class="btn btn-ghost-secondary rk-style__reset" on:click={() => set(K.accent, "")}>Aksen ikuti warna brand</button>
+    <button type="button" class={buttonVariants({ variant: "ghost", class: "rk-style__reset" })} on:click={() => set(K.accent, "")}>Aksen ikuti warna brand</button>
   {:else}
-    <p class="form-hint mb-0">Aksen (subjudul, tanda •, kata **tebal**) mengikuti warna sorotan brand.</p>
+    <p class="text-muted-foreground text-xs mb-0">Aksen (subjudul, tanda •, kata **tebal**) mengikuti warna sorotan brand.</p>
   {/if}
 </section>
 

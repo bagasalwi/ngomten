@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { ui } from "$lib/ui-classes";
   import { highlightSelection } from "$lib/highlight-selection";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_TEXT_LIMITS } from "@mokusocial/template-engine";
@@ -47,17 +49,17 @@
 <section class="ins-section" aria-labelledby="hl-headline-heading" on:focusin={() => highlightSelection.set("headline")}>
   <div class="ins-heading">
     <h3 id="hl-headline-heading">Judul</h3>
-    <span class="d-flex gap-2">
-      <button type="button" class="btn btn-sm btn-outline-secondary" title="Besarkan huruf awal setiap kata" on:click={() => update({ headline: capitalizeWords(value.headline || "") })}>Aa Kapital</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" title="Tebalkan kata yang dipilih dengan **kata**" on:click={toggleBold}><strong>B</strong> Tebalkan</button>
+    <span class="flex gap-2">
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Besarkan huruf awal setiap kata" on:click={() => update({ headline: capitalizeWords(value.headline || "") })}>Aa Kapital</button>
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Tebalkan kata yang dipilih dengan **kata**" on:click={toggleBold}><strong>B</strong> Tebalkan</button>
     </span>
   </div>
-  <textarea bind:this={headlineInput} rows="3" aria-labelledby="hl-headline-heading" class="form-control fw-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.headline}
+  <textarea bind:this={headlineInput} rows="3" aria-labelledby="hl-headline-heading" class="{ui.textarea} font-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.headline}
     value={value.headline || ""} on:input={e => update({ headline: e.currentTarget.value })}
     placeholder={"Contoh:\nSalah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥"}></textarea>
-  <p class="form-hint">Setiap baris tampil di kotak sendiri. Tekan Enter untuk baris baru; tulis **kata** untuk menebalkan.</p>
+  <p class="text-muted-foreground text-xs">Setiap baris tampil di kotak sendiri. Tekan Enter untuk baris baru; tulis **kata** untuk menebalkan.</p>
   {#if aiHeadline && aiHeadline !== value.headline}
-    <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => update({ headline: aiHeadline })}>
+    <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => update({ headline: aiHeadline })}>
       <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
     </button>
   {/if}
@@ -66,22 +68,22 @@
 <section class="ins-section" aria-labelledby="hl-label-heading" on:focusin={() => highlightSelection.set("label")}>
   <div class="ins-heading">
     <h3 id="hl-label-heading">Label di video</h3>
-    <button type="button" class="btn btn-sm btn-outline-secondary" disabled={!outputId || suggesting} on:click={suggestLabel} title="Kenali artis dan judul lagu dari sumber, caption, dan audio">
+    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!outputId || suggesting} on:click={suggestLabel} title="Kenali artis dan judul lagu dari sumber, caption, dan audio">
       <Icon name="sparkles" size={14} />{suggesting ? "Mencari…" : "Saran AI"}
     </button>
   </div>
   <label class="ins-label">Baris 1 · artis
-    <input type="text" class="form-control fw-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.labelLine1} value={value.labelLine1 || ""} on:input={e => update({ labelLine1: e.currentTarget.value })} placeholder="Contoh: Frederic" />
+    <input type="text" class="{ui.input} font-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.labelLine1} value={value.labelLine1 || ""} on:input={e => update({ labelLine1: e.currentTarget.value })} placeholder="Contoh: Frederic" />
   </label>
   <label class="ins-label">Baris 2 · lagu
-    <input type="text" class="form-control fw-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.labelLine2} value={value.labelLine2 || ""} on:input={e => update({ labelLine2: e.currentTarget.value })} placeholder="Contoh: Oddloop" />
+    <input type="text" class="{ui.input} font-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.labelLine2} value={value.labelLine2 || ""} on:input={e => update({ labelLine2: e.currentTarget.value })} placeholder="Contoh: Oddloop" />
   </label>
   {#if suggestionShown && suggestion}
-    <button type="button" class="btn btn-outline-secondary w-full justify-content-between text-start ins-suggestion" on:click={() => { if (suggestion) update({ labelLine1: suggestion.line1, labelLine2: suggestion.line2 }); }}>
+    <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => { if (suggestion) update({ labelLine1: suggestion.line1, labelLine2: suggestion.line2 }); }}>
       <span>Saran AI: {suggestion.line1} · {suggestion.line2}</span><strong>Pakai</strong>
     </button>
-    {#if suggestion.source === "heuristic"}<p class="form-hint">Ditebak dari judul sumber. Periksa sebelum dipakai.</p>{/if}
+    {#if suggestion.source === "heuristic"}<p class="text-muted-foreground text-xs">Ditebak dari judul sumber. Periksa sebelum dipakai.</p>{/if}
   {/if}
-  {#if suggestMessage}<p class="form-hint" role="status">{suggestMessage}</p>{/if}
-  <p class="form-hint">Label tampil di pojok kiri atas video selama klip. Kosongkan kedua baris untuk menyembunyikannya.</p>
+  {#if suggestMessage}<p class="text-muted-foreground text-xs" role="status">{suggestMessage}</p>{/if}
+  <p class="text-muted-foreground text-xs">Label tampil di pojok kiri atas video selama klip. Kosongkan kedua baris untuk menyembunyikannya.</p>
 </section>

@@ -307,7 +307,7 @@
         <ScaledPreview baseWidth={360} ratio={isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5"}><EditorialPreview input={previewInput} slots={slotController} on:layoutissue={(event) => (layoutIssue = event.detail)} /></ScaledPreview>
       </div>
       {#if slotController}<ImageSlotBar controller={imageSlots} />{/if}
-      <input bind:this={pickInput} type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp" on:change={picked} />
+      <input bind:this={pickInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp" on:change={picked} />
     {/if}
   </div>
 
@@ -344,7 +344,7 @@
               </button>
             {/each}
           </div>
-          <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" on:change={upload} />
+          <input bind:this={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" on:change={upload} />
           {#if uploadError}<p class="easy-error" role="alert">{uploadError}</p>{/if}
           {#if c.image && !isRanking}
             <label class="easy-range">
@@ -368,35 +368,35 @@
 
 <style>
   .easy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 1.25rem; align-items: start; min-width: 0; }
-  .easy-preview { position: sticky; top: 5rem; display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface-secondary); }
+  .easy-preview { position: sticky; top: 5rem; display: grid; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--muted); }
   .easy-preview__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .875rem; }
   .easy-preview__canvas { display: flex; justify-content: center; min-width: 0; }
-  .easy-save { margin-left: auto; color: var(--tblr-secondary-color); font-size: .75rem; font-weight: 600; }
-  .easy-save[data-state="saved"] { color: var(--tblr-green); }
-  .easy-save[data-state="error"] { color: var(--tblr-primary); }
-  .easy-form { display: grid; gap: 1.25rem; min-width: 0; padding: 1rem 1rem 2.5rem; border: 1px solid var(--tblr-border-color); border-radius: 1rem; background: var(--tblr-bg-surface); }
-  .easy-action { display: grid; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .easy-save { margin-left: auto; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; }
+  .easy-save[data-state="saved"] { color: light-dark(#047857, #34d399); }
+  .easy-save[data-state="error"] { color: var(--primary); }
+  .easy-form { display: grid; gap: 1.25rem; min-width: 0; padding: 1rem 1rem 2.5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+  .easy-action { display: grid; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
   /* Phones already have the page's bottom dock for render; keep only the hint here. */
   @media (max-width: 767px) { .easy-action__slot { display: none; } .easy-action:not(:has(.easy-hint)) { display: none; } }
   .easy-field { display: grid; gap: .5rem; min-width: 0; scroll-margin: 1rem; }
   /* The field of the image slot selected in the preview: ink (DESIGN.md: selected states are ink). */
-  .easy-field.is-slot { margin: -.5rem; padding: .5rem; border-radius: .75rem; box-shadow: 0 0 0 2px var(--tblr-body-color); }
+  .easy-field.is-slot { margin: -.5rem; padding: .5rem; border-radius: .75rem; box-shadow: 0 0 0 2px var(--foreground); }
   @media (hover: none) and (pointer: coarse) { .easy-hint--keys { display: none; } }
   .easy-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
   .easy-label h3 { margin: 0; font-size: .875rem; font-weight: 700; }
-  .easy-hint { margin: 0; color: var(--tblr-secondary-color); font-size: .75rem; line-height: 1.45; }
-  .easy-error { margin: 0; color: var(--tblr-primary); font-size: .8125rem; }
+  .easy-hint { margin: 0; color: var(--muted-foreground); font-size: .75rem; line-height: 1.45; }
+  .easy-error { margin: 0; color: var(--primary); font-size: .8125rem; }
   .easy-images { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
   .easy-upload, .easy-thumb { flex: 0 0 auto; width: 4.5rem; height: 4.5rem; border-radius: .625rem; cursor: pointer; }
-  .easy-upload { display: grid; place-content: center; justify-items: center; gap: .125rem; border: 1px dashed var(--tblr-border-color-active); background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); font-size: .6875rem; font-weight: 700; }
-  .easy-upload:hover { border-color: var(--tblr-body-color); }
-  .easy-thumb { overflow: hidden; padding: 0; border: 2px solid transparent; background: var(--tblr-bg-surface-secondary); }
+  .easy-upload { display: grid; place-content: center; justify-items: center; gap: .125rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); background: var(--muted); color: var(--foreground); font-size: .6875rem; font-weight: 700; }
+  .easy-upload:hover { border-color: var(--foreground); }
+  .easy-thumb { overflow: hidden; padding: 0; border: 2px solid transparent; background: var(--muted); }
   .easy-thumb img { width: 100%; height: 100%; object-fit: cover; }
   /* Selected in ink (DESIGN.md: The One Voice Rule). */
-  .easy-thumb[aria-pressed="true"] { border-color: var(--tblr-body-color); }
-  .easy-upload:focus-visible, .easy-thumb:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
-  .easy-range { display: grid; gap: .25rem; color: var(--tblr-secondary-color); font-size: .75rem; }
-  .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--tblr-primary); }
+  .easy-thumb[aria-pressed="true"] { border-color: var(--foreground); }
+  .easy-upload:focus-visible, .easy-thumb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .easy-range { display: grid; gap: .25rem; color: var(--muted-foreground); font-size: .75rem; }
+  .easy-range input { width: 100%; min-height: 2.25rem; accent-color: var(--primary); }
   .easy-pages { display: grid; gap: .4rem; }
   .easy-pages__label { font-size: .875rem; font-weight: 700; }
   .easy-pages__seg { justify-self: start; max-width: 100%; grid-auto-columns: minmax(2.75rem, max-content); overflow-x: auto; }

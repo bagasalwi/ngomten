@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { MUSIC_LAYOUT_TEXT_LIMITS, THEME_LABELS, musicLayoutKind, resolveMusicLayout } from "@mokusocial/template-engine";
   import { musicLayoutSelection } from "$lib/music-layout-edit";
@@ -39,26 +40,26 @@
           </div>
         </div>
         <label class="ins-label">Judul anime / seri
-          <input type="text" class="form-control" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.seriesName} value={c.seriesName || ""} placeholder="Contoh: Steins;Gate 0" on:input={(e) => set("seriesName", e.currentTarget.value)} />
+          <input type="text" class="{ui.input}" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.seriesName} value={c.seriesName || ""} placeholder="Contoh: Steins;Gate 0" on:input={(e) => set("seriesName", e.currentTarget.value)} />
         </label>
         <div class="ins-label" on:focusin={() => musicLayoutSelection.set("tategaki")}>
           <label for="ml-original-title">Judul asli lagu (opsional)</label>
-          <input id="ml-original-title" type="text" class="form-control" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.originalTitle} value={c.originalTitle || ""} placeholder={c.songTitle || "Contoh: ファティマ"} aria-describedby="ml-original-title-hint" on:input={(e) => set("originalTitle", e.currentTarget.value)} />
-          <span class="form-hint" id="ml-original-title-hint">Ditulis vertikal di kanan. Kosongkan untuk memakai judul lagu.</span>
+          <input id="ml-original-title" type="text" class="{ui.input}" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.originalTitle} value={c.originalTitle || ""} placeholder={c.songTitle || "Contoh: ファティマ"} aria-describedby="ml-original-title-hint" on:input={(e) => set("originalTitle", e.currentTarget.value)} />
+          <span class="text-muted-foreground text-xs" id="ml-original-title-hint">Ditulis vertikal di kanan. Kosongkan untuk memakai judul lagu.</span>
         </div>
       </section>
     {:else if kind === "lyric-meaning"}
       <section class="ins-section" aria-labelledby="ml-meaning-heading" on:focusin={() => musicLayoutSelection.set("header")}>
         <div class="ins-heading"><h3 id="ml-meaning-heading">Arti lirik</h3></div>
         <label class="ins-label">Badge
-          <input type="text" class="form-control" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.badge} value={c.badge || ""} placeholder="Arti Lirik" on:input={(e) => set("badge", e.currentTarget.value)} />
+          <input type="text" class="{ui.input}" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.badge} value={c.badge || ""} placeholder="Arti Lirik" on:input={(e) => set("badge", e.currentTarget.value)} />
         </label>
         <div class="ins-label" on:focusin={() => musicLayoutSelection.set("note")}>
           <label for="ml-note">Catatan (opsional)</label>
-          <textarea id="ml-note" class="form-control" rows="3" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.note} value={c.note || ""} placeholder="Konteks adegan atau makna baris ini" aria-describedby="ml-note-hint" on:input={(e) => set("note", e.currentTarget.value)}></textarea>
-          <span class="form-hint" id="ml-note-hint">Tampil di bawah lirik untuk output ini saja.</span>
+          <textarea id="ml-note" class="{ui.textarea}" rows="3" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.note} value={c.note || ""} placeholder="Konteks adegan atau makna baris ini" aria-describedby="ml-note-hint" on:input={(e) => set("note", e.currentTarget.value)}></textarea>
+          <span class="text-muted-foreground text-xs" id="ml-note-hint">Tampil di bawah lirik untuk output ini saja.</span>
         </div>
-        <p class="form-hint mb-0">Arti tiap baris diketik sendiri di Baris lirik (kolom Terjemahan) dan muncul di kotak sorot saat baris dinyanyikan.</p>
+        <p class="text-muted-foreground text-xs mb-0">Arti tiap baris diketik sendiri di Baris lirik (kolom Terjemahan) dan muncul di kotak sorot saat baris dinyanyikan.</p>
       </section>
     {/if}
   </svelte:fragment>
