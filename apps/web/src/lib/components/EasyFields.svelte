@@ -12,6 +12,7 @@
   import { capitalizeWords } from "$lib/text";
   import Icon from "./Icon.svelte";
   import FactsListEditor from "./FactsListEditor.svelte";
+  import TitleField from "./editor/TitleField.svelte";
 
   export let fields: readonly EasyField[] = [];
   /** Current values, keyed by `keyFor(field)`. */
@@ -81,6 +82,11 @@
           {/each}
         </div>
         <p class="easy-field__hint">{current ? "" : "Ukuran diatur sendiri di preview. "}{field.hint || ""}</p>
+      </div>
+    {:else if field.kind === "textarea" && field.bold && !field.toggleKey}
+      <div class="easy-field" on:focusin={() => field.part && dispatch("focuspart", field.part)}>
+        <TitleField id={id(field)} label={field.label} rows={field.rows || 3} value={text(field, values)} onChange={(next) => set(field, next)}
+          maxLength={field.maxLength} placeholder={placeholders[field.key] || field.placeholder || ""} hint={field.hint || ""} suggestion={suggestionFor(field, values, suggestions)} {disabled} />
       </div>
     {:else}
       {@const value = text(field, values)}

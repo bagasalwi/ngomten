@@ -26,6 +26,7 @@
   import ReelsDesignPreview from "./ReelsDesignPreview.svelte";
   import CompareMediaPicker from "./CompareMediaPicker.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
+  import TitleField from "./editor/TitleField.svelte";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/easy-create";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
@@ -537,7 +538,6 @@
     const patch = classicWhiteStepPatch(config, cwSelected, direction);
     if (patch) { config = { ...config, ...patch }; triggerAutoSave(); }
   }
-  let headlineInputEl: HTMLTextAreaElement | null = null;
   let isSaving = false;
   let saveSuccess = false;
   let isUploadingBranding = false;
@@ -589,20 +589,6 @@
       .replace(/>/g, "&gt;");
     const clr = color || (config.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
     return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-bold" style="color: ${clr}; font-family: 'Inter', sans-serif; font-weight: 700;">$1</strong>`);
-  }
-
-  function toggleBoldSelection() {
-    if (!headlineInputEl) return;
-    const start = headlineInputEl.selectionStart || 0;
-    const end = headlineInputEl.selectionEnd || 0;
-    const val = config.headline || "";
-    if (start !== end) {
-      const selected = val.slice(start, end);
-      config.headline = val.slice(0, start) + `**${selected}**` + val.slice(end);
-    } else {
-      config.headline = val + " **teks tebal**";
-    }
-    triggerAutoSave();
   }
 
   function applyPreset(preset: typeof presets[0]) {
@@ -1016,42 +1002,21 @@
           <ReelsDesignPanel value={config} outputId={output?.id} contentId={content?.id} assetId={currentAsset?.id ?? null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
         <section class="ins-section" aria-labelledby="reels-headline-heading" on:focusin={() => selectClassic("headline")}>
-          <div class="ins-heading">
-            <h3 id="reels-headline-heading">Judul</h3>
-            <span class="flex gap-2">
-              <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "title-case-button" })} title="Besarkan huruf awal setiap kata" on:click={() => { const next = capitalizeWords(config.headline || ""); if (next !== config.headline) { config.headline = next; triggerAutoSave(); } }}>Aa Kapital</button>
-              <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={toggleBoldSelection} title="Tebalkan kata yang dipilih dengan **kata**"><strong>B</strong> Tebalkan</button>
-            </span>
-          </div>
-          <textarea
-            bind:this={headlineInputEl}
-            rows="3"
-            aria-labelledby="reels-headline-heading"
-            bind:value={config.headline}
-            on:input={triggerAutoSave}
+          <h3 id="reels-headline-heading" class="sr-only">Judul</h3>
+          <TitleField
+            id="reels-headline"
+            value={config.headline || ""}
+            onChange={(next) => { config.headline = next; triggerAutoSave(); }}
+            maxLength={REELS_TEXT_LIMITS.headline}
             placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
-            class="{ui.textarea} font-semibold"
-          ></textarea>
-          <p class="text-muted-foreground text-xs">Pilih kata lalu tekan Tebalkan, atau tulis **kata**.</p>
-          {#if aiHeadline && aiHeadline !== config.headline}
-            <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => { config.headline = aiHeadline; triggerAutoSave(); }}>
-              <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
-            </button>
-          {/if}
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Ukuran judul</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.headlineSize}px</span></span>
-            <input type="range" min="36" max="90" step="2" bind:value={config.headlineSize} on:input={triggerAutoSave} class="{ui.range}" />
-          </label>
-          <div class="ins-label">
-            <span id="reels-headline-color">Warna judul</span>
-            <div class="seg" role="group" aria-labelledby="reels-headline-color">
-              {#each headlineColors as color}
-                <button type="button" aria-pressed={config.headlineColor === color.hex} on:click={() => { config.headlineColor = color.hex; triggerAutoSave(); }}>
-                  <span class="color-dot" style:background={color.hex}></span>{color.name}
-                </button>
-              {/each}
-            </div>
-          </div>
+            emphasis="huruf tebal"
+            suggestion={aiHeadline || ""}
+            size={{ value: Number(config.headlineSize || 64), min: 36, max: 90, step: 2 }}
+            onSize={(next) => { config.headlineSize = next; triggerAutoSave(); }}
+            colors={headlineColors}
+            color={config.headlineColor || ""}
+            onColor={(hex) => { config.headlineColor = hex; triggerAutoSave(); }}
+          />
           <details class="ins-details">
             <summary>Lanjutan</summary>
             <div>

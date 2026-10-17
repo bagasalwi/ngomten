@@ -1,11 +1,11 @@
 <script lang="ts">
+  import TitleField from "./editor/TitleField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { FACTS_MAX, REELS_TEXT_LIMITS, emptyFact, quoteRevealTimes, reelsDesignKind, resolveReelsDesign, type QuoteTiming, type ReelsFact } from "@mokusocial/template-engine";
   import { reelsDesignSelection } from "$lib/reels-design-edit";
-  import { capitalizeWords } from "$lib/text";
   import FactsListEditor from "./FactsListEditor.svelte";
   import Icon from "./Icon.svelte";
 
@@ -110,14 +110,6 @@
     } finally {
       translating = false;
     }
-  }
-
-  // ---------------------------------------------------------------- Compare: headline bold
-  let headlineInput: HTMLTextAreaElement;
-  function toggleBold() {
-    const text = String(value.headline || "");
-    const start = headlineInput?.selectionStart ?? text.length, end = headlineInput?.selectionEnd ?? text.length;
-    set({ headline: start !== end ? `${text.slice(0, start)}**${text.slice(start, end)}**${text.slice(end)}` : `${text} **teks sorot**`.trim() });
   }
 
   // ---------------------------------------------------------------- Facts: AI drafts
@@ -233,16 +225,16 @@
   </section>
 {:else if kind === "compare"}
   <section class="ins-section" aria-labelledby="rc-headline-heading" on:focusin={() => reelsDesignSelection.set("headline")}>
-    <div class="ins-heading">
-      <h3 id="rc-headline-heading">Judul</h3>
-      <span class="flex gap-2">
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Besarkan huruf awal setiap kata" on:click={() => set({ headline: capitalizeWords(value.headline || "") })}>Aa Kapital</button>
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Sorot kata yang dipilih dengan **kata**" on:click={toggleBold}><strong>B</strong> Sorot</button>
-      </span>
-    </div>
-    <textarea bind:this={headlineInput} rows="2" aria-labelledby="rc-headline-heading" class="{ui.textarea} font-semibold" maxlength={REELS_TEXT_LIMITS.headline} value={c.headline}
-      placeholder="Contoh: Trailer 1 vs Trailer 2: **apa yang berubah?**" on:input={(e) => set({ headline: e.currentTarget.value })}></textarea>
-    <p class="text-muted-foreground text-xs">Tulis **kata** untuk menyorotnya dengan kotak warna.</p>
+    <h3 id="rc-headline-heading" class="sr-only">Judul</h3>
+    <TitleField
+      id="rc-headline"
+      rows={2}
+      value={c.headline || ""}
+      onChange={(next) => set({ headline: next })}
+      maxLength={REELS_TEXT_LIMITS.headline}
+      placeholder="Contoh: Trailer 1 vs Trailer 2: **apa yang berubah?**"
+      emphasis="kotak warna"
+    />
   </section>
   <section class="ins-section" aria-labelledby="rc-labels-heading" on:focusin={() => reelsDesignSelection.set("labelA")}>
     <div class="ins-heading"><h3 id="rc-labels-heading">Label media</h3></div>

@@ -18,6 +18,7 @@
     type RankingContent, type RankingRow,
   } from "@mokusocial/template-engine";
   import ImagePicker from "./editor/ImagePicker.svelte";
+  import TitleField from "./editor/TitleField.svelte";
   import { pickerImages } from "$lib/picker-images";
   import { revealSlotControl, type ImageSlotController } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
@@ -252,10 +253,17 @@
   {#if showHeader && !compact}
     <section class="ins-section rk-group" aria-labelledby={id("header")}>
       <div class="ins-heading"><h3 id={id("header")}>Judul daftar</h3></div>
-      <label class="ins-label" for={id("title")}>Judul
-        <textarea id={id("title")} rows="2" class="{ui.textarea} font-semibold" maxlength={RANKING_TEXT_LIMITS.title} {disabled} value={list.title} placeholder="WEEKLY ANIME RATING" on:input={(e) => emit({ title: e.currentTarget.value })}></textarea>
-        <span class="text-muted-foreground text-xs">Tulis **kata** untuk warna aksen. Teks mengecil otomatis agar muat.</span>
-      </label>
+      <TitleField
+        id={id("title")}
+        rows={2}
+        value={list.title || ""}
+        onChange={(next) => emit({ title: next })}
+        maxLength={RANKING_TEXT_LIMITS.title}
+        placeholder="WEEKLY ANIME RATING"
+        emphasis="warna aksen"
+        hint="Tulis **kata** untuk warna aksen. Teks mengecil otomatis agar muat."
+        {disabled}
+      />
       <div class="ins-label" role="group" aria-labelledby={id("parts-label")}>
         <span id={id("parts-label")}>Subjudul</span>
         {#each parts as part, index (index)}

@@ -17,6 +17,7 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
+  import TitleField from "./editor/TitleField.svelte";
   import { pickerImages, cropKeys } from "$lib/picker-images";
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
@@ -770,11 +771,15 @@
                 <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
                 <span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
               </label>
-              <div class="ins-label">
-                <span class="ins-label-row"><label for="slide-field-2">Judul</label><button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "title-case-button" })} title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("title")}>Aa Kapital</button></span>
-                <textarea id="slide-field-2" rows="3" value={currentSlide.content.title || ""} on:input={(event) => updateSlideField("title", event.currentTarget.value)} class="{ui.textarea} font-semibold"></textarea>
-                <span class="text-muted-foreground text-xs">Enter untuk baris baru. Tulis **kata** untuk penekanan tebal.</span>
-              </div>
+              <TitleField
+                id="slide-field-2"
+                value={currentSlide.content.title || ""}
+                onChange={(next) => updateSlideField("title", next)}
+                maxLength={200}
+                emphasis="huruf tebal berwarna penekanan"
+                hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
+                suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
+              />
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label">Fakta singkat
                   <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="{ui.textarea}"></textarea>

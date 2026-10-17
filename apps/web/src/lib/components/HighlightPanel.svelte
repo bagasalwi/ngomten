@@ -1,10 +1,10 @@
 <script lang="ts">
+  import TitleField from "./editor/TitleField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
   import { highlightSelection } from "$lib/highlight-selection";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_TEXT_LIMITS } from "@mokusocial/template-engine";
-  import { capitalizeWords } from "$lib/text";
   import Icon from "./Icon.svelte";
 
   /** Teks tab of the Highlight template: headline (one box per line) and the artist/song label. */
@@ -13,18 +13,11 @@
   /** Caption headline from the AI caption, offered with "Pakai". */
   export let aiHeadline = "";
   const dispatch = createEventDispatcher();
-  let headlineInput: HTMLTextAreaElement;
   let suggesting = false;
   let suggestion: { line1: string; line2: string; source: string } | null = null;
   let suggestMessage = "";
 
   function update(next: Record<string, unknown>) { dispatch("change", { ...value, ...next }); }
-
-  function toggleBold() {
-    const text = value.headline || "";
-    const start = headlineInput?.selectionStart ?? text.length, end = headlineInput?.selectionEnd ?? text.length;
-    update({ headline: start !== end ? `${text.slice(0, start)}**${text.slice(start, end)}**${text.slice(end)}` : `${text} **teks tebal**` });
-  }
 
   async function suggestLabel() {
     if (!outputId || suggesting) return;
@@ -47,22 +40,16 @@
 </script>
 
 <section class="ins-section" aria-labelledby="hl-headline-heading" on:focusin={() => highlightSelection.set("headline")}>
-  <div class="ins-heading">
-    <h3 id="hl-headline-heading">Judul</h3>
-    <span class="flex gap-2">
-      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Besarkan huruf awal setiap kata" on:click={() => update({ headline: capitalizeWords(value.headline || "") })}>Aa Kapital</button>
-      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Tebalkan kata yang dipilih dengan **kata**" on:click={toggleBold}><strong>B</strong> Tebalkan</button>
-    </span>
-  </div>
-  <textarea bind:this={headlineInput} rows="3" aria-labelledby="hl-headline-heading" class="{ui.textarea} font-semibold" maxlength={HIGHLIGHT_TEXT_LIMITS.headline}
-    value={value.headline || ""} on:input={e => update({ headline: e.currentTarget.value })}
-    placeholder={"Contoh:\nSalah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥"}></textarea>
-  <p class="text-muted-foreground text-xs">Setiap baris tampil di kotak sendiri. Tekan Enter untuk baris baru; tulis **kata** untuk menebalkan.</p>
-  {#if aiHeadline && aiHeadline !== value.headline}
-    <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => update({ headline: aiHeadline })}>
-      <span>Saran AI: {aiHeadline}</span><strong>Pakai</strong>
-    </button>
-  {/if}
+  <h3 id="hl-headline-heading" class="sr-only">Judul</h3>
+  <TitleField
+    id="hl-headline"
+    value={value.headline || ""}
+    onChange={(next) => update({ headline: next })}
+    maxLength={HIGHLIGHT_TEXT_LIMITS.headline}
+    placeholder={"Contoh:\nSalah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥"}
+    hint="Setiap baris tampil di kotak sendiri. Enter untuk baris baru; **kata** jadi huruf tebal."
+    suggestion={aiHeadline || ""}
+  />
 </section>
 
 <section class="ins-section" aria-labelledby="hl-label-heading" on:focusin={() => highlightSelection.set("label")}>
