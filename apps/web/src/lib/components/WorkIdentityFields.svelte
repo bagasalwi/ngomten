@@ -1,29 +1,38 @@
 <script lang="ts">
   import type { WorkIdentity } from "@mokusocial/shared";
-  export let value: WorkIdentity = { title: "", entityType: "anime", season: "" };
-  export let disabled = false;
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
+
+  let { value = $bindable({ title: "", entityType: "anime", season: "" }), disabled = false }: { value?: WorkIdentity; disabled?: boolean } = $props();
+  const SEASONS = ["Season 1", "Season 2", "Season 3", "Season 4", "OVA", "Movie", "Short Anime"];
 </script>
 
-<fieldset {disabled}>
-  <legend class="form-label fw-bold">Identitas Anime / Film</legend>
-  <p class="form-hint mb-4">Opsional. Isi judul dan format yang Anda ketahui; identitas ini disimpan dan digunakan untuk caption.</p>
-  <div class="row g-3">
-    <div class="col-12">
-      <label class="form-label" for="work-identity-title">Judul anime / film / topik</label>
-      <input id="work-identity-title" type="text" maxlength="512" bind:value={value.title} placeholder="Contoh: Another" class="form-control" />
+<Field.Set {disabled} class="min-w-0 gap-4">
+  <div class="grid gap-1">
+    <Field.Legend class="mb-0 text-sm font-semibold">Identitas Anime / Film</Field.Legend>
+    <Field.Description class="text-xs">Opsional. Isi judul dan format yang Anda ketahui; identitas ini disimpan dan digunakan untuk caption.</Field.Description>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid gap-2 sm:col-span-2">
+      <Label for="work-identity-title">Judul anime / film / topik</Label>
+      <Input id="work-identity-title" type="text" maxlength={512} bind:value={value.title} placeholder="Contoh: Another" />
     </div>
-    <div class="col-sm-6">
-      <label class="form-label" for="work-identity-type">Tipe</label>
-      <select id="work-identity-type" bind:value={value.entityType} on:change={() => { if (value.entityType === 'general') value.season = ''; }} class="form-select">
-        <option value="anime">Anime</option><option value="film">Film</option><option value="general">Berita / topik umum</option>
-      </select>
+    <div class="grid min-w-0 gap-2">
+      <Label for="work-identity-type">Tipe</Label>
+      <NativeSelect.Root id="work-identity-type" class="w-full" bind:value={value.entityType} onchange={(event) => { if (event.currentTarget.value === "general") value.season = ""; }}>
+        <NativeSelect.Option value="anime">Anime</NativeSelect.Option>
+        <NativeSelect.Option value="film">Film</NativeSelect.Option>
+        <NativeSelect.Option value="general">Berita / topik umum</NativeSelect.Option>
+      </NativeSelect.Root>
     </div>
-    <div class="col-sm-6">
-      <label class="form-label" for="work-identity-season">Season / Format</label>
-      <select id="work-identity-season" bind:value={value.season} disabled={disabled || value.entityType === 'general'} class="form-select">
-        <option value="">Tidak ada / umum</option>
-        {#each ['Season 1', 'Season 2', 'Season 3', 'Season 4', 'OVA', 'Movie', 'Short Anime'] as season}<option value={season}>{season}</option>{/each}
-      </select>
+    <div class="grid min-w-0 gap-2">
+      <Label for="work-identity-season">Season / Format</Label>
+      <NativeSelect.Root id="work-identity-season" class="w-full" bind:value={value.season} disabled={disabled || value.entityType === "general"}>
+        <NativeSelect.Option value="">Tidak ada / umum</NativeSelect.Option>
+        {#each SEASONS as season (season)}<NativeSelect.Option value={season}>{season}</NativeSelect.Option>{/each}
+      </NativeSelect.Root>
     </div>
   </div>
-</fieldset>
+</Field.Set>
