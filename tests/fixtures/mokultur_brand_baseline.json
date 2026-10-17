@@ -2014,292 +2014,292 @@
    "length": 481108
   },
   "image/classic/defaults/full/preview": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/defaults/full/client": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/defaults/full/server": {
-   "sha256": "ea2d5f73e2d7b36813422fd822629127ad9818d6ebc95b4c0a8eba7d5e3365a6",
-   "length": 581837
+   "sha256": "bc4156bfdf257f8b68c6e96812e0df4495f5cecd4decb9576a32f79ddc6f7f77",
+   "length": 582309
   },
   "image/classic/defaults/empty/preview": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/defaults/empty/client": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/defaults/empty/server": {
-   "sha256": "3e339bda149c8a07f6c8916deaf3f2605dfefabe38b27f4f1232b79a3514b7a4",
-   "length": 581670
+   "sha256": "37150e5be76fdea299c72d0ad521fa97ab33653f2a098390f7cea7dc0c06c204",
+   "length": 582142
   },
   "image/classic/socials/full/preview": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/socials/full/client": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/socials/full/server": {
-   "sha256": "ea2d5f73e2d7b36813422fd822629127ad9818d6ebc95b4c0a8eba7d5e3365a6",
-   "length": 581837
+   "sha256": "bc4156bfdf257f8b68c6e96812e0df4495f5cecd4decb9576a32f79ddc6f7f77",
+   "length": 582309
   },
   "image/classic/socials/empty/preview": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/socials/empty/client": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/socials/empty/server": {
-   "sha256": "3e339bda149c8a07f6c8916deaf3f2605dfefabe38b27f4f1232b79a3514b7a4",
-   "length": 581670
+   "sha256": "37150e5be76fdea299c72d0ad521fa97ab33653f2a098390f7cea7dc0c06c204",
+   "length": 582142
   },
   "image/classic/logo-single/full/preview": {
-   "sha256": "002fd5636db3d9141d318e5599aa436a4a66df1e5923de23f2e86bcbcefba580",
-   "length": 485452
+   "sha256": "0e80d0721706ea07bdebe91120cb3bb8622b136565853650c66c1d126a6b9a8d",
+   "length": 485984
   },
   "image/classic/logo-single/full/client": {
-   "sha256": "002fd5636db3d9141d318e5599aa436a4a66df1e5923de23f2e86bcbcefba580",
-   "length": 485452
+   "sha256": "0e80d0721706ea07bdebe91120cb3bb8622b136565853650c66c1d126a6b9a8d",
+   "length": 485984
   },
   "image/classic/logo-single/full/server": {
-   "sha256": "d675b59c640b757e552487265165a66062d49e4becd2dc41f69331723f5cd824",
-   "length": 664608
+   "sha256": "b6e0233a9ed6183d43b5e1e5a7e3274de8a6b72ebf3555a256f4be6ef1c7ccc7",
+   "length": 665081
   },
   "image/classic/logo-single/empty/preview": {
-   "sha256": "9dd2b744758698b9d20bf7f9600f7aaee2c5c2774718aa07aadc0b33c670d04d",
-   "length": 485285
+   "sha256": "910e80fde976b292a41ee0fdece95e92264adddb3e1b3c36a8e8ed13ef49ac84",
+   "length": 485817
   },
   "image/classic/logo-single/empty/client": {
-   "sha256": "9dd2b744758698b9d20bf7f9600f7aaee2c5c2774718aa07aadc0b33c670d04d",
-   "length": 485285
+   "sha256": "910e80fde976b292a41ee0fdece95e92264adddb3e1b3c36a8e8ed13ef49ac84",
+   "length": 485817
   },
   "image/classic/logo-single/empty/server": {
-   "sha256": "19bc20664ac8a66522ec1ba4c62402884bbbc51f0ca97fce48fd1efab25e953c",
-   "length": 664441
+   "sha256": "292d68d543fd32a1d826b7207dd103278a5309cbc60ff7f92e1b95a2c7a7590e",
+   "length": 664914
   },
   "image/classic/text-default/full/preview": {
-   "sha256": "2d00766391727403bbdc7a182910a75e8bd00bda8f4ab078537cce8602fd3cfc",
-   "length": 485488
+   "sha256": "7cad15bb6928139b9e8490bda8e6e1ca139471238a268554a53c6d7f1bfb68d4",
+   "length": 486019
   },
   "image/classic/text-default/full/client": {
-   "sha256": "2d00766391727403bbdc7a182910a75e8bd00bda8f4ab078537cce8602fd3cfc",
-   "length": 485488
+   "sha256": "7cad15bb6928139b9e8490bda8e6e1ca139471238a268554a53c6d7f1bfb68d4",
+   "length": 486019
   },
   "image/classic/text-default/full/server": {
-   "sha256": "111c4749bd5047b2cfe766660becf6a30bcb27ad890b58639b4a0f87e7620dd4",
-   "length": 575066
+   "sha256": "400b108f3058ef6d70b53633f40090aba7fc2f5eabe91fda12392fd076117b05",
+   "length": 575538
   },
   "image/classic/text-default/empty/preview": {
-   "sha256": "ec254451c4e43146af71aed41fa9980f8e67856ab9eb3398c9f649817165887c",
-   "length": 485321
+   "sha256": "981a61cdab8fb47462bab6e83ef5e05c607f61903439a535297c0e0cb95cdb7d",
+   "length": 485852
   },
   "image/classic/text-default/empty/client": {
-   "sha256": "ec254451c4e43146af71aed41fa9980f8e67856ab9eb3398c9f649817165887c",
-   "length": 485321
+   "sha256": "981a61cdab8fb47462bab6e83ef5e05c607f61903439a535297c0e0cb95cdb7d",
+   "length": 485852
   },
   "image/classic/text-default/empty/server": {
-   "sha256": "5562f508af08472dadb48a51724cc1a74a9ed6e05ea317b0350ae34b4806ffac",
-   "length": 574899
+   "sha256": "63c04acc9fc350e3052f37cf51aad96ba226c8ec1d4fb42b3ac46c948e2d91de",
+   "length": 575371
   },
   "image/classic/text-custom/full/preview": {
-   "sha256": "61f509588976e3704b567484fbd708f6b48a3c262d1178082ca8b5b3f9aa1556",
-   "length": 485484
+   "sha256": "11a87697b4f9986f22ab4858cbb0e6546ec974ca5eb7fa2738adf3e91b9f32a3",
+   "length": 486015
   },
   "image/classic/text-custom/full/client": {
-   "sha256": "61f509588976e3704b567484fbd708f6b48a3c262d1178082ca8b5b3f9aa1556",
-   "length": 485484
+   "sha256": "11a87697b4f9986f22ab4858cbb0e6546ec974ca5eb7fa2738adf3e91b9f32a3",
+   "length": 486015
   },
   "image/classic/text-custom/full/server": {
-   "sha256": "c6d3ae81cc7d2e321ff2f0c862960ab43418cee8f0ed5cc56a110a61396b6480",
-   "length": 575062
+   "sha256": "03e7f5a5a4ecde0ed40e546aa289c661753cbfa3cad92c788685f43560e2dcee",
+   "length": 575534
   },
   "image/classic/text-custom/empty/preview": {
-   "sha256": "142c4d5bacff98b230890e10fb1bd1838e215163d64d1389c96705346689611c",
-   "length": 485317
+   "sha256": "ddde47844b426ea6fdaa6a5f4a07c3322679758b499a954d479cf65d90acde74",
+   "length": 485848
   },
   "image/classic/text-custom/empty/client": {
-   "sha256": "142c4d5bacff98b230890e10fb1bd1838e215163d64d1389c96705346689611c",
-   "length": 485317
+   "sha256": "ddde47844b426ea6fdaa6a5f4a07c3322679758b499a954d479cf65d90acde74",
+   "length": 485848
   },
   "image/classic/text-custom/empty/server": {
-   "sha256": "5b5a217dfaa6f751d2113b60b84088573056d780dfc968b28ac12959f06a7045",
-   "length": 574895
+   "sha256": "50ac1214e0253585373ca326aa87f4769ef3f02f7af1026f0ef71c441a521ea1",
+   "length": 575367
   },
   "image/classic/custom-footer/full/preview": {
-   "sha256": "99182b219c7a45e2d16a8be933afc3934fa538e1eb9babae16d331857fb3646b",
-   "length": 485463
+   "sha256": "b0d667fc39d8f42a49e5932cf297bc41e5c526b7d55804b9cd6c7d6099eea26b",
+   "length": 485994
   },
   "image/classic/custom-footer/full/client": {
-   "sha256": "99182b219c7a45e2d16a8be933afc3934fa538e1eb9babae16d331857fb3646b",
-   "length": 485463
+   "sha256": "b0d667fc39d8f42a49e5932cf297bc41e5c526b7d55804b9cd6c7d6099eea26b",
+   "length": 485994
   },
   "image/classic/custom-footer/full/server": {
-   "sha256": "b7cb2a1e3b3f4cc55604736676dd7e9eddd02ffd6b2bc0058183bf4ebec783c4",
-   "length": 575108
+   "sha256": "65a61353eedd5a7fa46feac5171bca5213129ba4ebed4174e336f1bc3f23f5bc",
+   "length": 575580
   },
   "image/classic/custom-footer/empty/preview": {
-   "sha256": "012149832adc48dc892ba591b366899d94feed0775aa01138f91ae4e89be6699",
-   "length": 485296
+   "sha256": "4cd92074452efa34e691df16b0a64f06520d191ac48e47f530d0c5778432eb0c",
+   "length": 485827
   },
   "image/classic/custom-footer/empty/client": {
-   "sha256": "012149832adc48dc892ba591b366899d94feed0775aa01138f91ae4e89be6699",
-   "length": 485296
+   "sha256": "4cd92074452efa34e691df16b0a64f06520d191ac48e47f530d0c5778432eb0c",
+   "length": 485827
   },
   "image/classic/custom-footer/empty/server": {
-   "sha256": "74378b0978e662b5af1a746ebc8aa774008f7748c823bbb4a49ea447537280d4",
-   "length": 574941
+   "sha256": "5cc58e821e7a55a74246a497c0b49cf1d5dea6a64078d10d0ff140e5c8bde8ed",
+   "length": 575413
   },
   "image/classic/no-footer/full/preview": {
-   "sha256": "735207af4593b403363c79ecd7fb218e357c1ebfc629c012b41d5a645b283d54",
-   "length": 485182
+   "sha256": "3e8f8c1b2e7112c485b2abcd2d66df8c7062663271c792256fbc4d1ef30e7de4",
+   "length": 485714
   },
   "image/classic/no-footer/full/client": {
-   "sha256": "735207af4593b403363c79ecd7fb218e357c1ebfc629c012b41d5a645b283d54",
-   "length": 485182
+   "sha256": "3e8f8c1b2e7112c485b2abcd2d66df8c7062663271c792256fbc4d1ef30e7de4",
+   "length": 485714
   },
   "image/classic/no-footer/full/server": {
-   "sha256": "a70a6dd567fc104fc204635b0fb7180caa1ff603bfa0827073216c70309137b6",
-   "length": 574760
+   "sha256": "38303622c9fb7feb490af3afcab9dfbdf965b6f2b09713607eb8d0b443148cd1",
+   "length": 575233
   },
   "image/classic/no-footer/empty/preview": {
-   "sha256": "d6b9a09a78d092ddd7f536c686d834ff141dc6bb31dd90672eebff5afbaf7afb",
-   "length": 485015
+   "sha256": "4aeaa9e9a2ee974136fe3d2cb0858bd841eb926c2df2ae8484ed5b6f865a8fdd",
+   "length": 485547
   },
   "image/classic/no-footer/empty/client": {
-   "sha256": "d6b9a09a78d092ddd7f536c686d834ff141dc6bb31dd90672eebff5afbaf7afb",
-   "length": 485015
+   "sha256": "4aeaa9e9a2ee974136fe3d2cb0858bd841eb926c2df2ae8484ed5b6f865a8fdd",
+   "length": 485547
   },
   "image/classic/no-footer/empty/server": {
-   "sha256": "87b9212dfcaf1d7e2361511dde447475518756cf3830f396b85a28d208d224d4",
-   "length": 574593
+   "sha256": "a8e05e250847e5d3175af997988ac5a1d0dba1fa8b93128d5cd7c8bfe99ba889",
+   "length": 575066
   },
   "image/classic/no-logo/full/preview": {
-   "sha256": "d6ab629238e479c3e82cde9a7c0fbf922c5330b14c50efc88017fce25875e8bc",
-   "length": 485332
+   "sha256": "d6a6823ea9cbdb5f10bcdc411ab8a6deeb8db78f0bf8a865e323dd3ac21307ee",
+   "length": 485863
   },
   "image/classic/no-logo/full/client": {
-   "sha256": "d6ab629238e479c3e82cde9a7c0fbf922c5330b14c50efc88017fce25875e8bc",
-   "length": 485332
+   "sha256": "d6a6823ea9cbdb5f10bcdc411ab8a6deeb8db78f0bf8a865e323dd3ac21307ee",
+   "length": 485863
   },
   "image/classic/no-logo/full/server": {
-   "sha256": "71965b2ae8531148712bb061f2731da89c19d803e2c81b7ed1b6109cb537aded",
-   "length": 492092
+   "sha256": "7876d7658a5df9c0cd987e79979833af1bd6fbf4fa828cdca3cf61436c978aa7",
+   "length": 492623
   },
   "image/classic/no-logo/empty/preview": {
-   "sha256": "9ed67d218e6a91547cc99c62be8377bfbcd9889d65dd2358867be4c288017cee",
-   "length": 485165
+   "sha256": "36a4001dd339dfc1c8ce991c001dd2411c764aa6d174f032eac5a5e6603f1a4d",
+   "length": 485696
   },
   "image/classic/no-logo/empty/client": {
-   "sha256": "9ed67d218e6a91547cc99c62be8377bfbcd9889d65dd2358867be4c288017cee",
-   "length": 485165
+   "sha256": "36a4001dd339dfc1c8ce991c001dd2411c764aa6d174f032eac5a5e6603f1a4d",
+   "length": 485696
   },
   "image/classic/no-logo/empty/server": {
-   "sha256": "063783c9ad3bc038e1b85898a19fba61e7b0f77be3259f23e0bfb46b4aa7ec3a",
-   "length": 491925
+   "sha256": "4364a1e5e89aa49d04d56fe6d95df7dde64a39ba57b91d30b857ccd4ccd96f9b",
+   "length": 492456
   },
   "image/classic/second-logo/full/preview": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "bbc2aa6402efafaee3a39243e4b201b39756b1923ca0472205ad9f0d986566cc",
+   "length": 485980
   },
   "image/classic/second-logo/full/client": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "bbc2aa6402efafaee3a39243e4b201b39756b1923ca0472205ad9f0d986566cc",
+   "length": 485980
   },
   "image/classic/second-logo/full/server": {
-   "sha256": "ea2d5f73e2d7b36813422fd822629127ad9818d6ebc95b4c0a8eba7d5e3365a6",
-   "length": 581837
+   "sha256": "7876d7658a5df9c0cd987e79979833af1bd6fbf4fa828cdca3cf61436c978aa7",
+   "length": 492623
   },
   "image/classic/second-logo/empty/preview": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "1c011723f81feafc54a7ce795e9f82d808e7c9d2bc434fdd90df9d8bcf6271ea",
+   "length": 485813
   },
   "image/classic/second-logo/empty/client": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "1c011723f81feafc54a7ce795e9f82d808e7c9d2bc434fdd90df9d8bcf6271ea",
+   "length": 485813
   },
   "image/classic/second-logo/empty/server": {
-   "sha256": "3e339bda149c8a07f6c8916deaf3f2605dfefabe38b27f4f1232b79a3514b7a4",
-   "length": 581670
+   "sha256": "4364a1e5e89aa49d04d56fe6d95df7dde64a39ba57b91d30b857ccd4ccd96f9b",
+   "length": 492456
   },
   "image/classic/both-logos/full/preview": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/both-logos/full/client": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/both-logos/full/server": {
-   "sha256": "ea2d5f73e2d7b36813422fd822629127ad9818d6ebc95b4c0a8eba7d5e3365a6",
-   "length": 581837
+   "sha256": "bc4156bfdf257f8b68c6e96812e0df4495f5cecd4decb9576a32f79ddc6f7f77",
+   "length": 582309
   },
   "image/classic/both-logos/empty/preview": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/both-logos/empty/client": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/both-logos/empty/server": {
-   "sha256": "3e339bda149c8a07f6c8916deaf3f2605dfefabe38b27f4f1232b79a3514b7a4",
-   "length": 581670
+   "sha256": "37150e5be76fdea299c72d0ad521fa97ab33653f2a098390f7cea7dc0c06c204",
+   "length": 582142
   },
   "image/classic/both-logos-top/full/preview": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/both-logos-top/full/client": {
-   "sha256": "8653a4a92b6e1627a47cc01c2923280414fae981b4fbfbd505d5edfac7a03985",
-   "length": 485499
+   "sha256": "b8f1d166a18870bb15dd56d12b2047f8272da75ca6da5bc66df2079da369b89c",
+   "length": 486030
   },
   "image/classic/both-logos-top/full/server": {
-   "sha256": "ea2d5f73e2d7b36813422fd822629127ad9818d6ebc95b4c0a8eba7d5e3365a6",
-   "length": 581837
+   "sha256": "bc4156bfdf257f8b68c6e96812e0df4495f5cecd4decb9576a32f79ddc6f7f77",
+   "length": 582309
   },
   "image/classic/both-logos-top/empty/preview": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/both-logos-top/empty/client": {
-   "sha256": "e6469f9454f43b9528efdb22bfd8b65bb95ac3718b717483eba3a35a3c6169fd",
-   "length": 485332
+   "sha256": "3a8a6680a12d69317203ce9fab7c35ba43db47fa398adace60e2374112d08a37",
+   "length": 485863
   },
   "image/classic/both-logos-top/empty/server": {
-   "sha256": "3e339bda149c8a07f6c8916deaf3f2605dfefabe38b27f4f1232b79a3514b7a4",
-   "length": 581670
+   "sha256": "37150e5be76fdea299c72d0ad521fa97ab33653f2a098390f7cea7dc0c06c204",
+   "length": 582142
   },
   "image/classic/logo-center/full/preview": {
-   "sha256": "783897297296a16c1ff28ac583c95c757a821f8918d42e5ccd80497901076b50",
-   "length": 485511
+   "sha256": "3c491e8e10017cce8d500a3a70b2187dc88ca6ebcbd6b1421a3f0a051a63a1ff",
+   "length": 486065
   },
   "image/classic/logo-center/full/client": {
-   "sha256": "783897297296a16c1ff28ac583c95c757a821f8918d42e5ccd80497901076b50",
-   "length": 485511
+   "sha256": "3c491e8e10017cce8d500a3a70b2187dc88ca6ebcbd6b1421a3f0a051a63a1ff",
+   "length": 486065
   },
   "image/classic/logo-center/full/server": {
-   "sha256": "d66fe491e6be4aa484e60658991ac1c7b431009dcdb4ac9bcc32ed23d5fa0071",
-   "length": 581849
+   "sha256": "6d145bef8e2e61767bc01b9c16ef01829c5263b476860f8ba68419ba291f10a1",
+   "length": 582344
   },
   "image/classic/logo-center/empty/preview": {
-   "sha256": "9e36ff313a09d1fe3abba808ccbafe1c2c578e91ffccd9f9ebbe8d08e5ccd76b",
-   "length": 485344
+   "sha256": "fc40943be0a0748d222bda549dd841fa115c80c136f94b53fc8ebd803456c5c9",
+   "length": 485898
   },
   "image/classic/logo-center/empty/client": {
-   "sha256": "9e36ff313a09d1fe3abba808ccbafe1c2c578e91ffccd9f9ebbe8d08e5ccd76b",
-   "length": 485344
+   "sha256": "fc40943be0a0748d222bda549dd841fa115c80c136f94b53fc8ebd803456c5c9",
+   "length": 485898
   },
   "image/classic/logo-center/empty/server": {
-   "sha256": "ef714133ac11cd3343f048c1b6aa1946fb7eb3a1e4a9ef2158f74c42606d47f1",
-   "length": 581682
+   "sha256": "c1babdf1c44805371072c716884a0f0ab53107180483e2760c7e135f5f095158",
+   "length": 582177
   },
   "image/classic/full-image-slide/preview": {
    "sha256": "1e5a42e417c7c12dae8164ee8b376e17989a05719bc594047848bbfd6d022cbc",
