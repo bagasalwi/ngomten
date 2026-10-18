@@ -74,8 +74,12 @@
     void goto("/content", { noScroll: true });
   }
 
+  /** "18 Okt" this year, "18 Okt 2025" before: the year only when it says something. */
+  const thisYear = new Date().toLocaleDateString("id-ID", { year: "numeric", timeZone: "Asia/Jakarta" });
   function formatDate(value: string | Date) {
-    return new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+    const date = new Date(value);
+    const sameYear = date.toLocaleDateString("id-ID", { year: "numeric", timeZone: "Asia/Jakarta" }) === thisYear;
+    return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "Asia/Jakarta" });
   }
 
   async function deleteOne(id: string, title: string) {
@@ -255,8 +259,8 @@
             <a href="/content/{content.id}" class="group flex min-w-0 items-center gap-3 no-underline">
               <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
               <span class="grid min-w-0 gap-0.5">
-                <strong class="group-hover:text-primary truncate text-sm font-medium group-hover:underline">{content.title}</strong>
-                {#if content.context}<span class="text-muted-foreground max-w-[70ch] truncate text-sm">{content.context}</span>{/if}
+                <strong class="group-hover:text-primary text-sm font-medium group-hover:underline max-sm:line-clamp-2 sm:truncate">{content.title}</strong>
+                {#if content.context}<span class="text-muted-foreground max-w-[70ch] truncate text-sm max-sm:hidden">{content.context}</span>{/if}
                 <small class="text-muted-foreground text-xs">
                   <span class="capitalize">{content.sourceType}</span>
                   {#if content.createdBy?.startsWith("srcmon:")}· <span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}

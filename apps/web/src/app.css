@@ -224,3 +224,7 @@
   :where([data-slot="button"][data-size="icon-sm"]) { min-width: 2.25rem; }
   :where([data-slot="button"][data-size="xs"], [data-slot="button"][data-size="icon-xs"]) { min-height: 0; }
 }
+
+/* A page's single column never grows past the screen: wide content (a row of tabs, a long
+   line) scrolls or truncates inside it instead of pushing the whole page off to the right. */
+[data-slot="page"] { grid-template-columns: minmax(0, 1fr); }
