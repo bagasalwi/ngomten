@@ -98,16 +98,34 @@
   // The redesign layout's four tasks. Gambar opens the editor's image picker when it has one.
   $: designTasks = [
     { id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false },
-    { id: textTab, label: "Judul", hint: "Judul & teks", icon: "pen", on: !inTemplateView && activeTab === textTab },
+    { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" },
     ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
-    { id: styleTab, label: "Lainnya", hint: "Media, gaya & lanjutan", icon: "sliders", on: !inTemplateView && activeTab === styleTab && styleTab !== textTab },
+    { id: "lainnya", label: "Lainnya", hint: "Kategori, sumber, gaya", icon: "sliders", on: !inTemplateView && otherView },
   ].filter((task) => task.id);
   let sheetOpen = false;
-  $: sheetTitle = designTasks.find((task) => task.on)?.label || "";
+  /**
+   * What the panel shows in the tasks layout: "judul" (only the headline card when the editor has
+   * one), "lainnya" (a list), "teks" (the other text fields), "gaya" (media and style).
+   */
+  let taskView: "judul" | "lainnya" | "teks" | "gaya" = "judul";
+  // A tab chosen by the editor itself (e.g. a click in the preview) brings its view along.
+  $: if (tasksLayout && !inTemplateView && activeTab === styleTab && styleTab !== textTab && (taskView === "judul" || taskView === "teks")) taskView = "gaya";
+  $: if (tasksLayout && !inTemplateView && activeTab === textTab && taskView === "gaya") taskView = "judul";
+  $: otherView = taskView === "lainnya" || taskView === "teks" || taskView === "gaya";
+  $: sheetTitle = inTemplateView ? "Template" : taskView === "judul" ? "Judul" : taskView === "lainnya" ? "Lainnya" : taskView === "teks" ? "Teks lain" : "Media & gaya";
+  async function openOther(view: "teks" | "gaya") {
+    taskView = view;
+    activeTab = view === "teks" ? textTab : styleTab;
+    await tick();
+    inspectorBody?.scrollTo({ top: 0 });
+  }
+  let inspectorBody: HTMLElement;
   const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
   async function runDesignTask(id: string) {
     if (id === "image" && imageTask) { sheetOpen = false; imageTask(); return; }
-    await runTask(id);
+    if (id === "lainnya") { taskView = "lainnya"; if (inTemplateView) activeTab = textTab; }
+    else if (id === textTab) taskView = "judul";
+    await runTask(id === "lainnya" ? activeTab : id);
     if (!isPhone()) return;
     sheetOpen = true;
     // The preview goes to the top (under the app bar) and stays visible above the sheet.
@@ -132,7 +150,7 @@
   }
 </script>
 
-<section class="studio" class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
+<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
   {#if chrome}
     <header class="studio-header">
       <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
@@ -234,7 +252,16 @@
       {#if chrome && inTemplateView}
         <div class="studio-template-tools"><slot name="format" /></div>
       {/if}
-      <div class="studio-inspector__body" id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
+      {#if tasksLayout && !inTemplateView && taskView === "lainnya"}
+        <div class="studio-other">
+          <button type="button" class="studio-other__row" on:click={() => openOther("teks")}><span><strong>Teks lain</strong><small>Kategori, subjudul, sumber / hak cipta</small></span><Icon name="chevron-right" size={18} /></button>
+          {#if styleTab !== textTab}<button type="button" class="studio-other__row" on:click={() => openOther("gaya")}><span><strong>Media &amp; gaya</strong><small>Media, warna, logo &amp; footer, gaya lanjutan</small></span><Icon name="chevron-right" size={18} /></button>{/if}
+          {#if chrome?.onCaption}<button type="button" class="studio-other__row" on:click={chrome.onCaption}><span><strong>Caption</strong><small>Teks unggahan, dibuat atau diubah di sini</small></span><Icon name="chevron-right" size={18} /></button>{/if}
+        </div>
+      {:else if tasksLayout && !inTemplateView && (taskView === "teks" || taskView === "gaya")}
+        <div class="studio-other-back"><button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={() => (taskView = "lainnya")}><Icon name="chevron-left" size={16} />Lainnya</button></div>
+      {/if}
+      <div class="studio-inspector__body" bind:this={inspectorBody} id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
         <slot name="inspector" />
       </div>
     </section>
@@ -464,4 +491,17 @@
     /* Phone menus span the width under the header instead of hanging off one edge. */
     .studio-header :global(.more-menu__panel) { position: fixed; top: 6.1rem; right: .5rem; left: .5rem; max-width: none; }
   }
+  /* Tasks layout panels: Judul shows only the headline card (when the editor has one), Lainnya a list. */
+  .studio-other { display: grid; padding: .5rem; }
+  .studio-other__row { display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .75rem; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
+  .studio-other__row:last-child { border-bottom: 0; }
+  .studio-other__row:hover { background: var(--muted); }
+  .studio-other__row span { display: grid; gap: .1rem; }
+  .studio-other__row strong { font-size: .875rem; }
+  .studio-other__row small { color: var(--muted-foreground); font-size: .75rem; }
+  .studio-other-back { padding: .5rem .5rem 0; }
+  .studio[data-task-view="lainnya"] .studio-inspector__body { display: none; }
+  :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:not(:has([data-task-title]))) { display: none; }
+  :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:has([data-task-title]) > :not([data-task-title], .ins-details)) { display: none; }
+  :global(.studio[data-task-view="teks"] [data-task-title]) { display: none; }
 </style>

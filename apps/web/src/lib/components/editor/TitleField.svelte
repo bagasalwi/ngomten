@@ -83,7 +83,7 @@
   }
 </script>
 
-<div class="grid gap-2">
+<div class="grid gap-2" data-task-title>
   <div class="flex flex-wrap items-center justify-between gap-2">
     <label for={id} class="text-sm font-semibold">{label}</label>
     <span class="flex gap-1.5">
