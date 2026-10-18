@@ -1,3 +1,4 @@
+import { EDITOR_LAYOUT_COOKIE, parseEditorLayout } from "$lib/editor-layout";
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc, asc, inArray } from "drizzle-orm";
@@ -63,6 +64,7 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
   const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
 
   return {
+    editorLayout: parseEditorLayout(cookies.get(EDITOR_LAYOUT_COOKIE)),
     content,
     outputs,
     slides,

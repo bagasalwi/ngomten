@@ -4,7 +4,8 @@
   import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { onMount, tick } from "svelte";
+  import { onMount, setContext, tick } from "svelte";
+  import { EDITOR_LAYOUT_CONTEXT, createEditorLayout, rememberEditorLayout, type EditorLayout } from "$lib/editor-layout";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
@@ -26,6 +27,13 @@
   import type { ClientRenderManifest } from "@mokusocial/shared";
 
   export let data;
+  // Two editor layouts: "Klasik" (default) and "Baru" (the redesign prototype), per browser.
+  const editorLayout = createEditorLayout(data.editorLayout === "tasks" ? "tasks" : "classic");
+  setContext(EDITOR_LAYOUT_CONTEXT, editorLayout);
+  function setEditorLayout(next: EditorLayout) {
+    editorLayout.set(next);
+    rememberEditorLayout(next);
+  }
   let activeTab: "outputs" | "caption" | "source" | "overview" | "activity" = "outputs";
 
   $: content = data.content;
@@ -562,7 +570,7 @@
 
 <svelte:window on:keydown={onWindowKeydown} />
 
-<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput}>
+<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && $editorLayout !== "tasks"}>
   <!-- Header: back · title · stage · more -->
   <header class="editor-header">
     <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Konten</span></a>
@@ -658,6 +666,12 @@
             {#if tab.id === "caption" && captions.length}<span class="editor-tab__count">{captions.length}</span>{/if}
           </button>
         {/each}
+      </div>
+    {/if}
+    {#if activeTab === "outputs" && currentOutput}
+      <div class="editor-layout" role="group" aria-label="Tampilan editor">
+        <button type="button" aria-pressed={$editorLayout === "classic"} on:click={() => setEditorLayout("classic")}>Klasik</button>
+        <button type="button" aria-pressed={$editorLayout === "tasks"} on:click={() => setEditorLayout("tasks")}>Baru<span class="editor-layout__beta">beta</span></button>
       </div>
     {/if}
     {#if activeTab === "outputs" && outputs.length > 1 && currentOutput}
@@ -982,7 +996,7 @@
   </div>
 
   <!-- Mobile action dock: the next production step in thumb reach. -->
-  {#if activeTab === "outputs" && currentOutput}
+  {#if activeTab === "outputs" && currentOutput && $editorLayout !== "tasks"}
     <div class="editor-action-dock">
       <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} />
       {#if currentCaption}
@@ -1117,6 +1131,13 @@
     .editor-nav .editor-tabs { flex-shrink: 0; border-bottom: 0; }
     .editor-nav .output-chip { align-self: center; }
   }
+
+  /* Layout switch: Klasik / Baru (beta). */
+  .editor-layout { display: inline-flex; align-self: flex-start; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); }
+  .editor-layout button { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .35rem; padding: .25rem .75rem; border: 0; border-radius: .5rem; background: transparent; color: var(--muted-foreground); font-size: .8125rem; font-weight: 650; cursor: pointer; }
+  .editor-layout button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+  .editor-layout__beta { padding: 0 .3rem; border-radius: .3rem; background: color-mix(in oklab, currentColor 18%, transparent); font-size: .625rem; text-transform: uppercase; letter-spacing: .04em; }
+  @media (max-width: 767px) { .editor-layout button { min-height: 2.75rem; } }
 
   /* Output switcher (only with 2+ outputs): sized to its content. */
   .outputs-workspace { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }

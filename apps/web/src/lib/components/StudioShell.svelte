@@ -1,6 +1,8 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { onMount, tick } from "svelte";
+  import { getContext, onMount, tick } from "svelte";
+  import { readable, type Readable } from "svelte/store";
+  import { EDITOR_LAYOUT_CONTEXT, type EditorLayout } from "$lib/editor-layout";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
 
@@ -37,7 +39,11 @@
   let inspector: HTMLElement;
   /** Set on mount (browser only); null during SSR, where split stays false. */
   let desktop: MediaQueryList | null = null;
-  function update() { split = !!desktop?.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; }
+  // The redesign layout ("tasks"): rail + preview + one panel on desktop, bottom bar + sheet on phones.
+  const layoutStore = getContext<Readable<EditorLayout> | undefined>(EDITOR_LAYOUT_CONTEXT) ?? readable<EditorLayout>("classic");
+  $: tasksLayout = $layoutStore === "tasks";
+  function update() { split = !tasksLayout && !!desktop?.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; }
+  $: tasksLayout, update();
   onMount(() => {
     desktop = window.matchMedia("(min-width: 1200px) and (min-height: 680px)");
     const media = desktop;
@@ -85,6 +91,27 @@
     if (id === textTab) inspector?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
+  // The redesign layout's four tasks. Gambar opens the editor's image picker when it has one.
+  $: designTasks = [
+    { id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false },
+    { id: textTab, label: "Judul", hint: "Judul & teks", icon: "pen", on: !inTemplateView && activeTab === textTab },
+    ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
+    { id: styleTab, label: "Lainnya", hint: "Media, gaya & lanjutan", icon: "sliders", on: !inTemplateView && activeTab === styleTab && styleTab !== textTab },
+  ].filter((task) => task.id);
+  let sheetOpen = false;
+  $: sheetTitle = designTasks.find((task) => task.on)?.label || "";
+  const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+  async function runDesignTask(id: string) {
+    if (id === "image" && imageTask) { sheetOpen = false; imageTask(); return; }
+    await runTask(id);
+    if (!isPhone()) return;
+    sheetOpen = true;
+    // The preview goes to the top (under the app bar) and stays visible above the sheet.
+    await tick();
+    stageEl?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  let stageEl: HTMLElement;
+
   // Phones: while typing in the panel the preview shrinks, so the field stays above the keyboard.
   let typing = false;
   let typingTimer: ReturnType<typeof setTimeout>;
@@ -101,7 +128,7 @@
   }
 </script>
 
-<section class="studio" class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
+<section class="studio" class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
   <header class="studio-toolbar">
     <div class="studio-toolbar__lead"><slot name="template" /></div>
     <div class="studio-toolbar__format"><slot name="format" /></div>
@@ -115,7 +142,18 @@
   <div class="studio-notices"><slot name="notices" /></div>
 
   <div class="studio-body">
-    <div class="studio-stage" class:is-collapsed={!previewOpen}>
+    {#if tasksLayout}
+      <nav class="studio-rail" aria-label="Tugas editor">
+        {#each designTasks as task (task.label)}
+          <button type="button" class="studio-rail__task" aria-pressed={task.on} on:click={() => runDesignTask(task.id)}>
+            <Icon name={task.icon} size={18} />
+            <span class="studio-rail__text"><span class="studio-rail__label">{task.label}</span><span class="studio-rail__hint">{task.hint}</span></span>
+          </button>
+        {/each}
+        <p class="studio-rail__note">Klik gambar atau judul di preview untuk langsung mengubahnya.</p>
+      </nav>
+    {/if}
+    <div class="studio-stage" class:is-collapsed={!previewOpen} bind:this={stageEl}>
       <button type="button" class="studio-stage__toggle" aria-expanded={previewOpen} aria-label={previewOpen ? "Sembunyikan preview" : "Tampilkan preview"} on:click={() => (previewOpen = !previewOpen)}>
         <Icon name={previewOpen ? "chevron-up" : "chevron-down"} size={16} />
         <span class:sr-only={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
@@ -138,7 +176,13 @@
       {/if}
     </div>
 
-    <section class="studio-inspector" class:is-split={split && activeTab !== templateTab} aria-label="Pengaturan desain" bind:this={inspector}>
+    <section class="studio-inspector" class:is-split={split && activeTab !== templateTab} class:is-sheet-open={sheetOpen} aria-label="Pengaturan desain" bind:this={inspector}>
+      {#if tasksLayout}
+        <div class="studio-sheet-head">
+          <h2 class="studio-sheet-head__title">{sheetTitle}</h2>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
+        </div>
+      {/if}
       {#if inTemplateView}
         <div class="studio-template-head">
           <h3 class="studio-template-head__title">Pilih template</h3>
@@ -167,6 +211,13 @@
       </div>
     </section>
   </div>
+  {#if tasksLayout}
+    <nav class="studio-bottombar" aria-label="Tugas editor">
+      {#each designTasks as task (task.label)}
+        <button type="button" class="studio-bottombar__task" aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label}</span></button>
+      {/each}
+    </nav>
+  {/if}
 </section>
 
 <style>
@@ -300,5 +351,53 @@
     .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
     /* Split: the editor's two columns scroll on their own. */
     .studio-inspector.is-split .studio-inspector__body { display: flex; padding: 0; overflow: hidden; }
+  }
+  /* --- Redesign layout ("tasks") --------------------------------------------------------- */
+  .studio-rail, .studio-bottombar, .studio-sheet-head { display: none; }
+  .studio.is-tasks .studio-tabs, .studio.is-tasks .studio-template-head { display: none; }
+  .studio-rail__task { display: flex; min-height: 3.25rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 0; border-radius: .75rem; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
+  .studio-rail__task:hover { background: var(--muted); }
+  .studio-rail__task[aria-pressed="true"] { background: var(--muted); box-shadow: inset 3px 0 0 var(--foreground); }
+  .studio-rail__text { display: grid; min-width: 0; }
+  .studio-rail__label { font-size: .875rem; font-weight: 650; }
+  .studio-rail__hint { color: var(--muted-foreground); font-size: .75rem; }
+  .studio-rail__note { margin: auto 0 0; padding: .75rem; border-radius: .75rem; background: var(--muted); color: var(--muted-foreground); font-size: .75rem; line-height: 1.45; }
+  @media (min-width: 768px) {
+    .studio.is-tasks .studio-body { grid-template-columns: 11.5rem minmax(0, 1fr) minmax(18rem, 24rem); grid-template-areas: "rail stage inspector"; }
+    .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+    .studio.is-tasks .studio-preview { --fit-bounded: 1; }
+  }
+  @media (min-width: 1200px) and (min-height: 680px) {
+    .studio.is-tasks {
+      grid-template-columns: 12.5rem minmax(0, 1fr) minmax(22rem, 27rem);
+      grid-template-areas: "toolbar toolbar toolbar" "notices notices notices" "rail stage inspector";
+    }
+    .studio.is-tasks .studio-rail { position: static; min-height: 0; overflow-y: auto; }
+    .studio.is-tasks .studio-preview { min-height: 0; }
+  }
+  @media (max-width: 767px) {
+    .studio.is-tasks { padding-bottom: 5rem; }
+    .studio.is-tasks .studio-stage { scroll-margin-top: var(--app-topbar-height, 3.5rem); }
+    /* Room below the stage so it can reach the top while a sheet is open. */
+    .studio.is-tasks.is-sheet { padding-bottom: 60dvh; }
+    .studio.is-tasks .studio-tasks { display: none; }
+    .studio.is-tasks .studio-toolbar__primary { display: flex; }
+    .studio.is-tasks .studio-preview { height: min(62dvh, 34rem); }
+    .studio.is-tasks .studio-inspector { display: none; }
+    .studio.is-tasks .studio-inspector.is-sheet-open {
+      display: flex; position: fixed; right: 0; bottom: calc(4.25rem + env(safe-area-inset-bottom)); left: 0; z-index: 44; max-height: 56dvh;
+      border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -12px 32px rgb(0 0 0 / .14);
+    }
+    .studio.is-tasks .studio-inspector.is-sheet-open .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .studio.is-tasks .studio-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .75rem .5rem 1rem; border-bottom: 1px solid var(--border); }
+    .studio-sheet-head__title { margin: 0; font-size: 1rem; font-weight: 700; }
+    /* With a sheet open the preview shrinks into the space above it. */
+    .studio.is-tasks.is-sheet .studio-preview { height: max(9rem, calc(44dvh - 4.25rem - var(--app-topbar-height, 3.5rem) - 1.5rem)); }
+    .studio.is-tasks .studio-bottombar {
+      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      height: calc(4.25rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--card);
+    }
+    .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border: 0; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
+    .studio-bottombar__task[aria-pressed="true"] { color: var(--foreground); box-shadow: inset 0 3px 0 var(--foreground); }
   }
 </style>
