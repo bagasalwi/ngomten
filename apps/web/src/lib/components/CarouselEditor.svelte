@@ -18,6 +18,8 @@
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
+  import AddSlideGallery from "./editor/AddSlideGallery.svelte";
+  import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
   import { pickerImages, cropKeys } from "$lib/picker-images";
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
@@ -26,7 +28,6 @@
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
-  import { capitalizeWords } from "$lib/text";
   import { editorialInputFor } from "$lib/editorial-input";
   import { isRenderedRole } from "$lib/asset-roles";
   import { brandLabel } from "@mokusocial/template-engine";
@@ -149,7 +150,7 @@
   }
 
   function slideTypeLabel(type: string) {
-    return ({ cover: "Cover", textImage: "Teks + foto", fullImage: "Full image", quote: "Kutipan", closing: "Penutup" } as Record<string, string>)[type] || type;
+    return SLIDE_TYPE_LABELS[type] || type;
   }
 
   function slideImageUrl(slide: any): string {
@@ -193,11 +194,6 @@
   }
 
   /** "Kapital": capitalizes the first letter of every word in a title field. */
-  function capitalizeSlideField(key: string) {
-    const current = String(currentSlide?.content?.[key] ?? "");
-    const next = capitalizeWords(current);
-    if (next !== current) updateSlideField(key, next);
-  }
 
   function updateSlideField(key: string, value: string) {
     if (!currentSlide) return;
@@ -263,19 +259,34 @@
   }
 
   // --- Slide structure ---
-  async function handleAddSlide(slideType: "textImage" | "fullImage") {
-    const seededContent = slideType === "fullImage"
-      ? { image: currentSlide?.content?.image || "", cropX: 50, cropY: 50, overlay: "none", headline: "", source: "" }
-      : {};
-    const res = await fetch(`/api/outputs/${output.id}/slides`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ templateSlideType: slideType, content: seededContent, insertAfterSlideId: selectedSlideId || undefined }),
-    });
-    if (res.ok) {
+  // --- "Tambah halaman": a gallery of the layouts this template offers ---
+  let addSlideOpen = false;
+  let addingSlide = false;
+  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => layout.type !== "fullImage" || supportsFullImage);
+  // Previews only while the gallery is open: each is a live document.
+  $: addSlideChoices = addSlideOpen ? addSlideLayouts.map((layout) => ({
+    type: layout.type, label: layout.label, description: layout.description,
+    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: layout.seed(currentSlide.content || {}), styleOverrides: currentSlide.styleOverrides || {} }) : null,
+  })) : [];
+
+  async function handleAddSlide(slideType: string) {
+    const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);
+    addingSlide = true;
+    try {
+      const res = await fetch(`/api/outputs/${output.id}/slides`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ templateSlideType: slideType, content: layout ? layout.seed(currentSlide?.content || {}) : {}, insertAfterSlideId: selectedSlideId || undefined }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Halaman belum bisa ditambahkan. Coba lagi.");
       const { slide } = await res.json();
+      addSlideOpen = false;
       await invalidateAll();
       selectedSlideId = slide.id;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Halaman belum bisa ditambahkan. Coba lagi.");
+    } finally {
+      addingSlide = false;
     }
   }
 
@@ -573,8 +584,7 @@
   <svelte:fragment slot="menu">
     <MoreMenu label="Opsi carousel">
       {#if !isComposition}
-        <button type="button" role="menuitem" on:click={() => handleAddSlide("textImage")}><Icon name="plus" size={16} />Tambah halaman teks + foto</button>
-        {#if supportsFullImage}<button type="button" role="menuitem" on:click={() => handleAddSlide("fullImage")}><Icon name="image" size={16} />Tambah halaman full image</button>{/if}
+        <button type="button" role="menuitem" on:click={() => (addSlideOpen = true)}><Icon name="plus" size={16} />Tambah halaman…</button>
         {#if currentSlide}<button type="button" role="menuitem" on:click={() => handleDuplicateSlide(currentSlide.id)}><Icon name="copy" size={16} />Duplikat halaman ini</button>{/if}
         {#if currentSlide && currentSlides.length > 1}
           <button type="button" role="menuitem" disabled={slideIndex <= 0} on:click={() => handleMoveSlide(slideIndex, "up")}><Icon name="chevron-left" size={16} />Geser ke kiri</button>
@@ -717,21 +727,25 @@
             <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => (selectedSlideId = s.id)}>
               <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio}>
                 {#if design}
+                  <!-- Absolutely placed: the scaled preview then measures the card, not its own 360px canvas. -->
                   <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview ratio={canvasRatio}><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
                 {:else if slideImageUrl(s)}
                   <img src={slideImageUrl(s)} alt="" />
                 {:else}
                   <Icon name={s.templateSlideType === "fullImage" ? "image" : "assets"} size={18} />
                 {/if}
+                <span class="carousel-slide-card__number" aria-hidden="true">{idx + 1}</span>
               </div>
-              <span class="carousel-slide-card__label">{String(idx + 1).padStart(2, "0")} · {slideTypeLabel(s.templateSlideType)}</span>
+              <span class="carousel-slide-card__label">{slideTypeLabel(s.templateSlideType)}</span>
             </button>
           </div>
         {/each}
         {#if !isComposition}
           <div class="carousel-add-tile" role="listitem">
-            <button type="button" aria-label="Tambah halaman teks + foto" on:click={() => handleAddSlide("textImage")}><Icon name="plus" size={16} /><span>Teks + foto</span></button>
-            {#if supportsFullImage}<button type="button" aria-label="Tambah halaman full image" on:click={() => handleAddSlide("fullImage")}><Icon name="image" size={16} /><span>Full image</span></button>{/if}
+            <button type="button" class="carousel-slide-select" aria-label="Tambah halaman" on:click={() => (addSlideOpen = true)}>
+              <span class="carousel-add-tile__box" style:aspect-ratio={canvasRatio}><Icon name="plus" size={18} /></span>
+              <span class="carousel-slide-card__label">Tambah</span>
+            </button>
           </div>
         {/if}
       </div>
@@ -772,6 +786,12 @@
           {:else}
           <section class="ins-section">
             <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="text-muted-foreground text-xs">{slideTypeLabel(currentSlide.templateSlideType)}</span></div>
+            <!-- The title card's "Opsi lanjutan": the headline typography of this page. -->
+            {#snippet titleAdvanced()}
+              <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false}
+                showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
+                value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+            {/snippet}
             {#if currentSlide.templateSlideType === "cover"}
               <label for="slide-field-1" class="ins-label">{isComposition ? "Kategori berita" : "Kategori"}
                 <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
@@ -785,6 +805,7 @@
                 emphasis="huruf tebal berwarna penekanan"
                 hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
+                advanced={design ? titleAdvanced : undefined}
               />
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label">Fakta singkat
@@ -796,10 +817,9 @@
                 <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "textImage"}
-              <div class="ins-label">
-                <span class="ins-label-row"><label for="slide-field-4">Judul halaman</label><button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "title-case-button" })} title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("heading")}>Aa Kapital</button></span>
-                <input id="slide-field-4" type="text" value={currentSlide.content.heading || ""} on:input={(event) => updateSlideField("heading", event.currentTarget.value)} class="{ui.input} font-semibold" />
-              </div>
+              <TitleField id="slide-field-4" label="Judul halaman" rows={2} maxLength={160}
+                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
+                emphasis="huruf tebal" advanced={design ? titleAdvanced : undefined} />
               <label for="slide-field-5" class="ins-label">Isi
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
@@ -814,10 +834,8 @@
                 </select>
               </label>
               {#if ["headline", "headline-credit"].includes(currentSlide.content.overlay || "none")}
-                <div class="ins-label">
-                  <span class="ins-label-row"><label for="slide-overlay-headline">Judul overlay</label><button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "title-case-button" })} title="Besarkan huruf awal setiap kata" on:click={() => capitalizeSlideField("headline")}>Aa Kapital</button></span>
-                  <textarea id="slide-overlay-headline" rows="2" value={currentSlide.content.headline || ""} on:input={(event) => updateSlideField("headline", event.currentTarget.value)} class="{ui.textarea}"></textarea>
-                </div>
+                <TitleField id="slide-overlay-headline" label="Judul overlay" rows={2} maxLength={160} boldButton={false}
+                  value={currentSlide.content.headline || ""} onChange={(next) => updateSlideField("headline", next)} />
               {/if}
             {:else if currentSlide.templateSlideType === "quote"}
               <label for="slide-field-7" class="ins-label">Kutipan
@@ -950,6 +968,7 @@
           <EditorialStyleControls
             showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
             showDecorations={true}
+            showHeadline={!design}
             value={currentEditorialControls}
             source={currentSlide.content.source || ""}
             showSourceInput={false}
@@ -969,6 +988,8 @@
     {/if}
   </svelte:fragment>
 </StudioShell>
+
+<AddSlideGallery bind:open={addSlideOpen} choices={addSlideChoices} ratio={canvasRatio} busy={addingSlide} onPick={(type) => void handleAddSlide(type)} />
 
 <!-- The image bar's "Unggah footer" for a custom-footer slot (same checks and messages as a paste). -->
 <input bind:this={footerPickInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp" on:change={pickedFooter} />
@@ -998,36 +1019,29 @@
 
   /* Filmstrip: one horizontal strip under the canvas at every size. */
   .carousel-filmstrip { min-width: 0; }
-  .carousel-slide-list { display: flex; gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
-  .carousel-slide-card { flex: 0 0 6.25rem; display: grid; align-content: start; gap: .25rem; min-width: 0; padding: .25rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); scroll-snap-align: start; }
+  /* Cards follow the stage's width (a quarter of it, within limits) and scroll sideways. */
+  .carousel-slide-list { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(4.25rem, 22%, 6.5rem); gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .carousel-slide-card { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); scroll-snap-align: start; }
   .carousel-slide-card.is-selected { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
   .carousel-slide-select { display: grid; gap: .3rem; width: 100%; text-align: left; border-radius: .45rem; }
   .carousel-slide-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-  .carousel-slide-card__thumb { display: grid; aspect-ratio: 4 / 5; place-items: center; overflow: hidden; border-radius: .4rem; background: var(--muted); color: var(--muted-foreground); }
-  .carousel-slide-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .carousel-thumbnail { width: 100%; height: 100%; pointer-events: none; }
-  .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--foreground); font-size: .75rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+  .carousel-slide-card__thumb { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: .4rem; background: var(--muted); }
+  .carousel-slide-card__thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .carousel-thumbnail { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .carousel-slide-card__number { position: absolute; top: .2rem; left: .2rem; min-width: 1.15rem; padding: .05rem .3rem; border-radius: .3rem; background: rgb(0 0 0 / .72); color: #fff; font-size: .6875rem; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.3; text-align: center; }
+  .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--foreground); font-size: .6875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .carousel-slide-actions { display: flex; gap: .25rem; }
   .carousel-slide-actions :global(button) { padding-inline: .5rem; }
-  .carousel-add-tile { flex: 0 0 6.25rem; display: grid; align-content: stretch; gap: .35rem; }
-  .carousel-add-tile button { display: grid; min-height: 2.75rem; place-items: center; align-content: center; gap: .25rem; padding: .5rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .65rem; color: var(--foreground); font-size: .75rem; font-weight: 650; text-align: center; }
-  .carousel-add-tile button:hover { border-style: solid; background: var(--card); color: var(--foreground); }
+  .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: .65rem; scroll-snap-align: start; }
+  .carousel-add-tile:hover { border-style: solid; background: var(--card); }
+  .carousel-add-tile__box { display: grid; place-items: center; border-radius: .4rem; color: var(--foreground); }
 
   /* Phones: a compact strip so the sticky stage leaves room for editing. */
   @media (max-width: 767px) {
     .carousel-preview-heading :global(.render-chip), .carousel-zoom { display: none; }
-    .carousel-slide-list { gap: .35rem; padding-bottom: .15rem; }
-    .carousel-slide-card { flex-basis: 3.25rem; padding: .15rem; }
+    .carousel-slide-list { grid-auto-columns: 3.5rem; gap: .35rem; padding-bottom: .15rem; }
+    .carousel-slide-card, .carousel-add-tile { padding: .15rem; }
     .carousel-slide-card__label, .carousel-slide-actions { display: none; }
-    .carousel-add-tile { flex-basis: 3.25rem; grid-auto-flow: row; }
-    .carousel-add-tile button { padding: .25rem; }
-    .carousel-add-tile button span { display: none; }
-    .carousel-add-tile button:not(:first-child) { display: none; }
-  }
-  @media (min-width: 1200px) and (min-height: 680px) {
-    .carousel-slide-card, .carousel-add-tile { flex-basis: 4.25rem; }
-    .carousel-slide-card__label { font-size: .75rem; }
-    .carousel-add-tile { grid-auto-rows: 1fr; }
   }
   .template-reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .65rem; }
   .template-reference { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--muted); text-align: left; }

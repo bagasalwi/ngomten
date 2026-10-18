@@ -30,14 +30,14 @@ export const CreateOutputSchema = z.object({
 export type CreateOutputInput = z.infer<typeof CreateOutputSchema>;
 
 export const CreateSlideSchema = z.object({
-  templateSlideType: z.enum(["cover", "textImage", "quote", "closing"]),
+  templateSlideType: z.enum(["cover", "textImage", "fullImage", "quote", "closing"]),
   position: z.number().int().optional(),
   content: z.record(z.unknown()).default({}),
   styleOverrides: z.record(z.unknown()).optional(),
 });
 
 export const UpdateSlideSchema = z.object({
-  templateSlideType: z.enum(["cover", "textImage", "quote", "closing"]).optional(),
+  templateSlideType: z.enum(["cover", "textImage", "fullImage", "quote", "closing"]).optional(),
   position: z.number().int().optional(),
   content: z.record(z.unknown()).optional(),
   styleOverrides: z.record(z.unknown()).optional(),

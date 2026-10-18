@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
@@ -35,6 +36,7 @@
     onColor = undefined,
     disabled = false,
     boldButton = true,
+    advanced = undefined,
   }: {
     value: string;
     onChange: (value: string) => void;
@@ -54,6 +56,8 @@
     onColor?: (hex: string) => void;
     disabled?: boolean;
     boldButton?: boolean;
+    /** More title settings (font, weight, alignment…), folded under "Opsi lanjutan". */
+    advanced?: Snippet;
   } = $props();
 
   let input: HTMLTextAreaElement | undefined = $state();
@@ -150,5 +154,12 @@
         {/each}
       </div>
     </div>
+  {/if}
+
+  {#if advanced}
+    <details class="ins-details title-advanced">
+      <summary>Opsi lanjutan</summary>
+      <div class="pt-3">{@render advanced()}</div>
+    </details>
   {/if}
 </div>

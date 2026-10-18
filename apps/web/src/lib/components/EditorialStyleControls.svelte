@@ -26,6 +26,10 @@
 
   export let compact = false;
   export let adaptiveHeadline = false;
+  /** Only the title's fields, without headings or other sections: the title card's "Opsi lanjutan". */
+  export let headlineOnly = false;
+  /** False where the title card carries the title's fields already (carousel "Opsi lanjutan"). */
+  export let showHeadline = true;
 
   const dispatch = createEventDispatcher<{ change: EditorialStyleOverrides; sourceChange: string; applySource: string }>();
   const defaults = {
@@ -85,23 +89,7 @@
   }
 </script>
 
-<div class="ins-stack esc">
-  <div class="ins-heading">
-    <div class="min-w-0">
-      <h3>Tipografi</h3>
-      <p class="text-muted-foreground text-xs">Atur tampilan tulisan tanpa mengubah isi.</p>
-    </div>
-    <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "shrink-0" })} on:click={reset}>Reset</button>
-  </div>
-
-  <div class="type-references" aria-label="Referensi tipografi">
-    {#each [{name:'Editorial',font:'inter',weight:700,size:64},{name:'Ulasan',font:'georgia',weight:400,size:68},{name:'Poster',font:'inter',weight:900,size:82}] as preset}
-      <button type="button" class="type-reference" on:click={() => { value = { ...value, headline: { ...headline, fontFamily:preset.font, fontWeight:preset.weight, fontSize:preset.size, autoFit:false } }; dispatch('change', value); }}><span style:font-family={preset.font === 'georgia' ? 'Georgia, serif' : 'Inter, sans-serif'} style:font-weight={preset.weight}>Aa</span>{preset.name}</button>
-    {/each}
-  </div>
-
-  <details class="esc-section" open>
-    <summary><span>Judul</span><small>Tipografi</small></summary>
+{#snippet headlineFields()}
     <div class="grid grid-cols-12 gap-x-4 gap-y-4">
       <div class="col-span-12 sm:col-span-6">
         <label class="ins-label">Font
@@ -145,6 +133,12 @@
           <select aria-label="Ketebalan judul" class="{ui.select}" value={headline.fontWeight} on:change={(event) => setStyle("headline", "fontWeight", Number(event.currentTarget.value))}><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
         </label>
       </div>
+      <div class="col-span-12 sm:col-span-6">
+        <label class="ins-label">Ketebalan kata tebal
+          <select aria-label="Ketebalan kata tebal" class="{ui.select}" value={String((headline as any).emphasisWeight ?? "auto")} on:change={(event) => setStyle("headline", "emphasisWeight", event.currentTarget.value === "auto" ? "auto" : Number(event.currentTarget.value))}><option value="auto">Otomatis</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option></select>
+        </label>
+      </div>
+      <p class="text-muted-foreground col-span-12 -mt-2 text-xs">Untuk kata yang ditulis **seperti ini**. Otomatis: satu tingkat di atas judul (Regular → Medium).</p>
       {#if headline.fontFamily === 'lilita-one'}
         <div class="col-span-12"><p class="text-muted-foreground text-xs">Lilita One memiliki satu bobot asli. Bold memakai penebalan dari browser. Pilih Barlow Condensed untuk pilihan bobot asli Regular hingga Black.</p></div>
       {/if}
@@ -180,7 +174,36 @@
         </div>
       {/if}
     </div>
+{/snippet}
+
+<div class="ins-stack esc">
+  {#if !headlineOnly}
+  <div class="ins-heading">
+    <div class="min-w-0">
+      <h3>Tipografi</h3>
+      <p class="text-muted-foreground text-xs">Atur tampilan tulisan tanpa mengubah isi.</p>
+    </div>
+    <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "shrink-0" })} on:click={reset}>Reset</button>
+  </div>
+
+  <div class="type-references" aria-label="Referensi tipografi">
+    {#each [{name:'Editorial',font:'inter',weight:700,size:64},{name:'Ulasan',font:'georgia',weight:400,size:68},{name:'Poster',font:'inter',weight:900,size:82}] as preset}
+      <button type="button" class="type-reference" on:click={() => { value = { ...value, headline: { ...headline, fontFamily:preset.font, fontWeight:preset.weight, fontSize:preset.size, autoFit:false } }; dispatch('change', value); }}><span style:font-family={preset.font === 'georgia' ? 'Georgia, serif' : 'Inter, sans-serif'} style:font-weight={preset.weight}>Aa</span>{preset.name}</button>
+    {/each}
+  </div>
+  {/if}
+
+  {#if headlineOnly}
+    {@render headlineFields()}
+  {:else}
+  {#if !showHeadline}
+    <p class="text-muted-foreground text-xs">Font, ukuran, ketebalan, dan warna judul ada di kartu Judul → Opsi lanjutan.</p>
+  {:else}
+  <details class="esc-section" open>
+    <summary><span>Judul</span><small>Tipografi</small></summary>
+    {@render headlineFields()}
   </details>
+  {/if}
 
   {#if showSummary}
     <details class="esc-section">
@@ -324,6 +347,7 @@
 
   {#if showFooter}
     <EditorialFooterControls {value} on:change={(event) => { value = { ...value, ...event.detail }; dispatch("change", value as EditorialStyleOverrides); }} />
+  {/if}
   {/if}
 </div>
 

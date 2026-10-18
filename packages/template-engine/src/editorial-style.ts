@@ -94,6 +94,8 @@ export interface EditorialTextStyle {
   emphasisColor?: string;
   emphasisBackgroundEnabled?: boolean;
   emphasisBackgroundColor?: string;
+  /** Weight of **marked** words: "auto" (one step above the text) or 500–900. */
+  emphasisWeight?: "auto" | number;
   lineHeight?: number;
   lineSpacing?: number;
   letterSpacing?: number;
@@ -135,7 +137,7 @@ export interface EditorialStyleOverrides {
 }
 
 export interface ResolvedEditorialStyles {
-  headline: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "lineHeight" | "lineSpacing" | "letterSpacing" | "textAlign" | "autoFit" | "emphasisBackgroundEnabled" | "emphasisBackgroundColor">> & Pick<EditorialTextStyle, "fontSize" | "backgroundColor" | "emphasisColor">;
+  headline: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "lineHeight" | "lineSpacing" | "letterSpacing" | "textAlign" | "autoFit" | "emphasisBackgroundEnabled" | "emphasisBackgroundColor" | "emphasisWeight">> & Pick<EditorialTextStyle, "fontSize" | "backgroundColor" | "emphasisColor">;
   category: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "backgroundColor" | "textAlign" | "backgroundEnabled" | "backgroundRadius">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
   source: Required<Pick<EditorialTextStyle, "fontFamily" | "fontWeight" | "color" | "textAlign">> & Pick<EditorialTextStyle, "fontSize" | "letterSpacing">;
   summary: ResolvedEditorialStyles["headline"];
@@ -235,7 +237,20 @@ function textStyle(input: Record<string, any> | undefined, base: Record<string, 
     letterSpacing: clamp(merged.letterSpacing, -6, 10, base.letterSpacing || 0),
     textAlign: align(merged.textAlign, base.textAlign || "left"),
     autoFit: merged.autoFit === undefined ? base.autoFit !== false : Boolean(merged.autoFit),
+    emphasisWeight: emphasisWeight((merged as Record<string, unknown>).emphasisWeight),
   };
+}
+
+/** Weight of **marked** words: "auto" (one step above the text) or a weight from 500 to 900. */
+export type EmphasisWeight = "auto" | number;
+function emphasisWeight(value: unknown): EmphasisWeight {
+  if (value === undefined || value === null || value === "auto") return "auto";
+  return Math.round(clamp(value, 500, 900, 800) / 100) * 100;
+}
+
+/** "auto" is one step above the text it sits in: Regular gets Medium, Bold gets Extra Bold. */
+export function resolveEmphasisWeight(base: number, value: EmphasisWeight = "auto"): number {
+  return value === "auto" ? Math.min(900, Math.round(base / 100) * 100 + 100) : value;
 }
 
 export function resolveEditorialStyles(input: Record<string, any> | undefined, design: string): ResolvedEditorialStyles {
@@ -315,6 +330,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
     if (style.letterSpacing !== undefined && (Number(style.letterSpacing) < -6 || Number(style.letterSpacing) > 10)) return `${key}.letterSpacing is out of range`;
     if (style.lineSpacing !== undefined && (!Number.isFinite(Number(style.lineSpacing)) || Number(style.lineSpacing) < -60 || Number(style.lineSpacing) > 100)) return `${key}.lineSpacing is out of range`;
     if (style.backgroundRadius !== undefined && (!Number.isFinite(Number(style.backgroundRadius)) || Number(style.backgroundRadius) < 0 || Number(style.backgroundRadius) > 100)) return `${key}.backgroundRadius is out of range`;
+    if (style.emphasisWeight !== undefined && style.emphasisWeight !== "auto" && (!Number.isFinite(Number(style.emphasisWeight)) || Number(style.emphasisWeight) < 500 || Number(style.emphasisWeight) > 900)) return `${key}.emphasisWeight must be "auto" or 500-900`;
     for (const field of ["backgroundEnabled", "emphasisBackgroundEnabled"]) {
       if (style[field] !== undefined && typeof style[field] !== "boolean") return `${key}.${field} must be boolean`;
     }

@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 // Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
+// The title's typography sits in the title card's "Opsi lanjutan" (Teks panel).
+const openTitleOptions = async (page: any) => { await openPanel(page, 'Teks'); await page.evaluate(() => document.querySelectorAll('details.title-advanced').forEach((d) => { (d as HTMLDetailsElement).open = true; })); };
 const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole('button', { name: 'Kembali ke edit' }); if (await back.count()) await back.click(); } };
 test("Create identity, carousel workspace, and non-sticky downloads work across viewports", async () => {
   const root = resolve("apps/web"), prefix = "editor-validation";
@@ -21,7 +23,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     metadata: [{ key: "title", value: "Another", confidence: 1 }, { key: "entity_type", value: "anime", confidence: 1 }, { key: "genre_status", value: "Season 1", confidence: 1 }],
     templates: [{id:"tmpl_mokultur_news_poster_images",type:"carousel",isActive:true,name:"Mokultur News Poster"},{id:"tmpl_mokultur_cinema_images",type:"carousel",isActive:true,name:"Mokultur Cinema"},{id:"tmpl_mokultur_notes_images",type:"carousel",isActive:true,name:"Mokultur Editorial Notes"},{ id: "tmpl_mokultur_white_images", type: "carousel", isActive: true, name: "Classic White" }, { id: "tmpl_mokultur_spotlight_images", type: "carousel", isActive: true, name: "Spotlight" }],
   };
-  await write('nav.ts', 'export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async (url: string) => { (window as any).__goto = url; };');
+  await write('nav.ts', 'export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async (url: string) => { (window as any).__goto = url; }; export const replaceState = (url: string | URL) => { (window as any).__replaced = String(url); };');
   await write('stores.ts', 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"editor"}},url:new URL("http://localhost/content/fixture")});');
   await write('svelte', `<script lang="ts">
     import Login from './src/routes/login/+page.svelte'; import Layout from './src/routes/+layout.svelte'; import Settings from './src/routes/settings/+page.svelte'; import Catalog from './src/routes/templates/+page.svelte'; import Dashboard from './src/routes/dashboard/+page.svelte'; import Assets from './src/routes/assets/+page.svelte'; import Detail from './src/routes/content/[id]/+page.svelte'; import Create from './src/routes/content/new/+page.svelte'; import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
@@ -66,7 +68,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.locator('.carousel-preview iframe').waitFor();
     expect(await page.getByRole('button',{name:'Pilih halaman 1',exact:true}).getAttribute('aria-pressed')).toBe('true');
     await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
-    await page.locator('.carousel-text-fields input').first().fill('Judul yang diperbarui');
+    await page.locator('#slide-field-4').fill('Judul yang diperbarui');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].content.heading).toBe('Judul yang diperbarui');
     await page.locator('#slide-field-4').pressSequentially(' terbaru', {delay:10});
@@ -74,8 +76,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].content.heading).toBe('Judul yang diperbarui terbaru');
     const art = page.frameLocator('.carousel-preview iframe');
     await art.locator('h1').filter({hasText:'Judul yang diperbarui terbaru'}).waitFor();
-    // Typography lives with the other look controls in Media & Gaya.
-    await openPanel(page, 'Media & Gaya');
+    // The title's typography lives in the title card's "Opsi lanjutan".
+    await openTitleOptions(page);
     await page.getByLabel('Ukuran judul',{exact:true}).fill('84');
     await page.getByLabel('Perataan judul',{exact:true}).selectOption('right');
     await page.getByLabel('Warna judul',{exact:true}).fill('#a32332');
@@ -90,8 +92,9 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.reload();
     await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
     expect(await page.locator('#slide-field-4').inputValue()).toBe('Judul yang diperbarui terbaru');
-    await openPanel(page, 'Media & Gaya');
+    await openTitleOptions(page);
     expect(await page.getByLabel('Ukuran judul',{exact:true}).inputValue()).toBe('84');
+    await openPanel(page, 'Media & Gaya');
     await page.getByLabel('Gambar utama: posisi horizontal').fill('70');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].content.cropX).toBe(70);
@@ -108,7 +111,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="notes"'));
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_news_poster_images');
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="news-poster"'));
-    await openPanel(page, 'Media & Gaya');
+    await openTitleOptions(page);
     await page.getByLabel('Warna penekanan',{exact:true}).fill('#235d92');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].styleOverrides.headline.emphasisColor).toBe('#235D92');
@@ -135,6 +138,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(await highlightHex.getAttribute('aria-invalid')).toBe('false');
     expect(await highlightHex.inputValue()).toBe('#A51D2D');
     expect(await page.getByLabel('Warna background penekanan',{exact:true}).inputValue()).toBe('#a51d2d');
+    await openPanel(page, 'Media & Gaya');
     await page.locator('summary').filter({hasText:'Kategori'}).click();
     await page.getByLabel('Perataan kategori',{exact:true}).selectOption('right');
     await page.getByRole('button',{name:'Tema kategori Merah',exact:true}).click();

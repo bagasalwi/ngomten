@@ -21,7 +21,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
     metadata: [{ key: "title", value: "Another", confidence: 1 }, { key: "entity_type", value: "anime", confidence: 1 }, { key: "genre_status", value: "Season 1", confidence: 1 }],
     templates: [{id:"tmpl_mokultur_news_poster_images",type:"carousel",isActive:true,name:"Mokultur News Poster"},{id:"tmpl_mokultur_cinema_images",type:"carousel",isActive:true,name:"Mokultur Cinema"},{id:"tmpl_mokultur_notes_images",type:"carousel",isActive:true,name:"Mokultur Editorial Notes"},{ id: "tmpl_mokultur_white_images", type: "carousel", isActive: true, name: "Classic White" }, { id: "tmpl_mokultur_spotlight_images", type: "carousel", isActive: true, name: "Spotlight" }],
   };
-  await write('nav.ts', 'export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async (url: string) => { (window as any).__goto = url; };');
+  await write('nav.ts', 'export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async (url: string) => { (window as any).__goto = url; }; export const replaceState = (url: string | URL) => { (window as any).__replaced = String(url); };');
   await write('stores.ts', 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"editor"}},url:new URL("http://localhost/content/fixture")});');
   await write('svelte', `<script lang="ts">
     import Layout from './src/routes/+layout.svelte'; import Detail from './src/routes/content/[id]/+page.svelte';

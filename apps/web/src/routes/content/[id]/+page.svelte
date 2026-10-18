@@ -2,7 +2,7 @@
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
-  import { invalidateAll } from "$app/navigation";
+  import { invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick } from "svelte";
   import { EDITOR_CHROME_CONTEXT, EDITOR_LAYOUT_CONTEXT, createEditorLayout, rememberEditorLayout, type EditorChrome, type EditorLayout } from "$lib/editor-layout";
@@ -197,6 +197,15 @@
   $: outputMetas = new Map(outputs.map((output) => [output.id, outputMeta(output, data.slides || [])]));
   function outputState(output: any) {
     return outputStates.get(output.id) || "idle";
+  }
+
+  // The address follows the open output, so a reload or a shared link opens the same one.
+  let routerReady = false;
+  onMount(() => { routerReady = true; });
+  $: if (routerReady && selectedOutputId && $page.url.searchParams.get("output") !== selectedOutputId) {
+    const url = new URL($page.url);
+    url.searchParams.set("output", selectedOutputId);
+    replaceState(url, $page.state);
   }
 
   let showOutputSheet = false;
