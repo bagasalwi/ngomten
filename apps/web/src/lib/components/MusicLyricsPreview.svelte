@@ -378,5 +378,10 @@
   .drag-layer:hover .drag-grip, .drag-layer:focus-visible .drag-grip { opacity: 1; }
   .drag-layer.is-dragging .drag-grip { opacity: 0; }
   .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: #F1FF32; opacity: .7; pointer-events: none; }
-  @media (hover: none) { .drag-grip { opacity: .85; } }
+  /* Touch: a small hint in the card's top-right corner, clear of the headline. */
+  @media (hover: none) {
+    .drag-layer { place-items: start end; }
+    .drag-grip { margin: 14px; padding: 6px 14px; gap: 6px; font-size: 20px; opacity: .85; }
+    .drag-grip :global(svg) { width: 22px; height: 22px; }
+  }
 </style>

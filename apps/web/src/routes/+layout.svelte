@@ -189,6 +189,8 @@
 <style>
   /* Studio workspace: tighter page padding so the one-screen grid keeps its height. */
   :global(.page--workspace) { --page-padding-y: .75rem; }
+  /* The full-page editor's header sits at the very top on phones. */
+  @media (max-width: 767px) { :global(.page--full) { padding-top: 0; } }
   .app-route-loading__bar { animation: app-route-loading 1.1s ease-in-out infinite; }
   @keyframes app-route-loading { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
   @media (prefers-reduced-motion: reduce) { .app-route-loading__bar { animation: none; width: 100%; opacity: .6; } }

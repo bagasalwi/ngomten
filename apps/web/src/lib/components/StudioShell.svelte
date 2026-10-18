@@ -437,7 +437,12 @@
     .studio.is-tasks.is-sheet { padding-bottom: 60dvh; }
     .studio.is-tasks .studio-tasks { display: none; }
     .studio.is-tasks .studio-toolbar__primary { display: flex; }
-    .studio.is-tasks .studio-preview { height: min(62dvh, 34rem); }
+    /* The preview fills the screen between the header and the task bar. */
+    .studio.is-tasks { gap: .5rem; }
+    .studio.is-tasks .studio-stage { padding-block: .25rem; border-bottom: 0; }
+    .studio.is-tasks .studio-stage__toggle { display: none; }
+    .studio.is-tasks .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 1.5rem); padding: .5rem; }
+    .studio.is-tasks .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 7.5rem); }
     .studio.is-tasks .studio-inspector { display: none; }
     .studio.is-tasks .studio-inspector.is-sheet-open {
       display: flex; position: fixed; right: 0; bottom: calc(4.25rem + env(safe-area-inset-bottom)); left: 0; z-index: 44; max-height: 56dvh;
@@ -475,9 +480,9 @@
   .studio-template-tools:empty { display: none; }
   @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }
   @media (max-width: 767px) {
-    .studio.is-tasks { --app-topbar-height: 6.25rem; }
+    .studio.is-tasks { --app-topbar-height: 5.75rem; }
     /* Above the task sheet (44) and bar (45), so its menus open over them. */
-    .studio-header { --header-button: 2.75rem; position: sticky; top: 0; z-index: 46; gap: .35rem; margin-inline: calc(var(--page-gutter-x) * -.5); padding: .35rem calc(var(--page-gutter-x) * .5); background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(12px); }
+    .studio-header { --header-button: 2.75rem; position: sticky; top: 0; z-index: 46; gap: .35rem; margin-inline: calc(var(--page-gutter-x) * -.5); padding: .25rem calc(var(--page-gutter-x) * .5) .35rem; background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(12px); }
     .studio-header__back { padding: 0; min-width: 2.75rem; justify-content: center; }
     .studio-header__back-label, .studio-header__caption, .studio-header__menu-label { display: none; }
     .studio-header__title h1 { font-size: 1rem; }
@@ -485,11 +490,12 @@
     .studio-header { flex-wrap: wrap; row-gap: .15rem; }
     .studio-header__actions { margin-left: auto; }
     .studio-header__title { order: 3; flex: 1 0 100%; padding: 0 .25rem .15rem; }
-    .studio-header__title p > span[aria-hidden="true"]:first-of-type { display: none; }
+    /* The save state lives in the editor on phones: no leftover separator before the output name. */
+    .studio-header__status, .studio-header__title p > span[aria-hidden="true"] { display: none; }
     /* Phones: only the main action fits next to the title (Render ulang is in the Konten menu). */
     .studio-header__primary :global([data-state] > :not(:first-child)) { display: none; }
     /* Phone menus span the width under the header instead of hanging off one edge. */
-    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.1rem; right: .5rem; left: .5rem; max-width: none; }
+    .studio-header :global(.more-menu__panel) { position: fixed; top: 5.6rem; right: .5rem; left: .5rem; max-width: none; }
   }
   /* Tasks layout panels: Judul shows only the headline card (when the editor has one), Lainnya a list. */
   .studio-other { display: grid; padding: .5rem; }
