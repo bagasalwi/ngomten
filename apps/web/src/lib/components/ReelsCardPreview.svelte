@@ -22,6 +22,9 @@
   let video: HTMLVideoElement;
   let stage: HTMLDivElement;
   let time = 0, playing = false, measuredDuration = 0;
+  /** Restarts the playback clock (set on mount); it stops by itself when playback pauses. */
+  let startClock = () => {};
+  $: if (playing) startClock();
   let layoutIssue = "", mediaIssue = "";
   let previousAsset = "";
   // The workspace brand gives the logos, the social footer and the default category.
@@ -251,15 +254,19 @@
     if (iframe?.contentDocument?.body?.childElementCount) loaded();
     let frame = 0, last = performance.now();
     const tick = (now: number) => {
+      frame = 0;
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
           if (time >= duration) seek(0);
         } else time = (time + (now - last) / 1000) % duration;
       }
-      last = now; frame = requestAnimationFrame(tick);
+      last = now;
+      // The clock only runs while playing: a paused preview does no work per frame.
+      if (playing) frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    startClock = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+    startClock();
     return () => { cancelAnimationFrame(frame); video?.pause(); reelsCardSelection.set(null); };
   });
 </script>

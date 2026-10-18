@@ -24,6 +24,9 @@
   let video: HTMLVideoElement;
   let stage: HTMLDivElement;
   let time = 0, playing = false, measuredDuration = 0;
+  /** Restarts the playback clock (set on mount); it stops by itself when playback pauses. */
+  let startClock = () => {};
+  $: if (playing) startClock();
   let layoutIssue = "", mediaIssue = "";
   let previousAsset = "";
   // The workspace brand gives the logos, the social footer and the default badge.
@@ -40,7 +43,13 @@
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? 'Pilih media utama sebelum render.' : '');
   $: dispatch('validation', issue);
   $: lines = effectiveLyricLines(c, duration);
-  $: lyricsHtml = musicLyricsBlockHtml({ ...c, ...live }, lines, time);
+  /**
+   * The lyric block is rebuilt from markup, so it follows the clock in 1/10 s steps instead of
+   * every frame: the karaoke fill still moves smoothly enough to judge timing, and the browser
+   * (Firefox above all, with its background-clip text) is not re-laying out text 60 times a second.
+   */
+  $: lyricTime = Math.floor(time * 10) / 10;
+  $: lyricsHtml = musicLyricsBlockHtml({ ...c, ...live }, lines, lyricTime);
   // The chosen lyric font is fetched only when this output uses it (after mount: browser only).
   let mounted = false;
   $: if (mounted) loadLyricsFonts(c.lyricsFontFamily, lines.flatMap(line => [line.text, line.romanized || "", line.translation || ""]));
@@ -268,15 +277,19 @@
     if (iframe?.contentDocument?.body?.childElementCount) loaded();
     let frame = 0, last = performance.now();
     const tick = (now: number) => {
+      frame = 0;
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
           if (time >= duration) seek(0);
         } else time = (time + (now - last) / 1000) % duration;
       }
-      last = now; frame = requestAnimationFrame(tick);
+      last = now;
+      // The clock only runs while playing: a paused preview does no work per frame.
+      if (playing) frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    startClock = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+    startClock();
     return () => { cancelAnimationFrame(frame); video?.pause(); musicSelection.set(null); };
   });
 </script>

@@ -38,6 +38,9 @@
   const videos: Record<string, HTMLVideoElement | undefined> = {};
   const frames: Record<string, HTMLIFrameElement | undefined> = {};
   let time = 0, playing = false, measuredA = 0, measuredB = 0;
+  /** Restarts the playback clock (set on mount); it stops by itself when playback pauses. */
+  let startClock = () => {};
+  $: if (playing) startClock();
   let layoutIssue = "", mediaIssue = "";
   let overVersion = 0;
   let previousMedia = "";
@@ -259,6 +262,7 @@
     for (const layer of ["under", "over"] as const) if (frames[layer]?.contentDocument?.body?.childElementCount) loaded(layer);
     let frame = 0, last = performance.now();
     const tick = (now: number) => {
+      frame = 0;
       if (playing) {
         // The playing video is the clock (sound stays in step); a photo runs on the frame clock.
         const targets = mediaAt(time);
@@ -270,9 +274,12 @@
         if (time >= duration) { time = 0; }
         syncMedia(time, true);
       }
-      last = now; frame = requestAnimationFrame(tick);
+      last = now;
+      // The clock only runs while playing: a paused preview does no work per frame.
+      if (playing) frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    startClock = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+    startClock();
     return () => { cancelAnimationFrame(frame); Object.values(videos).forEach((video) => video?.pause()); reelsDesignSelection.set(null); };
   });
 </script>
