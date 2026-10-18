@@ -36,6 +36,11 @@
    * section (the tab after Teks).
    */
   export let imageTask: (() => void) | null = null;
+  /**
+   * Tasks layout: the rail's "Gambar" shows the editor's image panel (sections marked
+   * [data-task-image], in the style tab) instead of opening the picker straight away.
+   */
+  export let imagePanel = false;
 
   let inspector: HTMLElement;
   /** Set on mount (browser only); null during SSR, where split stays false. */
@@ -150,7 +155,7 @@
 
   // The redesign layout's four tasks. Gambar opens the editor's image picker when it has one.
   $: designTasks = [
-    { id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false },
+    { id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: !inTemplateView && taskView === "gambar" },
     { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" },
     ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
     { id: "lainnya", label: "Lainnya", hint: "Kategori, sumber, gaya", icon: "sliders", on: !inTemplateView && otherView },
@@ -160,12 +165,12 @@
    * What the panel shows in the tasks layout: "judul" (only the headline card when the editor has
    * one), "lainnya" (a list), "teks" (the other text fields), "gaya" (media and style).
    */
-  let taskView: "judul" | "lainnya" | "teks" | "gaya" = "judul";
+  let taskView: "judul" | "gambar" | "lainnya" | "teks" | "gaya" = "judul";
   // A tab chosen by the editor itself (e.g. a click in the preview) brings its view along.
   $: if (tasksLayout && !inTemplateView && activeTab === styleTab && styleTab !== textTab && (taskView === "judul" || taskView === "teks")) taskView = "gaya";
-  $: if (tasksLayout && !inTemplateView && activeTab === textTab && taskView === "gaya") taskView = "judul";
+  $: if (tasksLayout && !inTemplateView && activeTab === textTab && (taskView === "gaya" || taskView === "gambar")) taskView = "judul";
   $: otherView = taskView === "lainnya" || taskView === "teks" || taskView === "gaya";
-  $: sheetTitle = inTemplateView ? "Template" : taskView === "judul" ? "Judul" : taskView === "lainnya" ? "Lainnya" : taskView === "teks" ? "Teks lain" : "Media & gaya";
+  $: sheetTitle = inTemplateView ? "Template" : taskView === "judul" ? "Judul" : taskView === "gambar" ? "Gambar" : taskView === "lainnya" ? "Lainnya" : taskView === "teks" ? "Teks lain" : "Media & gaya";
   async function openOther(view: "teks" | "gaya") {
     taskView = view;
     activeTab = view === "teks" ? textTab : styleTab;
@@ -175,10 +180,15 @@
   let inspectorBody: HTMLElement;
   const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
   async function runDesignTask(id: string) {
-    if (id === "image" && imageTask) { sheetOpen = false; imageTask(); return; }
-    if (id === "lainnya") { taskView = "lainnya"; if (inTemplateView) activeTab = textTab; }
+    if (id === "image" && imagePanel && tasksLayout) {
+      taskView = "gambar";
+      if (inTemplateView || activeTab !== styleTab) activeTab = styleTab;
+      await tick();
+      inspectorBody?.scrollTo({ top: 0 });
+    } else if (id === "image" && imageTask) { sheetOpen = false; imageTask(); return; }
+    else if (id === "lainnya") { taskView = "lainnya"; if (inTemplateView) activeTab = textTab; }
     else if (id === textTab) taskView = "judul";
-    await runTask(id === "lainnya" ? activeTab : id);
+    if (!(id === "image" && imagePanel && tasksLayout)) await runTask(id === "lainnya" ? activeTab : id);
     if (!isPhone()) return;
     sheetOpen = true;
     // The preview goes to the top (under the app bar) and stays visible above the sheet.
@@ -585,4 +595,8 @@
   :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:not(:has([data-task-title]))) { display: none; }
   :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:has([data-task-title]) > :not([data-task-title], .ins-details)) { display: none; }
   :global(.studio[data-task-view="teks"] [data-task-title]) { display: none; }
+  /* Gambar: only the image panel (the sections around it stay in "Media & gaya"). */
+  :global(.studio[data-task-view="gambar"] .studio-inspector__body:has([data-task-image]) .ins-section:not(:has([data-task-image]))) { display: none; }
+  /* Framing and corners sit with the other look controls outside "Gambar"; the panel repeats them only there. */
+  :global(.studio:not([data-task-view="gambar"]) [data-task-image] .media-advanced) { display: none; }
 </style>

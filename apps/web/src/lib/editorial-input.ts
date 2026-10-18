@@ -37,6 +37,7 @@ export function editorialInputFor(design: EditorialInput["design"], slide: any, 
     tertiaryCropX: c.tertiaryCropX, tertiaryCropY: c.tertiaryCropY,
     style: { ...output?.config, ...output?.config?.editorialStyle, ...slide.styleOverrides, ...slide.styleOverrides?.editorialStyle },
     overlay: c.overlay,
+    mediaLayout: c.mediaLayout, circlePosition: c.circlePosition,
     // Ranking List reads the whole content (rows, value options) and one still and logo per row.
     ...(design === "ranking-list" ? rankingPreviewInput(c, assets) : {}),
   };

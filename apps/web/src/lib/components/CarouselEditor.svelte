@@ -28,7 +28,8 @@
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
-  import { editorialInputFor } from "$lib/editorial-input";
+  import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
+  import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
   import { brandLabel } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
@@ -445,6 +446,37 @@
     ? `${assetPickerSlot === "image" ? "Gambar 1" : assetPickerSlot === "secondaryImage" ? "Gambar 2" : "Gambar 3"} · halaman ${slideIndex + 1}`
     : `Pilih gambar untuk halaman ${slideIndex + 1}`;
 
+  // --- Gambar panel: the page's photos and how they share the photo area ---
+  $: mediaLayoutValue = design === "classic" && ["cover", "textImage"].includes(currentSlide?.templateSlideType)
+    ? (["split-x", "split-y", "circle"].includes(currentSlide?.content?.mediaLayout) ? currentSlide.content.mediaLayout : "single")
+    : null;
+  // Width ÷ height of each photo's frame, so the focus pad shows the real crop.
+  function slotAspect(key: string): number {
+    if (currentSlide?.templateSlideType === "fullImage") return 4 / 5;
+    if (key === "secondaryImage" && (mediaLayoutValue === "circle" || design === "spotlight")) return 1;
+    if (design !== "classic") return 1080 / 865;
+    return mediaLayoutValue === "split-x" ? 491 / 700 : mediaLayoutValue === "split-y" ? 982 / 350 : 982 / 700;
+  }
+  $: mediaSlotDefs = !currentSlide ? [] : [
+    { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
+    ...(mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? [{ key: "secondaryImage", label: "Foto 2" }]
+      : mediaLayoutValue === "circle" ? [{ key: "secondaryImage", label: "Foto bulat" }]
+      : design === "spotlight" && currentSlide.templateSlideType !== "fullImage" ? [{ key: "secondaryImage", label: "Foto inset (opsional)" }] : []),
+  ];
+  $: mediaSlots = mediaSlotDefs.map((slot): MediaSlot => {
+    const keys = cropKeys(slot.key);
+    return { ...slot, url: imageUrlOf(currentSlide?.content?.[slot.key], assets), x: Number(currentSlide?.content?.[keys.x] ?? 50), y: Number(currentSlide?.content?.[keys.y] ?? 50), aspect: slotAspect(slot.key) };
+  });
+  function setSlideContent(patch: Record<string, unknown>) {
+    if (!currentSlide) return;
+    Object.assign(currentSlide.content, patch);
+    void handleUpdateSlideContent();
+  }
+  function focusSlot(key: string, x: number, y: number) {
+    const keys = cropKeys(key);
+    setSlideContent({ [keys.x]: x, [keys.y]: y });
+  }
+
   function openAssetPicker(slot = "image") {
     assetPickerSlot = slot;
     showAssetPickerModal = true;
@@ -556,7 +588,7 @@
 </script>
 
 
-<StudioShell imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
+<StudioShell imagePanel={Boolean(design) && !isRanking && design !== "news-new"} imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
   <svelte:fragment slot="template">
     <button type="button" class="studio-template-button carousel-template-shortcut" on:click={() => (activePanel = "template")} aria-label={`Template: ${activeTemplateLabel}. Buka pilihan template`}>
       <Icon name="templates" size={16} /><span>{activeTemplateLabel}</span><Icon name="chevron-down" size={14} />
@@ -905,7 +937,7 @@
         {:else}
         {#if design}
           <section class="ins-section" data-image-slot-keep data-slot-active={activeSlotKey || undefined}>
-            <div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>            {#if design === "news-new"}
+            {#if design === "news-new"}<div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>{/if}            {#if design === "news-new"}
               {#each [
                 { key: "image", label: "Gambar 1", empty: "Pilih gambar utama" },
                 { key: "secondaryImage", label: "Gambar 2", empty: "Tanpa gambar kedua" },
@@ -934,26 +966,17 @@
               {/each}
               <p class="text-muted-foreground text-xs">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
             {:else}
-              <div class="media-slot" data-slot-control="image">
-                <span class="ins-label">Gambar utama</span>
-                <button type="button" class="choice media-slot-button" aria-pressed={activeSlotKey === "image"} on:click={() => chooseSlotImage("image")}>
-                  <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content.image, "Pilih atau unggah gambar")}</span><Icon name="chevron-right" size={14} />
-                </button>
-              </div>
-              {#if design === "spotlight"}
-                <div class="media-slot" data-slot-control="secondaryImage">
-                  <span class="ins-label">Foto inset (opsional)</span>
-                  <button type="button" class="choice media-slot-button" aria-pressed={activeSlotKey === "secondaryImage"} on:click={() => chooseSlotImage("secondaryImage")}>
-                    <Icon name="image" size={16} /><span class="min-w-0 flex-1 truncate">{assetName(currentSlide.content.secondaryImage, "Pilih foto inset")}</span><Icon name="chevron-right" size={14} />
-                  </button>
-                </div>
-              {/if}
-              {#each ["cropX", "cropY", ...(currentSlide.content.secondaryImage ? ["secondaryCropX", "secondaryCropY"] : [])] as key}
-                <label class="ins-label">
-                  <span class="ins-label-row"><span>{key.startsWith("secondary") ? "Inset" : "Gambar utama"}: posisi {key.endsWith("X") ? "horizontal" : "vertikal"}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{currentSlide.content[key] ?? 50}%</span></span>
-                  <input type="range" min="0" max="100" value={currentSlide.content[key] ?? 50} on:input={(e) => { currentSlide.content[key] = Number(e.currentTarget.value); handleUpdateSlideContent(); }} class="{ui.range}" />
-                </label>
-              {/each}
+              <MediaPanel title={`Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={mediaLayoutValue}
+                circlePosition={currentSlide.content.circlePosition || "bottom-right"}
+                fit={(currentEditorialControls as any)?.mediaFit === "contain" ? "contain" : "cover"}
+                radius={Number((currentEditorialControls as any)?.mediaRadius ?? (design === "classic" ? 32 : 0))}
+                onPick={(key) => openAssetPicker(key)}
+                onRemove={(key) => setSlideContent({ [key]: "" })}
+                onFocus={focusSlot}
+                onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
+                onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
+                onFit={currentSlide.templateSlideType === "fullImage" ? undefined : (fit) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaFit: fit })}
+                onRadius={currentSlide.templateSlideType === "fullImage" ? undefined : (radius) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaRadius: radius })} />
             {/if}
           </section>
 
@@ -1005,7 +1028,7 @@
   removeLabel={assetPickerSlot === "secondaryImage" && design === "spotlight" ? "Tanpa foto inset" : "Tanpa gambar"}
   crop={pickerCrop}
   onCrop={cropPickerAsset}
-  cropAspect={4 / 5}
+  cropAspect={slotAspect(assetPickerSlot)}
   emptyText="Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini."
 />
 

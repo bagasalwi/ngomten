@@ -1,7 +1,7 @@
 import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
 import { renderCinemaImageHtml } from "./cinema-images";
-import { renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
+import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
 import { renderRankingListHtml } from "./ranking-list";
@@ -117,7 +117,9 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     design,
     imageUrl: images.primary,
     // Inset hanya dipakai Spotlight; desain lain mengabaikannya (sama seperti render server sebelumnya).
-    secondaryImageUrl: design === "spotlight" ? images.secondary : undefined,
+    secondaryImageUrl: design === "spotlight" || (design === "classic" && mediaLayoutOf(c.mediaLayout) !== "single") ? images.secondary : undefined,
+    mediaLayout: design === "classic" ? mediaLayoutOf(c.mediaLayout) : undefined,
+    circlePosition: circlePositionOf(c.circlePosition),
     headline, category: text(c.badge), summary, source: text(c.source),
     logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand,
     cropX: num(c.cropX), cropY: num(c.cropY),

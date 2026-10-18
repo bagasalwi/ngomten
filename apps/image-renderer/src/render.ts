@@ -8,7 +8,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mediaLayoutOf, mergeSlideStyle, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -121,7 +121,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               primary: imageUrl,
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
-              secondary: design === "spotlight" || design === "news-new" ? await resolveImage(slideData.secondaryImage) : undefined,
+              secondary: design === "spotlight" || design === "news-new" || (design === "classic" && mediaLayoutOf(slideData.mediaLayout) !== "single") ? await resolveImage(slideData.secondaryImage) : undefined,
               tertiary: design === "news-new" ? await resolveImage(slideData.tertiaryImage) : undefined,
               rows: rowImages,
               rowLogos,

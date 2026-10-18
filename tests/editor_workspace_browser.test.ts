@@ -95,7 +95,9 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await openTitleOptions(page);
     expect(await page.getByLabel('Ukuran judul',{exact:true}).inputValue()).toBe('84');
     await openPanel(page, 'Media & Gaya');
-    await page.getByLabel('Gambar utama: posisi horizontal').fill('70');
+    // The page's photos: the focus pad moves the crop (Shift+arrow = 10%).
+    const pad = page.getByRole('slider',{name:/fokus foto utama/i});
+    await pad.press('Shift+ArrowRight'); await pad.press('Shift+ArrowRight');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].content.cropX).toBe(70);
     await page.getByLabel('Framing gambar').selectOption('contain');
