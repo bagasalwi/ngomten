@@ -489,12 +489,12 @@
   @media (min-width: 768px) {
     .studio.is-tasks .studio-body { column-gap: 0; grid-template-columns: var(--studio-cols); grid-template-areas: "rail split0 stage split1 inspector"; }
     .studio.is-tasks .studio-split { display: block; }
+    .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+    .studio.is-tasks .studio-preview { --fit-bounded: 1; }
   }
   @media (min-width: 768px) and (max-width: 1199px) {
     /* Tablets: smaller minimums so the three columns still fit. */
     .studio.is-tasks { --studio-cols: minmax(8rem, var(--col-rail, 25fr)) .75rem minmax(14rem, var(--col-stage, 35fr)) .75rem minmax(16rem, var(--col-inspector, 40fr)); }
-    .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
-    .studio.is-tasks .studio-preview { --fit-bounded: 1; }
   }
   @media (min-width: 1200px) and (min-height: 680px) {
     .studio.is-tasks {
