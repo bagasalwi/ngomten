@@ -24,7 +24,6 @@
   /** Image templates: reels-style footer (socials, logo, text, upload, none). */
   export let showFooter = false;
 
-  export let compact = false;
   export let adaptiveHeadline = false;
   /** Only the title's fields, without headings or other sections: the title card's "Opsi lanjutan". */
   export let headlineOnly = false;

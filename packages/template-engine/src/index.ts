@@ -40,7 +40,6 @@ export * from "./editorial-style";
 export * from "./template-defaults";
 export * from "./brand-kit";
 export * from "./brand";
-export * from "./easy-fields";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {

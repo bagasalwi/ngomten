@@ -19,6 +19,7 @@
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
+  import { inView } from "$lib/in-view";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
   import { pickerImages, cropKeys } from "$lib/picker-images";
@@ -148,6 +149,15 @@
   function selectAdjacentSlide(offset: number) {
     const next = currentSlides[slideIndex + offset];
     if (next) selectedSlideId = next.id;
+  }
+
+  // Filmstrip: each thumbnail is a live document, so only the cards near the strip's view get one.
+  let visibleThumbs = new Set<string>();
+  function setThumbVisible(id: string, visible: boolean) {
+    if (visible === visibleThumbs.has(id)) return;
+    const next = new Set(visibleThumbs);
+    if (visible) next.add(id); else next.delete(id);
+    visibleThumbs = next;
   }
 
   function slideTypeLabel(type: string) {
@@ -449,8 +459,8 @@
     : `Pilih gambar untuk halaman ${slideIndex + 1}`;
 
   // --- Gambar panel: the page's photos and how they share the photo area ---
-  $: mediaLayoutValue = (design === "classic" || design === "spotlight") && ["cover", "textImage"].includes(currentSlide?.templateSlideType)
-    ? ((design === "classic" ? ["split-x", "split-y", "circle"] : ["split-x", "split-y"]).includes(currentSlide?.content?.mediaLayout) ? currentSlide.content.mediaLayout : "single")
+  $: mediaLayoutValue = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "") && ["cover", "textImage"].includes(currentSlide?.templateSlideType)
+    ? ((design === "spotlight" ? ["split-x", "split-y"] : ["split-x", "split-y", "circle"]).includes(currentSlide?.content?.mediaLayout) ? currentSlide.content.mediaLayout : "single")
     : null;
   // Width ÷ height of each photo's frame, so the focus pad shows the real crop.
   function slotAspect(key: string): number {
@@ -460,8 +470,9 @@
     if (type === "grid4") return 485 / 400;
     if (type === "quote") return 1;
     if (key === "secondaryImage" && (mediaLayoutValue === "circle" || design === "spotlight")) return 1;
-    if (design !== "classic") return 1080 / 865;
-    return mediaLayoutValue === "split-x" ? 491 / 700 : mediaLayoutValue === "split-y" ? 982 / 350 : 982 / 700;
+    // The design's photo box (width ÷ height), halved for a split.
+    const box = design === "classic" ? 982 / 700 : design === "cinema" ? 961 / 691 : design === "notes" ? 961 / 497 : design === "news-poster" ? 1080 / 810 : 1080 / 865;
+    return mediaLayoutValue === "split-x" ? box / 2 : mediaLayoutValue === "split-y" ? box * 2 : box;
   }
   const PAGE_PHOTOS: Record<string, Array<{ key: string; label: string; removable?: boolean }>> = {
     twoImage: [{ key: "image", label: "Foto atas" }, { key: "secondaryImage", label: "Foto bawah" }],
@@ -796,12 +807,12 @@
 
   <svelte:fragment slot="filmstrip">
     <div class="carousel-filmstrip" aria-label={isComposition ? "Komposisi" : `Halaman carousel (${currentSlides.length})`}>
-      <div class="carousel-slide-list" role="list">
+      <div class="carousel-slide-list" role="list" data-in-view-root>
         {#each currentSlides as s, idx (s.id)}
           <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} role="listitem">
             <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => (selectedSlideId = s.id)}>
-              <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio}>
-                {#if design}
+              <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio} use:inView={{ onChange: (visible) => setThumbVisible(s.id, visible) }}>
+                {#if design && visibleThumbs.has(s.id)}
                   <!-- Absolutely placed: the scaled preview then measures the card, not its own 360px canvas. -->
                   <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview ratio={canvasRatio}><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
                 {:else if slideImageUrl(s)}

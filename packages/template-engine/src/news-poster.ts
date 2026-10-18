@@ -5,6 +5,7 @@ import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } 
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
+import { mediaLayoutCss, mediaLayoutMarkup, pageMediaLayout } from "./media-layouts";
 
 export const MOKULTUR_NEWS_POSTER_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
@@ -34,8 +35,8 @@ export function renderNewsPosterHtml(input: EditorialInput): string {
   .copy{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.7cqw;overflow:hidden}h1{margin:0;${type(style.headline, 72)};text-transform:uppercase;overflow-wrap:anywhere}h1 strong{font-weight:bolder;color:${style.headline.emphasisColor}}.summary{margin:0;${type(style.summary, 27)};white-space:pre-wrap;overflow-wrap:anywhere}
   .source{margin:0;font-family:${font(style.source.fontFamily)};font-size:${(style.source.fontSize || 15) / 10.8}cqw;font-weight:${style.source.fontWeight};text-align:${style.source.textAlign};color:${style.source.color};overflow-wrap:anywhere}.footer{display:block;width:39cqw;height:3.2cqw;object-fit:contain;margin:0 auto;flex:none}
   ${editorialDecorationCss(style, ".category")}
-  </style>${imageSlotHead(slots.on)}</head><body><main data-design="news-poster" data-adaptive-frame>
-  <div class="photo"${slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl)}>${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : slots.on ? imageSlotPlaceholder(true, "inset:0 0 8cqw", "lg") : '<span class="missing">Pilih gambar</span>'}</div>
+  ${pageMediaLayout(input) !== "single" ? mediaLayoutCss("#FFFFFF", "#FFFFFF") : ""}</style>${imageSlotHead(slots.on)}</head><body><main data-design="news-poster" data-adaptive-frame>
+  ${pageMediaLayout(input) !== "single" ? `<div class="photo">${mediaLayoutMarkup(input, slots, style.mediaFit)}</div>` : `<div class="photo"${slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl)}>${input.imageUrl ? `<img src="${esc(input.imageUrl)}" alt="Visual berita">` : slots.on ? imageSlotPlaceholder(true, "inset:0 0 8cqw", "lg") : '<span class="missing">Pilih gambar</span>'}</div>`}
   ${style.logoVisible && input.logoUrl ? `<div class="brand"><img src="${esc(input.logoUrl)}" alt="${esc(primaryLogoName(brand))}"></div>` : ""}
   <section class="panel"><div class="editorial-category-row">${renderCategoryBadges(input.category, brand.tagline, "category")}</div><div class="copy"><h1>${formatEditorialText(input.headline ?? "")}</h1>${input.summary ? `<p class="summary">${esc(input.summary)}</p>` : ""}</div>
   ${input.source ? `<p class="source">${esc(input.source)}</p>` : ""}${editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 3.2, style.source.color)}</section>

@@ -72,6 +72,15 @@ export function slideEditorialCopy(slideType: string | undefined, content: Recor
  * Satu-satunya pemetaan slide → HTML untuk desain gambar.
  * Menambah template baru cukup di sini, bukan di tiap renderer.
  */
+/** Cinema, Notes and News Poster: a second photo when the page splits its photo area or adds a circle. */
+function pagePhotos(c: Record<string, any>, images: ImageSlideInput["images"]) {
+  const mediaLayout = mediaLayoutOf(c.mediaLayout);
+  return mediaLayout === "single" ? {} : {
+    mediaLayout, circlePosition: circlePositionOf(c.circlePosition), secondaryImageUrl: images.secondary,
+    secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
+  };
+}
+
 export function renderImageSlideHtml(input: ImageSlideInput): string {
   const { design, content: c, images, logoUrl, brand, fontOrigin, imageSlots, slideId } = input;
   // A resolved custom footer travels as the footer image, so every design picks it up unchanged.
@@ -101,9 +110,9 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
 
   if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
-  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
+  if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), ...pagePhotos(c, images), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
-  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
+  if (design === "cinema" || design === "notes") return renderCinemaImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), ...pagePhotos(c, images), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
   if (design === "fact-card") {
     return renderMokulturFactCardHtml({

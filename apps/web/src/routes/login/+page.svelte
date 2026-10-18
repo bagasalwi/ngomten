@@ -52,8 +52,8 @@
     <a href="/" class="text-background w-fit no-underline" aria-label="MokuSocial, halaman depan"><Wordmark class="text-2xl" /></a>
     <div class="relative z-10 grid max-w-xl gap-5">
       <span class="font-mono text-xs tracking-[.08em] uppercase opacity-60">Content studio</span>
-      <p class="font-serif text-5xl leading-[1.05] font-normal tracking-tight text-balance xl:text-6xl">Kelola kontenmu dalam <em class="font-semibold">satu ruang.</em></p>
-      <p class="max-w-md text-base leading-relaxed opacity-70">Dari link, foto, atau video jadi Reels, carousel, dan post. Render dan simpan dalam satu klik.</p>
+      <p class="mb-4 font-serif text-5xl leading-[1.05] font-normal tracking-tight text-balance xl:text-6xl">Kelola kontenmu dalam <em class="font-semibold">satu ruang.</em></p>
+      <p class="mb-4 max-w-md text-base leading-relaxed opacity-70">Dari link, foto, atau video jadi Reels, carousel, dan post. Render dan simpan dalam satu klik.</p>
     </div>
     <!-- The three frames the editor makes: 9:16, 4:5 and 1:1. -->
     <div class="pointer-events-none absolute right-10 bottom-24 flex items-end gap-4 opacity-25" aria-hidden="true">
@@ -61,7 +61,7 @@
       <span class="border-background block h-[150px] w-[120px] rounded-xl border-2"></span>
       <span class="border-background block size-[120px] rounded-xl border-2 border-dashed"></span>
     </div>
-    <p class="relative z-10 text-sm opacity-60">© 2026 · Powered by Mokultur</p>
+    <p class="mb-4 relative z-10 text-sm opacity-60">© 2026 · Powered by Mokultur</p>
   </section>
 
   <section class="flex flex-col gap-10 p-6 md:p-10">
@@ -72,8 +72,8 @@
 
     <div class="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8">
       <div class="grid gap-2">
-        <h1 class="font-serif text-4xl leading-tight font-normal tracking-tight">Masuk ke <em class="font-semibold">workspace</em></h1>
-        <p class="text-muted-foreground text-sm">Masukkan akun yang dibuat admin workspace untuk membuka dashboard.</p>
+        <h1 class="mb-2 font-serif text-4xl leading-tight font-normal tracking-tight">Masuk ke <em class="font-semibold">workspace</em></h1>
+        <p class="mb-4 text-muted-foreground text-sm">Masukkan akun yang dibuat admin workspace untuk membuka dashboard.</p>
       </div>
 
       <form onsubmit={handleDirectSubmit} method="POST" class="grid gap-5">
@@ -110,11 +110,11 @@
         </Button>
       </form>
 
-      <p class="text-muted-foreground flex items-center gap-2 text-xs">
+      <p class="mb-4 text-muted-foreground flex items-center gap-2 text-xs">
         <Icon name="shield" size={14} />Sesi terenkripsi dan terproteksi
       </p>
     </div>
 
-    <p class="text-muted-foreground text-center text-xs lg:hidden">© 2026 · Powered by Mokultur</p>
+    <p class="mb-4 text-muted-foreground text-center text-xs lg:hidden">© 2026 · Powered by Mokultur</p>
   </section>
 </main>

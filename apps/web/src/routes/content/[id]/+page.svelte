@@ -1,4 +1,5 @@
 <script lang="ts">
+
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
@@ -28,7 +29,7 @@
   import { renderClientCarousel, renderClientVideo } from "$lib/client-renderer";
   import type { ClientRenderManifest } from "@mokusocial/shared";
 
-  export let data;
+  let { data = $bindable() } = $props();
   // Two editor layouts: "Klasik" (default) and "Baru" (the redesign prototype), per browser.
   const editorLayout = createEditorLayout(data.editorLayout === "tasks" ? "tasks" : "classic");
   setContext(EDITOR_LAYOUT_CONTEXT, editorLayout);
@@ -41,28 +42,11 @@
   // The full-page editor's header: title, output, and this content's menu.
   const editorChrome = writable<EditorChrome>({ title: "", subtitle: "", backHref: "/content", onCaption: null, items: [] });
   setContext(EDITOR_CHROME_CONTEXT, editorChrome);
-  let activeTab: "outputs" | "caption" | "source" | "overview" | "activity" = "outputs";
+  let activeTab: "outputs" | "caption" | "source" | "overview" | "activity" = $state("outputs");
 
-  $: content = data.content;
-  $: outputs = data.outputs || [];
-  $: assets = data.assets || [];
-  $: captions = data.captions || [];
-  $: auditLogs = data.auditLogs || [];
-  $: templates = data.templates || [];
-  // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
-  $: availableTemplates = templates.filter((template) => template.isActive && (newOutputType === "video"
-    ? template.type === "video"
-    : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType)));
-  $: newOutputImage = assets.find((asset: any) => asset.type === "image" && !isRenderedRole(asset.role));
-  $: newOutputSample = { headline: content?.title || "", imageUrl: newOutputImage ? `/api/storage/${newOutputImage.storageKey}` : undefined };
   const NEW_OUTPUT_NAMES = { video: "Instagram Reel", carousel: "Instagram Carousel", single: "Gambar Tunggal" } as const;
-  $: if (availableTemplates.length > 0 && !availableTemplates.some((template) => template.id === newOutputTemplate)) {
-    newOutputTemplate = availableTemplates[0].id;
-  }
-  $: workflow = getWorkflowProgress(content, outputs);
-  $: isAutoProcessing = isContentProcessing(content, outputs);
-  let existingSourceNotice = false;
-  let isRetryingPreparation = false;
+  let existingSourceNotice = $state(false);
+  let isRetryingPreparation = $state(false);
   let pollInFlight = false;
 
   async function refreshContentState() {
@@ -125,10 +109,7 @@
   }
 
   // --- Outputs ---
-  let selectedOutputId = "";
-  // ?output=<id> opens a specific output, e.g. the first one requested on /content/new.
-  $: if (!selectedOutputId && outputs.length > 0) selectedOutputId = (outputs.find((o) => o.id === $page.url.searchParams.get("output")) || outputs[0]).id;
-  $: currentOutput = outputs.find((o) => o.id === selectedOutputId);
+  let selectedOutputId = $state("");
 
   function renderFilesFor(output: any, allAssets: any[]) {
     if (!output) return [];
@@ -140,26 +121,6 @@
     return output.type === "video" ? ordered.slice(0, 1) : ordered;
   }
 
-  $: currentRenderAssets = renderFilesFor(currentOutput, assets);
-  $: currentRenderFiles = currentRenderAssets.map((asset, index) => {
-    const filename = asset.originalFilename || (currentOutput?.type === "video"
-      ? `${currentOutput.name}.${asset.mimeType === "video/webm" ? "webm" : "mp4"}`
-      : `slide-${String(index + 1).padStart(2, "0")}.png`);
-    return { href: `/api/storage/${asset.storageKey}?download=1&filename=${encodeURIComponent(filename)}`, filename };
-  });
-  $: currentCoverAsset = currentOutput?.type === "video" && currentRenderAssets[0]
-    ? assets.find((asset) => asset.outputId === currentOutput.id && asset.role === "cover" && asset.renderId === currentRenderAssets[0].renderId)
-    : null;
-  $: currentCoverFile = currentCoverAsset
-    ? { href: `/api/storage/${currentCoverAsset.storageKey}?download=1&filename=${encodeURIComponent(currentCoverAsset.originalFilename || "cover.jpg")}`, filename: currentCoverAsset.originalFilename || "cover.jpg" }
-    : null;
-  $: currentRenderState = getOutputRenderState(currentOutput, currentRenderFiles.length > 0, isRendering && renderingOutputId === currentOutput?.id);
-  $: currentFormatLabel = currentOutput?.type === "video"
-    ? (currentRenderAssets[0]?.mimeType === "video/webm" ? "WebM" : "MP4")
-    : currentRenderFiles.length > 1 ? `${currentRenderFiles.length} PNG` : "PNG";
-  $: currentRenderLabel = currentOutput?.type === "video"
-    ? "Render video"
-    : currentOutput?.config?.imageMode === "single" ? "Render gambar" : "Render carousel";
 
   function outputBaseName(output: any): string {
     const imageTemplate = IMAGE_DESIGNS.find((definition) => definition.id === output?.templateId);
@@ -168,21 +129,6 @@
     return `${modeLabel}: ${imageTemplate.name}`;
   }
 
-  /** Outputs with the same name get a number, oldest first, so they can be told apart. */
-  $: outputLabels = (() => {
-    const labels = new Map<string, string>();
-    const oldestFirst = [...outputs].reverse();
-    const seen = new Map<string, number>();
-    const totals = new Map<string, number>();
-    oldestFirst.forEach((output) => totals.set(outputBaseName(output), (totals.get(outputBaseName(output)) || 0) + 1));
-    oldestFirst.forEach((output) => {
-      const base = outputBaseName(output);
-      const count = (seen.get(base) || 0) + 1;
-      seen.set(base, count);
-      labels.set(output.id, (totals.get(base) || 0) > 1 ? `${base} #${count}` : base);
-    });
-    return labels;
-  })();
 
   function outputMeta(output: any, slides: any[] = []): string {
     if (output.type === "video") return `Reel · ${output.config?.aspectRatio || "9:16"}`;
@@ -190,37 +136,27 @@
     return output.config?.imageMode === "single" ? "Gambar · 4:5" : `Carousel · ${slideCount} halaman`;
   }
 
-  $: outputStates = new Map(outputs.map((output) => [
-    output.id,
-    getOutputRenderState(output, renderFilesFor(output, assets).length > 0, isRendering && renderingOutputId === output.id),
-  ]));
-  $: outputMetas = new Map(outputs.map((output) => [output.id, outputMeta(output, data.slides || [])]));
   function outputState(output: any) {
     return outputStates.get(output.id) || "idle";
   }
 
   // The address follows the open output, so a reload or a shared link opens the same one.
-  let routerReady = false;
+  let routerReady = $state(false);
   onMount(() => { routerReady = true; });
-  $: if (routerReady && selectedOutputId && $page.url.searchParams.get("output") !== selectedOutputId) {
-    const url = new URL($page.url);
-    url.searchParams.set("output", selectedOutputId);
-    replaceState(url, $page.state);
-  }
 
-  let showOutputSheet = false;
+  let showOutputSheet = $state(false);
   function selectOutput(id: string) {
     selectedOutputId = id;
     showOutputSheet = false;
   }
 
   // --- Create output modal ---
-  let showCreateOutputModal = false;
-  let newOutputType: "carousel" | "video" | "single" = "video";
-  let newOutputName = "";
-  let newOutputTemplate = "tmpl_mokultur_white_reels";
-  let isCreatingOutput = false;
-  let createOutputError = "";
+  let showCreateOutputModal = $state(false);
+  let newOutputType: "carousel" | "video" | "single" = $state("video");
+  let newOutputName = $state("");
+  let newOutputTemplate = $state("tmpl_mokultur_white_reels");
+  let isCreatingOutput = $state(false);
+  let createOutputError = $state("");
 
   function openCreateOutput() {
     showOutputSheet = false;
@@ -285,16 +221,16 @@
   }
 
   // --- Rendering ---
-  let canvaEditor: any;
-  let carouselEditor: any;
+  let canvaEditor: any = $state();
+  let carouselEditor: any = $state();
   // One editor for everyone: "Mode mudah" and "Edit lanjutan" were merged (the redesign keeps the
   // simple tasks up front and the technical settings behind "Lanjutan" sections).
-  let isRendering = false;
-  let renderingOutputId = "";
-  let renderStatusMessage = "";
+  let isRendering = $state(false);
+  let renderingOutputId = $state("");
+  let renderStatusMessage = $state("");
   let renderHeartbeatTimer: number | undefined;
   let serverRenderOutputId: string | null = null;
-  let pendingClientRender: { manifest: ClientRenderManifest; artifacts: Blob[] } | null = null;
+  let pendingClientRender: { manifest: ClientRenderManifest; artifacts: Blob[] } | null = $state(null);
 
   /** One entry point for every render button: saves pending edits first. */
   async function runRender() {
@@ -413,21 +349,16 @@
   }
 
   // --- Caption ---
-  let captionContext = data.content?.context || data.content?.sourceText || "";
+  let captionContext = $state(data.content?.context || data.content?.sourceText || "");
   // The workspace caption profile's trigger, then the title.
-  let captionTrigger = `${data.captionTrigger || "CAPTION"} ${data.content?.title || ""}`;
-  let captionCustomNotes = "";
-  let captionEditorialPrimary = false;
-  let workIdentity: WorkIdentity = workIdentityFromMetadata(data.metadata || []);
-  let identityContentId = data.content.id;
-  let identitySaving = false;
-  let identityMessage = "";
-  let identityError = false;
-  $: if (data.content.id !== identityContentId) {
-    workIdentity = workIdentityFromMetadata(data.metadata || []);
-    identityContentId = data.content.id;
-    identityMessage = "";
-  }
+  let captionTrigger = $state(`${data.captionTrigger || "CAPTION"} ${data.content?.title || ""}`);
+  let captionCustomNotes = $state("");
+  let captionEditorialPrimary = $state(false);
+  let workIdentity: WorkIdentity = $state(workIdentityFromMetadata(data.metadata || []));
+  let identityContentId = $state(data.content.id);
+  let identitySaving = $state(false);
+  let identityMessage = $state("");
+  let identityError = $state(false);
 
   async function saveIdentity() {
     identitySaving = true;
@@ -448,13 +379,12 @@
     } finally { identitySaving = false; }
   }
 
-  let isGeneratingCaption = false;
-  let captionError = "";
-  let activeCaptionIndex = 0;
-  $: currentCaption = captions[activeCaptionIndex] || null;
-  let isEditingCaption = false;
-  let editableCaptionText = "";
-  let copyFeedback = false;
+  let isGeneratingCaption = $state(false);
+  let captionError = $state("");
+  let activeCaptionIndex = $state(0);
+  let isEditingCaption = $state(false);
+  let editableCaptionText = $state("");
+  let copyFeedback = $state(false);
 
   async function copyCaption() {
     if (!currentCaption) return;
@@ -467,9 +397,6 @@
     }
   }
 
-  $: if (currentCaption && !isEditingCaption) editableCaptionText = currentCaption.renderedContent;
-  $: if (!captionContext && data.content) captionContext = data.content.context || data.content.sourceText || "";
-  $: if (!captionTrigger && data.content) captionTrigger = `${data.captionTrigger || "CAPTION"} ${data.content.title || ""}`;
 
   async function handleGenerateCaption() {
     if (!await saveIdentity()) return;
@@ -509,8 +436,6 @@
     await invalidateAll();
   }
 
-  // --- Caption fact sources ---
-  $: captionMeta = (currentCaption?.generationMetadata || null) as any;
   const originLabel: Record<string, { label: string; tone: string }> = {
     verified: { label: "Terverifikasi", tone: "ok" },
     grounded_source: { label: "Dari teks sumber", tone: "ok" },
@@ -522,13 +447,6 @@
     if (status === "verified") return source === "knowledge_base" ? "Basis data internal" : source === "jikan" ? "MyAnimeList" : "Input manual";
     return originLabel[status || ""]?.label || "Tidak terverifikasi";
   }
-  $: factRows = captionMeta?.metadataProvenance
-    ? ([["title", "Anime/Film"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
-        const p = captionMeta.metadataProvenance[key] || {};
-        const value = key === "copyright" ? String(p.value || "").split(" | ").join(", ") : p.value;
-        return { label, value, origin: key === "copyright" && !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
-      })
-    : [];
 
   async function applyCopyrightSuggestion(line: string) {
     if (!currentCaption || currentCaption.renderedContent.includes(line)) return;
@@ -546,8 +464,7 @@
 
   // --- Header ---
   const stages: WorkflowStage[] = ["draft", "generated", "rendered"];
-  $: stageIndex = stages.indexOf(workflow.stage);
-  let idCopied = false;
+  let idCopied = $state(false);
   async function copyContentId() {
     try { await navigator.clipboard.writeText(content.id); idCopied = true; setTimeout(() => (idCopied = false), 2000); } catch { /* ignore */ }
   }
@@ -578,31 +495,14 @@
     { label: "Ulasan sinema", text: "Bahas detail visual, atmosfer melankolis, dan refleksi filosofis terhadap karya." },
     { label: "Diskusi komunitas", text: "Tulis dengan gaya santai tapi kritis, soroti pro-kontra di komunitas." },
   ];
-  $: editorChrome.set({
-    title: content.title,
-    subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
-    backHref: "/content",
-    onCaption: openCaption,
-    items: [
-      { label: "Caption", icon: "captions", onSelect: openCaption },
-      { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
-      ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
-      { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
-      { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
-      ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
-      { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
-      { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (activeTab = "activity") },
-      { label: "Tampilan klasik", icon: "columns", onSelect: () => void setEditorLayout("classic") },
-    ],
-  });
   /** The full-page editor opens the caption in a side panel, so the design stays in view. */
-  let captionOpen = false;
+  let captionOpen = $state(false);
   function openCaption() {
     if ($editorLayout === "tasks" && currentOutput) captionOpen = true;
     else activeTab = "caption";
   }
   /** Phones get the panel from the bottom. */
-  let captionSide: "right" | "bottom" = "right";
+  let captionSide: "right" | "bottom" = $state("right");
   onMount(() => {
     const narrow = window.matchMedia("(max-width: 767px)");
     const sync = () => (captionSide = narrow.matches ? "bottom" : "right");
@@ -610,15 +510,132 @@
     narrow.addEventListener("change", sync);
     return () => narrow.removeEventListener("change", sync);
   });
+  let content = $derived(data.content);
+  let outputs = $derived(data.outputs || []);
+  let assets = $derived(data.assets || []);
+  let captions = $derived(data.captions || []);
+  let auditLogs = $derived(data.auditLogs || []);
+  let templates = $derived(data.templates || []);
+  // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
+  let availableTemplates = $derived(templates.filter((template) => template.isActive && (newOutputType === "video"
+    ? template.type === "video"
+    : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType))));
+  let newOutputImage = $derived(assets.find((asset: any) => asset.type === "image" && !isRenderedRole(asset.role)));
+  let newOutputSample = $derived({ headline: content?.title || "", imageUrl: newOutputImage ? `/api/storage/${newOutputImage.storageKey}` : undefined });
+  $effect.pre(() => {
+    if (availableTemplates.length > 0 && !availableTemplates.some((template) => template.id === newOutputTemplate)) {
+      newOutputTemplate = availableTemplates[0].id;
+    }
+  });
+  let workflow = $derived(getWorkflowProgress(content, outputs));
+  let isAutoProcessing = $derived(isContentProcessing(content, outputs));
+  // ?output=<id> opens a specific output, e.g. the first one requested on /content/new.
+  $effect.pre(() => {
+    if (!selectedOutputId && outputs.length > 0) selectedOutputId = (outputs.find((o) => o.id === $page.url.searchParams.get("output")) || outputs[0]).id;
+  });
+  let currentOutput = $derived(outputs.find((o) => o.id === selectedOutputId));
+  let currentRenderAssets = $derived(renderFilesFor(currentOutput, assets));
+  let currentRenderFiles = $derived(currentRenderAssets.map((asset, index) => {
+    const filename = asset.originalFilename || (currentOutput?.type === "video"
+      ? `${currentOutput.name}.${asset.mimeType === "video/webm" ? "webm" : "mp4"}`
+      : `slide-${String(index + 1).padStart(2, "0")}.png`);
+    return { href: `/api/storage/${asset.storageKey}?download=1&filename=${encodeURIComponent(filename)}`, filename };
+  }));
+  let currentCoverAsset = $derived(currentOutput?.type === "video" && currentRenderAssets[0]
+    ? assets.find((asset) => asset.outputId === currentOutput.id && asset.role === "cover" && asset.renderId === currentRenderAssets[0].renderId)
+    : null);
+  let currentCoverFile = $derived(currentCoverAsset
+    ? { href: `/api/storage/${currentCoverAsset.storageKey}?download=1&filename=${encodeURIComponent(currentCoverAsset.originalFilename || "cover.jpg")}`, filename: currentCoverAsset.originalFilename || "cover.jpg" }
+    : null);
+  let currentRenderState = $derived(getOutputRenderState(currentOutput, currentRenderFiles.length > 0, isRendering && renderingOutputId === currentOutput?.id));
+  let currentFormatLabel = $derived(currentOutput?.type === "video"
+    ? (currentRenderAssets[0]?.mimeType === "video/webm" ? "WebM" : "MP4")
+    : currentRenderFiles.length > 1 ? `${currentRenderFiles.length} PNG` : "PNG");
+  let currentRenderLabel = $derived(currentOutput?.type === "video"
+    ? "Render video"
+    : currentOutput?.config?.imageMode === "single" ? "Render gambar" : "Render carousel");
+  /** Outputs with the same name get a number, oldest first, so they can be told apart. */
+  let outputLabels = $derived((() => {
+    const labels = new Map<string, string>();
+    const oldestFirst = [...outputs].reverse();
+    const seen = new Map<string, number>();
+    const totals = new Map<string, number>();
+    oldestFirst.forEach((output) => totals.set(outputBaseName(output), (totals.get(outputBaseName(output)) || 0) + 1));
+    oldestFirst.forEach((output) => {
+      const base = outputBaseName(output);
+      const count = (seen.get(base) || 0) + 1;
+      seen.set(base, count);
+      labels.set(output.id, (totals.get(base) || 0) > 1 ? `${base} #${count}` : base);
+    });
+    return labels;
+  })());
+  let outputStates = $derived(new Map(outputs.map((output) => [
+    output.id,
+    getOutputRenderState(output, renderFilesFor(output, assets).length > 0, isRendering && renderingOutputId === output.id),
+  ])));
+  let outputMetas = $derived(new Map(outputs.map((output) => [output.id, outputMeta(output, data.slides || [])])));
+  $effect.pre(() => {
+    if (routerReady && selectedOutputId && $page.url.searchParams.get("output") !== selectedOutputId) {
+      const url = new URL($page.url);
+      url.searchParams.set("output", selectedOutputId);
+      replaceState(url, $page.state);
+    }
+  });
+  $effect.pre(() => {
+    if (data.content.id !== identityContentId) {
+      workIdentity = workIdentityFromMetadata(data.metadata || []);
+      identityContentId = data.content.id;
+      identityMessage = "";
+    }
+  });
+  let currentCaption = $derived(captions[activeCaptionIndex] || null);
+  $effect.pre(() => {
+    if (currentCaption && !isEditingCaption) editableCaptionText = currentCaption.renderedContent;
+  });
+  $effect.pre(() => {
+    if (!captionContext && data.content) captionContext = data.content.context || data.content.sourceText || "";
+  });
+  $effect.pre(() => {
+    if (!captionTrigger && data.content) captionTrigger = `${data.captionTrigger || "CAPTION"} ${data.content.title || ""}`;
+  });
+  // --- Caption fact sources ---
+  let captionMeta = $derived((currentCaption?.generationMetadata || null) as any);
+  let factRows = $derived(captionMeta?.metadataProvenance
+    ? ([["title", "Anime/Film"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
+        const p = captionMeta.metadataProvenance[key] || {};
+        const value = key === "copyright" ? String(p.value || "").split(" | ").join(", ") : p.value;
+        return { label, value, origin: key === "copyright" && !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
+      })
+    : []);
+  let stageIndex = $derived(stages.indexOf(workflow.stage));
+  $effect.pre(() => {
+    editorChrome.set({
+      title: content.title,
+      subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
+      backHref: "/content",
+      onCaption: openCaption,
+      items: [
+        { label: "Caption", icon: "captions", onSelect: openCaption },
+        { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
+        ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
+        { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
+        { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
+        ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
+        { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
+        { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (activeTab = "activity") },
+        { label: "Tampilan klasik", icon: "columns", onSelect: () => void setEditorLayout("classic") },
+      ],
+    });
+  });
   /** The full-page editor draws its own header; the page's header, tabs and caption card step aside. */
-  $: fullEditor = $editorLayout === "tasks" && activeTab === "outputs" && !!currentOutput;
+  let fullEditor = $derived($editorLayout === "tasks" && activeTab === "outputs" && !!currentOutput);
 </script>
 
 <svelte:head>
   <title>{content?.title || "Konten"} · Mokusocial</title>
 </svelte:head>
 
-<svelte:window on:keydown={onWindowKeydown} />
+<svelte:window onkeydown={onWindowKeydown} />
 
 {#snippet captionPanel()}
     <div class="editor-stack">
@@ -830,7 +847,7 @@
   {#if !fullEditor}
   <div class="editor-nav">
     {#if activeTab === "overview" || activeTab === "activity"}
-      <button type="button" class="editor-subpage-back" on:click={() => (activeTab = "outputs")}><Icon name="arrow-left" size={15} />Kembali ke desain</button>
+      <button type="button" class="editor-subpage-back" onclick={() => (activeTab = "outputs")}><Icon name="arrow-left" size={15} />Kembali ke desain</button>
     {:else}
       <div class="editor-tabs" role="tablist" aria-label="Bagian content">
         {#each mainTabs as tab, index}
@@ -842,8 +859,8 @@
             aria-controls="content-panel"
             tabindex={activeTab === tab.id ? 0 : -1}
             class="editor-tab"
-            on:click={() => (activeTab = tab.id)}
-            on:keydown={(event) => onMainTabKeydown(event, index)}
+            onclick={() => (activeTab = tab.id)}
+            onkeydown={(event) => onMainTabKeydown(event, index)}
           >
             <span>{tab.label}</span>
             {#if tab.id === "outputs" && outputs.length > 1}<span class="editor-tab__count">{outputs.length}</span>{/if}
@@ -854,14 +871,14 @@
     {/if}
     {#if activeTab === "outputs" && currentOutput}
       <div class="editor-layout" role="group" aria-label="Tampilan editor">
-        <button type="button" aria-pressed={$editorLayout === "classic"} on:click={() => setEditorLayout("classic")}>Klasik</button>
-        <button type="button" aria-pressed={$editorLayout === "tasks"} on:click={() => setEditorLayout("tasks")}>Baru<span class="editor-layout__beta">beta</span></button>
+        <button type="button" aria-pressed={$editorLayout === "classic"} onclick={() => setEditorLayout("classic")}>Klasik</button>
+        <button type="button" aria-pressed={$editorLayout === "tasks"} onclick={() => setEditorLayout("tasks")}>Baru<span class="editor-layout__beta">beta</span></button>
       </div>
     {/if}
     {#if activeTab === "outputs" && outputs.length > 1 && currentOutput}
       <!-- Output switcher: only when there is more than one output to choose from. -->
       {@const state = currentRenderState}
-      <button type="button" class="output-chip" aria-haspopup="dialog" on:click={() => (showOutputSheet = true)}>
+      <button type="button" class="output-chip" aria-haspopup="dialog" onclick={() => (showOutputSheet = true)}>
         <Icon name={currentOutput.type === "carousel" ? "assets" : "film"} size={15} class="output-chip__icon" />
         <span class="output-pill__text"><strong>{outputLabels.get(currentOutput.id)}</strong><small>{outputMetas.get(currentOutput.id)} · {outputStatusLabel[state]}</small></span>
         <span class="output-dot" data-state={state} aria-hidden="true"></span>
@@ -1014,7 +1031,7 @@
                 {#each outputs as out}
                   {@const state = outputStates.get(out.id) || "idle"}
                   <li>
-                    <button type="button" on:click={() => { selectOutput(out.id); activeTab = "outputs"; }}>
+                    <button type="button" onclick={() => { selectOutput(out.id); activeTab = "outputs"; }}>
                       <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
                       <StatusBadge tone={RENDER_TONE[state] || "neutral"} label={outputStatusLabel[state]} />
                     </button>
@@ -1057,7 +1074,7 @@
     <div class="editor-action-dock">
       <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} />
       {#if currentCaption}
-        <button type="button" class="dock-secondary" on:click={copyCaption} aria-label={copyFeedback ? "Caption tersalin" : "Salin caption"}>
+        <button type="button" class="dock-secondary" onclick={copyCaption} aria-label={copyFeedback ? "Caption tersalin" : "Salin caption"}>
           <Icon name={copyFeedback ? "check" : "copy"} size={18} /><span>{copyFeedback ? "Tersalin" : "Caption"}</span>
         </button>
       {/if}
@@ -1083,7 +1100,7 @@
     <div class="grid gap-2">
       {#each outputs as out (out.id)}
         {@const state = outputStates.get(out.id) || "idle"}
-        <button type="button" class="output-choice" aria-pressed={selectedOutputId === out.id} on:click={() => selectOutput(out.id)}>
+        <button type="button" class="output-choice" aria-pressed={selectedOutputId === out.id} onclick={() => selectOutput(out.id)}>
           <Icon name={out.type === "carousel" ? "assets" : "film"} size={18} />
           <span class="output-pill__text min-w-0 flex-1"><strong>{outputLabels.get(out.id)}</strong><small>{outputMetas.get(out.id)} · {outputStatusLabel[state]}</small></span>
           <span class="output-dot" data-state={state} aria-hidden="true"></span>
@@ -1097,7 +1114,7 @@
 <!-- Create output -->
 <Dialog.Root bind:open={showCreateOutputModal}>
   <Dialog.Content class="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
-    <form class="grid gap-4" on:submit|preventDefault={handleCreateOutput}>
+    <form class="grid gap-4" onsubmit={(event) => { event.preventDefault(); void handleCreateOutput(); }}>
       <Dialog.Header><Dialog.Title>Tambah output</Dialog.Title></Dialog.Header>
       <div class="grid gap-2">
         <span class="text-sm font-medium" id="new-output-type">Jenis</span>
@@ -1112,7 +1129,7 @@
         {#if availableTemplates.length > 0}
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-labelledby="new-output-template">
             {#each availableTemplates as template (template.id)}
-              <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} on:click={() => (newOutputTemplate = template.id)}>
+              <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
                 <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>
                 <span class="px-1 pb-0.5 text-xs font-semibold">{template.name}</span>
               </button>

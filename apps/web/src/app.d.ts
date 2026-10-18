@@ -4,6 +4,13 @@ import type { Membership, WorkspaceInfo } from "$lib/server/workspace";
 import type { WorkspaceRole } from "@mokusocial/database";
 
 declare global {
+  /** The Bun runtime's password hashing (the app runs on Bun; only this part is used). */
+  const Bun: {
+    password: {
+      hash(password: string, options?: { algorithm?: "argon2id" | "argon2i" | "argon2d" | "bcrypt" }): Promise<string>;
+      verify(password: string, hash: string): Promise<boolean>;
+    };
+  };
   namespace App {
     interface Error {
       message: string;

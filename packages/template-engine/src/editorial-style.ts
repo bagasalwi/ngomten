@@ -209,7 +209,7 @@ function align(value: unknown, fallback: EditorialTextAlign): EditorialTextAlign
 }
 
 function textStyle(input: Record<string, any> | undefined, base: Record<string, any>, root: Record<string, any>, prefix: string) {
-  const nested = input || {};
+  const nested: Record<string, any> = input || {};
   const legacy = {
     fontFamily: root[`${prefix}FontFamily`],
     fontSize: root[`${prefix}Size`],
@@ -220,7 +220,7 @@ function textStyle(input: Record<string, any> | undefined, base: Record<string, 
     letterSpacing: root[`${prefix}LetterSpacing`],
     textAlign: root[`${prefix}Align`],
   };
-  const merged = { ...legacy, ...nested };
+  const merged: Record<string, any> = { ...legacy, ...nested };
   return {
     fontFamily: font(merged.fontFamily, base.fontFamily),
     fontSize: merged.fontSize === undefined ? undefined : clamp(merged.fontSize, 10, 140, 48),
@@ -237,7 +237,7 @@ function textStyle(input: Record<string, any> | undefined, base: Record<string, 
     letterSpacing: clamp(merged.letterSpacing, -6, 10, base.letterSpacing || 0),
     textAlign: align(merged.textAlign, base.textAlign || "left"),
     autoFit: merged.autoFit === undefined ? base.autoFit !== false : Boolean(merged.autoFit),
-    emphasisWeight: emphasisWeight((merged as Record<string, unknown>).emphasisWeight),
+    emphasisWeight: emphasisWeight(merged.emphasisWeight),
   };
 }
 

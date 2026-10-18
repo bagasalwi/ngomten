@@ -1442,6 +1442,8 @@
           {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
+                <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
+                <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                   src={playableVideoSrc(currentAsset)}
                   class="w-full h-full object-cover scale-125 opacity-70"
@@ -1464,6 +1466,8 @@
           {:else if config.mediaFit === "cover" && config.layoutStyle !== "mokultur-white"}
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
+                <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
+                <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                   src={playableVideoSrc(currentAsset)}
                   class="w-full h-full object-cover"
@@ -1493,6 +1497,8 @@
               data-classic-media style="left: {cwMedia.left / 3}px; top: {cwMedia.top / 3}px; width: {cwMedia.width / 3}px; height: {cwMedia.height / 3}px; border-radius: {44 / 3}px;"
             >
               {#if isVideo}
+                <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
+                <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                   bind:this={videoEl}
                   src={playableVideoSrc(currentAsset)}
@@ -1533,6 +1539,8 @@
               style="transform: translateY({config.mediaOffsetY * 0.33}px);"
             >
               {#if isVideo}
+                <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
+                <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                   bind:this={videoEl}
                   src={playableVideoSrc(currentAsset)}

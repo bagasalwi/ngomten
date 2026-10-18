@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, RANKING_FORMATS, RANKING_LIST_ID, RANKING_STYLE_DEFAULTS, defaultRankingContent, easyCoverContent, easyFieldsFor,
-  easySlideKey, formatRankingValue, getBuiltInTemplateDefaults, imageDesignForTemplate, newRankingRow, normalizeBrand, normalizeRankingContent,
+  EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, RANKING_FORMATS, RANKING_LIST_ID, RANKING_STYLE_DEFAULTS, defaultRankingContent, easyCoverContent, formatRankingValue, getBuiltInTemplateDefaults, imageDesignForTemplate, newRankingRow, normalizeBrand, normalizeRankingContent,
   orderedRankingRows, parseRankingNumber, rankingCanvasSize, rankingContentIssue, rankingLayout, rankingSubtitleParts, renderImageSlideHtml,
   resolveRankingStyle, templateRegistry, validateEditorialStyleOverrides, validateRankingContent, validateTemplateDefaultConfig,
 } from "../packages/template-engine/src";
@@ -242,14 +241,6 @@ describe("Ranking List: outputs", () => {
     const [change] = fillEmptyImageSlots([slide], ["f1", "f2"]);
     expect((change.content.rows as any[]).map((row) => row.image)).toEqual(["keep", "f1", "f2"]);
     expect(fillEmptyImageSlots([{ ...slide, content: { rows: [{ image: "x" }, { image: "y" }] } }], ["f1"])).toEqual([]);
-  });
-
-  test("easy mode edits the title, the subtitle and the rows", () => {
-    const fields = easyFieldsFor(RANKING_LIST_ID, "carousel");
-    expect(fields.declared).toBe(true);
-    expect(fields.fields.map((field) => field.key)).toEqual(["headline", "summary", "rows"]);
-    expect(fields.fields.map((field) => easySlideKey(field, "cover"))).toEqual(["title", "subtitle", "rows"]);
-    expect(fields.fields[2].kind).toBe("ranking");
   });
 });
 

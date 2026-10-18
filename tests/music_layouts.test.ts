@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_OUTPUT_KEYS, EASY_FIELDS, brandRenderAssets, effectiveLyricLines, getBuiltInTemplateDefaults, isMusicLayout, isMusicLyrics, isMusicTemplate,
+  MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_OUTPUT_KEYS, brandRenderAssets, effectiveLyricLines, getBuiltInTemplateDefaults, isMusicLayout, isMusicLyrics, isMusicTemplate,
   musicLayoutAssDocument, musicLayoutInputs, musicLayoutLyricsHtml, musicLayoutMediaBox, musicLayoutMeasureRequests, musicLayoutOverlayFonts, musicLayoutVideoFilter, nowPlayingProgress,
   creditsOpacity, vinylAngle, vinylLabelBox, pickTemplateDefaultConfig, renderMusicLayoutHtml, resolveMusicLayout, resolveMusicTemplate, resolveTemplateConfig, templateIdForSlug,
   templateRegistry, templateSlug, validateMusicLayout, validateMusicTemplate, validateTemplateDefaultConfig, breakPieces, estimateMeasure, measureFromTable, lyricMeaningHeadline,
@@ -28,13 +28,7 @@ describe("music layouts: registry and template bank", () => {
       expect([templateIdForSlug(layout.slug), templateSlug(layout.id)]).toEqual([layout.id, layout.slug]);
       expect([isMusicLayout(layout.id), isMusicLayout(layout.slug), isMusicTemplate(layout.id), isMusicLyrics(layout.id)]).toEqual([true, true, true, false]);
       expect(VIDEO_OUTPUT_TEMPLATES.some((t) => t.id === layout.id)).toBe(true);
-      // Easy mode: song, credit and the lyrics switch, plus each design's own texts.
-      const keys = EASY_FIELDS[layout.id].map((f) => f.key);
-      expect(keys.slice(0, 2)).toEqual(["songTitle", "songArtist"]);
-      expect(keys.slice(-2)).toEqual(["creditLine", "lyricsVisible"]);
     }
-    expect(EASY_FIELDS.tmpl_music_anime_credit.map((f) => f.key)).toContain("seriesName");
-    expect(EASY_FIELDS.tmpl_music_lyric_meaning.map((f) => f.key)).toContain("note");
     // A workspace offers only what it enabled.
     expect(templatesForFormat("video", [{ id: "tmpl_music_vinyl", name: "Mokultur Music · Vinyl", isActive: true }, { id: "tmpl_music_now_playing", isActive: false }])).toEqual([{ id: "tmpl_music_vinyl", name: "Mokultur Music · Vinyl" }]);
     expect(isMusicLayout("mokultur-music-lyrics")).toBe(false);

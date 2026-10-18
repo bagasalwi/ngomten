@@ -149,3 +149,25 @@ describe("Spotlight split photos and full image brand", () => {
     expect(on).toContain('class="fx-footer"');
   });
 });
+
+describe("Cinema, Notes and News Poster photo layouts", () => {
+  const page = (design: string, content: Record<string, unknown>, secondary?: string) => renderImageSlideHtml({
+    design: design as any, slideType: "cover", content: { title: "x", ...content }, images: { primary: "https://e.com/a.jpg", secondary }, imageSlots: true, slideId: "s1", style: {},
+  });
+  test("split and circle give the second photo its own slot", () => {
+    for (const design of ["cinema", "notes", "news-poster"]) {
+      for (const layout of ["split-x", "split-y", "circle"]) {
+        const html = page(design, { mediaLayout: layout }, "https://e.com/b.jpg");
+        expect(html).toContain('data-slot="slides.s1.secondaryImage"');
+        expect(html).toContain("https://e.com/b.jpg");
+      }
+    }
+  });
+  test("one photo keeps the original markup (no layout CSS)", () => {
+    for (const design of ["cinema", "notes", "news-poster"]) {
+      const html = page(design, {});
+      expect(html).not.toContain(".ml{");
+      expect(html).not.toContain("slides.s1.secondaryImage");
+    }
+  });
+});

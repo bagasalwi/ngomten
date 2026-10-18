@@ -279,7 +279,8 @@
         {/each}
         <p class="studio-rail__note">Klik gambar atau judul di preview untuk langsung mengubahnya.</p>
       </nav>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- A focusable separator is a widget (arrow keys resize the columns). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div class="studio-split studio-split--0" class:is-active={resizing === 0} role="separator" aria-orientation="vertical" aria-label="Ubah lebar daftar tugas dan preview" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[0])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
         on:pointerdown={(e) => startSplit(e, 0)} on:pointermove={(e) => dragSplit(e, 0)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 0)} on:dblclick={resetCols}></div>
     {/if}
@@ -306,7 +307,8 @@
       {/if}
     </div>
     {#if tasksLayout}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- A focusable separator is a widget (arrow keys resize the columns). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div class="studio-split studio-split--1" class:is-active={resizing === 1} role="separator" aria-orientation="vertical" aria-label="Ubah lebar preview dan panel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[1])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
         on:pointerdown={(e) => startSplit(e, 1)} on:pointermove={(e) => dragSplit(e, 1)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 1)} on:dblclick={resetCols}></div>
     {/if}

@@ -473,7 +473,7 @@
 
   .formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
   .format { display: flex; align-items: flex-start; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
-  .format h3 { font-size: 20px; font-weight: 500; letter-spacing: -.01em; }
+  .format h3 { font-size: 20px; font-weight: 500; line-height: 1.5rem; letter-spacing: -.01em; }
   .format p { font-size: 14px; }
   .soon { padding: 3px 7px; border: 1px dashed var(--faint); border-radius: 4px; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
   .shape { flex: none; display: block; box-sizing: border-box; margin: 3px 8px 0 0; border: 2px solid var(--ink); border-radius: 5px; }
@@ -485,7 +485,7 @@
 
   .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); border-top: 1px solid var(--ink); }
   .feature { display: flex; flex-direction: column; gap: 10px; padding: 28px 28px 32px 0; border-bottom: 1px solid var(--line); }
-  .feature h3 { font-size: 24px; letter-spacing: -.01em; }
+  .feature h3 { font-size: 24px; line-height: 1.5rem; letter-spacing: -.01em; }
   .feature p { max-width: 340px; font-size: 15px; line-height: 1.6; }
 
   .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }

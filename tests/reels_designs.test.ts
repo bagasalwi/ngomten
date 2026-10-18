@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  EASY_FIELDS, FACTS_MAX, REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_DESIGN_FIELDS, QUOTE_MAX_UNITS, brandKitFamilyFor, brandRenderAssets, compareState, comparePlayback, compareVsBox,
+  FACTS_MAX, REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_DESIGN_FIELDS, QUOTE_MAX_UNITS, brandKitFamilyFor, brandRenderAssets, compareState, comparePlayback, compareVsBox,
   factTimeline, getBuiltInTemplateDefaults, isReelsCompare, isReelsDesign, isReelsFacts, isReelsQuote, pickTemplateDefaultConfig, quoteCreditLine, quoteRevealTimes, quoteTokens, quoteUnits,
   reelsClips, reelsCoverCrop, reelsDesignDuration, reelsDesignFonts, reelsDesignInputs, reelsDesignParts, reelsDesignVideoFilter, reelsUnitAnimations, renderReelsDesignHtml, resolveReelsDesign,
   resolveTemplateConfig, templateIdForSlug, templateRegistry, templateSlug, unitOpacity, validateReelsDesign, validateTemplateDefaultConfig, EMPTY_BRAND, normalizeBrand,
@@ -24,7 +24,6 @@ describe("reels designs: registry and template bank", () => {
       expect(templateRegistry.get(design.slug)).toMatchObject({ id: design.id, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } });
       expect([templateIdForSlug(design.slug), templateSlug(design.id), isReelsDesign(design.id), isReelsDesign(design.slug)]).toEqual([design.id, design.slug, true, true]);
       expect(VIDEO_OUTPUT_TEMPLATES.some((t) => t.id === design.id)).toBe(true);
-      expect(EASY_FIELDS[design.id].length).toBeGreaterThanOrEqual(3);
       // Brand kits do not apply; their look is the template's and the workspace brand's.
       expect(brandKitFamilyFor({ type: "video", templateId: design.id, config: {} })).toBeNull();
     }
@@ -106,17 +105,6 @@ describe("reels designs: validation", () => {
     expect(validateReelsDesign(facts([fact("Satu", { draft: true }), fact("Dua")]), { forRender: true })).toBe("Fakta #1 masih draf dari AI. Periksa isinya lalu tandai sudah diperiksa sebelum render.");
     expect(validateReelsDesign(facts(), { forRender: true, duration: 9 })).toBeNull();
     expect(validateReelsDesign(facts([fact("Satu", { seconds: 5 }), fact("Dua", { seconds: 5 }), fact("Tiga")]), { duration: 9 })).toBe("Durasi fakta tidak muat di video 9.0 detik. Kurangi durasi fakta atau jumlah fakta.");
-  });
-
-  test("easy fields stay inside what the templates accept", () => {
-    for (const design of REELS_DESIGNS) {
-      const longest = Object.fromEntries(EASY_FIELDS[design.id].filter((f) => f.kind === "text" || f.kind === "textarea").map((f) => [f.key, "x".repeat(f.maxLength!)]));
-      expect(validateReelsDesign({ ...REELS_DESIGN_DEFAULTS[design.kind], ...longest })).toBeNull();
-      for (const field of EASY_FIELDS[design.id].filter((f) => f.kind === "text" || f.kind === "textarea")) {
-        expect(validateReelsDesign({ ...REELS_DESIGN_DEFAULTS[design.kind], [field.key]: "x".repeat(field.maxLength! + 1) }), field.key).not.toBeNull();
-      }
-    }
-    expect(EASY_FIELDS.tmpl_reels_facts.find((f) => f.key === "facts")?.kind).toBe("facts");
   });
 });
 
@@ -456,6 +444,5 @@ describe("reels quote: bold colour, background colour, extra text, footer", () =
     expect(field("bgColor").when).toEqual({ key: "bgMode", equals: "color" });
     expect(field("blurIntensity").when).toEqual({ key: "bgMode", equals: "blur" });
     expect(field("footerHeight").when).toEqual({ key: "footerType", equals: "official-socials" });
-    expect(EASY_FIELDS.quote?.some?.((f: any) => f.key === "quoteSubtext") ?? JSON.stringify(EASY_FIELDS).includes("quoteSubtext")).toBe(true);
   });
 });
