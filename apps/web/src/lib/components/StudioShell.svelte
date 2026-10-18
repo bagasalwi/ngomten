@@ -6,6 +6,7 @@
   import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
+  import { ui } from "$lib/ui-classes";
 
   type StudioTab = { id: string; label: string };
 
@@ -161,6 +162,26 @@
     { id: "lainnya", label: "Lainnya", hint: "Kategori, sumber, gaya", icon: "sliders", on: !inTemplateView && otherView },
   ].filter((task) => task.id);
   let sheetOpen = false;
+  /** "Gaya lanjutan": the px sliders and number fields of Media & gaya (remembered per browser). */
+  let advancedStyle = false;
+  onMount(() => {
+    try { advancedStyle = localStorage.getItem("mokusocial_style_advanced") === "1"; } catch { /* default off */ }
+    return () => sheetObserver?.disconnect();
+  });
+  function setAdvancedStyle(on: boolean) {
+    advancedStyle = on;
+    try { localStorage.setItem("mokusocial_style_advanced", on ? "1" : "0"); } catch { /* not kept */ }
+  }
+  /** Phones: the open sheet's height, so the preview fills exactly the space above it. */
+  let sheetHeight = 0;
+  let sheetObserver: ResizeObserver | undefined;
+  $: if (typeof window !== "undefined" && inspector) {
+    sheetObserver?.disconnect();
+    if (sheetOpen && tasksLayout) {
+      sheetObserver = new ResizeObserver(() => { sheetHeight = Math.round(inspector.getBoundingClientRect().height); });
+      sheetObserver.observe(inspector);
+    } else sheetHeight = 0;
+  }
   /**
    * What the panel shows in the tasks layout: "judul" (only the headline card when the editor has
    * one), "lainnya" (a list), "teks" (the other text fields), "gaya" (media and style).
@@ -213,7 +234,7 @@
   }
 </script>
 
-<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--col-rail={tasksLayout ? `${cols[0]}fr` : undefined} style:--col-stage={tasksLayout ? `${cols[1]}fr` : undefined} style:--col-inspector={tasksLayout ? `${cols[2]}fr` : undefined}>
+<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} class:show-advanced={advancedStyle} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={tasksLayout ? `${cols[0]}fr` : undefined} style:--col-stage={tasksLayout ? `${cols[1]}fr` : undefined} style:--col-inspector={tasksLayout ? `${cols[2]}fr` : undefined}>
   {#if chrome}
     <header class="studio-header">
       <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
@@ -331,6 +352,13 @@
         </div>
       {:else if tasksLayout && !inTemplateView && (taskView === "teks" || taskView === "gaya")}
         <div class="studio-other-back"><button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={() => (taskView = "lainnya")}><Icon name="chevron-left" size={16} />Lainnya</button></div>
+        {#if taskView === "gaya"}
+          <!-- Sizes, positions and spacing in px stay folded until asked for. -->
+          <label class="studio-advanced-toggle">
+            <span><strong>Gaya lanjutan</strong><small>Ukuran, posisi, dan jarak dalam px</small></span>
+            <input type="checkbox" role="switch" class={ui.switch} checked={advancedStyle} on:change={(event) => setAdvancedStyle(event.currentTarget.checked)} />
+          </label>
+        {/if}
       {/if}
       <div class="studio-inspector__body" bind:this={inspectorBody} id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
         <slot name="inspector" />
@@ -537,7 +565,9 @@
     .studio.is-tasks .studio-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .75rem .5rem 1rem; border-bottom: 1px solid var(--border); }
     .studio-sheet-head__title { margin: 0; font-size: 1rem; font-weight: 700; }
     /* With a sheet open the preview shrinks into the space above it. */
-    .studio.is-tasks.is-sheet .studio-preview { height: max(9rem, calc(44dvh - 4.25rem - var(--app-topbar-height, 3.5rem) - 1.5rem)); }
+    .studio.is-tasks.is-sheet .studio-preview, .studio.is-tasks.is-sheet .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: max(8rem, calc(100dvh - var(--app-topbar-height, 3.5rem) - 4.25rem - env(safe-area-inset-bottom) - var(--sheet-h, 44dvh) - 1rem)); }
+    /* The filmstrip would sit under the sheet anyway; the preview takes its room. */
+    .studio.is-tasks.is-sheet .studio-stage :global(.carousel-filmstrip) { display: none; }
     .studio.is-tasks .studio-bottombar {
       display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
       height: calc(4.25rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--card);
@@ -595,6 +625,12 @@
   :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:not(:has([data-task-title]))) { display: none; }
   :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:has([data-task-title]) > :not([data-task-title], .ins-details)) { display: none; }
   :global(.studio[data-task-view="teks"] [data-task-title]) { display: none; }
+  /* Media & gaya in the new layout: px sliders and number fields only with "Gaya lanjutan" on. */
+  :global(.studio.is-tasks[data-task-view="gaya"]:not(.show-advanced) .studio-inspector__body label:has(input[type="range"], input[type="number"]):not([data-task-image] *, [data-task-title] *)) { display: none; }
+  .studio-advanced-toggle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 1rem .25rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); cursor: pointer; }
+  .studio-advanced-toggle span { display: grid; gap: .1rem; }
+  .studio-advanced-toggle strong { font-size: .875rem; font-weight: 650; }
+  .studio-advanced-toggle small { color: var(--muted-foreground); font-size: .75rem; }
   /* Gambar: only the image panel (the sections around it stay in "Media & gaya"). */
   :global(.studio[data-task-view="gambar"] .studio-inspector__body:has([data-task-image]) .ins-section:not(:has([data-task-image]))) { display: none; }
   /* Framing and corners sit with the other look controls outside "Gambar"; the panel repeats them only there. */

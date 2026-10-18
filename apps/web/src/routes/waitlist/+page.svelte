@@ -6,6 +6,7 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
 
   let { data } = $props();
 
@@ -52,7 +53,7 @@
         <Table.Body>
           {#each signups as row (row.id)}
             <Table.Row>
-              <Table.Cell class="pl-6 font-medium select-all">{row.email}</Table.Cell>
+              <Table.Cell class="pl-6 font-medium"><span class="select-all">{row.email}</span>{#if row.isNew}<Badge class="ms-2">Baru</Badge>{/if}</Table.Cell>
               <Table.Cell class="text-muted-foreground pr-6 text-right tabular-nums">{formatDate(row.createdAt)}</Table.Cell>
             </Table.Row>
           {/each}

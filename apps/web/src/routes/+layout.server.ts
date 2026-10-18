@@ -2,6 +2,7 @@ import type { LayoutServerLoad } from "./$types";
 import { workspaceBrand } from "@mokusocial/content-engine";
 import { EMPTY_BRAND } from "@mokusocial/template-engine";
 import { EDITOR_LAYOUT_COOKIE, parseEditorLayout } from "$lib/editor-layout";
+import { waitlistNewCount } from "$lib/server/waitlist";
 
 export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   const user = locals.user;
@@ -24,5 +25,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
     brand: locals.workspace ? await workspaceBrand(locals.workspace.id) : EMPTY_BRAND,
     /** "tasks": the content editor opens as its own full page (no sidebar); see $lib/editor-layout. */
     editorLayout: parseEditorLayout(cookies.get(EDITOR_LAYOUT_COOKIE)),
+    /** App Admins: waitlist sign-ups since they last opened the Waitlist page (sidebar badge). */
+    waitlistNew: user?.role === "admin" ? await waitlistNewCount(user.id).catch(() => 0) : 0,
   };
 };

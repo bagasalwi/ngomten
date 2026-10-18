@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type NavItem = { label: string; href: string; icon: string };
+  export type NavItem = { label: string; href: string; icon: string; badge?: number };
   export type NavGroup = { key: string; heading: string; items: NavItem[] };
 </script>
 
@@ -79,6 +79,7 @@
                     </a>
                   {/snippet}
                 </Sidebar.MenuButton>
+                {#if item.badge}<Sidebar.MenuBadge aria-label={`${item.badge} baru`}>{item.badge > 99 ? "99+" : item.badge}</Sidebar.MenuBadge>{/if}
               </Sidebar.MenuItem>
             {/each}
           </Sidebar.Menu>

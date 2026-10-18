@@ -63,7 +63,8 @@
       : item.access === "workspaceAdmin" ? Boolean(activeWorkspace) && isWorkspaceAdmin
       : Boolean(activeWorkspace));
     const groups = (["member", "workspaceAdmin", "appAdmin"] as Access[])
-      .map((access) => ({ key: access, heading: navGroupHeading[access], items: visible.filter((item) => item.access === access) }))
+      .map((access) => ({ key: access, heading: navGroupHeading[access], items: visible.filter((item) => item.access === access)
+        .map((item) => item.href === "/waitlist" && data?.waitlistNew ? { ...item, badge: data.waitlistNew } : item) }))
       .filter((group) => group.items.length);
     return groups.length > 1 ? groups : groups.map((group) => ({ ...group, heading: "" }));
   });

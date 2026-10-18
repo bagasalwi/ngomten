@@ -15,6 +15,7 @@
   const contents = $derived(data.contents);
   const counts = $derived(data.counts);
   const recentJobs = $derived(data.recentJobs);
+  const waitlistNew = $derived(Number($page.data?.waitlistNew || 0));
   const workspaceName = $derived(String($page.data?.workspace?.name || ""));
   const today = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
   const firstName = $derived(String($page.data?.user?.name || $page.data?.user?.username || "").split(" ")[0]);
@@ -61,6 +62,11 @@
       {#if firstName}Halo, <em class="font-semibold">{firstName}.</em>{:else}Dashboard{/if}
     </h1>
     <p class="text-muted-foreground max-w-2xl text-base">{counts.all === 0 ? "Belum ada konten. Mulai dari salah satu pintasan di bawah." : `${counts.draft} draft dan ${counts.generated} siap render dari ${counts.all} konten.`}</p>
+    {#if waitlistNew}
+      <a href="/waitlist" class="bg-muted hover:bg-accent text-foreground flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-sm no-underline">
+        <Icon name="inbox" size={15} /><strong class="font-semibold tabular-nums">{waitlistNew}</strong> pendaftar waitlist baru<Icon name="chevron-right" size={14} />
+      </a>
+    {/if}
   </header>
 
   <section aria-labelledby="shortcuts-title" class="grid gap-3">
