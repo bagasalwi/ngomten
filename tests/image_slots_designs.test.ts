@@ -106,7 +106,7 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts).
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {
@@ -130,20 +130,20 @@ const RECORDED: Record<string, string> = {
   "tmpl_mokultur_news_poster_images/cover/custom-footer": "a140f0e30c18ba4bc399bbb544358ae842f84647b8a54bff999cba1595b3f57b",
   "tmpl_mokultur_news_poster_images/cover/custom-footer-empty": "672c730f281fbc87a10803a4df3735825335ebbc5398f9e3170b2922209ccc78",
   "tmpl_mokultur_news_poster_images/cover/resolved-footer": "8c73e3a97855c00ebdeffee840688450b3bcf8349e9309135d27a135c84c46f6",
-  "tmpl_mokultur_white_images/cover/full": "eb48bc16f9323cb8aac638ccc33fe21c5db591e9618f0a354668b69b0f5ddcd8",
-  "tmpl_mokultur_white_images/cover/empty": "b07ad9e0bf0404adf716377eccfd368aba5387ff4fe5bf433f9ce76f5485490c",
-  "tmpl_mokultur_white_images/textImage/full": "03bdcce06b5f613bafd79a6dee656c2b1c8de2e3418a8343cea98a671195b77f",
-  "tmpl_mokultur_white_images/textImage/empty": "b07ad9e0bf0404adf716377eccfd368aba5387ff4fe5bf433f9ce76f5485490c",
+  "tmpl_mokultur_white_images/cover/full": "83ab5c585c4c482dd113d0f28d51d6a268556562cb3bd9bdcfde9e37914e7437",
+  "tmpl_mokultur_white_images/cover/empty": "240c0a2fb9cedb1d1c806ca0faa8b690db3797683a2bd3621c560cfb0d5fcc51",
+  "tmpl_mokultur_white_images/textImage/full": "223f08c95390a0ced506bffc70da081359cef5fa5c7ebec8a19b0ade525dcc25",
+  "tmpl_mokultur_white_images/textImage/empty": "240c0a2fb9cedb1d1c806ca0faa8b690db3797683a2bd3621c560cfb0d5fcc51",
   "tmpl_mokultur_white_images/quote/full": "cf9bb4260debecc0ec4861bdd73de7b5200bda994cc05aa69e0b968e8cc25e7a",
   "tmpl_mokultur_white_images/quote/empty": "af953c3dbf7697a869131d7d94fa87d513aa54816d816d42431c6011711b1996",
   "tmpl_mokultur_white_images/closing/full": "ee435282679c1259ad8100865f6c380c0c3b50ff591cc2e5a109d9028f6421fa",
   "tmpl_mokultur_white_images/closing/empty": "5d1e3c1a2b0005f1d2520d7d0f3f38d45cc2dd317ced1e56262484f5c283e1b8",
   "tmpl_mokultur_white_images/fullImage/full": "172fc47620f0a93f166146b60767ca11df32537077cae451efc32d5f25bef4e8",
   "tmpl_mokultur_white_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
-  "tmpl_mokultur_white_images/cover/primary-only": "eb48bc16f9323cb8aac638ccc33fe21c5db591e9618f0a354668b69b0f5ddcd8",
-  "tmpl_mokultur_white_images/cover/custom-footer": "4996b2d9bc06ebc87b49066efb667698f6a4cdc080311d283e4268a83f16528c",
-  "tmpl_mokultur_white_images/cover/custom-footer-empty": "2c309cc2a3e3a62b7aea2c5a7dfaf7ef9015cf82b1873c0258ffbf4e9af54db2",
-  "tmpl_mokultur_white_images/cover/resolved-footer": "9d33e30bf54956229bba676d8a620c4a26f71525e1ad4cac2b9101c6743b6c1c",
+  "tmpl_mokultur_white_images/cover/primary-only": "83ab5c585c4c482dd113d0f28d51d6a268556562cb3bd9bdcfde9e37914e7437",
+  "tmpl_mokultur_white_images/cover/custom-footer": "7090fbf7c27ac03c641b4affba2cc57d1865c13db0934689a49f5c9cf9ba20e7",
+  "tmpl_mokultur_white_images/cover/custom-footer-empty": "4374e2a86f9422f2d9b8e10c1a009fab92e1e3481fd39705488a9cec49fd0b78",
+  "tmpl_mokultur_white_images/cover/resolved-footer": "c18ecdf5c2b00e10c8ccc218b56d8314c41943bfea4108b0fbe1b0b525e89c6b",
   "tmpl_mokultur_spotlight_images/cover/full": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
   "tmpl_mokultur_spotlight_images/cover/empty": "7d18727077fdc298cdec3aecb31aaaec4e1241dfa28ee0bab789dc4e8ad72bd2",
   "tmpl_mokultur_spotlight_images/textImage/full": "74c98d31700e3c7a4aeec35b2f75f87f93965d4d9e33417c31059e720087d3a9",
@@ -220,9 +220,9 @@ const RECORDED: Record<string, string> = {
   "tmpl_carousel_mokultur_v1/cover/custom-footer": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
   "tmpl_carousel_mokultur_v1/cover/custom-footer-empty": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
   "tmpl_carousel_mokultur_v1/cover/resolved-footer": "146d2059b29bb2b272b01d109c8f04f16232e32803b42898a4811ff6e734d107",
-  "classic/variant/headline-first": "9c7adac2b880df9b787c0da145e57af25fdf1531759ac0b68deecef4e2a1937a",
-  "classic/variant/photo-focus": "3fb7bbf6dac0a6fb3fbaaea3761b13ffb341503e72824956f37bc2f47af873b7",
-  "classic/variant/editorial-summary": "0c13c4bc20161f1699dd4b94ebd6af5d1888bd677e3611a183ba33d17e9450bb",
+  "classic/variant/headline-first": "d04d0ee056c44e5603d9c38ca03c2800eaa227e5445ef32c2e46c91358677ab2",
+  "classic/variant/photo-focus": "1e7af72e242fcbae69d8147d61a52a9498fb01baf168466a43a3924af14c9908",
+  "classic/variant/editorial-summary": "de3f8488063d67163378e8c55a9f787570f4ca35c5806018d5e9dfa1787e502b",
   "news-new/mask-0": "fa55f1e6feaaabdeef1a83b6dc90b3cc703c348c2355488b0193697b17bf462b",
   "news-new/mask-1": "c8d34e817a8e09836ae0d0447146df4837dc240c8a82a36568c263ea40827afc",
   "news-new/mask-2": "6cecc9e2394428bde5b386e9416d1df927316d5d120f23889af6772f97437355",

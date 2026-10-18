@@ -14,7 +14,12 @@ export const CLASSIC_PAGE_TYPES = ["twoImage", "grid4", "imageCaption", "quote",
 export type ClassicPageType = (typeof CLASSIC_PAGE_TYPES)[number];
 export const isClassicPageType = (value: unknown): value is ClassicPageType => CLASSIC_PAGE_TYPES.includes(value as ClassicPageType);
 
+/** Designs whose carousels offer these pages; each draws them in its own palette and type. */
+export const PAGE_LAYOUT_DESIGNS = ["classic", "spotlight", "cinema", "notes", "news-poster"] as const;
+
 export interface ClassicPageInput {
+  /** The carousel's design (palette and type defaults); Classic when left out. */
+  design?: string;
   slideType: ClassicPageType;
   content: Record<string, any>;
   images: { primary?: string; secondary?: string; tertiary?: string; quaternary?: string };
@@ -52,7 +57,10 @@ function bodyHtml(value: string): string {
 export function renderClassicPageHtml(input: ClassicPageInput): string {
   const c = input.content || {};
   const type = input.slideType;
-  const styles = resolveEditorialStyles(input.style, "classic");
+  const design = input.design || "classic";
+  const styles = resolveEditorialStyles(input.style, design);
+  // Light designs frame photos with a thin black line; dark ones let the photo sit on the page.
+  const light = ["classic", "notes", "news-poster"].includes(design);
   const raw = (input.style || {}) as Record<string, any>;
   const brand = input.brand || EMPTY_BRAND;
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
@@ -113,11 +121,11 @@ export function renderClassicPageHtml(input: ClassicPageInput): string {
   .badge{display:flex;gap:.93cqw;align-items:center;font-family:${font(styles.category.fontFamily)};font-size:${cq(styles.category.fontSize || 24)};font-weight:${styles.category.fontWeight};font-style:italic}.badge span{background:${styles.category.backgroundColor || "transparent"};color:${styles.category.color};padding:.37cqw .93cqw;border-radius:.56cqw;white-space:nowrap}
   .headline{margin:0;font-family:${font(styles.headline.fontFamily)};line-height:${styles.headline.lineHeight};letter-spacing:${styles.headline.letterSpacing / 10.8}cqw;font-weight:${headlineWeight};text-align:${styles.headline.textAlign};color:${fg};overflow-wrap:anywhere}.headline strong{font-weight:${resolveEmphasisWeight(headlineWeight, styles.headline.emphasisWeight)}}
   .photos{flex:1 1 auto;min-height:0;display:grid;gap:${cq(12)}}.photos--two{grid-template-rows:1fr 1fr}.photos--grid{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.photos--one{grid-template-rows:1fr}
-  .photo{position:relative;min-width:0;min-height:0;overflow:hidden;border:.185cqw solid #000;border-radius:${radius};display:flex;align-items:center;justify-content:center;background:#f1f1f1}.photo img{width:100%;height:100%;display:block;object-fit:${styles.mediaFit}}.missing{font-size:2.2cqw;color:#666}
+  .photo{position:relative;min-width:0;min-height:0;overflow:hidden;border:${light ? ".185cqw solid #000" : "0"};border-radius:${radius};display:flex;align-items:center;justify-content:center;background:${light ? "#f1f1f1" : "#202530"}}.photo img{width:100%;height:100%;display:block;object-fit:${styles.mediaFit}}.missing{font-size:2.2cqw;color:${light ? "#666" : "#aaa"}}
   .caption{font-family:${font(styles.summary.fontFamily)};font-size:${cq(styles.summary.fontSize || 28)};line-height:${styles.summary.lineHeight};font-weight:${styles.summary.fontWeight};color:${styles.summary.color};text-align:${styles.summary.textAlign};overflow:hidden}.caption p{margin:0 0 .8em}.caption p:last-child{margin-bottom:0}.caption ul{margin:0;padding-left:1.2em}.caption li{margin:0 0 .5em}.caption--long{flex:1 1 auto;min-height:0;font-size:${cq(styles.summary.fontSize || 38)}}
   .source{font-family:${font(styles.source.fontFamily)};font-size:${cq(styles.source.fontSize || 16)};font-weight:${styles.source.fontWeight};color:${styles.source.color};text-align:${styles.source.textAlign}}
   .quote{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:${cq(20)}}.quote-mark{font-family:Georgia,serif;font-size:22cqw;line-height:.6;height:9cqw;color:${styles.headline.emphasisColor}}.quote-who{font-family:${font(styles.source.fontFamily)};font-size:${cq(28)};font-weight:600;color:${styles.source.color}}.photo--avatar{width:22cqw;height:22cqw;flex:none;border-radius:50%}
   .closing{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${cq(36)};padding:0 9cqw;text-align:center}.closing .headline{text-align:center}.closing-logo{display:flex;gap:3cqw;align-items:center;height:${cq(110)}}.closing-logo img{height:100%;width:auto;max-width:40cqw;object-fit:contain}.closing-handle{font-family:${font(styles.source.fontFamily)};font-size:${cq(32)};font-weight:600;color:${styles.source.color}}
   .footer{position:absolute;left:4.63cqw;right:4.63cqw;top:118.52cqw}.footer img{max-width:100%;object-fit:contain}
-  ${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style>${imageSlotHead(slots.on)}</head><body><main data-design="classic" data-page="${type}">${header}<div class="page">${body}</div>${footer}</main><script>document.body.dataset.layoutReady="true"</script>${editorialHighlightScript(styles)}</body></html>`;
+  ${editorialDecorationCss(styles, ".badge", ".badge span", true)}</style>${imageSlotHead(slots.on)}</head><body><main data-design="${esc(design)}" data-page="${type}">${header}<div class="page">${body}</div>${footer}</main><script>document.body.dataset.layoutReady="true"</script>${editorialHighlightScript(styles)}</body></html>`;
 }

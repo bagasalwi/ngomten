@@ -5,7 +5,7 @@
   import { onMount, tick } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -263,7 +263,9 @@
   // --- "Tambah halaman": a gallery of the layouts this template offers ---
   let addSlideOpen = false;
   let addingSlide = false;
-  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (!layout.classicOnly || design === "classic"));
+  // Only the layouts the template knows (Editorial V1 and Single Image keep the original three).
+  $: templateSlideTypes = templateRegistry.get(output?.templateId || "")?.slideTypes || {};
+  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (layout.type === "textImage" || layout.type === "fullImage" || layout.type in templateSlideTypes));
   // Previews only while the gallery is open: each is a live document.
   $: addSlideChoices = addSlideOpen ? addSlideLayouts.map((layout) => ({
     type: layout.type, label: layout.label, description: layout.description,
@@ -447,8 +449,8 @@
     : `Pilih gambar untuk halaman ${slideIndex + 1}`;
 
   // --- Gambar panel: the page's photos and how they share the photo area ---
-  $: mediaLayoutValue = design === "classic" && ["cover", "textImage"].includes(currentSlide?.templateSlideType)
-    ? (["split-x", "split-y", "circle"].includes(currentSlide?.content?.mediaLayout) ? currentSlide.content.mediaLayout : "single")
+  $: mediaLayoutValue = (design === "classic" || design === "spotlight") && ["cover", "textImage"].includes(currentSlide?.templateSlideType)
+    ? ((design === "classic" ? ["split-x", "split-y", "circle"] : ["split-x", "split-y"]).includes(currentSlide?.content?.mediaLayout) ? currentSlide.content.mediaLayout : "single")
     : null;
   // Width ÷ height of each photo's frame, so the focus pad shows the real crop.
   function slotAspect(key: string): number {
@@ -468,7 +470,10 @@
     quote: [{ key: "image", label: "Foto pembicara (opsional)", removable: true }],
     textOnly: [], closing: [],
   };
-  $: mediaSlotDefs = !currentSlide ? [] : (design === "classic" ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined) ?? [
+  // Older Editorial V1 quote/closing slides keep the design's own photo; gallery pages are marked pageLayout.
+  $: pagePhotos = currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
+    ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
+  $: mediaSlotDefs = !currentSlide ? [] : pagePhotos ?? [
     { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
     ...(mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? [{ key: "secondaryImage", label: "Foto 2" }]
       : mediaLayoutValue === "circle" ? [{ key: "secondaryImage", label: "Foto bulat" }]
@@ -894,7 +899,13 @@
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "fullImage"}
-              <p class="text-muted-foreground text-xs">Foto penuh 4:5 tanpa layout editorial. Overlay tetap mati sampai Anda membutuhkannya.</p>
+              <p class="text-muted-foreground text-xs">Foto penuh 4:5 tanpa layout editorial. Overlay, logo, dan footer mati sampai Anda membutuhkannya.</p>
+              <div class="grid gap-2">
+                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium">Tampilkan logo
+                  <input type="checkbox" role="switch" class={ui.switch} checked={currentSlide.content.showLogo === true} on:change={(event) => setSlideContent({ showLogo: event.currentTarget.checked })} /></label>
+                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium">Tampilkan footer
+                  <input type="checkbox" role="switch" class={ui.switch} checked={currentSlide.content.showFooter === true} on:change={(event) => setSlideContent({ showFooter: event.currentTarget.checked })} /></label>
+              </div>
               <label class="ins-label">Overlay
                 <select value={currentSlide.content.overlay || "none"} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="{ui.select}">
                   <option value="none">Tanpa overlay</option>
@@ -1017,6 +1028,7 @@
               <p class="text-muted-foreground text-xs">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
             {:else}
               <MediaPanel title={`Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={mediaLayoutValue}
+                layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}
                 circlePosition={currentSlide.content.circlePosition || "bottom-right"}
                 fit={(currentEditorialControls as any)?.mediaFit === "contain" ? "contain" : "cover"}
                 radius={Number((currentEditorialControls as any)?.mediaRadius ?? (design === "classic" ? 32 : 0))}

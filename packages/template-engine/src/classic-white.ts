@@ -70,7 +70,7 @@ export const MOKULTUR_WHITE_IMAGES: TemplateDefinition = {
 export const IMAGE_BASE_SLIDE_TYPES = MOKULTUR_WHITE_IMAGES.slideTypes!;
 
 const asset = (key: string, label: string, required = false) => ({ key, label, type: "asset" as const, ...(required ? { required: true } : {}) });
-/** Classic White's extra page layouts (see classic-layouts.ts); the other designs keep the base three. */
+/** The extra page layouts (see classic-layouts.ts): Classic White, Spotlight, Cinema, Notes and News Poster. */
 export const CLASSIC_PAGE_SLIDE_TYPES: NonNullable<TemplateDefinition["slideTypes"]> = {
   twoImage: { type: "twoImage", name: "Dua foto", description: "Two stacked photos with a short title.", defaultContent: { badge: "KULTUR", heading: "", image: "", secondaryImage: "", source: "" }, fields: [{ key: "heading", label: "Heading", type: "text" }, asset("image", "Foto 1", true), asset("secondaryImage", "Foto 2"), { key: "source", label: "Source Attribution", type: "text" }] },
   grid4: { type: "grid4", name: "Grid 4 foto", description: "Four photos in a 2×2 grid with a short title.", defaultContent: { badge: "KULTUR", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Heading", type: "text" }, asset("image", "Foto 1", true), asset("secondaryImage", "Foto 2"), asset("tertiaryImage", "Foto 3"), asset("quaternaryImage", "Foto 4"), { key: "source", label: "Source Attribution", type: "text" }] },
@@ -85,12 +85,11 @@ export const MOKULTUR_SPOTLIGHT_IMAGES: TemplateDefinition = {
   id: "tmpl_mokultur_spotlight_images",
   slug: "mokultur-spotlight-images",
   name: "Pop Culture Spotlight (Images)",
-  slideTypes: Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, value]) => [key, {
+  slideTypes: { ...Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, value]) => [key, {
     ...value,
     fields: [...value.fields, { key: "secondaryImage", label: "Foto inset (opsional)", type: "asset" as const }],
-  }])),
+  }])), ...CLASSIC_PAGE_SLIDE_TYPES },
 };
 
-// Classic White alone gets the extra layouts. The templates above spread it, so they set
-// IMAGE_BASE_SLIDE_TYPES themselves; this replaces only Classic White's own list.
+// The templates that spread Classic White set their own slideTypes; this replaces only Classic White's list.
 MOKULTUR_WHITE_IMAGES.slideTypes = { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES };

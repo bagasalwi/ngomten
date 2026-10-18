@@ -17,6 +17,7 @@
     title = "Gambar",
     slots,
     layout = null,
+    layouts = undefined,
     circlePosition = "bottom-right",
     fit = "cover",
     radius = 32,
@@ -32,6 +33,8 @@
     slots: MediaSlot[];
     /** null: this page has one fixed photo area (no layout choice). */
     layout?: Layout | null;
+    /** The shapes this design offers (all four when left out). */
+    layouts?: Layout[];
     circlePosition?: CirclePosition;
     fit?: "cover" | "contain";
     radius?: number;
@@ -65,8 +68,8 @@
   {#if layout && onLayout}
     <div class="grid gap-2" role="group" aria-label="Bentuk area foto">
       <span class="text-muted-foreground text-xs font-medium">Bentuk area foto</span>
-      <div class="grid grid-cols-4 gap-2">
-        {#each LAYOUTS as option (option.id)}
+      <div class="grid gap-2" style:grid-template-columns="repeat({layouts?.length ?? 4}, minmax(0, 1fr))">
+        {#each LAYOUTS.filter((option) => !layouts || layouts.includes(option.id)) as option (option.id)}
           <button type="button" class={cn("layout-choice", layout === option.id && "is-on")} aria-pressed={layout === option.id} onclick={() => onLayout(option.id)}>
             <span class="layout-icon layout-icon--{option.id}" aria-hidden="true"><i></i><i></i></span>
             <span>{option.label}</span>

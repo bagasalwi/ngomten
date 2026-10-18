@@ -8,7 +8,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, mediaLayoutOf, mergeSlideStyle, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -101,7 +101,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       // Ranking List: no main image; every row has its own (optional) still and title logo.
       const imageUrl = design && !ranking ? await resolveImage(slideData.image) : undefined;
       // Classic's quote, text and closing pages need no photo (the quote's speaker photo is optional).
-      const photoOptional = design === "classic" && ["quote", "textOnly", "closing"].includes(slide.templateSlideType);
+      const pageType = slide.templateSlideType;
+      const pageDesign = Boolean(design) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design!);
+      const photoOptional = pageDesign && (pageType === "textOnly" || (["quote", "closing"].includes(pageType) && (design === "classic" || slideData.pageLayout === true)));
       if (design && !ranking && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
       if (rankingIssue) throw new Error(rankingIssue);
@@ -123,9 +125,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               primary: imageUrl,
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
-              secondary: design === "spotlight" || design === "news-new" || (design === "classic" && (mediaLayoutOf(slideData.mediaLayout) !== "single" || ["twoImage", "grid4"].includes(slide.templateSlideType))) ? await resolveImage(slideData.secondaryImage) : undefined,
-              tertiary: design === "news-new" || (design === "classic" && slide.templateSlideType === "grid4") ? await resolveImage(slideData.tertiaryImage) : undefined,
-              quaternary: design === "classic" && slide.templateSlideType === "grid4" ? await resolveImage(slideData.quaternaryImage) : undefined,
+              secondary: design === "spotlight" || design === "news-new" || (design === "classic" && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
+              tertiary: design === "news-new" || (pageDesign && pageType === "grid4") ? await resolveImage(slideData.tertiaryImage) : undefined,
+              quaternary: pageDesign && pageType === "grid4" ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,
               rowLogos,
             },

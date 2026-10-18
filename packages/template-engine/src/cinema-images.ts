@@ -1,6 +1,6 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
-import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
@@ -9,12 +9,12 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
 export const MOKULTUR_CINEMA_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
   id: "tmpl_mokultur_cinema_images", slug: "mokultur-cinema-images", name: "Cinema",
-  slideTypes: IMAGE_BASE_SLIDE_TYPES,
+  slideTypes: { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES },
 };
 export const MOKULTUR_NOTES_IMAGES = {
   ...MOKULTUR_WHITE_IMAGES,
   id: "tmpl_mokultur_notes_images", slug: "mokultur-notes-images", name: "Editorial Notes",
-  slideTypes: IMAGE_BASE_SLIDE_TYPES,
+  slideTypes: { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES },
 };
 
 /** Two editorial compositions; shared by thumbnails, preview, and both exporters. */

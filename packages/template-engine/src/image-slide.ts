@@ -2,7 +2,7 @@ import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
-import { isClassicPageType, renderClassicPageHtml } from "./classic-layouts";
+import { isClassicPageType, PAGE_LAYOUT_DESIGNS, renderClassicPageHtml } from "./classic-layouts";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
 import { renderRankingListHtml } from "./ranking-list";
@@ -84,11 +84,15 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     return renderFullImageHtml({
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
       headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin, imageSlots, slideId,
+      showLogo: c.showLogo === true, showFooter: c.showFooter === true, brand, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl,
     });
   }
 
-  if (design === "classic" && isClassicPageType(input.slideType)) {
-    return renderClassicPageHtml({ slideType: input.slideType, content: c, images, style, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, fontOrigin, imageSlots, slideId });
+  // Extra page layouts: always in Classic; in the other designs only for pages made from the
+  // layout gallery (marked pageLayout), so older Editorial V1 quote and closing slides keep their look.
+  if (isClassicPageType(input.slideType) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design)
+    && (design === "classic" || c.pageLayout === true || !["quote", "closing"].includes(input.slideType))) {
+    return renderClassicPageHtml({ design, slideType: input.slideType, content: c, images, style, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, fontOrigin, imageSlots, slideId });
   }
 
   if (design === "ranking-list") {
@@ -125,7 +129,7 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
     imageUrl: images.primary,
     // Inset hanya dipakai Spotlight; desain lain mengabaikannya (sama seperti render server sebelumnya).
     secondaryImageUrl: design === "spotlight" || (design === "classic" && mediaLayoutOf(c.mediaLayout) !== "single") ? images.secondary : undefined,
-    mediaLayout: design === "classic" ? mediaLayoutOf(c.mediaLayout) : undefined,
+    mediaLayout: design === "classic" || design === "spotlight" ? mediaLayoutOf(c.mediaLayout) : undefined,
     circlePosition: circlePositionOf(c.circlePosition),
     headline, category: text(c.badge), summary, source: text(c.source),
     logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand,

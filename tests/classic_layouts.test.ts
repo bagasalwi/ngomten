@@ -68,7 +68,7 @@ describe("Classic photo area (mediaLayout)", () => {
 
   test("other designs and unknown values stay single", () => {
     expect(page({ mediaLayout: "weird" })).not.toContain(`class="media media--`);
-    const spotlight = renderImageSlideHtml({ design: "spotlight", slideType: "cover", content: { title: "x", mediaLayout: "split-x" }, images: { primary: "https://example.com/a.jpg" }, style: {} });
+    const spotlight = renderImageSlideHtml({ design: "cinema", slideType: "cover", content: { title: "x", mediaLayout: "split-x" }, images: { primary: "https://example.com/a.jpg" }, style: {} });
     expect(spotlight).not.toContain(`class="media media--`);
   });
 });
@@ -79,13 +79,27 @@ describe("Classic page layouts", () => {
     design: "classic", slideType, content, images, style, imageSlots: true, slideId: "p", logoUrl: "https://e.com/logo.png", brand,
   });
 
-  test("Classic White offers them; designs built on it do not", async () => {
+  test("carousel image designs offer them; Single Image and Editorial V1 do not", async () => {
     const { templateRegistry } = await import("../packages/template-engine/src");
     const types = (id: string) => Object.keys(templateRegistry.get(id)?.slideTypes || {});
-    expect(types("tmpl_mokultur_white_images")).toEqual(expect.arrayContaining(["twoImage", "grid4", "imageCaption", "quote", "textOnly", "closing"]));
-    for (const id of ["tmpl_mokultur_spotlight_images", "tmpl_mokultur_cinema_images", "tmpl_mokultur_news_poster_images", "tmpl_mokultur_single_image"]) {
-      expect(types(id)).toEqual(["cover", "textImage", "fullImage"]);
+    for (const id of ["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images", "tmpl_mokultur_cinema_images", "tmpl_mokultur_notes_images", "tmpl_mokultur_news_poster_images"]) {
+      expect(types(id)).toEqual(expect.arrayContaining(["twoImage", "grid4", "imageCaption", "quote", "textOnly", "closing"]));
     }
+    expect(types("tmpl_mokultur_single_image")).toEqual(["cover", "textImage", "fullImage"]);
+    expect(types("tmpl_carousel_mokultur_v1")).not.toContain("grid4");
+  });
+
+  test("other designs draw the pages in their own palette", () => {
+    const html = renderImageSlideHtml({ design: "spotlight", slideType: "textOnly", content: { heading: "Gelap", body: "Isi" }, images: {}, style: {} });
+    expect(html).toContain('data-design="spotlight"');
+    expect(html).toContain("background:#111318");
+  });
+
+  test("Editorial V1 quote slides without pageLayout keep the design layout", () => {
+    const legacy = renderImageSlideHtml({ design: "spotlight", slideType: "quote", content: { quote: "Lama" }, images: { primary: "https://e.com/a.jpg" }, style: {} });
+    expect(legacy).not.toContain('data-page="quote"');
+    const page = renderImageSlideHtml({ design: "spotlight", slideType: "quote", content: { quote: "Baru", pageLayout: true }, images: {}, style: {} });
+    expect(page).toContain('data-page="quote"');
   });
 
   test("two photos and the grid have one slot per photo", () => {
@@ -114,5 +128,24 @@ describe("Classic page layouts", () => {
     expect(on).toContain('class="header-logo"');
     const off = render("textOnly", { heading: "x", body: "y" }, { logoVisible: false, footerType: "none" });
     expect(off).not.toContain('class="header-logo"');
+  });
+});
+
+describe("Spotlight split photos and full image brand", () => {
+  test("Spotlight splits its photo area, but has no circle layout", () => {
+    const split = renderImageSlideHtml({ design: "spotlight", slideType: "cover", content: { title: "x", mediaLayout: "split-y" }, images: { primary: "https://e.com/a.jpg", secondary: "https://e.com/b.jpg" }, style: {} });
+    expect(split).toContain('class="media media--split-y"');
+    const circle = renderImageSlideHtml({ design: "spotlight", slideType: "cover", content: { title: "x", mediaLayout: "circle" }, images: { primary: "https://e.com/a.jpg" }, style: {} });
+    expect(circle).not.toContain("inset--");
+  });
+
+  test("full image pages show logo and footer only when switched on", () => {
+    const base = { design: "classic" as const, slideType: "fullImage", images: { primary: "https://e.com/a.jpg" }, style: {}, logoUrl: "https://e.com/logo.png", brand: { ...EMPTY_BRAND, name: "Mokultur", instagram: "@mokultur" } as any };
+    const off = renderImageSlideHtml({ ...base, content: { image: "x" } });
+    expect(off).not.toContain('class="fx-logo"');
+    expect(off).not.toContain('class="fx-footer"');
+    const on = renderImageSlideHtml({ ...base, content: { image: "x", showLogo: true, showFooter: true } });
+    expect(on).toContain('class="fx-logo"');
+    expect(on).toContain('class="fx-footer"');
   });
 });
