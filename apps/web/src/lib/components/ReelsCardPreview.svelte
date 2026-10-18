@@ -9,6 +9,7 @@
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { REELS_CARD_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, onCanvas, reelsCardSelection, type ReelsCardPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
@@ -308,7 +309,7 @@
       <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={!!resize} halo
         onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
     {/if}
-    {#if showSafeZone}<div aria-hidden="true" style="position:absolute;inset:100px 90px 240px 28px;border:3px dashed #F1FF32;pointer-events:none"></div>{/if}
+    {#if showSafeZone}<SafeZoneOverlay />{/if}
     </div>
   </ScaledPreview>
   <div class="playback-bar">

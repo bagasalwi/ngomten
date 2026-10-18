@@ -9,6 +9,7 @@
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
@@ -275,7 +276,7 @@
           edge={selected === 'media' ? { left: 540, label: "Ubah tinggi bingkai video: tarik ke atas atau ke bawah" } : null}
           onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
       {/if}
-      {#if showSafeZone}<div aria-hidden="true" class="safe-zone"></div>{/if}
+      {#if showSafeZone}<SafeZoneOverlay />{/if}
     </div>
   </ScaledPreview>
   {#if isVideo}
@@ -313,5 +314,4 @@
   .drag-layer:hover, .drag-layer:focus-visible, .drag-layer.is-dragging { outline-color: rgba(17, 17, 15, .75); }
   .drag-layer.is-dragging { cursor: grabbing; }
   .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: rgba(17, 17, 15, .55); pointer-events: none; }
-  .safe-zone { position: absolute; inset: 100px 90px 240px 28px; border: 3px dashed #B7442B; pointer-events: none; }
 </style>

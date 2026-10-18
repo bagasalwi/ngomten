@@ -13,6 +13,7 @@
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Sheet from "$lib/components/ui/sheet/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -572,9 +573,9 @@
     title: content.title,
     subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
     backHref: "/content",
-    onCaption: () => (activeTab = "caption"),
+    onCaption: openCaption,
     items: [
-      { label: "Caption", icon: "captions", onSelect: () => (activeTab = "caption") },
+      { label: "Caption", icon: "captions", onSelect: openCaption },
       { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
       ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
       { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
@@ -585,6 +586,21 @@
       { label: "Tampilan klasik", icon: "columns", onSelect: () => void setEditorLayout("classic") },
     ],
   });
+  /** The full-page editor opens the caption in a side panel, so the design stays in view. */
+  let captionOpen = false;
+  function openCaption() {
+    if ($editorLayout === "tasks" && currentOutput) captionOpen = true;
+    else activeTab = "caption";
+  }
+  /** Phones get the panel from the bottom. */
+  let captionSide: "right" | "bottom" = "right";
+  onMount(() => {
+    const narrow = window.matchMedia("(max-width: 767px)");
+    const sync = () => (captionSide = narrow.matches ? "bottom" : "right");
+    sync();
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  });
   /** The full-page editor draws its own header; the page's header, tabs and caption card step aside. */
   $: fullEditor = $editorLayout === "tasks" && activeTab === "outputs" && !!currentOutput;
 </script>
@@ -594,6 +610,137 @@
 </svelte:head>
 
 <svelte:window on:keydown={onWindowKeydown} />
+
+{#snippet captionPanel()}
+    <div class="editor-stack">
+      <section class="editor-card" aria-labelledby="caption-engine-heading">
+        <div class="editor-card__head">
+          <div>
+            <h2 id="caption-engine-heading">Buat caption dengan AI</h2>
+            <p class="text-muted-foreground mt-1 text-xs">Caption dibuat dari konteks editorial di bawah, memakai model yang dipilih di Pengaturan.</p>
+          </div>
+        </div>
+
+        <div class="editor-subcard">
+          <WorkIdentityFields bind:value={workIdentity} disabled={identitySaving || isGeneratingCaption} />
+          <div class="flex flex-wrap items-center gap-4">
+            <Button variant="outline" size="sm" onclick={saveIdentity} disabled={identitySaving || isGeneratingCaption}>{identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
+            {#if identityMessage}<p class={identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{identityMessage}</p>{/if}
+          </div>
+        </div>
+
+        <div class="grid gap-2">
+          <Label for="caption-context">Konteks &amp; sudut pandang editorial</Label>
+          <Textarea id="caption-context" rows={3} bind:value={captionContext} placeholder="Contoh: sudut pandang pemberitaan, analisis fenomena, konteks audiens…" />
+        </div>
+        <div class="flex items-center gap-2"><Checkbox id="caption-editorial-primary" bind:checked={captionEditorialPrimary} /><Label for="caption-editorial-primary" class="font-normal">Utamakan konteks ini sebagai arah caption</Label></div>
+
+        <div class="grid gap-2">
+          <Label for="caption-notes">Catatan tambahan</Label>
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Contoh catatan">
+            {#each captionPresets as preset}
+              <Button variant="outline" size="sm" onclick={() => (captionCustomNotes = preset.text)}><Icon name="plus" size={13} />{preset.label}</Button>
+            {/each}
+          </div>
+          <Textarea id="caption-notes" rows={3} bind:value={captionCustomNotes} placeholder="Misalnya: gaya bahasa santai, poin yang harus ditekankan, atau ajakan interaksi tertentu." />
+        </div>
+
+        <details class="details-card group">
+          <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Lanjutan</summary>
+          <div class="grid gap-2 px-3 pb-3">
+            <Label for="caption-trigger">Kata pemicu caption</Label>
+            <Input id="caption-trigger" bind:value={captionTrigger} />
+            <span class="text-muted-foreground text-xs">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
+          </div>
+        </details>
+
+        {#if captionError}<p class="editor-notice editor-notice--error" role="alert">{captionError}</p>{/if}
+        <div class="editor-card__foot">
+          <Button class="max-sm:w-full" onclick={handleGenerateCaption} disabled={isGeneratingCaption}>
+            {#if isGeneratingCaption}<Icon name="loader" class="animate-spin" /><span>Membuat caption…</span>{:else}<Icon name="sparkles" /><span>{captions.length ? "Buat caption baru" : "Buat caption"}</span>{/if}
+          </Button>
+        </div>
+      </section>
+
+      {#if captions.length > 0 && currentCaption}
+        <section class="editor-card" aria-labelledby="caption-version-heading">
+          <div class="editor-card__head">
+            <div>
+              <h2 id="caption-version-heading">Caption versi {captions.length - activeCaptionIndex}</h2>
+              <p class="text-muted-foreground mt-1 text-xs">{new Date(currentCaption.createdAt).toLocaleString("id-ID")}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              {#if captions.length > 1}
+                <Label class="sr-only" for="caption-version">Pilih versi caption</Label>
+                <NativeSelect.Root id="caption-version" size="sm" class="min-w-28" bind:value={activeCaptionIndex} disabled={isEditingCaption}>
+                  {#each captions as caption, index}<NativeSelect.Option value={index}>Versi {captions.length - index}</NativeSelect.Option>{/each}
+                </NativeSelect.Root>
+              {/if}
+              {#if isEditingCaption}
+                <Button size="sm" onclick={handleSaveCaptionEdit}>Simpan perubahan</Button>
+                <Button variant="outline" size="sm" onclick={() => (isEditingCaption = false)}>Batal</Button>
+              {:else}
+                <Button variant="outline" size="sm" onclick={() => (isEditingCaption = true)}><Icon name="edit" />Ubah</Button>
+                <Button variant="outline" size="sm" onclick={copyCaption}><Icon name="copy" />{copyFeedback ? "Tersalin" : "Salin"}</Button>
+              {/if}
+            </div>
+          </div>
+          {#if isEditingCaption}
+            <Textarea bind:value={editableCaptionText} rows={16} aria-label="Isi caption" class="caption-text" />
+          {:else}
+            <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
+          {/if}
+        </section>
+
+        {#if captionMeta}
+          <section class="editor-card" aria-labelledby="caption-facts-heading">
+            <div class="editor-card__head">
+              <div>
+                <h2 id="caption-facts-heading">Sumber fakta</h2>
+                <p class="text-muted-foreground mt-1 text-xs">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari pencarian web` : ""}</p>
+              </div>
+            </div>
+            <dl class="fact-list">
+              {#each factRows as row}
+                <div class="fact-row">
+                  <dt>{row.label}</dt>
+                  <dd>
+                    <span class="fact-value">{row.value || "Tidak ada"}</span>
+                    <span class="fact-origin" data-tone={row.tone}>
+                      {#if row.url}<a href={row.url} target="_blank" rel="noreferrer">{row.origin}<Icon name="external-link" size={11} /></a>{:else}{row.origin}{/if}
+                    </span>
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+            {#if captionMeta.copyrightSuggestions?.length}
+              <div class="grid gap-2">
+                <span class="text-sm font-medium">Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
+                {#each captionMeta.copyrightSuggestions as suggestion}
+                  <Button variant="outline" class="h-auto min-h-9 w-full justify-between py-2 text-left whitespace-normal" disabled={currentCaption.renderedContent.includes(suggestion)} onclick={() => applyCopyrightSuggestion(suggestion)}>
+                    <span>{suggestion}</span><strong class="shrink-0">{currentCaption.renderedContent.includes(suggestion) ? "Terpakai" : "Pakai"}</strong>
+                  </Button>
+                {/each}
+              </div>
+            {/if}
+            {#if captionMeta.webSources?.length}
+              <details class="details-card group">
+                <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Hasil pencarian yang dipakai</summary>
+                <div class="grid gap-2 px-3 pb-3">
+                  <ul class="web-sources">
+                    {#each captionMeta.webSources as source}
+                      <li><a href={source.uri} target="_blank" rel="noreferrer">{source.title}<Icon name="external-link" size={11} /></a></li>
+                    {/each}
+                  </ul>
+                  {#if captionMeta.webQueries?.length}<p class="text-muted-foreground text-xs">Kata kunci: {captionMeta.webQueries.join(" · ")}</p>{/if}
+                </div>
+              </details>
+            {/if}
+          </section>
+        {/if}
+      {/if}
+    </div>
+{/snippet}
 
 <div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && $editorLayout !== "tasks"}>
   <!-- Header: back · title · stage · more -->
@@ -794,135 +941,7 @@
     </div>
 
   {:else if activeTab === "caption"}
-    <div class="editor-stack">
-      <section class="editor-card" aria-labelledby="caption-engine-heading">
-        <div class="editor-card__head">
-          <div>
-            <h2 id="caption-engine-heading">Buat caption dengan AI</h2>
-            <p class="text-muted-foreground mt-1 text-xs">Caption dibuat dari konteks editorial di bawah, memakai model yang dipilih di Pengaturan.</p>
-          </div>
-        </div>
-
-        <div class="editor-subcard">
-          <WorkIdentityFields bind:value={workIdentity} disabled={identitySaving || isGeneratingCaption} />
-          <div class="flex flex-wrap items-center gap-4">
-            <Button variant="outline" size="sm" onclick={saveIdentity} disabled={identitySaving || isGeneratingCaption}>{identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
-            {#if identityMessage}<p class={identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{identityMessage}</p>{/if}
-          </div>
-        </div>
-
-        <div class="grid gap-2">
-          <Label for="caption-context">Konteks &amp; sudut pandang editorial</Label>
-          <Textarea id="caption-context" rows={3} bind:value={captionContext} placeholder="Contoh: sudut pandang pemberitaan, analisis fenomena, konteks audiens…" />
-        </div>
-        <div class="flex items-center gap-2"><Checkbox id="caption-editorial-primary" bind:checked={captionEditorialPrimary} /><Label for="caption-editorial-primary" class="font-normal">Utamakan konteks ini sebagai arah caption</Label></div>
-
-        <div class="grid gap-2">
-          <Label for="caption-notes">Catatan tambahan</Label>
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Contoh catatan">
-            {#each captionPresets as preset}
-              <Button variant="outline" size="sm" onclick={() => (captionCustomNotes = preset.text)}><Icon name="plus" size={13} />{preset.label}</Button>
-            {/each}
-          </div>
-          <Textarea id="caption-notes" rows={3} bind:value={captionCustomNotes} placeholder="Misalnya: gaya bahasa santai, poin yang harus ditekankan, atau ajakan interaksi tertentu." />
-        </div>
-
-        <details class="details-card group">
-          <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Lanjutan</summary>
-          <div class="grid gap-2 px-3 pb-3">
-            <Label for="caption-trigger">Kata pemicu caption</Label>
-            <Input id="caption-trigger" bind:value={captionTrigger} />
-            <span class="text-muted-foreground text-xs">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
-          </div>
-        </details>
-
-        {#if captionError}<p class="editor-notice editor-notice--error" role="alert">{captionError}</p>{/if}
-        <div class="editor-card__foot">
-          <Button class="max-sm:w-full" onclick={handleGenerateCaption} disabled={isGeneratingCaption}>
-            {#if isGeneratingCaption}<Icon name="loader" class="animate-spin" /><span>Membuat caption…</span>{:else}<Icon name="sparkles" /><span>{captions.length ? "Buat caption baru" : "Buat caption"}</span>{/if}
-          </Button>
-        </div>
-      </section>
-
-      {#if captions.length > 0 && currentCaption}
-        <section class="editor-card" aria-labelledby="caption-version-heading">
-          <div class="editor-card__head">
-            <div>
-              <h2 id="caption-version-heading">Caption versi {captions.length - activeCaptionIndex}</h2>
-              <p class="text-muted-foreground mt-1 text-xs">{new Date(currentCaption.createdAt).toLocaleString("id-ID")}</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              {#if captions.length > 1}
-                <Label class="sr-only" for="caption-version">Pilih versi caption</Label>
-                <NativeSelect.Root id="caption-version" size="sm" class="min-w-28" bind:value={activeCaptionIndex} disabled={isEditingCaption}>
-                  {#each captions as caption, index}<NativeSelect.Option value={index}>Versi {captions.length - index}</NativeSelect.Option>{/each}
-                </NativeSelect.Root>
-              {/if}
-              {#if isEditingCaption}
-                <Button size="sm" onclick={handleSaveCaptionEdit}>Simpan perubahan</Button>
-                <Button variant="outline" size="sm" onclick={() => (isEditingCaption = false)}>Batal</Button>
-              {:else}
-                <Button variant="outline" size="sm" onclick={() => (isEditingCaption = true)}><Icon name="edit" />Ubah</Button>
-                <Button variant="outline" size="sm" onclick={copyCaption}><Icon name="copy" />{copyFeedback ? "Tersalin" : "Salin"}</Button>
-              {/if}
-            </div>
-          </div>
-          {#if isEditingCaption}
-            <Textarea bind:value={editableCaptionText} rows={16} aria-label="Isi caption" class="caption-text" />
-          {:else}
-            <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
-          {/if}
-        </section>
-
-        {#if captionMeta}
-          <section class="editor-card" aria-labelledby="caption-facts-heading">
-            <div class="editor-card__head">
-              <div>
-                <h2 id="caption-facts-heading">Sumber fakta</h2>
-                <p class="text-muted-foreground mt-1 text-xs">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari pencarian web` : ""}</p>
-              </div>
-            </div>
-            <dl class="fact-list">
-              {#each factRows as row}
-                <div class="fact-row">
-                  <dt>{row.label}</dt>
-                  <dd>
-                    <span class="fact-value">{row.value || "Tidak ada"}</span>
-                    <span class="fact-origin" data-tone={row.tone}>
-                      {#if row.url}<a href={row.url} target="_blank" rel="noreferrer">{row.origin}<Icon name="external-link" size={11} /></a>{:else}{row.origin}{/if}
-                    </span>
-                  </dd>
-                </div>
-              {/each}
-            </dl>
-            {#if captionMeta.copyrightSuggestions?.length}
-              <div class="grid gap-2">
-                <span class="text-sm font-medium">Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
-                {#each captionMeta.copyrightSuggestions as suggestion}
-                  <Button variant="outline" class="h-auto min-h-9 w-full justify-between py-2 text-left whitespace-normal" disabled={currentCaption.renderedContent.includes(suggestion)} onclick={() => applyCopyrightSuggestion(suggestion)}>
-                    <span>{suggestion}</span><strong class="shrink-0">{currentCaption.renderedContent.includes(suggestion) ? "Terpakai" : "Pakai"}</strong>
-                  </Button>
-                {/each}
-              </div>
-            {/if}
-            {#if captionMeta.webSources?.length}
-              <details class="details-card group">
-                <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Hasil pencarian yang dipakai</summary>
-                <div class="grid gap-2 px-3 pb-3">
-                  <ul class="web-sources">
-                    {#each captionMeta.webSources as source}
-                      <li><a href={source.uri} target="_blank" rel="noreferrer">{source.title}<Icon name="external-link" size={11} /></a></li>
-                    {/each}
-                  </ul>
-                  {#if captionMeta.webQueries?.length}<p class="text-muted-foreground text-xs">Kata kunci: {captionMeta.webQueries.join(" · ")}</p>{/if}
-                </div>
-              </details>
-            {/if}
-          </section>
-        {/if}
-      {/if}
-    </div>
-
+    {@render captionPanel()}
   {:else if activeTab === "source"}
     <div class="editor-stack">
       <section class="editor-card" aria-labelledby="source-heading">
@@ -1038,6 +1057,17 @@
 </div>
 
 <!-- Output switcher -->
+<!-- Full-page editor: the caption opens beside the design instead of replacing it. -->
+<Sheet.Root bind:open={captionOpen}>
+  <Sheet.Content side={captionSide} overlayClass="bg-black/5 supports-backdrop-filter:backdrop-blur-none" class="caption-sheet gap-0 data-[side=bottom]:max-h-[90dvh] data-[side=right]:w-[min(40vw,40rem)] data-[side=right]:min-w-[26rem] data-[side=right]:sm:max-w-none">
+    <Sheet.Header class="border-b pr-12">
+      <Sheet.Title>Caption</Sheet.Title>
+      <Sheet.Description>{content?.title || ""}</Sheet.Description>
+    </Sheet.Header>
+    <div class="caption-sheet__body">{@render captionPanel()}</div>
+  </Sheet.Content>
+</Sheet.Root>
+
 <Dialog.Root bind:open={showOutputSheet}>
   <Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-lg">
     <Dialog.Header><Dialog.Title>Pilih output</Dialog.Title></Dialog.Header>
@@ -1209,6 +1239,7 @@
 
   /* Cards for caption / source / overview */
   .editor-stack { display: grid; gap: 1rem; }
+  .caption-sheet__body { flex: 1; min-height: 0; padding: 1rem; overflow-y: auto; overscroll-behavior: contain; }
   .editor-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
   .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }

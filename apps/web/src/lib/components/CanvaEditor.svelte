@@ -41,6 +41,7 @@
   import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
@@ -1933,40 +1934,8 @@
           {/if}
         {/if}
 
-        <!-- 4. Safe Zone Guide Overlay (Visualizing Instagram Reels Native Icons) -->
-        {#if showSafeZone && config.aspectRatio === "9:16"}
-          <div class="absolute inset-0 pointer-events-none z-30 border-2 border-dashed border-amber-400/50 flex flex-col justify-between p-2">
-            <!-- Top App Bar Danger Zone -->
-            <div class="h-14 border-b border-amber-400/40 bg-amber-500/10 flex items-center justify-center">
-              <span class="text-[9px] font-bold text-amber-300 uppercase tracking-wider">IG Top Bar / Status Area</span>
-            </div>
-
-            <div class="flex-1 flex justify-end items-center pr-1">
-              <!-- Right Side Native Buttons Danger Zone -->
-              <div class="w-12 h-44 border border-amber-400/40 bg-amber-500/10 rounded flex flex-col items-center justify-around text-[8px] font-bold text-amber-300 text-center p-1">
-                <span class="flex flex-col items-center gap-0.5"><Icon name="heart" size={11} /> Like</span>
-                <span class="flex flex-col items-center gap-0.5"><Icon name="comment" size={11} /> Komen</span>
-                <span class="flex flex-col items-center gap-0.5"><Icon name="send" size={11} /> Share</span>
-                <span class="flex flex-col items-center gap-0.5"><Icon name="music" size={11} /> Audio</span>
-              </div>
-            </div>
-
-            <div class="absolute left-2 top-[28%] bottom-[38%] w-14 border-l border-dashed border-amber-300/70">
-              <span class="absolute -top-3 left-1 whitespace-nowrap bg-black/70 px-1 text-[8px] font-bold text-amber-200">28% MULAI REEL</span>
-              <span class="absolute top-1/2 left-1 -translate-y-1/2 whitespace-nowrap bg-black/70 px-1 text-[8px] font-bold text-amber-200">AREA REEL + TEKS</span>
-              <span class="absolute -bottom-3 left-1 whitespace-nowrap bg-black/70 px-1 text-[8px] font-bold text-amber-200">62% AKHIRI REEL</span>
-            </div>
-
-            <div class="absolute left-16 right-16 top-[28%] bottom-[38%] border-y border-dashed border-amber-300/60 bg-amber-400/5 flex items-center justify-center px-6 text-center">
-              <span class="bg-black/70 px-2 py-1 text-[9px] font-bold text-amber-100">Posisi terbaik: fokus reel dan teks utama di area ini.</span>
-            </div>
-
-            <!-- Bottom Caption & Audio Danger Zone -->
-            <div class="h-20 border-t border-amber-400/40 bg-amber-500/10 flex items-center justify-center">
-              <span class="text-[9px] font-bold text-amber-300 uppercase tracking-wider">IG Caption & Audio Title Area</span>
-            </div>
-          </div>
-        {/if}
+        <!-- 4. Instagram Reels safe zone ("Ruler caption") -->
+        {#if showSafeZone && config.aspectRatio === "9:16"}<SafeZoneOverlay />{/if}
       </ScaledPreview>
       {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
         <div class="classic-scrubber playback-bar">

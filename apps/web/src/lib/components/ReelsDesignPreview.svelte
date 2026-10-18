@@ -13,6 +13,7 @@
   import { cardReelsStepValue } from "$lib/card-reels-edit";
   import { reelsClipMediaStyle, reelsClips, reelsDesignDragPatch, reelsDesignEdgePatch, reelsDesignParts, reelsDesignSelection, reelsDesignSizePatch, reelsPartSizeSpec } from "$lib/reels-design-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import Icon from "./Icon.svelte";
@@ -327,7 +328,7 @@
           onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={(e) => selected && keySize(e, selected)} />
       {/if}
     {/if}
-    {#if showSafeZone}<div aria-hidden="true" style="position:absolute;inset:100px 90px 240px 28px;border:3px dashed #F1FF32;pointer-events:none"></div>{/if}
+    {#if showSafeZone}<SafeZoneOverlay />{/if}
   </div>
 </ScaledPreview>
 <div class="playback-bar">

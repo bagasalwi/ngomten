@@ -70,6 +70,59 @@
   // Inline so Svelte tracks split/activeTab as dependencies of the markup.
   $: selectedTabId = split && activeTab !== templateTab ? editTab : activeTab;
 
+  // Desktop (tasks): rail · preview · panel widths in percent, resizable by the two handles.
+  const COLS_KEY = "mokusocial_editor_cols";
+  const DEFAULT_COLS = [25, 35, 40];
+  /** Smallest widths in px: rail, preview, panel. */
+  const MIN_COLS = [160, 288, 320];
+  let cols = [...DEFAULT_COLS];
+  let resizing = -1;
+  onMount(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLS_KEY) || "null");
+      if (Array.isArray(saved) && saved.length === 3 && saved.every((n) => typeof n === "number" && n > 0)) cols = saved;
+    } catch { /* storage blocked: keep the defaults */ }
+  });
+  function saveCols() { try { localStorage.setItem(COLS_KEY, JSON.stringify(cols)); } catch { /* not kept */ } }
+  /** Width of the three columns together, without the handles. */
+  function columnsWidth() {
+    const parts = [".studio-rail", ".studio-stage", ".studio-inspector"].map((sel) => element?.querySelector<HTMLElement>(sel)?.getBoundingClientRect().width || 0);
+    return parts.reduce((a, b) => a + b, 0) || 1;
+  }
+  /** Moves the border after column `index` by `delta` percent, keeping both neighbours above their minimum. */
+  function moveSplit(index: number, delta: number, from = cols) {
+    const total = columnsWidth();
+    const min = MIN_COLS.map((px) => (px / total) * 100);
+    const next = [...from];
+    const pair = from[index] + from[index + 1];
+    next[index] = Math.min(Math.max(from[index] + delta, min[index]), pair - min[index + 1]);
+    next[index + 1] = pair - next[index];
+    cols = next.map((n) => Math.round(n * 10) / 10);
+  }
+  let dragStart = { x: 0, cols: [...DEFAULT_COLS], total: 1 };
+  function startSplit(event: PointerEvent, index: number) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    resizing = index;
+    dragStart = { x: event.clientX, cols: [...cols], total: columnsWidth() };
+  }
+  function dragSplit(event: PointerEvent, index: number) {
+    if (resizing !== index) return;
+    moveSplit(index, ((event.clientX - dragStart.x) / dragStart.total) * 100, dragStart.cols);
+  }
+  function endSplit() { if (resizing < 0) return; resizing = -1; saveCols(); }
+  function keySplit(event: KeyboardEvent, index: number) {
+    const step = event.shiftKey ? 5 : 2;
+    if (event.key === "ArrowLeft") moveSplit(index, -step);
+    else if (event.key === "ArrowRight") moveSplit(index, step);
+    else if (event.key === "Home") cols = [...DEFAULT_COLS];
+    else return;
+    event.preventDefault();
+    saveCols();
+  }
+  function resetCols() { cols = [...DEFAULT_COLS]; saveCols(); }
+
   const uid = Math.random().toString(36).slice(2, 8);
   let previewOpen = true;
 
@@ -150,7 +203,7 @@
   }
 </script>
 
-<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
+<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--col-rail={tasksLayout ? `${cols[0]}fr` : undefined} style:--col-stage={tasksLayout ? `${cols[1]}fr` : undefined} style:--col-inspector={tasksLayout ? `${cols[2]}fr` : undefined}>
   {#if chrome}
     <header class="studio-header">
       <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
@@ -195,6 +248,9 @@
         {/each}
         <p class="studio-rail__note">Klik gambar atau judul di preview untuk langsung mengubahnya.</p>
       </nav>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="studio-split studio-split--0" class:is-active={resizing === 0} role="separator" aria-orientation="vertical" aria-label="Ubah lebar daftar tugas dan preview" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[0])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
+        on:pointerdown={(e) => startSplit(e, 0)} on:pointermove={(e) => dragSplit(e, 0)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 0)} on:dblclick={resetCols}></div>
     {/if}
     <div class="studio-stage" class:is-collapsed={!previewOpen} bind:this={stageEl}>
       <button type="button" class="studio-stage__toggle" aria-expanded={previewOpen} aria-label={previewOpen ? "Sembunyikan preview" : "Tampilkan preview"} on:click={() => (previewOpen = !previewOpen)}>
@@ -218,6 +274,11 @@
         </div>
       {/if}
     </div>
+    {#if tasksLayout}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="studio-split studio-split--1" class:is-active={resizing === 1} role="separator" aria-orientation="vertical" aria-label="Ubah lebar preview dan panel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[1])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
+        on:pointerdown={(e) => startSplit(e, 1)} on:pointermove={(e) => dragSplit(e, 1)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 1)} on:dblclick={resetCols}></div>
+    {/if}
 
     <section class="studio-inspector" class:is-split={split && activeTab !== templateTab} class:is-sheet-open={sheetOpen} aria-label="Pengaturan desain" bind:this={inspector}>
       {#if tasksLayout}
@@ -409,6 +470,14 @@
   }
   /* --- Redesign layout ("tasks") --------------------------------------------------------- */
   .studio-rail, .studio-bottombar, .studio-sheet-head { display: none; }
+  .studio.is-tasks { --studio-cols: minmax(10rem, var(--col-rail, 25fr)) .75rem minmax(18rem, var(--col-stage, 35fr)) .75rem minmax(20rem, var(--col-inspector, 40fr)); }
+  /* Column handles: an invisible .75rem gutter with a line that shows on hover, focus and drag. */
+  .studio-split { display: none; position: relative; min-height: 0; cursor: col-resize; touch-action: none; }
+  .studio-split--0 { grid-area: split0; }
+  .studio-split--1 { grid-area: split1; }
+  .studio-split::after { content: ""; position: absolute; top: 15%; bottom: 15%; left: 50%; width: 4px; border-radius: 999px; background: var(--border); transform: translateX(-50%); transition: background-color .15s, top .15s, bottom .15s; }
+  .studio-split:hover::after, .studio-split.is-active::after, .studio-split:focus-visible::after { top: 0; bottom: 0; background: var(--foreground); }
+  .studio-split:focus-visible { outline: none; }
   .studio.is-tasks .studio-tabs, .studio.is-tasks .studio-template-head { display: none; }
   .studio-rail__task { display: flex; min-height: 3.25rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 0; border-radius: .75rem; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
   .studio-rail__task:hover { background: var(--muted); }
@@ -418,14 +487,20 @@
   .studio-rail__hint { color: var(--muted-foreground); font-size: .75rem; }
   .studio-rail__note { margin: auto 0 0; padding: .75rem; border-radius: .75rem; background: var(--muted); color: var(--muted-foreground); font-size: .75rem; line-height: 1.45; }
   @media (min-width: 768px) {
-    .studio.is-tasks .studio-body { grid-template-columns: 11.5rem minmax(0, 1fr) minmax(18rem, 24rem); grid-template-areas: "rail stage inspector"; }
+    .studio.is-tasks .studio-body { column-gap: 0; grid-template-columns: var(--studio-cols); grid-template-areas: "rail split0 stage split1 inspector"; }
+    .studio.is-tasks .studio-split { display: block; }
+  }
+  @media (min-width: 768px) and (max-width: 1199px) {
+    /* Tablets: smaller minimums so the three columns still fit. */
+    .studio.is-tasks { --studio-cols: minmax(8rem, var(--col-rail, 25fr)) .75rem minmax(14rem, var(--col-stage, 35fr)) .75rem minmax(16rem, var(--col-inspector, 40fr)); }
     .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
     .studio.is-tasks .studio-preview { --fit-bounded: 1; }
   }
   @media (min-width: 1200px) and (min-height: 680px) {
     .studio.is-tasks {
-      grid-template-columns: 12.5rem minmax(0, 1fr) minmax(22rem, 27rem);
-      grid-template-areas: "toolbar toolbar toolbar" "notices notices notices" "rail stage inspector";
+      column-gap: 0;
+      grid-template-columns: var(--studio-cols);
+      grid-template-areas: "toolbar toolbar toolbar toolbar toolbar" "notices notices notices notices notices" "rail split0 stage split1 inspector";
     }
     .studio.is-tasks .studio-rail { position: static; min-height: 0; overflow-y: auto; }
     .studio.is-tasks .studio-preview { min-height: 0; }
