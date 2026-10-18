@@ -35,6 +35,7 @@ import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-whit
 import { MOKULTUR_NEWS_NEW_IMAGES } from "./news-new";
 import { MOKULTUR_FACT_CARD_IMAGES } from "./fact-card";
 export * from "./editorial-designs";
+export * from "./classic-layouts";
 export * from "./editorial-style";
 export * from "./template-defaults";
 export * from "./brand-kit";
@@ -280,7 +281,8 @@ export class TemplateRegistry {
 
   createDefaultSlide(
     templateSlug: string,
-    slideType: "cover" | "textImage" | "fullImage" | "quote" | "closing",
+    /** One of the template's slideTypes keys (checked by the caller). */
+    slideType: string,
     position: number
   ): Partial<CarouselSlide> {
     const tmpl = this.get(templateSlug) || MOKULTUR_EDITORIAL_V1;

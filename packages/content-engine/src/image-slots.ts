@@ -3,7 +3,7 @@
  * video. Slots the user already filled are never touched; frames are used in order (cover
  * first) and only repeat when there are more empty slots than frames.
  */
-export const IMAGE_SLOT_KEYS = ["image", "secondaryImage", "tertiaryImage"] as const;
+export const IMAGE_SLOT_KEYS = ["image", "secondaryImage", "tertiaryImage", "quaternaryImage"] as const;
 
 export interface SlideLike {
   id: string;

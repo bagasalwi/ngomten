@@ -2,6 +2,7 @@ import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
+import { isClassicPageType, renderClassicPageHtml } from "./classic-layouts";
 import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
 import { renderRankingListHtml } from "./ranking-list";
@@ -28,7 +29,7 @@ export interface ImageSlideInput {
   content: Record<string, any>;
   /** URL gambar yang sudah di-resolve oleh pemanggil (storage URL, route renderer, dsb). */
   images: {
-    primary?: string; secondary?: string; tertiary?: string;
+    primary?: string; secondary?: string; tertiary?: string; quaternary?: string;
     /** Ranking list: the still and the title logo of each stored row (content.rows order). */
     rows?: Array<string | undefined>; rowLogos?: Array<string | undefined>;
   };
@@ -60,6 +61,8 @@ const num = (value: unknown) => (value === undefined || value === null || value 
 const text = (value: unknown) => (value === undefined || value === null ? "" : String(value));
 
 export function slideEditorialCopy(slideType: string | undefined, content: Record<string, any>) {
+  // Classic's extra pages (two photos, grid, caption, text) title with `heading` and `body` like text + photo.
+  if (slideType && ["twoImage", "grid4", "imageCaption", "textOnly"].includes(slideType)) return { headline: text(content.heading), summary: text(content.body) };
   const titleKey = slideType === "textImage" ? "heading" : slideType === "quote" ? "quote" : slideType === "closing" ? "cta" : slideType === "fullImage" ? "headline" : "title";
   const summaryKey = slideType === "textImage" ? "body" : slideType === "quote" ? "note" : slideType === "closing" ? "handle" : "subtitle";
   return { headline: text(content[titleKey] ?? content.title ?? content.heading ?? content.headline), summary: text(content[summaryKey]) };
@@ -82,6 +85,10 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
       headline: text(c.headline), source: text(c.source), overlay: c.overlay, style, fontOrigin, imageSlots, slideId,
     });
+  }
+
+  if (design === "classic" && isClassicPageType(input.slideType)) {
+    return renderClassicPageHtml({ slideType: input.slideType, content: c, images, style, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, fontOrigin, imageSlots, slideId });
   }
 
   if (design === "ranking-list") {

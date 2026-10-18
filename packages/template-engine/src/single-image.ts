@@ -1,6 +1,6 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
-import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos } from "./brand";
@@ -11,6 +11,7 @@ export const MOKULTUR_SINGLE_IMAGE = {
   id: "tmpl_mokultur_single_image",
   slug: "mokultur-single-image",
   name: "Single Image",
+  slideTypes: IMAGE_BASE_SLIDE_TYPES,
 };
 
 /**

@@ -17,7 +17,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   }
   const body = await request.json();
   const slideType = body.templateSlideType || "textImage";
-  const allowedTypes = ["cover", "textImage", "fullImage", "quote", "closing"];
+  // Which of these a template offers is checked by contentEngine.addSlide (its slideTypes).
+  const allowedTypes = ["cover", "textImage", "fullImage", "quote", "closing", "twoImage", "grid4", "imageCaption", "textOnly"];
   if (!allowedTypes.includes(slideType)) throw error(400, "Tipe slide tidak valid.");
 
   const slide = await contentEngine.addSlide(

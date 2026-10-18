@@ -21,6 +21,7 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
       primary: sourceUrl(content.image, manifest.sources),
       secondary: sourceUrl(content.secondaryImage, manifest.sources),
       tertiary: sourceUrl(content.tertiaryImage, manifest.sources),
+      quaternary: sourceUrl(content.quaternaryImage, manifest.sources),
       rows: rows.map((row) => sourceUrl(row?.image, manifest.sources)),
       rowLogos: rows.map((row) => row?.titleMode === "logo" ? sourceUrl(row?.titleLogo, manifest.sources) : undefined),
     },

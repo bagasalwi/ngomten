@@ -7,7 +7,7 @@
 
   type Layout = "single" | "split-x" | "split-y" | "circle";
   type CirclePosition = "top-right" | "bottom-right" | "bottom-left";
-  export type MediaSlot = { key: string; label: string; url: string; x: number; y: number; aspect: number };
+  export type MediaSlot = { key: string; label: string; url: string; x: number; y: number; aspect: number; removable?: boolean };
 
   /**
    * The rail's "Gambar": the page's photos (replace, remove, focus), how they share the photo area,
@@ -76,6 +76,10 @@
     </div>
   {/if}
 
+  {#if !slots.length}
+    <p class="text-muted-foreground text-sm">Halaman ini tanpa foto. Pilih layout lain lewat "Tambah halaman" kalau butuh foto.</p>
+  {/if}
+
   {#each slots as slot (slot.key)}
     <div class="grid gap-2 rounded-lg border p-3">
       <div class="flex items-center gap-3">
@@ -88,7 +92,7 @@
         </span>
         <span class="flex shrink-0 gap-1.5">
           <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => onPick(slot.key)}>{slot.url ? "Ganti" : "Pilih"}</button>
-          {#if slot.url && slot.key !== "image"}
+          {#if slot.url && (slot.removable ?? slot.key !== "image")}
             <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Hapus ${slot.label}`} onclick={() => onRemove(slot.key)}><Icon name="close" size={15} /></button>
           {/if}
         </span>

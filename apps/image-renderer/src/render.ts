@@ -100,7 +100,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const ranking = design === "ranking-list";
       // Ranking List: no main image; every row has its own (optional) still and title logo.
       const imageUrl = design && !ranking ? await resolveImage(slideData.image) : undefined;
-      if (design && !ranking && !imageUrl) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
+      // Classic's quote, text and closing pages need no photo (the quote's speaker photo is optional).
+      const photoOptional = design === "classic" && ["quote", "textOnly", "closing"].includes(slide.templateSlideType);
+      if (design && !ranking && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
       if (rankingIssue) throw new Error(rankingIssue);
       const rows: any[] = ranking && Array.isArray(slideData.rows) ? slideData.rows : [];
@@ -121,8 +123,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               primary: imageUrl,
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
-              secondary: design === "spotlight" || design === "news-new" || (design === "classic" && mediaLayoutOf(slideData.mediaLayout) !== "single") ? await resolveImage(slideData.secondaryImage) : undefined,
-              tertiary: design === "news-new" ? await resolveImage(slideData.tertiaryImage) : undefined,
+              secondary: design === "spotlight" || design === "news-new" || (design === "classic" && (mediaLayoutOf(slideData.mediaLayout) !== "single" || ["twoImage", "grid4"].includes(slide.templateSlideType))) ? await resolveImage(slideData.secondaryImage) : undefined,
+              tertiary: design === "news-new" || (design === "classic" && slide.templateSlideType === "grid4") ? await resolveImage(slideData.tertiaryImage) : undefined,
+              quaternary: design === "classic" && slide.templateSlideType === "grid4" ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,
               rowLogos,
             },

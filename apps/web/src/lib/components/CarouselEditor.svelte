@@ -263,7 +263,7 @@
   // --- "Tambah halaman": a gallery of the layouts this template offers ---
   let addSlideOpen = false;
   let addingSlide = false;
-  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => layout.type !== "fullImage" || supportsFullImage);
+  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (!layout.classicOnly || design === "classic"));
   // Previews only while the gallery is open: each is a live document.
   $: addSlideChoices = addSlideOpen ? addSlideLayouts.map((layout) => ({
     type: layout.type, label: layout.label, description: layout.description,
@@ -452,12 +452,23 @@
     : null;
   // Width ÷ height of each photo's frame, so the focus pad shows the real crop.
   function slotAspect(key: string): number {
-    if (currentSlide?.templateSlideType === "fullImage") return 4 / 5;
+    const type = currentSlide?.templateSlideType;
+    if (type === "fullImage") return 4 / 5;
+    if (type === "twoImage") return 982 / 430;
+    if (type === "grid4") return 485 / 400;
+    if (type === "quote") return 1;
     if (key === "secondaryImage" && (mediaLayoutValue === "circle" || design === "spotlight")) return 1;
     if (design !== "classic") return 1080 / 865;
     return mediaLayoutValue === "split-x" ? 491 / 700 : mediaLayoutValue === "split-y" ? 982 / 350 : 982 / 700;
   }
-  $: mediaSlotDefs = !currentSlide ? [] : [
+  const PAGE_PHOTOS: Record<string, Array<{ key: string; label: string; removable?: boolean }>> = {
+    twoImage: [{ key: "image", label: "Foto atas" }, { key: "secondaryImage", label: "Foto bawah" }],
+    grid4: [{ key: "image", label: "Foto 1" }, { key: "secondaryImage", label: "Foto 2" }, { key: "tertiaryImage", label: "Foto 3" }, { key: "quaternaryImage", label: "Foto 4" }],
+    imageCaption: [{ key: "image", label: "Foto" }],
+    quote: [{ key: "image", label: "Foto pembicara (opsional)", removable: true }],
+    textOnly: [], closing: [],
+  };
+  $: mediaSlotDefs = !currentSlide ? [] : (design === "classic" ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined) ?? [
     { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
     ...(mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? [{ key: "secondaryImage", label: "Foto 2" }]
       : mediaLayoutValue === "circle" ? [{ key: "secondaryImage", label: "Foto bulat" }]
@@ -472,6 +483,33 @@
     Object.assign(currentSlide.content, patch);
     void handleUpdateSlideContent();
   }
+  // Logo and footer: the open page's choice copied to every page of this output.
+  const BRANDING_KEYS = ["logoVisible", "logoVariant", "logoPosition", "logoScale", "carouselIcon", "footerType", "footerText", "footerScale", "footerAlign", "customFooterUrl"];
+  let applyingBranding = false;
+  async function applyBrandingToAll() {
+    if (!currentSlide) return;
+    const source = currentEditorialControls as Record<string, any>;
+    const picked = Object.fromEntries(BRANDING_KEYS.filter((key) => source?.[key] !== undefined).map((key) => [key, source[key]]));
+    applyingBranding = true;
+    try {
+      const others = currentSlides.filter((slide: any) => slide.id !== currentSlide.id);
+      const updated = new Map<string, any>();
+      for (const slide of others) {
+        const styleOverrides = { ...(slide.styleOverrides || {}), ...picked };
+        const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
+        if (!response.ok) throw new Error("Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
+        updated.set(slide.id, styleOverrides);
+      }
+      data = { ...data, slides: (data.slides || []).map((slide: any) => updated.has(slide.id) ? { ...slide, styleOverrides: updated.get(slide.id) } : slide) };
+      markOutputEdited();
+      toast.success(`Logo dan footer dipakai di ${others.length + 1} halaman`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
+    } finally {
+      applyingBranding = false;
+    }
+  }
+
   function focusSlot(key: string, x: number, y: number) {
     const keys = cropKeys(key);
     setSlideContent({ [keys.x]: x, [keys.y]: y });
@@ -870,9 +908,8 @@
                   value={currentSlide.content.headline || ""} onChange={(next) => updateSlideField("headline", next)} />
               {/if}
             {:else if currentSlide.templateSlideType === "quote"}
-              <label for="slide-field-7" class="ins-label">Kutipan
-                <textarea id="slide-field-7" rows="3" value={currentSlide.content.quote || ""} on:input={(event) => updateSlideField("quote", event.currentTarget.value)} class="{ui.textarea} italic"></textarea>
-              </label>
+              <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
+                value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design ? titleAdvanced : undefined} />
               <label for="slide-field-8" class="ins-label">Pembicara
                 <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="{ui.input}" />
               </label>
@@ -880,12 +917,25 @@
                 <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
-              <label for="slide-field-10" class="ins-label">Ajakan
-                <textarea id="slide-field-10" rows="2" value={currentSlide.content.cta || ""} on:input={(event) => updateSlideField("cta", event.currentTarget.value)} class="{ui.textarea}"></textarea>
-              </label>
+              <TitleField id="slide-field-10" label="Ajakan" rows={2} maxLength={120}
+                value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design ? titleAdvanced : undefined} />
               <label for="slide-field-11" class="ins-label">Akun media sosial
-                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} class="{ui.input}" />
+                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder="@akun" class="{ui.input}" />
               </label>
+            {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
+              {#if currentSlide.templateSlideType !== "imageCaption"}
+                <label for="slide-page-badge" class="ins-label">Kategori
+                  <input id="slide-page-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder="Contoh: Film, Anime" class="{ui.input}" />
+                </label>
+              {/if}
+              <TitleField id="slide-page-heading" label={currentSlide.templateSlideType === "imageCaption" ? "Judul (opsional)" : "Judul halaman"} rows={2} maxLength={160}
+                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)} advanced={design ? titleAdvanced : undefined} />
+              {#if currentSlide.templateSlideType === "imageCaption" || currentSlide.templateSlideType === "textOnly"}
+                <label for="slide-page-body" class="ins-label">{currentSlide.templateSlideType === "imageCaption" ? "Caption" : "Isi"}
+                  <textarea id="slide-page-body" rows={currentSlide.templateSlideType === "textOnly" ? 7 : 3} value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
+                  {#if currentSlide.templateSlideType === "textOnly"}<span class="text-muted-foreground text-xs">Satu paragraf per baris. Awali baris dengan "- " untuk poin.</span>{/if}
+                </label>
+              {/if}
             {/if}
           </section>
 
@@ -1004,6 +1054,11 @@
             adaptiveHeadline={false}
             on:change={(event) => handleUpdateSlideStyle(event.detail)}
           />
+          {#if currentSlide.templateSlideType !== "fullImage" && currentSlides.length > 1}
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "mt-3 w-full" })} disabled={applyingBranding} on:click={applyBrandingToAll}>
+              <Icon name="copy" size={14} />{applyingBranding ? "Menerapkan…" : "Terapkan logo & footer ke semua halaman"}
+            </button>
+          {/if}
         </section>
         {/if}
       </div>

@@ -30,7 +30,9 @@ describe("image slots in every single-image and carousel design (preview only)",
 
   test("every design marks the slide's main image on every slide type, with a placeholder only when empty", () => {
     for (const definition of designs) {
-      const types = definition.allowedModes.includes("carousel") ? ["cover", "textImage", "quote", "closing", "fullImage"] : ["cover"];
+      // Classic White's closing page (logo, call to action, handle) has no photo at all.
+      const types = (definition.allowedModes.includes("carousel") ? ["cover", "textImage", "quote", "closing", "fullImage"] : ["cover"])
+        .filter((type) => !(definition.id === "tmpl_mokultur_white_images" && type === "closing"));
       for (const type of types) {
         const full = preview(at(`${definition.id}/${type}/full`));
         const empty = preview(at(`${definition.id}/${type}/empty`));
@@ -104,7 +106,7 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout).
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts).
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {
@@ -132,10 +134,10 @@ const RECORDED: Record<string, string> = {
   "tmpl_mokultur_white_images/cover/empty": "b07ad9e0bf0404adf716377eccfd368aba5387ff4fe5bf433f9ce76f5485490c",
   "tmpl_mokultur_white_images/textImage/full": "03bdcce06b5f613bafd79a6dee656c2b1c8de2e3418a8343cea98a671195b77f",
   "tmpl_mokultur_white_images/textImage/empty": "b07ad9e0bf0404adf716377eccfd368aba5387ff4fe5bf433f9ce76f5485490c",
-  "tmpl_mokultur_white_images/quote/full": "1f82713c7293c815cc08f476a678b41430de52211bc6bb10a8c04e161fdbbcb2",
-  "tmpl_mokultur_white_images/quote/empty": "b07ad9e0bf0404adf716377eccfd368aba5387ff4fe5bf433f9ce76f5485490c",
-  "tmpl_mokultur_white_images/closing/full": "26376d6b19e04ceda821c7b4928f12d1a8b4dbba7a001150d488011a472390ce",
-  "tmpl_mokultur_white_images/closing/empty": "b07ad9e0bf0404adf716377eccfd368aba5387ff4fe5bf433f9ce76f5485490c",
+  "tmpl_mokultur_white_images/quote/full": "cf9bb4260debecc0ec4861bdd73de7b5200bda994cc05aa69e0b968e8cc25e7a",
+  "tmpl_mokultur_white_images/quote/empty": "af953c3dbf7697a869131d7d94fa87d513aa54816d816d42431c6011711b1996",
+  "tmpl_mokultur_white_images/closing/full": "ee435282679c1259ad8100865f6c380c0c3b50ff591cc2e5a109d9028f6421fa",
+  "tmpl_mokultur_white_images/closing/empty": "5d1e3c1a2b0005f1d2520d7d0f3f38d45cc2dd317ced1e56262484f5c283e1b8",
   "tmpl_mokultur_white_images/fullImage/full": "172fc47620f0a93f166146b60767ca11df32537077cae451efc32d5f25bef4e8",
   "tmpl_mokultur_white_images/fullImage/empty": "81f0f004e5769ca0c1eac188a4a4b3b296b9cb0f4bf47dff4d7952a2581b8f17",
   "tmpl_mokultur_white_images/cover/primary-only": "eb48bc16f9323cb8aac638ccc33fe21c5db591e9618f0a354668b69b0f5ddcd8",

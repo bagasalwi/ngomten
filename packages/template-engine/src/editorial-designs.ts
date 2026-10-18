@@ -109,7 +109,7 @@ export interface EditorialInput {
   design: EditorialDesign;
   slideType?: string;
   headline?: string; category?: string; summary?: string; source?: string; facts?: string;
-  imageUrl?: string; secondaryImageUrl?: string; tertiaryImageUrl?: string; videoUrl?: string;
+  imageUrl?: string; secondaryImageUrl?: string; tertiaryImageUrl?: string; quaternaryImageUrl?: string; videoUrl?: string;
   /**
    * The workspace brand's main logo and social footer image, resolved by the caller (URLs in
    * the browser, data URIs in the renderer); empty or missing leaves them out.
@@ -121,7 +121,7 @@ export interface EditorialInput {
   author?: string; bylinePrefix?: string;
   /** The brand's second logo, for the double-logo option. */
   logoAltUrl?: string;
-  cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number; tertiaryCropX?: number; tertiaryCropY?: number;
+  cropX?: number; cropY?: number; secondaryCropX?: number; secondaryCropY?: number; tertiaryCropX?: number; tertiaryCropY?: number; quaternaryCropX?: number; quaternaryCropY?: number;
   style?: EditorialStyleOverrides | Record<string, any>;
   /** Transparent primary media window for FFmpeg compositing. */
   /** Classic: one photo, two side by side or stacked, or a second photo in a circle. */

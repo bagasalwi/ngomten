@@ -115,7 +115,7 @@ export function imageSlotHead(enabled: boolean | undefined): string {
 }
 
 /** The image keys of a slide (content.image, …) and its custom footer (style). */
-export const SLIDE_SLOT_KEYS = ["image", "secondaryImage", "tertiaryImage", "footer"] as const;
+export const SLIDE_SLOT_KEYS = ["image", "secondaryImage", "tertiaryImage", "quaternaryImage", "footer"] as const;
 export type SlideSlotKey = (typeof SLIDE_SLOT_KEYS)[number];
 const SLIDE_ID = /^[A-Za-z0-9_-]{1,56}$/;
 
@@ -130,7 +130,7 @@ export function slideSlotId(slideId: string | undefined | null, key: SlideSlotKe
 /** The slide id (null for a bare key) and key of a slide slot id, or null. */
 export function parseSlideSlot(slot: string | null | undefined): { slideId: string | null; key: SlideSlotKey } | null {
   if (!slot) return null;
-  const match = /^(?:slides\.([A-Za-z0-9_-]{1,56})\.)?(image|secondaryImage|tertiaryImage|footer)$/.exec(slot);
+  const match = /^(?:slides\.([A-Za-z0-9_-]{1,56})\.)?(image|secondaryImage|tertiaryImage|quaternaryImage|footer)$/.exec(slot);
   return match ? { slideId: match[1] || null, key: match[2] as SlideSlotKey } : null;
 }
 

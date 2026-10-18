@@ -491,7 +491,7 @@ export class ContentEngine {
 
   async addSlide(
     outputId: string,
-    slideType: "cover" | "textImage" | "fullImage" | "quote" | "closing",
+    slideType: string,
     content: Record<string, unknown> = {},
     insertAfterSlideId?: string
   ) {
