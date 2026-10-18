@@ -213,7 +213,11 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByText('Opsi lain').click();
     await page.getByLabel('Judul anime / film / topik').fill('Another');
     await page.getByLabel('Season / Format').selectOption('Season 2');
+    // YouTube links are off: a warning, and Mulai stays disabled.
     await page.getByLabel('Link post atau video').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await page.getByText('Link YouTube sedang tidak bisa dipakai',{exact:false}).waitFor();
+    expect(await page.getByRole('button',{name:'Mulai',exact:true}).isDisabled()).toBe(true);
+    await page.getByLabel('Link post atau video').fill('https://www.tiktok.com/@mokultur/video/7300000000000000000');
     await page.getByRole('button',{name:'Mulai',exact:true}).click();
     await page.waitForFunction(()=>(window as any).__goto);
     expect(requests.at(-1).workIdentity).toEqual({title:'Another',entityType:'anime',season:'Season 2'});

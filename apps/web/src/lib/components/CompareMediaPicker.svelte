@@ -132,10 +132,10 @@
   <form class="rc-link" on:submit|preventDefault={importLink}>
     <label class="ins-label" for="rc-link-input">Atau tempel link video kedua</label>
     <div class="rc-link__row">
-      <input id="rc-link-input" type="url" class="{ui.input}" placeholder="https://www.youtube.com/watch?v=…" bind:value={link} disabled={importing} />
+      <input id="rc-link-input" type="url" class="{ui.input}" placeholder="https://www.tiktok.com/@akun/video/…" bind:value={link} disabled={importing} />
       <button type="submit" class="{buttonVariants({ variant: "outline" })}" disabled={importing || !link.trim()}><Icon name="download" size={14} />{importing ? "Mengimpor…" : "Impor"}</button>
     </div>
-    <span class="text-muted-foreground text-xs">YouTube, TikTok, atau Facebook; batasnya sama dengan impor konten (300 MB, 20 menit).</span>
+    <span class="text-muted-foreground text-xs">TikTok atau Facebook; batasnya sama dengan impor konten (300 MB, 20 menit).</span>
   </form>
   {#if importMessage}<p class="text-muted-foreground text-xs" role="status">{importMessage}</p>{/if}
 </section>

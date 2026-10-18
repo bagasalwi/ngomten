@@ -16,6 +16,14 @@ const hosts: Record<VideoPlatform, Set<string>> = {
   facebook: new Set(["facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch"]),
 };
 
+/**
+ * Platforms whose links are turned off. YouTube asks a data-centre server to sign in ("confirm
+ * you're not a bot"), so its downloads fail; editors upload the video file instead.
+ */
+export const DISABLED_VIDEO_PLATFORMS: readonly VideoPlatform[] = ["youtube"];
+export const DISABLED_VIDEO_PLATFORM_MESSAGE = "Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu unggah lewat \"Gambar atau video\".";
+export const isVideoPlatformDisabled = (link: Pick<VideoLink, "platform"> | null | undefined) => Boolean(link && DISABLED_VIDEO_PLATFORMS.includes(link.platform));
+
 export function parseVideoLink(input: string): VideoLink | null {
   if (typeof input !== "string" || input.length > 2048) return null;
   let url: URL;

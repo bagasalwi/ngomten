@@ -216,6 +216,8 @@
       isSubmitting = false;
     }
   }
+  // YouTube links are off (DISABLED_VIDEO_PLATFORMS): say so before the editor submits one.
+  const youtubeLink = $derived(/^(https?:\/\/)?([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(sourceUrl.trim()));
 </script>
 
 <svelte:head><title>Buat konten · Mokusocial</title></svelte:head>
@@ -269,8 +271,12 @@
       {:else if mode === "url"}
         <div class="grid gap-2">
           <Label for="sourceUrl">Link post atau video</Label>
-          <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://www.youtube.com/watch?v=..." />
-          <p class="text-muted-foreground text-xs">Gunakan link publik ke satu post atau video. Playlist, live stream, dan konten privat belum didukung.</p>
+          <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://x.com/akun/status/..." aria-invalid={youtubeLink || undefined} aria-describedby="sourceUrl-hint" />
+          {#if youtubeLink}
+            <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
+          {:else}
+            <p id="sourceUrl-hint" class="text-muted-foreground text-xs">Link publik ke satu post atau video dari X, TikTok, atau Facebook. Playlist, live stream, dan konten privat belum didukung.</p>
+          {/if}
         </div>
       {:else if mode === "upload"}
         <div class="grid min-w-0 gap-2">
@@ -324,7 +330,7 @@
 
       <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="ghost" href="/content" class="text-muted-foreground">Batal</Button>
-        <Button onclick={handleSubmit} disabled={isSubmitting || !mode} aria-busy={isSubmitting} class="min-h-11">
+        <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11">
           {#if isSubmitting}
             <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : "Menyimpan sumber…"}
           {:else if !mode}

@@ -24,7 +24,8 @@ export interface MonitorKindInfo {
 export function monitorKinds(env: Record<string, string | undefined> = process.env): MonitorKindInfo[] {
   const tiktok = isTiktokMonitoringEnabled(env);
   return [
-    { kind: "youtube", enabled: true },
+    // YouTube asks this server to sign in, so its videos cannot be downloaded (see DISABLED_VIDEO_PLATFORMS).
+    { kind: "youtube", enabled: false, note: "Sementara nonaktif: YouTube menolak unduhan dari server." },
     { kind: "rss", enabled: true },
     { kind: "x", enabled: true, beta: true, note: "Lewat layanan publik FxTwitter (tanpa API berbayar). Bisa gagal sementara jika layanan itu dibatasi." },
     tiktok

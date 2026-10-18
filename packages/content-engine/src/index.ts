@@ -9,6 +9,8 @@ import {
   JobStatus,
   type ContentTypeValue,
   parseVideoLink,
+  isVideoPlatformDisabled,
+  DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@mokusocial/shared";
 import { templateRegistry, imageDesignForTemplate, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
@@ -290,8 +292,9 @@ export class ContentEngine {
       throw new ContentInputError("sourceType must be url, x, text, or a multipart upload");
     }
     const videoLink = sourceType === "url" || sourceType === "x" ? parseVideoLink(input.sourceUrl as string) : null;
+    if (isVideoPlatformDisabled(videoLink)) throw new ContentInputError(DISABLED_VIDEO_PLATFORM_MESSAGE);
     if ((sourceType === "url" || sourceType === "x") && (!videoLink || (sourceType === "x" && videoLink.platform !== "x"))) {
-      throw new ContentInputError("Masukkan link post atau video publik dari X, YouTube, TikTok, atau Facebook.");
+      throw new ContentInputError("Masukkan link post atau video publik dari X, TikTok, atau Facebook.");
     }
     const sourceText = typeof input.sourceText === "string" ? input.sourceText : undefined;
     if (sourceType === "text" && !sourceText?.trim()) {

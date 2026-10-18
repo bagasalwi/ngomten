@@ -45,7 +45,7 @@ printf '%s\\n' "$target"
   process.env.YT_DLP_PATH = binary;
   return { fixture, marker };
 }
-const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+const url = "https://www.tiktok.com/@mokultur/video/7300000000000000000";
 
 test("file video import retains its playable file until explicit idempotent cleanup", async () => {
   await fakeDownloader();

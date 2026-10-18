@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
-import { JobType, linkedMediaAssetId as linkedAssetId, parseVideoLink, type MediaImportPayload } from "@mokusocial/shared";
+import { JobType, linkedMediaAssetId as linkedAssetId, parseVideoLink, isVideoPlatformDisabled, DISABLED_VIDEO_PLATFORM_MESSAGE, type MediaImportPayload } from "@mokusocial/shared";
 import { eq } from "drizzle-orm";
 
 /**
@@ -16,7 +16,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   if (!user?.id) throw error(401, "Unauthorized");
   const body = await request.json().catch(() => ({}));
   const link = parseVideoLink(typeof body.url === "string" ? body.url : "");
-  if (!link || link.platform === "x") return json({ error: "Link video belum didukung. Tempel link YouTube, TikTok, atau Facebook ke satu video." }, { status: 400 });
+  if (isVideoPlatformDisabled(link)) return json({ error: DISABLED_VIDEO_PLATFORM_MESSAGE }, { status: 400 });
+  if (!link || link.platform === "x") return json({ error: "Link video belum didukung. Tempel link TikTok atau Facebook ke satu video." }, { status: 400 });
   const url = link.url;
   const assetId = linkedAssetId(params.id, url);
   const [existing] = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, assetId)).limit(1);

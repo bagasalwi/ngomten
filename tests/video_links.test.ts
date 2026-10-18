@@ -43,3 +43,23 @@ test("yt-dlp impersonation is opt-in and only accepts a plain target name", asyn
   expect(ytDlpImpersonateArgs({ YT_DLP_IMPERSONATE: "chrome-136:macos-15" })).toEqual(["--impersonate", "chrome-136:macos-15"]);
   expect(ytDlpImpersonateArgs({ YT_DLP_IMPERSONATE: "chrome --exec rm" })).toEqual([]);
 });
+
+import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled } from "../packages/shared/src/video-links";
+import { MediaProcessingService, VideoImportRejection } from "../packages/media-processing/src";
+
+describe("YouTube is turned off", () => {
+  test("YouTube links are recognised but disabled; the others stay on", () => {
+    expect(isVideoPlatformDisabled(parseVideoLink("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))).toBe(true);
+    expect(isVideoPlatformDisabled(parseVideoLink("https://youtu.be/dQw4w9WgXcQ"))).toBe(true);
+    expect(isVideoPlatformDisabled(parseVideoLink("https://www.tiktok.com/@a/video/7300000000000000000"))).toBe(false);
+    expect(isVideoPlatformDisabled(parseVideoLink("https://x.com/a/status/123"))).toBe(false);
+  });
+
+  test("the downloader refuses a YouTube link with the editor-facing message", async () => {
+    const service = new MediaProcessingService();
+    const attempt = service.downloadVideoFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await expect(attempt).rejects.toBeInstanceOf(VideoImportRejection);
+    await expect(service.downloadVideoFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).rejects.toThrow(DISABLED_VIDEO_PLATFORM_MESSAGE);
+  });
+});
+

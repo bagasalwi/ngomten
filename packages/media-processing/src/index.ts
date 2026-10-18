@@ -6,7 +6,7 @@ import os from "node:os";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import ffprobeInstaller from "@ffprobe-installer/ffprobe";
-import { parseVideoLink } from "@mokusocial/shared";
+import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled, parseVideoLink } from "@mokusocial/shared";
 export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
 export * from "./video-frames";
 export * from "./browser-preview";
@@ -119,6 +119,7 @@ export class MediaProcessingService {
   /** Caller must invoke result.cleanup() in a finally block after consuming the files. */
   async downloadVideoFileFromUrl(url: string): Promise<DownloadVideoFileResult> {
     const source = parseVideoLink(url);
+    if (isVideoPlatformDisabled(source)) throw new VideoImportRejection(DISABLED_VIDEO_PLATFORM_MESSAGE);
     if (!source || source.platform === "x") throw new VideoImportRejection("Link video tidak didukung.");
     url = source.url;
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-video-"));

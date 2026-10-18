@@ -43,7 +43,7 @@ printf '%s\\n' "$target"
   await fs.chmod(binary, 0o755);
   process.env.YT_DLP_PATH = binary;
 
-  const result = await mediaProcessingService.downloadVideoFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  const result = await mediaProcessingService.downloadVideoFromUrl("https://www.tiktok.com/@mokultur/video/7300000000000000000");
   expect(result.externalId).toBe("12345");
   expect(result.text).toContain("Actual post description");
   expect(result.media).toHaveLength(1);
@@ -61,6 +61,6 @@ printf '%s\\n' '{"id":"12345","title":"Long video","duration":1300}'
 `);
   await fs.chmod(binary, 0o755);
   process.env.YT_DLP_PATH = binary;
-  await expect(mediaProcessingService.downloadVideoFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+  await expect(mediaProcessingService.downloadVideoFromUrl("https://www.tiktok.com/@mokultur/video/7300000000000000000"))
     .rejects.toBeInstanceOf(VideoImportRejection);
 });
