@@ -1,7 +1,7 @@
 {
   "note": "Mirrored by scripts/mirror-google-fonts.ts from Google Fonts' css2 API (query per stylesheet). Same @font-face rules as Google's CSS; URLs point at /fonts/google/.",
   "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
-  "mirroredAt": "2026-10-13",
+  "mirroredAt": "2026-10-18",
   "stylesheets": {
     "app.css": {
       "query": "family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap",
@@ -67,6 +67,18 @@
         "s/nunitosans/v19/pe0TMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp7t7R-tCKQ.woff2",
         "s/nunitosans/v19/pe0TMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp7t1R-s.woff2"
       ]
+    },
+    "landing.css": {
+      "query": "family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,500;1,6..72,600&display=swap",
+      "faces": 12,
+      "files": [
+        "s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCgYhCFpY.woff2",
+        "s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCgIhCFpY.woff2",
+        "s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCjohC.woff2",
+        "s/newsreader/v26/cY9AfjOCX1hbuyalUrK439HyjJBG.woff2",
+        "s/newsreader/v26/cY9AfjOCX1hbuyalUrK439DyjJBG.woff2",
+        "s/newsreader/v26/cY9AfjOCX1hbuyalUrK4397yjA.woff2"
+      ]
     }
   },
   "files": {
@@ -83,6 +95,12 @@
     "s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxPcwhsk.woff2": "0a557721b1f8b36d3f3f84442689a71ca4a744300abcb46a1953f51bfc663b66",
     "s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxTcwhsk.woff2": "e17cfd15fb96909d64095015f958207063a0c07191da3512df7d560a781aebdf",
     "s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx_cwhsk.woff2": "c89b9cc0bc6262bd4f8d8494b6961601f3aefa829d08c2e3635f4d501d3a47c2",
+    "s/newsreader/v26/cY9AfjOCX1hbuyalUrK4397yjA.woff2": "6e4f2958c3a7c4a80acde4e5a679abe7e01bc1e30b92be3c7a8b696ef401d101",
+    "s/newsreader/v26/cY9AfjOCX1hbuyalUrK439DyjJBG.woff2": "45683de03de37187604102316c0b42c0cb2d8dc9c4140a20ad471c3148cc1278",
+    "s/newsreader/v26/cY9AfjOCX1hbuyalUrK439HyjJBG.woff2": "6d0543f06b9d5393afe5baaeb040817e85af372bf5609d5d55746b1eb56b4010",
+    "s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCgIhCFpY.woff2": "bb24f6648f75d909eb74535916015c97ef72a1344e532ec7bbaf3f80eb6f389f",
+    "s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCgYhCFpY.woff2": "0c22099dbcb30110e74c393b51e00018b9b5d7d224a1a5324d9701b3a8266bb3",
+    "s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCjohC.woff2": "5dfcd10d24af8c82927ba57f7983dd997f7b200594c09c35a1b1ed9fc4597506",
     "s/nunitosans/v19/pe0TMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp7t1R-s.woff2": "29e3890496844a9ea81975c52771c587c872b4eb317026422d1995b88d21b57d",
     "s/nunitosans/v19/pe0TMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp7t4R-tCKQ.woff2": "8a8e11bad67c3ae75ba03c969fbe5742b8bf088f1b2ca2dd04610a352475ee37",
     "s/nunitosans/v19/pe0TMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp7t6R-tCKQ.woff2": "05ad6c0ccbb6fc76af1914c0cc9572479659333cc00c236619df61222c48a886",

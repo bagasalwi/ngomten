@@ -97,7 +97,7 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
 
     // App Admin: everything.
     await open("as=appadmin");
-    expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset", "Sumber otomatis", "Template", "Brand", "Brand kit", "Profil caption", "Akun publikasi", "Antrian proses", "Workspace", "Pengguna", "Bank template", "Pengaturan"]);
+    expect(await navLabels()).toEqual(["Dashboard", "Konten", "Aset", "Sumber otomatis", "Template", "Brand", "Brand kit", "Profil caption", "Akun publikasi", "Antrian proses", "Workspace", "Pengguna", "Waitlist", "Bank template", "Pengaturan"]);
     expect(await navHeadings()).toEqual(["Workspace", "Admin aplikasi"]);
     await page.screenshot({ path: `${shots}/appadmin-nav.png` });
 

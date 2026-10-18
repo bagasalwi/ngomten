@@ -25,7 +25,8 @@
   $effect.pre(() => { brandStore.set(data?.brand ?? EMPTY_BRAND); });
 
   const activePathname = $derived($page.url.pathname);
-  const isAuthPage = $derived(activePathname === "/login");
+  // The login page and, for visitors who are not signed in, the landing page draw their own layout.
+  const isAuthPage = $derived(activePathname === "/login" || (activePathname === "/" && !data?.user));
   const isContentWorkspace = $derived(/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new");
   // The redesigned editor is a page of its own: no sidebar, no app bar, its own header.
   const isFullEditor = $derived(isContentWorkspace && data?.editorLayout === "tasks");
@@ -47,6 +48,7 @@
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
     { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
     { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },
+    { label: "Waitlist", href: "/waitlist", icon: "inbox", access: "appAdmin" },
     { label: "Bank template", href: "/template-bank", icon: "bank", access: "appAdmin" },
     { label: "Pengaturan", href: "/settings", icon: "settings", access: "appAdmin" },
   ];

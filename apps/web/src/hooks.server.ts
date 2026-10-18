@@ -29,6 +29,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   // - static assets (logos, images, favicon)
   const isPublicRoute =
     pathname === "/login" ||
+    // The landing page and its waitlist form (signed-in visitors go on to the dashboard).
+    pathname === "/" ||
+    pathname === "/api/waitlist" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
     pathname.startsWith("/logos/") ||

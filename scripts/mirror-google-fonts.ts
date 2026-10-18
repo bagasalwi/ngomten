@@ -32,12 +32,15 @@ export const STYLESHEETS = {
   "news-overlay.css": "family=Inter:wght@400;500;600;700;800;900&family=Nunito+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap",
   /** packages/template-engine/src/editorial-style.ts (embedded, see nunito-sans.ts). */
   "nunito-sans.css": "family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap",
+  /** apps/web/src/routes/+page.svelte: the public landing page's serif headings. */
+  "landing.css": "family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,500;1,6..72,600&display=swap",
 } as const;
 
 const LICENSES: Record<string, string> = {
   "Inter-OFL.txt": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt",
   "JetBrainsMono-OFL.txt": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/OFL.txt",
   "NunitoSans-OFL.txt": "https://raw.githubusercontent.com/google/fonts/main/ofl/nunitosans/OFL.txt",
+  "Newsreader-OFL.txt": "https://raw.githubusercontent.com/google/fonts/main/ofl/newsreader/OFL.txt",
 };
 
 const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
