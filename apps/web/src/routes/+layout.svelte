@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Wordmark from "$lib/components/shell/Wordmark.svelte";
   import "../app.css";
   import { navigating, page } from "$app/stores";
   import { goto } from "$app/navigation";
@@ -157,8 +158,7 @@
       <header class="bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur md:hidden">
         <Sidebar.Trigger class="size-10" aria-label="Menu" />
         <a href="/dashboard" class="flex items-center gap-2 font-semibold tracking-tight text-foreground no-underline" aria-label="Mokusocial dashboard">
-          <span class="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-black" aria-hidden="true">M</span>
-          Mokusocial
+          <Wordmark class="text-lg" />
         </a>
         <div class="ml-auto flex items-center gap-1">
           <ThemeMenu />

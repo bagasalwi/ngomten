@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import Wordmark from "./Wordmark.svelte";
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
@@ -50,8 +51,9 @@
         <Sidebar.MenuButton size="lg" tooltipContent="Mokusocial">
           {#snippet child({ props })}
             <a href="/dashboard" {...props} aria-label="Mokusocial dashboard">
-              <span class="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg text-sm font-black" aria-hidden="true">M</span>
-              <span class="font-semibold tracking-tight">Mokusocial</span>
+              <!-- Folded to icons, the sidebar keeps the serif "M" of the wordmark. -->
+              <span class="font-serif hidden size-8 items-center justify-center text-xl font-semibold italic group-data-[collapsible=icon]:flex" aria-hidden="true">M</span>
+              <Wordmark class="px-1 text-xl group-data-[collapsible=icon]:hidden" />
             </a>
           {/snippet}
         </Sidebar.MenuButton>

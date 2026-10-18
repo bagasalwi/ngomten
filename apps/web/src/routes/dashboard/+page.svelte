@@ -1,7 +1,6 @@
 <script lang="ts">
   import { page } from "$app/stores";
   import Icon from "$lib/components/Icon.svelte";
-  import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
   import QuickActions from "$lib/components/QuickActions.svelte";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
@@ -16,6 +15,8 @@
   const contents = $derived(data.contents);
   const counts = $derived(data.counts);
   const recentJobs = $derived(data.recentJobs);
+  const workspaceName = $derived(String($page.data?.workspace?.name || ""));
+  const today = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
   const firstName = $derived(String($page.data?.user?.name || $page.data?.user?.username || "").split(" ")[0]);
 
   const stageLabel: Record<string, string> = workflowStageLabel;
@@ -53,12 +54,18 @@
 </svelte:head>
 
 <div data-slot="page" class="grid gap-8">
-  <PageHeader title={firstName ? `Halo, ${firstName}` : "Dashboard"}
-    description={counts.all === 0 ? "Belum ada konten. Mulai dari salah satu pintasan di bawah." : `${counts.draft} draft dan ${counts.generated} siap render dari ${counts.all} konten.`} />
+  <!-- The landing page's voice: a serif greeting with the name in the bold italic. -->
+  <header class="grid gap-3">
+    <span class="text-muted-foreground font-mono text-xs tracking-[.08em] uppercase">{[workspaceName, today].filter(Boolean).join(" · ")}</span>
+    <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
+      {#if firstName}Halo, <em class="font-semibold">{firstName}.</em>{:else}Dashboard{/if}
+    </h1>
+    <p class="text-muted-foreground max-w-2xl text-base">{counts.all === 0 ? "Belum ada konten. Mulai dari salah satu pintasan di bawah." : `${counts.draft} draft dan ${counts.generated} siap render dari ${counts.all} konten.`}</p>
+  </header>
 
   <section aria-labelledby="shortcuts-title" class="grid gap-3">
     <div class="flex items-baseline justify-between gap-4">
-      <h2 id="shortcuts-title" class="text-base font-semibold">Mulai cepat</h2>
+      <h2 id="shortcuts-title" class="font-serif text-2xl font-normal tracking-tight">Mulai <em class="font-semibold">cepat</em></h2>
       <span class="text-muted-foreground hidden items-center gap-1 text-xs sm:inline-flex">Tekan <Kbd>?</Kbd> untuk semua pintasan</span>
     </div>
     <QuickActions label="Mulai cepat" exclude={["queue"]} />
@@ -67,7 +74,7 @@
   <nav class="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Ringkasan produksi">
     {#each stageCards as card (card.label)}
       <a href={card.href} class="bg-card hover:bg-accent focus-visible:ring-ring/50 grid gap-0.5 rounded-xl border px-4 py-3 text-card-foreground no-underline transition-colors outline-none focus-visible:ring-[3px]">
-        <span class="text-2xl font-semibold tabular-nums {card.color}">{card.value}</span>
+        <span class="font-serif text-3xl font-medium tabular-nums {card.color}">{card.value}</span>
         <span class="text-muted-foreground text-xs">{card.label}</span>
       </a>
     {/each}
@@ -76,7 +83,7 @@
   <div class="grid items-start gap-4 lg:grid-cols-3">
     <Card.Root class="gap-0 py-0 lg:col-span-2" role="region" aria-labelledby="recent-title">
       <Card.Header class="flex items-center justify-between border-b py-4">
-        <Card.Title id="recent-title" class="text-base">Konten terbaru</Card.Title>
+        <Card.Title id="recent-title" class="font-serif text-xl font-normal tracking-tight">Konten terbaru</Card.Title>
         <Button variant="ghost" size="sm" href="/content">Lihat semua</Button>
       </Card.Header>
       {#if contents.length === 0}
@@ -108,7 +115,7 @@
 
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="queue-title">
       <Card.Header class="flex items-center justify-between border-b py-4">
-        <Card.Title id="queue-title" class="text-base">Antrian</Card.Title>
+        <Card.Title id="queue-title" class="font-serif text-xl font-normal tracking-tight">Antrian</Card.Title>
         <Button variant="ghost" size="sm" href="/jobs">Lihat semua</Button>
       </Card.Header>
       {#if recentJobs.length === 0}
