@@ -1,8 +1,9 @@
 import type { LayoutServerLoad } from "./$types";
 import { workspaceBrand } from "@mokusocial/content-engine";
 import { EMPTY_BRAND } from "@mokusocial/template-engine";
+import { EDITOR_LAYOUT_COOKIE, parseEditorLayout } from "$lib/editor-layout";
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   const user = locals.user;
   return {
     user: user
@@ -21,5 +22,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
     isAppAdmin: user?.role === "admin",
     /** The active workspace's brand identity, for previews and editors (empty without a workspace). */
     brand: locals.workspace ? await workspaceBrand(locals.workspace.id) : EMPTY_BRAND,
+    /** "tasks": the content editor opens as its own full page (no sidebar); see $lib/editor-layout. */
+    editorLayout: parseEditorLayout(cookies.get(EDITOR_LAYOUT_COOKIE)),
   };
 };

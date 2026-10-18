@@ -27,6 +27,8 @@
   const activePathname = $derived($page.url.pathname);
   const isAuthPage = $derived(activePathname === "/login");
   const isContentWorkspace = $derived(/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new");
+  // The redesigned editor is a page of its own: no sidebar, no app bar, its own header.
+  const isFullEditor = $derived(isContentWorkspace && data?.editorLayout === "tasks");
 
   type Access = "member" | "workspaceAdmin" | "appAdmin";
   // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.
@@ -125,6 +127,17 @@
 
 {#if isAuthPage}
   {@render children()}
+{:else if isFullEditor}
+  {#if $navigating}
+    <div class="bg-primary/15 pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden" role="status" aria-live="polite">
+      <div class="app-route-loading__bar bg-primary h-full w-1/3"></div>
+      <span class="sr-only">Memuat</span>
+    </div>
+  {/if}
+  <main class="page--workspace page--full min-h-dvh px-[calc(var(--page-gutter-x)/2)] py-(--page-padding-y)" aria-busy={$navigating ? "true" : undefined}>
+    {@render children()}
+  </main>
+  <ShortcutHelp bind:open={helpOpen} />
 {:else}
   <Sidebar.Provider bind:open={sidebarOpen}>
     <AppSidebar

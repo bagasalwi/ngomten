@@ -2,7 +2,8 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { getContext, onMount, tick } from "svelte";
   import { readable, type Readable } from "svelte/store";
-  import { EDITOR_LAYOUT_CONTEXT, type EditorLayout } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, EDITOR_LAYOUT_CONTEXT, type EditorChrome, type EditorLayout } from "$lib/editor-layout";
+  import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
 
@@ -42,6 +43,9 @@
   // The redesign layout ("tasks"): rail + preview + one panel on desktop, bottom bar + sheet on phones.
   const layoutStore = getContext<Readable<EditorLayout> | undefined>(EDITOR_LAYOUT_CONTEXT) ?? readable<EditorLayout>("classic");
   $: tasksLayout = $layoutStore === "tasks";
+  // The full-page editor's own header (title, menu of the content page) when the page gives one.
+  const chromeStore = getContext<Readable<EditorChrome> | undefined>(EDITOR_CHROME_CONTEXT) ?? readable<EditorChrome | null>(null);
+  $: chrome = tasksLayout ? $chromeStore : null;
   function update() { split = !tasksLayout && !!desktop?.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; }
   $: tasksLayout, update();
   onMount(() => {
@@ -129,6 +133,26 @@
 </script>
 
 <section class="studio" class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight>
+  {#if chrome}
+    <header class="studio-header">
+      <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
+      <div class="studio-header__title">
+        <h1 title={chrome.title}>{chrome.title}</h1>
+        <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}</p>
+      </div>
+      <div class="studio-header__actions">
+        {#if chrome.onCaption}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
+        <MoreMenu label="Opsi konten">
+          <svelte:fragment slot="trigger"><Icon name="folder" size={18} /><span class="studio-header__menu-label">Konten</span></svelte:fragment>
+          {#each chrome.items as item (item.label)}
+            <button type="button" role="menuitem" on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
+          {/each}
+        </MoreMenu>
+        <slot name="menu" />
+        <div class="studio-header__primary"><slot name="action" /></div>
+      </div>
+    </header>
+  {:else}
   <header class="studio-toolbar">
     <div class="studio-toolbar__lead"><slot name="template" /></div>
     <div class="studio-toolbar__format"><slot name="format" /></div>
@@ -138,6 +162,7 @@
       <div class="studio-toolbar__primary"><slot name="action" /></div>
     </div>
   </header>
+  {/if}
 
   <div class="studio-notices"><slot name="notices" /></div>
 
@@ -205,6 +230,9 @@
             >{tab.label}</button>
           {/each}
         </div>
+      {/if}
+      {#if chrome && inTemplateView}
+        <div class="studio-template-tools"><slot name="format" /></div>
       {/if}
       <div class="studio-inspector__body" id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
         <slot name="inspector" />
@@ -399,5 +427,41 @@
     }
     .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border: 0; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
     .studio-bottombar__task[aria-pressed="true"] { color: var(--foreground); box-shadow: inset 0 3px 0 var(--foreground); }
+  }
+  /* Full-page editor header (tasks layout with the page's chrome). */
+  .studio-header { display: flex; min-width: 0; align-items: center; gap: .75rem; padding: .25rem 0 .75rem; border-bottom: 1px solid var(--border); }
+  .studio-header__back { display: inline-flex; min-height: 2.75rem; flex-shrink: 0; align-items: center; gap: .35rem; padding: 0 .5rem; border-radius: .6rem; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; text-decoration: none; }
+  .studio-header__back:hover { background: var(--muted); color: var(--foreground); }
+  .studio-header__title { display: grid; min-width: 0; flex: 1; }
+  .studio-header__title h1 { margin: 0; overflow: hidden; font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  .studio-header__title p { display: flex; min-width: 0; align-items: center; gap: .35rem; margin: 0; color: var(--muted-foreground); font-size: .75rem; }
+  .studio-header__status { flex-shrink: 0; }
+  .studio-header__actions { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
+  .studio-header__primary { display: flex; }
+  /* Every header button the same size: one height, one radius, square when icon-only. */
+  .studio-header { --header-button: 2.5rem; }
+  .studio-header :global(:is(button, a[data-slot="button"], a.studio-header__back)) { height: var(--header-button); min-height: var(--header-button); border-radius: .625rem; }
+  .studio-header__actions :global(:is(button, a[data-slot="button"])) { padding-inline: .875rem; font-size: .875rem; }
+  .studio-header__actions :global(.more-menu__trigger) { min-width: var(--header-button); padding-inline: .75rem; }
+  .studio-header__actions :global(:is(button, a)[data-size="icon"]) { width: var(--header-button); min-width: var(--header-button); padding: 0; }
+  .studio-template-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
+  .studio-template-tools:empty { display: none; }
+  @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }
+  @media (max-width: 767px) {
+    .studio.is-tasks { --app-topbar-height: 6.25rem; }
+    /* Above the task sheet (44) and bar (45), so its menus open over them. */
+    .studio-header { --header-button: 2.75rem; position: sticky; top: 0; z-index: 46; gap: .35rem; margin-inline: calc(var(--page-gutter-x) * -.5); padding: .35rem calc(var(--page-gutter-x) * .5); background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(12px); }
+    .studio-header__back { padding: 0; min-width: 2.75rem; justify-content: center; }
+    .studio-header__back-label, .studio-header__caption, .studio-header__menu-label { display: none; }
+    .studio-header__title h1 { font-size: 1rem; }
+    /* Phones: buttons on the first row, the title gets the whole second row. */
+    .studio-header { flex-wrap: wrap; row-gap: .15rem; }
+    .studio-header__actions { margin-left: auto; }
+    .studio-header__title { order: 3; flex: 1 0 100%; padding: 0 .25rem .15rem; }
+    .studio-header__title p > span[aria-hidden="true"]:first-of-type { display: none; }
+    /* Phones: only the main action fits next to the title (Render ulang is in the Konten menu). */
+    .studio-header__primary :global([data-state] > :not(:first-child)) { display: none; }
+    /* Phone menus span the width under the header instead of hanging off one edge. */
+    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.1rem; right: .5rem; left: .5rem; max-width: none; }
   }
 </style>

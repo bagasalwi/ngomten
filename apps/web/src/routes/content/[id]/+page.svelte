@@ -5,7 +5,8 @@
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick } from "svelte";
-  import { EDITOR_LAYOUT_CONTEXT, createEditorLayout, rememberEditorLayout, type EditorLayout } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, EDITOR_LAYOUT_CONTEXT, createEditorLayout, rememberEditorLayout, type EditorChrome, type EditorLayout } from "$lib/editor-layout";
+  import { writable } from "svelte/store";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
@@ -30,10 +31,15 @@
   // Two editor layouts: "Klasik" (default) and "Baru" (the redesign prototype), per browser.
   const editorLayout = createEditorLayout(data.editorLayout === "tasks" ? "tasks" : "classic");
   setContext(EDITOR_LAYOUT_CONTEXT, editorLayout);
-  function setEditorLayout(next: EditorLayout) {
-    editorLayout.set(next);
+  async function setEditorLayout(next: EditorLayout) {
     rememberEditorLayout(next);
+    // The root layout swaps the app shell (sidebar) for the full-page editor: reload its data first.
+    await invalidateAll();
+    editorLayout.set(next);
   }
+  // The full-page editor's header: title, output, and this content's menu.
+  const editorChrome = writable<EditorChrome>({ title: "", subtitle: "", backHref: "/content", onCaption: null, items: [] });
+  setContext(EDITOR_CHROME_CONTEXT, editorChrome);
   let activeTab: "outputs" | "caption" | "source" | "overview" | "activity" = "outputs";
 
   $: content = data.content;
@@ -562,6 +568,25 @@
     { label: "Ulasan sinema", text: "Bahas detail visual, atmosfer melankolis, dan refleksi filosofis terhadap karya." },
     { label: "Diskusi komunitas", text: "Tulis dengan gaya santai tapi kritis, soroti pro-kontra di komunitas." },
   ];
+  $: editorChrome.set({
+    title: content.title,
+    subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
+    backHref: "/content",
+    onCaption: () => (activeTab = "caption"),
+    items: [
+      { label: "Caption", icon: "captions", onSelect: () => (activeTab = "caption") },
+      { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
+      ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
+      { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
+      { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
+      ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
+      { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
+      { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (activeTab = "activity") },
+      { label: "Tampilan klasik", icon: "columns", onSelect: () => void setEditorLayout("classic") },
+    ],
+  });
+  /** The full-page editor draws its own header; the page's header, tabs and caption card step aside. */
+  $: fullEditor = $editorLayout === "tasks" && activeTab === "outputs" && !!currentOutput;
 </script>
 
 <svelte:head>
@@ -572,6 +597,7 @@
 
 <div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && $editorLayout !== "tasks"}>
   <!-- Header: back · title · stage · more -->
+  {#if !fullEditor}
   <header class="editor-header">
     <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Konten</span></a>
     <h1 class="editor-title" title={content.title}>{content.title}</h1>
@@ -605,6 +631,7 @@
       </DropdownMenu.Root>
     </div>
   </header>
+  {/if}
 
   <!-- Notices: only real states -->
   {#if existingSourceNotice}
@@ -644,6 +671,7 @@
     </div>
   {/if}
 
+  {#if !fullEditor}
   <div class="editor-nav">
     {#if activeTab === "overview" || activeTab === "activity"}
       <button type="button" class="editor-subpage-back" on:click={() => (activeTab = "outputs")}><Icon name="arrow-left" size={15} />Kembali ke desain</button>
@@ -686,6 +714,7 @@
       </button>
     {/if}
   </div>
+  {/if}
 
   <div id="content-panel" role={activeTab === "outputs" || activeTab === "caption" || activeTab === "source" ? "tabpanel" : undefined} aria-labelledby={activeTab === "outputs" || activeTab === "caption" || activeTab === "source" ? `content-tab-${activeTab}` : undefined} class="editor-panel">
   {#if activeTab === "outputs"}
@@ -748,7 +777,7 @@
             {/key}
           {/if}
 
-          {#if currentCaption}
+          {#if currentCaption && !fullEditor}
             <section class="output-caption-preview" aria-labelledby="caption-preview-heading">
               <div class="output-caption-preview__head">
                 <h2 id="caption-preview-heading">Caption</h2>

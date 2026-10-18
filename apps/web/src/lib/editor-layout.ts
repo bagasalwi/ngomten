@@ -22,3 +22,17 @@ export function createEditorLayout(initial: EditorLayout): Writable<EditorLayout
 export function rememberEditorLayout(next: EditorLayout) {
   document.cookie = `${EDITOR_LAYOUT_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
 }
+
+/**
+ * What the full-page editor ("tasks" layout) shows in its own header, given by the content page:
+ * the title, a subtitle (output and template), the back link and the content's menu items.
+ */
+export const EDITOR_CHROME_CONTEXT = "editor-chrome";
+export interface EditorChromeItem { label: string; icon: string; onSelect: () => void }
+export interface EditorChrome {
+  title: string;
+  subtitle: string;
+  backHref: string;
+  onCaption: (() => void) | null;
+  items: EditorChromeItem[];
+}
