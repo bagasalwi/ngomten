@@ -910,6 +910,7 @@
                 bind:data
                 output={currentOutput}
                 {templates}
+                layerTemplates={data.layerTemplates || []}
                 {captions}
                 userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
                 renderState={currentRenderState}

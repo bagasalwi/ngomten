@@ -3,7 +3,7 @@ import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
 import { defaultRankingContent } from "./ranking-list";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list" | "pop-culture-spotlight" | "culture-collage";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
@@ -30,7 +30,7 @@ export function easyImageTemplate(id: unknown): ImageDesignDefinition | undefine
   return EASY_IMAGE_TEMPLATES.find((definition) => definition.id === id);
 }
 /** Empty cover for easy mode: the template's placeholder until the five fields are filled. */
-export function easyCoverContent(design: ImageDesignDefinition["design"], author = ""): Record<string, unknown> {
+export function easyCoverContent(design: ImageDesignDefinition["design"] | "layers", author = ""): Record<string, unknown> {
   // The ranking list keeps its rows in the cover content; it starts with the sample list.
   if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
@@ -48,7 +48,9 @@ export function isPopCultureReel(value: string): value is "pop-culture-spotlight
 export function editorialOutputDefaults(slug?: string): Record<string, unknown> {
   return getBuiltInTemplateDefaults(slug);
 }
-export function imageDesignForTemplate(id?: string): ImageDesignDefinition["design"] | undefined {
+export function imageDesignForTemplate(id?: string): ImageDesignDefinition["design"] | "layers" | undefined {
+  // Builder designs are not in IMAGE_DESIGNS (each one is listed from the workspace's own templates).
+  if (id === "tmpl_layers") return "layers";
   return IMAGE_DESIGNS.find(d => d.id === id)?.design;
 }
 export function resolveEditorialAsset<T extends { id: string; type: string; storageKey: string }>(reference: string | undefined, owned: T[]): T | undefined {

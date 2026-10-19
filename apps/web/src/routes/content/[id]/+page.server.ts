@@ -5,6 +5,7 @@ import { eq, desc, asc, inArray } from "drizzle-orm";
 import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listWorkspaceTemplates, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { listLayerTemplates } from "$lib/server/layer-templates";
 
 export const load: PageServerLoad = async ({ params, locals, cookies }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
@@ -61,6 +62,8 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
 
   // The catalogue with this workspace's defaults (editors read template.defaultConfig).
   const templates = await listWorkspaceTemplates(workspace.id);
+  // Template builder designs: single images can switch to one in the editor.
+  const layerTemplates = await listLayerTemplates(workspace.id);
   const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
 
   return {
@@ -75,6 +78,7 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
     publications,
     auditLogs,
     templates,
+    layerTemplates,
     socialAccounts,
     // The workspace caption profile's trigger word, shown in the caption form.
     captionTrigger: (await workspaceCaptionProfile(workspace.id)).profile.trigger || "",

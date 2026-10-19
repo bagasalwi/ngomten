@@ -248,6 +248,8 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
   // 3c. News templates
   const newsTemplates = [
     { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
+    // Renders every template builder design (layer_templates); hidden from the template lists.
+    { id: "tmpl_layers", name: "Template buatan", slug: "layers", type: "carousel" as const },
     { id: "tmpl_mokultur_news_poster_images", name: "News Poster", slug: "mokultur-news-poster-images", type: "carousel" as const },
     { id: "tmpl_mokultur_cinema_images", name: "Cinema", slug: "mokultur-cinema-images", type: "carousel" as const },
     { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", slug: "mokultur-notes-images", type: "carousel" as const },

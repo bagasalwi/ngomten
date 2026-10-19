@@ -1,0 +1,275 @@
+import { categoryLabels } from "./category-badges";
+import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
+import { editorialFontCss, EDITORIAL_FONT_OPTIONS } from "./editorial-style";
+import { EMPTY_BRAND, brandLogos, brandSocialFooterHtml, type WorkspaceBrand } from "./brand";
+import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
+import type { TemplateDefinition } from "./index";
+
+/**
+ * Layer templates: designs people draw in the template builder (/templates/builder) instead of
+ * code. A document is a list of absolutely placed layers on a 1080 px wide canvas; texts and
+ * photos can be bound to the content (title, category, source, the slide's images), so one design
+ * serves every content. The same HTML feeds the builder canvas, the editor preview, the browser
+ * export and the server render.
+ */
+export const LAYERS_TEMPLATE_ID = "tmpl_layers";
+export const LAYERS_TEMPLATE_SLUG = "layers";
+
+/**
+ * The one bank row every builder design renders through: an output keeps `templateId:
+ * "tmpl_layers"` and carries its own copy of the design in `config.layerDoc` (and the source in
+ * `config.layerTemplateId`), so a later edit of the master never changes finished content.
+ */
+export const LAYERS_TEMPLATE: TemplateDefinition = {
+  id: LAYERS_TEMPLATE_ID,
+  slug: LAYERS_TEMPLATE_SLUG,
+  name: "Template buatan",
+  type: "carousel",
+  renderer: "html",
+  dimensions: { width: 1080, height: 1350 },
+  slideTypes: {
+    cover: {
+      type: "cover",
+      name: "Halaman",
+      description: "Desain dari template builder.",
+      defaultContent: { badge: "", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50 },
+      fields: [
+        { key: "title", label: "Judul", type: "text", required: true },
+        { key: "subtitle", label: "Ringkasan", type: "text" },
+      ],
+    },
+  },
+};
+export const LAYER_FORMATS = {
+  "4:5": { width: 1080, height: 1350, label: "Feed 4:5" },
+  "1:1": { width: 1080, height: 1080, label: "Persegi 1:1" },
+  "9:16": { width: 1080, height: 1920, label: "Story 9:16" },
+} as const;
+export type LayerFormat = keyof typeof LAYER_FORMATS;
+export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer"] as const;
+export type LayerType = (typeof LAYER_TYPES)[number];
+/** What a text layer shows: its own text, or a field of the content. */
+export const TEXT_BINDINGS = { "": "Teks bebas", title: "Judul konten", subtitle: "Ringkasan", source: "Sumber / hak cipta", handle: "Akun sosial" } as const;
+export type TextBinding = keyof typeof TEXT_BINDINGS;
+/** The slide image a photo layer shows. */
+export const MEDIA_BINDINGS = { image: "Gambar utama", secondaryImage: "Gambar kedua" } as const;
+export type MediaBinding = keyof typeof MEDIA_BINDINGS;
+export const LAYER_FONT_IDS = EDITORIAL_FONT_OPTIONS.map((font) => font.id);
+export type Align = "left" | "center" | "right";
+
+export interface Layer {
+  id: string;
+  type: LayerType;
+  name: string;
+  x: number; y: number; w: number; h: number;
+  rot: number; opacity: number; hidden: boolean; locked: boolean;
+  fill: string; radius: number; stroke: string; strokeW: number; shadow: number;
+  // text and badge
+  text: string; bind: TextBinding; font: string; size: number; weight: number; color: string; emph: string;
+  align: Align; valign: "top" | "center" | "bottom"; lh: number; ls: number; upper: boolean; autoFit: boolean; pad: number;
+  gap: number; padX: number;
+  // image
+  media: MediaBinding; fit: "cover" | "contain"; fx: number; fy: number;
+  // logo
+  variant: "dual" | "mokultur" | "ngobrolin";
+}
+export interface LayerDoc {
+  version: 1;
+  format: LayerFormat;
+  background: string;
+  layers: Layer[];
+}
+
+export const MAX_LAYERS = 60;
+const COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+export const LAYER_DEFAULTS: Record<LayerType, Partial<Layer>> = {
+  rect: { w: 420, h: 300, fill: "#F1FF32", radius: 24 },
+  ellipse: { w: 320, h: 320, fill: "#FFFFFF" },
+  line: { w: 600, h: 6, fill: "#000000", radius: 3 },
+  text: { w: 860, h: 240, text: "Tulis teks di sini", size: 64, weight: 700, lh: 1.12, ls: -1, autoFit: true },
+  image: { w: 1080, h: 1080, fill: "#2A2D33", media: "image" },
+  badge: { w: 900, h: 44, size: 22, weight: 700, fill: "#F1FF32", radius: 8, gap: 12, padX: 14 },
+  logo: { w: 320, h: 80, variant: "dual", align: "center" },
+  footer: { w: 600, h: 34, size: 20, align: "right" },
+};
+const BASE: Omit<Layer, "id" | "type" | "name"> = {
+  x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, hidden: false, locked: false,
+  fill: "transparent", radius: 0, stroke: "#000000", strokeW: 0, shadow: 0,
+  text: "", bind: "", font: "inter", size: 40, weight: 700, color: "#000000", emph: "#000000",
+  align: "left", valign: "top", lh: 1.15, ls: 0, upper: false, autoFit: false, pad: 0, gap: 12, padX: 14,
+  media: "image", fit: "cover", fx: 50, fy: 50, variant: "dual",
+};
+export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer" };
+
+/** A new layer of `type` with its defaults, then `over`. */
+export function makeLayer(type: LayerType, over: Partial<Layer> = {}, id = `l${Math.random().toString(36).slice(2, 9)}`): Layer {
+  const name = over.name || (type === "text" && over.bind ? TEXT_BINDINGS[over.bind] : LAYER_NAMES[type]);
+  return { ...BASE, ...LAYER_DEFAULTS[type], ...over, id, type, name };
+}
+
+const num = (value: unknown, fallback: number, min: number, max: number) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const pick = <T extends string>(value: unknown, options: readonly T[], fallback: T): T => (options.includes(value as T) ? (value as T) : fallback);
+const color = (value: unknown, fallback: string) => (value === "transparent" || (typeof value === "string" && COLOR.test(value)) ? (value as string) : fallback);
+const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+
+/**
+ * A clean copy of an untrusted document (the builder's save, a stored row): unknown keys dropped,
+ * numbers clamped, colours and choices checked. Returns an error for what cannot be repaired.
+ */
+export function normalizeLayerDoc(input: unknown): { doc: LayerDoc } | { error: string } {
+  if (!input || typeof input !== "object") return { error: "Template kosong." };
+  const raw = input as Record<string, any>;
+  const format = pick(raw.format, Object.keys(LAYER_FORMATS) as LayerFormat[], "4:5");
+  if (!Array.isArray(raw.layers)) return { error: "Daftar layer tidak ada." };
+  if (raw.layers.length > MAX_LAYERS) return { error: `Maksimal ${MAX_LAYERS} layer.` };
+  const { height } = LAYER_FORMATS[format];
+  const seen = new Set<string>();
+  const layers: Layer[] = [];
+  for (const item of raw.layers) {
+    if (!item || typeof item !== "object" || !(LAYER_TYPES as readonly string[]).includes(item.type)) continue;
+    const type = item.type as LayerType;
+    let id = str(item.id, 24).replace(/[^A-Za-z0-9_-]/g, "");
+    if (!id || seen.has(id)) id = `l${layers.length}${Math.random().toString(36).slice(2, 6)}`;
+    seen.add(id);
+    const d = makeLayer(type, {}, id);
+    layers.push({
+      id, type, name: str(item.name, 60) || d.name,
+      x: num(item.x, d.x, -2000, 3000), y: num(item.y, d.y, -2000, height + 2000),
+      w: num(item.w, d.w, 1, 4000), h: num(item.h, d.h, 1, 4000),
+      rot: num(item.rot, 0, -360, 360), opacity: num(item.opacity, 1, 0, 1),
+      hidden: item.hidden === true, locked: item.locked === true,
+      fill: color(item.fill, d.fill), radius: num(item.radius, d.radius, 0, 2000), stroke: color(item.stroke, d.stroke),
+      strokeW: num(item.strokeW, 0, 0, 200), shadow: num(item.shadow, 0, 0, 200),
+      text: str(item.text, 500), bind: pick(item.bind, Object.keys(TEXT_BINDINGS) as TextBinding[], ""),
+      font: pick(item.font, LAYER_FONT_IDS, "inter"), size: num(item.size, d.size, 6, 600), weight: num(item.weight, d.weight, 100, 900),
+      color: color(item.color, d.color), emph: color(item.emph, d.emph),
+      align: pick(item.align, ["left", "center", "right"] as const, d.align), valign: pick(item.valign, ["top", "center", "bottom"] as const, "top"),
+      lh: num(item.lh, d.lh, .6, 3), ls: num(item.ls, d.ls, -20, 40), upper: item.upper === true, autoFit: item.autoFit === true,
+      pad: num(item.pad, 0, 0, 400), gap: num(item.gap, d.gap, 0, 200), padX: num(item.padX, d.padX, 0, 200),
+      media: pick(item.media, Object.keys(MEDIA_BINDINGS) as MediaBinding[], "image"), fit: pick(item.fit, ["cover", "contain"] as const, "cover"),
+      fx: num(item.fx, 50, 0, 100), fy: num(item.fy, 50, 0, 100),
+      variant: pick(item.variant, ["dual", "mokultur", "ngobrolin"] as const, "dual"),
+    });
+  }
+  return { doc: { version: 1, format, background: color(raw.background, "#FFFFFF"), layers } };
+}
+
+/** The canvas size of a document. */
+export const layerDocSize = (doc: Pick<LayerDoc, "format">) => LAYER_FORMATS[doc.format] || LAYER_FORMATS["4:5"];
+/** Whether a document draws the slide's second image (the editor then offers that slot). */
+export const layerDocUsesSecondImage = (doc: LayerDoc) => doc.layers.some((l) => l.type === "image" && l.media === "secondaryImage" && !l.hidden);
+
+export interface LayersRenderInput {
+  doc: LayerDoc;
+  /** The slide content: title, subtitle, badge, source, cropX/cropY, secondaryCropX/Y. */
+  content: Record<string, any>;
+  images: { primary?: string; secondary?: string };
+  brand?: WorkspaceBrand;
+  logoUrl?: string;
+  logoAltUrl?: string;
+  footerUrl?: string;
+  fontOrigin?: string;
+  imageSlots?: boolean;
+  slideId?: string;
+}
+
+/** 1080 px canvas units as container widths, so the design scales with its frame. */
+const u = (px: number) => `${+(px / 10.8).toFixed(4)}cqw`;
+const fontStack = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+const flex = (align: string) => (align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start");
+
+/** The text a layer shows for this content. */
+export function layerText(layer: Layer, content: Record<string, any>, brand: WorkspaceBrand = EMPTY_BRAND): string {
+  if (layer.bind === "handle") return brand.instagram || "";
+  if (layer.bind) return String(content[layer.bind] ?? "");
+  return layer.text;
+}
+
+export function renderLayersHtml(input: LayersRenderInput): string {
+  const { doc, content } = input;
+  const brand = input.brand || EMPTY_BRAND;
+  const size = layerDocSize(doc);
+  const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
+  const body = doc.layers.filter((l) => !l.hidden).map((l) => layerHtml(l, input, brand, slots)).join("");
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+${editorialFontCss(input.fontOrigin)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
+main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};overflow:hidden}
+.ly{position:absolute;transform-origin:50% 50%}
+.ly>img{display:block;width:100%;height:100%;border-radius:inherit}
+.tx{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden}
+.tx>div{white-space:pre-wrap;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;align-content:flex-start;width:100%;height:100%;overflow:hidden}
+.chips>span{display:inline-flex;align-items:center;line-height:1;white-space:nowrap}
+.logos{display:flex;align-items:center;width:100%;height:100%}
+.logos img{height:100%;max-width:100%;object-fit:contain;flex:none}
+.foot{display:flex;align-items:center;width:100%;height:100%;overflow:hidden}
+.foot img{height:100%;max-width:100%;object-fit:contain}
+</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${doc.background}">${body}</main>${FIT_SCRIPT}</body></html>`;
+}
+
+function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {
+  const box = [`left:${u(l.x)}`, `top:${u(l.y)}`, `width:${u(l.w)}`, `height:${u(l.h)}`];
+  if (l.rot) box.push(`transform:rotate(${l.rot}deg)`);
+  if (l.opacity < 1) box.push(`opacity:${l.opacity}`);
+  const frame = () => {
+    const out = [`border-radius:${l.type === "ellipse" ? "50%" : u(l.radius)}`];
+    if (l.fill !== "transparent") out.push(`background:${l.fill}`);
+    if (l.strokeW) out.push(`box-shadow:inset 0 0 0 ${u(l.strokeW)} ${l.stroke}`);
+    if (l.shadow) out.push(`filter:drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))`);
+    return out;
+  };
+  const open = (styles: string[], extra = "") => `<div class="ly" data-layer="${esc(l.id)}"${extra} style="${[...box, ...styles].join(";")}">`;
+  switch (l.type) {
+    case "rect": case "ellipse": case "line":
+      return `${open(frame())}</div>`;
+    case "image": {
+      const primary = l.media === "image";
+      const src = primary ? input.images.primary : input.images.secondary;
+      // The editor's focus point (cropX/cropY) wins over the layer's own.
+      const fx = num(primary ? input.content.cropX : input.content.secondaryCropX, l.fx, 0, 100);
+      const fy = num(primary ? input.content.cropY : input.content.secondaryCropY, l.fy, 0, 100);
+      const styles = [...frame(), "overflow:hidden"];
+      const attrs = slideSlotAttrs(slots, l.media, MEDIA_BINDINGS[l.media], !src, { optional: !primary });
+      const inner = src
+        ? `<img src="${esc(src)}" alt="" style="object-fit:${l.fit};object-position:${fx}% ${fy}%">${l.strokeW ? `<div style="position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 ${u(l.strokeW)} ${l.stroke}"></div>` : ""}`
+        : imageSlotPlaceholder(slots.on, "inset:0", l.w * l.h > 250000 ? "lg" : "md");
+      return `${open(styles.filter((s) => !(src && s.startsWith("box-shadow"))), attrs)}${inner}</div>`;
+    }
+    case "text": {
+      const text = layerText(l, input.content, brand);
+      const strong = Math.min(900, l.weight + 200);
+      const tx = `justify-content:${l.valign === "center" ? "center" : l.valign === "bottom" ? "flex-end" : "flex-start"};padding:${u(l.pad)}`;
+      const type = `font-family:${fontStack(l.font)};font-size:${u(l.size)};font-weight:${l.weight};color:${l.color};text-align:${l.align};line-height:${l.lh};letter-spacing:${u(l.ls)}${l.upper ? ";text-transform:uppercase" : ""}`;
+      const html = formatEditorialText(text).replace(/<strong>/g, `<strong style="font-weight:${strong};color:${l.emph}">`);
+      const fit = l.autoFit ? ` data-fit="${Math.max(12, Math.round(l.size * .4))}"` : "";
+      return `${open(frame())}<div class="tx" style="${tx}"><div${fit} style="${type}">${html}</div></div></div>`;
+    }
+    case "badge": {
+      const labels = categoryLabels(String(input.content.badge ?? ""), "");
+      const chip = `height:100%;padding:0 ${u(l.padX)};background:${l.fill === "transparent" ? "none" : l.fill};color:${l.color};border-radius:${u(l.radius)};font:${l.weight} ${u(l.size)} ${fontStack(l.font)}${l.upper ? ";text-transform:uppercase" : ""}`;
+      return `${open([])}<div class="chips" style="gap:${u(l.gap)};justify-content:${flex(l.align)}">${labels.map((label) => `<span style="${chip}">${esc(label)}</span>`).join("")}</div></div>`;
+    }
+    case "logo": {
+      const logos = brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, l.variant);
+      return `${open([])}<div class="logos" style="gap:${u(Math.round(l.h * .3))};justify-content:${flex(l.align)}">${logos.map((logo) => `<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("")}</div></div>`;
+    }
+    case "footer": {
+      const inner = input.footerUrl
+        ? `<img src="${esc(input.footerUrl)}" alt="">`
+        : brandSocialFooterHtml(brand, { fontSize: u(l.size), color: l.color, justify: flex(l.align) });
+      return `${open([])}<div class="foot" style="justify-content:${flex(l.align)};color:${l.color}">${inner}</div></div>`;
+    }
+  }
+}
+
+/** Posted to the parent frame (the builder) after fitting: shown sizes and overflowing layers. */
+export const LAYERS_FIT_MESSAGE = "mokusocial:layers-fit";
+// Auto-fit texts shrink until they fit their box (down to data-fit px); the renderers wait for
+// layoutReady because <main> carries data-adaptive-frame.
+// The builder hears which texts still spill over and at what size each one ended up.
+const FIT_SCRIPT = `<script>(async()=>{const sizes={},over=[];try{await document.fonts.ready;const main=document.querySelector("main");const k=(main&&main.clientWidth||1080)/1080;for(const el of document.querySelectorAll(".tx>div")){const box=el.parentElement,cs=getComputedStyle(box);const room=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);let size=parseFloat(getComputedStyle(el).fontSize);if(el.dataset.fit){const min=Number(el.dataset.fit)*k;for(let i=0;i<80&&el.offsetHeight>room+.5&&size>min;i++){size=Math.max(min,size-Math.max(.5,size*.03));el.style.fontSize=size+"px"}}const id=box.closest("[data-layer]")?.dataset.layer;if(id){sizes[id]=Math.round(size/k);if(el.offsetHeight>room+1)over.push(id)}}}catch(e){console.warn("Layer fit failed",e)}finally{document.body.dataset.layoutReady="true";try{if(parent!==window)parent.postMessage({type:${JSON.stringify("mokusocial:layers-fit")},sizes,over},"*")}catch{}}})();</script>`;

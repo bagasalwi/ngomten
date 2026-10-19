@@ -8,7 +8,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -63,7 +63,10 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
   const design = imageDesignForTemplate(output.templateId || "");
   const dimensions = templateRegistry.get(output.templateId || "")?.dimensions;
   // Ranking List picks its canvas (4:5 or 9:16) in the page style; the others have the template's.
-  const canvasFor = (style: Record<string, any>) => design === "ranking-list" ? rankingCanvasSize(style) : { width: dimensions?.width || 1080, height: dimensions?.height || 1350 };
+  const layerDoc = design === "layers" ? normalizeLayerDoc((output.config as Record<string, any>)?.layerDoc) : null;
+  const canvasFor = (style: Record<string, any>) => design === "ranking-list" ? rankingCanvasSize(style)
+    : layerDoc && "doc" in layerDoc ? layerDocSize(layerDoc.doc)
+    : { width: dimensions?.width || 1080, height: dimensions?.height || 1350 };
   const { width, height } = canvasFor(mergeSlideStyle(output.config as Record<string, any>, slides[0].styleOverrides as Record<string, any>));
   const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
   const sourceAssetMap = new Map(sourceAssets.map((asset) => [asset.id, storage.getUrl(asset.storageKey)]));
@@ -104,7 +107,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const pageType = slide.templateSlideType;
       const pageDesign = Boolean(design) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design!);
       const photoOptional = pageDesign && (pageType === "textOnly" || (["quote", "closing"].includes(pageType) && (design === "classic" || slideData.pageLayout === true)));
-      if (design && !ranking && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
+      // Builder designs may have no photo layer at all.
+      if (design && !ranking && design !== "layers" && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
       if (rankingIssue) throw new Error(rankingIssue);
       const rows: any[] = ranking && Array.isArray(slideData.rows) ? slideData.rows : [];
@@ -125,7 +129,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               primary: imageUrl,
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
-              secondary: design === "spotlight" || design === "news-new" || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
+              secondary: design === "spotlight" || design === "news-new" || (design === "layers" && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
               tertiary: design === "news-new" || (pageDesign && pageType === "grid4") ? await resolveImage(slideData.tertiaryImage) : undefined,
               quaternary: pageDesign && pageType === "grid4" ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,

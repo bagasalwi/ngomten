@@ -4,6 +4,8 @@
   import { toast } from "svelte-sonner";
   import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults } from "@mokusocial/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
+  import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
+  import { LAYER_FORMATS, type LayerDoc } from "@mokusocial/template-engine";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
@@ -78,6 +80,19 @@
     }
   }
 
+  // Template builder designs of this workspace.
+  type LayerRow = { id: string; name: string; doc: LayerDoc; updatedAt: string | Date };
+  const layerTemplates = $derived((data.layerTemplates || []) as LayerRow[]);
+  let deleting = $state<LayerRow | null>(null);
+  let deleteOpen = $state(false);
+  function askDelete(template: LayerRow) { deleting = template; deleteOpen = true; }
+  async function confirmDelete() {
+    if (!deleting) return;
+    const template = deleting;
+    deleteOpen = false;
+    await run(template.id, () => call(`/api/layer-templates/${template.id}`, "DELETE", {}), `“${template.name}” dihapus. Konten yang sudah dibuat dengannya tetap utuh.`);
+  }
+
   let bankOpen = $state(false);
   let bankFilter = $state("all");
   const bankVisible = $derived(addable.filter((template) => bankFilter === "all" || template.type === bankFilter));
@@ -97,6 +112,39 @@
     {/snippet}
   </PageHeader>
 
+  <section class="grid gap-3" aria-labelledby="layer-templates-heading">
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      <div class="grid gap-0.5">
+        <h2 id="layer-templates-heading" class="text-base font-semibold">Template buatan</h2>
+        <p class="text-muted-foreground text-sm">Desain gambar tunggal yang kamu gambar sendiri: kotak, bentuk, teks, dan foto yang terisi dari konten.</p>
+      </div>
+      <Button href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
+    </div>
+    {#if layerTemplates.length}
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {#each layerTemplates as template (template.id)}
+          <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Template ${template.name}`}>
+            <a href={`/templates/builder/${template.id}`} class="bg-muted grid h-72 place-items-center border-b p-4" aria-label={`Edit ${template.name}`}>
+              <span class="pointer-events-none block h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${LAYER_FORMATS[template.doc.format].width} / ${LAYER_FORMATS[template.doc.format].height}`}><LayerTemplatePreview doc={template.doc} /></span>
+            </a>
+            <div class="grid flex-1 content-start gap-1 p-4">
+              <h3 class="font-semibold">{template.name}</h3>
+              <p class="text-muted-foreground text-xs">Gambar tunggal · {LAYER_FORMATS[template.doc.format].label} · {template.doc.layers.length} layer</p>
+            </div>
+            <div class="flex gap-2 border-t p-3">
+              <Button variant="outline" class="flex-1" href={`/content/new?mode=template&layer=${template.id}`}><Icon name="plus" />Buat konten</Button>
+              <Button variant="outline" href={`/templates/builder/${template.id}`}><Icon name="edit" />Edit</Button>
+              <Button variant="outline" size="icon" aria-label={`Hapus ${template.name}`} disabled={!!busy} onclick={() => askDelete(template)}><Icon name="trash" /></Button>
+            </div>
+          </article>
+        {/each}
+      </div>
+    {:else}
+      <div class="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">Belum ada template buatan. Klik <strong class="text-foreground">Buat template</strong> untuk mulai dari contoh desain.</div>
+    {/if}
+  </section>
+
+  <h2 class="text-base font-semibold">Template bawaan</h2>
   <div class="flex flex-wrap items-center gap-2">
     <Segmented label="Filter format template" items={FORMATS} bind:value={filter} />
     <span class="text-muted-foreground ml-auto text-sm tabular-nums">{mine.length} template aktif · {addable.length} lagi di bank</span>
@@ -193,3 +241,16 @@
 <style>
   .catalog-frame :global(.template-preview-placeholder) { height: 100%; max-height: none; border: 1px dashed var(--border); border-radius: .5rem; }
 </style>
+
+<Dialog.Root bind:open={deleteOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Hapus “{deleting?.name}”?</Dialog.Title>
+      <Dialog.Description>Template hilang dari daftar dan tidak bisa dipakai untuk konten baru. Konten yang sudah dibuat dengannya tetap bisa diedit dan dirender.</Dialog.Description>
+    </Dialog.Header>
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => (deleteOpen = false)}>Batal</Button>
+      <Button variant="destructive" onclick={confirmDelete}>Hapus template</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>

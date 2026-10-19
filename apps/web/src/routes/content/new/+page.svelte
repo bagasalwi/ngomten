@@ -2,7 +2,8 @@
   import { goto } from "$app/navigation";
   import { onMount, untrack } from "svelte";
   import { page } from "$app/stores";
-  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, imageDesignForTemplate, resolveTemplateConfig } from "@mokusocial/template-engine";
+  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, imageDesignForTemplate, resolveTemplateConfig, type LayerDoc } from "@mokusocial/template-engine";
+  import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
@@ -24,6 +25,7 @@
   let { data = {} }: {
     data?: {
       templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[];
+      layerTemplates?: Array<{ id: string; name: string; doc: LayerDoc }>;
 
     };
   } = $props();
@@ -44,13 +46,16 @@
   const easyTemplates = $derived(enabledRows
     .map((row) => ({ row, template: EASY_IMAGE_TEMPLATES.find((item) => item.id === row.id) }))
     .filter((entry): entry is { row: WorkspaceTemplateChoice; template: (typeof EASY_IMAGE_TEMPLATES)[number] } => Boolean(entry.template))
-    .map(({ row, template }) => ({ id: template.id, design: template.design, name: row.name || template.name })));
+    .map(({ row, template }) => ({ id: template.id as string, design: template.design as string, name: row.name || template.name, doc: undefined as LayerDoc | undefined }))
+  );
+  // The workspace's own designs (template builder) come first, as "layer:<id>".
+  const layerChoices = $derived((data.layerTemplates || []).map((template) => ({ id: `layer:${template.id}`, design: "layers", name: template.name, doc: template.doc as LayerDoc })));
   const carouselTemplates = $derived(enabledRows
     .map((row) => ({ row, design: IMAGE_DESIGNS.find((item) => item.id === row.id && (item.allowedModes as readonly string[]).includes("carousel")) }))
     .filter((entry) => Boolean(entry.design) && imageDesignForTemplate(entry.row.id))
     .map(({ row, design }) => ({ id: row.id, design: imageDesignForTemplate(row.id)!, name: row.name || design!.name })));
-  const shownTemplates = $derived(templateFormat === "carousel" ? carouselTemplates : easyTemplates);
-  let easyTemplateId = $state(untrack(() => easyTemplates[0]?.id || ""));
+  const shownTemplates = $derived(templateFormat === "carousel" ? carouselTemplates : [...layerChoices, ...easyTemplates]);
+  let easyTemplateId = $state(untrack(() => layerChoices[0]?.id || easyTemplates[0]?.id || ""));
   $effect.pre(() => {
     if (!shownTemplates.some((template) => template.id === easyTemplateId)) easyTemplateId = shownTemplates[0]?.id || "";
   });
@@ -111,6 +116,8 @@
     if (mode === "template" && params.get("imageMode") === "carousel") templateFormat = "carousel";
     const picked = (mode === "template" && templateFormat === "carousel" ? carouselTemplates : easyTemplates).find((item) => item.id === params.get("template"));
     if (mode === "template" && picked) easyTemplateId = picked.id;
+    const layer = params.get("layer");
+    if (mode === "template" && layer && layerChoices.some((item) => item.id === `layer:${layer}`)) { templateFormat = "single"; easyTemplateId = `layer:${layer}`; }
     const nextImageMode = params.get("imageMode");
     if (nextImageMode === "single" || nextImageMode === "carousel") imageMode = nextImageMode;
     const template = IMAGE_DESIGNS.find((item) => item.id === params.get("template") && item.allowedModes.includes(imageMode));
@@ -122,7 +129,9 @@
     if (!easyTemplateId) { errorMessage = "Pilih template terlebih dahulu."; return; }
     isSubmitting = true;
     try {
-      const response = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceType: "template", imageTemplateId: easyTemplateId, imageMode: templateFormat }) });
+      const response = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(easyTemplateId.startsWith("layer:")
+        ? { sourceType: "template", imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId: easyTemplateId.slice(6), imageMode: "single" }
+        : { sourceType: "template", imageTemplateId: easyTemplateId, imageMode: templateFormat }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || "Gagal membuat konten dari template.");
       await goto(`/content/${body.content.id}${body.outputs?.[0]?.id ? `?output=${body.outputs[0].id}` : ""}`);
@@ -261,9 +270,14 @@
               <button type="button" aria-pressed={selected} onclick={() => (easyTemplateId = template.id)} ondblclick={startFromTemplate}
                 class={cn("bg-card hover:border-foreground/30 grid min-w-0 content-start gap-2 rounded-lg border p-2 text-left", selected && "border-foreground ring-foreground ring-1")}>
                 <span class="pointer-events-none block overflow-hidden rounded-md" aria-hidden="true">
-                  <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{ design: template.design, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
+                  {#if "doc" in template && template.doc}
+                    <LayerTemplatePreview doc={template.doc} />
+                  {:else}
+                    <ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={{ design: template.design as any, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
+                  {/if}
                 </span>
                 <strong class="block truncate text-xs font-semibold">{template.name}</strong>
+                {#if template.design === "layers"}<span class="text-muted-foreground -mt-1 block text-[11px]">Template buatan</span>{/if}
               </button>
             {/each}
           </div>

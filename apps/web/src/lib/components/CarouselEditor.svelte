@@ -5,7 +5,7 @@
   import { onMount, tick } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -14,6 +14,7 @@
   import BrandKitApply from "./BrandKitApply.svelte";
   import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
@@ -41,6 +42,8 @@
   export let data: any;
   export let output: any;
   export let templates: any[] = [];
+  /** The workspace's template builder designs (single images can switch to them). */
+  export let layerTemplates: Array<{ id: string; name: string; doc: LayerDoc; updatedAt?: string | Date }> = [];
   export let captions: any[] = [];
   export let userRole = "editor";
   export let renderState: OutputRenderState = "idle";
@@ -59,6 +62,15 @@
   $: design = imageDesignForTemplate(output?.templateId);
   $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
   $: isSingleImage = design === "single-image";
+  // Template builder design: its copy of the document lives in the output config.
+  $: isLayers = design === "layers";
+  $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
+  $: layerSize = layerDoc ? layerDocSize(layerDoc) : null;
+  $: layerSource = isLayers ? layerTemplates.find((item) => item.id === output?.config?.layerTemplateId) ?? null : null;
+  /** The saved template differs from this output's copy (it was edited after this content was made). */
+  $: layerOutdated = Boolean(layerSource && layerDoc && JSON.stringify(layerSource.doc) !== JSON.stringify(layerDoc));
+  /** One page only: no "Tambah halaman", no page moves. */
+  $: singlePage = isComposition || isLayers;
   $: currentUserName = $page.data?.user?.name || $page.data?.user?.username || "";
   // Single image: a cover without a byline yet starts with the signed-in user's name.
   $: if (isSingleImage && currentSlide?.templateSlideType === "cover" && currentSlide.content.author === undefined && currentUserName) {
@@ -70,7 +82,7 @@
   $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images" || isRanking;
   $: rankingStyle = isRanking && currentSlide ? mergeSlideStyle(output?.config, currentSlide.styleOverrides) : {};
   $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
-  $: canvasRatio = isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : "4 / 5";
+  $: canvasRatio = isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : layerSize ? `${layerSize.width} / ${layerSize.height}` : "4 / 5";
   /** What blocks the render (rows, values), then what does not fit in the preview. */
   $: rankingIssue = isRanking && currentSlide ? rankingContentIssue(currentSlide.content, rankingStyle) || layoutIssue : "";
   let layoutIssue = "";
@@ -123,8 +135,11 @@
     .flatMap((definition) => {
       const template = templates.find((item) => item.id === definition.id && item.isActive && item.type === "carousel");
       return template ? [{ ...template, label: definition.name }] : [];
-    });
-  $: activeTemplateLabel = carouselTemplateOptions.find((t) => t.id === output.templateId)?.label || "Template";
+    })
+    // Builder designs, as "layer:<id>" (one bank id renders them all).
+    .concat(currentImageMode === "single" ? layerTemplates.map((item) => ({ id: `layer:${item.id}`, label: item.name, doc: item.doc, defaultConfig: {} })) : []);
+  $: selectedTemplateValue = isLayers ? `layer:${output?.config?.layerTemplateId || ""}` : output?.templateId || "";
+  $: activeTemplateLabel = carouselTemplateOptions.find((t) => t.id === selectedTemplateValue)?.label || (isLayers ? output?.config?.layerTemplateName || "Template buatan" : "Template");
 
   // --- Slide selection ---
   let selectedSlideId = "";
@@ -353,12 +368,14 @@
   let carouselTemplateError = false;
 
   async function selectCarouselTemplate(nextTemplateId: string) {
-    if (isChangingCarouselTemplate || !nextTemplateId || nextTemplateId === output.templateId) return;
+    if (isChangingCarouselTemplate || !nextTemplateId || nextTemplateId === selectedTemplateValue) return;
     const template = carouselTemplateOptions.find((item) => item.id === nextTemplateId);
     if (!template) return;
+    const layerTemplateId = nextTemplateId.startsWith("layer:") ? nextTemplateId.slice(6) : "";
 
     const currentConfig = output.config || {};
-    const generatedOutputNames = IMAGE_DESIGNS.flatMap((definition) => [`Gambar Tunggal: ${definition.name}`, `Carousel: ${definition.name}`]);
+    const generatedOutputNames = [...IMAGE_DESIGNS.map((definition) => definition.name), ...layerTemplates.map((item) => item.name), currentConfig.layerTemplateName]
+      .filter(Boolean).flatMap((name) => [`Gambar Tunggal: ${name}`, `Carousel: ${name}`]);
     const nextOutputName = generatedOutputNames.includes(output.name)
       ? `${currentImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${template.label}`
       : undefined;
@@ -372,7 +389,9 @@
     carouselTemplateError = false;
     try {
       await slideContentSave;
-      await onSaveOutputConfig({
+      // A builder design: the server copies the document from the workspace's template.
+      if (layerTemplateId) await onSaveOutputConfig({ ...preservedConfig, imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId, autoGenerated: false }, LAYERS_TEMPLATE_ID, nextOutputName);
+      else await onSaveOutputConfig({
         ...getBuiltInTemplateDefaults(nextTemplateId),
         ...(template.defaultConfig || {}),
         ...preservedConfig,
@@ -389,6 +408,22 @@
       carouselTemplateMessage = error instanceof Error ? error.message : "Gagal mengganti template.";
     } finally {
       isChangingCarouselTemplate = false;
+    }
+  }
+
+  /** Builder designs: take the template's latest saved version (texts and images stay). */
+  let refreshingLayer = false;
+  async function refreshLayerDesign() {
+    if (!isLayers || refreshingLayer) return;
+    refreshingLayer = true;
+    try {
+      await slideContentSave;
+      await onSaveOutputConfig({ ...(output.config || {}), refreshLayerDoc: true }, LAYERS_TEMPLATE_ID);
+      toast("Desain diperbarui ke versi terbaru template.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Desain gagal diperbarui.");
+    } finally {
+      refreshingLayer = false;
     }
   }
 
@@ -464,6 +499,8 @@
     : null;
   // Width ÷ height of each photo's frame, so the focus pad shows the real crop.
   function slotAspect(key: string): number {
+    const photo = layerDoc?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
+    if (photo) return photo.w / photo.h;
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
     if (type === "twoImage") return 982 / 430;
@@ -484,7 +521,10 @@
   // Older Editorial V1 quote/closing slides keep the design's own photo; gallery pages are marked pageLayout.
   $: pagePhotos = currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
     ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
-  $: mediaSlotDefs = !currentSlide ? [] : pagePhotos ?? [
+  // Builder designs: one slot per image their photo layers show.
+  $: layerSlotDefs = layerDoc ? (["image", "secondaryImage"] as const).filter((key) => layerDoc!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
+    .map((key) => ({ key, label: key === "image" ? "Foto utama" : "Foto kedua", removable: key !== "image" })) : null;
+  $: mediaSlotDefs = !currentSlide ? [] : layerSlotDefs ?? pagePhotos ?? [
     { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
     ...(mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? [{ key: "secondaryImage", label: "Foto 2" }]
       : mediaLayoutValue === "circle" ? [{ key: "secondaryImage", label: "Foto bulat" }]
@@ -657,7 +697,7 @@
         <button type="button" aria-label="Halaman berikutnya" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
       </div>
     {:else}
-      <span class="text-muted-foreground text-xs tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : "1080 × 1350"}</span>
+      <span class="text-muted-foreground text-xs tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : layerSize ? `${layerSize.width} × ${layerSize.height}` : "1080 × 1350"}</span>
     {/if}
   </svelte:fragment>
 
@@ -669,7 +709,7 @@
 
   <svelte:fragment slot="menu">
     <MoreMenu label="Opsi carousel">
-      {#if !isComposition}
+      {#if !singlePage}
         <button type="button" role="menuitem" on:click={() => (addSlideOpen = true)}><Icon name="plus" size={16} />Tambah halaman…</button>
         {#if currentSlide}<button type="button" role="menuitem" on:click={() => handleDuplicateSlide(currentSlide.id)}><Icon name="copy" size={16} />Duplikat halaman ini</button>{/if}
         {#if currentSlide && currentSlides.length > 1}
@@ -680,9 +720,13 @@
           <button type="button" role="menuitem" disabled={Boolean(deletingSlideId)} on:click={() => handleDeleteSlide(currentSlide.id)}><Icon name="trash" size={16} />Hapus halaman ini</button>
         {/if}
       {/if}
+      {#if isLayers}
+        {#if userRole === "admin" && layerSource}<a role="menuitem" href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={16} />Edit template “{layerSource.name}”</a>{/if}
+      {:else}
       <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
-      {#if userRole === "admin"}
-        {#if !isComposition}<hr />{/if}
+      {/if}
+      {#if userRole === "admin" && !isLayers}
+        {#if !singlePage}<hr />{/if}
         <button type="button" role="menuitem" disabled={isSavingCarouselDefault} on:click={saveCarouselDefault}><Icon name="templates" size={16} />{isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
       {/if}
     </MoreMenu>
@@ -709,7 +753,7 @@
   <svelte:fragment slot="preview">
     <div class="carousel-preview-heading">
       <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideTypeLabel(currentSlide.templateSlideType)}` : ""}</span>
-      {#if !isComposition && currentSlide}
+      {#if !singlePage && currentSlide}
         <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat"><Icon name="copy" size={14} /></button>
@@ -826,7 +870,7 @@
             </button>
           </div>
         {/each}
-        {#if !isComposition}
+        {#if !singlePage}
           <div class="carousel-add-tile" role="listitem">
             <button type="button" class="carousel-slide-select" aria-label="Tambah halaman" on:click={() => (addSlideOpen = true)}>
               <span class="carousel-add-tile__box" style:aspect-ratio={canvasRatio}><Icon name="plus" size={18} /></span>
@@ -843,8 +887,14 @@
       <section class="ins-section carousel-template-panel" aria-labelledby="carousel-template-heading">
         <div class="ins-heading"><h3 id="carousel-template-heading">Template {currentImageMode === "single" ? "gambar" : "carousel"}</h3><span class="text-muted-foreground text-xs">{carouselTemplateOptions.length} desain</span></div>
         <p class="text-muted-foreground text-xs">Mengganti template tidak menghapus teks, gambar, atau urutan halaman.</p>
+        {#if layerOutdated}
+          <div class="layer-refresh" role="status">
+            <span>Template “{layerSource?.name}” sudah diubah sejak konten ini dibuat.</span>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru</button>
+          </div>
+        {/if}
         <label for="carousel-template-select" class="ins-label">Pilih template
-          <select id="carousel-template-select" value={output.templateId || ""} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="{ui.select}">
+          <select id="carousel-template-select" value={selectedTemplateValue} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="{ui.select}">
             {#each carouselTemplateOptions as template}<option value={template.id}>{template.label}</option>{/each}
           </select>
         </label>
@@ -852,9 +902,9 @@
         {#if carouselTemplateMessage}<p class="text-muted-foreground text-xs" class:text-destructive={carouselTemplateError} role="status">{carouselTemplateMessage}</p>{/if}
         <div class="template-reference-grid">
           {#each carouselTemplateOptions as template}
-            <button type="button" class="template-reference" aria-label={`Gunakan ${template.label}`} aria-pressed={output.templateId === template.id} disabled={isChangingCarouselTemplate} on:click={() => selectCarouselTemplate(template.id)}>
+            <button type="button" class="template-reference" aria-label={`Gunakan ${template.label}`} aria-pressed={selectedTemplateValue === template.id} disabled={isChangingCarouselTemplate} on:click={() => selectCarouselTemplate(template.id)}>
               <div class="template-reference-art" aria-hidden="true" inert>
-                <ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(template.id)!, style:{...getBuiltInTemplateDefaults(template.id), ...getBuiltInTemplateDefaults(template.id).editorialStyle as object}}} /></ScaledPreview>
+                {#if "doc" in template && template.doc}<LayerTemplatePreview doc={template.doc} baseWidth={120} />{:else}<ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(template.id)!, style:{...getBuiltInTemplateDefaults(template.id), ...getBuiltInTemplateDefaults(template.id).editorialStyle as object}}} /></ScaledPreview>{/if}
               </div>
               <strong>{template.label}</strong>
             </button>
@@ -891,7 +941,7 @@
                 emphasis="huruf tebal berwarna penekanan"
                 hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
-                advanced={design ? titleAdvanced : undefined}
+                advanced={design && !isLayers ? titleAdvanced : undefined}
               />
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label" data-task="teks">Fakta singkat
@@ -1038,7 +1088,7 @@
               {/each}
               <p class="text-muted-foreground text-xs">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
             {:else}
-              <MediaPanel title={`Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={mediaLayoutValue}
+              <MediaPanel title={isLayers ? "Foto" : `Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={isLayers ? undefined : mediaLayoutValue}
                 layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}
                 circlePosition={currentSlide.content.circlePosition || "bottom-right"}
                 fit={(currentEditorialControls as any)?.mediaFit === "contain" ? "contain" : "cover"}
@@ -1048,18 +1098,27 @@
                 onFocus={focusSlot}
                 onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
                 onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
-                onFit={currentSlide.templateSlideType === "fullImage" ? undefined : (fit) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaFit: fit })}
-                onRadius={currentSlide.templateSlideType === "fullImage" ? undefined : (radius) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaRadius: radius })} />
+                onFit={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (fit) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaFit: fit })}
+                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (radius) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaRadius: radius })} />
             {/if}
           </section>
 
-          {#if currentSlide.templateSlideType !== "fullImage"}
+          {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
               <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}
 
+        {#if isLayers}
+          <!-- A builder design draws its own look: warna, huruf and posisi are edited in the template. -->
+          <section class="ins-section" data-task="warna">
+            <div class="ins-heading"><h3>Desain</h3></div>
+            <p class="text-muted-foreground text-xs">Warna, huruf, dan posisi elemen mengikuti template buatan “{output?.config?.layerTemplateName || "Template buatan"}”. Di sini cukup isi teks dan pilih foto.</p>
+            {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
+            {#if userRole === "admin" && layerSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
+          </section>
+        {:else}
         <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls
             showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
@@ -1083,6 +1142,7 @@
             </button>
           {/if}
         </section>
+        {/if}
         {/if}
       </div>
       </div>
@@ -1164,4 +1224,6 @@
     .media-slot, :global([data-slot-control="footer"]) { scroll-margin-top: calc(min(46dvh, 27rem) + 6rem); }
   }
 
+  .layer-refresh { display: grid; gap: .5rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); font-size: .8125rem; }
+  .layer-refresh button { justify-self: start; }
 </style>

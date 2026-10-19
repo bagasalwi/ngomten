@@ -421,3 +421,19 @@ export const waitlistSignups = mysqlTable("waitlist_signups", {
   uniqueIndex("waitlist_signups_email_unique").on(table.email),
   index("waitlist_signups_created_idx").on(table.createdAt),
 ]);
+
+/**
+ * Template builder designs (template-engine layers.ts), owned by one workspace. Outputs render
+ * them through the bank row "tmpl_layers" with a copy of `doc` in their config.
+ */
+export const layerTemplates = mysqlTable("layer_templates", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  doc: json("doc").$type<Record<string, any>>().notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("layer_templates_workspace_idx").on(table.workspaceId, table.updatedAt),
+]);

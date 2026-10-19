@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { contentEngine } from "@mokusocial/content-engine";
 import { db, schema } from "@mokusocial/database";
-import { RANKING_LIST_ID } from "@mokusocial/template-engine";
+import { LAYERS_TEMPLATE_ID, RANKING_LIST_ID } from "@mokusocial/template-engine";
 import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
@@ -14,6 +14,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   }
   if (output?.templateId === RANKING_LIST_ID) {
     throw error(400, "Ranking List memakai satu gambar; tambahkan baris di daftar, bukan slide.");
+  }
+  if (output?.templateId === LAYERS_TEMPLATE_ID) {
+    throw error(400, "Template buatan berisi satu halaman.");
   }
   const body = await request.json();
   const slideType = body.templateSlideType || "textImage";

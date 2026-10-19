@@ -30,7 +30,9 @@ export * from "./fact-card";
 export * from "./ranking-list";
 export * from "./image-slots";
 import { RANKING_LIST_TEMPLATE } from "./ranking-list";
+import { LAYERS_TEMPLATE } from "./layers";
 export * from "./image-slide";
+export * from "./layers";
 import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";
 import { MOKULTUR_NEWS_NEW_IMAGES } from "./news-new";
 import { MOKULTUR_FACT_CARD_IMAGES } from "./fact-card";
@@ -257,6 +259,7 @@ export class TemplateRegistry {
     ["mokultur-news-new-images", MOKULTUR_NEWS_NEW_IMAGES],
     ["mokultur-fact-card-images", MOKULTUR_FACT_CARD_IMAGES],
     [RANKING_LIST_TEMPLATE.slug, RANKING_LIST_TEMPLATE],
+    [LAYERS_TEMPLATE.slug, LAYERS_TEMPLATE],
     ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["mokultur-editorial-v1", MOKULTUR_EDITORIAL_V1],
     ["mokultur-reel-v1", MOKULTUR_REEL_V1],

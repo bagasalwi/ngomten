@@ -7,8 +7,9 @@ import { renderMokulturNewsNewHtml } from "./news-new";
 import { renderMokulturFactCardHtml } from "./fact-card";
 import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
+import { normalizeLayerDoc, renderLayersHtml } from "./layers";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list" | "layers";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -88,6 +89,13 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
   const style = useResolvedFooter ? { ...input.style, footerType: "official-socials" } : input.style;
   const { headline, summary } = slideEditorialCopy(input.slideType, c);
+
+  // A builder design: the document travels in the output config (style.layerDoc).
+  if (design === "layers") {
+    const parsed = normalizeLayerDoc(input.style?.layerDoc);
+    if ("error" in parsed) return `<!doctype html><html lang="id"><body style="margin:0;display:grid;place-items:center;height:100vh;font:600 16px Inter,Arial,sans-serif;color:#6b7280;background:#f3f4f6" data-layout-ready="true">Template tidak ditemukan</body></html>`;
+    return renderLayersHtml({ doc: parsed.doc, content: c, images: { primary: images.primary, secondary: images.secondary }, brand, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, fontOrigin, imageSlots, slideId });
+  }
 
   if (input.slideType === "fullImage") {
     return renderFullImageHtml({

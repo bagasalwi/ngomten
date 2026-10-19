@@ -23,7 +23,7 @@ export async function listBankTemplates(): Promise<BankTemplate[]> {
     db.select({ templateId: schema.workspaceTemplates.templateId, total: count() }).from(schema.workspaceTemplates)
       .where(eq(schema.workspaceTemplates.isEnabled, true)).groupBy(schema.workspaceTemplates.templateId),
   ]);
-  return templates.map((template) => ({
+  return templates.filter((template) => template.id !== "tmpl_layers").map((template) => ({
     id: template.id, slug: template.slug, name: template.name, type: template.type, isActive: Boolean(template.isActive),
     defaultConfig: (template.defaultConfig as Record<string, any>) || {},
     workspaceCount: Number(usage.find((row) => row.templateId === template.id)?.total ?? 0),
