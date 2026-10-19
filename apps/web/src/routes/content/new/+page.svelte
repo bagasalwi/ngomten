@@ -334,7 +334,7 @@
         </div>
 
         {#if showOutputPlan}
-          <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0) }))} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
+          <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
         {/if}
 
         <details class="group rounded-lg border px-4">

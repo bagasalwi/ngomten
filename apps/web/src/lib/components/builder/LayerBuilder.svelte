@@ -385,6 +385,7 @@
     ] },
     { group: "Media & brand", items: [
       { label: "Foto", icon: "image", type: "image", over: { w: 700, h: 700 } },
+      { label: "Video", icon: "film", type: "video", over: { w: 1080, h: 1080 } },
       { label: "Logo", icon: "stamp", type: "logo" },
       { label: "Footer", icon: "panel-bottom", type: "footer" },
     ] },
@@ -543,7 +544,7 @@
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pages.length >= MAX_LAYER_PAGES} onclick={() => addPage(page.layers ? { name: pages.find((p) => p.id === pageId)?.name ?? "Halaman", background: page.background, layers: page.layers } : undefined)}>Duplikat halaman</button>
             {#if pageId}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "text-destructive" })} onclick={deletePage}>Hapus halaman</button>{/if}
           </div>
-          <p class={ui.hint}>{pages.length > 1 ? "Template ini bisa dipakai untuk gambar tunggal (halaman pertama) dan carousel (setiap slide memilih desain halamannya)." : "Tambah halaman di atas kanvas untuk membuat template carousel."}</p>
+          <p class={ui.hint}>{pages.length > 1 ? "Template ini bisa dipakai untuk gambar tunggal (halaman pertama) dan carousel (setiap slide memilih desain halamannya)." : "Tambah halaman di atas kanvas untuk membuat template carousel."}{doc.format === "9:16" ? " Ukuran 9:16 juga bisa dipakai untuk Reels: tambahkan elemen Video untuk menentukan posisi video." : ""}</p>
           <label class="field">Warna latar
             <span class="colorrow"><input type="color" class={ui.color} value={page.background.slice(0, 7)} oninput={(e) => { page.background = e.currentTarget.value; commitSoon(); }} /><input class={ui.input} value={page.background} onchange={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.currentTarget.value)) { page.background = e.currentTarget.value; commit(); } }} /></span>
           </label>
@@ -592,6 +593,20 @@
                 </div>
               </div>
               <p class={ui.hint}>Titik fokus foto diatur per konten di editor. Nilai di bawah jadi bawaan.</p>
+              <label class="field"><span class="field__row">Fokus horizontal<output>{sel.fx}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fx} oninput={(e) => set("fx", numberValue(e))} /></label>
+              <label class="field"><span class="field__row">Fokus vertikal<output>{sel.fy}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fy} oninput={(e) => set("fy", numberValue(e))} /></label>
+            </section>
+          {:else if sel.type === "video"}
+            <section class="grid gap-3">
+              <h3 class="builder-label">Isi</h3>
+              <p class="bindchip"><Icon name="film" size={13} />Video sumber konten (Reels 9:16)</p>
+              <p class={ui.hint}>Saat template dipakai untuk Reels, video ditaruh di kotak ini; layer di atasnya tampil di depan video, layer di bawahnya di belakang. Di gambar, kotak ini menampilkan foto utama.</p>
+              <div class="field">Framing
+                <div class="seg" role="group" aria-label="Framing">
+                  <button type="button" aria-pressed={sel.fit === "cover"} onclick={() => { set("fit", "cover"); commit(); }}>Isi penuh</button>
+                  <button type="button" aria-pressed={sel.fit === "contain"} onclick={() => { set("fit", "contain"); commit(); }}>Utuh</button>
+                </div>
+              </div>
               <label class="field"><span class="field__row">Fokus horizontal<output>{sel.fx}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fx} oninput={(e) => set("fx", numberValue(e))} /></label>
               <label class="field"><span class="field__row">Fokus vertikal<output>{sel.fy}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fy} oninput={(e) => set("fy", numberValue(e))} /></label>
             </section>
@@ -682,8 +697,8 @@
 
           <section class="grid gap-3">
             <h3 class="builder-label">Tampilan</h3>
-            {#if ["rect", "ellipse", "line", "image", "text", "badge"].includes(sel.type)}
-              <label class="field">{sel.type === "badge" ? "Warna badge" : sel.type === "text" ? "Latar teks" : sel.type === "image" ? "Warna saat kosong" : "Isi warna"}
+            {#if ["rect", "ellipse", "line", "image", "text", "badge", "video"].includes(sel.type)}
+              <label class="field">{sel.type === "badge" ? "Warna badge" : sel.type === "text" ? "Latar teks" : sel.type === "image" || sel.type === "video" ? "Warna saat kosong" : "Isi warna"}
                 <span class="colorrow">
                   <input type="color" class={ui.color} value={sel.fill === "transparent" ? "#ffffff" : sel.fill.slice(0, 7)} oninput={(e) => set("fill", e.currentTarget.value)} />
                   <input class={ui.input} value={sel.fill} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v === "transparent" || /^#[0-9a-f]{6}$/i.test(v)) set("fill", v); }} />
@@ -691,8 +706,8 @@
               </label>
               {#if sel.fill !== "transparent"}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "justify-self-start" })} onclick={() => { set("fill", "transparent"); commit(); }}>Tanpa warna</button>{/if}
             {/if}
-            {#if ["rect", "image", "text", "badge", "line"].includes(sel.type)}
-              <label class="field"><span class="field__row">Sudut<output>{sel.radius}px</output></span><input type="range" class={ui.range} min="0" max={sel.type === "image" ? 999 : 200} value={sel.radius} oninput={(e) => set("radius", numberValue(e))} /></label>
+            {#if ["rect", "image", "text", "badge", "line", "video"].includes(sel.type)}
+              <label class="field"><span class="field__row">Sudut<output>{sel.radius}px</output></span><input type="range" class={ui.range} min="0" max={sel.type === "image" || sel.type === "video" ? 999 : 200} value={sel.radius} oninput={(e) => set("radius", numberValue(e))} /></label>
             {/if}
             {#if sel.type === "text"}
               <label class="field"><span class="field__row">Padding<output>{sel.pad}px</output></span><input type="range" class={ui.range} min="0" max="120" step="2" value={sel.pad} oninput={(e) => set("pad", numberValue(e))} /></label>

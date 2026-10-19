@@ -524,8 +524,8 @@
     ? template.type === "video"
     : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType))));
   // Builder designs: any as a single image, multi-page ones as carousels ("layer:<id>").
-  let availableLayerChoices = $derived(newOutputType === "video" ? [] : (data.layerTemplates || [])
-    .filter((template: any) => newOutputType === "single" || (template.doc.pages?.length ?? 0) > 0)
+  let availableLayerChoices = $derived((data.layerTemplates || [])
+    .filter((template: any) => newOutputType === "video" ? template.doc.format === "9:16" : newOutputType === "single" || (template.doc.pages?.length ?? 0) > 0)
     .map((template: any) => ({ id: `layer:${template.id}`, name: template.name, doc: template.doc as LayerDoc })));
   let newOutputImage = $derived(assets.find((asset: any) => asset.type === "image" && !isRenderedRole(asset.role)));
   let newOutputSample = $derived({ headline: content?.title || "", imageUrl: newOutputImage ? `/api/storage/${newOutputImage.storageKey}` : undefined });
@@ -936,6 +936,7 @@
               <CanvaEditor
                 bind:this={canvaEditor}
                 {templates}
+                layerTemplates={data.layerTemplates || []}
                 {content}
                 output={currentOutput}
                 {assets}

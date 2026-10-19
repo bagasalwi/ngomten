@@ -250,6 +250,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
     // Renders every template builder design (layer_templates); hidden from the template lists.
     { id: "tmpl_layers", name: "Template buatan", slug: "layers", type: "carousel" as const },
+    { id: "tmpl_layers_reel", name: "Template buatan (Reels)", slug: "layers-reel", type: "video" as const },
     { id: "tmpl_mokultur_news_poster_images", name: "News Poster", slug: "mokultur-news-poster-images", type: "carousel" as const },
     { id: "tmpl_mokultur_cinema_images", name: "Cinema", slug: "mokultur-cinema-images", type: "carousel" as const },
     { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", slug: "mokultur-notes-images", type: "carousel" as const },
@@ -294,7 +295,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
         slug: nt.slug,
         type: nt.type,
         version: 1,
-        renderer: nt.type === "video" && !nt.id.startsWith("tmpl_music_") && !nt.id.startsWith("tmpl_reels_") ? "remotion" : "html",
+        renderer: nt.type === "video" && !nt.id.startsWith("tmpl_music_") && !nt.id.startsWith("tmpl_reels_") && nt.id !== "tmpl_layers_reel" ? "remotion" : "html",
         defaultConfig: nt.id.startsWith("tmpl_music_") || nt.id.startsWith("tmpl_reels_") ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: nt.slug }
           : nt.id === "tmpl_mokultur_white_reels"
           ? { width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white", headlineLetterSpacing: -3, mediaScale: 1.5 }

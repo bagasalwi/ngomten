@@ -31,7 +31,9 @@ async function readOutputRequests(raw: unknown, workspaceId: string): Promise<Ou
   if (parsed.error !== undefined) throw error(400, parsed.error);
   // Builder designs must be this workspace's own.
   for (const request of parsed.requests.filter((item) => isLayerChoice(item.templateId))) {
-    if (!(await getLayerTemplate(workspaceId, request.templateId.slice(6)))) throw error(400, "Template buatan tidak ditemukan.");
+    const template = await getLayerTemplate(workspaceId, request.templateId.slice(6));
+    if (!template) throw error(400, "Template buatan tidak ditemukan.");
+    if (request.format === "video" && template.doc.format !== "9:16") throw error(400, "Template buatan untuk reels harus berukuran 9:16.");
   }
   // Only templates the workspace took from the bank (enabled there) and the bank still has active.
   const ids = parsed.requests.map((request) => request.templateId).filter((id) => !isLayerChoice(id));

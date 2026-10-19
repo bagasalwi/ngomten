@@ -64,6 +64,19 @@ export const LAYER_PRESETS: Array<{ name: string; note: string; make: () => Laye
     ] }),
   },
   {
+    name: "Reels kartu",
+    note: "9:16 · video di tengah, kartu judul di bawah",
+    make: () => ({ version: 1, format: "9:16", background: "#000000", layers: [
+      makeLayer("logo", { x: 390, y: 110, w: 300, h: 76 }),
+      makeLayer("video", { x: 0, y: 300, w: 1080, h: 1080 }),
+      makeLayer("rect", { name: "Kartu", x: 40, y: 1240, w: 1000, h: 420, fill: "#FFFFFF", radius: 44 }),
+      makeLayer("badge", { x: 76, y: 1280, w: 900, h: 42 }),
+      makeLayer("text", { bind: "title", x: 76, y: 1340, w: 928, h: 230, size: 62, weight: 400, lh: 1.12, ls: -2, autoFit: true }),
+      makeLayer("text", { bind: "source", x: 76, y: 1600, w: 460, h: 34, size: 18 }),
+      makeLayer("footer", { x: 540, y: 1598, w: 464, h: 38, size: 18 }),
+    ] }),
+  },
+  {
     name: "Kosong",
     note: "Kanvas putih 4:5",
     make: () => ({ version: 1, format: "4:5", background: "#FFFFFF", layers: [] }),

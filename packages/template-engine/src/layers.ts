@@ -46,7 +46,7 @@ export const LAYER_FORMATS = {
   "9:16": { width: 1080, height: 1920, label: "Story 9:16" },
 } as const;
 export type LayerFormat = keyof typeof LAYER_FORMATS;
-export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer"] as const;
+export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer", "video"] as const;
 export type LayerType = (typeof LAYER_TYPES)[number];
 /** What a text layer shows: its own text, or a field of the content. */
 export const TEXT_BINDINGS = { "": "Teks bebas", title: "Judul konten", subtitle: "Ringkasan", source: "Sumber / hak cipta", handle: "Akun sosial" } as const;
@@ -114,6 +114,8 @@ export const LAYER_DEFAULTS: Record<LayerType, Partial<Layer>> = {
   badge: { w: 900, h: 44, size: 22, weight: 700, fill: "#F1FF32", radius: 8, gap: 12, padX: 14 },
   logo: { w: 320, h: 80, variant: "dual", align: "center" },
   footer: { w: 600, h: 34, size: 20, align: "right" },
+  // Reels: where the source video goes (cut to fill the box); in images it shows the main photo.
+  video: { w: 1080, h: 1080, fill: "#111111" },
 };
 const BASE: Omit<Layer, "id" | "type" | "name"> = {
   x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, hidden: false, locked: false,
@@ -122,7 +124,7 @@ const BASE: Omit<Layer, "id" | "type" | "name"> = {
   align: "left", valign: "top", lh: 1.15, ls: 0, upper: false, autoFit: false, pad: 0, gap: 12, padX: 14,
   media: "image", fit: "cover", fx: 50, fy: 50, variant: "dual",
 };
-export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer" };
+export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video" };
 
 /** A new layer of `type` with its defaults, then `over`. */
 export function makeLayer(type: LayerType, over: Partial<Layer> = {}, id = `l${Math.random().toString(36).slice(2, 9)}`): Layer {
@@ -229,6 +231,49 @@ export interface LayersRenderInput {
   fontOrigin?: string;
   imageSlots?: boolean;
   slideId?: string;
+  /**
+   * Reels: "under" draws the background and the layers below the video layer, "over" the layers
+   * above it on a transparent page; the video goes between them. "all" (default) draws everything.
+   */
+  part?: "all" | "under" | "over";
+}
+
+/** Reels built from a design: the bank row (type video) and its layout style. */
+export const LAYERS_REEL_TEMPLATE_ID = "tmpl_layers_reel";
+export const LAYERS_REEL_STYLE = "layers-reel";
+export const isLayersReel = (value: unknown) => value === LAYERS_REEL_STYLE || value === LAYERS_REEL_TEMPLATE_ID;
+export const LAYERS_REEL_TEMPLATE: TemplateDefinition = {
+  id: LAYERS_REEL_TEMPLATE_ID,
+  slug: LAYERS_REEL_STYLE,
+  name: "Template buatan (Reels)",
+  type: "video",
+  renderer: "html",
+  dimensions: { width: 1080, height: 1920 },
+};
+
+/** Where a reel's video goes: the first visible video layer of the first page, else the whole canvas. */
+export function layersReelVideoBox(doc: LayerDoc): { x: number; y: number; w: number; h: number; radius: number; fx: number; fy: number; fit: "cover" | "contain"; fromLayer: boolean } {
+  const size = layerDocSize(doc);
+  const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
+  const layer = doc.layers.find((l) => l.type === "video" && !l.hidden);
+  if (!layer) return { x: 0, y: 0, w: size.width, h: size.height, radius: 0, fx: 50, fy: 50, fit: "cover", fromLayer: false };
+  return { x: Math.round(layer.x), y: Math.round(layer.y), w: even(layer.w), h: even(layer.h), radius: Math.round(Math.min(layer.radius, layer.w / 2, layer.h / 2)), fx: layer.fx, fy: layer.fy, fit: layer.fit, fromLayer: true };
+}
+
+/**
+ * ffmpeg graph for a design reel. Inputs: 0 the media, 1 the under layer, 2 the over layer,
+ * 3 the rounded mask (when the box has a radius). The video is scaled to fill its box (or fit it,
+ * on the under layer) around the box's focus point.
+ */
+export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}): { graph: string; mask: boolean } {
+  const box = layersReelVideoBox(doc);
+  const fx = num(mediaFocus.x, box.fx, 0, 100) / 100, fy = num(mediaFocus.y, box.fy, 0, 100) / 100;
+  const fit = box.fit === "contain"
+    ? `scale=${box.w}:${box.h}:force_original_aspect_ratio=decrease,pad=${box.w}:${box.h}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba`
+    : `scale=${box.w}:${box.h}:force_original_aspect_ratio=increase,crop=${box.w}:${box.h}:(iw-${box.w})*${fx.toFixed(4)}:(ih-${box.h})*${fy.toFixed(4)},format=rgba`;
+  const mask = box.radius > 0;
+  const video = mask ? `[0:v]${fit},setsar=1[fit];[3:v]format=gray,scale=${box.w}:${box.h}[m];[fit][m]alphamerge[vid]` : `[0:v]${fit},setsar=1[vid]`;
+  return { graph: `${video};[1:v]format=rgba[under];[under][vid]overlay=${box.x}:${box.y}:format=auto[mid];[mid][2:v]overlay=0:0:format=auto,format=yuv420p[out]`, mask };
 }
 
 /** 1080 px canvas units as container widths, so the design scales with its frame. */
@@ -249,7 +294,13 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   const size = layerDocSize(doc);
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const page = layerDocPage(doc, content.layerPage);
-  const body = page.layers.filter((l) => !l.hidden).map((l) => layerHtml(l, input, brand, slots)).join("");
+  const part = input.part || "all";
+  let shown = page.layers.filter((l) => !l.hidden);
+  const videoAt = shown.findIndex((l) => l.type === "video");
+  if (part === "under") shown = videoAt >= 0 ? shown.slice(0, videoAt) : [];
+  if (part === "over") shown = videoAt >= 0 ? shown.slice(videoAt + 1) : shown;
+  const background = part === "over" ? "transparent" : page.background;
+  const body = shown.map((l) => layerHtml(l, input, brand, slots)).join("");
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
 ${editorialFontCss(input.fontOrigin)}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
@@ -264,7 +315,7 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 .logos img{height:100%;max-width:100%;object-fit:contain;flex:none}
 .foot{display:flex;align-items:center;width:100%;height:100%;overflow:hidden}
 .foot img{height:100%;max-width:100%;object-fit:contain}
-</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${page.background}">${body}</main>${FIT_SCRIPT}</body></html>`;
+</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`;
 }
 
 function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {
@@ -282,6 +333,10 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
   switch (l.type) {
     case "rect": case "ellipse": case "line":
       return `${open(frame())}</div>`;
+    case "video":
+      // In a still (builder, image outputs) the video box shows the main photo, or a marked box.
+      if (!input.images.primary) return `${open([...frame(), "overflow:hidden", "display:grid", "place-items:center"])}<span style="font:700 ${u(Math.max(28, Math.min(l.w, l.h) * .08))} Inter,Arial,sans-serif;color:rgba(255,255,255,.7);letter-spacing:.08em">VIDEO</span></div>`;
+      return layerHtml({ ...l, type: "image", media: "image" }, input, brand, slots);
     case "image": {
       const primary = l.media === "image";
       const src = primary ? input.images.primary : input.images.secondary;

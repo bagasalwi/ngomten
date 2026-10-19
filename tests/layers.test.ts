@@ -114,3 +114,34 @@ describe("layer templates in output plans", () => {
     expect(buildRequestedOutputInputs({ contentId: "c1", requests: parsed.requests!, title: "", summary: "" })).toHaveLength(0);
   });
 });
+
+describe("layer template reels", () => {
+  const reel = (): LayerDoc => ({ version: 1, format: "9:16", background: "#F1FF32", layers: [
+    makeLayer("text", { text: "Bawah", x: 0, y: 0, w: 500, h: 100 }, "below"),
+    makeLayer("video", { x: 60, y: 260, w: 961, h: 960, radius: 48 }, "vid"),
+    makeLayer("rect", { x: 40, y: 1180, w: 1000, h: 520 }, "card"),
+  ] });
+  test("under keeps the background and what is below the video; over the rest on a clear page", async () => {
+    const { renderLayersHtml } = await import("../packages/template-engine/src");
+    const under = renderLayersHtml({ doc: reel(), content: {}, images: {}, part: "under" });
+    const over = renderLayersHtml({ doc: reel(), content: {}, images: {}, part: "over" });
+    expect(under).toContain('data-layer="below"');
+    expect(under).not.toContain('data-layer="card"');
+    expect(under).toContain("background:#F1FF32");
+    expect(over).toContain('data-layer="card"');
+    expect(over).not.toContain('data-layer="below"');
+    expect(over).toContain("background:transparent");
+    expect(over).not.toContain('data-layer="vid"');
+  });
+  test("the video box is even and rounded through a mask; without a video layer it fills the canvas", async () => {
+    const { layersReelFilter, layersReelVideoBox } = await import("../packages/template-engine/src");
+    expect(layersReelVideoBox(reel())).toMatchObject({ x: 60, y: 260, w: 962, h: 960, radius: 48, fromLayer: true });
+    const { graph, mask } = layersReelFilter(reel(), { x: 20 });
+    expect(mask).toBe(true);
+    expect(graph).toContain("crop=962:960:(iw-962)*0.2000");
+    expect(graph).toContain("overlay=60:260");
+    const plain = { ...reel(), layers: [] };
+    expect(layersReelVideoBox(plain)).toMatchObject({ x: 0, y: 0, w: 1080, h: 1920, fromLayer: false });
+    expect(layersReelFilter(plain).mask).toBe(false);
+  });
+});

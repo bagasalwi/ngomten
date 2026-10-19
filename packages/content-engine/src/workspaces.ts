@@ -94,8 +94,8 @@ export async function listWorkspaceTemplates(workspaceId: string, database = db)
     database.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.workspaceId, workspaceId)),
   ]);
   const byTemplate = new Map(overrides.map((row) => [row.templateId, row]));
-  // "tmpl_layers" only renders builder designs; those are listed from layer_templates.
-  return templates.filter((template) => template.id !== "tmpl_layers").map((template) => {
+  // "tmpl_layers" and "tmpl_layers_reel" only render builder designs; those are listed from layer_templates.
+  return templates.filter((template) => template.id !== "tmpl_layers" && template.id !== "tmpl_layers_reel").map((template) => {
     const own = byTemplate.get(template.id);
     const isEnabled = Boolean(own?.isEnabled);
     const displayName = own?.displayName?.trim() || null;

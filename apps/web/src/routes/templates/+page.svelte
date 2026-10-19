@@ -116,7 +116,7 @@
     <div class="flex flex-wrap items-end justify-between gap-2">
       <div class="grid gap-0.5">
         <h2 id="layer-templates-heading" class="text-base font-semibold">Template buatan</h2>
-        <p class="text-muted-foreground text-sm">Desain gambar tunggal yang kamu gambar sendiri: kotak, bentuk, teks, dan foto yang terisi dari konten.</p>
+        <p class="text-muted-foreground text-sm">Desain yang kamu gambar sendiri: kotak, bentuk, teks, foto, dan video yang terisi dari konten. Untuk gambar tunggal, carousel (beberapa halaman), dan Reels (9:16).</p>
       </div>
       <Button href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
     </div>
@@ -129,7 +129,7 @@
             </a>
             <div class="grid flex-1 content-start gap-1 p-4">
               <h3 class="font-semibold">{template.name}</h3>
-              <p class="text-muted-foreground text-xs">Gambar tunggal · {LAYER_FORMATS[template.doc.format].label} · {template.doc.layers.length} layer</p>
+              <p class="text-muted-foreground text-xs">{["Gambar tunggal", ...(template.doc.pages?.length ? [`Carousel ${template.doc.pages.length + 1} halaman`] : []), ...(template.doc.format === "9:16" ? ["Reels"] : [])].join(" · ")} · {LAYER_FORMATS[template.doc.format].label}</p>
             </div>
             <div class="flex gap-2 border-t p-3">
               <Button variant="outline" class="flex-1" href={`/content/new?mode=template&layer=${template.id}`}><Icon name="plus" />Buat konten</Button>

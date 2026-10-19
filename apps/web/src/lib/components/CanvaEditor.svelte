@@ -28,6 +28,9 @@
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
   import TemplatePreview from "./TemplatePreview.svelte";
+  import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
+  import LayersReelPreview from "./builder/LayersReelPreview.svelte";
+  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/upload-limits";
@@ -67,6 +70,8 @@
   };
 
   export let templates: any[] = [];
+  /** The workspace's template builder designs; the 9:16 ones can dress a reel. */
+  export let layerTemplates: Array<{ id: string; name: string; doc: LayerDoc }> = [];
   export let content: any;
   export let output: any;
   export let assets: any[] = [];
@@ -366,6 +371,11 @@
     // Reels Quote / Compare / Facts: their own texts and design; the generic fallbacks above do not apply.
     config = { ...config, ...resolveReelsDesign({ ...initialDefaults, ...output?.config }, isReelsDesign(output?.templateId) ? output.templateId : output?.config?.layoutStyle, brand) };
   }
+  if (isLayersReel(output?.templateId) || isLayersReel(output?.config?.layoutStyle)) {
+    // Template builder reels: their copy of the design, its photos and the video's focus point.
+    const keys = ["layerTemplateId", "layerTemplateName", "layerDoc", "width", "height", "image", "secondaryImage", "imageCropX", "imageCropY", "secondaryImageCropX", "secondaryImageCropY", "mediaFocusX", "mediaFocusY", "mediaDuration"];
+    config = { ...config, ...Object.fromEntries(keys.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])) };
+  }
   let cardPreviewIssue = "";
   // Auto subtitles: resolved lines (edited copy or transcript) and the row being edited.
   let subtitleLines: any[] = [];
@@ -478,7 +488,39 @@
   $: presetImage = currentAsset?.type === "image" ? currentAsset : allAssets.find((a) => a.type === "image" && !isRenderedRole(a.role));
   $: presetSample = { headline: config.headline || "", category: config.category || "", source: config.source || "", imageUrl: presetImage ? `/api/storage/${presetImage.storageKey}` : undefined };
   $: visiblePresets = presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || ""));
-  $: activePresetName = presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
+  $: activePresetName = isLayersReel(config.layoutStyle) ? config.layerTemplateName || "Template buatan"
+    : presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
+  // Template builder designs for reels: 9:16 ones; the video goes in their video layer (or fills the canvas).
+  $: reelLayerTemplates = layerTemplates.filter((template) => template.doc.format === "9:16");
+  $: layersReel = isLayersReel(config.layoutStyle);
+  $: layersReelSource = layersReel ? layerTemplates.find((template) => template.id === config.layerTemplateId) ?? null : null;
+  $: layersReelOutdated = Boolean(layersReelSource && JSON.stringify(layersReelSource.doc) !== JSON.stringify(config.layerDoc));
+  /** Photo layers of the design (besides the video), picked from this content's images. */
+  $: layersReelPhotos = layersReel && config.layerDoc ? (["image", "secondaryImage"] as const).filter((key) => (layerDocPages(config.layerDoc as LayerDoc)[0]?.layers || []).some((l: any) => l.type === "image" && !l.hidden && l.media === key)) : [];
+  function applyLayerReel(template: { id: string; name: string; doc: LayerDoc }) {
+    const before = { config: JSON.parse(JSON.stringify(config)), templateId: activeTemplateId };
+    activeTemplateId = LAYERS_REEL_TEMPLATE_ID;
+    const size = layerDocSize(template.doc);
+    // The server copies the design from the workspace's template; the copy here shows it at once.
+    config = { ...config, layoutStyle: LAYERS_REEL_STYLE, variantId: "classic", layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc, aspectRatio: "9:16", width: size.width, height: size.height };
+    triggerAutoSave();
+    toast(`Template diganti ke ${template.name}`, {
+      description: "Judul, kategori, sumber, dan media tetap.",
+      action: { label: "Kembalikan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+    });
+  }
+  async function refreshLayersReel() {
+    if (!layersReelSource) return;
+    clearTimeout(saveTimeout);
+    // The server copies the template's latest version (config.refreshLayerDoc is never stored).
+    try {
+      await onSave({ ...config, refreshLayerDoc: true }, activeTemplateId);
+      config = { ...config, layerDoc: layersReelSource.doc };
+      toast("Desain diperbarui ke versi terbaru template.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Desain gagal diperbarui.");
+    }
+  }
   function exportDetailLabel(crf: number) {
     if (crf <= 18) return "Sangat tajam";
     if (crf <= 21) return "Tajam";
@@ -926,7 +968,7 @@
         {#if content?.sourceUrl && isVideo}
           <button type="button" role="menuitem" on:click={checkBetterSource}><Icon name="search" size={16} />Cek kualitas sumber</button>
         {/if}
-        {#if !isReelsDesign(config.layoutStyle)}
+        {#if !isReelsDesign(config.layoutStyle) && !layersReel}
           <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
         {/if}
         {#if renderedCoverAsset}
@@ -969,6 +1011,19 @@
     {#if activeToolTab === "presets"}
       <div class="ins-stack">
         <div class="ins-section">
+          {#if reelLayerTemplates.length}
+            <div class="ins-heading"><h3>Template buatan</h3><span class="text-muted-foreground text-xs">{reelLayerTemplates.length} pilihan</span></div>
+            <div class="preset-grid">
+              {#each reelLayerTemplates as template (template.id)}
+                {@const active = layersReel && config.layerTemplateId === template.id}
+                <button type="button" class="preset-card" aria-pressed={active} aria-label={`Pakai template ${template.name}`} on:click={() => applyLayerReel(template)}>
+                  <span class="preset-card__art" aria-hidden="true" inert><LayerTemplatePreview doc={template.doc} baseWidth={150} /></span>
+                  <span class="preset-card__name"><strong>{template.name}</strong>{#if active}<span class="text-xs font-semibold">Dipakai</span>{/if}</span>
+                  <small class="preset-card__desc">Desain dari template builder</small>
+                </button>
+              {/each}
+            </div>
+          {/if}
           <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{presets.length} pilihan</span></div>
           <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambarmu. Ganti template kapan saja; judul, kategori, sumber, dan media tetap.</p>
           <div class="preset-grid">
@@ -1013,13 +1068,14 @@
             placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
             emphasis="huruf tebal"
             suggestion={aiHeadline || ""}
-            size={{ value: Number(config.headlineSize || 64), min: 36, max: 90, step: 2 }}
+            size={layersReel ? undefined : { value: Number(config.headlineSize || 64), min: 36, max: 90, step: 2 }}
             onSize={(next) => { config.headlineSize = next; triggerAutoSave(); }}
-            colors={headlineColors}
+            colors={layersReel ? undefined : headlineColors}
             color={config.headlineColor || ""}
             onColor={(hex) => { config.headlineColor = hex; triggerAutoSave(); }}
           />
-          <details class="ins-details" data-task="judul" data-task-adv>
+          <!-- Template builder reels: size, colour and spacing come from the design. -->
+          <details class="ins-details" data-task="judul" data-task-adv hidden={layersReel}>
             <summary>Lanjutan</summary>
             <div>
               <label class="ins-label">
@@ -1175,7 +1231,31 @@
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
-        {#if !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle)}
+        {#if layersReel}
+          <section class="ins-section" data-task="media" data-task-adv>
+            <div class="ins-heading"><h3>Desain</h3></div>
+            <p class="text-muted-foreground text-xs">Warna, huruf, dan posisi mengikuti template buatan “{config.layerTemplateName || "Template buatan"}”. Video mengisi kotak Video di template.</p>
+            {#if layersReelOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={refreshLayersReel}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
+            {#if userRole === "admin" && layersReelSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layersReelSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
+            {#each [["mediaFocusX", "Fokus video horizontal"], ["mediaFocusY", "Fokus video vertikal"]] as [key, label] (key)}
+              <label class="ins-label">
+                <span class="ins-label-row"><span>{label}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(config[key] ?? 50))}%</span></span>
+                <input type="range" min="0" max="100" value={Number(config[key] ?? 50)} on:input={(e) => { config[key] = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
+              </label>
+            {/each}
+          </section>
+          {#each layersReelPhotos as key (key)}
+            <section class="ins-section" data-task="media">
+              <label class="ins-label">{key === "image" ? "Foto di template" : "Foto kedua di template"}
+                <select class={ui.select} value={config[key] || ""} on:change={(e) => { config[key] = e.currentTarget.value; triggerAutoSave(); }}>
+                  <option value="">Tanpa foto</option>
+                  {#each allAssets.filter((a) => a.type === "image" && !isRenderedRole(a.role)) as a (a.id)}<option value={a.id}>{a.originalFilename || a.id}</option>{/each}
+                </select>
+              </label>
+            </section>
+          {/each}
+        {/if}
+        {#if !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle)}
           {#if isClassicWhite}
             <section class="ins-section">
               <div class="ins-heading">
@@ -1405,7 +1485,7 @@
       {/if}
     </div>
 
-    {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+    {#if isVideo && currentAsset && !layersReel && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
         <button type="button" on:click={togglePlayVideo} class="{buttonVariants({ variant: "outline", size: "sm" })}">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
@@ -1425,6 +1505,8 @@
           <MusicLayoutPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if layersReel}
+          <LayersReelPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} />
         {:else if isReelsDesign(config.layoutStyle)}
           <ReelsDesignPreview {config} asset={currentAsset} secondary={secondaryAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}

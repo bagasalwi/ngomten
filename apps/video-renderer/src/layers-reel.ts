@@ -1,0 +1,85 @@
+import path from "node:path";
+import type { Browser } from "playwright";
+import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
+import {
+  layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
+  resolveEditorialAsset, type BrandRenderAssets, type LayerDoc,
+} from "@mokusocial/template-engine";
+import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
+
+/**
+ * Reels from a template builder design: the background and the layers below the video layer
+ * (under), the layers above it (over) and the rounded mask of the video box, captured from the
+ * same HTML the editor shows. The video goes between under and over (layersReelFilter).
+ */
+export interface LayersReelCapture { under: string; over: string; mask?: string; doc: LayerDoc }
+
+/** The output config's design, or the reason it cannot render. */
+export function layersReelDoc(config: Record<string, any>): LayerDoc {
+  const parsed = normalizeLayerDoc(config.layerDoc);
+  if ("error" in parsed) throw new Error("Template buatan untuk reels ini tidak ditemukan. Pilih template lagi di editor.");
+  if (parsed.doc.format !== "9:16") throw new Error("Template buatan untuk reels harus berukuran 9:16.");
+  return parsed.doc;
+}
+
+/** The texts and photos the layers bind to, from a video output's config. */
+export function layersReelContent(config: Record<string, any>): Record<string, unknown> {
+  return {
+    title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "",
+    cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY,
+  };
+}
+
+export async function captureLayersReel(
+  browser: Browser, config: Record<string, any>, dir: string, brand: BrandRenderAssets, storage: any,
+  ownedAssets: Array<{ id: string; type: string; storageKey: string }>,
+): Promise<LayersReelCapture> {
+  const doc = layersReelDoc(config);
+  const image = (ref: unknown) => {
+    const asset = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, ownedAssets);
+    return asset ? renderAssetUrl(asset.storageKey) : undefined;
+  };
+  const base = {
+    doc, content: layersReelContent(config), images: { primary: image(config.image), secondary: image(config.secondaryImage) },
+    brand: brand.brand, logoUrl: brand.primaryLogo, logoAltUrl: brand.secondaryLogo, footerUrl: brand.socialFooter, fontOrigin: RENDER_ASSET_ORIGIN,
+  };
+  const files: LayersReelCapture = { under: path.join(dir, "layers-under.png"), over: path.join(dir, "layers-over.png"), doc };
+  const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+  try {
+    await routeRenderAssets(page, storage);
+    for (const part of ["under", "over"] as const) {
+      await page.setContent(renderLayersHtml({ ...base, part }), { waitUntil: "networkidle" });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(Array.from(document.images).map((img) => img.decode().catch(() => undefined)));
+      });
+      // The fit script sets layoutReady once auto-fit texts are sized.
+      await page.waitForFunction(() => document.body.dataset.layoutReady === "true", undefined, { timeout: 5000 });
+      await page.screenshot({ path: part === "under" ? files.under : files.over, omitBackground: true });
+    }
+    const box = layersReelVideoBox(doc);
+    if (box.radius > 0) {
+      await page.setViewportSize({ width: box.w, height: box.h });
+      await page.setContent(musicLayoutMaskHtml(box.w, box.h, box.radius));
+      files.mask = path.join(dir, "layers-mask.png");
+      await page.screenshot({ path: files.mask });
+    }
+    return files;
+  } finally {
+    await page.close();
+  }
+}
+
+export function layersReelFfmpegArgs(input: string, isVideo: boolean, capture: LayersReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string): string[] {
+  const { graph, mask } = layersReelFilter(capture.doc, { x: config.mediaFocusX, y: config.mediaFocusY });
+  const d = String(Math.round(duration * 1000) / 1000);
+  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30", "-t", d]), "-i", input, "-i", capture.under, "-i", capture.over];
+  if (mask) args.push("-i", capture.mask!);
+  // A still has no sound: a silent track keeps the file like every other reel.
+  const silent = isVideo ? null : mask ? 4 : 3;
+  if (silent !== null) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");
+  args.push("-filter_complex", graph, "-map", "[out]", "-map", silent === null ? "0:a?" : `${silent}:a`,
+    "-t", d, "-c:v", "libx264", "-preset", preset, "-crf", String(crf), "-pix_fmt", "yuv420p", "-r", "30",
+    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output);
+  return applyFfmpegResourceLimits(args);
+}

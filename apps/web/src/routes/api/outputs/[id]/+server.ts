@@ -4,7 +4,7 @@ import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 import { isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
 
@@ -120,15 +120,17 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     : body;
   // Template builder designs: the document always comes from the workspace's own template (on a
   // switch, or when the editor asks for the latest version), never from the request.
-  const toLayers = (body.templateId || existing.templateId) === LAYERS_TEMPLATE_ID;
+  const isLayersId = (id: unknown) => id === LAYERS_TEMPLATE_ID || id === LAYERS_REEL_TEMPLATE_ID;
+  const toLayers = isLayersId(body.templateId || existing.templateId);
   if (toLayers && nextValues.config) {
     // config.refreshLayerDoc: the editor's "Pakai versi terbaru" (never stored).
-    const fresh = body.templateId === LAYERS_TEMPLATE_ID && (existing.templateId !== LAYERS_TEMPLATE_ID || nextValues.config.refreshLayerDoc === true
+    const fresh = isLayersId(body.templateId) && (existing.templateId !== body.templateId || nextValues.config.refreshLayerDoc === true
       || nextValues.config.layerTemplateId !== existing.config?.layerTemplateId);
     delete nextValues.config.refreshLayerDoc;
     if (fresh) {
       const layerTemplate = await getLayerTemplate(workspace.id, String(nextValues.config.layerTemplateId || ""));
       if (!layerTemplate) return json({ error: "Template buatan tidak ditemukan." }, { status: 400 });
+      if (body.templateId === LAYERS_REEL_TEMPLATE_ID && layerTemplate.doc.format !== "9:16") return json({ error: "Template buatan untuk reels harus berukuran 9:16." }, { status: 400 });
       nextValues.config = { ...nextValues.config, ...layerOutputConfig(layerTemplate) };
     } else {
       for (const key of ["layerTemplateId", "layerTemplateName", "layerDoc", "aspectRatio", "width", "height"]) {
@@ -136,8 +138,8 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
       }
     }
   }
-  if (body.templateId === LAYERS_TEMPLATE_ID) {
-    if (existing.type !== "carousel") return json({ error: "Template type does not match this output" }, { status: 400 });
+  if (isLayersId(body.templateId)) {
+    if (existing.type !== (body.templateId === LAYERS_REEL_TEMPLATE_ID ? "video" : "carousel")) return json({ error: "Template type does not match this output" }, { status: 400 });
     nextValues.templateVersion = 1;
   } else if (body.templateId) {
     const [template] = await db.select({ id: schema.templates.id, version: schema.templates.version, isActive: schema.templates.isActive, type: schema.templates.type })
