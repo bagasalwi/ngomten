@@ -1019,7 +1019,7 @@
             color={config.headlineColor || ""}
             onColor={(hex) => { config.headlineColor = hex; triggerAutoSave(); }}
           />
-          <details class="ins-details">
+          <details class="ins-details" data-task="judul" data-task-adv>
             <summary>Lanjutan</summary>
             <div>
               <label class="ins-label">
@@ -1034,7 +1034,7 @@
           </details>
         </section>
 
-        <section class="ins-section" on:focusin={() => selectClassic("badge")}>
+        <section class="ins-section" data-task="kategori" on:focusin={() => selectClassic("badge")}>
           <div class="ins-heading">
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
@@ -1043,14 +1043,14 @@
           <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
         </section>
 
-        <section class="ins-section" on:focusin={() => selectClassic("headline")}>
+        <section class="ins-section" data-task="teks" on:focusin={() => selectClassic("headline")}>
           <label class="ins-check"><input type="checkbox" bind:checked={config.showSubtitle} on:change={triggerAutoSave} />Tampilkan rangkuman</label>
           {#if config.showSubtitle}
             <textarea rows="3" aria-label="Rangkuman" bind:value={config.subtitle} on:input={triggerAutoSave} placeholder="Rangkuman narasi atau kutipan penting…" class="{ui.textarea}"></textarea>
           {/if}
         </section>
 
-        <section class="ins-section" on:focusin={() => selectClassic("source")}>
+        <section class="ins-section" data-task="sumber" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
             <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" />
@@ -1079,7 +1079,7 @@
         {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
-          <section class="ins-section" on:focusin={() => reelsCardSelection.set("media")}>
+          <section class="ins-section" data-task="media" data-task-adv on:focusin={() => reelsCardSelection.set("media")}>
             <div class="ins-heading">
               <h3>Bingkai video</h3>
               <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && !config.mediaOffsetY} on:click={() => { config.mediaScale = 1; config.mediaOffsetX = 0; config.mediaOffsetY = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
@@ -1136,7 +1136,7 @@
           <ReelsDesignControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
 
-        <section class="ins-section reels-media relative" data-task-image>
+        <section class="ins-section reels-media relative" data-task="media" data-task-image>
           <div class="ins-heading"><h3>{isReelsCompare(config.layoutStyle) ? "Media A" : "Media sumber"}</h3><span class="text-muted-foreground text-xs">{sourceAssets.length} file</span></div>
           <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} disabled={mediaUploading} on:click={() => mediaInput?.click()}>
             <Icon name={mediaUploading ? "loader" : "upload"} size={15} class={mediaUploading ? "is-spinning" : ""} />{mediaUploading ? "Mengunggah…" : "Unggah video atau gambar"}
@@ -1185,7 +1185,7 @@
               <p class="text-muted-foreground text-xs">Geser logo, video, badge, judul, sumber, dan footer langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil. Panah menggeser 10 px, Alt + panah 1 px.</p>
             </section>
           {/if}
-          <section class="ins-section" on:focusin={() => selectClassic("media")}>
+          <section class="ins-section" data-task="media" data-task-adv on:focusin={() => selectClassic("media")}>
             <div class="ins-heading">
               <h3>Bingkai video</h3>
               <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); if (isClassicWhite) config.mediaOffsetX = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
@@ -1222,7 +1222,7 @@
             {/if}
           </section>
 
-          <section class="ins-section" on:focusin={() => selectClassic("badge")}>
+          <section class="ins-section" data-task="kategori" data-task-adv on:focusin={() => selectClassic("badge")}>
             <div class="ins-heading"><h3>Badge kategori</h3><span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span></div>
             <div class="ins-label">
               <span class="ins-label-row"><span>Warna latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.categoryBg}</span></span>
@@ -1248,7 +1248,7 @@
           </section>
 
           {#if config.layoutStyle === "split"}
-            <section class="ins-section">
+            <section class="ins-section" data-task="kartu">
               <div class="ins-heading"><h3>Kartu editorial</h3><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.cardBg || "#0F172A"}</span></div>
               <div class="swatches" role="group" aria-label="Warna kartu editorial">
                 {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
@@ -1266,33 +1266,36 @@
 
           <section class="ins-section" on:focusin={() => selectClassic("logo")}>
             <div class="ins-heading"><h3>Logo</h3></div>
-            <label class="ins-label">Logo atas
-              <select class="{ui.select}" bind:value={config.logoType} on:change={triggerAutoSave}>
-                <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
-                <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
-                <option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option>
-                <option value="custom">Unggah logo sendiri</option>
-                <option value="none">{LOGO_CHOICE_LABELS.none}</option>
-              </select>
-            </label>
-            {#if missingBrand.length}
-              <p class="text-muted-foreground text-xs brand-hint" role="note">Brand workspace belum lengkap ({missingBrand.join(" dan ")}), jadi bagian itu tidak tampil. Isi di <a href="/brand">halaman Brand</a> (admin workspace).</p>
-            {/if}
-            {#if config.logoType === "custom"}
-              <div class="upload-box">
-                {#if config.customLogoUrl}
-                  <img src={config.customLogoUrl} alt="Logo terpasang" class="h-8 max-w-[120px] object-contain" />
-                  <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}>Hapus</button>
-                {/if}
-                <label class={buttonVariants({ variant: "outline", size: "sm", class: "cursor-pointer" })}>
-                  <Icon name="image" size={14} />{isUploadingBranding ? "Mengunggah…" : config.customLogoUrl ? "Ganti logo" : "Pilih file logo"}
-                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "logo")} class="sr-only" />
-                </label>
-                <span class="text-muted-foreground text-xs">PNG transparan atau WebP.</span>
-              </div>
-              {#if brandingUploadError}<p class="text-muted-foreground text-xs" role="alert">{brandingUploadError}</p>{/if}
-            {/if}
+            <div class="grid gap-3" data-task="logo">
+              <label class="ins-label">Logo atas
+                <select class="{ui.select}" bind:value={config.logoType} on:change={triggerAutoSave}>
+                  <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
+                  <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
+                  <option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option>
+                  <option value="custom">Unggah logo sendiri</option>
+                  <option value="none">{LOGO_CHOICE_LABELS.none}</option>
+                </select>
+              </label>
+              {#if missingBrand.length}
+                <p class="text-muted-foreground text-xs brand-hint" role="note">Brand workspace belum lengkap ({missingBrand.join(" dan ")}), jadi bagian itu tidak tampil. Isi di <a href="/brand">halaman Brand</a> (admin workspace).</p>
+              {/if}
+              {#if config.logoType === "custom"}
+                <div class="upload-box">
+                  {#if config.customLogoUrl}
+                    <img src={config.customLogoUrl} alt="Logo terpasang" class="h-8 max-w-[120px] object-contain" />
+                    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}>Hapus</button>
+                  {/if}
+                  <label class={buttonVariants({ variant: "outline", size: "sm", class: "cursor-pointer" })}>
+                    <Icon name="image" size={14} />{isUploadingBranding ? "Mengunggah…" : config.customLogoUrl ? "Ganti logo" : "Pilih file logo"}
+                    <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "logo")} class="sr-only" />
+                  </label>
+                  <span class="text-muted-foreground text-xs">PNG transparan atau WebP.</span>
+                </div>
+                {#if brandingUploadError}<p class="text-muted-foreground text-xs" role="alert">{brandingUploadError}</p>{/if}
+              {/if}
+            </div>
             {#if config.logoType !== "none"}
+              <div class="grid gap-3" data-task="logo" data-task-adv>
               <label class="ins-label">
                 <span class="ins-label-row"><span>Ukuran logo</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.logoScale || 0.8) * 100)}%</span></span>
                 <input type="range" min="0.4" max="1.6" step="0.05" bind:value={config.logoScale} on:input={triggerAutoSave} class="{ui.range}" />
@@ -1305,38 +1308,43 @@
                   {/each}
                 </div>
               </div>
+              </div>
             {/if}
           </section>
 
           <section class="ins-section" on:focusin={() => selectClassic("footer")}>
             <div class="ins-heading"><h3>Footer</h3></div>
-            <label class="ins-label">Isi footer
-              <select class="{ui.select}" bind:value={config.footerType} on:change={triggerAutoSave}>
-                <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
-                <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
-                <option value="text">Teks watermark</option>
-                <option value="custom">Unggah gambar sendiri</option>
-                <option value="none">Tanpa footer</option>
-              </select>
-            </label>
-            {#if config.footerType === "text"}
-              <label class="ins-label">Teks watermark
-                <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder={liveBrand.instagram || "@akun"} class="{ui.input}" />
+            <div class="grid gap-3" data-task="footer">
+              <label class="ins-label">Isi footer
+                <select class="{ui.select}" bind:value={config.footerType} on:change={triggerAutoSave}>
+                  <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
+                  <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
+                  <option value="text">Teks watermark</option>
+                  <option value="custom">Unggah gambar sendiri</option>
+                  <option value="none">Tanpa footer</option>
+                </select>
               </label>
-            {/if}
-            {#if config.footerType === "custom"}
-              <div class="upload-box">
-                <label class={buttonVariants({ variant: "outline", size: "sm", class: "cursor-pointer" })}>
-                  <Icon name="image" size={14} />{config.customFooterUrl ? "Ganti gambar footer" : "Pilih gambar footer"}
-                  <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "footer")} class="sr-only" />
+              {#if config.footerType === "text"}
+                <label class="ins-label">Teks watermark
+                  <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder={liveBrand.instagram || "@akun"} class="{ui.input}" />
                 </label>
-              </div>
-            {/if}
+              {/if}
+              {#if config.footerType === "custom"}
+                <div class="upload-box">
+                  <label class={buttonVariants({ variant: "outline", size: "sm", class: "cursor-pointer" })}>
+                    <Icon name="image" size={14} />{config.customFooterUrl ? "Ganti gambar footer" : "Pilih gambar footer"}
+                    <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "footer")} class="sr-only" />
+                  </label>
+                </div>
+              {/if}
+            </div>
             {#if config.footerType !== "none"}
+              <div class="grid gap-3" data-task="footer" data-task-adv>
               <label class="ins-label">
                 <span class="ins-label-row"><span>Ukuran footer</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.watermarkScale || 1.0) * 100)}%</span></span>
                 <input type="range" min="0.4" max="1.8" step="0.05" bind:value={config.watermarkScale} on:input={triggerAutoSave} class="{ui.range}" />
               </label>
+              </div>
             {/if}
           </section>
         {/if}

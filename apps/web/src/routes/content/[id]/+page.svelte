@@ -3,7 +3,7 @@
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
-  import { invalidateAll, replaceState } from "$app/navigation";
+  import { afterNavigate, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick } from "svelte";
   import { EDITOR_CHROME_CONTEXT, EDITOR_LAYOUT_CONTEXT, createEditorLayout, rememberEditorLayout, type EditorChrome, type EditorLayout } from "$lib/editor-layout";
@@ -142,7 +142,9 @@
 
   // The address follows the open output, so a reload or a shared link opens the same one.
   let routerReady = $state(false);
-  onMount(() => { routerReady = true; });
+  // afterNavigate, not onMount: on the first load the page mounts before the router has its root,
+  // and replaceState then throws.
+  afterNavigate(() => { routerReady = true; });
 
   let showOutputSheet = $state(false);
   function selectOutput(id: string) {

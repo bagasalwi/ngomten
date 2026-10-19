@@ -33,7 +33,7 @@
   <p class="text-muted-foreground text-xs mb-0">4:5 memuat 2–6 baris, 9:16 sampai 8 baris.{#if style.format === "9:16" && rowCount > RANKING_FORMATS["4:5"].maxRows} Kurangi baris ke 6 sebelum kembali ke 4:5.{/if}</p>
 </section>
 
-<section class="ins-section rk-style" aria-labelledby="rk-style-header">
+<section class="ins-section rk-style" data-task="judul" data-task-adv aria-labelledby="rk-style-header">
   <div class="ins-heading"><h3 id="rk-style-header">Header</h3></div>
   <div class="ins-label" role="group" aria-labelledby="rk-style-logos">
     <span id="rk-style-logos">Logo brand</span>
@@ -86,12 +86,12 @@
   {/if}
 </section>
 
-<section class="ins-section rk-style" aria-labelledby="rk-style-footer">
+<section class="ins-section rk-style" data-task="footer" aria-labelledby="rk-style-footer">
   <div class="ins-heading"><h3 id="rk-style-footer">Footer</h3></div>
   <EditorialFooterControls {value} on:change={(e) => dispatch("change", e.detail)} />
 </section>
 
-<section class="ins-section rk-style" aria-labelledby="rk-style-colors">
+<section class="ins-section rk-style" data-task="warna" aria-labelledby="rk-style-colors">
   <div class="ins-heading"><h3 id="rk-style-colors">Warna</h3></div>
   <div class="rk-style__colors">
     <HexColorControl label="Latar" value={style.background} on:change={(e) => set(K.background, e.detail)} />

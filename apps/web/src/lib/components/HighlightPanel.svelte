@@ -39,7 +39,7 @@
   $: suggestionShown = suggestion && (suggestion.line1 !== value.labelLine1 || suggestion.line2 !== value.labelLine2);
 </script>
 
-<section class="ins-section" aria-labelledby="hl-headline-heading" on:focusin={() => highlightSelection.set("headline")}>
+<section class="ins-section" data-task="judul" aria-labelledby="hl-headline-heading" on:focusin={() => highlightSelection.set("headline")}>
   <h3 id="hl-headline-heading" class="sr-only">Judul</h3>
   <TitleField
     id="hl-headline"
@@ -52,7 +52,7 @@
   />
 </section>
 
-<section class="ins-section" aria-labelledby="hl-label-heading" on:focusin={() => highlightSelection.set("label")}>
+<section class="ins-section" data-task="teks" aria-labelledby="hl-label-heading" on:focusin={() => highlightSelection.set("label")}>
   <div class="ins-heading">
     <h3 id="hl-label-heading">Label di video</h3>
     <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!outputId || suggesting} on:click={suggestLabel} title="Kenali artis dan judul lagu dari sumber, caption, dan audio">

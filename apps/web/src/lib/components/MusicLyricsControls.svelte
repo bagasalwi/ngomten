@@ -5,6 +5,7 @@
   import { createEventDispatcher } from "svelte";
   import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@mokusocial/template-engine";
   import { cardReelsPartForGroup, musicSelection } from "$lib/card-reels-edit";
+  import { taskForGroup } from "$lib/editor-tasks";
   import HexColorControl from "./HexColorControl.svelte";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
@@ -28,7 +29,7 @@
 </script>
 
 {#if section === "media"}
-  <section class="ins-section" on:focusin={() => musicSelection.set("media")}>
+  <section class="ins-section" data-task="media" data-task-adv on:focusin={() => musicSelection.set("media")}>
     <div class="ins-heading">
       <h3>Bingkai video</h3>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan ukuran dan posisi video" disabled={config.mediaScale === 1 && !config.mediaOffsetX && config.mediaOffsetY === -260} on:click={() => patch({ mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: -260 })}><Icon name="refresh" size={13} />Reset</button>
@@ -67,7 +68,7 @@
   {#if section === "style"}<div class="ins-heading"><h3>Gaya lirik &amp; kartu lagu</h3></div>{/if}
   {#each groups as group}
     <!-- Focusing a field selects the element it sizes in the preview. -->
-    <details class="ins-details" open={group === 'Lirik' || group === 'Media'} on:focusin={() => musicSelection.set(cardReelsPartForGroup(group))}>
+    <details class="ins-details" open={group === 'Lirik' || group === 'Media'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => musicSelection.set(cardReelsPartForGroup(group))}>
       <summary>{group}</summary>
       {#if group === "Lirik"}
         <LyricsFontPicker family={config.lyricsFontFamily} bold={config.lyricsBold} color={config.lyricsTextColor} secondaryColor={config.lyricsSecondaryColor} background={config.mediaBg} sample={sampleLine} on:change={e => update("lyricsFontFamily", e.detail)} />

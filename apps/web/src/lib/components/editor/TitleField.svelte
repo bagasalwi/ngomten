@@ -37,6 +37,7 @@
     disabled = false,
     boldButton = true,
     advanced = undefined,
+    task = "judul",
   }: {
     value: string;
     onChange: (value: string) => void;
@@ -58,6 +59,8 @@
     boldButton?: boolean;
     /** More title settings (font, weight, alignment…), folded under "Opsi lanjutan". */
     advanced?: Snippet;
+    /** The tasks rail entry this field belongs to (data-task); "" for none. */
+    task?: string;
   } = $props();
 
   let input: HTMLTextAreaElement | undefined = $state();
@@ -87,7 +90,7 @@
   }
 </script>
 
-<div class="grid gap-2" data-task-title>
+<div class="grid gap-2" data-task-title data-task={task || undefined}>
   <div class="flex flex-wrap items-center justify-between gap-2">
     <label for={id} class="text-sm font-semibold">{label}</label>
     <span class="flex gap-1.5">

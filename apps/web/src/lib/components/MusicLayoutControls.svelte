@@ -4,6 +4,7 @@
   import { createEventDispatcher } from "svelte";
   import { MUSIC_LAYOUT_FIELDS, musicLayoutKind, resolveMusicLayout } from "@mokusocial/template-engine";
   import { musicLayoutPartForGroup, musicLayoutSelection } from "$lib/music-layout-edit";
+  import { taskForGroup } from "$lib/editor-tasks";
   import HexColorControl from "./HexColorControl.svelte";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
@@ -28,16 +29,16 @@
 </script>
 
 <div class="ins-section">
-  <div class="ins-heading">
+  <div class="ins-heading" data-task={section === "media" ? "media" : undefined} data-task-adv>
     <h3>{section === "media" ? "Bingkai video" : "Gaya lirik & tampilan"}</h3>
     {#if section === "media"}
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan posisi dan fokus video" disabled={!frameMoved} on:click={() => dispatch("change", { ...value, boxX: 0, mediaFocusX: 50, mediaFocusY: 50 })}><Icon name="refresh" size={13} />Reset</button>
     {/if}
   </div>
-  {#if section === "media"}<p class="text-muted-foreground text-xs">Video dipotong mengisi bingkainya. Atur fokus untuk memilih bagian video yang tampil, atau geser bingkai langsung di preview.</p>{/if}
+  {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Video dipotong mengisi bingkainya. Atur fokus untuk memilih bagian video yang tampil, atau geser bingkai langsung di preview.</p>{/if}
   {#each groups as group (group)}
     <!-- Focusing a field selects the element it edits in the preview. -->
-    <details class="ins-details" open={group === "Lirik" || section === "media"} on:focusin={() => focusGroup(group)}>
+    <details class="ins-details" open={group === "Lirik" || section === "media"} data-task={taskForGroup(group) ?? (section === "media" ? "media" : undefined)} data-task-adv on:focusin={() => focusGroup(group)}>
       <summary>{group}</summary>
       {#if group === "Lirik"}
         <LyricsFontPicker family={config.lyricsFontFamily} bold={config.lyricsBold} color={config.lyricsTextColor} secondaryColor={config.lyricsSecondaryColor}

@@ -5,6 +5,7 @@
   import { createEventDispatcher } from "svelte";
   import { REELS_DESIGN_FIELDS, reelsDesignKind, resolveReelsDesign } from "@mokusocial/template-engine";
   import { reelsDesignPartForGroup, reelsDesignSelection } from "$lib/reels-design-edit";
+  import { taskForGroup } from "$lib/editor-tasks";
   import HexColorControl from "./HexColorControl.svelte";
   import Icon from "./Icon.svelte";
   /** Design fields of a reels design. "media": the clip frames and background; "style": everything else. */
@@ -40,16 +41,16 @@
 </script>
 
 <div class="ins-section">
-  <div class="ins-heading">
+  <div class="ins-heading" data-task={section === "media" ? "media" : undefined} data-task-adv>
     <h3>{section === "media" ? "Bingkai & latar" : "Gaya tampilan"}</h3>
     {#if section === "media"}
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan posisi, fokus, dan zoom media" disabled={!framingMoved} on:click={() => dispatch("change", { ...value, ...FRAME_RESET[kind] })}><Icon name="refresh" size={13} />Reset</button>
     {/if}
   </div>
-  {#if section === "media"}<p class="text-muted-foreground text-xs">Media dipotong mengisi bingkainya. Atur fokus dan zoom untuk memilih bagian yang tampil, atau geser dan tarik sudut bingkai langsung di preview.</p>{/if}
+  {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Media dipotong mengisi bingkainya. Atur fokus dan zoom untuk memilih bagian yang tampil, atau geser dan tarik sudut bingkai langsung di preview.</p>{/if}
   {#each groups as group (group)}
     <!-- Focusing a field selects the element it edits in the preview. -->
-    <details class="ins-details" open={isOpen(openGroups, group, groups[0])} on:toggle={(e) => { openGroups[`${kind}:${group}`] = e.currentTarget.open; }} on:focusin={() => focusGroup(group)}>
+    <details class="ins-details" open={isOpen(openGroups, group, groups[0])} data-task={taskForGroup(group) ?? (section === "media" ? "media" : undefined)} data-task-adv on:toggle={(e) => { openGroups[`${kind}:${group}`] = e.currentTarget.open; }} on:focusin={() => focusGroup(group)}>
       <summary>{TITLES[group] || group}</summary>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         {#each fields.filter((f) => f.group === group) as field (field.key)}

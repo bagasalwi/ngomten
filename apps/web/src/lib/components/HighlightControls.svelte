@@ -2,6 +2,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
   import { highlightSelection, partForGroup } from "$lib/highlight-selection";
+  import { taskForGroup } from "$lib/editor-tasks";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@mokusocial/template-engine";
   import HexColorControl from "./HexColorControl.svelte";
@@ -44,7 +45,7 @@
 </script>
 
 {#if section === "style"}
-  <section class="ins-section" aria-labelledby="hl-partner-heading" on:focusin={() => highlightSelection.set("logo")}>
+  <section class="ins-section" data-task="logo" aria-labelledby="hl-partner-heading" on:focusin={() => highlightSelection.set("logo")}>
     <div class="ins-heading"><h3 id="hl-partner-heading">Logo partner</h3></div>
     <div class="upload-box">
       {#if config.partnerLogoUrl}
@@ -78,7 +79,7 @@
 {/snippet}
 
 {#if section === "media"}
-  <section class="ins-section" aria-labelledby="hl-frame-heading" on:focusin={() => highlightSelection.set("media")}>
+  <section class="ins-section" data-task="media" data-task-adv aria-labelledby="hl-frame-heading" on:focusin={() => highlightSelection.set("media")}>
     <div class="ins-heading">
       <h3 id="hl-frame-heading">Bingkai video</h3>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan zoom dan posisi video" disabled={!framingChanged} on:click={() => patch({ mediaScale: 1, mediaOffsetX: 0, mediaOffsetY: 0 })}><Icon name="refresh" size={13} />Reset</button>
@@ -92,7 +93,7 @@
   <div class="ins-section">
     <div class="ins-heading"><h3>Gaya highlight</h3></div>
     {#each groups as group}
-      <details class="ins-details" open={group === 'Judul' || group === 'Label'} on:focusin={() => { const part = partForGroup(group); if (part) highlightSelection.set(part); }}>
+      <details class="ins-details" open={group === 'Judul' || group === 'Label'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => { const part = partForGroup(group); if (part) highlightSelection.set(part); }}>
         <summary>{groupTitles[group] || group}</summary>
         <div class="grid grid-cols-12 gap-x-2 gap-y-2">
           {#each fields.filter(f => f.group === group) as field (field.key)}{@render control(field)}{/each}

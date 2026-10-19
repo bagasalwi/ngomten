@@ -144,7 +144,7 @@
 </script>
 
 {#if kind === "quote"}
-  <section class="ins-section" aria-labelledby="rq-quote-heading" on:focusin={() => reelsDesignSelection.set("text")}>
+  <section class="ins-section" data-task="teks" aria-labelledby="rq-quote-heading" on:focusin={() => reelsDesignSelection.set("text")}>
     <div class="ins-heading">
       <h3 id="rq-quote-heading">Kutipan</h3>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!contentId || loadingLines} on:click={loadLines} title="Pilih satu baris dialog dari transkrip ucapan video ini">
@@ -191,7 +191,7 @@
     {#if translateMessage}<p class="text-muted-foreground text-xs" role="status">{translateMessage}</p>{/if}
   </section>
 
-  <section class="ins-section" aria-labelledby="rq-timing-heading" on:focusin={() => reelsDesignSelection.set("text")}>
+  <section class="ins-section" data-task="teks" aria-labelledby="rq-timing-heading" on:focusin={() => reelsDesignSelection.set("text")}>
     <div class="ins-heading"><h3 id="rq-timing-heading">Muncul bersama dialog</h3></div>
     <label class="ins-check"><input type="checkbox" checked={c.quoteReveal} on:change={(e) => set({ quoteReveal: e.currentTarget.checked })} />Muncul kata demi kata</label>
     {#if timing}
@@ -208,7 +208,7 @@
     {/if}
   </section>
 
-  <section class="ins-section" aria-labelledby="rq-credit-heading" on:focusin={() => reelsDesignSelection.set("text")}>
+  <section class="ins-section" data-task="sumber" aria-labelledby="rq-credit-heading" on:focusin={() => reelsDesignSelection.set("text")}>
     <div class="ins-heading"><h3 id="rq-credit-heading">Karakter</h3></div>
     <label class="ins-label">Nama karakter
       <input type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteCharacter} value={c.quoteCharacter} placeholder="Contoh: Aoi" on:input={(e) => set({ quoteCharacter: e.currentTarget.value })} />
@@ -224,7 +224,7 @@
     <p class="text-muted-foreground text-xs mb-0">Tampil sebagai "Karakter · Seri, Episode N" dengan warna aksen.</p>
   </section>
 {:else if kind === "compare"}
-  <section class="ins-section" aria-labelledby="rc-headline-heading" on:focusin={() => reelsDesignSelection.set("headline")}>
+  <section class="ins-section" data-task="judul" aria-labelledby="rc-headline-heading" on:focusin={() => reelsDesignSelection.set("headline")}>
     <h3 id="rc-headline-heading" class="sr-only">Judul</h3>
     <TitleField
       id="rc-headline"
@@ -236,7 +236,7 @@
       emphasis="kotak warna"
     />
   </section>
-  <section class="ins-section" aria-labelledby="rc-labels-heading" on:focusin={() => reelsDesignSelection.set("labelA")}>
+  <section class="ins-section" data-task="teks" aria-labelledby="rc-labels-heading" on:focusin={() => reelsDesignSelection.set("labelA")}>
     <div class="ins-heading"><h3 id="rc-labels-heading">Label media</h3></div>
     <div class="grid grid-cols-12 gap-x-2 gap-y-2">
       <label class="col-span-6 ins-label">Label A
@@ -248,12 +248,12 @@
     </div>
     <p class="text-muted-foreground text-xs mb-0">Kosongkan label untuk menyembunyikannya. Media B dipilih di Media &amp; Gaya.</p>
   </section>
-  <section class="ins-section" aria-labelledby="rc-caption-heading" on:focusin={() => reelsDesignSelection.set("caption")}>
+  <section class="ins-section" data-task="teks" aria-labelledby="rc-caption-heading" on:focusin={() => reelsDesignSelection.set("caption")}>
     <div class="ins-heading"><h3 id="rc-caption-heading">Keterangan</h3></div>
     <input type="text" aria-labelledby="rc-caption-heading" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.caption} value={c.caption} placeholder="Contoh: Palet warna lebih gelap, suasana kota jadi malam hari." on:input={(e) => set({ caption: e.currentTarget.value })} />
   </section>
 {:else}
-  <section class="ins-section" aria-labelledby="rf-facts-heading" on:focusin={() => reelsDesignSelection.set("card")}>
+  <section class="ins-section" data-task="teks" aria-labelledby="rf-facts-heading" on:focusin={() => reelsDesignSelection.set("card")}>
     <div class="ins-heading">
       <h3 id="rf-facts-heading">Fakta</h3>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={!outputId || drafting} on:click={suggestFacts} title="Draf fakta dari teks sumber, caption, metadata, dan transkrip konten ini">

@@ -642,7 +642,7 @@
 </script>
 
 
-<StudioShell imagePanel={Boolean(design) && !isRanking && design !== "news-new"} imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
+<StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
   <svelte:fragment slot="template">
     <button type="button" class="studio-template-button carousel-template-shortcut" on:click={() => (activePanel = "template")} aria-label={`Template: ${activeTemplateLabel}. Buka pilihan template`}>
       <Icon name="templates" size={16} /><span>{activeTemplateLabel}</span><Icon name="chevron-down" size={14} />
@@ -879,7 +879,7 @@
                 value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             {/snippet}
             {#if currentSlide.templateSlideType === "cover"}
-              <label for="slide-field-1" class="ins-label">{isComposition ? "Kategori berita" : "Kategori"}
+              <label for="slide-field-1" class="ins-label" data-task="kategori">{isComposition ? "Kategori berita" : "Kategori"}
                 <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
                 <span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
               </label>
@@ -894,30 +894,30 @@
                 advanced={design ? titleAdvanced : undefined}
               />
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
-                <label for="fact-rows" class="ins-label">Fakta singkat
+                <label for="fact-rows" class="ins-label" data-task="teks">Fakta singkat
                   <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="{ui.textarea}"></textarea>
                   <span class="text-muted-foreground text-xs">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
                 </label>
               {/if}
-              <label for="slide-field-3" class="ins-label">{isComposition ? "Ringkasan" : "Subjudul"}
+              <label for="slide-field-3" class="ins-label" data-task="teks">{isComposition ? "Ringkasan" : "Subjudul"}
                 <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "textImage"}
               <TitleField id="slide-field-4" label="Judul halaman" rows={2} maxLength={160}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design ? titleAdvanced : undefined} />
-              <label for="slide-field-5" class="ins-label">Isi
+              <label for="slide-field-5" class="ins-label" data-task="teks">Isi
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "fullImage"}
-              <p class="text-muted-foreground text-xs">Foto penuh 4:5 tanpa layout editorial. Overlay, logo, dan footer mati sampai Anda membutuhkannya.</p>
+              <p class="text-muted-foreground text-xs" data-task="media">Foto penuh 4:5 tanpa layout editorial. Overlay, logo, dan footer mati sampai Anda membutuhkannya.</p>
               <div class="grid gap-2">
-                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium">Tampilkan logo
+                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium" data-task="logo">Tampilkan logo
                   <input type="checkbox" role="switch" class={ui.switch} checked={currentSlide.content.showLogo === true} on:change={(event) => setSlideContent({ showLogo: event.currentTarget.checked })} /></label>
-                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium">Tampilkan footer
+                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium" data-task="footer">Tampilkan footer
                   <input type="checkbox" role="switch" class={ui.switch} checked={currentSlide.content.showFooter === true} on:change={(event) => setSlideContent({ showFooter: event.currentTarget.checked })} /></label>
               </div>
-              <label class="ins-label">Overlay
+              <label class="ins-label" data-task="judul">Overlay
                 <select value={currentSlide.content.overlay || "none"} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="{ui.select}">
                   <option value="none">Tanpa overlay</option>
                   <option value="headline">Judul</option>
@@ -932,28 +932,28 @@
             {:else if currentSlide.templateSlideType === "quote"}
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
                 value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design ? titleAdvanced : undefined} />
-              <label for="slide-field-8" class="ins-label">Pembicara
+              <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
                 <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="{ui.input}" />
               </label>
-              <label for="slide-field-9" class="ins-label">Konteks / judul karya
+              <label for="slide-field-9" class="ins-label" data-task="teks">Konteks / judul karya
                 <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
               <TitleField id="slide-field-10" label="Ajakan" rows={2} maxLength={120}
                 value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design ? titleAdvanced : undefined} />
-              <label for="slide-field-11" class="ins-label">Akun media sosial
+              <label for="slide-field-11" class="ins-label" data-task="teks">Akun media sosial
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder="@akun" class="{ui.input}" />
               </label>
             {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
               {#if currentSlide.templateSlideType !== "imageCaption"}
-                <label for="slide-page-badge" class="ins-label">Kategori
+                <label for="slide-page-badge" class="ins-label" data-task="kategori">Kategori
                   <input id="slide-page-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder="Contoh: Film, Anime" class="{ui.input}" />
                 </label>
               {/if}
               <TitleField id="slide-page-heading" label={currentSlide.templateSlideType === "imageCaption" ? "Judul (opsional)" : "Judul halaman"} rows={2} maxLength={160}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)} advanced={design ? titleAdvanced : undefined} />
               {#if currentSlide.templateSlideType === "imageCaption" || currentSlide.templateSlideType === "textOnly"}
-                <label for="slide-page-body" class="ins-label">{currentSlide.templateSlideType === "imageCaption" ? "Caption" : "Isi"}
+                <label for="slide-page-body" class="ins-label" data-task="teks">{currentSlide.templateSlideType === "imageCaption" ? "Caption" : "Isi"}
                   <textarea id="slide-page-body" rows={currentSlide.templateSlideType === "textOnly" ? 7 : 3} value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
                   {#if currentSlide.templateSlideType === "textOnly"}<span class="text-muted-foreground text-xs">Satu paragraf per baris. Awali baris dengan "- " untuk poin.</span>{/if}
                 </label>
@@ -962,7 +962,7 @@
           </section>
 
           {#if isSingleImage && currentSlide.templateSlideType === "cover"}
-            <section class="ins-section">
+            <section class="ins-section" data-task="teks">
               <div class="ins-heading">
                 <h3>Byline</h3>
                 <label class="ins-check"><input type="checkbox" checked={currentSlide.content.showByline !== false} on:change={(event) => { currentSlide.content = { ...currentSlide.content, showByline: event.currentTarget.checked }; void handleUpdateSlideContent(); }} />Tampilkan</label>
@@ -984,7 +984,7 @@
           {/if}
 
           {#if currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
-            <section class="ins-section">
+            <section class="ins-section" data-task="sumber">
               <label for="slide-field-6" class="ins-label">Sumber / hak cipta
                 <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="{ui.input}" />
               </label>
@@ -1008,7 +1008,7 @@
             on:change={(event) => handleUpdateSlideStyle({ ...(currentSlide.styleOverrides || {}), ...event.detail })} />
         {:else}
         {#if design}
-          <section class="ins-section" data-image-slot-keep data-slot-active={activeSlotKey || undefined}>
+          <section class="ins-section" data-task="media" data-image-slot-keep data-slot-active={activeSlotKey || undefined}>
             {#if design === "news-new"}<div class="ins-heading"><h3>Media halaman {slideIndex + 1}</h3></div>{/if}            {#if design === "news-new"}
               {#each [
                 { key: "image", label: "Gambar 1", empty: "Pilih gambar utama" },

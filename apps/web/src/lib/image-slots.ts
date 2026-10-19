@@ -196,6 +196,8 @@ export function createImageSlots(): ImageSlotController {
  * honouring the control's scroll-margin.
  */
 export function revealSlotControl(element: HTMLElement, margin = 16) {
+  // The tasks layout shows the task this control belongs to first.
+  element.dispatchEvent(new CustomEvent("studio-task", { bubbles: true }));
   let panel: HTMLElement | null = element.parentElement;
   while (panel && panel !== document.body) {
     const overflow = getComputedStyle(panel).overflowY;

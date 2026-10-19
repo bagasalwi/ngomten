@@ -251,7 +251,7 @@
 
 <div class="rk" class:rk--compact={compact} bind:this={root}>
   {#if showHeader && !compact}
-    <section class="ins-section rk-group" aria-labelledby={id("header")}>
+    <section class="ins-section rk-group" data-task="judul" aria-labelledby={id("header")}>
       <div class="ins-heading"><h3 id={id("header")}>Judul daftar</h3></div>
       <TitleField
         id={id("title")}

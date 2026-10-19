@@ -188,7 +188,7 @@
   onDestroy(() => { if (timer) clearTimeout(timer); });
 </script>
 
-<section class="ins-section" aria-labelledby="music-song-heading" on:focusin={() => focusPart("card")}>
+<section class="ins-section" data-task="judul" aria-labelledby="music-song-heading" on:focusin={() => focusPart("card")}>
   <div class="ins-heading">
     <h3 id="music-song-heading">Lagu</h3>
     {#if pending}<StatusBadge tone="info" label="Membuat lirik…" />
@@ -239,7 +239,7 @@
 
 <slot name="extra" />
 
-<section class="ins-section" aria-labelledby="music-credit-heading" on:focusin={() => focusPart("card")}>
+<section class="ins-section" data-task="sumber" aria-labelledby="music-credit-heading" on:focusin={() => focusPart("card")}>
   <div class="ins-heading"><h3 id="music-credit-heading">Sumber &amp; kredit</h3></div>
   <label class="ins-label">Baris kredit (wajib)
     <input type="text" class="{ui.input}" aria-invalid={creditMissing} maxlength="240" value={c.creditLine} placeholder="Contoh: © Sony Music Japan · Lirik: LRCLIB" on:input={e => set("creditLine", e.currentTarget.value)} />
@@ -257,7 +257,7 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-sync-heading" on:focusin={() => focusPart("lyrics")}>
+<section class="ins-section" data-task="lirik" aria-labelledby="music-sync-heading" on:focusin={() => focusPart("lyrics")}>
   <div class="ins-heading">
     <h3 id="music-sync-heading" tabindex="-1">Sinkronisasi</h3>
     {#if checkTiming}<span class={badgeVariants({ variant: "outline", class: "text-amber-700 dark:text-amber-400 border-amber-500/40 tabular-nums" })} title="Keyakinan penyelarasan klip dengan lagu">Periksa waktu{confidencePct !== null ? ` · ${confidencePct}%` : ""}</span>
@@ -286,7 +286,7 @@
   {/if}
 </section>
 
-<section class="ins-section" aria-labelledby="music-show-heading" on:focusin={() => focusPart("lyrics")}>
+<section class="ins-section" data-task="lirik" aria-labelledby="music-show-heading" on:focusin={() => focusPart("lyrics")}>
   <div class="ins-heading"><h3 id="music-show-heading">Tampilan lirik</h3></div>
   <div class="flex flex-wrap gap-x-4">
     <label class="ins-check"><input type="checkbox" checked={c.lyricsVisible} on:change={e => set("lyricsVisible", e.currentTarget.checked)} />Tampilkan lirik</label>
@@ -307,7 +307,7 @@
   <p class="text-muted-foreground text-xs mb-0">Ukuran, warna, dan posisi lirik ada di Media &amp; Gaya.</p>
 </section>
 
-<section class="ins-section" aria-labelledby="music-lines-heading" on:focusin={() => focusPart("lyrics")}>
+<section class="ins-section" data-task="lirik" aria-labelledby="music-lines-heading" on:focusin={() => focusPart("lyrics")}>
   <div class="ins-heading">
     <h3 id="music-lines-heading">Baris lirik</h3>
     <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={addLine}><Icon name="plus" size={14} />Tambah baris</button>

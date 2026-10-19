@@ -3,6 +3,7 @@
   import { createEventDispatcher } from "svelte";
   import { REELS_CARD_FIELDS, resolveReelsCard } from "@mokusocial/template-engine";
   import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
+  import { taskForGroup } from "$lib/editor-tasks";
   export let value: Record<string, any>;
   export let section: "style" | "media" | "timing" = "style";
   const dispatch = createEventDispatcher();
@@ -14,7 +15,7 @@
 </script>
 
 <!-- Focusing a field selects the element it sizes in the preview (the card for timing and text groups). -->
-<div class="ins-section" on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); }}>
+<div class="ins-section" data-task={section === "timing" ? "kartu" : undefined} on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); }}>
   {#if section === "timing"}
     <div class="ins-heading"><h3>Waktu kartu</h3></div>
     <label class="flex items-center gap-2 mb-0"><input type="checkbox" class="{ui.checkbox}" checked={config.cardVisible} on:change={e => update('cardVisible', e.currentTarget.checked)} /><span class="text-sm">Tampilkan kartu</span></label>
@@ -26,7 +27,7 @@
     <p class="text-muted-foreground text-xs">Logo tetap terlihat setelah kartu selesai. Badge, judul, kredit, dan footer mengikuti waktu kartu.</p>
   {:else}
     {#each groups as group}
-      <details class="ins-details" open={group === 'Kartu' || group === 'Media'} on:focusin={() => reelsCardSelection.set(reelsCardPartForGroup(group))}>
+      <details class="ins-details" open={group === 'Kartu' || group === 'Media'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => reelsCardSelection.set(reelsCardPartForGroup(group))}>
         <summary>{group}</summary>
         <div class="grid grid-cols-12 gap-x-2 gap-y-2">
           {#each fields.filter(f => f.group === group) as field}

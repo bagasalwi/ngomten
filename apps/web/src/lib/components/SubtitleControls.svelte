@@ -131,7 +131,7 @@
   onDestroy(() => clearTimeout(pollTimer));
 </script>
 
-<section class="ins-section subtitle-controls" aria-labelledby="subtitle-heading">
+<section class="ins-section subtitle-controls" data-task="subtitle" aria-labelledby="subtitle-heading">
   <div class="ins-heading">
     <h3 id="subtitle-heading">Subtitle</h3>
     {#if pending}

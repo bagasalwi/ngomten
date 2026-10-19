@@ -29,7 +29,7 @@
   focusPart={(part) => musicLayoutSelection.set(part === "lyrics" ? "lyrics" : title.part)}>
   <svelte:fragment slot="extra">
     {#if kind === "anime-credit"}
-      <section class="ins-section" aria-labelledby="ml-credit-heading" on:focusin={() => musicLayoutSelection.set("credits")}>
+      <section class="ins-section" data-task="sumber" aria-labelledby="ml-credit-heading" on:focusin={() => musicLayoutSelection.set("credits")}>
         <div class="ins-heading"><h3 id="ml-credit-heading">Kredit anime</h3></div>
         <div class="ins-label">
           <span id="ml-theme-label">Label</span>
@@ -49,7 +49,7 @@
         </div>
       </section>
     {:else if kind === "lyric-meaning"}
-      <section class="ins-section" aria-labelledby="ml-meaning-heading" on:focusin={() => musicLayoutSelection.set("header")}>
+      <section class="ins-section" data-task="lirik" aria-labelledby="ml-meaning-heading" on:focusin={() => musicLayoutSelection.set("header")}>
         <div class="ins-heading"><h3 id="ml-meaning-heading">Arti lirik</h3></div>
         <label class="ins-label">Badge
           <input type="text" class="{ui.input}" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.badge} value={c.badge || ""} placeholder="Arti Lirik" on:input={(e) => set("badge", e.currentTarget.value)} />

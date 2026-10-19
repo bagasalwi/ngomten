@@ -79,9 +79,16 @@
   import ZapIcon from "@lucide/svelte/icons/zap";
   import DotIcon from "@lucide/svelte/icons/dot";
   import CameraIcon from "@lucide/svelte/icons/camera";
+  import TagIcon from "@lucide/svelte/icons/tag";
+  import LinkIcon from "@lucide/svelte/icons/link";
+  import TypeIcon from "@lucide/svelte/icons/type";
+  import StampIcon from "@lucide/svelte/icons/stamp";
+  import PanelBottomIcon from "@lucide/svelte/icons/panel-bottom";
+  import RectangleHorizontalIcon from "@lucide/svelte/icons/rectangle-horizontal";
 
   /** App-level icon names (kept stable for callers) → icon components. */
   const ICONS: Record<string, any> = {
+    "tag": TagIcon, "link": LinkIcon, "type": TypeIcon, "stamp": StampIcon, "panel-bottom": PanelBottomIcon, "card": RectangleHorizontalIcon,
     "chevron-left": ChevronLeftIcon, "chevron-right": ChevronRightIcon, "chevron-down": ChevronDownIcon, "chevron-up": ChevronUpIcon, "arrow-left": ArrowLeftIcon, "dashboard": LayoutDashboardIcon, "content": FolderIcon, "folder": FolderIcon, "publishing": RocketIcon, "rocket": RocketIcon, "templates": LayoutTemplateIcon, "palette": PaletteIcon, "captions": PencilIcon, "pen": PencilIcon, "edit": PencilIcon, "assets": ImageIcon, "image": ImageIcon, "photo": ImageIcon, "carousel": GalleryHorizontalIcon, "jobs": ListTodoIcon, "gear": SettingsIcon, "cog": SettingsIcon, "settings": SettingsIcon, "sliders": SlidersHorizontalIcon, "menu": MenuIcon, "newspaper": NewspaperIcon, "news": NewspaperIcon, "siren": TriangleAlertIcon, "alert-triangle": TriangleAlertIcon, "warning": TriangleAlertIcon, "columns": Columns2Icon, "split": Columns2Icon, "film": FilmIcon, "reel": FilmIcon, "video": VideoIcon, "shield": ShieldIcon, "safe-zone": ShieldIcon, "coffee": CoffeeIcon, "search": SearchIcon, "zap": ZapIcon, "lightning": ZapIcon, "sparkles": SparklesIcon, "sun": SunIcon, "moon": MoonIcon, "download": DownloadIcon, "upload": UploadIcon, "play": PlayIcon, "pause": PauseIcon, "send": SendIcon, "paper-plane": SendIcon, "copy": CopyIcon, "check": CheckIcon, "flag": FlagIcon, "heart": HeartIcon, "like": HeartIcon, "message": MessageCircleIcon, "comment": MessageCircleIcon, "share": Share2Icon, "music": ListMusicIcon, "audio": ListMusicIcon, "inbox": InboxIcon, "check-circle": CircleCheckIcon, "x-circle": CircleXIcon, "plus": PlusIcon, "minus": MinusIcon, "clock": ClockIcon, "lock": LockIcon, "user": UserIcon, "users": UsersIcon, "eye": EyeIcon, "eye-off": EyeOffIcon, "log-out": LogOutIcon, "logout": LogOutIcon, "trash": TrashIcon, "trash-2": TrashIcon, "delete": TrashIcon, "refresh": RefreshCwIcon, "close": XIcon, "more": EllipsisIcon, "external-link": ExternalLinkIcon, "maximize": MaximizeIcon, "info": InfoIcon, "volume": Volume2Icon, "volume-off": VolumeXIcon, "move": MoveIcon, "activity": ActivityIcon, "rss": RssIcon, "sources": RssIcon, "workspace": BuildingIcon, "workspaces": BuildingIcon, "selector": ChevronsUpDownIcon, "brand": IdCardIcon, "bank": LandmarkIcon, "website": GlobeIcon, "add-template": CopyPlusIcon, "arrow-up": ArrowUpIcon, "arrow-down": ArrowDownIcon, "monitor": MonitorIcon, "panel-left": PanelLeftIcon, "loader": LoaderCircleIcon, "camera": CameraIcon,
   };
   /** Brand marks (Lucide ships none): path data from Tabler Icons (MIT), drawn as outline strokes. */

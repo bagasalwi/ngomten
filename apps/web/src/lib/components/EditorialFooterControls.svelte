@@ -44,7 +44,7 @@
 
     <!-- data-slot-control: the editor reveals and outlines this group when the preview's footer slot is selected. -->
     <div class="grid grid-cols-12 gap-x-4 gap-y-4 esc-group" data-slot-control="footer">
-      <div class="col-span-12">
+      <div class="col-span-12" data-task="footer">
         <label class="ins-label">Footer
           <select aria-label="Isi footer" class="{ui.select}" value={value.footerType || ""} on:change={(event) => set("footerType", event.currentTarget.value || undefined)}>
             <option value="">Bawaan template</option>
@@ -57,14 +57,14 @@
         </label>
       </div>
       {#if value.footerType === "text"}
-        <div class="col-span-12">
+        <div class="col-span-12" data-task="footer">
           <label class="ins-label">Teks footer
             <input type="text" class="{ui.input}" maxlength="60" value={value.footerText ?? $workspaceBrand.instagram} on:input={(event) => set("footerText", event.currentTarget.value)} placeholder={$workspaceBrand.instagram || "@akun"} />
           </label>
         </div>
       {/if}
       {#if value.footerType === "custom"}
-        <div class="col-span-12 upload-box">
+        <div class="col-span-12 upload-box" data-task="footer">
           {#if value.customFooterUrl}<img src={value.customFooterUrl} alt="Footer terpasang" class="footer-thumb" />{/if}
           <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0" })}>{footerUploading ? "Mengunggah…" : value.customFooterUrl ? "Ganti gambar" : "Pilih gambar footer"}
             <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="sr-only" on:change={uploadFooter} disabled={footerUploading} />
@@ -74,13 +74,13 @@
         </div>
       {/if}
       {#if value.footerType !== "none"}
-        <div class="col-span-12 sm:col-span-6">
+        <div class="col-span-12 sm:col-span-6" data-task="footer" data-task-adv>
           <label class="ins-label">
             <span class="ins-label-row"><span>Ukuran footer</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(value.footerScale ?? 1) * 100)}%</span></span>
             <input type="range" class="{ui.range}" min="0.4" max="1.8" step="0.05" value={value.footerScale ?? 1} aria-label="Ukuran footer" on:input={(event) => set("footerScale", Number(event.currentTarget.value))} />
           </label>
         </div>
-        <div class="col-span-12 sm:col-span-6">
+        <div class="col-span-12 sm:col-span-6" data-task="footer" data-task-adv>
           <label class="ins-label">Posisi footer
             <select aria-label="Posisi footer" class="{ui.select}" value={value.footerAlign || "center"} on:change={(event) => set("footerAlign", event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
           </label>

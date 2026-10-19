@@ -104,7 +104,7 @@
   }
 </script>
 
-<section class="ins-section" aria-labelledby="reels-cover-heading">
+<section class="ins-section" data-task="cover" aria-labelledby="reels-cover-heading">
   <div class="ins-heading"><h3 id="reels-cover-heading">Cover</h3><span class="text-muted-foreground text-xs">JPEG 1080 × 1920</span></div>
   <div class="seg" role="group" aria-label="Sumber cover">
     {#each modes as mode}

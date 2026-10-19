@@ -6,7 +6,7 @@
   import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
-  import { ui } from "$lib/ui-classes";
+  import { EDITOR_TASKS } from "$lib/editor-tasks";
 
   type StudioTab = { id: string; label: string };
 
@@ -37,11 +37,8 @@
    * section (the tab after Teks).
    */
   export let imageTask: (() => void) | null = null;
-  /**
-   * Tasks layout: the rail's "Gambar" shows the editor's image panel (sections marked
-   * [data-task-image], in the style tab) instead of opening the picker straight away.
-   */
-  export let imagePanel = false;
+  /** The media task's rail label: "Gambar" for image designs. */
+  export let mediaLabel = "Gambar / Video";
 
   let inspector: HTMLElement;
   /** Set on mount (browser only); null during SSR, where split stays false. */
@@ -154,24 +151,23 @@
     if (id === textTab) inspector?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
-  // The redesign layout's four tasks. Gambar opens the editor's image picker when it has one.
+  // The tasks layout's rail: one row per task the editor marks with data-task (see editor-tasks.ts).
+  /** Task ids marked in the inspector, kept while the template view replaces the sections. */
+  let present: string[] = [];
+  $: knownTasks = EDITOR_TASKS.filter((task) => present.includes(task.id)).map((task) => (task.id === "media" ? { ...task, label: mediaLabel } : task));
   $: designTasks = [
-    { id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: !inTemplateView && taskView === "gambar" },
-    { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" },
+    // Editors that mark nothing yet keep the old pair: Gambar (the picker) and Judul (the text tab).
+    ...(knownTasks.length ? knownTasks.map((task) => ({ ...task, on: !inTemplateView && taskView === task.id }))
+      : [...(imageTask ? [{ id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false }] : []), { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" }]),
     ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
-    { id: "lainnya", label: "Lainnya", hint: "Kategori, sumber, gaya", icon: "sliders", on: !inTemplateView && otherView },
+    { id: "lainnya", label: "Lainnya", hint: hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" },
   ].filter((task) => task.id);
   let sheetOpen = false;
-  /** "Gaya lanjutan": the px sliders and number fields of Media & gaya (remembered per browser). */
-  let advancedStyle = false;
   onMount(() => {
-    try { advancedStyle = localStorage.getItem("mokusocial_style_advanced") === "1"; } catch { /* default off */ }
-    return () => sheetObserver?.disconnect();
+    const root = element;
+    root?.addEventListener("studio-task", onTaskRequest);
+    return () => { root?.removeEventListener("studio-task", onTaskRequest); sheetObserver?.disconnect(); bodyObserver?.disconnect(); cancelAnimationFrame(scanFrame); };
   });
-  function setAdvancedStyle(on: boolean) {
-    advancedStyle = on;
-    try { localStorage.setItem("mokusocial_style_advanced", on ? "1" : "0"); } catch { /* not kept */ }
-  }
   /** Phones: the open sheet's height, so the preview fills exactly the space above it. */
   let sheetHeight = 0;
   let sheetObserver: ResizeObserver | undefined;
@@ -182,39 +178,132 @@
       sheetObserver.observe(inspector);
     } else sheetHeight = 0;
   }
+  /** What the panel shows in the tasks layout: one task's blocks, or "lainnya" (everything unmarked). */
+  let taskView = "judul";
+  $: if (knownTasks.length && taskView !== "lainnya" && !present.includes(taskView)) taskView = present.includes("judul") ? "judul" : knownTasks[0].id;
+  $: sheetTitle = inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
+  /** "Opsi lanjutan" per task, open or closed for this visit. */
+  let advOpen: Record<string, boolean> = {};
+  /** What the current task shows: plain blocks, "Opsi lanjutan" blocks, and whether Lainnya has anything. */
+  let shown = { basic: 0, adv: 0 };
+  let hasOther = false;
+  $: filterKey = tasksLayout && !inTemplateView && knownTasks.length ? taskView : "";
+  $: showAdv = !!advOpen[filterKey] || shown.basic === 0;
+
+  const MARKS = ["data-task-hide", "data-task-flat", "data-task-match"];
   /**
-   * What the panel shows in the tasks layout: "judul" (only the headline card when the editor has
-   * one), "lainnya" (a list), "teks" (the other text fields), "gaya" (media and style).
+   * Wrappers shown as contents. Inline and important: a tab's [hidden] is display: none !important
+   * in Tailwind's base layer, which no unlayered rule can override.
    */
-  let taskView: "judul" | "gambar" | "lainnya" | "teks" | "gaya" = "judul";
-  // A tab chosen by the editor itself (e.g. a click in the preview) brings its view along.
-  $: if (tasksLayout && !inTemplateView && activeTab === styleTab && styleTab !== textTab && (taskView === "judul" || taskView === "teks")) taskView = "gaya";
-  $: if (tasksLayout && !inTemplateView && activeTab === textTab && (taskView === "gaya" || taskView === "gambar")) taskView = "judul";
-  $: otherView = taskView === "lainnya" || taskView === "teks" || taskView === "gaya";
-  $: sheetTitle = inTemplateView ? "Template" : taskView === "judul" ? "Judul" : taskView === "gambar" ? "Gambar" : taskView === "lainnya" ? "Lainnya" : taskView === "teks" ? "Teks lain" : "Media & gaya";
-  async function openOther(view: "teks" | "gaya") {
-    taskView = view;
-    activeTab = view === "teks" ? textTab : styleTab;
-    await tick();
-    inspectorBody?.scrollTo({ top: 0 });
+  const flattened = new Set<HTMLElement>();
+  function flatten(el: HTMLElement) {
+    el.setAttribute("data-task-flat", "");
+    el.style.setProperty("display", "contents", "important");
+    flattened.add(el);
+  }
+  /** Outermost blocks carrying `key` (a block inside another of the same task comes along with it). */
+  const outermost = (els: Element[]) => els.filter((el) => !els.some((other) => other !== el && other.contains(el)));
+  /**
+   * Shows only the current task's blocks: they become the body's flex items (the wrappers around
+   * them display as contents, so "Opsi lanjutan" can be ordered after the plain blocks) and every
+   * other block is hidden. Lainnya hides the marked blocks and the containers left empty.
+   */
+  function applyFilter() {
+    const body = inspectorBody;
+    if (!body) return;
+    for (const mark of MARKS) body.querySelectorAll(`[${mark}]`).forEach((el) => el.removeAttribute(mark));
+    for (const el of flattened) el.style.removeProperty("display");
+    flattened.clear();
+    const tagged = [...body.querySelectorAll<HTMLElement>("[data-task]")];
+    const found = new Set(tagged.flatMap((el) => (el.dataset.task || "").split(/\s+/).filter(Boolean)));
+    if (!inTemplateView) {
+      const next = EDITOR_TASKS.map((task) => task.id).filter((id) => found.has(id));
+      if (next.join() !== present.join()) present = next;
+    }
+    hasOther = hasLooseBlocks(body, outermost(tagged));
+    if (!filterKey) { shown = { basic: 0, adv: 0 }; return; }
+    if (filterKey === "lainnya") {
+      const hidden = new Set<Element>(outermost(tagged));
+      hidden.forEach((el) => el.setAttribute("data-task-hide", ""));
+      hideEmpty(body, hidden);
+      body.querySelectorAll<HTMLElement>(".ins-stack[hidden], .inspector-panels[hidden]").forEach((el) => { if (!hidden.has(el)) flatten(el); });
+      shown = { basic: 1, adv: 0 };
+      return;
+    }
+    const matches = outermost(tagged.filter((el) => (el.dataset.task || "").split(/\s+/).includes(filterKey)));
+    const keep = new Set<Element>();
+    for (const el of matches) for (let up = el.parentElement; up && up !== body; up = up.parentElement) keep.add(up);
+    for (const wrapper of keep) {
+      flatten(wrapper as HTMLElement);
+      for (const child of wrapper.children) if (!keep.has(child) && !matches.includes(child as HTMLElement)) child.setAttribute("data-task-hide", "");
+    }
+    for (const child of body.children) if (!keep.has(child) && !matches.includes(child as HTMLElement) && !child.hasAttribute("data-task-ui")) child.setAttribute("data-task-hide", "");
+    const adv = matches.filter((el) => el.hasAttribute("data-task-adv")).length;
+    shown = { basic: matches.length - adv, adv };
+    const open = !!advOpen[filterKey] || shown.basic === 0;
+    for (const el of matches) {
+      el.setAttribute("data-task-match", "");
+      // A group folded in its own <details> opens with "Opsi lanjutan".
+      if (open && el.hasAttribute("data-task-adv") && el instanceof HTMLDetailsElement && !el.open) el.open = true;
+    }
+  }
+  /** True when some block is outside every marked one (what Lainnya would show). */
+  function hasLooseBlocks(body: HTMLElement, marked: Element[]) {
+    const blocks = body.querySelectorAll(".ins-section, .ins-details, .esc-section, .esc-group");
+    return [...blocks].some((el) => !marked.some((m) => m.contains(el) || el.contains(m)) && !el.closest("[data-task-ui]"));
+  }
+  /** Hides containers whose element children are all hidden (headings alone do not count). */
+  function hideEmpty(root: Element, hidden: Set<Element>) {
+    const visit = (el: Element): boolean => {
+      if (hidden.has(el) || el.hasAttribute("data-task-skip")) return false;
+      const kids = [...el.children];
+      if (!kids.length) return true;
+      const visible = kids.map(visit);
+      const content = kids.some((kid, i) => visible[i] && !kid.matches(".ins-heading, h2, h3, .ins-split__title"));
+      const container = kids.some((kid, i) => !visible[i]);
+      if (container && !content && el !== root) { el.setAttribute("data-task-hide", ""); hidden.add(el); return false; }
+      return true;
+    };
+    visit(root);
+  }
+  let bodyObserver: MutationObserver | undefined;
+  let scanFrame = 0;
+  const scheduleFilter = () => { cancelAnimationFrame(scanFrame); scanFrame = requestAnimationFrame(applyFilter); };
+  $: if (typeof window !== "undefined" && inspectorBody && tasksLayout && !bodyObserver) {
+    bodyObserver = new MutationObserver(scheduleFilter);
+    bodyObserver.observe(inspectorBody, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-task", "data-task-adv", "hidden"] });
+  }
+  $: if (typeof window !== "undefined" && inspectorBody) filterKey, advOpen, inTemplateView, tasksLayout, scheduleFilter();
+  function toggleAdv() {
+    advOpen = { ...advOpen, [filterKey]: !advOpen[filterKey] };
+    if (advOpen[filterKey]) inspectorBody?.querySelectorAll<HTMLDetailsElement>("details[data-task-adv][data-task-match]").forEach((el) => (el.open = true));
   }
   let inspectorBody: HTMLElement;
   const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
   async function runDesignTask(id: string) {
-    if (id === "image" && imagePanel && tasksLayout) {
-      taskView = "gambar";
-      if (inTemplateView || activeTab !== styleTab) activeTab = styleTab;
+    if (id === "image") { if (imageTask) { sheetOpen = false; imageTask(); return; } }
+    else if (templateTab && id === templateTab) { activeTab = templateTab; }
+    else {
+      taskView = id === textTab && !knownTasks.length ? "judul" : id;
+      if (inTemplateView) leaveTemplateView();
+      if (!knownTasks.length) await runTask(id === "lainnya" ? activeTab : id);
       await tick();
       inspectorBody?.scrollTo({ top: 0 });
-    } else if (id === "image" && imageTask) { sheetOpen = false; imageTask(); return; }
-    else if (id === "lainnya") { taskView = "lainnya"; if (inTemplateView) activeTab = textTab; }
-    else if (id === textTab) taskView = "judul";
-    if (!(id === "image" && imagePanel && tasksLayout)) await runTask(id === "lainnya" ? activeTab : id);
+    }
     if (!isPhone()) return;
     sheetOpen = true;
     // The preview goes to the top (under the app bar) and stays visible above the sheet.
     await tick();
     stageEl?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  /** An editor asks for the task of a block (e.g. a click on the logo in the preview). */
+  function onTaskRequest(event: Event) {
+    const target = event.target as Element | null;
+    const marked = (target?.closest("[data-task]") ?? target?.querySelector("[data-task]")) as HTMLElement | null | undefined;
+    const id = (event as CustomEvent<string | undefined>).detail || marked?.dataset.task?.split(/\s+/)[0];
+    if (!tasksLayout || !id || !present.includes(id)) return;
+    taskView = id;
+    if (inTemplateView) leaveTemplateView();
   }
   let stageEl: HTMLElement;
 
@@ -234,7 +323,7 @@
   }
 </script>
 
-<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} class:show-advanced={advancedStyle} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={tasksLayout ? `${cols[0]}fr` : undefined} style:--col-stage={tasksLayout ? `${cols[1]}fr` : undefined} style:--col-inspector={tasksLayout ? `${cols[2]}fr` : undefined}>
+<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={tasksLayout ? `${cols[0]}fr` : undefined} style:--col-stage={tasksLayout ? `${cols[1]}fr` : undefined} style:--col-inspector={tasksLayout ? `${cols[2]}fr` : undefined}>
   {#if chrome}
     <header class="studio-header">
       <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
@@ -346,31 +435,26 @@
       {#if chrome && inTemplateView}
         <div class="studio-template-tools"><slot name="format" /></div>
       {/if}
-      {#if tasksLayout && !inTemplateView && taskView === "lainnya"}
+      {#if filterKey === "lainnya" && chrome?.onCaption}
         <div class="studio-other">
-          <button type="button" class="studio-other__row" on:click={() => openOther("teks")}><span><strong>Teks lain</strong><small>Kategori, subjudul, sumber / hak cipta</small></span><Icon name="chevron-right" size={18} /></button>
-          {#if styleTab !== textTab}<button type="button" class="studio-other__row" on:click={() => openOther("gaya")}><span><strong>Media &amp; gaya</strong><small>Media, warna, logo &amp; footer, gaya lanjutan</small></span><Icon name="chevron-right" size={18} /></button>{/if}
-          {#if chrome?.onCaption}<button type="button" class="studio-other__row" on:click={chrome.onCaption}><span><strong>Caption</strong><small>Teks unggahan, dibuat atau diubah di sini</small></span><Icon name="chevron-right" size={18} /></button>{/if}
+          <button type="button" class="studio-other__row" on:click={chrome.onCaption}><span><strong>Caption</strong><small>Teks unggahan, dibuat atau diubah di sini</small></span><Icon name="chevron-right" size={18} /></button>
         </div>
-      {:else if tasksLayout && !inTemplateView && (taskView === "teks" || taskView === "gaya")}
-        <div class="studio-other-back"><button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={() => (taskView = "lainnya")}><Icon name="chevron-left" size={16} />Lainnya</button></div>
-        {#if taskView === "gaya"}
-          <!-- Sizes, positions and spacing in px stay folded until asked for. -->
-          <label class="studio-advanced-toggle">
-            <span><strong>Gaya lanjutan</strong><small>Ukuran, posisi, dan jarak dalam px</small></span>
-            <input type="checkbox" role="switch" class={ui.switch} checked={advancedStyle} on:change={(event) => setAdvancedStyle(event.currentTarget.checked)} />
-          </label>
-        {/if}
       {/if}
       <div class="studio-inspector__body" bind:this={inspectorBody} id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
         <slot name="inspector" />
+        {#if filterKey && filterKey !== "lainnya" && shown.basic && shown.adv}
+          <button type="button" class="studio-adv-toggle" data-task-ui aria-expanded={showAdv} on:click={toggleAdv}>Opsi lanjutan</button>
+        {/if}
+        {#if filterKey === "lainnya" && !hasOther}
+          <p class="studio-task-empty" data-task-ui>Semua pengaturan sudah ada di daftar kiri.</p>
+        {/if}
       </div>
     </section>
   </div>
   {#if tasksLayout}
     <nav class="studio-bottombar" aria-label="Tugas editor">
       {#each designTasks as task (task.label)}
-        <button type="button" class="studio-bottombar__task" aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label}</span></button>
+        <button type="button" class="studio-bottombar__task" aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label.split(" / ")[0]}</span></button>
       {/each}
     </nav>
   {/if}
@@ -519,7 +603,7 @@
   .studio-split:hover::after, .studio-split.is-active::after, .studio-split:focus-visible::after { top: 0; bottom: 0; background: var(--foreground); }
   .studio-split:focus-visible { outline: none; }
   .studio.is-tasks .studio-tabs, .studio.is-tasks .studio-template-head { display: none; }
-  .studio-rail__task { display: flex; min-height: 3.25rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 0; border-radius: .75rem; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
+  .studio-rail__task { display: flex; min-height: 3rem; align-items: center; gap: .65rem; padding: .4rem .75rem; border: 0; border-radius: .75rem; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
   .studio-rail__task:hover { background: var(--muted); }
   .studio-rail__task[aria-pressed="true"] { background: var(--muted); box-shadow: inset 3px 0 0 var(--foreground); }
   .studio-rail__text { display: grid; min-width: 0; }
@@ -571,10 +655,13 @@
     /* The filmstrip would sit under the sheet anyway; the preview takes its room. */
     .studio.is-tasks.is-sheet .studio-stage :global(.carousel-filmstrip) { display: none; }
     .studio.is-tasks .studio-bottombar {
-      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-auto-flow: column; grid-auto-columns: minmax(4.5rem, 1fr);
       height: calc(4.25rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--card);
+      /* More tasks than fit: the bar scrolls sideways. */
+      overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     }
-    .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border: 0; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
+    .studio.is-tasks .studio-bottombar::-webkit-scrollbar { display: none; }
+    .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding-inline: .25rem; border: 0; white-space: nowrap; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
     .studio-bottombar__task[aria-pressed="true"] { color: var(--foreground); box-shadow: inset 0 3px 0 var(--foreground); }
   }
   /* Full-page editor header (tasks layout with the page's chrome). */
@@ -614,7 +701,7 @@
     /* Phone menus span the width under the header instead of hanging off one edge. */
     .studio-header :global(.more-menu__panel) { position: fixed; top: 5.6rem; right: .5rem; left: .5rem; max-width: none; }
   }
-  /* Tasks layout panels: Judul shows only the headline card (when the editor has one), Lainnya a list. */
+  /* Lainnya: the caption row above the settings no task claims. */
   .studio-other { display: grid; padding: .5rem; }
   .studio-other__row { display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .75rem; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
   .studio-other__row:last-child { border-bottom: 0; }
@@ -622,19 +709,21 @@
   .studio-other__row span { display: grid; gap: .1rem; }
   .studio-other__row strong { font-size: .875rem; }
   .studio-other__row small { color: var(--muted-foreground); font-size: .75rem; }
-  .studio-other-back { padding: .5rem .5rem 0; }
-  .studio[data-task-view="lainnya"] .studio-inspector__body { display: none; }
-  :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:not(:has([data-task-title]))) { display: none; }
-  :global(.studio[data-task-view="judul"] .studio-inspector__body:has([data-task-title]) .ins-section:has([data-task-title]) > :not([data-task-title], .ins-details)) { display: none; }
-  :global(.studio[data-task-view="teks"] [data-task-title]) { display: none; }
-  /* Media & gaya in the new layout: px sliders and number fields only with "Gaya lanjutan" on. */
-  :global(.studio.is-tasks[data-task-view="gaya"]:not(.show-advanced) .studio-inspector__body label:has(input[type="range"], input[type="number"]):not([data-task-image] *, [data-task-title] *)) { display: none; }
-  .studio-advanced-toggle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 1rem .25rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); cursor: pointer; }
-  .studio-advanced-toggle span { display: grid; gap: .1rem; }
-  .studio-advanced-toggle strong { font-size: .875rem; font-weight: 650; }
-  .studio-advanced-toggle small { color: var(--muted-foreground); font-size: .75rem; }
-  /* Gambar: only the image panel (the sections around it stay in "Media & gaya"). */
-  :global(.studio[data-task-view="gambar"] .studio-inspector__body:has([data-task-image]) .ins-section:not(:has([data-task-image]))) { display: none; }
-  /* Framing and corners sit with the other look controls outside "Gambar"; the panel repeats them only there. */
-  :global(.studio:not([data-task-view="gambar"]) [data-task-image] .media-advanced) { display: none; }
+  /*
+   * One task at a time (applyFilter marks the blocks): its blocks stack in the body, the wrappers
+   * around them step aside (display: contents, set inline), the rest is hidden.
+   * "Opsi lanjutan" sits after the plain blocks and opens the [data-task-adv] ones below it.
+   */
+  .studio[data-task-filter] .studio-inspector__body { display: flex; flex-direction: column; gap: 1rem; }
+  :global(.studio[data-task-filter] .studio-inspector__body :is([data-task-hide], [data-task-skip])) { display: none !important; }
+  :global(.studio[data-task-filter] .studio-inspector__body .ins-section + .ins-section) { padding-top: 0; border-top: 0; }
+  :global(.studio[data-task-filter] .studio-inspector__body [data-task-match][data-task-adv]) { order: 2; }
+  :global(.studio[data-task-filter]:not([data-task-adv-open]) .studio-inspector__body [data-task-match][data-task-adv]) { display: none !important; }
+  .studio-adv-toggle { order: 1; display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; padding: .5rem .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); color: var(--foreground); font-size: .8125rem; font-weight: 700; cursor: pointer; }
+  .studio-adv-toggle::after { content: ""; width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 160ms ease; }
+  .studio-adv-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); }
+  .studio-adv-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .studio-task-empty { margin: 0; color: var(--muted-foreground); font-size: .8125rem; }
+  /* Framing and corners stay with the design controls (the media task's "Opsi lanjutan"). */
+  :global(.studio [data-task-image] .media-advanced) { display: none; }
 </style>

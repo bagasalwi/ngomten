@@ -185,7 +185,7 @@
     <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "shrink-0" })} on:click={reset}>Reset</button>
   </div>
 
-  <div class="type-references" aria-label="Referensi tipografi">
+  <div class="type-references" data-task="judul" data-task-adv aria-label="Referensi tipografi">
     {#each [{name:'Editorial',font:'inter',weight:700,size:64},{name:'Ulasan',font:'georgia',weight:400,size:68},{name:'Poster',font:'inter',weight:900,size:82}] as preset}
       <button type="button" class="type-reference" on:click={() => { value = { ...value, headline: { ...headline, fontFamily:preset.font, fontWeight:preset.weight, fontSize:preset.size, autoFit:false } }; dispatch('change', value); }}><span style:font-family={preset.font === 'georgia' ? 'Georgia, serif' : 'Inter, sans-serif'} style:font-weight={preset.weight}>Aa</span>{preset.name}</button>
     {/each}
@@ -196,16 +196,16 @@
     {@render headlineFields()}
   {:else}
   {#if !showHeadline}
-    <p class="text-muted-foreground text-xs">Font, ukuran, ketebalan, dan warna judul ada di kartu Judul → Opsi lanjutan.</p>
+    <p class="text-muted-foreground text-xs" data-task-skip>Font, ukuran, ketebalan, dan warna judul ada di kartu Judul → Opsi lanjutan.</p>
   {:else}
-  <details class="esc-section" open>
+  <details class="esc-section" open data-task="judul" data-task-adv>
     <summary><span>Judul</span><small>Tipografi</small></summary>
     {@render headlineFields()}
   </details>
   {/if}
 
   {#if showSummary}
-    <details class="esc-section">
+    <details class="esc-section" data-task="teks" data-task-adv>
       <summary><span>Isi / Ringkasan</span></summary>
       <div class="grid grid-cols-12 gap-x-4 gap-y-4">
         <div class="col-span-6"><label class="ins-label">Ukuran isi<input aria-label="Ukuran isi" type="number" class="{ui.input}" min="10" max="140" value={summaryStyle.fontSize} on:input={e => setStyle('summary','fontSize',Number(e.currentTarget.value))} /></label></div>
@@ -217,7 +217,7 @@
   {/if}
 
   {#if showCategory}
-    <details class="esc-section">
+    <details class="esc-section" data-task="kategori" data-task-adv>
       <summary><span>Kategori</span><small>Badge</small></summary>
       <div class="grid grid-cols-12 gap-x-4 gap-y-4">
         {#if showDecorations}
@@ -263,7 +263,7 @@
   {/if}
 
   {#if showSource}
-    <details class="esc-section">
+    <details class="esc-section" data-task="sumber" data-task-adv>
       <summary><span>Sumber &amp; Copyright</span><small>Kredit media</small></summary>
       <div class="ins-section">
         {#if showSourceInput}
@@ -294,7 +294,7 @@
   {/if}
 
   {#if showByline}
-    <details class="esc-section">
+    <details class="esc-section" data-task="teks" data-task-adv>
       <summary><span>Byline</span><small>Oleh …</small></summary>
       <div class="grid grid-cols-12 gap-x-4 gap-y-4">
         <div class="col-span-12 sm:col-span-6">
@@ -317,27 +317,27 @@
 
   {#if showLogo}
     <div class="grid grid-cols-12 gap-x-4 gap-y-4 esc-group">
-      <div class="col-span-12">
+      <div class="col-span-12" data-task="logo" data-task-adv>
         <label class="ins-label">
           <span class="ins-label-row"><span>Ukuran logo</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(value.logoScale ?? 1) * 100)}%</span></span>
           <input type="range" class="{ui.range}" min="0.4" max="1.8" step="0.05" value={value.logoScale ?? 1} aria-label="Ukuran logo" on:input={(event) => setTop("logoScale", Number(event.currentTarget.value))} />
         </label>
       </div>
-      <div class="col-span-6">
+      <div class="col-span-6" data-task="logo" data-task-adv>
         <label class="ins-label">Posisi logo
           <select class="{ui.select}" value={value.logoPosition || "left"} aria-label="Posisi logo" on:change={(event) => setTop("logoPosition", event.currentTarget.value)}>{#if showByline}<option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>{:else}<option value="left">Kiri atas</option><option value="center">Tengah atas</option><option value="right">Kanan atas</option>{/if}</select>
         </label>
       </div>
-      <div class="col-span-6 flex items-end">
+      <div class="col-span-6 flex items-end" data-task="logo">
         <label class="flex items-center gap-2 mb-0"><input type="checkbox" class="{ui.checkbox}" checked={value.logoVisible !== false} on:change={(event) => setTop("logoVisible", event.currentTarget.checked)} /><span class="text-sm">Tampilkan logo</span></label>
       </div>
       {#if classicHeader}
-        <div class="col-span-6">
+        <div class="col-span-6" data-task="logo">
           <label class="ins-label">Logo
             <select class="{ui.select}" value={value.logoVariant || "dual"} aria-label="Pilihan logo" on:change={(event) => setTop("logoVariant", event.currentTarget.value)}><option value="dual">{LOGO_CHOICE_LABELS.dual}</option><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option></select>
           </label>
         </div>
-        <div class="col-span-6 flex items-end">
+        <div class="col-span-6 flex items-end" data-task="logo">
           <label class="flex items-center gap-2 mb-0"><input type="checkbox" class="{ui.checkbox}" checked={value.carouselIcon !== false} on:change={(event) => setTop("carouselIcon", event.currentTarget.checked)} /><span class="text-sm">Ikon carousel</span></label>
         </div>
       {/if}
