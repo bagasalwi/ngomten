@@ -138,7 +138,6 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   }
   if (body.templateId === LAYERS_TEMPLATE_ID) {
     if (existing.type !== "carousel") return json({ error: "Template type does not match this output" }, { status: 400 });
-    if ((body.config?.imageMode || existing.config?.imageMode) !== "single") return json({ error: "Template buatan hanya untuk gambar tunggal." }, { status: 400 });
     nextValues.templateVersion = 1;
   } else if (body.templateId) {
     const [template] = await db.select({ id: schema.templates.id, version: schema.templates.version, isActive: schema.templates.isActive, type: schema.templates.type })

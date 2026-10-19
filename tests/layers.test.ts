@@ -71,3 +71,46 @@ describe("layer templates", () => {
     expect(renderImageSlideHtml({ design: "layers", content: {}, images: {}, style: {} })).toContain("Template tidak ditemukan");
   });
 });
+
+describe("layer template pages", () => {
+  const paged = (): LayerDoc => ({
+    ...doc(),
+    pages: [{ id: "isi", name: "Isi", background: "#F1FF32", layers: [makeLayer("text", { bind: "subtitle", x: 40, y: 40, w: 900, h: 200 }, "body")] }],
+  });
+  test("a slide shows the page it names, else the first", () => {
+    const second = render(paged(), { layerPage: "isi", subtitle: "Isi halaman dua" });
+    expect(second).toContain("background:#F1FF32");
+    expect(second).toContain("Isi halaman dua");
+    expect(second).not.toContain('data-layer="title"');
+    const first = render(paged(), { layerPage: "nope" });
+    expect(first).toContain('data-layer="title"');
+  });
+  test("normalize keeps pages, ids unique across pages", () => {
+    const result = normalizeLayerDoc({ format: "4:5", layers: [{ type: "rect", id: "a" }], pages: [{ id: "x", layers: [{ type: "rect", id: "a" }] }, { id: "x", layers: [] }] });
+    if (!("doc" in result)) throw new Error("expected doc");
+    expect(result.doc.pages).toHaveLength(2);
+    expect(result.doc.pages![1].id).not.toBe("x");
+    expect(result.doc.pages![0].layers[0].id).not.toBe("a");
+  });
+});
+
+describe("layer templates in output plans", () => {
+  test("Buat juga: a design as a single image and as a carousel (one slide per page)", async () => {
+    const { buildRequestedOutputInputs } = await import("../apps/web/src/lib/server/output-plan");
+    const { parseOutputRequests, templatesForFormat } = await import("../apps/web/src/lib/output-formats");
+    const template = { id: "lt1", name: "Poster", doc: { ...doc(), pages: [{ id: "isi", name: "Isi", background: "#FFFFFF", layers: [] }] } };
+    expect(templatesForFormat("carousel", [], [{ id: "lt1", name: "Poster", pages: 2 }])[0]).toEqual({ id: "layer:lt1", name: "Poster" });
+    expect(templatesForFormat("carousel", [], [{ id: "lt2", name: "Satu", pages: 1 }])).toHaveLength(0);
+    expect(parseOutputRequests([{ format: "single", templateId: "layer:lt1" }]).error).toBeDefined();
+    const parsed = parseOutputRequests([{ format: "carousel", templateId: "layer:lt1" }, { format: "single", templateId: "layer:lt1" }], { allowLayers: true });
+    expect(parsed.error).toBeUndefined();
+    const inputs = buildRequestedOutputInputs({ contentId: "c1", requests: parsed.requests!, title: "Judul", summary: "Ringkas", sourceAssetIds: ["a1", "a2", "a3"], layerTemplates: new Map([["layer:lt1", template]]) });
+    const [carousel, single] = inputs;
+    expect(carousel.templateId).toBe("tmpl_layers");
+    expect(carousel.initialSlides!.map((slide) => slide.content.layerPage ?? "")).toEqual(["", "isi", "isi"]);
+    expect(carousel.config!.layerDoc).toEqual(template.doc);
+    expect(single.initialSlides).toHaveLength(1);
+    expect(single.initialSlides![0].content.secondaryImage).toBe("a2");
+    expect(buildRequestedOutputInputs({ contentId: "c1", requests: parsed.requests!, title: "", summary: "" })).toHaveLength(0);
+  });
+});

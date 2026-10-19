@@ -15,8 +15,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   if (output?.templateId === RANKING_LIST_ID) {
     throw error(400, "Ranking List memakai satu gambar; tambahkan baris di daftar, bukan slide.");
   }
-  if (output?.templateId === LAYERS_TEMPLATE_ID) {
-    throw error(400, "Template buatan berisi satu halaman.");
+  if (output?.templateId === LAYERS_TEMPLATE_ID && (output.config as Record<string, any>)?.imageMode !== "carousel") {
+    throw error(400, "Gambar tunggal berisi satu halaman.");
   }
   const body = await request.json();
   const slideType = body.templateSlideType || "textImage";

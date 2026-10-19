@@ -143,6 +143,8 @@ export interface EditorialInput {
    */
   imageSlots?: boolean;
   /** The slide whose slots the preview marks (slot ids `slides.<slideId>.<key>`). */
+  /** Template builder designs: the page design this slide shows (empty = the first). */
+  layerPage?: string;
   slideId?: string;
 }
 

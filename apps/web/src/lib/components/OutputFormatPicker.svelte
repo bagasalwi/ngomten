@@ -4,12 +4,13 @@
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { cn } from "$lib/utils.js";
-  import { DEFAULT_OUTPUT_TEMPLATE, OUTPUT_FORMATS, orderOutputRequests, templatesForFormat, type OutputFormat, type OutputRequest, type WorkspaceTemplateChoice } from "$lib/output-formats";
+  import { DEFAULT_OUTPUT_TEMPLATE, OUTPUT_FORMATS, orderOutputRequests, templatesForFormat, type LayerTemplateChoice, type OutputFormat, type OutputRequest, type WorkspaceTemplateChoice } from "$lib/output-formats";
 
   let {
     value = $bindable([]),
     minSelected = 1,
     workspaceTemplates = null,
+    layerTemplates = [],
     disabled = false,
     notes = {},
     legend = "Buat juga",
@@ -21,6 +22,8 @@
     minSelected?: number;
     /** The workspace's templates (listWorkspaceTemplates): only the enabled ones are offered, under their names. */
     workspaceTemplates?: WorkspaceTemplateChoice[] | null;
+    /** The workspace's template builder designs, offered first for image outputs. */
+    layerTemplates?: LayerTemplateChoice[];
     disabled?: boolean;
     /** Extra hint per format, e.g. that a single image uses the first upload. */
     notes?: Partial<Record<OutputFormat, string>>;
@@ -29,7 +32,7 @@
   } = $props();
 
   const dispatch = createEventDispatcher<{ change: OutputRequest[] }>();
-  const options = $derived(OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, workspaceTemplates) })));
+  const options = $derived(OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, workspaceTemplates, layerTemplates) })));
 
   function emit(next: OutputRequest[]) {
     value = orderOutputRequests(next);

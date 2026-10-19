@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import {
-    EDITORIAL_FONT_OPTIONS, LAYER_FORMATS, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
+    EDITORIAL_FONT_OPTIONS, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
     brandEditorialInput, layerDocSize, linkEmbeddedFonts, makeLayer, renderLayersHtml,
     type Layer, type LayerDoc, type LayerFormat, type LayerType,
   } from "@mokusocial/template-engine";
@@ -31,7 +31,11 @@
   let doc: LayerDoc = $state(structuredClone(untrack(() => initialDoc)));
   let selId: string | null = $state(untrack(() => initialDoc.layers.find((l) => l.bind === "title")?.id ?? null));
   const size = $derived(layerDocSize(doc));
-  const sel = $derived(doc.layers.find((l) => l.id === selId) ?? null);
+  /** The page being edited: "" is the first page (the document's own layers). */
+  let pageId = $state("");
+  const pages = $derived(layerDocPages(doc));
+  const page: { background: string; layers: Layer[] } = $derived(pageId ? (doc.pages?.find((p) => p.id === pageId) ?? doc) : doc);
+  const sel = $derived(page.layers.find((l) => l.id === selId) ?? null);
 
   let hist: string[] = [];
   let hi = -1;
@@ -54,7 +58,8 @@
   function syncHistory() { canUndo = hi > 0; canRedo = hi < hist.length - 1; dirty = (hist[hi] ?? "") !== savedSnap; }
   function restore(s: string) {
     doc = JSON.parse(s);
-    if (!doc.layers.some((l) => l.id === selId)) selId = null;
+    if (pageId && !doc.pages?.some((p) => p.id === pageId)) pageId = "";
+    if (!page.layers.some((l) => l.id === selId)) selId = null;
     syncHistory();
   }
   function undo() { commit(); if (hi > 0) restore(hist[--hi]); }
@@ -73,7 +78,7 @@
 
   const previewHtml = $derived(withLiveBody(linkEmbeddedFonts(renderLayersHtml({
     doc: $state.snapshot(doc) as LayerDoc,
-    content: { title: sample.title, subtitle: sample.subtitle, badge: sample.badge, source: sample.source },
+    content: { layerPage: pageId, title: sample.title, subtitle: sample.subtitle, badge: sample.badge, source: sample.source },
     images: sample.photo < 0 ? {} : { primary: photos[sample.photo], secondary: photos[1 - sample.photo] },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
   }))));
@@ -100,9 +105,10 @@
     ro.observe(stage);
     return () => ro.disconnect();
   });
-  const scale = $derived(Math.max(.05, Math.min((stageW - 48) / size.width, (stageH - 96) / size.height) * zoom));
+  // Room for the page tabs on top (52 px) and the zoom bar below (64 px).
+  const scale = $derived(Math.max(.05, Math.min((stageW - 48) / size.width, (stageH - 132) / size.height) * zoom));
   const boardLeft = $derived((stageW - size.width * scale) / 2 + panX);
-  const boardTop = $derived(16 + (stageH - 72 - size.height * scale) / 2 + panY);
+  const boardTop = $derived(52 + (stageH - 116 - size.height * scale) / 2 + panY);
 
   // ------------------------------------------------------------------ pointer: move, resize, rotate, pan
   type Drag = { mode: "move" | "size" | "rot" | "pan"; dir?: string; id?: string; px: number; py: number; o: { x: number; y: number; w: number; h: number; rot: number }; moved: boolean };
@@ -123,7 +129,7 @@
       const dir = handle.dataset.handle!;
       drag = { mode: dir === "rot" ? "rot" : "size", dir, id: sel.id, px: p.x, py: p.y, o: { x: sel.x, y: sel.y, w: sel.w, h: sel.h, rot: sel.rot }, moved: false };
     } else if (hit) {
-      const layer = doc.layers.find((l) => l.id === hit.dataset.hit);
+      const layer = page.layers.find((l) => l.id === hit.dataset.hit);
       if (!layer) return;
       selId = layer.id;
       if (layer.locked) return;
@@ -138,7 +144,7 @@
   function onStageMove(e: PointerEvent) {
     if (!drag) return;
     if (drag.mode === "pan") { panX = drag.o.x + e.clientX - drag.px; panY = drag.o.y + e.clientY - drag.py; return; }
-    const l = doc.layers.find((x) => x.id === drag!.id);
+    const l = page.layers.find((x) => x.id === drag!.id);
     if (!l) return;
     const p = toCanvas(e), dx = p.x - drag.px, dy = p.y - drag.py, o = drag.o;
     if (!drag.moved && Math.hypot(dx, dy) * scale < 2) return;
@@ -180,14 +186,14 @@
     drag = null;
     guides = [];
     if (done.mode !== "pan" && done.moved) {
-      const l = doc.layers.find((x) => x.id === done.id);
+      const l = page.layers.find((x) => x.id === done.id);
       if (l) { l.x = Math.round(l.x); l.y = Math.round(l.y); l.w = Math.round(l.w); l.h = Math.round(l.h); l.rot = Math.round(l.rot); }
       commit();
     }
   }
   function targets(skip: string) {
     const xs = [0, size.width / 2, size.width], ys = [0, size.height / 2, size.height];
-    for (const o of doc.layers) {
+    for (const o of page.layers) {
       if (o.id === skip || o.hidden || o.rot) continue;
       xs.push(o.x, o.x + o.w / 2, o.x + o.w);
       ys.push(o.y, o.y + o.h / 2, o.y + o.h);
@@ -227,29 +233,29 @@
     if (l.w > size.width) { l.h = Math.round(l.h * (size.width / l.w)); l.w = size.width; }
     l.x = Math.round((size.width - l.w) / 2);
     l.y = Math.round((size.height - l.h) / 2);
-    doc.layers.push(l);
+    page.layers.push(l);
     selId = l.id;
     commit();
   }
   function remove() {
     if (!sel || sel.locked) return;
-    doc.layers = doc.layers.filter((l) => l.id !== selId);
+    page.layers = page.layers.filter((l) => l.id !== selId);
     selId = null;
     commit();
   }
   function duplicate() {
     if (!sel) return;
     const copy = makeLayer(sel.type, { ...$state.snapshot(sel), name: `${sel.name} (salinan)`, x: sel.x + 30, y: sel.y + 30, locked: false });
-    doc.layers.splice(doc.layers.indexOf(sel) + 1, 0, copy);
+    page.layers.splice(page.layers.indexOf(sel) + 1, 0, copy);
     selId = copy.id;
     commit();
   }
   function reorder(dir: "up" | "down" | "front" | "back") {
     if (!sel) return;
-    const i = doc.layers.findIndex((l) => l.id === selId);
-    const [l] = doc.layers.splice(i, 1);
-    const j = dir === "front" ? doc.layers.length : dir === "back" ? 0 : Math.max(0, Math.min(doc.layers.length, i + (dir === "up" ? 1 : -1)));
-    doc.layers.splice(j, 0, l);
+    const i = page.layers.findIndex((l) => l.id === selId);
+    const [l] = page.layers.splice(i, 1);
+    const j = dir === "front" ? page.layers.length : dir === "back" ? 0 : Math.max(0, Math.min(page.layers.length, i + (dir === "up" ? 1 : -1)));
+    page.layers.splice(j, 0, l);
     commit();
   }
   function alignTo(where: string) {
@@ -265,7 +271,7 @@
   function setFormat(format: LayerFormat) {
     if (format === doc.format) return;
     const from = layerDocSize(doc).height, to = LAYER_FORMATS[format].height, k = to / from;
-    for (const l of doc.layers) {
+    for (const l of layerDocPages(doc).flatMap((p) => p.layers)) {
       l.y = Math.round(l.y * k);
       if (l.type === "image" && l.h > from * .5) l.h = Math.round(l.h * k);
     }
@@ -273,6 +279,35 @@
     panX = panY = 0;
     commit();
   }
+  // ---- pages (carousel designs): the first page plus up to MAX_LAYER_PAGES - 1 more
+  const newId = (prefix: string) => `${prefix}${Math.random().toString(36).slice(2, 8)}`;
+  function showPage(id: string) { pageId = id; selId = null; }
+  function addPage(copyOf?: { name: string; background: string; layers: Layer[] }) {
+    if (pages.length >= MAX_LAYER_PAGES) return;
+    const source = copyOf ? $state.snapshot(copyOf) as typeof copyOf : null;
+    const next = {
+      id: newId("p"),
+      name: source ? `${source.name} (salinan)` : `Halaman ${pages.length + 1}`,
+      background: source?.background ?? page.background,
+      layers: source ? source.layers.map((l) => ({ ...l, id: newId("l") })) : [],
+    };
+    doc.pages = [...(doc.pages || []), next];
+    showPage(next.id);
+    commit();
+  }
+  function deletePage() {
+    if (!pageId) return;
+    doc.pages = (doc.pages || []).filter((p) => p.id !== pageId);
+    if (!doc.pages.length) delete doc.pages;
+    showPage("");
+    commit();
+  }
+  function renamePage(name: string) {
+    if (pageId) { const target = doc.pages?.find((p) => p.id === pageId); if (target) target.name = name; }
+    else doc.name = name;
+    commitSoon();
+  }
+
   let presetConfirm: string | null = $state(null);
   function loadPreset(presetName: string) {
     const preset = LAYER_PRESETS.find((p) => p.name === presetName);
@@ -280,6 +315,7 @@
     if (doc.layers.length && presetConfirm !== presetName) { presetConfirm = presetName; return; }
     presetConfirm = null;
     doc = preset.make();
+    pageId = "";
     selId = doc.layers.find((l) => l.bind === "title")?.id ?? null;
     panX = panY = 0; zoom = 1;
     commit();
@@ -353,7 +389,7 @@
       { label: "Footer", icon: "panel-bottom", type: "footer" },
     ] },
   ];
-  const layersTopFirst = $derived([...doc.layers].reverse());
+  const layersTopFirst = $derived([...page.layers].reverse());
   const shownSize = $derived(sel ? fit.sizes[sel.id] : undefined);
   const overflowing = $derived(sel ? fit.over.includes(sel.id) : false);
 </script>
@@ -361,8 +397,9 @@
 <svelte:window onmessage={onMessage} onkeydown={onKey} onbeforeunload={onBeforeUnload} />
 
 <div class="builder">
+  <p class="builder-mobile-warn" role="note"><Icon name="monitor" size={16} />Template builder belum dioptimalkan untuk tampilan mobile. Buka di desktop untuk hasil terbaik.</p>
   <header class="builder-top">
-    <a href={backHref} class={buttonVariants({ variant: "ghost", size: "sm" })}><Icon name="arrow-left" size={16} />Bank template</a>
+    <a href={backHref} class={buttonVariants({ variant: "ghost", size: "sm" })}><Icon name="arrow-left" size={16} />Template</a>
     <input class="builder-name" aria-label="Nama template" maxlength="80" bind:value={name} placeholder="Nama template" />
     <div class="seg" role="group" aria-label="Ukuran kanvas">
       {#each Object.entries(LAYER_FORMATS) as [key, f] (key)}
@@ -381,7 +418,7 @@
     <aside class="builder-side" aria-label="Elemen dan layer">
       <div class="builder-tabs" role="tablist">
         <button role="tab" aria-selected={leftTab === "add"} onclick={() => (leftTab = "add")}>Elemen</button>
-        <button role="tab" aria-selected={leftTab === "layers"} onclick={() => (leftTab = "layers")}>Layer <span class="text-muted-foreground">{doc.layers.length}</span></button>
+        <button role="tab" aria-selected={leftTab === "layers"} onclick={() => (leftTab = "layers")}>Layer <span class="text-muted-foreground">{page.layers.length}</span></button>
         <button role="tab" aria-selected={leftTab === "data"} onclick={() => (leftTab = "data")}>Data contoh</button>
       </div>
       <div class="builder-side__body">
@@ -457,7 +494,7 @@
             <div style:inset={`auto 0 0 0`} style:height={`${Math.round(size.height * .14) * scale}px`}></div>
           </div>
         {/if}
-        {#each doc.layers as l (l.id)}
+        {#each page.layers as l (l.id)}
           {#if !l.hidden}
             <div class="hit" class:is-over={fit.over.includes(l.id)} data-hit={l.id} style:left={`${l.x * scale}px`} style:top={`${l.y * scale}px`} style:width={`${l.w * scale}px`} style:height={`${l.h * scale}px`} style:transform={`rotate(${l.rot}deg)`}></div>
           {/if}
@@ -479,6 +516,12 @@
           <div class={g.axis === "x" ? "guide guide--v" : "guide guide--h"} style:left={g.axis === "x" ? `${g.v * scale}px` : undefined} style:top={g.axis === "y" ? `${g.v * scale}px` : undefined}></div>
         {/each}
       </div>
+      <div class="pagebar" data-stagebar role="tablist" aria-label="Halaman template">
+        {#each pages as p, i (p.id)}
+          <button type="button" role="tab" aria-selected={p.id === pageId} onclick={() => showPage(p.id)} title={p.name}><span class="pagebar__n">{i + 1}</span><span class="pagebar__name">{p.name}</span></button>
+        {/each}
+        {#if pages.length < MAX_LAYER_PAGES}<button type="button" class="pagebar__add" onclick={() => addPage()} title="Halaman baru untuk carousel"><Icon name="plus" size={14} />Halaman</button>{/if}
+      </div>
       <div class="stagebar" data-stagebar>
         <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Perkecil" onclick={() => (zoom = Math.max(.2, zoom / 1.25))}><Icon name="minus" size={14} /></button>
         <output class="w-12 text-center text-xs font-semibold tabular-nums">{Math.round(scale * 100)}%</output>
@@ -494,9 +537,15 @@
       <div class="builder-tabs"><span class="builder-tabs__title">{sel ? LAYER_NAMES[sel.type] : "Kanvas"}</span></div>
       <div class="builder-side__body">
         {#if !sel}
-          <p class={ui.hint}>{LAYER_FORMATS[doc.format].label} · {size.width} × {size.height} px · {doc.layers.length} layer</p>
+          <p class={ui.hint}>{LAYER_FORMATS[doc.format].label} · {size.width} × {size.height} px · {pages.length} halaman · {page.layers.length} layer di halaman ini</p>
+          <label class="field">Nama halaman<input class={ui.input} maxlength="60" value={pages.find((p) => p.id === pageId)?.name ?? ""} oninput={(e) => renamePage(e.currentTarget.value)} /></label>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pages.length >= MAX_LAYER_PAGES} onclick={() => addPage(page.layers ? { name: pages.find((p) => p.id === pageId)?.name ?? "Halaman", background: page.background, layers: page.layers } : undefined)}>Duplikat halaman</button>
+            {#if pageId}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "text-destructive" })} onclick={deletePage}>Hapus halaman</button>{/if}
+          </div>
+          <p class={ui.hint}>{pages.length > 1 ? "Template ini bisa dipakai untuk gambar tunggal (halaman pertama) dan carousel (setiap slide memilih desain halamannya)." : "Tambah halaman di atas kanvas untuk membuat template carousel."}</p>
           <label class="field">Warna latar
-            <span class="colorrow"><input type="color" class={ui.color} value={doc.background.slice(0, 7)} oninput={(e) => { doc.background = e.currentTarget.value; commitSoon(); }} /><input class={ui.input} value={doc.background} onchange={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.currentTarget.value)) { doc.background = e.currentTarget.value; commit(); } }} /></span>
+            <span class="colorrow"><input type="color" class={ui.color} value={page.background.slice(0, 7)} oninput={(e) => { page.background = e.currentTarget.value; commitSoon(); }} /><input class={ui.input} value={page.background} onchange={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.currentTarget.value)) { page.background = e.currentTarget.value; commit(); } }} /></span>
           </label>
           <div class="note-card">
             <strong>Cara pakai</strong>
@@ -678,7 +727,9 @@
 </div>
 
 <style>
-  .builder { display: grid; grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - var(--app-topbar-height, 3.5rem) - 1.5rem); min-height: 34rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); overflow: hidden; }
+  /* Desktop: the whole window (the layout drops the sidebar on this route). */
+  .builder { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 34rem; background: var(--card); overflow: hidden; }
+  .builder-mobile-warn { display: none; }
   .builder-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
   .builder-name { flex: 1 1 12rem; min-width: 0; max-width: 22rem; height: 2.25rem; padding: 0 .6rem; border: 1px solid transparent; border-radius: .5rem; background: transparent; color: var(--foreground); font-weight: 650; }
   .builder-name:hover, .builder-name:focus { border-color: var(--border); background: var(--muted); outline: none; }
@@ -750,12 +801,20 @@
   .guide { position: absolute; background: #ff2d87; pointer-events: none; }
   .guide--v { top: -100vh; bottom: -100vh; width: 1px; }
   .guide--h { left: -100vw; right: -100vw; height: 1px; }
+  .pagebar { position: absolute; top: .6rem; left: 50%; display: flex; max-width: calc(100% - 1.5rem); gap: 2px; padding: 3px; overflow-x: auto; border: 1px solid var(--border); border-radius: .7rem; background: var(--card); box-shadow: 0 4px 16px rgb(0 0 0 / .1); transform: translateX(-50%); scrollbar-width: none; }
+  .pagebar button { display: inline-flex; flex: none; align-items: center; gap: .35rem; height: 1.9rem; padding: 0 .6rem; border: 0; border-radius: .5rem; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .pagebar button[aria-selected="true"] { background: var(--muted); color: var(--foreground); }
+  .pagebar__n { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; border-radius: .3rem; background: var(--muted); font-size: .6875rem; font-variant-numeric: tabular-nums; }
+  .pagebar button[aria-selected="true"] .pagebar__n { background: var(--foreground); color: var(--background); }
+  .pagebar__name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+  .pagebar__add { color: var(--foreground) !important; }
   .stagebar { position: absolute; bottom: .75rem; left: 50%; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: .7rem; background: var(--card); box-shadow: 0 4px 16px rgb(0 0 0 / .12); transform: translateX(-50%); }
   .stagebar :global([aria-pressed="true"]) { background: var(--muted); }
   .stagebar__sep { width: 1px; height: 1.25rem; margin-inline: .25rem; background: var(--border); }
 
   @media (max-width: 1023px) {
-    .builder { height: auto; }
+    .builder { grid-template-rows: auto auto auto; height: auto; min-height: 100dvh; }
+    .builder-mobile-warn { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .6rem .9rem; border-bottom: 1px solid color-mix(in srgb, #d97706 40%, transparent); background: color-mix(in srgb, #f59e0b 16%, var(--card)); color: var(--foreground); font-size: .8125rem; font-weight: 600; line-height: 1.35; }
     .builder-main { grid-template-columns: minmax(0, 1fr); }
     .stage { order: -1; height: 70dvh; min-height: 26rem; }
     .builder-side, .builder-side--right { border: 0; border-top: 1px solid var(--border); }

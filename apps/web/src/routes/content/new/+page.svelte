@@ -54,7 +54,10 @@
     .map((row) => ({ row, design: IMAGE_DESIGNS.find((item) => item.id === row.id && (item.allowedModes as readonly string[]).includes("carousel")) }))
     .filter((entry) => Boolean(entry.design) && imageDesignForTemplate(entry.row.id))
     .map(({ row, design }) => ({ id: row.id, design: imageDesignForTemplate(row.id)!, name: row.name || design!.name })));
-  const shownTemplates = $derived(templateFormat === "carousel" ? carouselTemplates : [...layerChoices, ...easyTemplates]);
+  // Builder designs with more than one page are carousels too.
+  const shownTemplates = $derived(templateFormat === "carousel"
+    ? [...layerChoices.filter((choice) => (choice.doc.pages?.length ?? 0) > 0), ...carouselTemplates]
+    : [...layerChoices, ...easyTemplates]);
   let easyTemplateId = $state(untrack(() => layerChoices[0]?.id || easyTemplates[0]?.id || ""));
   $effect.pre(() => {
     if (!shownTemplates.some((template) => template.id === easyTemplateId)) easyTemplateId = shownTemplates[0]?.id || "";
@@ -130,7 +133,7 @@
     isSubmitting = true;
     try {
       const response = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(easyTemplateId.startsWith("layer:")
-        ? { sourceType: "template", imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId: easyTemplateId.slice(6), imageMode: "single" }
+        ? { sourceType: "template", imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId: easyTemplateId.slice(6), imageMode: templateFormat }
         : { sourceType: "template", imageTemplateId: easyTemplateId, imageMode: templateFormat }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || "Gagal membuat konten dari template.");
@@ -331,7 +334,7 @@
         </div>
 
         {#if showOutputPlan}
-          <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
+          <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0) }))} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
         {/if}
 
         <details class="group rounded-lg border px-4">

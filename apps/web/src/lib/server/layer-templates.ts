@@ -4,7 +4,7 @@
  */
 import { db, schema } from "@mokusocial/database";
 import { and, desc, eq } from "drizzle-orm";
-import { layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+import { layerOutputConfig, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
 
 export interface LayerTemplate {
   id: string;
@@ -64,14 +64,5 @@ export async function deleteLayerTemplate(workspaceId: string, id: string): Prom
   return true;
 }
 
-/**
- * What an output takes from a design: its own copy of the document (later edits of the template
- * leave finished content alone), where it came from, and the canvas size.
- */
-export function layerOutputConfig(template: LayerTemplate): Record<string, unknown> {
-  const size = layerDocSize(template.doc);
-  return {
-    layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc,
-    aspectRatio: template.doc.format, width: size.width, height: size.height,
-  };
-}
+/** The output config of a design (template-engine; re-exported for the API routes). */
+export { layerOutputConfig };

@@ -40,6 +40,30 @@ export const LAYER_PRESETS: Array<{ name: string; note: string; make: () => Laye
     ] }),
   },
   {
+    name: "Carousel editorial",
+    note: "3 halaman: cover, isi, penutup",
+    make: () => ({ version: 1, format: "4:5", background: "#111111", name: "Cover", layers: [
+      makeLayer("image", { name: "Foto utama", x: 0, y: 0, w: 1080, h: 1350 }),
+      makeLayer("rect", { name: "Gradasi", x: 0, y: 700, w: 1080, h: 650, fill: "#000000", opacity: .55 }),
+      makeLayer("logo", { x: 60, y: 60, w: 280, h: 64, align: "left" }),
+      makeLayer("badge", { x: 60, y: 900, w: 960, h: 44 }),
+      makeLayer("text", { bind: "title", x: 60, y: 964, w: 960, h: 290, size: 76, weight: 800, lh: 1.04, ls: -2.5, color: "#FFFFFF", emph: "#F1FF32", autoFit: true }),
+      makeLayer("text", { bind: "source", x: 60, y: 1276, w: 600, h: 34, size: 18, color: "#D1D5DB" }),
+    ], pages: [
+      { id: "isi", name: "Isi", background: "#FFFFFF", layers: [
+        makeLayer("image", { name: "Foto", x: 60, y: 60, w: 960, h: 620, radius: 28 }),
+        makeLayer("text", { bind: "title", x: 60, y: 720, w: 960, h: 170, size: 54, weight: 800, lh: 1.08, ls: -1.5, autoFit: true }),
+        makeLayer("text", { bind: "subtitle", x: 60, y: 900, w: 960, h: 330, size: 32, weight: 400, lh: 1.35, color: "#374151", autoFit: true }),
+        makeLayer("footer", { x: 480, y: 1270, w: 540, h: 36, size: 18 }),
+      ] },
+      { id: "penutup", name: "Penutup", background: "#F1FF32", layers: [
+        makeLayer("text", { name: "Ajakan", text: "Ikuti untuk **kabar kultur** setiap hari", x: 80, y: 420, w: 920, h: 360, size: 84, weight: 800, lh: 1.05, ls: -2.5, align: "center", valign: "center" }),
+        makeLayer("logo", { x: 340, y: 860, w: 400, h: 90 }),
+        makeLayer("footer", { x: 140, y: 1220, w: 800, h: 40, size: 22, align: "center" }),
+      ] },
+    ] }),
+  },
+  {
     name: "Kosong",
     note: "Kanvas putih 4:5",
     make: () => ({ version: 1, format: "4:5", background: "#FFFFFF", layers: [] }),

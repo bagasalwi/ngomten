@@ -5,7 +5,7 @@
   import { onMount, tick } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -70,7 +70,10 @@
   /** The saved template differs from this output's copy (it was edited after this content was made). */
   $: layerOutdated = Boolean(layerSource && layerDoc && JSON.stringify(layerSource.doc) !== JSON.stringify(layerDoc));
   /** One page only: no "Tambah halaman", no page moves. */
-  $: singlePage = isComposition || isLayers;
+  $: singlePage = isComposition || (isLayers && currentImageMode === "single");
+  /** The builder design's pages, and the one the open slide shows. */
+  $: layerPages = layerDoc ? layerDocPages(layerDoc) : [];
+  $: currentLayerPage = layerDoc && currentSlide ? layerDocPage(layerDoc, currentSlide.content?.layerPage) : null;
   $: currentUserName = $page.data?.user?.name || $page.data?.user?.username || "";
   // Single image: a cover without a byline yet starts with the signed-in user's name.
   $: if (isSingleImage && currentSlide?.templateSlideType === "cover" && currentSlide.content.author === undefined && currentUserName) {
@@ -137,7 +140,8 @@
       return template ? [{ ...template, label: definition.name }] : [];
     })
     // Builder designs, as "layer:<id>" (one bank id renders them all).
-    .concat(currentImageMode === "single" ? layerTemplates.map((item) => ({ id: `layer:${item.id}`, label: item.name, doc: item.doc, defaultConfig: {} })) : []);
+    .concat(layerTemplates.filter((item) => currentImageMode === "single" || (item.doc.pages?.length ?? 0) > 0)
+      .map((item) => ({ id: `layer:${item.id}`, label: item.name, doc: item.doc, defaultConfig: {} })));
   $: selectedTemplateValue = isLayers ? `layer:${output?.config?.layerTemplateId || ""}` : output?.templateId || "";
   $: activeTemplateLabel = carouselTemplateOptions.find((t) => t.id === selectedTemplateValue)?.label || (isLayers ? output?.config?.layerTemplateName || "Template buatan" : "Template");
 
@@ -178,6 +182,8 @@
   function slideTypeLabel(type: string) {
     return SLIDE_TYPE_LABELS[type] || type;
   }
+  /** A slide's label: its builder page design's name, else its layout. */
+  $: slideLabel = (slide: any) => layerDoc ? layerDocPage(layerDoc, slide?.content?.layerPage).name : slideTypeLabel(slide?.templateSlideType);
 
   function slideImageUrl(slide: any): string {
     const value = slide?.content?.image;
@@ -292,7 +298,11 @@
   $: templateSlideTypes = templateRegistry.get(output?.templateId || "")?.slideTypes || {};
   $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (layout.type === "textImage" || layout.type === "fullImage" || layout.type in templateSlideTypes));
   // Previews only while the gallery is open: each is a live document.
-  $: addSlideChoices = addSlideOpen ? addSlideLayouts.map((layout) => ({
+  // Builder designs: one choice per page design of the template.
+  $: addSlideChoices = addSlideOpen && isLayers ? layerPages.map((page) => ({
+    type: `layer:${page.id}`, label: page.name, description: "Desain halaman dari template",
+    input: currentSlide ? editorialInput({ id: `preview-${page.id || "main"}`, templateSlideType: "cover", content: { ...currentSlide.content, layerPage: page.id }, styleOverrides: {} }) : null,
+  })) : addSlideOpen ? addSlideLayouts.map((layout) => ({
     type: layout.type, label: layout.label, description: layout.description,
     input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: layout.seed(currentSlide.content || {}), styleOverrides: currentSlide.styleOverrides || {} }) : null,
   })) : [];
@@ -304,7 +314,10 @@
       const res = await fetch(`/api/outputs/${output.id}/slides`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateSlideType: slideType, content: layout ? layout.seed(currentSlide?.content || {}) : {}, insertAfterSlideId: selectedSlideId || undefined }),
+        body: JSON.stringify(slideType.startsWith("layer:")
+          // A builder page keeps the category and source of the open page; the title starts empty.
+          ? { templateSlideType: "cover", content: { badge: currentSlide?.content?.badge || "", source: currentSlide?.content?.source || "", title: "", subtitle: "", image: "", cropX: 50, cropY: 50, layerPage: slideType.slice(6) }, insertAfterSlideId: selectedSlideId || undefined }
+          : { templateSlideType: slideType, content: layout ? layout.seed(currentSlide?.content || {}) : {}, insertAfterSlideId: selectedSlideId || undefined }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Halaman belum bisa ditambahkan. Coba lagi.");
       const { slide } = await res.json();
@@ -499,7 +512,7 @@
     : null;
   // Width ÷ height of each photo's frame, so the focus pad shows the real crop.
   function slotAspect(key: string): number {
-    const photo = layerDoc?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
+    const photo = currentLayerPage?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
     if (photo) return photo.w / photo.h;
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
@@ -522,7 +535,7 @@
   $: pagePhotos = currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
     ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
   // Builder designs: one slot per image their photo layers show.
-  $: layerSlotDefs = layerDoc ? (["image", "secondaryImage"] as const).filter((key) => layerDoc!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
+  $: layerSlotDefs = currentLayerPage ? (["image", "secondaryImage"] as const).filter((key) => currentLayerPage!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
     .map((key) => ({ key, label: key === "image" ? "Foto utama" : "Foto kedua", removable: key !== "image" })) : null;
   $: mediaSlotDefs = !currentSlide ? [] : layerSlotDefs ?? pagePhotos ?? [
     { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
@@ -752,7 +765,7 @@
 
   <svelte:fragment slot="preview">
     <div class="carousel-preview-heading">
-      <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideTypeLabel(currentSlide.templateSlideType)}` : ""}</span>
+      <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
       {#if !singlePage && currentSlide}
         <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
@@ -866,7 +879,7 @@
                 {/if}
                 <span class="carousel-slide-card__number" aria-hidden="true">{idx + 1}</span>
               </div>
-              <span class="carousel-slide-card__label">{slideTypeLabel(s.templateSlideType)}</span>
+              <span class="carousel-slide-card__label">{slideLabel(s)}</span>
             </button>
           </div>
         {/each}
@@ -920,8 +933,17 @@
             <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} slots={slotController}
               on:change={(event) => { currentSlide.content = event.detail; void handleUpdateSlideContent(); }} />
           {:else}
+          {#if isLayers && layerPages.length > 1}
+            <section class="ins-section" data-task="warna">
+              <label for="slide-layer-page" class="ins-label">Desain halaman
+                <select id="slide-layer-page" class={ui.select} value={currentSlide.content.layerPage || ""} on:change={(event) => updateSlideField("layerPage", event.currentTarget.value)}>
+                  {#each layerPages as page (page.id)}<option value={page.id}>{page.name}</option>{/each}
+                </select>
+              </label>
+            </section>
+          {/if}
           <section class="ins-section">
-            <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="text-muted-foreground text-xs">{slideTypeLabel(currentSlide.templateSlideType)}</span></div>
+            <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="text-muted-foreground text-xs">{slideLabel(currentSlide)}</span></div>
             <!-- The title card's "Opsi lanjutan": the headline typography of this page. -->
             {#snippet titleAdvanced()}
               <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false}

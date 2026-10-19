@@ -31,6 +31,10 @@ export const DEFAULT_OUTPUT_TEMPLATE: Record<OutputFormat, string> = {
 
 export const MAX_OUTPUT_REQUESTS = OUTPUT_FORMATS.length;
 
+/** A template builder design as an output choice: "layer:<id>" (renders through tmpl_layers). */
+export const isLayerChoice = (id: unknown): id is string => typeof id === "string" && /^layer:[A-Za-z0-9_-]{1,120}$/.test(id);
+export interface LayerTemplateChoice { id: string; name: string; pages: number }
+
 /** A template as a workspace offers it (listWorkspaceTemplates): usable when isActive, under its own name. */
 export interface WorkspaceTemplateChoice { id: string; name?: string | null; isActive?: boolean | null }
 
@@ -39,7 +43,13 @@ export interface WorkspaceTemplateChoice { id: string; name?: string | null; isA
  * the bank has active), under the workspace's names, in its order; possibly none. Without, every
  * template that fits the format (validation).
  */
-export function templatesForFormat(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null): Array<{ id: string; name: string }> {
+export function templatesForFormat(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null, layerTemplates: LayerTemplateChoice[] = []): Array<{ id: string; name: string }> {
+  // The workspace's own designs first: any of them as a single image, multi-page ones as carousels.
+  const own = format === "video" ? [] : layerTemplates.filter((template) => format === "single" || template.pages > 1).map((template) => ({ id: `layer:${template.id}`, name: template.name }));
+  return [...own, ...bankTemplatesForFormat(format, workspaceTemplates)];
+}
+
+function bankTemplatesForFormat(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null): Array<{ id: string; name: string }> {
   const all = format === "video"
     ? [...VIDEO_OUTPUT_TEMPLATES]
     : IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(format)).map(({ id, name }) => ({ id, name }));
@@ -53,7 +63,7 @@ export function templatesForFormat(format: OutputFormat, workspaceTemplates?: Wo
 
 /** The format's default template when the workspace offers it, else its first one (undefined: none). */
 export function defaultTemplateFor(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null): string | undefined {
-  const choices = templatesForFormat(format, workspaceTemplates);
+  const choices = bankTemplatesForFormat(format, workspaceTemplates);
   return choices.find((template) => template.id === DEFAULT_OUTPUT_TEMPLATE[format])?.id ?? choices[0]?.id;
 }
 
@@ -65,7 +75,7 @@ export function isTemplateForFormat(format: OutputFormat, templateId: string): b
  * Validates the `outputs` field of a create request. Each format appears at
  * most once, carries a template that fits it, and at least one is requested.
  */
-export function parseOutputRequests(input: unknown): { requests: OutputRequest[]; error?: undefined } | { requests?: undefined; error: string } {
+export function parseOutputRequests(input: unknown, options: { allowLayers?: boolean } = {}): { requests: OutputRequest[]; error?: undefined } | { requests?: undefined; error: string } {
   let value = input;
   if (typeof value === "string") {
     try { value = JSON.parse(value); } catch { return { error: "Pilihan output tidak valid." }; }
@@ -80,7 +90,9 @@ export function parseOutputRequests(input: unknown): { requests: OutputRequest[]
     if (!OUTPUT_FORMATS.some((option) => option.id === format)) return { error: "Jenis output tidak dikenal." };
     if (requests.some((request) => request.format === format)) return { error: "Setiap jenis output hanya bisa dipilih sekali." };
     const resolvedTemplate = typeof templateId === "string" && templateId ? templateId : DEFAULT_OUTPUT_TEMPLATE[format as OutputFormat];
-    if (!isTemplateForFormat(format, resolvedTemplate)) return { error: "Template tidak cocok dengan jenis output." };
+    // Builder designs ("layer:<id>") are image outputs; the caller checks the design exists.
+    const layer = options.allowLayers && format !== "video" && isLayerChoice(resolvedTemplate);
+    if (!layer && !isTemplateForFormat(format, resolvedTemplate)) return { error: "Template tidak cocok dengan jenis output." };
     requests.push({ format, templateId: resolvedTemplate });
   }
   return { requests };

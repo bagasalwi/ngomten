@@ -2,7 +2,7 @@
 
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
-  import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
+  import { IMAGE_DESIGNS, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick } from "svelte";
@@ -23,6 +23,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import Icon from "$lib/components/Icon.svelte";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
+  import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
   const RENDER_TONE: Record<string, StatusTone> = { rendered: "success", stale: "warning", rendering: "info", idle: "info", failed: "danger" };
   import { getOutputRenderState, getWorkflowProgress, isContentProcessing, outputStatusLabel, workflowStageLabel, type WorkflowStage } from "$lib/workflow";
@@ -522,11 +523,15 @@
   let availableTemplates = $derived(templates.filter((template) => template.isActive && (newOutputType === "video"
     ? template.type === "video"
     : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType))));
+  // Builder designs: any as a single image, multi-page ones as carousels ("layer:<id>").
+  let availableLayerChoices = $derived(newOutputType === "video" ? [] : (data.layerTemplates || [])
+    .filter((template: any) => newOutputType === "single" || (template.doc.pages?.length ?? 0) > 0)
+    .map((template: any) => ({ id: `layer:${template.id}`, name: template.name, doc: template.doc as LayerDoc })));
   let newOutputImage = $derived(assets.find((asset: any) => asset.type === "image" && !isRenderedRole(asset.role)));
   let newOutputSample = $derived({ headline: content?.title || "", imageUrl: newOutputImage ? `/api/storage/${newOutputImage.storageKey}` : undefined });
   $effect.pre(() => {
-    if (availableTemplates.length > 0 && !availableTemplates.some((template) => template.id === newOutputTemplate)) {
-      newOutputTemplate = availableTemplates[0].id;
+    if ((availableTemplates.length > 0 || availableLayerChoices.length > 0) && !availableTemplates.some((template) => template.id === newOutputTemplate) && !availableLayerChoices.some((choice: { id: string }) => choice.id === newOutputTemplate)) {
+      newOutputTemplate = availableLayerChoices[0]?.id ?? availableTemplates[0].id;
     }
   });
   let workflow = $derived(getWorkflowProgress(content, outputs));
@@ -1129,8 +1134,14 @@
       </div>
       <div class="grid gap-2">
         <span class="text-sm font-medium" id="new-output-template">Template</span>
-        {#if availableTemplates.length > 0}
+        {#if availableTemplates.length > 0 || availableLayerChoices.length > 0}
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-labelledby="new-output-template">
+            {#each availableLayerChoices as choice (choice.id)}
+              <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === choice.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === choice.id} aria-label={`Template ${choice.name}`} onclick={() => (newOutputTemplate = choice.id)}>
+                <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><LayerTemplatePreview doc={choice.doc} baseWidth={170} /></span>
+                <span class="px-1 pb-0.5 text-xs font-semibold">{choice.name}<span class="text-muted-foreground block text-[11px] font-normal">Template buatan</span></span>
+              </button>
+            {/each}
             {#each availableTemplates as template (template.id)}
               <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
                 <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>

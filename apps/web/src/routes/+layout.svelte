@@ -31,6 +31,8 @@
   const isContentWorkspace = $derived(/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new");
   // The redesigned editor is a page of its own: no sidebar, no app bar, its own header.
   const isFullEditor = $derived(isContentWorkspace && data?.editorLayout === "tasks");
+  /** The template builder takes the whole window (no sidebar, no page padding). */
+  const isTemplateBuilder = $derived(activePathname.startsWith("/templates/builder/"));
 
   type Access = "member" | "workspaceAdmin" | "appAdmin";
   // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.
@@ -131,6 +133,16 @@
 
 {#if isAuthPage}
   {@render children()}
+{:else if isTemplateBuilder}
+  {#if $navigating}
+    <div class="bg-primary/15 pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden" role="status" aria-live="polite">
+      <div class="app-route-loading__bar bg-primary h-full w-1/3"></div>
+      <span class="sr-only">Memuat</span>
+    </div>
+  {/if}
+  <main class="min-h-dvh" aria-busy={$navigating ? "true" : undefined}>
+    {@render children()}
+  </main>
 {:else if isFullEditor}
   {#if $navigating}
     <div class="bg-primary/15 pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden" role="status" aria-live="polite">

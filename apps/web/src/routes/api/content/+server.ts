@@ -6,20 +6,36 @@ import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, 
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema } from "@mokusocial/shared";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
-import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { listContents, parseStage } from "$lib/server/content-list";
-import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
+import { isLayerChoice, parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
-import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest } from "$lib/server/output-plan";
+import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest, type LayerTemplateSource } from "$lib/server/output-plan";
+
+/** The builder designs a plan names, for buildRequestedOutputInputs. */
+async function layerTemplatesFor(requests: OutputRequest[] | null, workspaceId: string): Promise<Map<string, LayerTemplateSource>> {
+  const map = new Map<string, LayerTemplateSource>();
+  for (const request of requests || []) {
+    if (!isLayerChoice(request.templateId) || map.has(request.templateId)) continue;
+    const template = await getLayerTemplate(workspaceId, request.templateId.slice(6));
+    if (template) map.set(request.templateId, template);
+  }
+  return map;
+}
 
 /** Optional "Buat juga" plan; absent means the default single output, exactly as before. */
 async function readOutputRequests(raw: unknown, workspaceId: string): Promise<OutputRequest[] | null> {
   if (raw === undefined || raw === null || raw === "") return null;
-  const parsed = parseOutputRequests(raw);
+  const parsed = parseOutputRequests(raw, { allowLayers: true });
   if (parsed.error !== undefined) throw error(400, parsed.error);
+  // Builder designs must be this workspace's own.
+  for (const request of parsed.requests.filter((item) => isLayerChoice(item.templateId))) {
+    if (!(await getLayerTemplate(workspaceId, request.templateId.slice(6)))) throw error(400, "Template buatan tidak ditemukan.");
+  }
   // Only templates the workspace took from the bank (enabled there) and the bank still has active.
-  const ids = parsed.requests.map((request) => request.templateId);
+  const ids = parsed.requests.map((request) => request.templateId).filter((id) => !isLayerChoice(id));
+  if (!ids.length) return parsed.requests;
   const rows = await db.select({ id: schema.templates.id, isActive: schema.templates.isActive, isEnabled: schema.workspaceTemplates.isEnabled })
     .from(schema.templates)
     .innerJoin(schema.workspaceTemplates, and(eq(schema.workspaceTemplates.templateId, schema.templates.id), eq(schema.workspaceTemplates.workspaceId, workspaceId)))
@@ -63,7 +79,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const imageRequest = outputRequests?.find((request) => request.format !== "video");
     const imageMode = imageRequest?.format || String(form.get("imageMode") || "");
     const variantId = String(form.get("variantId") || "classic");
-    const imageTemplateId = imageRequest?.templateId || String(form.get("imageTemplateId") || "tmpl_mokultur_white_images");
+    // A builder design only comes through the plan; the legacy single draft keeps a bank template.
+    const requestedTemplateId = (imageRequest && !isLayerChoice(imageRequest.templateId) ? imageRequest.templateId : "") || String(form.get("imageTemplateId") || "");
+    const imageTemplateId = requestedTemplateId && !isLayerChoice(requestedTemplateId) ? requestedTemplateId : "tmpl_mokultur_white_images";
     const isImageBatch = sourceFiles.length > 0 && sourceFiles.every((file) => inferMediaType(file.type, file.name) === "image");
     if (sourceFiles.length > 1 && !isImageBatch) throw error(400, "Beberapa file harus semuanya berupa gambar.");
     const effectiveImageMode = imageMode || (sourceFiles.length > 1 ? "carousel" : "single");
@@ -131,9 +149,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
     let requestedOutputs: Array<{ id: string; type: string }> = [];
     const brand = await workspaceBrand(workspace.id, db);
+    const layerTemplates = await layerTemplatesFor(outputRequests, workspace.id);
     const planFor = (sourceAssetIds: string[], videoAssetId?: string) => buildRequestedOutputInputs({
       contentId: result.content.id, requests: outputRequests!, title: result.content.title, summary: context || sourceText || "",
-      author: currentUser?.name || currentUser?.username || "", sourceAssetIds, videoAssetId, brand,
+      author: currentUser?.name || currentUser?.username || "", sourceAssetIds, videoAssetId, brand, layerTemplates,
     });
     if (isImageBatch) {
       const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, result.content.id));
@@ -192,16 +211,21 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       createdBy: currentUser.id,
       enqueueProcessing: false,
     });
+    // A carousel starts with one slide per page design of the template.
+    const carousel = body.imageMode === "carousel" && (layerTemplate.doc.pages?.length ?? 0) > 0;
+    const cover = easyCoverContent("layers", currentUser.name || currentUser.username || "");
     const output = await contentEngine.createOutput({
       contentId: content.id,
       type: "carousel",
-      name: `Gambar Tunggal: ${layerTemplate.name}`,
+      name: `${carousel ? "Carousel" : "Gambar Tunggal"}: ${layerTemplate.name}`,
       templateId: LAYERS_TEMPLATE_ID,
       config: {
-        imageMode: "single", imageTemplateId: LAYERS_TEMPLATE_ID, variantId: "classic",
+        imageMode: carousel ? "carousel" : "single", imageTemplateId: LAYERS_TEMPLATE_ID, variantId: "classic",
         autoGenerated: false, aiSynced: false, ...layerOutputConfig(layerTemplate),
       },
-      initialSlides: [{ templateSlideType: "cover", content: easyCoverContent("layers", currentUser.name || currentUser.username || "") }],
+      initialSlides: carousel
+        ? layerDocPages(layerTemplate.doc).map((page) => ({ templateSlideType: "cover", content: { ...cover, layerPage: page.id } }))
+        : [{ templateSlideType: "cover", content: cover }],
     });
     return json({ content, created: true, outputs: [{ id: output.id, type: output.type }] }, { status: 201 });
   }
@@ -264,7 +288,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     requestedOutputs = await createRequestedOutputs(buildRequestedOutputInputs({
       contentId: result.content.id, requests: outputRequests, title: result.content.title,
       summary: String(body.context || body.sourceText || "").trim(), author: currentUser?.name || currentUser?.username || "",
-      brand: await workspaceBrand(workspace.id, db),
+      brand: await workspaceBrand(workspace.id, db), layerTemplates: await layerTemplatesFor(outputRequests, workspace.id),
     }), (input) => contentEngine.createOutput(input));
     await contentEngine.enqueueJob(JobType.CONTENT_PROCESS, { contentId: result.content.id });
   }

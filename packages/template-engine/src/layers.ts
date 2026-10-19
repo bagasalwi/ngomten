@@ -73,11 +73,33 @@ export interface Layer {
   // logo
   variant: "dual" | "mokultur" | "ngobrolin";
 }
+/** A carousel page design after the first; the first page is the document's own background and layers. */
+export interface LayerPage {
+  id: string;
+  name: string;
+  background: string;
+  layers: Layer[];
+}
 export interface LayerDoc {
   version: 1;
   format: LayerFormat;
+  /** The first page (cover), and the only one of a single image. */
   background: string;
   layers: Layer[];
+  /** More page designs for carousels; each slide picks one by `content.layerPage` (empty = the first). */
+  pages?: LayerPage[];
+  /** Name of the first page in the builder. */
+  name?: string;
+}
+export const MAX_LAYER_PAGES = 10;
+/** Every page design, the first (id "") included. */
+export function layerDocPages(doc: LayerDoc): LayerPage[] {
+  return [{ id: "", name: doc.name || "Halaman utama", background: doc.background, layers: doc.layers }, ...(doc.pages || [])];
+}
+/** The page a slide shows: its `layerPage`, else the first. */
+export function layerDocPage(doc: LayerDoc, pageId?: unknown): LayerPage {
+  const pages = layerDocPages(doc);
+  return (typeof pageId === "string" && pageId ? pages.find((page) => page.id === pageId) : undefined) || pages[0];
 }
 
 export const MAX_LAYERS = 60;
@@ -125,11 +147,31 @@ export function normalizeLayerDoc(input: unknown): { doc: LayerDoc } | { error: 
   const raw = input as Record<string, any>;
   const format = pick(raw.format, Object.keys(LAYER_FORMATS) as LayerFormat[], "4:5");
   if (!Array.isArray(raw.layers)) return { error: "Daftar layer tidak ada." };
-  if (raw.layers.length > MAX_LAYERS) return { error: `Maksimal ${MAX_LAYERS} layer.` };
   const { height } = LAYER_FORMATS[format];
   const seen = new Set<string>();
+  const first = normalizeLayers(raw.layers, height, seen);
+  if ("error" in first) return first;
+  const pages: LayerPage[] = [];
+  const pageIds = new Set<string>([""]);
+  if (raw.pages !== undefined && !Array.isArray(raw.pages)) return { error: "Daftar halaman tidak valid." };
+  if (Array.isArray(raw.pages) && raw.pages.length > MAX_LAYER_PAGES - 1) return { error: `Maksimal ${MAX_LAYER_PAGES} halaman.` };
+  for (const [index, page] of (Array.isArray(raw.pages) ? raw.pages : []).entries()) {
+    if (!page || typeof page !== "object" || !Array.isArray(page.layers)) continue;
+    let id = str(page.id, 24).replace(/[^A-Za-z0-9_-]/g, "");
+    if (!id || pageIds.has(id)) id = `p${index + 2}${Math.random().toString(36).slice(2, 6)}`;
+    pageIds.add(id);
+    const layers = normalizeLayers(page.layers, height, seen);
+    if ("error" in layers) return layers;
+    pages.push({ id, name: str(page.name, 60) || `Halaman ${index + 2}`, background: color(page.background, "#FFFFFF"), layers: layers.layers });
+  }
+  const name = str(raw.name, 60);
+  return { doc: { version: 1, format, background: color(raw.background, "#FFFFFF"), layers: first.layers, ...(pages.length ? { pages } : {}), ...(name ? { name } : {}) } };
+}
+
+function normalizeLayers(list: unknown[], height: number, seen: Set<string>): { layers: Layer[] } | { error: string } {
+  if (list.length > MAX_LAYERS) return { error: `Maksimal ${MAX_LAYERS} layer per halaman.` };
   const layers: Layer[] = [];
-  for (const item of raw.layers) {
+  for (const item of list as any[]) {
     if (!item || typeof item !== "object" || !(LAYER_TYPES as readonly string[]).includes(item.type)) continue;
     const type = item.type as LayerType;
     let id = str(item.id, 24).replace(/[^A-Za-z0-9_-]/g, "");
@@ -155,13 +197,25 @@ export function normalizeLayerDoc(input: unknown): { doc: LayerDoc } | { error: 
       variant: pick(item.variant, ["dual", "mokultur", "ngobrolin"] as const, "dual"),
     });
   }
-  return { doc: { version: 1, format, background: color(raw.background, "#FFFFFF"), layers } };
+  return { layers };
+}
+
+/**
+ * What an output takes from a design: its own copy of the document (later edits of the template
+ * leave finished content alone), where it came from, and the canvas size.
+ */
+export function layerOutputConfig(template: { id: string; name: string; doc: LayerDoc }): Record<string, unknown> {
+  const size = layerDocSize(template.doc);
+  return {
+    layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc,
+    aspectRatio: template.doc.format, width: size.width, height: size.height,
+  };
 }
 
 /** The canvas size of a document. */
 export const layerDocSize = (doc: Pick<LayerDoc, "format">) => LAYER_FORMATS[doc.format] || LAYER_FORMATS["4:5"];
 /** Whether a document draws the slide's second image (the editor then offers that slot). */
-export const layerDocUsesSecondImage = (doc: LayerDoc) => doc.layers.some((l) => l.type === "image" && l.media === "secondaryImage" && !l.hidden);
+export const layerDocUsesSecondImage = (doc: LayerDoc) => layerDocPages(doc).some((page) => page.layers.some((l) => l.type === "image" && l.media === "secondaryImage" && !l.hidden));
 
 export interface LayersRenderInput {
   doc: LayerDoc;
@@ -194,7 +248,8 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   const brand = input.brand || EMPTY_BRAND;
   const size = layerDocSize(doc);
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
-  const body = doc.layers.filter((l) => !l.hidden).map((l) => layerHtml(l, input, brand, slots)).join("");
+  const page = layerDocPage(doc, content.layerPage);
+  const body = page.layers.filter((l) => !l.hidden).map((l) => layerHtml(l, input, brand, slots)).join("");
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
 ${editorialFontCss(input.fontOrigin)}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
@@ -209,7 +264,7 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 .logos img{height:100%;max-width:100%;object-fit:contain;flex:none}
 .foot{display:flex;align-items:center;width:100%;height:100%;overflow:hidden}
 .foot img{height:100%;max-width:100%;object-fit:contain}
-</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${doc.background}">${body}</main>${FIT_SCRIPT}</body></html>`;
+</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${page.background}">${body}</main>${FIT_SCRIPT}</body></html>`;
 }
 
 function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {
