@@ -8,6 +8,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { capitalizeWords } from "$lib/text";
   import { cn } from "$lib/utils.js";
 
@@ -92,7 +93,7 @@
 
 <div class="grid gap-2" data-task-title data-task={task || undefined}>
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <label for={id} class="text-sm font-semibold">{label}</label>
+    <label for={id} class="ins-title">{label}</label>
     <span class="flex gap-1.5">
       <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} {disabled} title="Besarkan huruf awal setiap kata" onclick={() => { const next = capitalizeWords(value); if (next !== value) onChange(next); }}>Aa Kapital</button>
       {#if boldButton}
@@ -125,15 +126,12 @@
   {#if size && onSize}
     <div class="grid gap-2 pt-1">
       {#if size.auto !== undefined && onAuto}
-        <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium">
-          Ukuran pas otomatis
-          <input type="checkbox" role="switch" class={ui.switch} {disabled} checked={size.auto} onchange={(event) => onAuto(event.currentTarget.checked)} />
-        </label>
+        <label class="ins-check"><input type="checkbox" {disabled} checked={size.auto} onchange={(event) => onAuto(event.currentTarget.checked)} />Ukuran pas otomatis</label>
       {/if}
-      <label class="grid gap-1.5 text-sm font-medium">
-        <span class="flex items-center justify-between">
+      <label class="ins-label">
+        <span class="ins-label-row">
           <span>{size.auto ? "Ukuran maksimum" : "Ukuran judul"}</span>
-          <span class="bg-secondary rounded-md px-1.5 py-0.5 text-xs tabular-nums">{size.value}{size.unit ?? "px"}</span>
+          <span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{size.value}{size.unit ?? "px"}</span>
         </span>
         <input type="range" class={ui.range} min={size.min} max={size.max} step={size.step ?? 1} {disabled} value={size.value} oninput={(event) => onSize(Number(event.currentTarget.value))} />
       </label>
@@ -162,7 +160,7 @@
   {#if advanced}
     <details class="ins-details title-advanced">
       <summary>Opsi lanjutan</summary>
-      <div class="pt-3">{@render advanced()}</div>
+      <div>{@render advanced()}</div>
     </details>
   {/if}
 </div>

@@ -246,7 +246,7 @@
     {#if creditMissing}<span class="text-destructive block text-xs mt-1">Isi pemegang hak lagu dan sumber lirik. Video tidak bisa dirender tanpa kredit.</span>{/if}
   </label>
   {#if suggestedCredit && suggestedCredit !== c.creditLine}
-    <button type="button" class={buttonVariants({ variant: "outline", class: "w-full justify-between text-start ins-suggestion" })} on:click={() => set("creditLine", suggestedCredit)}>
+    <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => set("creditLine", suggestedCredit)}>
       <span>Saran: {suggestedCredit}</span><strong>Pakai</strong>
     </button>
   {/if}
@@ -357,6 +357,5 @@
   @media (max-width: 767.98px) {
     .music-line__times input { width: 5rem; }
     .music-line__times button { min-width: 2.75rem; min-height: 2.75rem; }
-    .music-nudge button { min-height: 2.75rem; }
   }
 </style>

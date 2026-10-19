@@ -146,9 +146,9 @@
   {#if !isVideo || !assetId}
     <p class="text-muted-foreground text-xs mb-0">Pilih video sebagai media sumber untuk membuat subtitle dari ucapannya.</p>
   {:else}
-    <label class="flex items-center gap-2 mb-0">
-      <input type="checkbox" class="{ui.checkbox}" checked={block.enabled} disabled={!lines.length} on:change={e => emit({ enabled: e.currentTarget.checked })} />
-      <span class="text-sm">Tampilkan subtitle di video</span>
+    <label class="ins-check">
+      <input type="checkbox" checked={block.enabled} disabled={!lines.length} on:change={e => emit({ enabled: e.currentTarget.checked })} />
+      <span>Tampilkan subtitle di video</span>
     </label>
 
     <div class="subtitle-generate">
@@ -162,7 +162,7 @@
     {#if pending}
       <p class="text-muted-foreground text-xs mb-0" role="status">Audio sedang ditranskripsi di server. Biasanya selesai dalam 1–2 menit per menit video; halaman ini diperbarui otomatis.</p>
     {:else if requestError || transcript?.status === "failed"}
-      <p class="text-muted-foreground text-xs text-destructive mb-0" role="alert">{requestError || transcript?.error || "Transkripsi gagal."}</p>
+      <p class="text-destructive text-xs" role="alert">{requestError || transcript?.error || "Transkripsi gagal."}</p>
     {:else if transcript?.status === "ready" && !transcript.lines?.length}
       <p class="text-muted-foreground text-xs mb-0" role="status">Tidak ada ucapan yang terdeteksi di video ini (hanya musik atau suara latar), jadi subtitle tidak dibuat.</p>
     {:else if transcript?.status === "ready"}
@@ -234,16 +234,16 @@
               <input type="range" class="{ui.range}" min="0" max="10" step="1" value={style.outlineWidth} on:input={e => setStyle("outlineWidth", e.currentTarget.valueAsNumber)} />
             </label>
           {/if}
-          <label class="flex items-center gap-2 mb-0">
-            <input type="checkbox" class="{ui.checkbox}" checked={block.karaoke} disabled={!hasWords} on:change={e => emit({ karaoke: e.currentTarget.checked })} />
-            <span class="text-sm">Sorot kata yang sedang diucapkan{#if !hasWords}<span class="text-muted-foreground text-xs block">Butuh waktu per kata dari transkripsi otomatis.</span>{/if}</span>
+          <label class="ins-check">
+            <input type="checkbox" checked={block.karaoke} disabled={!hasWords} on:change={e => emit({ karaoke: e.currentTarget.checked })} />
+            <span>Sorot kata yang sedang diucapkan{#if !hasWords}<span class="text-muted-foreground text-xs block">Butuh waktu per kata dari transkripsi otomatis.</span>{/if}</span>
           </label>
           {#if block.karaoke}
             <HexColorControl label="Warna sorotan" value={style.highlightColor} on:change={e => setStyle("highlightColor", e.detail)} />
           {/if}
-          <label class="flex items-center gap-2 mb-0">
-            <input type="checkbox" class="{ui.checkbox}" checked={style.uppercase} on:change={e => setStyle("uppercase", e.currentTarget.checked)} />
-            <span class="text-sm">Huruf kapital semua</span>
+          <label class="ins-check">
+            <input type="checkbox" checked={style.uppercase} on:change={e => setStyle("uppercase", e.currentTarget.checked)} />
+            <span>Huruf kapital semua</span>
           </label>
         </div>
       </details>

@@ -309,8 +309,8 @@
         <label class="ins-label" for={id("rank-start")}>Mulai dari
           <input id={id("rank-start")} type="number" min="1" max="999" class="{ui.input}" {disabled} value={list.rankStart} on:change={(e) => emit({ rankStart: Math.max(1, Math.min(999, Math.round(Number(e.currentTarget.value) || 1))) })} />
         </label>
-        <label class="flex items-center gap-2 rk-switch"><input class="{ui.switch}" type="checkbox" role="switch" {disabled} checked={list.rankHash} on:change={(e) => emit({ rankHash: e.currentTarget.checked })} /><span class="text-sm">Pakai tanda #</span></label>
-        <label class="flex items-center gap-2 rk-switch"><input class="{ui.switch}" type="checkbox" role="switch" {disabled} checked={list.rankDescending} on:change={(e) => emit({ rankDescending: e.currentTarget.checked })} /><span class="text-sm">Hitung mundur (3, 2, 1)</span></label>
+        <label class="ins-check"><input type="checkbox" {disabled} checked={list.rankHash} on:change={(e) => emit({ rankHash: e.currentTarget.checked })} />Pakai tanda #</label>
+        <label class="ins-check"><input type="checkbox" {disabled} checked={list.rankDescending} on:change={(e) => emit({ rankDescending: e.currentTarget.checked })} />Hitung mundur (3, 2, 1)</label>
       </div>
     {/if}
     {#if list.valueType === "score" || list.valueType === "text"}
@@ -419,18 +419,18 @@
                 </div>
                 <input type="text" class="{ui.input}" aria-label={`Teks alternatif logo baris ${place + 1}`} placeholder="Nama judul (untuk teks alternatif)" maxlength={RANKING_TEXT_LIMITS.rowTitle} {disabled} value={row.title} on:input={(e) => patchRow(index, { title: e.currentTarget.value })} />
                 <span class="text-muted-foreground text-xs">PNG transparan paling rapi. Logo tersimpan di branding workspace.{#if slots}{" "}Klik kotak logo, lalu tempel (Ctrl/⌘+V).{/if}</span>
-                {#if logoError && logoBusy < 0}<p class="text-destructive text-sm mb-0" role="alert">{logoError}</p>{/if}
+                {#if logoError && logoBusy < 0}<p class="text-destructive text-xs" role="alert">{logoError}</p>{/if}
               {/if}
 
               <div class="ins-label" role="group" aria-labelledby={id(`pill-${row.id}`)}>
                 <span id={id(`pill-${row.id}`)}>Label pil</span>
                 <div class="rk-pill-field">
                   <input type="text" class="{ui.input}" aria-label={`Label kiri baris ${place + 1}`} placeholder="SEASON 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillLeft} value={row.pillLeft} on:input={(e) => patchRow(index, { pillLeft: e.currentTarget.value })} />
-                  <label class="flex items-center gap-2 rk-switch"><input class="{ui.switch}" type="checkbox" role="switch" aria-label={`Tampilkan label kiri baris ${place + 1}`} {disabled} checked={row.showPillLeft} on:change={(e) => patchRow(index, { showPillLeft: e.currentTarget.checked })} /><span class="text-sm">Isi</span></label>
+                  <label class="ins-check"><input type="checkbox" aria-label={`Tampilkan label kiri baris ${place + 1}`} {disabled} checked={row.showPillLeft} on:change={(e) => patchRow(index, { showPillLeft: e.currentTarget.checked })} />Isi</label>
                 </div>
                 <div class="rk-pill-field">
                   <input type="text" class="{ui.input}" aria-label={`Label kanan baris ${place + 1}`} placeholder="Episode 1" maxlength={RANKING_TEXT_LIMITS.pill} disabled={disabled || !row.showPillRight} value={row.pillRight} on:input={(e) => patchRow(index, { pillRight: e.currentTarget.value })} />
-                  <label class="flex items-center gap-2 rk-switch"><input class="{ui.switch}" type="checkbox" role="switch" aria-label={`Tampilkan label kanan baris ${place + 1}`} {disabled} checked={row.showPillRight} on:change={(e) => patchRow(index, { showPillRight: e.currentTarget.checked })} /><span class="text-sm">Garis</span></label>
+                  <label class="ins-check"><input type="checkbox" aria-label={`Tampilkan label kanan baris ${place + 1}`} {disabled} checked={row.showPillRight} on:change={(e) => patchRow(index, { showPillRight: e.currentTarget.checked })} />Garis</label>
                 </div>
               </div>
 
@@ -451,7 +451,7 @@
       {/each}
     </ol>
     <input bind:this={logoPickInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/webp,image/svg+xml" on:change={(event) => { const index = logoPickRow; logoPickRow = -1; void uploadLogo(event, index); }} />
-    {#if logoError && logoBusy < 0 && compact}<p class="text-destructive text-sm mb-0" role="alert">{logoError}</p>{/if}
+    {#if logoError && logoBusy < 0 && compact}<p class="text-destructive text-xs" role="alert">{logoError}</p>{/if}
     <button type="button" class={buttonVariants({ variant: "outline", class: "rk-add" })} disabled={disabled || rows.length >= maxRows} on:click={add}><Icon name="plus" size={14} />Tambah baris</button>
     {#if rows.length >= maxRows}<p class="text-muted-foreground text-xs mb-0">{maxRows === 6 ? "Maksimal 6 baris di format 4:5. Pilih 9:16 di Media & Gaya untuk 8 baris." : `Maksimal ${maxRows} baris.`}</p>{/if}
   </section>
@@ -475,10 +475,8 @@
   .rk { display: grid; gap: 1.25rem; min-width: 0; }
   .rk-group { display: grid; gap: .75rem; min-width: 0; }
   .rk-seg { max-width: 100%; }
-  .rk-seg button { min-height: 2.75rem; }
   .rk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem .75rem; align-items: end; }
   .rk-grid--pill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .rk-switch { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: 0; font-size: .8125rem; }
   .rk-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; }
   .rk-icon { min-width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
   .rk-danger:hover:not(:disabled), .rk-danger:focus-visible { color: var(--destructive); }

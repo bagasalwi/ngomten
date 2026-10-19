@@ -43,7 +43,7 @@
 </script>
 
     <!-- data-slot-control: the editor reveals and outlines this group when the preview's footer slot is selected. -->
-    <div class="grid grid-cols-12 gap-x-4 gap-y-4 esc-group" data-slot-control="footer">
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2 esc-group" data-slot-control="footer">
       <div class="col-span-12" data-task="footer">
         <label class="ins-label">Footer
           <select aria-label="Isi footer" class="{ui.select}" value={value.footerType || ""} on:change={(event) => set("footerType", event.currentTarget.value || undefined)}>
@@ -70,17 +70,17 @@
             <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="sr-only" on:change={uploadFooter} disabled={footerUploading} />
           </label>
           <span class="text-muted-foreground text-xs">PNG transparan disarankan.</span>
-          {#if footerUploadError}<p class="w-full text-destructive text-sm mb-0" role="alert">{footerUploadError}</p>{/if}
+          {#if footerUploadError}<p class="w-full text-destructive text-xs" role="alert">{footerUploadError}</p>{/if}
         </div>
       {/if}
       {#if value.footerType !== "none"}
-        <div class="col-span-12 sm:col-span-6" data-task="footer" data-task-adv>
+        <div class="col-span-6" data-task="footer" data-task-adv>
           <label class="ins-label">
             <span class="ins-label-row"><span>Ukuran footer</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(value.footerScale ?? 1) * 100)}%</span></span>
             <input type="range" class="{ui.range}" min="0.4" max="1.8" step="0.05" value={value.footerScale ?? 1} aria-label="Ukuran footer" on:input={(event) => set("footerScale", Number(event.currentTarget.value))} />
           </label>
         </div>
-        <div class="col-span-12 sm:col-span-6" data-task="footer" data-task-adv>
+        <div class="col-span-6" data-task="footer" data-task-adv>
           <label class="ins-label">Posisi footer
             <select aria-label="Posisi footer" class="{ui.select}" value={value.footerAlign || "center"} on:change={(event) => set("footerAlign", event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
           </label>

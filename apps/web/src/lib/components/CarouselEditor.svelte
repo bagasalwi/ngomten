@@ -976,10 +976,8 @@
             {:else if currentSlide.templateSlideType === "fullImage"}
               <p class="text-muted-foreground text-xs" data-task="media">Foto penuh 4:5 tanpa layout editorial. Overlay, logo, dan footer mati sampai Anda membutuhkannya.</p>
               <div class="grid gap-2">
-                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium" data-task="logo">Tampilkan logo
-                  <input type="checkbox" role="switch" class={ui.switch} checked={currentSlide.content.showLogo === true} on:change={(event) => setSlideContent({ showLogo: event.currentTarget.checked })} /></label>
-                <label class="flex min-h-9 items-center justify-between gap-3 text-sm font-medium" data-task="footer">Tampilkan footer
-                  <input type="checkbox" role="switch" class={ui.switch} checked={currentSlide.content.showFooter === true} on:change={(event) => setSlideContent({ showFooter: event.currentTarget.checked })} /></label>
+                <label class="ins-check" data-task="logo"><input type="checkbox" checked={currentSlide.content.showLogo === true} on:change={(event) => setSlideContent({ showLogo: event.currentTarget.checked })} />Tampilkan logo</label>
+                <label class="ins-check" data-task="footer"><input type="checkbox" checked={currentSlide.content.showFooter === true} on:change={(event) => setSlideContent({ showFooter: event.currentTarget.checked })} />Tampilkan footer</label>
               </div>
               <label class="ins-label" data-task="judul">Overlay
                 <select value={currentSlide.content.overlay || "none"} on:change={(event) => updateSlideField("overlay", event.currentTarget.value)} class="{ui.select}">

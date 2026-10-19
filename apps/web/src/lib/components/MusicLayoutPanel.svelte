@@ -67,5 +67,4 @@
 
 <style>
   .ml-seg { flex-wrap: wrap; }
-  .ml-seg button { min-height: 2.75rem; }
 </style>

@@ -2,6 +2,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { cn } from "$lib/utils.js";
   import FocusPad from "./FocusPad.svelte";
 
@@ -60,14 +61,12 @@
   ];
 </script>
 
-<div class="grid gap-4" data-task-image>
-  <div class="flex items-center justify-between gap-3">
-    <h3 class="text-sm font-semibold">{title}</h3>
-  </div>
+<div class="grid gap-3" data-task-image>
+  <div class="ins-heading"><h3>{title}</h3></div>
 
   {#if layout && onLayout}
-    <div class="grid gap-2" role="group" aria-label="Bentuk area foto">
-      <span class="text-muted-foreground text-xs font-medium">Bentuk area foto</span>
+    <div class="ins-label" role="group" aria-label="Bentuk area foto">
+      <span>Bentuk area foto</span>
       <div class="grid gap-2" style:grid-template-columns="repeat({layouts?.length ?? 4}, minmax(0, 1fr))">
         {#each LAYOUTS.filter((option) => !layouts || layouts.includes(option.id)) as option (option.id)}
           <button type="button" class={cn("layout-choice", layout === option.id && "is-on")} aria-pressed={layout === option.id} onclick={() => onLayout(option.id)}>
@@ -80,7 +79,7 @@
   {/if}
 
   {#if !slots.length}
-    <p class="text-muted-foreground text-sm">Halaman ini tanpa foto. Pilih layout lain lewat "Tambah halaman" kalau butuh foto.</p>
+    <p class="text-muted-foreground text-xs">Halaman ini tanpa foto. Pilih layout lain lewat "Tambah halaman" kalau butuh foto.</p>
   {/if}
 
   {#each slots as slot (slot.key)}
@@ -120,7 +119,7 @@
   {#if onFit || onRadius}
     <details class="ins-details media-advanced">
       <summary>Opsi lanjutan</summary>
-      <div class="grid gap-3 pt-3">
+      <div>
         {#if onFit}
           <label class="ins-label">Framing foto
             <select class={ui.select} value={fit} onchange={(event) => onFit(event.currentTarget.value as "cover" | "contain")}>
@@ -131,7 +130,7 @@
         {/if}
         {#if onRadius}
           <label class="ins-label">
-            <span class="ins-label-row"><span>Sudut foto</span><span class="bg-secondary rounded-md px-1.5 py-0.5 text-xs tabular-nums">{radius}px</span></span>
+            <span class="ins-label-row"><span>Sudut foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{radius}px</span></span>
             <input type="range" class={ui.range} min="0" max="80" step="2" value={radius} oninput={(event) => onRadius(Number(event.currentTarget.value))} />
           </label>
         {/if}

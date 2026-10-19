@@ -169,12 +169,16 @@
         <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={requestingTranscript} on:click={requestTranscript}>{requestingTranscript ? "Menjadwalkan…" : "Buat transkrip ucapan"}</button>
       {/if}
     {/if}
-    <label class="ins-label" for="rq-quote-text">Teks kutipan</label>
-    <textarea id="rq-quote-text" rows="3" class="{ui.textarea} font-semibold" maxlength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText} placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." on:input={(e) => set({ quoteText: e.currentTarget.value })}></textarea>
-    <p class="text-muted-foreground text-xs">Tulis <code>**kata**</code> untuk warna sorotan (atur di Media &amp; Gaya → Kutipan).</p>
-    <label class="ins-label" for="rq-subtext">Teks tambahan (opsional)</label>
-    <input id="rq-subtext" type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteSubtext} value={c.quoteSubtext} placeholder="Contoh: Frieren: Beyond Journey's End · Sumber: Crunchyroll" on:input={(e) => set({ quoteSubtext: e.currentTarget.value })} />
-    <p class="text-muted-foreground text-xs">Tampil tepat di bawah kutipan, mis. sumber atau judul anime.</p>
+    <div class="ins-label">
+      <label for="rq-quote-text">Teks kutipan</label>
+      <textarea id="rq-quote-text" rows="3" class="{ui.textarea} font-semibold" maxlength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText} placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." on:input={(e) => set({ quoteText: e.currentTarget.value })}></textarea>
+      <span class="text-muted-foreground text-xs">Tulis <code>**kata**</code> untuk warna sorotan (atur di Media &amp; Gaya → Kutipan).</span>
+    </div>
+    <div class="ins-label">
+      <label for="rq-subtext">Teks tambahan (opsional)</label>
+      <input id="rq-subtext" type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteSubtext} value={c.quoteSubtext} placeholder="Contoh: Frieren: Beyond Journey's End · Sumber: Crunchyroll" on:input={(e) => set({ quoteSubtext: e.currentTarget.value })} />
+      <span class="text-muted-foreground text-xs">Tampil tepat di bawah kutipan, mis. sumber atau judul anime.</span>
+    </div>
     <div class="ins-label">
       <label for="rq-original">Baris asli (opsional)</label>
       <textarea id="rq-original" rows="2" class="{ui.textarea}" maxlength={REELS_TEXT_LIMITS.quoteOriginal} value={c.quoteOriginal} placeholder="Contoh: 明日この街が消えても、夕焼けだけは覚えていたい。" on:input={(e) => set({ quoteOriginal: e.currentTarget.value })}></textarea>

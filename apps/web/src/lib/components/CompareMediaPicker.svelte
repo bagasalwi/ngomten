@@ -129,8 +129,8 @@
     <span class="text-muted-foreground text-xs">Video sampai 95 MB, gambar sampai 20 MB.</span>
   </div>
   {#if uploadMessage}<p class="text-muted-foreground text-xs" role="status">{uploadMessage}</p>{/if}
-  <form class="rc-link" on:submit|preventDefault={importLink}>
-    <label class="ins-label" for="rc-link-input">Atau tempel link video kedua</label>
+  <form class="rc-link ins-label" on:submit|preventDefault={importLink}>
+    <label for="rc-link-input">Atau tempel link video kedua</label>
     <div class="rc-link__row">
       <input id="rc-link-input" type="url" class="{ui.input}" placeholder="https://www.tiktok.com/@akun/video/…" bind:value={link} disabled={importing} />
       <button type="submit" class="{buttonVariants({ variant: "outline" })}" disabled={importing || !link.trim()}><Icon name="download" size={14} />{importing ? "Mengimpor…" : "Impor"}</button>
@@ -141,10 +141,9 @@
 </section>
 
 <style>
-  .rc-seg button { min-height: 2.75rem; }
   .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
   .upload-box label { min-height: 2.75rem; }
-  .rc-link { display: grid; gap: .35rem; }
+
   .rc-link__row { display: flex; gap: .5rem; }
   .rc-link__row input { min-width: 0; min-height: 2.75rem; }
   .rc-link__row button { min-height: 2.75rem; white-space: nowrap; }

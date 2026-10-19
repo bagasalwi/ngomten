@@ -51,12 +51,12 @@
       <button type="button" aria-pressed={style.titleFont === "rounded"} on:click={() => set(K.titleFont, "rounded")}>Bulat</button>
     </div>
   </div>
-  <label class="flex items-center gap-2 rk-style__switch"><input class="{ui.switch}" type="checkbox" role="switch" checked={style.titleUppercase} on:change={(e) => set(K.titleUppercase, e.currentTarget.checked)} /><span class="text-sm">Judul huruf kapital</span></label>
+  <label class="ins-check"><input type="checkbox" checked={style.titleUppercase} on:change={(e) => set(K.titleUppercase, e.currentTarget.checked)} />Judul huruf kapital</label>
 </section>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-rows">
   <div class="ins-heading"><h3 id="rk-style-rows">Baris</h3></div>
-  <label class="ins-label"><span class="ins-label-row"><span>Jarak antarbaris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.rowGap} px</span></span>
+  <label class="ins-label"><span class="ins-label-row"><span>Jarak antarbaris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.rowGap}px</span></span>
     <input type="range" class="{ui.range}" min="0" max="48" step="2" value={style.rowGap} on:input={(e) => set(K.rowGap, Number(e.currentTarget.value))} />
   </label>
   <label class="ins-label"><span class="ins-label-row"><span>Gelap di kiri</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.darken}%</span></span>
@@ -65,7 +65,7 @@
   <label class="ins-label"><span class="ins-label-row"><span>Pudar warna di kiri</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.desaturate}%</span></span>
     <input type="range" class="{ui.range}" min="0" max="100" step="5" value={style.desaturate} on:input={(e) => set(K.desaturate, Number(e.currentTarget.value))} />
   </label>
-  <label class="flex items-center gap-2 rk-style__switch"><input class="{ui.switch}" type="checkbox" role="switch" checked={style.rowBorder} on:change={(e) => set(K.rowBorder, e.currentTarget.checked)} /><span class="text-sm">Garis tepi baris</span></label>
+  <label class="ins-check"><input type="checkbox" checked={style.rowBorder} on:change={(e) => set(K.rowBorder, e.currentTarget.checked)} />Garis tepi baris</label>
 </section>
 
 <section class="ins-section rk-style" aria-labelledby="rk-style-value">
@@ -107,8 +107,6 @@
 
 <style>
   .rk-style { display: grid; gap: .75rem; min-width: 0; }
-  .rk-style :global(.seg button) { min-height: 2.75rem; }
-  .rk-style__switch { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: 0; font-size: .8125rem; }
   .rk-style__colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; }
   .rk-style__reset { justify-self: start; min-height: 2.75rem; }
 </style>

@@ -1359,7 +1359,7 @@
                   </label>
                   <span class="text-muted-foreground text-xs">PNG transparan atau WebP.</span>
                 </div>
-                {#if brandingUploadError}<p class="text-muted-foreground text-xs" role="alert">{brandingUploadError}</p>{/if}
+                {#if brandingUploadError}<p class="text-destructive text-xs" role="alert">{brandingUploadError}</p>{/if}
               {/if}
             </div>
             {#if config.logoType !== "none"}

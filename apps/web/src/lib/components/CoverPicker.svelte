@@ -150,7 +150,7 @@
           </label>
         {/if}
         <p class="text-muted-foreground text-xs">Gambar dipotong ke 9:16 dari tengah.</p>
-        {#if uploadError}<p class="text-muted-foreground text-xs text-destructive" role="alert">{uploadError}</p>{/if}
+        {#if uploadError}<p class="text-destructive text-xs" role="alert">{uploadError}</p>{/if}
       {/if}
       {#if renderedCover}
         <a class={buttonVariants({ variant: "outline", size: "sm", class: "cover-picker__download" })} href="/api/storage/{renderedCover.storageKey}?download=1&filename={encodeURIComponent(renderedCover.originalFilename || 'cover.jpg')}" download={renderedCover.originalFilename || "cover.jpg"}><Icon name="download" size={14} />Unduh cover</a>

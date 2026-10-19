@@ -60,7 +60,7 @@
       {/if}
     </div>
     <p class="text-muted-foreground text-xs">Tampil di kanan logo brand. PNG transparan atau WebP. Admin bisa menyimpannya sebagai default template lewat menu ⋯.</p>
-    {#if uploadError}<p class="text-muted-foreground text-xs text-destructive" role="alert">{uploadError}</p>{/if}
+    {#if uploadError}<p class="text-destructive text-xs" role="alert">{uploadError}</p>{/if}
   </section>
 {/if}
 

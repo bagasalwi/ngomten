@@ -2,6 +2,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
+  import { badgeVariants } from "$lib/components/ui/badge/index.js";
 
   /**
    * Where an image sits in its frame: drag it (mouse or finger) or use the arrow keys to move the
@@ -57,9 +58,9 @@
 </script>
 
 <div class="grid gap-2">
-  <div class="flex items-center gap-2">
-    <span class="flex-1 text-sm font-medium">Atur posisi</span>
-    <Button variant="ghost" size="sm" {disabled} onclick={() => emit({ x: 50, y: 50, zoom: zoom === undefined ? undefined : 1 })}>Reset</Button>
+  <div class="ins-label-row">
+    <span class="ins-title">Atur posisi</span>
+    <Button variant="outline" size="sm" {disabled} onclick={() => emit({ x: 50, y: 50, zoom: zoom === undefined ? undefined : 1 })}><Icon name="refresh" size={13} />Reset</Button>
   </div>
   <div
     class="focus-pad bg-muted relative mx-auto w-full max-w-56 sm:max-w-none cursor-grab touch-none overflow-hidden rounded-lg select-none active:cursor-grabbing focus-visible:ring-ring/50 outline-none focus-visible:ring-3"
@@ -79,10 +80,9 @@
     <span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white"><Icon name="move" size={12} />Seret untuk menggeser</span>
   </div>
   {#if zoom !== undefined}
-    <label class="flex items-center gap-3 text-sm font-medium">
-      Zoom
+    <label class="ins-label">
+      <span class="ins-label-row"><span>Zoom</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(zoom * 100)}%</span></span>
       <input type="range" class={ui.range} min="100" max="250" step="5" {disabled} value={Math.round(zoom * 100)} oninput={(e) => emit({ zoom: Number(e.currentTarget.value) / 100 })} />
-      <span class="text-muted-foreground w-12 text-right text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
     </label>
   {/if}
 </div>

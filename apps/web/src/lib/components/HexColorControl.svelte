@@ -27,12 +27,13 @@
   }
 </script>
 
-<div class="grid min-w-0 gap-2">
-  <span class="text-sm font-medium">{label}</span>
+<!-- Same label as every other panel field (.ins-label). -->
+<div class="ins-label min-w-0">
+  <span>{label}</span>
   <div class="flex min-w-0">
     <!-- A fixed square swatch; the hex field takes the rest of the row. -->
     <input type="color" aria-label={label} {value} oninput={(e) => update(e.currentTarget.value)}
-      class="border-input h-9 w-11 shrink-0 cursor-pointer rounded-l-md border bg-transparent p-1 max-md:h-11" />
+      class="border-input h-9 w-11 shrink-0 cursor-pointer rounded-l-md border bg-transparent p-1" />
     <Input aria-label={hexLabel || `Kode ${label.toLowerCase()}`} aria-invalid={invalid} value={draft} placeholder="#A51D2D" spellcheck={false} autocomplete="off" autocapitalize="off"
       oninput={(e) => update(e.currentTarget.value)} onblur={() => update(draft, true)} class="-ml-px min-w-0 rounded-l-none font-mono" />
   </div>
