@@ -8,8 +8,7 @@ import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 const PORT = 3018;
-// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole("button", { name: "Kembali ke edit" }); if (await back.count()) await back.click(); } };
+import { openTask } from "./helpers/studio-tasks";
 const stored = (page: any) => page.evaluate(() => JSON.parse(localStorage.getItem("classic-config") || "{}"));
 /** Waits until `fn(savedConfig, arg)` (source text, evaluated in the page) is true. */
 const waitStored = (page: any, fn: string, arg?: unknown) => page.waitForFunction(([source, value]: [string, unknown]) => {
@@ -159,13 +158,15 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
     await waitStored(page, "(c, s) => Math.abs(c.logoScale - (s + 0.05)) < 1e-9", logoScale);
 
     // Focusing an inspector field selects its element; Escape clears the selection.
-    await openPanel(page, "Teks");
+    await openTask(page, "Sumber");
     await page.getByLabel("Sumber / hak cipta").focus();
     await page.getByRole("toolbar", { name: "Ukuran sumber" }).waitFor();
     await page.getByRole("button", { name: "Perbesar sumber" }).click();
     await waitStored(page, "c => c.sourceScale === 1.05");
+    await openTask(page, "Kategori");
     await page.getByRole("textbox", { name: "Kategori" }).focus();
     await page.getByRole("toolbar", { name: "Ukuran badge" }).waitFor();
+    await openTask(page, "Judul");
     await page.getByRole("textbox", { name: "Judul", exact: true }).focus();
     await page.getByRole("toolbar", { name: "Ukuran judul" }).waitFor();
     await page.keyboard.press("Escape");
@@ -183,7 +184,8 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
     expect(Math.round(Number.parseFloat(await page.locator('[data-cw-part="headline"]').evaluate((el: HTMLElement) => el.style.fontSize)) * 3)).toBe(grown);
 
     // "Kembalikan posisi" puts every element back (sizes stay).
-    await openPanel(page, "Media & Gaya");
+    // "Posisi elemen" belongs to no single element: it is under Lainnya.
+    await openTask(page, "Lainnya");
     await page.getByRole("button", { name: "Kembalikan posisi" }).click();
     await waitStored(page, "c => c.headlineOffsetY === 0 && c.logoOffsetX === 0 && c.mediaOffsetY === 0");
     expect((await stored(page)).headlineSize).toBe(grown);

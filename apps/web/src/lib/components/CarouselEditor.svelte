@@ -118,12 +118,12 @@
     const stop = imageSlots.onSelect(async (slot, origin) => {
       if (!slot || origin !== "preview") return;
       // Ranking List: a slot clicked in the preview shows its row, in the Teks panel.
-      if (isRanking) { if (activePanel === "template" || (!split && activePanel !== "text")) activePanel = "text"; return; }
+      if (isRanking) { if (activePanel === "template" || activePanel !== "text") activePanel = "text"; return; }
       // Its page and its control in Media & Gaya.
       const target = slideSlotTarget(slot, currentSlide?.id);
       if (!target) return;
       if (target.slideId !== selectedSlideId && currentSlides.some((item: any) => item.id === target.slideId)) selectedSlideId = target.slideId;
-      if (activePanel === "template" || (!split && activePanel !== "design")) activePanel = "design";
+      if (activePanel === "template" || activePanel !== "design") activePanel = "design";
       // An image goes straight to the picker (a footer keeps the bar's upload button).
       if (target.key !== "footer") { openAssetPicker(target.key); return; }
       await tick();
@@ -200,7 +200,6 @@
   // --- Inspector ---
   let activePanel = "text";
   /** Desktop inspector shows Teks and Media & Gaya side by side. */
-  let split = false;
   const inspectorTabs = [
     { id: "template", label: "Template" },
     { id: "text", label: "Teks" },
@@ -695,13 +694,7 @@
 </script>
 
 
-<StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} bind:split templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
-  <svelte:fragment slot="template">
-    <button type="button" class="studio-template-button carousel-template-shortcut" on:click={() => (activePanel = "template")} aria-label={`Template: ${activeTemplateLabel}. Buka pilihan template`}>
-      <Icon name="templates" size={16} /><span>{activeTemplateLabel}</span><Icon name="chevron-down" size={14} />
-    </button>
-  </svelte:fragment>
-
+<StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
   <svelte:fragment slot="format">
     {#if currentSlides.length > 1}
       <div class="seg carousel-pager" role="group" aria-label="Halaman">
@@ -926,9 +919,8 @@
       </section>
 
     {:else if currentSlide}
-      <div class="inspector-panels" class:ins-split={split}>
-        <div class="ins-stack carousel-text-fields" class:ins-split__col={split} hidden={!split && activePanel !== "text"}>
-          {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
+      <div class="inspector-panels">
+        <div class="ins-stack carousel-text-fields" hidden={activePanel !== "text"}>
           {#if isRanking}
             <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} slots={slotController}
               on:change={(event) => { currentSlide.content = event.detail; void handleUpdateSlideContent(); }} />
@@ -1072,8 +1064,7 @@
 
 
 
-      <div class="ins-stack carousel-media-controls" class:ins-split__col={split} hidden={!split && activePanel !== "design"}>
-        {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
+      <div class="ins-stack carousel-media-controls" hidden={activePanel !== "design"}>
         {#if isRanking}
           <p class="text-muted-foreground text-xs mb-0">Gambar setiap baris dipilih di tab Teks, pada daftar baris.</p>
           <RankingStyleControls value={rankingStyle} brand={$workspaceBrand} rowCount={Array.isArray(currentSlide.content.rows) ? currentSlide.content.rows.length : 4}

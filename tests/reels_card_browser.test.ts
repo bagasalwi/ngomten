@@ -5,10 +5,11 @@ import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { installTaskReveal, openTask, closeTaskSheet } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
-// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole('button', { name: 'Kembali ke edit' }); if (await back.count()) await back.click(); } };
+// Tasks replace the old Teks / Media & Gaya tabs: a control opens its own task (installTaskReveal).
+const openPanel = async (_page: any, _name: string) => {};
 test("Reels editor persists customization and scrubs the card independently of the logo", async () => {
   const root = resolve("apps/web");
   const mediaDir = await mkdtemp(resolve(tmpdir(), "reels-browser-"));
@@ -51,6 +52,7 @@ test("Reels editor persists customization and scrubs the card independently of t
       return route.fulfill({ status:range ? 206 : 200, contentType:'video/mp4', body:bytes, headers:{'Accept-Ranges':'bytes','Content-Length':String(bytes.length), ...(range ? {'Content-Range':`bytes ${range.start}-${range.end}/${videoBytes.length}`} : {})} });
     });
     const page = await context.newPage();
+    installTaskReveal(page);
     const errors: string[] = [];
     page.on("pageerror", error => { errors.push(error.message); console.log("Browser error:", error.message); });
     page.on("console", message => { if (message.type() === "error") console.log("Browser console:", message.text()); });
@@ -131,9 +133,11 @@ test("Reels editor persists customization and scrubs the card independently of t
         expect(metrics.overflow).toBeLessThanOrEqual(1);
         expect(metrics.mode).not.toBe('auto');
       }
-      await page.getByRole('button', { name: /Buka pilihan template/ }).first().click();
+      await openTask(page, "Template");
       await page.getByRole('button').filter({hasText:'Mokultur Classic White'}).first().click();
       await page.waitForFunction(() => !document.querySelector('iframe[title="Preview Reels Card"]'));
+      // Phones: the task sheet closes before the preview is measured again.
+      await closeTaskSheet(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(200);
       const classic = await page.locator('.canva-preview-canvas').boundingBox();
@@ -152,6 +156,7 @@ test("Reels editor persists customization and scrubs the card independently of t
         await page.getByRole('button', {name:'Awal video', exact:true}).click();
         if (width === 1280) await page.screenshot({ path:'docs/validation/editor-workspace/reels/classic-desktop.png', fullPage:true });
       }
+      await openTask(page, "Template");
       await page.getByRole('button').filter({hasText:'Mokultur Reels Card'}).first().click();
       await frame.locator('#reels-card').waitFor({state:'visible'});
       if (width === 1280) {

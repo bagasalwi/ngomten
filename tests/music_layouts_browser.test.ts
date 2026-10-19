@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { MUSIC_LAYOUTS } from "../packages/template-engine/src";
 import { MOKULTUR } from "./helpers/mokultur-brand";
+import { installTaskReveal, openTask } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -76,6 +77,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ romanized: texts.map((t) => lines.find((l) => l.text === t)?.romanized ?? ""), parts: texts.map((t) => parts[t] ?? []), language: "ja" }) });
     });
     const page = await context.newPage();
+    installTaskReveal(page);
     const errors: string[] = [];
     page.on("pageerror", (error: Error) => { errors.push(error.message); console.log("Browser error:", error.message); });
     await page.goto(`http://127.0.0.1:${PORT}/music-layouts.html`);
@@ -116,16 +118,18 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
       },
     };
     const expectInOverlay: Record<string, string> = { "now-playing": "Fatima (TV size)", "big-lyrics": "Fatima — Kanako Itou", vinyl: "dada sesak", "anime-credit": "Steins;Gate 0", "lyric-meaning": "Baris ini menggambarkan" };
+    // Controls of another task open that task first (see installTaskReveal).
+    installTaskReveal(page);
     const contentTab = page.getByRole("tab", { name: "Teks", exact: true });
     const styleTab = page.getByRole("tab", { name: "Media & Gaya", exact: true });
 
     for (const layout of MUSIC_LAYOUTS) {
       if (layout.kind !== "now-playing") {
-        await page.locator(".studio-template-button").click();
+        await openTask(page, "Template");
         await page.getByRole("button", { name: `Pakai template ${layout.name}`, exact: true }).click();
         await page.waitForFunction((slug: string) => JSON.parse(localStorage.getItem("ml-config") || "{}").layoutStyle === slug, layout.slug);
         expect(await page.evaluate(() => localStorage.getItem("ml-template"))).toBe(layout.id);
-        await page.getByRole("button", { name: "Kembali ke edit" }).click();
+        await openTask(page, "Lainnya");
         if (await contentTab.count()) await contentTab.click();
       }
       // Song, credit and lyrics stay across designs.

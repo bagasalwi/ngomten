@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { parseByteRange } from "../apps/web/src/lib/http-range";
 import { REELS_DESIGNS } from "../packages/template-engine/src";
 import { MOKULTUR } from "./helpers/mokultur-brand";
+import { installTaskReveal, openTask } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -110,6 +111,8 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
     page.on("pageerror", (error: Error) => { errors.push(error.message); console.log("Browser error:", error.message); });
     await page.goto(`http://127.0.0.1:${PORT}/reels-designs.html`);
     const overlay = page.frameLocator('iframe[title="Preview template reels"]');
+    // Controls of another task open that task first (see installTaskReveal).
+    installTaskReveal(page);
     const contentTab = page.getByRole("tab", { name: "Teks", exact: true });
     const styleTab = page.getByRole("tab", { name: "Media & Gaya", exact: true });
     const toContent = async () => { if (await contentTab.count()) await contentTab.click(); };
@@ -200,11 +203,11 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await phone("quote");
 
       // ------------------------------------------------------------ Compare
-      await page.locator(".studio-template-button").click();
+      await openTask(page, "Template");
       await page.getByRole("button", { name: "Pakai template Mokultur Reels Compare", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-compare");
       expect(await page.evaluate(() => localStorage.getItem("rd-template"))).toBe("tmpl_reels_compare");
-      await page.getByRole("button", { name: "Kembali ke edit" }).click();
+      await openTask(page, "Lainnya");
       await toContent();
       // The quote stays with the output across designs.
       expect((await page.evaluate(saved)).quoteText).toBe("Kalau besok kota ini hilang, aku mau mengingat senjanya.");
@@ -254,10 +257,10 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await phone("compare");
 
       // ------------------------------------------------------------ Facts
-      await page.locator(".studio-template-button").click();
+      await openTask(page, "Template");
       await page.getByRole("button", { name: "Pakai template Mokultur Reels Facts", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-facts");
-      await page.getByRole("button", { name: "Kembali ke edit" }).click();
+      await openTask(page, "Lainnya");
       await toContent();
       await page.getByRole("button", { name: "Saran AI" }).click();
       await page.getByText(/2 draf AI ditambahkan/).waitFor();

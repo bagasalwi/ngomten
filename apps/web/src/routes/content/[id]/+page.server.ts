@@ -1,4 +1,3 @@
-import { EDITOR_LAYOUT_COOKIE, parseEditorLayout } from "$lib/editor-layout";
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc, asc, inArray } from "drizzle-orm";
@@ -7,7 +6,7 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listWorkspaceTemplates, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import { listLayerTemplates } from "$lib/server/layer-templates";
 
-export const load: PageServerLoad = async ({ params, locals, cookies }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
   // Another workspace's content is "not found", exactly like a missing id.
   const content = await contentInWorkspace(params.id, workspace.id);
@@ -67,7 +66,6 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
   const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
 
   return {
-    editorLayout: parseEditorLayout(cookies.get(EDITOR_LAYOUT_COOKIE)),
     content,
     outputs,
     slides,

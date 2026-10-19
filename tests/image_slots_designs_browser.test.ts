@@ -17,6 +17,7 @@ import { dbTestsAllowed, isDisposableDatabase } from "./helpers/db-guard";
 const allowed = dbTestsAllowed("RUN_IMAGE_SLOTS_E2E");
 const BASE = (process.env.IMAGE_SLOTS_E2E_URL || "http://127.0.0.1:3183").replace(/\/$/, "");
 const SHOTS = process.env.IMAGE_SLOTS_EVIDENCE_DIR || path.join(os.tmpdir(), "image-slots-evidence");
+import { openTask } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 const PLACEHOLDER = "Klik atau Ctrl+V untuk menempel gambar";
 
@@ -373,7 +374,7 @@ describe.skipIf(!allowed)("Image slots in the editorial image templates (browser
       await shot(page, "designs-09-white-page2-dropped-1440");
 
       // The Template tab: a click on a slot goes back to the page's media.
-      await page.getByRole("button", { name: /Buka pilihan template/ }).first().click();
+      await openTask(page, "Template");
       await page.getByRole("heading", { name: "Template carousel" }).waitFor();
       await frame.locator(`[data-slot="${S(s2, "image")}"]`).click();
       await page.getByRole("heading", { name: "Media halaman 2" }).waitFor();

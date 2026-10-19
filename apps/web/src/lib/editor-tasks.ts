@@ -8,19 +8,23 @@
  */
 export type EditorTaskId = "media" | "judul" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "warna" | "logo" | "footer" | "subtitle" | "cover";
 
-export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint: string; icon: string }> = [
-  { id: "media", label: "Gambar / Video", hint: "Ganti, ukuran & posisi", icon: "image" },
-  { id: "judul", label: "Judul", hint: "Teks, ukuran, warna", icon: "pen" },
-  { id: "kategori", label: "Kategori", hint: "Badge & warnanya", icon: "tag" },
-  { id: "teks", label: "Teks lain", hint: "Ringkasan, label, keterangan", icon: "type" },
-  { id: "lirik", label: "Lirik", hint: "Baris, sinkron & gaya", icon: "music" },
-  { id: "sumber", label: "Sumber", hint: "Kredit & hak cipta", icon: "link" },
-  { id: "kartu", label: "Kartu", hint: "Waktu, latar & ukuran", icon: "card" },
-  { id: "warna", label: "Warna", hint: "Palet & kanvas", icon: "palette" },
-  { id: "logo", label: "Logo", hint: "Pilihan, ukuran & posisi", icon: "stamp" },
-  { id: "footer", label: "Footer", hint: "Akun sosial & watermark", icon: "panel-bottom" },
-  { id: "subtitle", label: "Subtitle", hint: "Teks ucapan otomatis", icon: "captions" },
-  { id: "cover", label: "Cover", hint: "Gambar sampul reels", icon: "camera" },
+/** Rail groups, in order (shadcn sidebar groups). */
+export const EDITOR_TASK_GROUPS = ["Konten", "Media", "Brand"] as const;
+export type EditorTaskGroup = (typeof EDITOR_TASK_GROUPS)[number];
+
+export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint: string; icon: string; group: EditorTaskGroup }> = [
+  { id: "judul", label: "Judul", hint: "Teks, ukuran, warna", icon: "pen", group: "Konten" },
+  { id: "kategori", label: "Kategori", hint: "Badge & warnanya", icon: "tag", group: "Konten" },
+  { id: "teks", label: "Teks lain", hint: "Ringkasan, label, keterangan", icon: "type", group: "Konten" },
+  { id: "lirik", label: "Lirik", hint: "Baris, sinkron & gaya", icon: "music", group: "Konten" },
+  { id: "sumber", label: "Sumber", hint: "Kredit & hak cipta", icon: "link", group: "Konten" },
+  { id: "media", label: "Gambar / Video", hint: "Ganti, ukuran & posisi", icon: "image", group: "Media" },
+  { id: "subtitle", label: "Subtitle", hint: "Teks ucapan otomatis", icon: "message", group: "Media" },
+  { id: "cover", label: "Cover", hint: "Gambar sampul reels", icon: "camera", group: "Media" },
+  { id: "kartu", label: "Kartu", hint: "Waktu, latar & ukuran", icon: "card", group: "Brand" },
+  { id: "warna", label: "Warna", hint: "Palet & kanvas", icon: "palette", group: "Brand" },
+  { id: "logo", label: "Logo", hint: "Pilihan, ukuran & posisi", icon: "stamp", group: "Brand" },
+  { id: "footer", label: "Footer", hint: "Akun sosial & watermark", icon: "panel-bottom", group: "Brand" },
 ];
 
 /** Field groups of the reel templates (REELS_CARD_FIELDS, MUSIC_*, HIGHLIGHT_*, REELS_DESIGN_*) → task. */

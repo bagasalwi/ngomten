@@ -529,7 +529,6 @@
   }
   let studioElement: HTMLElement | undefined;
   /** Desktop inspector shows Teks and Media & Gaya side by side. */
-  let split = false;
   let playbackError = "";
   let isFullscreen = false;
   let fullscreenAvailable = false;
@@ -919,21 +918,12 @@
   label="Studio reels"
   tabs={inspectorTabs}
   bind:activeTab={activeToolTab}
-  bind:split
   templateTab="presets"
   editTab="content"
   stageWidth="narrow"
   bind:element={studioElement}
   previewClass="canva-preview-panel"
 >
-  <svelte:fragment slot="template">
-    <button type="button" class="studio-template-button" on:click={() => (activeToolTab = "presets")} aria-label={`Template: ${activePresetName}. Buka pilihan template`}>
-      <Icon name="templates" size={16} />
-      <span>{activePresetName}</span>
-      <Icon name="chevron-down" size={14} />
-    </button>
-  </svelte:fragment>
-
   <svelte:fragment slot="format">
     <div class="seg" role="group" aria-label="Rasio video">
       {#each aspectOptions as option}
@@ -1046,9 +1036,8 @@
       </div>
 
     {:else}
-      <div class="inspector-panels" class:ins-split={split}>
-      <div class="ins-stack" class:ins-split__col={split} hidden={!split && activeToolTab !== "content"}>
-        {#if split}<h3 class="ins-split__title">Teks</h3>{/if}
+      <div class="inspector-panels">
+      <div class="ins-stack" hidden={activeToolTab !== "content"}>
         {#if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLayout(config.layoutStyle)}
@@ -1131,8 +1120,7 @@
       </div>
 
 
-      <div class="ins-stack reels-media-panel" class:ins-split__col={split} hidden={!split && activeToolTab !== "media"}>
-        {#if split}<h3 class="ins-split__title">Media &amp; Gaya</h3>{/if}
+      <div class="ins-stack reels-media-panel" hidden={activeToolTab !== "media"}>
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <section class="ins-section" data-task="media" data-task-adv on:focusin={() => reelsCardSelection.set("media")}>

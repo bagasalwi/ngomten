@@ -5,11 +5,12 @@ import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { installTaskReveal, openTask } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 const PORT = 3016;
-// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole("button", { name: "Kembali ke edit" }); if (await back.count()) await back.click(); } };
+// Tasks replace the old Teks / Media & Gaya tabs: a control opens its own task (installTaskReveal).
+const openPanel = async (_page: any, _name: string) => {};
 const stored = (page: any) => page.evaluate(() => JSON.parse(localStorage.getItem("highlight-config") || "{}"));
 
 test("Mokultur Highlight editor: choose template, headline boxes per line, AI label, drag, partner logo, persists", async () => {
@@ -65,12 +66,13 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     let suggestCalls = 0;
     await context.route("**/api/outputs/fixture-output/label-suggest", route => { suggestCalls++; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ suggestion: { line1: "Frederic", line2: "Oddloop", source: "ai", confidence: 0.92 } }) }); });
     const page = await context.newPage();
+    installTaskReveal(page);
     const errors: string[] = [];
     page.on("pageerror", error => { errors.push(error.message); console.log("Browser error:", error.message); });
     await page.goto(`http://127.0.0.1:${PORT}/highlight-validation.html`);
 
     // Choose the template: headline, source and media stay with the output.
-    await page.getByRole("button", { name: /Buka pilihan template/ }).click();
+    await openTask(page, "Template");
     await page.getByRole("button", { name: /Mokultur Highlight/ }).click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").layoutStyle === "mokultur-highlight");
     expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_mokultur_highlight");
@@ -169,7 +171,9 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     // Reload: the saved output opens in the same template with everything kept.
     await page.reload();
     await frame.locator('#hl-logos img[alt="Logo partner"]').waitFor({ timeout: 15000 });
-    await page.getByRole("button", { name: /Template: Mokultur Highlight/ }).waitFor();
+    // The template gallery marks the saved template as in use.
+    await openTask(page, "Template");
+    expect(await page.getByRole("button", { name: /Pakai template Mokultur Highlight/ }).getAttribute("aria-pressed")).toBe("true");
     expect(await frame.locator("#hl-label").innerText()).toContain("Frederic");
     expect(await stored(page)).toMatchObject({ headline: "Salah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥🥶", labelLine1: "Frederic", partnerLogoUrl: "/api/storage/branding/logo_9_partner.png", logoHeight: 70 });
 

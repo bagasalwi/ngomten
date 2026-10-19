@@ -29,8 +29,8 @@
   // The login page and, for visitors who are not signed in, the landing page draw their own layout.
   const isAuthPage = $derived(activePathname === "/login" || (activePathname === "/" && !data?.user));
   const isContentWorkspace = $derived(/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new");
-  // The redesigned editor is a page of its own: no sidebar, no app bar, its own header.
-  const isFullEditor = $derived(isContentWorkspace && data?.editorLayout === "tasks");
+  // The content editor is a page of its own: no sidebar, no app bar, its own header.
+  const isFullEditor = $derived(isContentWorkspace);
   /** The template builder takes the whole window (no sidebar, no page padding). */
   const isTemplateBuilder = $derived(activePathname.startsWith("/templates/builder/"));
 

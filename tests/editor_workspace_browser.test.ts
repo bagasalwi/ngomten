@@ -4,10 +4,11 @@ import { writeFile, unlink, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
-// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-// The title's typography sits in the title card's "Opsi lanjutan" (Teks panel).
-const openTitleOptions = async (page: any) => { await openPanel(page, 'Teks'); await page.evaluate(() => document.querySelectorAll('details.title-advanced').forEach((d) => { (d as HTMLDetailsElement).open = true; })); };
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole('button', { name: 'Kembali ke edit' }); if (await back.count()) await back.click(); } };
+import { openTask, openTaskAdvanced } from "./helpers/studio-tasks";
+// The title's typography sits in the title card's "Opsi lanjutan" (task Judul).
+const openTitleOptions = async (page: any) => { await openTask(page, 'Judul'); await page.evaluate(() => document.querySelectorAll('details.title-advanced').forEach((d) => { (d as HTMLDetailsElement).open = true; })); };
+/** Opens a task's "Opsi lanjutan" and the folded group named `summary` in it. */
+const openGroup = async (page: any, task: string, summary: string) => { await openTaskAdvanced(page, task); await page.locator('summary').filter({hasText:summary}).first().evaluate((el:HTMLElement) => { (el.parentElement as HTMLDetailsElement).open = true; }); };
 test("Create identity, carousel workspace, and non-sticky downloads work across viewports", async () => {
   const root = resolve("apps/web"), prefix = "editor-validation";
   const files: string[] = [];
@@ -67,7 +68,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.goto(`http://localhost:3138/${prefix}.html`);
     await page.locator('.carousel-preview iframe').waitFor();
     expect(await page.getByRole('button',{name:'Pilih halaman 1',exact:true}).getAttribute('aria-pressed')).toBe('true');
-    await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
+    await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
     await page.locator('#slide-field-4').fill('Judul yang diperbarui');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].content.heading).toBe('Judul yang diperbarui');
@@ -90,23 +91,25 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     const textStyle = await art.locator('h1').evaluate((el:HTMLElement)=>({color:getComputedStyle(el).color,align:getComputedStyle(el).textAlign}));
     expect(textStyle).toEqual({color:'rgb(163, 35, 50)',align:'right'});
     await page.reload();
-    await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
+    await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
     expect(await page.locator('#slide-field-4').inputValue()).toBe('Judul yang diperbarui terbaru');
     await openTitleOptions(page);
     expect(await page.getByLabel('Ukuran judul',{exact:true}).inputValue()).toBe('84');
-    await openPanel(page, 'Media & Gaya');
+    await openTask(page, 'Gambar');
     // The page's photos: the focus pad moves the crop (Shift+arrow = 10%).
     const pad = page.getByRole('slider',{name:/fokus foto utama/i});
     await pad.press('Shift+ArrowRight'); await pad.press('Shift+ArrowRight');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].content.cropX).toBe(70);
+    await openTaskAdvanced(page, 'Gambar');
     await page.getByLabel('Framing gambar').selectOption('contain');
+    await openTask(page, 'Warna');
     await page.getByLabel('Kode warna kanvas',{exact:true}).fill('f2ede3');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].styleOverrides.mediaFit).toBe('contain');
     expect(fixture.slides[1].styleOverrides.backgroundColor).toBe('#F2EDE3');
     expect(await page.getByLabel('Warna kanvas',{exact:true}).inputValue()).toBe('#f2ede3');
-    await page.getByRole('button', { name: /Buka pilihan template/ }).first().click();
+    await openTask(page, 'Template');
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_cinema_images');
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="cinema"'));
     await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_notes_images');
@@ -140,8 +143,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(await highlightHex.getAttribute('aria-invalid')).toBe('false');
     expect(await highlightHex.inputValue()).toBe('#A51D2D');
     expect(await page.getByLabel('Warna background penekanan',{exact:true}).inputValue()).toBe('#a51d2d');
-    await openPanel(page, 'Media & Gaya');
-    await page.locator('summary').filter({hasText:'Kategori'}).click();
+    await openGroup(page, 'Kategori', 'Kategori');
     await page.getByLabel('Perataan kategori',{exact:true}).selectOption('right');
     await page.getByRole('button',{name:'Tema kategori Merah',exact:true}).click();
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
@@ -155,9 +157,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].styleOverrides.category).toMatchObject({color:'#FFFFFF',backgroundColor:'#151515',backgroundRadius:100,backgroundEnabled:true,textAlign:'right'});
     await page.reload();
-    await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
-    await openPanel(page, 'Media & Gaya');
-    await page.locator('summary').filter({hasText:'Kategori'}).click();
+    await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
+    await openGroup(page, 'Kategori', 'Kategori');
     expect(await page.getByRole('button',{name:'Tema kategori Gelap',exact:true}).getAttribute('aria-pressed')).toBe('true');
     await page.getByLabel('Sudut kategori',{exact:true}).fill('20');
     expect(await page.getByRole('button',{name:'Tema kategori Gelap',exact:true}).getAttribute('aria-pressed')).toBe('false');
@@ -165,7 +166,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(await page.getByLabel('Sudut kategori',{exact:true}).count()).toBe(0);
     await page.getByLabel('Pakai background kategori',{exact:true}).check();
     expect(await page.getByLabel('Sudut kategori',{exact:true}).inputValue()).toBe('20');
-    await page.locator('summary').filter({hasText:'Sumber & Copyright'}).click();
+    await openGroup(page, 'Sumber', 'Sumber & Copyright');
     await page.getByLabel('Perataan sumber',{exact:true}).selectOption('center');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].styleOverrides.category).toMatchObject({textAlign:'right',backgroundRadius:20,backgroundEnabled:true});
@@ -192,16 +193,16 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(await page.getByRole('menuitem',{name:'Hapus halaman ini'}).count()).toBe(0);
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Pilih halaman 1',exact:true}).click();
-    await openPanel(page, 'Media & Gaya');
     await page.getByLabel('Zoom kanvas').selectOption('1.5');
-    await page.locator('summary').filter({hasText:'Kategori'}).evaluate((el:HTMLElement) => { (el.parentElement as HTMLDetailsElement).open = true; });
+    await openGroup(page, 'Kategori', 'Kategori');
     // At desktop size the preview sits in the one-screen workspace, not a sticky overlay.
     expect(await page.locator('.carousel-artboard').evaluate((e:HTMLElement)=>getComputedStyle(e.parentElement as HTMLElement).position)).toBe('static');
     await mkdir('docs/validation/editor-workspace',{recursive:true});
     for(const [width,height] of [[1920,1080],[1440,1000],[1024,768],[768,1024],[414,896],[375,812],[320,740]]) {
       await page.setViewportSize({width,height}); await page.locator('.carousel-preview').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      expect(await page.evaluate(()=>{const w=document.querySelector('[data-slot="sidebar-inset"]') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
+      // The editor is a page of its own (no sidebar) and never wider than the window.
+      expect(await page.evaluate(()=>{const r=(document.querySelector('.editor-page') as HTMLElement).getBoundingClientRect(); return Math.round(r.left+r.width);})).toBeLessThanOrEqual(width);
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:`docs/validation/editor-workspace/carousel-${width}.png`,fullPage:true});
     }
@@ -233,7 +234,9 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.screenshot({path:'docs/validation/editor-workspace/create-mobile.png',fullPage:true});
     // Existing metadata hydrates and can be saved independently of AI generation.
     await page.goto(`http://localhost:3138/${prefix}.html`);
-    await page.getByRole('tab',{name:/^Caption/}).click();
+    // The editor opens the caption beside the design (header button Caption, desktop).
+    await page.setViewportSize({width:1440,height:1000});
+    await page.getByRole('button',{name:'Caption',exact:true}).first().click();
     expect(await page.getByLabel('Judul anime / film / topik').inputValue()).toBe('Another');
     await page.getByLabel('Judul anime / film / topik').fill('Arrival');
     await page.getByLabel('Tipe').selectOption('film');
@@ -258,7 +261,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
       for (const width of [1920,375]) {
         await page.setViewportSize({width,height:1080});
         await page.waitForTimeout(100);
-        expect(await page.evaluate(()=>{const w=document.querySelector('[data-slot="sidebar-inset"]') as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
+        // The harness's page store sits on /content/fixture, where the editor is a page of its own (no sidebar).
+        expect(await page.evaluate(()=>{const w=(document.querySelector('[data-slot="sidebar-inset"]') || document.querySelector('main')) as HTMLElement; const r=w.getBoundingClientRect(); return Math.round(r.left+r.width);})).toBe(width);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
         if (['create','settings','catalog','login'].includes(mode)) await page.screenshot({path:`docs/validation/editor-workspace/${mode}-${width}.png`,fullPage:true});
       }

@@ -4,8 +4,7 @@ import { writeFile, unlink, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
-// Wide desktops show Teks and Media & Gaya side by side behind an Edit tab.
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole('tab', { name, exact: true }); if (await tab.count()) await tab.click(); else { const back = page.getByRole('button', { name: 'Kembali ke edit' }); if (await back.count()) await back.click(); } };
+import { openTask, openTaskAdvanced } from "./helpers/studio-tasks";
 test("Desktop content workspace fits viewport and keeps controls reachable", async () => {
   const root = resolve("apps/web"), prefix = "compact-validation";
   const files: string[] = [];
@@ -72,10 +71,9 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
             expect(await page.locator('.studio-inspector').isVisible()).toBe(true);
             const download=await page.getByRole('link',{name:'Download MP4',exact:true}).boundingBox();
             expect(download!.y+download!.height).toBeLessThanOrEqual(height);
-            await page.getByRole('button', { name: /Buka pilihan template/ }).first().click();
-            await page.waitForTimeout(150);
-            await openPanel(page, 'Media & Gaya');
-            await page.waitForTimeout(150);
+            await openTask(page, 'Template');
+            expect(await page.locator('.preset-grid').first().isVisible()).toBe(true);
+            await openTaskAdvanced(page, 'Gambar / Video');
             expect(await page.locator('.reels-media').isVisible()).toBe(true);
             if(width === 1280) {
               await page.getByRole('button',{name:'Opsi studio reels',exact:true}).click();
@@ -90,12 +88,10 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
               await page.waitForFunction(() => !document.fullscreenElement);
             }
           } else {
-            await page.getByRole('button', { name: /Buka pilihan template/ }).first().click();
-            await page.waitForTimeout(150);
+            await openTask(page, 'Template');
             check(await page.locator('.carousel-template-panel select').isVisible(), `template hidden ${width}`);
-            await openPanel(page, 'Teks');
-            await page.waitForTimeout(150);
-            await page.getByRole('button',{name:'Halaman berikutnya',exact:true}).click();
+            await openTask(page, 'Judul');
+            await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
             await page.waitForTimeout(150);
             expect(await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).getAttribute('aria-pressed')).toBe('true');
           }

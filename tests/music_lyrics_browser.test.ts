@@ -4,6 +4,7 @@ import { writeFile, unlink, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { MOKULTUR } from "./helpers/mokultur-brand";
+import { installTaskReveal, openTask } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 const PORT = 3012;
@@ -71,6 +72,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     const fontRequests: string[] = [];
     await context.route("**/fonts/lyrics/**", async route => { fontRequests.push(route.request().url().split("/").pop()!); await route.continue(); });
     const page = await context.newPage();
+    installTaskReveal(page);
     const errors: string[] = [];
     page.on("pageerror", error => { errors.push(error.message); console.log("Browser error:", error.message); });
     await page.goto(`http://127.0.0.1:${PORT}/music-validation.html`);
@@ -133,12 +135,16 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyrics?.status === 'ready', undefined, { timeout: 15000 });
 
     // The card title is the card's big text; the song title stays for finding lyrics.
+    await openTask(page, "Judul");
     await page.getByLabel("Judul di kartu (opsional)").fill("Lagu yang bikin merinding");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').cardTitle === 'Lagu yang bikin merinding');
     await frame.locator("#music-title", { hasText: "Lagu yang bikin merinding" }).waitFor();
     expect(await page.getByLabel("Judul lagu").inputValue()).toBe("夜に駆ける");
 
     // Karaoke romaji: romaji made before it gets its word parts from the romanizer, then fills with the line.
+    // A late "pending" from Generate lirik can still land after "ready"; the poll brings "ready" back.
+    await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyrics?.status === 'ready' && c.lyrics?.lines?.length === 3; }, undefined, { timeout: 15000 });
+    await openTask(page, "Lirik");
     await page.getByLabel("Karaoke romaji").check();
     await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyricsKaraokeRomanized === true && c.lyrics?.lines?.[0]?.romanizedParts?.length === 3; });
     expect(romajiRequests).toBe(1);

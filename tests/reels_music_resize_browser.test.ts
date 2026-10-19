@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { writeFile, unlink, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { MOKULTUR } from "./helpers/mokultur-brand";
+import { installTaskReveal, openTask } from "./helpers/studio-tasks";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -51,6 +52,7 @@ async function withEditor(kind: Kind, body: (page: any, stored: () => Promise<Re
     await context.route("**/api/storage/resize-fixture.svg", (route: any) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#7c3aed"/><circle cx="960" cy="540" r="300" fill="#f97316"/></svg>' }));
     await context.route("**/api/outputs/fixture-output/lyrics", (route: any) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ lyrics: config.lyrics }) }));
     const page = await context.newPage();
+    installTaskReveal(page);
     const errors: string[] = [];
     page.on("pageerror", (error: Error) => { errors.push(error.message); console.log("Browser error:", error.message); });
     await page.goto(`http://127.0.0.1:${PORT}/resize-${kind}.html`);
@@ -83,7 +85,8 @@ async function dragCorner(page: any, dx: number, dy: number, during: () => Promi
 const waitStored = (page: any, key: string, test: string, arg: number) =>
   page.waitForFunction(([k, t, a]: [string, string, number]) => { const v = JSON.parse(localStorage.getItem("resize-config") || "{}")[k]; return new Function("v", "a", `return ${t}`)(v, a); }, [key, test, arg]);
 const toolbar = (page: any, name: string) => page.getByRole("toolbar", { name: `Ukuran ${name}`, exact: true });
-const openPanel = async (page: any, name: string) => { const tab = page.getByRole("tab", { name, exact: true }); if (await tab.count()) await tab.click(); };
+// Tasks replace the old Teks / Media & Gaya tabs: a control opens its own task (installTaskReveal).
+const openPanel = async (_page: any, _name: string) => {};
 const screenshot = async (page: any, name: string) => { if (shots) { await mkdir(shots, { recursive: true }); await page.screenshot({ path: resolve(shots, `${name}.png`) }); } };
 
 test("Reels Card: select and resize the card, logo and video in the preview", async () => {

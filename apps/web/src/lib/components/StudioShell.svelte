@@ -2,11 +2,12 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { getContext, onMount, tick } from "svelte";
   import { readable, type Readable } from "svelte/store";
-  import { EDITOR_CHROME_CONTEXT, EDITOR_LAYOUT_CONTEXT, type EditorChrome, type EditorLayout } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
   import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
-  import { EDITOR_TASKS } from "$lib/editor-tasks";
+  import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
+  import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
 
   type StudioTab = { id: string; label: string };
 
@@ -21,17 +22,10 @@
   export let previewClass = "";
   /** Desktop width of the preview column: "narrow" for 9:16, "wide" for 4:5. */
   export let stageWidth: "narrow" | "wide" = "narrow";
-  /** Tab that holds template choices; it stays a separate view in split mode. */
+  /** Tab that holds template choices (the rail's Template). */
   export let templateTab = "";
-  /** Tab selected when leaving the template view in split mode. */
+  /** The text tab (the tab after leaving the template view when nothing else was open). */
   export let editTab = "";
-  /**
-   * True when the desktop inspector is wide enough to show the edit panels
-   * side by side. Editors bind it and render their sections in two columns.
-   */
-  export let split = false;
-  /** Easy mode: the preview leads (left from 768px, already first on phones) and gets more room. */
-  export let previewFirst = false;
   /**
    * Phones: the "Gambar" task. Opens the editor's image picker when given, else shows the media
    * section (the tab after Teks).
@@ -41,37 +35,15 @@
   export let mediaLabel = "Gambar / Video";
 
   let inspector: HTMLElement;
-  /** Set on mount (browser only); null during SSR, where split stays false. */
-  let desktop: MediaQueryList | null = null;
-  // The redesign layout ("tasks"): rail + preview + one panel on desktop, bottom bar + sheet on phones.
-  const layoutStore = getContext<Readable<EditorLayout> | undefined>(EDITOR_LAYOUT_CONTEXT) ?? readable<EditorLayout>("classic");
-  $: tasksLayout = $layoutStore === "tasks";
-  // The full-page editor's own header (title, menu of the content page) when the page gives one.
+  // The editor: task rail + preview + one panel on desktop, bottom bar + sheet on phones.
+  // The full-page editor's own header (title, menu of the content page).
   const chromeStore = getContext<Readable<EditorChrome> | undefined>(EDITOR_CHROME_CONTEXT) ?? readable<EditorChrome | null>(null);
-  $: chrome = tasksLayout ? $chromeStore : null;
-  function update() { split = !tasksLayout && !!desktop?.matches && !!templateTab && (inspector?.clientWidth || 0) >= 760; }
-  $: tasksLayout, update();
-  onMount(() => {
-    desktop = window.matchMedia("(min-width: 1200px) and (min-height: 680px)");
-    const media = desktop;
-    const observer = new ResizeObserver(update);
-    observer.observe(inspector);
-    media.addEventListener("change", update);
-    update();
-    return () => { observer.disconnect(); media.removeEventListener("change", update); };
-  });
-  // Re-evaluate when the template tab comes or goes (easy mode has none, so it never splits).
-  $: templateTab, update();
-  // The template view opens from the toolbar's template button, not from a tab: one tab layer less.
-  // Split (wide desktop) shows the edit sections side by side, so it needs no tabs at all.
-  $: visibleTabs = split ? [] : tabs.filter((tab) => tab.id !== templateTab);
+  $: chrome = $chromeStore;
   $: inTemplateView = !!templateTab && activeTab === templateTab;
-  /** Where "Kembali ke edit" returns: the last edit section, else editTab. */
+  /** Where leaving the template view returns: the last edit section, else editTab. */
   let lastEditTab = "";
   $: if (activeTab && activeTab !== templateTab) lastEditTab = activeTab;
   function leaveTemplateView() { activeTab = lastEditTab || editTab || tabs.find((tab) => tab.id !== templateTab)?.id || ""; }
-  // Inline so Svelte tracks split/activeTab as dependencies of the markup.
-  $: selectedTabId = split && activeTab !== templateTab ? editTab : activeTab;
 
   // Desktop (tasks): rail · preview · panel widths in percent, resizable by the two handles.
   const COLS_KEY = "mokusocial_editor_cols";
@@ -127,29 +99,9 @@
   function resetCols() { cols = [...DEFAULT_COLS]; saveCols(); }
 
   const uid = Math.random().toString(36).slice(2, 8);
-  let previewOpen = true;
 
-  // Phones: four tasks under the preview instead of the tab row (Gambar · Teks · Template · Gaya).
   $: textTab = editTab || tabs.find((tab) => tab.id !== templateTab)?.id || "";
   $: styleTab = tabs.find((tab) => tab.id !== templateTab && tab.id !== textTab)?.id || textTab;
-  $: tasks = [
-    { id: "image", label: "Gambar", icon: "image", on: false },
-    { id: textTab, label: "Teks", icon: "pen", on: activeTab === textTab },
-    ...(templateTab ? [{ id: templateTab, label: "Template", icon: "templates", on: inTemplateView }] : []),
-    { id: styleTab, label: "Gaya", icon: "palette", on: activeTab === styleTab && styleTab !== textTab },
-  ].filter((task) => task.id);
-  async function runTask(id: string) {
-    if (id === "image") {
-      if (imageTask) { imageTask(); return; }
-      activeTab = styleTab;
-      await tick();
-      inspector?.querySelector<HTMLElement>("[data-task-image]")?.scrollIntoView({ block: "start", behavior: "smooth" });
-      return;
-    }
-    activeTab = id;
-    await tick();
-    if (id === textTab) inspector?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }
 
   // The tasks layout's rail: one row per task the editor marks with data-task (see editor-tasks.ts).
   /** Task ids marked in the inspector, kept while the template view replaces the sections. */
@@ -162,6 +114,13 @@
     ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
     { id: "lainnya", label: "Lainnya", hint: hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" },
   ].filter((task) => task.id);
+  /** The desktop rail as shadcn sidebar groups: the editor's tasks by group, then Pengaturan. */
+  $: railGroups = [
+    ...(knownTasks.length
+      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group, tasks: designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group) }))
+      : [{ label: "Edit", tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya") }]),
+    { label: "Pengaturan", tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
+  ].filter((group) => group.tasks.length);
   let sheetOpen = false;
   onMount(() => {
     const root = element;
@@ -173,7 +132,7 @@
   let sheetObserver: ResizeObserver | undefined;
   $: if (typeof window !== "undefined" && inspector) {
     sheetObserver?.disconnect();
-    if (sheetOpen && tasksLayout) {
+    if (sheetOpen) {
       sheetObserver = new ResizeObserver(() => { sheetHeight = Math.round(inspector.getBoundingClientRect().height); });
       sheetObserver.observe(inspector);
     } else sheetHeight = 0;
@@ -187,7 +146,7 @@
   /** What the current task shows: plain blocks, "Opsi lanjutan" blocks, and whether Lainnya has anything. */
   let shown = { basic: 0, adv: 0 };
   let hasOther = false;
-  $: filterKey = tasksLayout && !inTemplateView && knownTasks.length ? taskView : "";
+  $: filterKey = !inTemplateView && knownTasks.length ? taskView : "";
   $: showAdv = !!advOpen[filterKey] || shown.basic === 0;
 
   const MARKS = ["data-task-hide", "data-task-flat", "data-task-match"];
@@ -259,7 +218,7 @@
       const kids = [...el.children];
       if (!kids.length) return true;
       const visible = kids.map(visit);
-      const content = kids.some((kid, i) => visible[i] && !kid.matches(".ins-heading, h2, h3, .ins-split__title"));
+      const content = kids.some((kid, i) => visible[i] && !kid.matches(".ins-heading, h2, h3"));
       const container = kids.some((kid, i) => !visible[i]);
       if (container && !content && el !== root) { el.setAttribute("data-task-hide", ""); hidden.add(el); return false; }
       return true;
@@ -269,11 +228,11 @@
   let bodyObserver: MutationObserver | undefined;
   let scanFrame = 0;
   const scheduleFilter = () => { cancelAnimationFrame(scanFrame); scanFrame = requestAnimationFrame(applyFilter); };
-  $: if (typeof window !== "undefined" && inspectorBody && tasksLayout && !bodyObserver) {
+  $: if (typeof window !== "undefined" && inspectorBody && !bodyObserver) {
     bodyObserver = new MutationObserver(scheduleFilter);
     bodyObserver.observe(inspectorBody, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-task", "data-task-adv", "hidden"] });
   }
-  $: if (typeof window !== "undefined" && inspectorBody) filterKey, advOpen, inTemplateView, tasksLayout, scheduleFilter();
+  $: if (typeof window !== "undefined" && inspectorBody) filterKey, advOpen, inTemplateView, scheduleFilter();
   function toggleAdv() {
     advOpen = { ...advOpen, [filterKey]: !advOpen[filterKey] };
     if (advOpen[filterKey]) inspectorBody?.querySelectorAll<HTMLDetailsElement>("details[data-task-adv][data-task-match]").forEach((el) => (el.open = true));
@@ -286,7 +245,8 @@
     else {
       taskView = id === textTab && !knownTasks.length ? "judul" : id;
       if (inTemplateView) leaveTemplateView();
-      if (!knownTasks.length) await runTask(id === "lainnya" ? activeTab : id);
+      // An editor without task marks shows its text tab.
+      if (!knownTasks.length && id !== "lainnya") activeTab = id;
       await tick();
       inspectorBody?.scrollTo({ top: 0 });
     }
@@ -301,7 +261,7 @@
     const target = event.target as Element | null;
     const marked = (target?.closest("[data-task]") ?? target?.querySelector("[data-task]")) as HTMLElement | null | undefined;
     const id = (event as CustomEvent<string | undefined>).detail || marked?.dataset.task?.split(/\s+/)[0];
-    if (!tasksLayout || !id || !present.includes(id)) return;
+    if (!id || !present.includes(id)) return;
     taskView = id;
     if (inTemplateView) leaveTemplateView();
   }
@@ -314,16 +274,9 @@
   function onFocusIn(event: FocusEvent) { if (isTextField(event.target)) { clearTimeout(typingTimer); typing = true; } }
   function onFocusOut() { clearTimeout(typingTimer); typingTimer = setTimeout(() => (typing = isTextField(document.activeElement)), 120); }
 
-  function onTabKeydown(event: KeyboardEvent, index: number) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    event.preventDefault();
-    const next = visibleTabs[(index + (event.key === "ArrowRight" ? 1 : -1) + visibleTabs.length) % visibleTabs.length];
-    activeTab = next.id;
-    document.getElementById(`studio-tab-${uid}-${next.id}`)?.focus();
-  }
 </script>
 
-<section class="studio" data-task-view={tasksLayout && !inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-tasks={tasksLayout} class:is-sheet={tasksLayout && sheetOpen} class:is-typing={typing} data-stage={stageWidth} data-preview-first={previewFirst || undefined} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={tasksLayout ? `${cols[0]}fr` : undefined} style:--col-stage={tasksLayout ? `${cols[1]}fr` : undefined} style:--col-inspector={tasksLayout ? `${cols[2]}fr` : undefined}>
+<section class="studio is-tasks" data-task-view={!inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-sheet={sheetOpen} class:is-typing={typing} data-stage={stageWidth} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={`${cols[0]}fr`} style:--col-stage={`${cols[1]}fr`} style:--col-inspector={`${cols[2]}fr`}>
   {#if chrome}
     <header class="studio-header">
       <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
@@ -343,96 +296,50 @@
         <div class="studio-header__primary"><slot name="action" /></div>
       </div>
     </header>
-  {:else}
-  <header class="studio-toolbar">
-    <div class="studio-toolbar__lead"><slot name="template" /></div>
-    <div class="studio-toolbar__format"><slot name="format" /></div>
-    <div class="studio-toolbar__status"><slot name="status" /></div>
-    <div class="studio-toolbar__actions">
-      <slot name="menu" />
-      <div class="studio-toolbar__primary"><slot name="action" /></div>
-    </div>
-  </header>
   {/if}
 
   <div class="studio-notices"><slot name="notices" /></div>
 
   <div class="studio-body">
-    {#if tasksLayout}
-      <nav class="studio-rail" aria-label="Tugas editor">
-        {#each designTasks as task (task.label)}
-          <button type="button" class="studio-rail__task" aria-pressed={task.on} on:click={() => runDesignTask(task.id)}>
-            <Icon name={task.icon} size={18} />
-            <span class="studio-rail__text"><span class="studio-rail__label">{task.label}</span><span class="studio-rail__hint">{task.hint}</span></span>
-          </button>
-        {/each}
-        <p class="studio-rail__note">Klik gambar atau judul di preview untuk langsung mengubahnya.</p>
-      </nav>
+    <nav class="studio-rail" aria-label="Tugas editor" data-slot="sidebar">
+      {#each railGroups as group (group.label)}
+        <div class="studio-rail__group" data-sidebar="group">
+          <div class="studio-rail__label" data-sidebar="group-label">{group.label}</div>
+          <ul class="studio-rail__menu" data-sidebar="menu">
+            {#each group.tasks as task (task.label)}
+              <li data-sidebar="menu-item">
+                <button type="button" class={sidebarMenuButtonVariants({ size: "default" })} data-task-id={task.id} data-active={task.on || undefined} aria-pressed={task.on} title={task.hint} on:click={() => runDesignTask(task.id)}>
+                  <Icon name={task.icon} size={16} /><span>{task.label}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/each}
+      <p class="studio-rail__note">Klik gambar atau judul di preview untuk langsung mengubahnya.</p>
+    </nav>
       <!-- A focusable separator is a widget (arrow keys resize the columns). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div class="studio-split studio-split--0" class:is-active={resizing === 0} role="separator" aria-orientation="vertical" aria-label="Ubah lebar daftar tugas dan preview" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[0])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
         on:pointerdown={(e) => startSplit(e, 0)} on:pointermove={(e) => dragSplit(e, 0)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 0)} on:dblclick={resetCols}></div>
-    {/if}
-    <div class="studio-stage" class:is-collapsed={!previewOpen} bind:this={stageEl}>
-      <button type="button" class="studio-stage__toggle" aria-expanded={previewOpen} aria-label={previewOpen ? "Sembunyikan preview" : "Tampilkan preview"} on:click={() => (previewOpen = !previewOpen)}>
-        <Icon name={previewOpen ? "chevron-up" : "chevron-down"} size={16} />
-        <span class:sr-only={previewOpen}>{previewOpen ? "Sembunyikan preview" : "Tampilkan preview"}</span>
-      </button>
-      <div class="studio-preview {previewClass}" data-preview-panel data-fit-container hidden={!previewOpen}>
+    <div class="studio-stage" bind:this={stageEl}>
+      <div class="studio-preview {previewClass}" data-preview-panel data-fit-container>
         <slot name="preview" />
       </div>
       <slot name="filmstrip" />
       <slot name="results" />
-      {#if tasks.length > 1}
-        <!-- Phones: the tasks are the inspector's tabs (plus "Gambar", which opens the image picker). -->
-        <div class="studio-tasks">
-          <button type="button" class="studio-task" on:click={() => runTask("image")}><Icon name="image" size={18} /><span>Gambar</span></button>
-          <div class="studio-tasks__tabs" role="tablist" aria-label="Bagian pengaturan">
-            {#each tasks.filter((task) => task.id !== "image") as task (task.label)}
-              <button type="button" class="studio-task" role="tab" aria-selected={task.on} aria-controls={`studio-panel-${uid}`} aria-label={task.id === styleTab ? tabs.find((tab) => tab.id === styleTab)?.label : task.label} on:click={() => runTask(task.id)}><Icon name={task.icon} size={18} /><span>{task.label}</span></button>
-            {/each}
-          </div>
-        </div>
-      {/if}
     </div>
-    {#if tasksLayout}
-      <!-- A focusable separator is a widget (arrow keys resize the columns). -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="studio-split studio-split--1" class:is-active={resizing === 1} role="separator" aria-orientation="vertical" aria-label="Ubah lebar preview dan panel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[1])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
+    <!-- A focusable separator is a widget (arrow keys resize the columns). -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div class="studio-split studio-split--1" class:is-active={resizing === 1} role="separator" aria-orientation="vertical" aria-label="Ubah lebar preview dan panel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[1])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
         on:pointerdown={(e) => startSplit(e, 1)} on:pointermove={(e) => dragSplit(e, 1)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 1)} on:dblclick={resetCols}></div>
-    {/if}
 
-    <section class="studio-inspector" class:is-split={split && activeTab !== templateTab} class:is-sheet-open={sheetOpen} aria-label="Pengaturan desain" bind:this={inspector}>
-      {#if tasksLayout}
-        <div class="studio-sheet-head">
+    <section class="studio-inspector" class:is-sheet-open={sheetOpen} aria-label="Pengaturan desain" bind:this={inspector}>
+      <div class="studio-sheet-head">
           <h2 class="studio-sheet-head__title">{sheetTitle}</h2>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
         </div>
-      {/if}
       {#if inTemplateView}
-        <div class="studio-template-head">
-          <h3 class="studio-template-head__title">Pilih template</h3>
-          <button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={leaveTemplateView}><Icon name="arrow-left" size={15} class="me-1" />Kembali ke edit</button>
-        </div>
-      {:else if visibleTabs.length > 1}
-        <div class="studio-tabs" role="tablist" aria-label="Bagian pengaturan">
-          {#each visibleTabs as tab, index (tab.id)}
-            <button
-              type="button"
-              class="studio-tab"
-              data-state={selectedTabId === tab.id ? "active" : "inactive"}
-              role="tab"
-              id={`studio-tab-${uid}-${tab.id}`}
-              aria-selected={selectedTabId === tab.id}
-              aria-controls={`studio-panel-${uid}`}
-              tabindex={selectedTabId === tab.id ? 0 : -1}
-              on:click={() => (activeTab = tab.id)}
-              on:keydown={(event) => onTabKeydown(event, index)}
-            >{tab.label}</button>
-          {/each}
-        </div>
-      {/if}
-      {#if chrome && inTemplateView}
         <div class="studio-template-tools"><slot name="format" /></div>
       {/if}
       {#if filterKey === "lainnya" && chrome?.onCaption}
@@ -440,7 +347,7 @@
           <button type="button" class="studio-other__row" on:click={chrome.onCaption}><span><strong>Caption</strong><small>Teks unggahan, dibuat atau diubah di sini</small></span><Icon name="chevron-right" size={18} /></button>
         </div>
       {/if}
-      <div class="studio-inspector__body" bind:this={inspectorBody} id={`studio-panel-${uid}`} role={!inTemplateView && visibleTabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={!inTemplateView && visibleTabs.length > 1 ? `studio-tab-${uid}-${selectedTabId}` : undefined} tabindex="-1">
+      <div class="studio-inspector__body" bind:this={inspectorBody} id={`studio-panel-${uid}`}  tabindex="-1">
         <slot name="inspector" />
         {#if filterKey && filterKey !== "lainnya" && shown.basic && shown.adv}
           <button type="button" class="studio-adv-toggle" data-task-ui aria-expanded={showAdv} on:click={toggleAdv}>Opsi lanjutan</button>
@@ -451,83 +358,39 @@
       </div>
     </section>
   </div>
-  {#if tasksLayout}
-    <nav class="studio-bottombar" aria-label="Tugas editor">
+  <nav class="studio-bottombar" aria-label="Tugas editor">
       {#each designTasks as task (task.label)}
-        <button type="button" class="studio-bottombar__task" aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label.split(" / ")[0]}</span></button>
+        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label.split(" / ")[0]}</span></button>
       {/each}
     </nav>
-  {/if}
 </section>
 
 <style>
   .studio { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
   .studio:fullscreen { box-sizing: border-box; height: 100dvh; padding: .75rem; overflow: auto; background: var(--background); }
 
-  /* Toolbar: template · format/pager · save status · menu + primary action, in that order everywhere. */
-  .studio-toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
-    padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--border); border-radius: 1rem;
-    background: var(--card);
-  }
-  .studio-toolbar__lead { display: flex; min-width: 0; align-items: center; gap: .5rem; }
-  .studio-toolbar__format { display: flex; align-items: center; gap: .5rem; }
-  .studio-toolbar__status { display: flex; min-width: 0; flex: 1; align-items: center; color: var(--muted-foreground); font-size: .75rem; }
-  .studio-toolbar__actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
-  .studio-toolbar__primary { display: flex; }
-  .studio-toolbar__primary:empty { display: none; }
-  /* Toolbar controls hug their content instead of stretching. */
-  .studio-toolbar :global(.seg) { grid-auto-columns: max-content; }
-  .studio-toolbar :global(.seg button) { min-width: 2.75rem; padding-inline: .65rem; }
 
   .studio-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
   .studio-stage { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
-  .studio-stage__toggle { display: none; }
   .studio-preview {
     display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
     padding: .75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--muted);
   }
-  .studio-preview[hidden] { display: none; }
 
   .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
-  .studio-template-head { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--border); }
-  .studio-template-head__title { margin: 0; font-size: .8125rem; font-weight: 700; }
-  /* Same language as the page tabs (Desain · Caption · Sumber): no boxes, an ink underline marks the active tab. */
-  .studio-tabs { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 0; padding-inline: .5rem; border-bottom: 1px solid var(--border); }
-  .studio-tab { flex: 0 0 auto; }
   /* Phones: tabs share the width like the page tabs above them. */
-  @media (max-width: 767.98px) { .studio-tab { flex: 1 1 0; justify-content: center; } }
-  .studio-tab {
-    display: inline-flex; align-items: center; min-height: 3rem; cursor: pointer; margin: 0; padding: .5rem .75rem; border: 0; border-radius: 0; background: transparent;
-    color: var(--muted-foreground); font-size: .8125rem; font-weight: 650; white-space: nowrap;
-    box-shadow: inset 0 -2px transparent; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease);
-  }
-  .studio-tab:hover { color: var(--foreground); }
-  .studio-tab[data-state="active"] { background: transparent; color: var(--foreground); box-shadow: inset 0 -2px var(--foreground); }
-  .studio-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   /* Extra room at the end so the last control never sits against the panel edge. */
   .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
   .studio-inspector__body:focus { outline: none; }
 
   /* Phones: the preview stays in view while editing, below the app bar. */
   @media (max-width: 767px) {
-    .studio-toolbar { padding: .5rem; }
-    /* The save state never shrinks below its text; without room it wraps to the next row. */
-    .studio-toolbar__status { flex: 1 0 auto; }
-    .studio-toolbar__primary { display: none; }
     .studio-stage {
       position: sticky; top: var(--app-topbar-height, 4.25rem); z-index: 20; gap: .5rem;
       /* Bleeds to the screen edge by exactly the container gutter (half of --page-gutter-x). */
       margin-inline: calc(var(--page-gutter-x) * -.5); padding: .5rem calc(var(--page-gutter-x) * .5); background: color-mix(in srgb, var(--background) 96%, transparent);
       backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
     }
-    .studio-stage__toggle {
-      position: absolute; top: 1rem; right: 1.5rem; z-index: 2;
-      display: inline-flex; min-width: 2.75rem; min-height: 2.75rem; align-items: center; justify-content: center; gap: .35rem;
-      border: 1px solid var(--border); border-radius: .75rem; background: var(--card);
-      color: var(--foreground); font-size: .8125rem; font-weight: 650;
-    }
-    .studio-stage.is-collapsed .studio-stage__toggle { position: static; align-self: stretch; border-style: dashed; }
     /* Half the screen: the design is readable (about 175 px wide for 9:16 on a 375×812 phone) and
        about 260 px stay free for the fields between the sticky preview and the action dock. */
     .studio-preview { --fit-bounded: 1; height: min(50dvh, 28rem); padding: .5rem 3.5rem .5rem .5rem; }
@@ -537,15 +400,7 @@
     .studio-inspector__body { padding: .875rem .875rem 2rem; }
   }
 
-  .studio-tasks { display: none; }
   @media (max-width: 767px) {
-    /* First in the sticky stage, so the tasks stay in reach above the preview. */
-    .studio-tasks { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: .25rem; padding-right: 3.25rem; }
-    .studio-tasks__tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .25rem; }
-    .studio-task { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .25rem; border: 0; border-radius: .6rem; background: transparent; color: var(--muted-foreground); font-size: .6875rem; font-weight: 650; cursor: pointer; }
-    .studio-task[aria-selected="true"] { background: var(--muted); color: var(--foreground); box-shadow: inset 0 -2px var(--foreground); }
-    /* The tasks replace the tab row and the template view's header on phones. */
-    .studio-tabs, .studio-template-head { display: none; }
     .studio.is-typing .studio-preview { height: min(24dvh, 12rem); }
     .studio-preview { transition: height .2s var(--ease-out, ease); }
   }
@@ -556,10 +411,6 @@
     .studio-body { grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr); grid-template-areas: "inspector stage"; align-items: start; }
     .studio-stage { grid-area: stage; position: sticky; top: 5rem; }
     .studio-inspector { grid-area: inspector; }
-  }
-
-  @media (min-width: 768px) {
-    .studio[data-preview-first] .studio-body { grid-template-columns: minmax(0, 1fr) minmax(19rem, 26rem); grid-template-areas: "stage inspector"; }
   }
 
   .studio-notices { display: grid; gap: .5rem; min-width: 0; }
@@ -576,21 +427,12 @@
       grid-template-areas: "toolbar stage" "notices stage" "inspector stage";
     }
     .studio[data-stage="wide"] { --stage-width: clamp(24rem, 32vw, 36rem); }
-    .studio[data-preview-first] {
-      --stage-width: clamp(22rem, 30vw, 32rem);
-      grid-template-columns: var(--stage-width) minmax(0, 1fr);
-      grid-template-areas: "stage toolbar" "stage notices" "stage inspector";
-    }
-    .studio-toolbar { grid-area: toolbar; flex-wrap: nowrap; }
     .studio-notices { grid-area: notices; max-height: 9rem; overflow-y: auto; }
     .studio-body { display: contents; }
     .studio-stage { grid-area: stage; position: static; min-height: 0; }
     .studio-preview { --fit-bounded: 1; flex: 1; }
     .studio-inspector { grid-area: inspector; min-height: 0; overflow: hidden; }
-    .studio-tabs { flex-shrink: 0; }
     .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-    /* Split: the editor's two columns scroll on their own. */
-    .studio-inspector.is-split .studio-inspector__body { display: flex; padding: 0; overflow: hidden; }
   }
   /* --- Redesign layout ("tasks") --------------------------------------------------------- */
   .studio-rail, .studio-bottombar, .studio-sheet-head { display: none; }
@@ -602,19 +444,22 @@
   .studio-split::after { content: ""; position: absolute; top: 15%; bottom: 15%; left: 50%; width: 4px; border-radius: 999px; background: var(--border); transform: translateX(-50%); transition: background-color .15s, top .15s, bottom .15s; }
   .studio-split:hover::after, .studio-split.is-active::after, .studio-split:focus-visible::after { top: 0; bottom: 0; background: var(--foreground); }
   .studio-split:focus-visible { outline: none; }
-  .studio.is-tasks .studio-tabs, .studio.is-tasks .studio-template-head { display: none; }
-  .studio-rail__task { display: flex; min-height: 3rem; align-items: center; gap: .65rem; padding: .4rem .75rem; border: 0; border-radius: .75rem; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
-  .studio-rail__task:hover { background: var(--muted); }
-  .studio-rail__task[aria-pressed="true"] { background: var(--muted); box-shadow: inset 3px 0 0 var(--foreground); }
-  .studio-rail__text { display: grid; min-width: 0; }
-  .studio-rail__label { font-size: .875rem; font-weight: 650; }
-  .studio-rail__hint { color: var(--muted-foreground); font-size: .75rem; }
-  .studio-rail__note { margin: auto 0 0; padding: .75rem; border-radius: .75rem; background: var(--muted); color: var(--muted-foreground); font-size: .75rem; line-height: 1.45; }
+  /* shadcn sidebar: groups with a muted label, h-8 menu buttons (sidebarMenuButtonVariants). */
+  .studio-rail__group { display: flex; min-width: 0; flex-direction: column; padding: .25rem 0; }
+  .studio-rail__label { display: flex; height: 2rem; flex-shrink: 0; align-items: center; padding: 0 .5rem; border-radius: calc(var(--radius) - 2px); color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent); font-size: .75rem; font-weight: 500; }
+  .studio-rail__menu { display: flex; min-width: 0; flex-direction: column; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+  @media (max-height: 819px) { .studio-rail__note { display: none; } }
+  .studio-rail__note { margin: auto .25rem .25rem; padding: .5rem; border-radius: calc(var(--radius) - 2px); color: color-mix(in oklab, var(--sidebar-foreground) 60%, transparent); font-size: .75rem; line-height: 1.45; }
   @media (min-width: 768px) {
     .studio.is-tasks .studio-body { column-gap: 0; grid-template-columns: var(--studio-cols); grid-template-areas: "rail split0 stage split1 inspector"; }
     .studio.is-tasks .studio-split { display: block; }
-    .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+    .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: 0; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--sidebar-border); border-radius: 1rem; background: var(--sidebar); color: var(--sidebar-foreground); }
     .studio.is-tasks .studio-preview { --fit-bounded: 1; }
+  }
+  @media (min-width: 768px) and (max-width: 1199px), (min-width: 1200px) and (max-height: 679px) {
+    /* Small laptops and tablets: the page scrolls, the preview stays in view and never taller than the window. */
+    .studio.is-tasks .studio-stage { position: sticky; top: .75rem; align-self: start; }
+    .studio.is-tasks .studio-preview { max-height: calc(100dvh - 2.5rem); }
   }
   @media (min-width: 768px) and (max-width: 1199px) {
     /* Tablets: smaller minimums so the three columns still fit. */
@@ -626,7 +471,8 @@
       grid-template-columns: var(--studio-cols);
       grid-template-areas: "toolbar toolbar toolbar toolbar toolbar" "notices notices notices notices notices" "rail split0 stage split1 inspector";
     }
-    .studio.is-tasks .studio-rail { position: static; min-height: 0; overflow-y: auto; }
+    /* The rail fills its row and scrolls inside it when the tasks need more height. */
+    .studio.is-tasks .studio-rail { position: static; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
     .studio.is-tasks .studio-preview { min-height: 0; }
   }
   @media (max-width: 767px) {
@@ -634,12 +480,9 @@
     .studio.is-tasks .studio-stage { scroll-margin-top: var(--app-topbar-height, 3.5rem); }
     /* Room below the stage so it can reach the top while a sheet is open. */
     .studio.is-tasks.is-sheet { padding-bottom: 60dvh; }
-    .studio.is-tasks .studio-tasks { display: none; }
-    .studio.is-tasks .studio-toolbar__primary { display: flex; }
     /* The preview fills the screen between the header and the task bar. */
     .studio.is-tasks { gap: .5rem; }
     .studio.is-tasks .studio-stage { padding-block: .25rem; border-bottom: 0; }
-    .studio.is-tasks .studio-stage__toggle { display: none; }
     .studio.is-tasks .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 1.5rem); padding: .5rem; }
     .studio.is-tasks .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 7.5rem); }
     .studio.is-tasks .studio-inspector { display: none; }

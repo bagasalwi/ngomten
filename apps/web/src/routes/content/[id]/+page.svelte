@@ -6,7 +6,7 @@
   import { afterNavigate, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick } from "svelte";
-  import { EDITOR_CHROME_CONTEXT, EDITOR_LAYOUT_CONTEXT, createEditorLayout, rememberEditorLayout, type EditorChrome, type EditorLayout } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
   import { writable } from "svelte/store";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
@@ -31,15 +31,6 @@
   import type { ClientRenderManifest } from "@mokusocial/shared";
 
   let { data = $bindable() } = $props();
-  // Two editor layouts: "Klasik" (default) and "Baru" (the redesign prototype), per browser.
-  const editorLayout = createEditorLayout(data.editorLayout === "tasks" ? "tasks" : "classic");
-  setContext(EDITOR_LAYOUT_CONTEXT, editorLayout);
-  async function setEditorLayout(next: EditorLayout) {
-    rememberEditorLayout(next);
-    // The root layout swaps the app shell (sidebar) for the full-page editor: reload its data first.
-    await invalidateAll();
-    editorLayout.set(next);
-  }
   // The full-page editor's header: title, output, and this content's menu.
   const editorChrome = writable<EditorChrome>({ title: "", subtitle: "", backHref: "/content", onCaption: null, items: [] });
   setContext(EDITOR_CHROME_CONTEXT, editorChrome);
@@ -501,7 +492,7 @@
   /** The full-page editor opens the caption in a side panel, so the design stays in view. */
   let captionOpen = $state(false);
   function openCaption() {
-    if ($editorLayout === "tasks" && currentOutput) captionOpen = true;
+    if (currentOutput) captionOpen = true;
     else activeTab = "caption";
   }
   /** Phones get the panel from the bottom. */
@@ -630,12 +621,11 @@
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
         { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (activeTab = "activity") },
-        { label: "Tampilan klasik", icon: "columns", onSelect: () => void setEditorLayout("classic") },
       ],
     });
   });
   /** The full-page editor draws its own header; the page's header, tabs and caption card step aside. */
-  let fullEditor = $derived($editorLayout === "tasks" && activeTab === "outputs" && !!currentOutput);
+  let fullEditor = $derived(activeTab === "outputs" && !!currentOutput);
 </script>
 
 <svelte:head>
@@ -775,7 +765,7 @@
     </div>
 {/snippet}
 
-<div class="editor-page" class:has-dock={activeTab === "outputs" && !!currentOutput && $editorLayout !== "tasks"}>
+<div class="editor-page">
   <!-- Header: back · title · stage · more -->
   {#if !fullEditor}
   <header class="editor-header">
@@ -874,12 +864,6 @@
             {#if tab.id === "caption" && captions.length}<span class="editor-tab__count">{captions.length}</span>{/if}
           </button>
         {/each}
-      </div>
-    {/if}
-    {#if activeTab === "outputs" && currentOutput}
-      <div class="editor-layout" role="group" aria-label="Tampilan editor">
-        <button type="button" aria-pressed={$editorLayout === "classic"} onclick={() => setEditorLayout("classic")}>Klasik</button>
-        <button type="button" aria-pressed={$editorLayout === "tasks"} onclick={() => setEditorLayout("tasks")}>Baru<span class="editor-layout__beta">beta</span></button>
       </div>
     {/if}
     {#if activeTab === "outputs" && outputs.length > 1 && currentOutput}
@@ -1078,17 +1062,6 @@
   {/if}
   </div>
 
-  <!-- Mobile action dock: the next production step in thumb reach. -->
-  {#if activeTab === "outputs" && currentOutput && $editorLayout !== "tasks"}
-    <div class="editor-action-dock">
-      <OutputPrimaryAction variant="dock" state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} />
-      {#if currentCaption}
-        <button type="button" class="dock-secondary" onclick={copyCaption} aria-label={copyFeedback ? "Caption tersalin" : "Salin caption"}>
-          <Icon name={copyFeedback ? "check" : "copy"} size={18} /><span>{copyFeedback ? "Tersalin" : "Caption"}</span>
-        </button>
-      {/if}
-    </div>
-  {/if}
 </div>
 
 <!-- Output switcher -->
@@ -1171,8 +1144,6 @@
 <style>
   /* Workbench layout for one content: header, tabs, the editors and the cards around them (shadcn tokens). */
   .editor-page { display: flex; min-width: 0; flex-direction: column; gap: .875rem; color: var(--foreground); }
-  .editor-page.has-dock { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
-  @media (min-width: 768px) { .editor-page.has-dock { padding-bottom: 0; } }
 
   .editor-page :global(:where(a, button, input, textarea, select):focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
   .editor-page :global(input), .editor-page :global(textarea), .editor-page :global(select) { caret-color: var(--foreground); }
@@ -1233,11 +1204,6 @@
   }
 
   /* Layout switch: Klasik / Baru (beta). */
-  .editor-layout { display: inline-flex; align-self: flex-start; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); }
-  .editor-layout button { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .35rem; padding: .25rem .75rem; border: 0; border-radius: .5rem; background: transparent; color: var(--muted-foreground); font-size: .8125rem; font-weight: 650; cursor: pointer; }
-  .editor-layout button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
-  .editor-layout__beta { padding: 0 .3rem; border-radius: .3rem; background: color-mix(in oklab, currentColor 18%, transparent); font-size: .625rem; text-transform: uppercase; letter-spacing: .04em; }
-  @media (max-width: 767px) { .editor-layout button { min-height: 2.75rem; } }
 
   /* Output switcher (only with 2+ outputs): sized to its content. */
   .outputs-workspace { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
@@ -1328,10 +1294,6 @@
   .editor-empty h2 { color: var(--foreground); font-size: 1.05rem; font-weight: 800; }
   .editor-empty p { max-width: 28rem; font-size: .875rem; }
 
-  /* Mobile dock */
-  .editor-action-dock { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; gap: .5rem; padding: .65rem .85rem max(.65rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(16px); }
-  .dock-secondary { display: inline-flex; min-width: 4.25rem; min-height: 3rem; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); font-size: .75rem; font-weight: 700; }
-  @media (min-width: 768px) { .editor-action-dock { display: none; } }
 
   .details-card { border: 1px solid var(--border); border-radius: .75rem; }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
