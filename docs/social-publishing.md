@@ -77,10 +77,43 @@ browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3
    - `feedback_required`, "please wait a few minutes", rate limits, IP blocks → `restricted`, and
      the account rests an hour before the next try
 
+## TikTok login
+
+TikTok's login needs a real browser window, and the server has no screen.
+
+1. Mokusocial starts a **self-hosted Steel browser** (`deploy/mokusocial-steel.service`):
+   - native Node, so no Docker and no iptables changes;
+   - listens on `127.0.0.1:3022`, with CDP on `127.0.0.1:9222`;
+   - started only for a login and stopped afterwards (`STEEL_ON_DEMAND=1`), because Steel plus
+     Chromium take about 1 GB.
+2. The person opens the window from their own browser through `/social-view/<token>/`. That
+   gateway lives in social-service (`social_service/viewer.py`):
+   - it forwards only Steel's viewer page and its `cast` websocket, never the CDP endpoint;
+   - the token is an HMAC that is valid only while that login waits, for at most 15 minutes.
+3. The person logs in (QR, email/username, phone). The cookies (`sessionid`, `tt-target-idc`, …)
+   are returned to the web app and saved encrypted.
+4. **Fallback (always available):** "Tempel session". Paste `sessionid` and `tt-target-idc` from
+   a browser that is already logged in. The session is checked once (`check_session`).
+
+The reverse proxy must forward `/social-view/*` to `127.0.0.1:3021` (Caddy handles websockets).
+Then set `SOCIAL_TIKTOK_WINDOW=1`; until then the dialog offers "Tempel session" only.
+
+Only the login uses Steel. The upload signer is a local headless Chromium
+(`AUTOTOK_BROWSER_PATH`). Do **not** set `AUTOTOK_BROWSER`, because autotok would send the signer
+to Steel too, and Steel runs one session at a time.
+
+Publishing uses autotok's HTTP upload: chunks go straight from the server to TikTok.
+- Retryable errors (`UploadError`, `SigningError`, `RemoteBrowserError`) are retried up to
+  3 times.
+- `PublishUncertainError` becomes "Perlu dicek".
+- `NotLoggedInError` marks the account "Perlu login ulang".
+- The post URL is `https://www.tiktok.com/@<username>/video/<video_id>`, with the username
+  entered at connection.
+
 ## Testing
 
-- `apps/social-service`: `~/.local/share/mokusocial/social-venv/bin/python -m pytest -q`. A fake
-  instagrapi Client is used; nothing reaches Instagram.
+- `apps/social-service`: `~/.local/share/mokusocial/social-venv/bin/python -m pytest -q`. Fakes
+  replace instagrapi, autotok and Steel; nothing reaches Instagram or TikTok.
 - `bun test tests/social_publish.test.ts tests/admin_routes.test.ts` covers encryption,
   decisions, throttle, limits, the worker flow with a fake service, and permissions.
 - A real account: connect a **test account** in Akun publikasi, then publish one photo from Buat

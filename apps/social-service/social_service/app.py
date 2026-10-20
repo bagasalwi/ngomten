@@ -6,11 +6,14 @@ from typing import Literal, Optional
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from . import ig, logins
+from . import ig, logins, tt
+from .viewer import router as viewer_router
 from .log import get_logger, log
 
 get_logger()
 app = FastAPI(title="mokusocial-social", docs_url=None, redoc_url=None, openapi_url=None)
+# The TikTok login window (the only routes the reverse proxy forwards: /social-view/*).
+app.include_router(viewer_router)
 
 LOGIN_WAIT_SECONDS = 25.0
 
@@ -101,3 +104,55 @@ class IgResolveIn(BaseModel):
 @app.post("/ig/resolve-users", dependencies=[Depends(require_token)])
 def ig_resolve(body: IgResolveIn) -> dict:
     return ig.resolve_users(settings=body.settings, proxy=body.proxy, usernames=[u.strip().lstrip("@") for u in body.usernames])
+
+
+# --- TikTok ---------------------------------------------------------------------------------------
+class TtLoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    proxy: Optional[str] = Field(default=None, max_length=500)
+
+
+@app.post("/tt/login", dependencies=[Depends(require_token)])
+def tt_login(body: TtLoginIn) -> dict:
+    login = tt.start_login(body.username, body.proxy)
+    # The browser takes a few seconds; the web app polls until the window link is ready.
+    login.wait_change(20.0, _settled)
+    return login.public()
+
+
+@app.get("/tt/login/{login_id}", dependencies=[Depends(require_token)])
+def tt_login_status(login_id: str) -> dict:
+    login = logins.get(login_id)
+    if not login or login.platform != "tiktok":
+        raise HTTPException(status_code=404, detail="login not found")
+    # Long poll: answers when the state changes (live view ready, connected) or after 15 s.
+    before = (login.state, login.view_url)
+    login.wait_change(15.0, lambda item: (item.state, item.view_url) != before)
+    return login.public()
+
+
+class TtImportIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    sessionId: str = Field(min_length=10, max_length=200)
+    targetIdc: Optional[str] = Field(default=None, max_length=64)
+    proxy: Optional[str] = Field(default=None, max_length=500)
+
+
+@app.post("/tt/import", dependencies=[Depends(require_token)])
+def tt_import(body: TtImportIn) -> dict:
+    return tt.import_session(username=body.username, session_id=body.sessionId, datacenter=body.targetIdc, proxy=body.proxy)
+
+
+class TtPublishIn(BaseModel):
+    account: dict
+    username: str = ""
+    proxy: Optional[str] = None
+    file: str
+    caption: str = Field(min_length=1, max_length=2200)
+    options: dict = Field(default_factory=dict)
+
+
+@app.post("/tt/publish", dependencies=[Depends(require_token)])
+def tt_publish(body: TtPublishIn) -> dict:
+    log("tt.publish.start")
+    return tt.publish(account=body.account, username=body.username, proxy=body.proxy, file=body.file, caption=body.caption, options=body.options)

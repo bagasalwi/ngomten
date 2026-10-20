@@ -1,0 +1,60 @@
+"""The self-hosted Steel browser for TikTok logins, started only while someone logs in.
+
+Steel plus its Chromium take about 1 GB; the server has 3.6 GB, so the systemd unit
+(mokusocial-steel) is started for a login and stopped when no login needs it (STEEL_ON_DEMAND=1).
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import threading
+import time
+import urllib.request
+
+from .log import log
+
+_lock = threading.Lock()
+_users = 0
+
+
+def base_url() -> str:
+    return os.environ.get("STEEL_BASE_URL", "http://127.0.0.1:3022").rstrip("/")
+
+
+def _ready(timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(base_url() + "/v1/sessions/debug", timeout=3) as response:
+                if response.status < 500:
+                    return True
+        except Exception:  # noqa: BLE001 — not up yet
+            pass
+        time.sleep(1)
+    return False
+
+
+def _systemctl(action: str) -> None:
+    unit = os.environ.get("STEEL_UNIT", "mokusocial-steel")
+    subprocess.run(["systemctl", "--user", action, unit], check=False, timeout=60, capture_output=True)
+
+
+def acquire() -> bool:
+    """Steel is up for one more login (True when it answers)."""
+    global _users
+    with _lock:
+        _users += 1
+        if os.environ.get("STEEL_ON_DEMAND", "1") == "1":
+            _systemctl("start")
+    up = _ready(60)
+    log("steel.acquire", ready=up)
+    return up
+
+
+def release() -> None:
+    global _users
+    with _lock:
+        _users = max(0, _users - 1)
+        if _users == 0 and os.environ.get("STEEL_ON_DEMAND", "1") == "1":
+            _systemctl("stop")
+            log("steel.stopped")

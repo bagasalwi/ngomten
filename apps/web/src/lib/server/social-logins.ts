@@ -54,3 +54,8 @@ export function serviceErrorResponse(err: unknown) {
 }
 
 export const service = () => socialService();
+
+/** TikTok connection is on (SOCIAL_TIKTOK_ENABLED=1: social-service + Steel installed). */
+export const tiktokEnabled = () => process.env.SOCIAL_TIKTOK_ENABLED === "1";
+/** The login window needs the reverse proxy to forward /social-view/* to social-service (SOCIAL_TIKTOK_WINDOW=1). */
+export const tiktokWindowEnabled = () => process.env.SOCIAL_TIKTOK_WINDOW === "1";
