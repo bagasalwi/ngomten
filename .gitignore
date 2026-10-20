@@ -41,3 +41,12 @@ apps/worker/storage/
 .tempmediaStorage/
 .tools/
 .env.preview
+
+# Social publishing: Python venv/caches and any autotok/instagrapi session files (sessions live
+# encrypted in the database; these paths must never be committed)
+apps/social-service/.venv/
+**/__pycache__/
+.pytest_cache/
+.autotok/
+**/autotok-home/
+**/*.session.json

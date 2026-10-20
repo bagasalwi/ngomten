@@ -1,0 +1,209 @@
+import { db, schema } from "@mokusocial/database";
+import { and, count, eq, gte, inArray, lt, min } from "drizzle-orm";
+import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
+import { contentEngine } from "@mokusocial/content-engine";
+import { JobType } from "@mokusocial/shared";
+import {
+  decide, decryptSecret, encryptSecret, socialService, SocialServiceError, throttleConfig, throttleWait,
+  type ServicePublishResult, type SocialPlatform, type TargetStatus,
+} from "@mokusocial/publishing";
+
+/**
+ * Publishing one target (a publication) of a social post, in the worker's social lane.
+ *
+ * Never throws for an expected outcome: the generic job retry would publish twice. Retries are
+ * decided here (decide() in @mokusocial/publishing): TikTok only when autotok says retryable,
+ * Instagram never once an upload started. Each target is independent of the post's other targets.
+ */
+export interface TargetBundle {
+  target: { id: string; workspaceId: string | null; postId: string | null; platform: string; status: string; attempts: number; options: Record<string, any> | null; socialAccountId: string };
+  post: { id: string; workspaceId: string; caption: string; media: Record<string, any> };
+  account: { id: string; workspaceId: string; platform: string; username: string | null; status: string; secretData: string | null; updatedAt: Date };
+}
+
+export interface SocialRepo {
+  load(publicationId: string): Promise<TargetBundle | null>;
+  updateTarget(id: string, values: Partial<{ status: TargetStatus; attempts: number; error: string | null; postUrl: string | null; externalPostId: string | null; publishedAt: Date | null; responseMetadata: Record<string, any> }>): Promise<void>;
+  updateAccount(id: string, values: Partial<{ status: string; statusMessage: string | null; secretData: string; lastUsedAt: Date; lastPublishedAt: Date }>): Promise<void>;
+  /** Published targets of this account since `since`, and the oldest one. */
+  recentPublishes(accountId: string, since: Date): Promise<{ count: number; oldest: Date | null; last: Date | null }>;
+  enqueue(platform: SocialPlatform, publicationId: string, workspaceId: string, at: Date): Promise<void>;
+  /** After every target of the post is done: the post's status, and uploaded files removed. */
+  settlePost(postId: string): Promise<void>;
+  absolutePath(storageKey: string): string;
+}
+
+export interface SocialDeps { repo: SocialRepo; service: ReturnType<typeof socialService>; now: () => Date; env: Record<string, string | undefined> }
+
+const RESTRICTED_PAUSE_MS = 60 * 60_000;
+const PUBLISH_TIMEOUT_MS = 20 * 60_000;
+
+export async function publishTarget(payload: { publicationId?: string; workspaceId?: string }, deps: SocialDeps): Promise<string> {
+  const { repo } = deps;
+  if (!payload.publicationId) return "skip:no-id";
+  const bundle = await repo.load(payload.publicationId);
+  if (!bundle) return "skip:missing";
+  const { target, post, account } = bundle;
+  // Only queued targets run (cancelled, done, or already running ones are left alone).
+  if (target.status !== "queued") return `skip:${target.status}`;
+  // The same workspace end to end, checked again here before any secret is decrypted.
+  if (!target.workspaceId || target.workspaceId !== post.workspaceId || post.workspaceId !== account.workspaceId || (payload.workspaceId && payload.workspaceId !== target.workspaceId) || account.platform !== target.platform) {
+    await repo.updateTarget(target.id, { status: "failed", error: "Akun tujuan tidak cocok dengan workspace post ini." });
+    return "fail:workspace";
+  }
+  const platform = target.platform as SocialPlatform;
+  if (!account.secretData || account.status === "needs_login" || account.status === "disconnected") {
+    await repo.updateTarget(target.id, { status: "needs_action", error: "Akun perlu dihubungkan ulang di halaman Akun publikasi, lalu coba lagi." });
+    await repo.settlePost(post.id);
+    return "wait:account";
+  }
+  const now = deps.now();
+  // A restricted account rests an hour before the next try.
+  if (account.status === "restricted" && now.getTime() - account.updatedAt.getTime() < RESTRICTED_PAUSE_MS) {
+    const at = new Date(account.updatedAt.getTime() + RESTRICTED_PAUSE_MS);
+    await repo.updateTarget(target.id, { error: "Akun sedang dibatasi platform; dicoba lagi otomatis." });
+    await repo.enqueue(platform, target.id, target.workspaceId, at);
+    return "defer:restricted";
+  }
+  // Throttle per account: a gap between publishes and a cap per hour.
+  const config = throttleConfig(deps.env);
+  const recent = await repo.recentPublishes(account.id, new Date(now.getTime() - 3_600_000));
+  const wait = throttleWait({ now, lastPublishedAt: recent.last, recentCount: recent.count, oldestRecentAt: recent.oldest, ...config });
+  if (wait > 0) {
+    await repo.updateTarget(target.id, { error: `Menunggu jeda antar-post akun ini (±${Math.ceil(wait / 60_000)} menit).` });
+    await repo.enqueue(platform, target.id, target.workspaceId, new Date(now.getTime() + wait + 1000));
+    return "defer:throttle";
+  }
+
+  const attempt = target.attempts + 1;
+  await repo.updateTarget(target.id, { status: "processing", attempts: attempt, error: null });
+  let result: ServicePublishResult;
+  try {
+    const secret = decryptSecret<any>(account.secretData, deps.env);
+    const files = (post.media?.files || []).map((file: { storageKey: string }) => repo.absolutePath(file.storageKey));
+    const options = target.options || {};
+    result = platform === "instagram"
+      ? await deps.service.post<ServicePublishResult>("/ig/publish", {
+        settings: secret.settings, username: account.username || "", password: secret.password || null, proxy: secret.proxy || null,
+        kind: options.kind || "photo", files, caption: post.caption, options,
+      }, PUBLISH_TIMEOUT_MS)
+      : await deps.service.post<ServicePublishResult>("/tt/publish", {
+        account: secret.account, username: account.username || "", proxy: secret.proxy || null,
+        file: files[0], caption: post.caption, options,
+      }, PUBLISH_TIMEOUT_MS);
+    if (result.settings && platform === "instagram") {
+      await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, settings: result.settings }, deps.env) });
+    }
+    if ((result as any).account && platform === "tiktok") {
+      await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, account: (result as any).account }, deps.env) });
+    }
+  } catch (error) {
+    // The service could not be reached: nothing was sent, try again. A timeout while it worked
+    // may have posted: a person checks.
+    const unreachable = error instanceof SocialServiceError && /tidak bisa dihubungi|belum dikonfigurasi/.test(error.message);
+    result = unreachable
+      ? { outcome: "retry", message: "Layanan publikasi sedang tidak tersedia; dicoba lagi otomatis." }
+      : { outcome: "uncertain", message: "Layanan publikasi tidak menjawab tepat waktu. Post mungkin sudah tayang: cek profil sebelum mencoba lagi." };
+  }
+
+  const decision = decide(platform, result, attempt, deps.now());
+  await repo.updateAccount(account.id, { lastUsedAt: deps.now() });
+  if (decision.account) await repo.updateAccount(account.id, { status: decision.account, statusMessage: decision.message || null });
+  if (decision.target === "published") {
+    await repo.updateTarget(target.id, {
+      status: "published", error: null, publishedAt: deps.now(), postUrl: result.result?.url || null, externalPostId: result.result?.id || null,
+      responseMetadata: { code: result.result?.code || null },
+    });
+    await repo.updateAccount(account.id, { lastPublishedAt: deps.now(), ...(account.status !== "active" ? { status: "active", statusMessage: null } : {}) });
+  } else if (decision.retryAt) {
+    await repo.updateTarget(target.id, { status: "queued", error: decision.message || null });
+    await repo.enqueue(platform, target.id, target.workspaceId, decision.retryAt);
+  } else {
+    await repo.updateTarget(target.id, { status: decision.target, error: decision.message || "Gagal dipublikasikan." });
+  }
+  await repo.settlePost(post.id);
+  return `${decision.target}${decision.retryAt ? ":retry" : ""}`;
+}
+
+// --- database implementation -------------------------------------------------------------------
+export const JOB_FOR: Record<SocialPlatform, string> = { instagram: JobType.PUBLICATION_INSTAGRAM, tiktok: JobType.PUBLICATION_TIKTOK };
+const TERMINAL: TargetStatus[] = ["published", "failed", "needs_action", "cancelled"];
+
+export const databaseSocialRepo: SocialRepo = {
+  async load(publicationId) {
+    const [target] = await db.select().from(schema.publications).where(eq(schema.publications.id, publicationId)).limit(1);
+    if (!target?.postId) return null;
+    const [post] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.id, target.postId)).limit(1);
+    const [account] = await db.select().from(schema.socialAccounts).where(eq(schema.socialAccounts.id, target.socialAccountId)).limit(1);
+    if (!post || !account) return null;
+    return {
+      target: { id: target.id, workspaceId: target.workspaceId, postId: target.postId, platform: target.platform, status: target.status, attempts: target.attempts, options: (target.options as any) || {}, socialAccountId: target.socialAccountId },
+      post: { id: post.id, workspaceId: post.workspaceId, caption: post.caption, media: (post.media as any) || {} },
+      account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username, status: account.status, secretData: account.secretData, updatedAt: account.updatedAt },
+    };
+  },
+  async updateTarget(id, values) {
+    await db.update(schema.publications).set({ ...values, updatedAt: new Date() }).where(eq(schema.publications.id, id));
+  },
+  async updateAccount(id, values) {
+    await db.update(schema.socialAccounts).set({ ...values, ...(values.status ? { updatedAt: new Date() } : {}) }).where(eq(schema.socialAccounts.id, id));
+  },
+  async recentPublishes(accountId, since) {
+    const [row] = await db.select({ total: count(), oldest: min(schema.publications.publishedAt) }).from(schema.publications)
+      .where(and(eq(schema.publications.socialAccountId, accountId), eq(schema.publications.status, "published"), gte(schema.publications.publishedAt, since)));
+    const [account] = await db.select({ last: schema.socialAccounts.lastPublishedAt }).from(schema.socialAccounts).where(eq(schema.socialAccounts.id, accountId)).limit(1);
+    return { count: Number(row?.total ?? 0), oldest: row?.oldest ? new Date(row.oldest) : null, last: account?.last ?? null };
+  },
+  async enqueue(platform, publicationId, workspaceId, at) {
+    await contentEngine.enqueueJob(JOB_FOR[platform], { publicationId, workspaceId }, at);
+  },
+  async settlePost(postId) {
+    const targets = await db.select({ status: schema.publications.status }).from(schema.publications).where(eq(schema.publications.postId, postId));
+    if (!targets.length || targets.some((t) => !TERMINAL.includes(t.status as TargetStatus))) return;
+    const statuses = targets.map((t) => t.status);
+    const status = statuses.every((s) => s === "published" || s === "cancelled") ? (statuses.includes("published") ? "published" : "cancelled")
+      : statuses.some((s) => s === "published") ? "partial" : "failed";
+    await db.update(schema.socialPosts).set({ status, updatedAt: new Date() }).where(eq(schema.socialPosts.id, postId));
+    // Uploaded media is temporary: removed once nothing can retry it any more.
+    if (status === "published" || status === "cancelled") {
+      const [post] = await db.select({ media: schema.socialPosts.media, workspaceId: schema.socialPosts.workspaceId }).from(schema.socialPosts).where(eq(schema.socialPosts.id, postId)).limit(1);
+      const media = (post?.media as any) || {};
+      if (media.uploaded) {
+        const storage = getStorageProvider();
+        for (const file of media.files || []) {
+          if (typeof file.storageKey === "string" && file.storageKey.startsWith(`social/${post!.workspaceId}/`)) await storage.delete(file.storageKey).catch(() => {});
+        }
+      }
+    }
+  },
+  absolutePath(storageKey) {
+    const storage = getStorageProvider();
+    if (!(storage instanceof LocalStorageProvider)) throw new Error("Social publishing needs local storage");
+    return storage.getAbsoluteFilePath(storageKey);
+  },
+};
+
+export function createSocialDeps(): SocialDeps {
+  return { repo: databaseSocialRepo, service: socialService(), now: () => new Date(), env: process.env };
+}
+
+/**
+ * Jobs left "running" when the worker stopped (run once at start, before any lane claims a job:
+ * this process is the only worker, so every running job belongs to a previous process). Others go
+ * back to the queue; a publish that was running may have posted, so its target waits for a person
+ * instead (never published twice).
+ */
+export async function recoverInterruptedJobs(startedBefore = new Date()) {
+  const stale = await db.select().from(schema.jobs).where(and(eq(schema.jobs.status, "running"), lt(schema.jobs.lockedAt, startedBefore))).limit(500);
+  for (const job of stale) {
+    const publicationId = (job.payload as any)?.publicationId;
+    if ((job.type === JobType.PUBLICATION_INSTAGRAM || job.type === JobType.PUBLICATION_TIKTOK) && typeof publicationId === "string") {
+      await db.update(schema.publications).set({ status: "needs_action", error: "Proses unggah terhenti di tengah jalan. Cek profil sebelum mencoba lagi.", updatedAt: new Date() })
+        .where(and(eq(schema.publications.id, publicationId), inArray(schema.publications.status, ["processing"])));
+      await db.update(schema.jobs).set({ status: "failed", error: "Stale publish job (worker stopped)" }).where(eq(schema.jobs.id, job.id));
+    } else {
+      await db.update(schema.jobs).set({ status: "pending", lockedAt: null, scheduledAt: new Date() }).where(eq(schema.jobs.id, job.id));
+    }
+  }
+  return stale.length;
+}

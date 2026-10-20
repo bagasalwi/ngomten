@@ -50,7 +50,7 @@ function event(persona: Persona | null, method: string, pathname: string, body?:
   const locals = persona
     ? { user: persona.user, workspace, membership: { workspaceId: workspace.id, role: persona.role, viaAppAdmin: persona.user.role === "admin" }, workspaces: [{ ...workspace, role: persona.role }] }
     : { user: null, workspace: null, membership: null, workspaces: [] };
-  return { locals, params, request, url, cookies: { get: () => undefined, set() {}, delete() {} } } as any;
+  return { locals, params, request, url, getClientAddress: () => "127.0.0.1", cookies: { get: () => undefined, set() {}, delete() {} } } as any;
 }
 
 /** Status and JSON body of a handler call, including errors thrown with SvelteKit's error(). */
@@ -94,9 +94,10 @@ const cases: Case[] = [
   { level: "workspaceAdmin", name: "PATCH /api/source-monitors/[id]", load: () => import("../apps/web/src/routes/api/source-monitors/[id]/+server"), method: "PATCH", path: "/api/source-monitors/srcmon_x", params: { id: "srcmon_x" }, body: { label: "X" } },
   { level: "workspaceAdmin", name: "DELETE /api/source-monitors/[id]", load: () => import("../apps/web/src/routes/api/source-monitors/[id]/+server"), method: "DELETE", path: "/api/source-monitors/srcmon_x", params: { id: "srcmon_x" } },
   { level: "workspaceAdmin", name: "POST /api/source-monitors/[id]/check", load: () => import("../apps/web/src/routes/api/source-monitors/[id]/check/+server"), method: "POST", path: "/api/source-monitors/srcmon_x/check", params: { id: "srcmon_x" } },
-  { level: "workspaceAdmin", name: "GET /api/social-accounts/[id]", load: () => import("../apps/web/src/routes/api/social-accounts/[id]/+server"), method: "GET", path: "/api/social-accounts/sa_x", params: { id: "sa_x" } },
-  { level: "workspaceAdmin", name: "PATCH /api/social-accounts/[id]", load: () => import("../apps/web/src/routes/api/social-accounts/[id]/+server"), method: "PATCH", path: "/api/social-accounts/sa_x", params: { id: "sa_x" }, body: { displayName: "X" } },
-  { level: "workspaceAdmin", name: "POST /api/social-accounts/[id]/test", load: () => import("../apps/web/src/routes/api/social-accounts/[id]/test/+server"), method: "POST", path: "/api/social-accounts/sa_x/test", params: { id: "sa_x" } },
+  { level: "workspaceAdmin", name: "POST /api/social/instagram/login", load: () => import("../apps/web/src/routes/api/social/instagram/login/+server"), method: "POST", path: "/api/social/instagram/login", body: { username: "", password: "" } },
+  { level: "workspaceAdmin", name: "GET /api/social/instagram/login/[loginId]", load: () => import("../apps/web/src/routes/api/social/instagram/login/[loginId]/+server"), method: "GET", path: "/api/social/instagram/login/lg_x", params: { loginId: "lg_x" } },
+  { level: "workspaceAdmin", name: "POST /api/social/instagram/login/[loginId]/code", load: () => import("../apps/web/src/routes/api/social/instagram/login/[loginId]/code/+server"), method: "POST", path: "/api/social/instagram/login/lg_x/code", params: { loginId: "lg_x" }, body: { code: "123456" } },
+  { level: "workspaceAdmin", name: "DELETE /api/social/accounts/[id]", load: () => import("../apps/web/src/routes/api/social/accounts/[id]/+server"), method: "DELETE", path: "/api/social/accounts/sa_x", params: { id: "sa_x" } },
   { level: "workspaceAdmin", name: "POST /api/brand-kits", load: () => import("../apps/web/src/routes/api/brand-kits/+server"), method: "POST", path: "/api/brand-kits", body: { name: "" } },
   { level: "workspaceAdmin", name: "PATCH /api/brand-kits/[id]", load: () => import("../apps/web/src/routes/api/brand-kits/[id]/+server"), method: "PATCH", path: "/api/brand-kits/bk_x", params: { id: "bk_x" }, body: { name: "X" } },
   { level: "workspaceAdmin", name: "DELETE /api/brand-kits/[id]", load: () => import("../apps/web/src/routes/api/brand-kits/[id]/+server"), method: "DELETE", path: "/api/brand-kits/bk_x", params: { id: "bk_x" } },
@@ -126,6 +127,27 @@ describe("protected API routes", () => {
     });
   }
 
+  test("social posts: any member may post and read, never without a session; accounts stay admin-only", async () => {
+    const posts = await import("../apps/web/src/routes/api/social/posts/+server");
+    const accounts = await import("../apps/web/src/routes/api/social/accounts/+server");
+    const previous = process.env.SOCIAL_SECRETS_KEY;
+    process.env.SOCIAL_SECRETS_KEY = Buffer.alloc(32, 3).toString("base64");
+    try {
+      expect((await outcome(() => posts.POST(event(null, "POST", "/api/social/posts", { targets: [] })))).status).toBe(401);
+      fake.writes.length = 0;
+      const asCreator = await outcome(() => posts.POST(event(creator, "POST", "/api/social/posts", { caption: "x", targets: [] })));
+      expect(asCreator.status).toBe(400);
+      expect(asCreator.body.error).toContain("akun tujuan");
+      expect(writeKinds()).toEqual([]);
+      expect((await outcome(() => posts.GET(event(creator, "GET", "/api/social/posts")))).status).toBe(200);
+      const list = await outcome(() => accounts.GET(event(creator, "GET", "/api/social/accounts")));
+      expect(list.status).toBe(200);
+      expect(JSON.stringify(list.body)).not.toMatch(/secret|password|settings/i);
+    } finally {
+      if (previous === undefined) delete process.env.SOCIAL_SECRETS_KEY; else process.env.SOCIAL_SECRETS_KEY = previous;
+    }
+  });
+
   test("an admin's settings reads never contain the stored API keys", async () => {
     const ai = await (await import("../apps/web/src/routes/api/settings/ai/+server")).GET(event(appAdmin, "GET", "/api/settings/ai"));
     const aiText = await ai.text();
@@ -146,16 +168,12 @@ describe("protected API routes", () => {
 });
 
 describe("social accounts never expose credentials", () => {
-  test("publicSocialAccount drops credentialData and masks the token", async () => {
-    const { publicSocialAccount } = await import("../apps/web/src/lib/server/social-accounts");
-    const account = publicSocialAccount({
-      id: "sa_1", workspaceId: "ws_test", platform: "instagram", displayName: "Mokultur", externalAccountId: "1784",
-      credentialData: JSON.stringify({ token: "EAAG-very-long-secret-token-value" }), credentialExpiresAt: null,
-      metadata: {}, isActive: true, createdAt: new Date(), updatedAt: new Date(),
-    });
-    expect(JSON.stringify(account)).not.toContain("very-long-secret");
-    expect("credentialData" in account).toBe(false);
-    expect(account.hasToken).toBe(true);
+  test("the public columns never include the encrypted secret or the old token", async () => {
+    const { SOCIAL_ACCOUNT_PUBLIC_FIELDS } = await import("../apps/web/src/lib/server/social-accounts");
+    const keys = Object.keys(SOCIAL_ACCOUNT_PUBLIC_FIELDS);
+    expect(keys).not.toContain("secretData");
+    expect(keys).not.toContain("credentialData");
+    expect(keys).toContain("proxyHint");
   });
 });
 

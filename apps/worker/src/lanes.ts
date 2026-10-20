@@ -15,10 +15,14 @@ export interface WorkerLane {
 /** Job types that run in their own lane (CPU-heavy, long, and not needed for a render to start). */
 export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_IMPORT];
 
+/** Social publishing: uploads can take minutes and must never wait behind (or hold up) a render. */
+export const SOCIAL_LANE_TYPES: string[] = [JobType.PUBLICATION_INSTAGRAM, JobType.PUBLICATION_TIKTOK];
+
 export function workerLanes(separateMediaLane: boolean): WorkerLane[] {
-  if (!separateMediaLane) return [{ name: "main", bootstrap: true }];
+  if (!separateMediaLane) return [{ name: "main", exclude: SOCIAL_LANE_TYPES, bootstrap: true }, { name: "social", include: SOCIAL_LANE_TYPES }];
   return [
-    { name: "main", exclude: MEDIA_LANE_TYPES, bootstrap: true },
+    { name: "main", exclude: [...MEDIA_LANE_TYPES, ...SOCIAL_LANE_TYPES], bootstrap: true },
     { name: "media", include: MEDIA_LANE_TYPES },
+    { name: "social", include: SOCIAL_LANE_TYPES },
   ];
 }

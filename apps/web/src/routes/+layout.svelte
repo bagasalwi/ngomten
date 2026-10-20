@@ -42,6 +42,7 @@
     { label: "Dashboard", href: "/dashboard", icon: "dashboard", access: "member" },
     { label: "Konten", href: "/content", icon: "content", access: "member" },
     { label: "Aset", href: "/assets", icon: "assets", access: "member" },
+    { label: "Publikasi", href: "/posts", icon: "send", access: "member" },
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
     { label: "Template", href: "/templates", icon: "templates", access: "workspaceAdmin" },
     { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },

@@ -1,0 +1,99 @@
+# Social publishing (Instagram, TikTok)
+
+Mokusocial publishes to **one Instagram and one TikTok account per workspace**. Workspace admins
+connect the accounts in **Akun publikasi** (`/publishing`); members publish renders or uploaded
+files in **Publikasi → Buat post** (`/posts/new`), now or on a schedule.
+
+## Architecture
+
+```
+browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3021, X-Internal-Token)
+                            │       ├─ instagrapi 3.1.0 (Instagram private mobile API)
+                            ▼       └─ autotok 2.1.0   (TikTok web API; login via Steel)
+                          jobs ─▶ worker (lane "social") ─┘
+```
+
+- **social-service** (`apps/social-service`, Python) is stateless for credentials. The web app and
+  the worker send it the decrypted session for each call and store the session it returns,
+  encrypted. The only state it keeps is a login in progress, held in memory for up to 15 minutes.
+- **Secrets** (Instagram session + password + proxy, TikTok cookies + proxy) live in
+  `social_accounts.secret_data`, encrypted with AES-256-GCM (`packages/publishing/src/secrets.ts`)
+  using the key `SOCIAL_SECRETS_KEY`. They are never logged and never sent to the browser.
+- **Publishing** runs in the worker's `social` lane (`apps/worker/src/social.ts`).
+  - Each target (one platform of one post) is a `publications` row with its own status:
+    `queued → processing → published | failed | needs_action | cancelled`.
+  - **Retries:**
+    - TikTok: only errors autotok marks `retryable`, at most 3 attempts.
+    - Instagram: never once an upload started. An interrupted upload becomes `needs_action`
+      ("cek profil"); retrying it requires the person to confirm the post is not online.
+  - **Throttle per account:** `SOCIAL_MIN_GAP_SECONDS` (default 120) between publishes and at most
+    `SOCIAL_MAX_PER_HOUR` (default 6) per hour. Throttled jobs are deferred, not failed.
+  - **Schedules:** `scheduled_at` is stored in UTC and runs as a job at that time on both
+    platforms. TikTok's own scheduler is not used, because it cannot be cancelled from
+    Mokusocial and it refuses private posts.
+  - **Worker restart:** jobs left `running` by a previous worker are requeued. Publishes are the
+    exception: they become `needs_action`, because they may already be online.
+- **Media limits** are in `packages/shared/src/social-limits.ts`, with the official source of every
+  number. They are checked in the browser and again on the server before anything is queued.
+- **Uploaded files** are stored under `social/<workspace>/`. They can be read only by members of
+  that workspace, and are deleted once every target is published or cancelled.
+
+## Setup
+
+1. Migration: `mysql mokusocial < packages/database/drizzle/0024_social_publishing.sql`, after a
+   backup.
+2. Python 3.10+ with venv (`apt install python3.12-venv`), then:
+   ```
+   python3 -m venv ~/.local/share/mokusocial/social-venv
+   ~/.local/share/mokusocial/social-venv/bin/pip install -r apps/social-service/requirements.txt
+   ```
+3. `.env`: `SOCIAL_SECRETS_KEY=$(openssl rand -base64 32)`,
+   `SOCIAL_SERVICE_TOKEN=$(openssl rand -hex 32)` and `SOCIAL_SERVICE_URL=http://127.0.0.1:3021`.
+   See `.env.example` for the throttle and upload options.
+4. Service:
+   ```
+   cp deploy/mokusocial-social.service ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now mokusocial-social
+   ```
+   Then restart web and worker.
+5. ffmpeg must be on PATH, because the service makes video thumbnails with it.
+
+## Instagram login
+
+1. The admin enters username, password and optional proxy. The proxy is used for the login and
+   for every upload, so Instagram keeps seeing the same IP.
+2. If Instagram asks for a code, the dialog asks for it:
+   - **Two-factor (SMS / authenticator app):** instagrapi keeps no resumable state, so the code
+     step logs in again with the code on the same device settings.
+   - **Security check (code by email/SMS):** the login thread waits in instagrapi's
+     `challenge_code_handler`, and the code request hands the code to it. The challenge only lives
+     in that Client.
+3. The session (`get_settings()`) and the password are saved encrypted. Publishing reuses the
+   session. When Instagram refuses it (`LoginRequired`), the service logs in again once with the
+   saved password; if that needs a code, the account becomes **Perlu login ulang**.
+4. Error → account status:
+   - challenge, two-factor, bad password → `needs_login`
+   - `feedback_required`, "please wait a few minutes", rate limits, IP blocks → `restricted`, and
+     the account rests an hour before the next try
+
+## Testing
+
+- `apps/social-service`: `~/.local/share/mokusocial/social-venv/bin/python -m pytest -q`. A fake
+  instagrapi Client is used; nothing reaches Instagram.
+- `bun test tests/social_publish.test.ts tests/admin_routes.test.ts` covers encryption,
+  decisions, throttle, limits, the worker flow with a fake service, and permissions.
+- A real account: connect a **test account** in Akun publikasi, then publish one photo from Buat
+  post. Expected path: Publikasi shows *Sedang diunggah* → *Tayang* with a link.
+
+## Risks
+
+- **Terms of service.** Both libraries use unofficial APIs. Accounts can get security checks,
+  temporary limits or bans. Start with a test account, keep the IP stable (proxy per account),
+  and keep the throttle.
+- **Stored Instagram password.** It is encrypted, but anyone with `SOCIAL_SECRETS_KEY` and the
+  database can read it. Rotate the key with `SOCIAL_SECRETS_KEY_OLD`.
+- **Licences.** instagrapi is MIT. autotok is AGPL-3.0 (or commercial). It runs **unmodified** in
+  a separate process that Mokusocial talks to over HTTP. Keep it unmodified. If it is ever
+  modified, its source must be offered to users who interact with it over the network
+  (AGPL §13). A commercial licence removes the question. This is not legal advice.

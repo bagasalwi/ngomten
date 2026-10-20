@@ -1,121 +1,222 @@
 <script lang="ts">
   import { page } from "$app/stores";
+  import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
-  import StatusBadge from "$lib/components/StatusBadge.svelte";
+  import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
+  import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
-  import { untrack } from "svelte";
+  import { confirmAction } from "$lib/confirm.svelte";
 
-  let { data } = $props();
+  type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null };
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean } } = $props();
 
-  let socialAccounts = $state<any[]>(untrack(() => data.socialAccounts || []));
-  const graphVersion = $derived(data.metaGraphApiVersion || "v26.0");
+  let accounts = $state<Account[]>(untrack(() => data.accounts));
+  const byPlatform = (platform: string) => accounts.find((account) => account.platform === platform && account.status !== "disconnected") || null;
+  const workspaceName = $derived($page.data?.workspace?.name || "workspace ini");
 
-  let editingId = $state<string | null>(null);
-  let formData = $state<Record<string, any>>({});
+  const STATUS: Record<string, { tone: StatusTone; label: string }> = {
+    active: { tone: "success", label: "Terhubung" },
+    needs_login: { tone: "warning", label: "Perlu login ulang" },
+    restricted: { tone: "danger", label: "Dibatasi sementara" },
+  };
+  const PLATFORMS = [
+    { id: "instagram", name: "Instagram", icon: "instagram", body: "Foto, carousel, video, reels, dan story." },
+    { id: "tiktok", name: "TikTok", icon: "tiktok", body: "Video dengan caption, privasi, dan label AI." },
+  ] as const;
+  const when = (value: string | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "Belum pernah");
+
+  // --- Instagram connect: credentials → (code) → connected ---
+  let igOpen = $state(false);
+  let step = $state<"credentials" | "code" | "waiting">("credentials");
+  let username = $state("");
+  let password = $state("");
+  let proxy = $state("");
+  let showProxy = $state(false);
+  let code = $state("");
+  let loginId = $state("");
+  let codeKind = $state<"two_factor" | "challenge">("two_factor");
+  let codeVia = $state<"sms" | "email" | "totp">("sms");
   let busy = $state(false);
+  let formError = $state("");
 
-  function startEdit(account: any) {
-    const meta = (account.metadata || {}) as Record<string, any>;
-    editingId = account.id;
-    formData = {
-      displayName: account.displayName,
-      externalAccountId: account.externalAccountId,
-      apiBaseUrl: meta.apiBaseUrl || (account.platform === "instagram" ? `https://graph.instagram.com/${graphVersion}` : `https://graph.facebook.com/${graphVersion}`),
-      defaultCollaborators: (meta.defaultCollaborators || []).join(", "),
-      token: "",
-      isActive: account.isActive,
-    };
+  function openInstagram() {
+    const current = byPlatform("instagram");
+    username = current?.username || ""; password = ""; proxy = ""; code = ""; loginId = "";
+    showProxy = Boolean(current?.proxyHint); step = "credentials"; formError = ""; igOpen = true;
   }
 
-  async function saveAccount(event: SubmitEvent, id: string) {
+  async function call(url: string, init?: RequestInit) {
+    const response = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
+    const body = await response.json().catch(() => ({}));
+    return { ok: response.ok, body };
+  }
+
+  /** Follows a login answer: connected, a code to ask for, still working (poll), or failed. */
+  async function follow(body: any) {
+    if (body.state === "connected") {
+      accounts = [...accounts.filter((a) => a.platform !== "instagram"), body.account];
+      igOpen = false;
+      password = "";
+      toast.success(`Instagram @${body.account.username} terhubung ke ${workspaceName}.`);
+      return;
+    }
+    if (body.state === "needs_code") {
+      loginId = body.loginId; codeKind = body.kind; codeVia = body.via || "sms"; code = ""; step = "code";
+      formError = "";
+      return;
+    }
+    if (body.state === "waiting" && body.loginId) {
+      loginId = body.loginId; step = "waiting";
+      const next = await call(`/api/social/instagram/login/${body.loginId}`);
+      return follow(next.body);
+    }
+    step = loginId && codeKind === "challenge" ? "code" : "credentials";
+    formError = body.message || "Login gagal. Coba lagi.";
+  }
+
+  async function submitCredentials(event: SubmitEvent) {
     event.preventDefault();
-    busy = true;
+    busy = true; formError = "";
     try {
-      const response = await fetch(`/api/social-accounts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(formData) });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.success) throw new Error(payload.error || payload.message || "Gagal menyimpan akun.");
-      socialAccounts = socialAccounts.map((account) => (account.id === id ? payload.account : account));
-      editingId = null;
-      toast.success("Akun publikasi disimpan.");
-    } catch (error: any) {
-      toast.error(error.message || "Gagal menyimpan akun.");
-    } finally {
-      busy = false;
-    }
+      const { body } = await call("/api/social/instagram/login", { method: "POST", body: JSON.stringify({ username, password, proxy: showProxy ? proxy : "" }) });
+      await follow(body);
+    } finally { busy = false; }
   }
 
-  async function testConnection(id: string) {
-    busy = true;
+  async function submitCode(event: SubmitEvent) {
+    event.preventDefault();
+    busy = true; formError = "";
     try {
-      const response = await fetch(`/api/social-accounts/${id}/test`, { method: "POST" });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.success) throw new Error(payload.error || payload.message || "Uji koneksi gagal.");
-      toast.success(payload.message || "Koneksi berhasil.");
-    } catch (error: any) {
-      toast.error(error.message || "Uji koneksi gagal.");
-    } finally {
-      busy = false;
-    }
+      const { body } = await call(`/api/social/instagram/login/${loginId}/code`, { method: "POST", body: JSON.stringify({ code }) });
+      await follow(body);
+    } finally { busy = false; }
   }
+
+  async function disconnect(account: Account) {
+    const ok = await confirmAction({
+      title: `Putuskan ${account.platform === "instagram" ? "Instagram" : "TikTok"} @${account.username}?`,
+      description: "Session, password, dan proxy yang tersimpan dihapus. Post yang masih menunggu ke akun ini dibatalkan; post yang sudah tayang tidak terpengaruh.",
+      confirmLabel: "Putuskan", destructive: true,
+    });
+    if (!ok) return;
+    const { ok: done, body } = await call(`/api/social/accounts/${account.id}`, { method: "DELETE" });
+    if (!done) { toast.error(body.message || body.error || "Akun gagal diputus."); return; }
+    accounts = accounts.filter((a) => a.id !== account.id);
+    toast.success("Akun diputus.");
+  }
+
+  const viaText = $derived(codeKind === "two_factor"
+    ? codeVia === "totp" ? "Buka aplikasi autentikator (Google Authenticator, dll.) dan masukkan kode 6 digit." : "Masukkan kode yang dikirim Instagram lewat SMS."
+    : codeVia === "email" ? "Instagram mengirim kode keamanan ke email akun ini." : "Instagram mengirim kode keamanan lewat SMS.");
 </script>
 
 <svelte:head><title>Akun publikasi · Mokusocial</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Akun publikasi" description={`Akun Instagram, Facebook dan TikTok milik ${$page.data.workspace?.name || "workspace ini"}. Publikasi langsung sedang dinonaktifkan; unduh hasil render dari halaman konten.`} />
+  <PageHeader title="Akun publikasi" description={`Hubungkan satu akun Instagram dan satu akun TikTok ke ${workspaceName}. Anggota bisa mempublikasikan hasil render ke akun ini dari halaman Publikasi.`}>
+    {#snippet actions()}<Button variant="outline" href="/posts"><Icon name="send" />Publikasi</Button>{/snippet}
+  </PageHeader>
 
-  <Card.Root class="gap-0 py-0">
-    {#if socialAccounts.length === 0}
-      <Empty.Root class="border-0">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="users" /></Empty.Media>
-          <Empty.Title>Belum ada akun publikasi</Empty.Title>
-          <Empty.Description>Akun untuk workspace ini ditambahkan oleh App Admin saat publikasi diaktifkan.</Empty.Description>
-        </Empty.Header>
-      </Empty.Root>
-    {:else}
-      <ul class="divide-y">
-        {#each socialAccounts as account (account.id)}
-          {@const editing = editingId === account.id}
-          <li class="grid gap-4 px-6 py-5">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-              <div class="flex items-center gap-3">
-                <span class="bg-muted grid size-10 place-items-center rounded-lg"><Icon name={account.platform} size={20} /></span>
-                <div class="grid gap-0.5">
-                  <div class="flex items-center gap-2"><h2 class="text-base font-semibold">{account.displayName}</h2><StatusBadge tone={account.isActive ? "success" : "neutral"} label={account.isActive ? "Aktif" : "Nonaktif"} /></div>
-                  <span class="text-muted-foreground font-mono text-xs">{account.platform} · ID {account.externalAccountId}</span>
-                </div>
-              </div>
-              {#if !editing}
-                <div class="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" disabled={busy} onclick={() => testConnection(account.id)}><Icon name="activity" />Tes koneksi</Button>
-                  <Button variant="outline" size="sm" onclick={() => startEdit(account)}><Icon name="edit" />Ubah</Button>
-                </div>
-              {/if}
-            </div>
-            {#if editing}
-              <form class="grid gap-4 border-t pt-4 md:grid-cols-2" onsubmit={(event) => saveAccount(event, account.id)}>
-                <div class="grid gap-2"><Label for="acc-name">Nama tampilan</Label><Input id="acc-name" bind:value={formData.displayName} /></div>
-                <div class="grid gap-2"><Label for="acc-ext">ID akun / halaman</Label><Input id="acc-ext" class="font-mono" bind:value={formData.externalAccountId} /></div>
-                {#if account.platform === "instagram"}
-                  <div class="grid gap-2"><Label for="acc-collab">Kolaborator default</Label><Input id="acc-collab" class="font-mono" bind:value={formData.defaultCollaborators} placeholder="akun_partner" /></div>
-                {/if}
-                <div class="grid gap-2 md:col-span-2"><Label for="acc-token">Access token baru</Label><Input id="acc-token" type="password" class="font-mono" bind:value={formData.token} placeholder="Kosongkan jika tidak diubah" autocomplete="off" /></div>
-                <div class="flex justify-end gap-2 md:col-span-2">
-                  <Button type="button" variant="ghost" disabled={busy} onclick={() => (editingId = null)}>Batal</Button>
-                  <Button type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</Button>
-                </div>
-              </form>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </Card.Root>
+  {#if !data.enabled}
+    <Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Title>Publikasi belum diaktifkan</Alert.Title><Alert.Description>Server belum punya kunci enkripsi (SOCIAL_SECRETS_KEY). Hubungi App Admin.</Alert.Description></Alert.Root>
+  {/if}
+
+  <Alert.Root class="border-amber-500/50">
+    <Icon name="alert-triangle" />
+    <Alert.Title>Memakai jalur tidak resmi</Alert.Title>
+    <Alert.Description>Mokusocial masuk ke Instagram dan TikTok seperti aplikasi ponsel atau browser, bukan lewat API resmi. Platform bisa meminta verifikasi, membatasi, atau memblokir akun. Mulailah dengan akun uji dan jangan mempublikasikan terlalu sering.</Alert.Description>
+  </Alert.Root>
+
+  <section class="grid gap-4 md:grid-cols-2" aria-label="Akun">
+    {#each PLATFORMS as platform (platform.id)}
+      {@const account = byPlatform(platform.id)}
+      {@const status = account ? STATUS[account.status] || STATUS.active : null}
+      {@const available = platform.id === "instagram" || data.tiktokEnabled}
+      <Card.Root role="region" aria-labelledby={`acc-${platform.id}`}>
+        <Card.Header class="flex flex-row items-start gap-3">
+          <span class="bg-muted grid size-10 shrink-0 place-items-center rounded-lg"><Icon name={platform.icon} size={20} /></span>
+          <span class="grid min-w-0 flex-1 gap-1">
+            <Card.Title id={`acc-${platform.id}`} class="flex flex-wrap items-center gap-2">{platform.name}{#if status}<StatusBadge tone={status.tone} label={status.label} />{/if}</Card.Title>
+            <Card.Description>{account ? `@${account.username}` : platform.body}</Card.Description>
+          </span>
+        </Card.Header>
+        <Card.Content class="grid gap-2 text-sm">
+          {#if account}
+            {#if account.statusMessage && account.status !== "active"}<p class="text-amber-700 dark:text-amber-400">{account.statusMessage}</p>{/if}
+            <dl class="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt>Terakhir tayang</dt><dd class="text-foreground">{when(account.lastPublishedAt)}</dd>
+              <dt>Proxy</dt><dd class="text-foreground font-mono text-xs">{account.proxyHint || "Tidak dipakai"}</dd>
+            </dl>
+          {:else if !available}
+            <p class="text-muted-foreground">Segera hadir.</p>
+          {:else}
+            <p class="text-muted-foreground">Belum terhubung.</p>
+          {/if}
+        </Card.Content>
+        <Card.Footer class="flex flex-wrap gap-2 border-t">
+          {#if platform.id === "instagram"}
+            <Button size="sm" variant={account?.status === "active" ? "outline" : "default"} disabled={!data.enabled} onclick={openInstagram}>
+              <Icon name={account ? "refresh" : "plus"} size={15} />{account ? (account.status === "active" ? "Hubungkan ulang" : "Login ulang") : "Hubungkan Instagram"}
+            </Button>
+          {:else}
+            <Button size="sm" disabled>{account ? "Hubungkan ulang" : "Hubungkan TikTok"}</Button>
+          {/if}
+          {#if account}<Button size="sm" variant="ghost" class="text-destructive hover:text-destructive ms-auto" onclick={() => disconnect(account)}>Putuskan</Button>{/if}
+        </Card.Footer>
+      </Card.Root>
+    {/each}
+  </section>
 </div>
+
+<Dialog.Root bind:open={igOpen}>
+  <Dialog.Content class="sm:max-w-md" interactOutsideBehavior={busy ? "ignore" : "close"}>
+    <Dialog.Header>
+      <Dialog.Title>{step === "code" ? "Masukkan kode verifikasi" : "Hubungkan Instagram"}</Dialog.Title>
+      <Dialog.Description>{step === "code" ? viaText : "Login sekali; setelah itu Mokusocial memakai session tersimpan (terenkripsi). Password disimpan terenkripsi untuk login ulang otomatis."}</Dialog.Description>
+    </Dialog.Header>
+    {#if formError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{formError}</Alert.Description></Alert.Root>{/if}
+    {#if step === "code"}
+      <form class="grid gap-4" onsubmit={submitCode}>
+        <div class="grid gap-2">
+          <Label for="ig-code">Kode</Label>
+          <Input id="ig-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength={12} class="font-mono text-lg tracking-widest" placeholder="123456" required />
+          <p class="text-muted-foreground text-xs">Kode berlaku beberapa menit. Jangan tutup jendela ini sampai terhubung.</p>
+        </div>
+        <Dialog.Footer>
+          <Button type="button" variant="ghost" disabled={busy} onclick={() => (igOpen = false)}>Batal</Button>
+          <Button type="submit" disabled={busy || code.trim().length < 4}>{busy ? "Memeriksa…" : "Kirim kode"}</Button>
+        </Dialog.Footer>
+      </form>
+    {:else}
+      <form class="grid gap-4" onsubmit={submitCredentials} autocomplete="off">
+        <div class="grid gap-2">
+          <Label for="ig-username">Username Instagram</Label>
+          <Input id="ig-username" bind:value={username} autocomplete="off" placeholder="namamedia" required maxlength={30} />
+        </div>
+        <div class="grid gap-2">
+          <Label for="ig-password">Password</Label>
+          <Input id="ig-password" type="password" bind:value={password} autocomplete="new-password" required maxlength={256} />
+        </div>
+        {#if showProxy}
+          <div class="grid gap-2">
+            <Label for="ig-proxy">Proxy <span class="text-muted-foreground font-normal">(opsional)</span></Label>
+            <Input id="ig-proxy" bind:value={proxy} autocomplete="off" placeholder="http://user:pass@host:port" class="font-mono text-sm" maxlength={500} />
+            <p class="text-muted-foreground text-xs">Dipakai untuk login dan setiap unggahan akun ini, supaya Instagram selalu melihat IP yang sama.</p>
+          </div>
+        {:else}
+          <button type="button" class="text-muted-foreground hover:text-foreground w-fit text-xs underline underline-offset-4" onclick={() => (showProxy = true)}>Pakai proxy</button>
+        {/if}
+        <Dialog.Footer>
+          <Button type="button" variant="ghost" disabled={busy} onclick={() => (igOpen = false)}>Batal</Button>
+          <Button type="submit" disabled={busy || !username.trim() || !password}>{busy ? (step === "waiting" ? "Menunggu Instagram…" : "Masuk…") : "Masuk"}</Button>
+        </Dialog.Footer>
+      </form>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

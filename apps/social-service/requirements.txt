@@ -1,0 +1,11 @@
+# social-service: Instagram (instagrapi, MIT) and TikTok (autotok, AGPL-3.0) publishing for Mokusocial.
+# Exact pins: both libraries call private APIs that change often; upgrade deliberately and re-run tests.
+fastapi==0.115.14
+uvicorn==0.32.1
+pydantic==2.13.5
+instagrapi==3.1.0
+autotok==2.1.0
+pillow==12.3.0
+# tests
+pytest==8.4.2
+httpx==0.28.1

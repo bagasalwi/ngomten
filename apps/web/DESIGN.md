@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-20 (roles)
+updated: 2026-10-20 (publishing)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -279,12 +279,28 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   pribadi"); never logged, `Cache-Control: no-store`.
 - Explain roles in the UI with short role cards (icon, name, count, one sentence), not jargon.
 
-## 12. Do / Don't
+## 12. Publishing (Instagram, TikTok)
+
+- **Akun publikasi** (`/publishing`, admin): one card per platform (icon, status badge, username,
+  last publish, proxy host). Connecting is a **stepped dialog**: credentials → a code when the
+  platform asks (say where the code comes from: SMS, email, authenticator) → connected. Show the
+  unofficial-API risk once as an amber alert.
+- **Publikasi** (`/posts`) lists posts with **one row per target** (platform icon, StatusBadge:
+  Dalam antrean · Sedang diunggah · Tayang · Gagal · Perlu dicek · Dibatalkan, the reason, Lihat /
+  Coba lagi / Batalkan). It refreshes itself while anything is queued or uploading.
+- **Buat post** (`/posts/new`): settings layout (cards: Media, Tujuan, per-platform options,
+  Caption, Waktu) with a sticky aside (preview, problems, the one primary button). Platform limits
+  come from `@mokusocial/shared/src/social-limits` and are checked live and again on the server.
+- "Perlu dicek" means the post may already be online: retrying an Instagram target asks the person
+  to check the profile first (never a silent double post).
+- Secrets (sessions, passwords, proxies) never reach the browser; show `proxyHint` only.
+
+## 13. Do / Don't
 
 - **Do** use shadcn components and tokens. **Don't** add one-off colours, shadows or radii.
 - **Do** keep one primary (ink) action per view. **Don't** colour tabs, filters or toggles.
 - **Do** put row actions in a "⋯" menu. **Don't** show a red trash icon on every row.
 - **Do** say where a setting shows up. **Don't** ship a form field without a label and a hint
   when its effect is not obvious.
-- **Do** keep publishing (social posting) out of the content creation flow; the Konten list may
-  show publication *status* only (Publikasi column).
+- **Do** keep publishing in Publikasi (and the editor's Konten menu "Publikasikan"); the Konten list
+  shows publication *status* only (Publikasi column).

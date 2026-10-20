@@ -3,7 +3,7 @@
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import { IMAGE_DESIGNS, type LayerDoc } from "@mokusocial/template-engine";
-  import { afterNavigate, invalidateAll, replaceState } from "$app/navigation";
+  import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
@@ -623,6 +623,8 @@
         { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
         ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
         { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
+        // Publish the rendered output (the composer opens with it and the caption filled in).
+        ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", onSelect: () => void goto(`/posts/new?output=${currentOutput.id}`) }] : []),
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },

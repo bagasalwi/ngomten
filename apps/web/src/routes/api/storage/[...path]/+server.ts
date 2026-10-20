@@ -1,6 +1,8 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { getStorageProvider } from "@mokusocial/storage";
+import { db, schema } from "@mokusocial/database";
+import { and, eq } from "drizzle-orm";
 import { storageResponse } from "$lib/server/storage-response";
 import path from "node:path";
 
@@ -14,11 +16,21 @@ const CONTENT_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
 };
 
-export const GET: RequestHandler = async ({ params, request }) => {
+export const GET: RequestHandler = async ({ params, request, locals }) => {
   const storage = getStorageProvider();
   const filePath = params.path;
 
   if (!filePath) throw error(400, "File path missing");
+  // Media uploaded for a social post (social/<workspace>/…) is private to that workspace's members;
+  // everything else under /api/storage stays public for crawlers and renderers.
+  if (/^social\//.test(filePath)) {
+    // /api/storage is a public route, so the hook resolves no workspace here: check membership.
+    const user = (locals as any)?.user as { id: string; role: string } | null;
+    const workspaceId = filePath.split("/")[1] || "";
+    const member = user && !filePath.includes("..") && (user.role === "admin" || (await db.select({ userId: schema.workspaceMembers.userId }).from(schema.workspaceMembers)
+      .where(and(eq(schema.workspaceMembers.workspaceId, workspaceId), eq(schema.workspaceMembers.userId, user.id))).limit(1)).length > 0);
+    if (!member) throw error(404, "File not found");
+  }
   if (!(await storage.exists(filePath))) throw error(404, "File not found");
 
   const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream";

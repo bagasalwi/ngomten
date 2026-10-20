@@ -1,0 +1,109 @@
+<script lang="ts">
+  import { invalidateAll } from "$app/navigation";
+  import { page } from "$app/stores";
+  import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
+  import Icon from "$lib/components/Icon.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
+  import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { confirmAction } from "$lib/confirm.svelte";
+  import { cn } from "$lib/utils.js";
+
+  let { data } = $props();
+  type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; options: Record<string, any> | null };
+  type Post = { id: string; caption: string; kind: string; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string }>; targets: Target[] };
+  const posts = $derived(data.posts as Post[]);
+  const createdId = $derived($page.url.searchParams.get("created"));
+
+  const STATUS: Record<string, { tone: StatusTone; label: string }> = {
+    queued: { tone: "info", label: "Dalam antrean" },
+    processing: { tone: "info", label: "Sedang diunggah" },
+    published: { tone: "success", label: "Tayang" },
+    failed: { tone: "danger", label: "Gagal" },
+    needs_action: { tone: "warning", label: "Perlu dicek" },
+    cancelled: { tone: "neutral", label: "Dibatalkan" },
+  };
+  const KIND: Record<string, string> = { photo: "Foto", carousel: "Carousel", video: "Video", reels: "Reels", story: "Story" };
+  const NAME: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok" };
+  const time = (value: string | Date | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "");
+
+  // Live status while anything is still on its way.
+  const active = $derived(posts.some((post) => post.targets.some((target) => target.status === "queued" || target.status === "processing")));
+  onMount(() => {
+    const timer = setInterval(() => { if (active && document.visibilityState === "visible") void invalidateAll(); }, 5000);
+    return () => clearInterval(timer);
+  });
+
+  async function act(post: Post, target: Target, action: "retry" | "cancel") {
+    let body: Record<string, unknown> = {};
+    if (action === "retry" && target.status === "needs_action" && target.platform === "instagram") {
+      const ok = await confirmAction({
+        title: "Sudah dicek di Instagram?",
+        description: "Upload sebelumnya terputus, jadi post ini mungkin sudah tayang. Coba lagi hanya kalau post ini belum ada di profil Instagram, supaya tidak tayang dua kali.",
+        confirmLabel: "Belum tayang, coba lagi",
+      });
+      if (!ok) return;
+      body = { confirmNotPosted: true };
+    }
+    if (action === "cancel" && !(await confirmAction({ title: "Batalkan post ini?", description: `Post ke ${NAME[target.platform]} tidak akan diunggah.`, confirmLabel: "Batalkan", destructive: true }))) return;
+    const response = await fetch(`/api/social/posts/${post.id}/targets/${target.id}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) { toast.error(result.error || "Gagal."); return; }
+    toast.success(action === "retry" ? "Dicoba lagi." : "Dibatalkan.");
+    await invalidateAll();
+  }
+</script>
+
+<svelte:head><title>Publikasi · Mokusocial</title></svelte:head>
+
+<div data-slot="page" class="grid gap-6">
+  <PageHeader title="Publikasi" description="Post ke Instagram dan TikTok, dan status tiap akun tujuan.">
+    {#snippet actions()}
+      {#if $page.data.workspaceRole === "admin"}<Button variant="outline" href="/publishing"><Icon name="publishing" />Akun publikasi</Button>{/if}
+      <Button href="/posts/new"><Icon name="plus" />Buat post</Button>
+    {/snippet}
+  </PageHeader>
+
+  {#if !posts.length}
+    <Empty.Root class="bg-card border">
+      <Empty.Header>
+        <Empty.Media variant="icon"><Icon name="send" /></Empty.Media>
+        <Empty.Title>Belum ada post</Empty.Title>
+        <Empty.Description>Publikasikan hasil render atau file dari perangkat Anda ke Instagram dan TikTok.</Empty.Description>
+      </Empty.Header>
+      <Empty.Content><Button href="/posts/new"><Icon name="plus" />Buat post pertama</Button></Empty.Content>
+    </Empty.Root>
+  {:else}
+    <ul class="grid gap-3" aria-label="Post">
+      {#each posts as post (post.id)}
+        <li class={cn("bg-card grid gap-3 rounded-lg border p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]", post.id === createdId && "ring-ring ring-2")}>
+          <div class="grid min-w-0 content-start gap-1">
+            <span class="text-muted-foreground text-xs">{KIND[post.kind] || "Post"} · {post.files.length} file · {post.scheduledAt ? `dijadwalkan ${time(post.scheduledAt)}` : `dibuat ${time(post.createdAt)}`}</span>
+            <p class="line-clamp-3 text-sm whitespace-pre-line">{post.caption || "Tanpa caption"}</p>
+          </div>
+          <ul class="grid content-start gap-2">
+            {#each post.targets as target (target.id)}
+              {@const status = STATUS[target.status] || STATUS.queued}
+              <li class="grid gap-1 rounded-md border p-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <Icon name={target.platform} size={16} />
+                  <span class="text-sm font-medium">{NAME[target.platform] || target.platform}</span>
+                  <StatusBadge tone={status.tone} label={status.label} />
+                  <span class="ms-auto flex gap-1">
+                    {#if target.postUrl}<Button variant="ghost" size="sm" href={target.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
+                    {#if target.status === "failed" || target.status === "needs_action"}<Button variant="outline" size="sm" onclick={() => act(post, target, "retry")}>Coba lagi</Button>{/if}
+                    {#if target.status === "queued"}<Button variant="ghost" size="sm" onclick={() => act(post, target, "cancel")}>Batalkan</Button>{/if}
+                  </span>
+                </div>
+                {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
+                {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
+              </li>
+            {/each}
+          </ul>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</div>

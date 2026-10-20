@@ -13,7 +13,7 @@ Mokusocial's requested experience supports creating, editing, generating, render
 ## Capabilities and Constraints
 
 - The requested public-facing workflow has three statuses: Draft, Generated, Rendered. Rendered needs a green flag.
-- Hide social publishing controls, including Instagram, Facebook, and other destinations, from the requested content experience.
+- Social publishing (2026-10-20, Bagas): each workspace connects one Instagram and one TikTok account (workspace admins, page Akun publikasi); members publish renders or uploads now or on a schedule from Publikasi → Buat post, and from the editor's Konten menu ("Publikasikan"). The content creation flow itself stays free of publishing controls.
 - This request is for a design revamp plan. It does not authorize deployment or deletion of existing content or publication records.
 - Existing implementation evidence: SvelteKit web application; source import, image uploads, generated captions, template-based image/carousel/video outputs, background processing, and downloadable render assets.
 

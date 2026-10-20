@@ -2,6 +2,7 @@ import {
   mysqlTable,
   varchar,
   text,
+  mediumtext,
   timestamp,
   int,
   boolean,
@@ -237,45 +238,81 @@ export const contentMetadata = mysqlTable("content_metadata", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// 11. social_accounts
+// 11. social_accounts — one Instagram and one TikTok per workspace (0024). The secret (session,
+// password, proxy) is AES-GCM encrypted by $lib/social-secrets; it never leaves the server.
 export const socialAccounts = mysqlTable("social_accounts", {
   id: varchar("id", { length: 128 }).primaryKey(),
   workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id).notNull(),
   platform: varchar("platform", { length: 64 }).notNull(),
   displayName: varchar("display_name", { length: 255 }).notNull(),
+  username: varchar("username", { length: 255 }),
   externalAccountId: varchar("external_account_id", { length: 255 }).notNull(),
-  credentialData: text("credential_data").notNull(),
+  /** Graph API token of the retired publishers; unused since 0024. */
+  credentialData: text("credential_data"),
+  secretData: mediumtext("secret_data"),
+  /** Proxy host only, for display (the full proxy is in the secret). */
+  proxyHint: varchar("proxy_hint", { length: 255 }),
   credentialExpiresAt: timestamp("credential_expires_at"),
   metadata: json("metadata").$type<Record<string, any>>(),
   isActive: boolean("is_active").default(true).notNull(),
+  /** active | needs_login | restricted | disconnected */
+  status: varchar("status", { length: 32 }).default("active").notNull(),
+  statusMessage: varchar("status_message", { length: 500 }),
+  lastUsedAt: timestamp("last_used_at"),
+  lastPublishedAt: timestamp("last_published_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => [index("social_accounts_workspace_idx").on(table.workspaceId)]);
+}, (table) => [
+  index("social_accounts_workspace_idx").on(table.workspaceId),
+  uniqueIndex("social_accounts_workspace_platform_unique").on(table.workspaceId, table.platform),
+]);
 
-// 12. publications
+// 11b. social_posts — what a member asked to publish; one publication per target platform.
+export const socialPosts = mysqlTable("social_posts", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id, { onDelete: "cascade" }).notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  caption: text("caption").notNull(),
+  /** { kind: "image" | "carousel" | "video", files: [{ storageKey, mimeType, width?, height?, duration? }], uploaded: boolean } */
+  media: json("media").$type<Record<string, any>>().notNull(),
+  sourceOutputId: varchar("source_output_id", { length: 128 }).references(() => contentOutputs.id, { onDelete: "set null" }),
+  /** UTC; null = as soon as possible. */
+  scheduledAt: timestamp("scheduled_at"),
+  status: varchar("status", { length: 32 }).default("queued").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [index("social_posts_workspace_created_idx").on(table.workspaceId, table.createdAt)]);
+
+// 12. publications — one target of a social post (a platform account), with its own status:
+// queued | processing | published | failed | needs_action | cancelled.
 export const publications = mysqlTable("publications", {
   id: varchar("id", { length: 128 }).primaryKey(),
-  contentId: varchar("content_id", { length: 128 })
-    .references(() => contents.id, { onDelete: "cascade" })
-    .notNull(),
-  outputId: varchar("output_id", { length: 128 })
-    .references(() => contentOutputs.id, { onDelete: "cascade" })
-    .notNull(),
+  workspaceId: varchar("workspace_id", { length: 128 }),
+  postId: varchar("post_id", { length: 128 }).references(() => socialPosts.id, { onDelete: "cascade" }),
+  contentId: varchar("content_id", { length: 128 }).references(() => contents.id, { onDelete: "cascade" }),
+  outputId: varchar("output_id", { length: 128 }).references(() => contentOutputs.id, { onDelete: "cascade" }),
   captionId: varchar("caption_id", { length: 128 }).references(() => captions.id),
   socialAccountId: varchar("social_account_id", { length: 128 })
     .references(() => socialAccounts.id, { onDelete: "cascade" })
     .notNull(),
   platform: varchar("platform", { length: 64 }).notNull(),
   status: varchar("status", { length: 64 }).default("pending").notNull(),
+  attempts: int("attempts").default(0).notNull(),
   scheduledAt: timestamp("scheduled_at"),
   publishedAt: timestamp("published_at"),
   externalPostId: varchar("external_post_id", { length: 255 }),
+  postUrl: varchar("post_url", { length: 500 }),
   settings: json("settings").$type<Record<string, any>>(),
+  /** Platform options: IG kind/collaborators/share to Facebook; TikTok visibility, comments… */
+  options: json("options").$type<Record<string, any>>(),
   responseMetadata: json("response_metadata").$type<Record<string, any>>(),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("publications_post_idx").on(table.postId),
+  index("publications_workspace_status_idx").on(table.workspaceId, table.status),
+]);
 
 // 13. approvals
 export const approvals = mysqlTable("approvals", {

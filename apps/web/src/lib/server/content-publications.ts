@@ -14,13 +14,14 @@ export interface PublicationSummary {
 }
 
 const PUBLISHED = new Set(["published", "success", "posted"]);
-const WAITING = new Set(["pending", "scheduled", "queued", "publishing"]);
-const FAILED = new Set(["failed", "error"]);
+const WAITING = new Set(["pending", "scheduled", "queued", "publishing", "processing"]);
+const FAILED = new Set(["failed", "error", "needs_action"]);
 const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 
-export function summarizePublications(rows: Array<{ contentId: string; platform: string; status: string; scheduledAt: Date | null; publishedAt: Date | null }>): Map<string, PublicationSummary> {
+export function summarizePublications(rows: Array<{ contentId: string | null; platform: string; status: string; scheduledAt: Date | null; publishedAt: Date | null }>): Map<string, PublicationSummary> {
   const result = new Map<string, PublicationSummary>();
   for (const row of rows) {
+    if (!row.contentId) continue;
     const summary = result.get(row.contentId) ?? { published: 0, lastPublishedAt: null, scheduled: 0, nextScheduledAt: null, failed: 0, platforms: [] };
     const status = row.status.toLowerCase();
     if (PUBLISHED.has(status)) {

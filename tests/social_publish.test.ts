@@ -1,0 +1,171 @@
+import { describe, expect, test } from "bun:test";
+import { publishTarget, type SocialRepo, type TargetBundle } from "../apps/worker/src/social";
+import { decide, decryptSecret, encryptSecret, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
+import { validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
+
+const env = { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), SOCIAL_MIN_GAP_SECONDS: "120", SOCIAL_MAX_PER_HOUR: "6" };
+const NOW = new Date("2026-10-20T10:00:00Z");
+
+describe("secrets at rest", () => {
+  test("round trip, fresh IV per value, tamper and wrong key fail", () => {
+    const a = encryptSecret({ password: "rahasia", settings: { sessionid: "x" } }, env);
+    const b = encryptSecret({ password: "rahasia", settings: { sessionid: "x" } }, env);
+    expect(a).not.toBe(b);
+    expect(a).not.toContain("rahasia");
+    expect(decryptSecret<any>(a, env).password).toBe("rahasia");
+    const parts = a.split(":");
+    parts[3] = parts[3].slice(0, -2) + (parts[3].endsWith("A") ? "B" : "A") + parts[3].slice(-1);
+    expect(() => decryptSecret(parts.join(":"), env)).toThrow();
+    expect(() => decryptSecret(a, { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 9).toString("base64") })).toThrow();
+  });
+  test("key rotation: the old key still decrypts", () => {
+    const old = Buffer.alloc(32, 1).toString("base64");
+    const stored = encryptSecret({ v: 1 }, { SOCIAL_SECRETS_KEY: old });
+    expect(decryptSecret<any>(stored, { SOCIAL_SECRETS_KEY: env.SOCIAL_SECRETS_KEY, SOCIAL_SECRETS_KEY_OLD: old }).v).toBe(1);
+  });
+  test("no key, no secrets", () => {
+    expect(() => encryptSecret({}, {})).toThrow(/SOCIAL_SECRETS_KEY/);
+  });
+  test("proxy hints never show credentials", () => {
+    expect(proxyHint("http://user:pass@1.2.3.4:8080")).toBe("1.2.3.4:8080");
+    expect(proxyHint("1.2.3.4:8080:user:pass")).toBe("1.2.3.4:8080");
+    expect(proxyHint(null)).toBeNull();
+  });
+});
+
+describe("decisions", () => {
+  const r = (o: Partial<ServicePublishResult>): ServicePublishResult => ({ outcome: "failed", ...o } as ServicePublishResult);
+  test("Instagram is never retried automatically", () => {
+    expect(decide("instagram", r({ outcome: "failed", retryable: true }), 1).target).toBe("failed");
+    expect(decide("instagram", r({ outcome: "uncertain" }), 1).target).toBe("needs_action");
+  });
+  test("TikTok retries only retryable errors, with a limit", () => {
+    const first = decide("tiktok", r({ retryable: true }), 1, NOW);
+    expect(first.target).toBe("queued");
+    expect(first.retryAt!.getTime() - NOW.getTime()).toBe(60_000);
+    expect(decide("tiktok", r({ retryable: true }), 3).target).toBe("failed");
+    expect(decide("tiktok", r({ retryable: false }), 1).target).toBe("failed");
+    expect(decide("tiktok", r({ outcome: "uncertain" }), 1).target).toBe("needs_action");
+  });
+  test("account problems wait for a person and mark the account", () => {
+    expect(decide("instagram", r({ outcome: "account", accountStatus: "restricted" }), 1)).toMatchObject({ target: "needs_action", account: "restricted" });
+    expect(decide("tiktok", r({ outcome: "account", accountStatus: "needs_login" }), 1)).toMatchObject({ target: "needs_action", account: "needs_login" });
+  });
+  test("throttle: gap and hourly cap", () => {
+    const base = { now: NOW, minGapSeconds: 120, maxPerHour: 2, recentCount: 0, oldestRecentAt: null, lastPublishedAt: null };
+    expect(throttleWait(base)).toBe(0);
+    expect(throttleWait({ ...base, lastPublishedAt: new Date(NOW.getTime() - 60_000) })).toBe(60_000);
+    expect(throttleWait({ ...base, recentCount: 2, oldestRecentAt: new Date(NOW.getTime() - 50 * 60_000), lastPublishedAt: new Date(NOW.getTime() - 30 * 60_000) })).toBe(10 * 60_000);
+  });
+});
+
+describe("media limits", () => {
+  const jpg = { mimeType: "image/jpeg", bytes: 1_000_000, width: 1080, height: 1350 };
+  const mp4 = { mimeType: "video/mp4", bytes: 20_000_000, width: 1080, height: 1920, duration: 45, fps: 30 };
+  test("Instagram photo, carousel, reels and story", () => {
+    expect(validateSocialMedia("instagram", "photo", [jpg], "Halo")).toEqual([]);
+    expect(validateSocialMedia("instagram", "photo", [{ ...jpg, width: 1080, height: 1920 }], "")).toHaveLength(1); // taller than 4:5
+    expect(validateSocialMedia("instagram", "carousel", [jpg], "")[0]).toContain("2–20");
+    expect(validateSocialMedia("instagram", "reels", [mp4], "")).toEqual([]);
+    expect(validateSocialMedia("instagram", "story", [{ ...mp4, duration: 75 }], "")[0]).toContain("1 menit");
+    expect(validateSocialMedia("instagram", "photo", [jpg], "#a ".repeat(31))[0]).toContain("30 hashtag");
+  });
+  test("TikTok needs one video and a caption", () => {
+    expect(validateSocialMedia("tiktok", "video", [mp4], "Halo")).toEqual([]);
+    expect(validateSocialMedia("tiktok", "video", [jpg], "Halo")[0]).toContain("satu video");
+    expect(validateSocialMedia("tiktok", "video", [mp4], " ")[0]).toContain("caption");
+    expect(validateSocialMedia("tiktok", "video", [{ ...mp4, width: 300, height: 500 }], "x")[0]).toContain("360");
+    expect(socialMediaWarnings("tiktok", [{ ...mp4, duration: 200 }])).toHaveLength(1);
+  });
+});
+
+describe("publishing one target", () => {
+  function bundle(over: Partial<{ target: Partial<TargetBundle["target"]>; account: Partial<TargetBundle["account"]> }> = {}): TargetBundle {
+    return {
+      target: { id: "pub_1", workspaceId: "ws_a", postId: "sp_1", platform: "instagram", status: "queued", attempts: 0, options: { kind: "photo" }, socialAccountId: "sa_1", ...over.target },
+      post: { id: "sp_1", workspaceId: "ws_a", caption: "Halo", media: { files: [{ storageKey: "content/x/slide-01.png" }] } },
+      account: { id: "sa_1", workspaceId: "ws_a", platform: "instagram", username: "mokultur", status: "active", updatedAt: NOW,
+        secretData: encryptSecret({ platform: "instagram", settings: { s: 1 }, password: "pw", proxy: null }, env), ...over.account },
+    };
+  }
+  function harness(b: TargetBundle, reply: ServicePublishResult | Error, recent = { count: 0, oldest: null as Date | null, last: null as Date | null }) {
+    const log: any = { targets: [] as any[], accounts: [] as any[], enqueued: [] as any[], calls: [] as any[], settled: 0 };
+    const repo: SocialRepo = {
+      load: async () => b,
+      updateTarget: async (id, values) => { log.targets.push(values); },
+      updateAccount: async (id, values) => { log.accounts.push(values); },
+      recentPublishes: async () => recent,
+      enqueue: async (platform, id, ws, at) => { log.enqueued.push({ platform, id, ws, at }); },
+      settlePost: async () => { log.settled++; },
+      absolutePath: (key) => `/data/${key}`,
+    };
+    const service = {
+      post: async (path: string, body: any) => { log.calls.push({ path, body }); if (reply instanceof Error) throw reply; return reply as any; },
+      get: async () => ({}) as any, delete: async () => ({}) as any,
+    };
+    return { log, deps: { repo, service: service as any, now: () => NOW, env } };
+  }
+
+  test("published: URL saved, session re-encrypted, password sent only to the service", async () => {
+    const { log, deps } = harness(bundle(), { outcome: "published", result: { id: "1", code: "ABC", url: "https://www.instagram.com/p/ABC/" }, settings: { s: 2 } });
+    expect(await publishTarget({ publicationId: "pub_1", workspaceId: "ws_a" }, deps)).toBe("published");
+    expect(log.calls[0].path).toBe("/ig/publish");
+    expect(log.calls[0].body).toMatchObject({ files: ["/data/content/x/slide-01.png"], password: "pw", kind: "photo" });
+    expect(log.targets.at(-1)).toMatchObject({ status: "published", postUrl: "https://www.instagram.com/p/ABC/" });
+    const saved = log.accounts.find((a: any) => a.secretData);
+    expect(decryptSecret<any>(saved.secretData, env).settings).toEqual({ s: 2 });
+    expect(log.settled).toBe(1);
+  });
+
+  test("cancelled or already running targets are left alone", async () => {
+    const { log, deps } = harness(bundle({ target: { status: "cancelled" } }), { outcome: "published" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("skip:cancelled");
+    expect(log.calls).toHaveLength(0);
+  });
+
+  test("another workspace's account is refused before decrypting", async () => {
+    const { log, deps } = harness(bundle({ account: { workspaceId: "ws_b" } }), { outcome: "published" });
+    expect(await publishTarget({ publicationId: "pub_1", workspaceId: "ws_a" }, deps)).toBe("fail:workspace");
+    expect(log.calls).toHaveLength(0);
+  });
+
+  test("an account that needs a login waits for a person", async () => {
+    const { log, deps } = harness(bundle({ account: { status: "needs_login" } }), { outcome: "published" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("wait:account");
+    expect(log.targets[0].status).toBe("needs_action");
+  });
+
+  test("throttle defers without publishing", async () => {
+    const { log, deps } = harness(bundle(), { outcome: "published" }, { count: 0, oldest: null, last: new Date(NOW.getTime() - 30_000) });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("defer:throttle");
+    expect(log.calls).toHaveLength(0);
+    expect(log.enqueued[0].at.getTime()).toBe(NOW.getTime() + 90_000 + 1000);
+  });
+
+  test("Instagram uncertain → needs action, no retry", async () => {
+    const { log, deps } = harness(bundle(), { outcome: "uncertain", message: "cek profil" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("needs_action");
+    expect(log.enqueued).toHaveLength(0);
+  });
+
+  test("restricted account: target waits, account marked", async () => {
+    const { log, deps } = harness(bundle(), { outcome: "account", accountStatus: "restricted", message: "tunggu" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("needs_action");
+    expect(log.accounts.some((a: any) => a.status === "restricted")).toBe(true);
+  });
+
+  test("TikTok retryable error is queued again", async () => {
+    const b = bundle({ target: { platform: "tiktok", options: {} }, account: { platform: "tiktok", secretData: encryptSecret({ platform: "tiktok", account: { name: "x" } }, env) } });
+    const { log, deps } = harness(b, { outcome: "failed", retryable: true, message: "upload" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("queued:retry");
+    expect(log.calls[0].path).toBe("/tt/publish");
+    expect(log.enqueued).toHaveLength(1);
+  });
+
+  test("service down → retried; service timeout → needs action", async () => {
+    const down = harness(bundle(), new SocialServiceError("Layanan publikasi tidak bisa dihubungi.", 503));
+    expect(await publishTarget({ publicationId: "pub_1" }, down.deps)).toBe("queued:retry");
+    const slow = harness(bundle(), new SocialServiceError("Layanan publikasi tidak menjawab tepat waktu.", 503));
+    expect(await publishTarget({ publicationId: "pub_1" }, slow.deps)).toBe("needs_action");
+  });
+});

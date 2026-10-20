@@ -808,9 +808,23 @@ export class JobWorker {
       }
 
       case JobType.PUBLICATION_INSTAGRAM:
-      case JobType.PUBLICATION_FACEBOOK:
       case JobType.PUBLICATION_TIKTOK: {
-        console.warn("[JobWorker] Publishing job skipped because publishing is disabled.");
+        // publishTarget never throws for an expected outcome (no generic retry of a publish).
+        const { publishTarget, createSocialDeps } = await import("./social");
+        const outcome = await publishTarget(payload as any, createSocialDeps()).catch(async (error) => {
+          console.error("[JobWorker] Social publish crashed:", error?.name || "Error");
+          if (typeof payload.publicationId === "string") {
+            await db.update(schema.publications).set({ status: "needs_action", error: "Terjadi kesalahan tak terduga saat mengunggah. Cek profil sebelum mencoba lagi.", updatedAt: new Date() })
+              .where(and(eq(schema.publications.id, payload.publicationId), inArray(schema.publications.status, ["processing", "queued"])));
+          }
+          return "crashed";
+        });
+        console.log(`[JobWorker] Social publish ${payload.publicationId}: ${outcome}`);
+        break;
+      }
+
+      case JobType.PUBLICATION_FACEBOOK: {
+        console.warn("[JobWorker] Facebook publishing goes through Instagram (share to Facebook); job ignored.");
         break;
       }
 
@@ -831,7 +845,13 @@ if (import.meta.main) {
   const stop = () => jobWorkers.forEach((worker) => worker.stop());
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
-  Promise.all(jobWorkers.map((worker) => worker.start())).catch((err) => {
+  // Jobs a previous worker process left "running" (it is the only worker): requeue them, except a
+  // publish that may already be online (see recoverInterruptedJobs).
+  const startedAt = new Date();
+  import("./social").then(({ recoverInterruptedJobs }) => recoverInterruptedJobs(startedAt))
+    .then((recovered) => { if (recovered) console.log(`[JobWorker] Recovered ${recovered} interrupted job(s).`); })
+    .catch((error) => console.warn("[JobWorker] Interrupted job recovery skipped:", error?.message || error))
+    .then(() => Promise.all(jobWorkers.map((worker) => worker.start()))).catch((err) => {
     console.error("Worker fatal error:", err);
     process.exitCode = 1;
     stop();
