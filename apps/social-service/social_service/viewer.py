@@ -17,6 +17,7 @@ import urllib.request
 from fastapi import APIRouter, HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse
 
+from .log import log
 from . import logins, steel
 
 router = APIRouter()
@@ -101,11 +102,15 @@ async def view_cast(websocket: WebSocket, token: str) -> None:
                         await websocket.send_text(message)
 
             tasks = [asyncio.create_task(client_to_steel()), asyncio.create_task(steel_to_client())]
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in tasks:
                 task.cancel()
-    except Exception:  # noqa: BLE001 — the window closes; the login thread reports the outcome
-        pass
+            ended = done.pop()
+            failure = ended.exception() if not ended.cancelled() else None
+            log("viewer.cast.closed", side="browser" if ended is tasks[0] else "steel",
+                code=upstream.close_code, error_class=type(failure).__name__ if failure else None)
+    except Exception as exc:  # noqa: BLE001 — the window closes; the login thread reports the outcome
+        log("viewer.cast.failed", error_class=type(exc).__name__)
     finally:
         try:
             await websocket.close()
