@@ -57,7 +57,7 @@
         if (renderedOutput?.status === "rendered" || renderedOutput?.status === "failed") {
           renderStatusMessage = renderedOutput.status === "rendered"
             ? ""
-            : "Render video gagal. Coba lagi, atau buka Jobs untuk melihat detailnya.";
+            : "Render video gagal. Coba render lagi; kalau tetap gagal, hubungi admin.";
           serverRenderOutputId = null;
           isRendering = false;
           renderingOutputId = "";

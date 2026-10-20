@@ -32,7 +32,7 @@ describe("user administration validation", () => {
       confirmPassword: "different password",
     }, false);
 
-    expect(result.errors.confirmPassword).toBe("Passwords do not match.");
+    expect(result.errors.confirmPassword).toBe("Kedua password tidak sama.");
     expect(hasUnsupportedUserFields({ name: "Editor", role: "admin" })).toBe(true);
   });
 

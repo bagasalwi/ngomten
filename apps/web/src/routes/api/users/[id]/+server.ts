@@ -35,19 +35,19 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   }
 
   const [target] = await db.select().from(schema.users).where(eq(schema.users.id, params.id)).limit(1);
-  if (!target) return json({ error: "User not found." }, { status: 404 });
+  if (!target) return json({ error: "Pengguna tidak ditemukan." }, { status: 404 });
 
   const { errors, values } = validateUserInput(body, false);
   if (Object.keys(errors).length) {
-    return json({ error: "Invalid input", fields: errors }, { status: 400 });
+    return json({ error: "Periksa kembali isian yang ditandai.", fields: errors }, { status: 400 });
   }
 
   const duplicate = await findDuplicateUser(values.username, values.email, target.id);
   if (duplicate.length) {
     const fields: Record<string, string> = {};
-    if (duplicate.some((user) => user.username?.toLowerCase() === values.username.toLowerCase())) fields.username = "Username is already in use.";
-    if (duplicate.some((user) => user.email.toLowerCase() === values.email.toLowerCase())) fields.email = "Email is already in use.";
-    return json({ error: "Username or email is already in use.", fields }, { status: 409 });
+    if (duplicate.some((user) => user.username?.toLowerCase() === values.username.toLowerCase())) fields.username = "Username sudah dipakai.";
+    if (duplicate.some((user) => user.email.toLowerCase() === values.email.toLowerCase())) fields.email = "Email sudah dipakai.";
+    return json({ error: "Username atau email sudah dipakai.", fields }, { status: 409 });
   }
 
   try {
@@ -71,10 +71,10 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
     });
   } catch (error: any) {
     if (error?.code === "ER_DUP_ENTRY" || error?.cause?.code === "ER_DUP_ENTRY") {
-      return json({ error: "Username or email is already in use." }, { status: 409 });
+      return json({ error: "Username atau email sudah dipakai." }, { status: 409 });
     }
     console.error("User update failed", error);
-    return json({ error: "Unable to update user." }, { status: 500 });
+    return json({ error: "Perubahan gagal disimpan. Coba lagi." }, { status: 500 });
   }
 };
 
@@ -92,9 +92,9 @@ export const DELETE: RequestHandler = async ({ locals, params, request, url }) =
     .from(schema.users)
     .where(eq(schema.users.id, params.id))
     .limit(1);
-  if (!target) return json({ error: "User not found." }, { status: 404 });
-  if (target.id === currentUser.id) return json({ error: "You cannot delete your own account." }, { status: 409 });
-  if (target.role !== "editor") return json({ error: "Administrator accounts are protected from deletion." }, { status: 409 });
+  if (!target) return json({ error: "Pengguna tidak ditemukan." }, { status: 404 });
+  if (target.id === currentUser.id) return json({ error: "Anda tidak bisa menghapus akun Anda sendiri." }, { status: 409 });
+  if (target.role !== "editor") return json({ error: "Akun App Admin tidak bisa dihapus. Cabut App Admin dulu." }, { status: 409 });
 
   await db.delete(schema.users).where(eq(schema.users.id, target.id));
   return json({ success: true, id: target.id, name: target.name });

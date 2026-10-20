@@ -1,14 +1,16 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Kbd } from "$lib/components/ui/kbd/index.js";
+  import { page } from "$app/stores";
   import { GLOBAL_SHORTCUTS, QUICK_ACTIONS } from "$lib/shortcuts";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
-  const sections = [
+  // Antrian proses (J) is the App Admin's page.
+  const sections = $derived([
     { title: "Di mana saja", rows: GLOBAL_SHORTCUTS },
-    { title: "Di Dashboard dan Konten", rows: QUICK_ACTIONS.map((action) => ({ label: action.label, keys: [action.key.toUpperCase()] })) },
-  ];
+    { title: "Di Dashboard dan Konten", rows: QUICK_ACTIONS.filter((action) => action.id !== "queue" || $page.data?.isAppAdmin).map((action) => ({ label: action.label, keys: [action.key.toUpperCase()] })) },
+  ]);
 </script>
 
 <Dialog.Root bind:open>

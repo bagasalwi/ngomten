@@ -45,6 +45,7 @@
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
     { label: "Template", href: "/templates", icon: "templates", access: "workspaceAdmin" },
     { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
+    { label: "Anggota", href: "/members", icon: "users", access: "workspaceAdmin" },
     { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
     { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
@@ -97,6 +98,9 @@
   let pendingGo = 0;
 
   /** Single-key shortcuts. Off in the studio (it owns its keys), while typing, and under any open dialog or sheet. */
+  /** Shortcuts skip pages the role cannot open (Antrian proses: App Admin; Template: workspace admin). */
+  const mayOpen = (href: string) => (href === "/jobs" ? isAppAdmin : href === "/templates" ? isWorkspaceAdmin || isAppAdmin : true);
+
   function handleShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (isAuthPage || isContentWorkspace || isTypingTarget(event.target)) return;
@@ -104,7 +108,7 @@
     const key = event.key.toLowerCase();
     if (pendingGo && Date.now() - pendingGo < 1200) {
       pendingGo = 0;
-      if (GO_TARGETS[key]) { event.preventDefault(); void goto(GO_TARGETS[key]); }
+      if (GO_TARGETS[key] && mayOpen(GO_TARGETS[key])) { event.preventDefault(); void goto(GO_TARGETS[key]); }
       return;
     }
     if (event.key === "?") { event.preventDefault(); helpOpen = true; return; }
@@ -119,7 +123,7 @@
     if (key === "n") { event.preventDefault(); void goto("/content/new"); return; }
     if (activePathname === "/dashboard" || activePathname === "/content") {
       const action = QUICK_ACTIONS.find((item) => item.key === key);
-      if (action) { event.preventDefault(); void goto(action.href); }
+      if (action && mayOpen(action.href)) { event.preventDefault(); void goto(action.href); }
     }
   }
 </script>

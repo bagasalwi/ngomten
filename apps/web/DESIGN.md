@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-20
+updated: 2026-10-20 (roles)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -254,7 +254,32 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - Verify with `bun run check` (0 errors, 0 warnings), the browser tests for the screens you
   touched, and screenshots at 375 / 1440 light and dark before shipping.
 
-## 11. Do / Don't
+## 11. Roles and access
+
+Three tiers; the sidebar, the pages and the APIs all enforce them (server first, UI second):
+
+| Tier | Who | Sees / manages |
+|---|---|---|
+| **App Admin** | `users.role = "admin"` | Everything, every workspace (acts as admin inside each): Workspace, Pengguna, Pengaturan (AI), Waitlist, Antrian proses, Bank template |
+| **Admin workspace** | `workspace_members.role = "admin"` | Its workspace: Sumber otomatis, Template, Brand, **Anggota**, Profil caption, Akun publikasi. Never the App Admin pages |
+| **Creator** | `workspace_members.role = "creator"` | Dashboard, Konten, Aset in its workspaces |
+
+- Nav items carry an `access` level (`member` / `workspaceAdmin` / `appAdmin`) in `+layout.svelte`;
+  page loads use `requireWorkspaceAdminPage` / `requireAppAdminPage` (redirect to /dashboard);
+  APIs use `requireWorkspaceAdmin` / `requireAppAdmin`. Links to a page a role cannot open are
+  hidden (e.g. dashboard "Antrian" links, `g j`).
+- **Anggota** (`/members`): a workspace admin adds people by email (existing account joins; new
+  address gets an account and a one-time password), changes Admin/Creator, removes, resets the
+  password of accounts that belong to this workspace only. Rules in `$lib/member-rules.ts`
+  (no self-demotion/removal, App Admins untouchable here); menu items are disabled with the
+  reason. Changes are written to `audit_logs`.
+- **Pengguna** (`/users`, App Admin): every account, filtered by tier, with Jadikan/Cabut App
+  Admin (never yourself, always ≥1 App Admin; the account signs in again).
+- One-time passwords use `OneTimePassword` (shown once, copy button, "kirim lewat jalur
+  pribadi"); never logged, `Cache-Control: no-store`.
+- Explain roles in the UI with short role cards (icon, name, count, one sentence), not jargon.
+
+## 12. Do / Don't
 
 - **Do** use shadcn components and tokens. **Don't** add one-off colours, shadows or radii.
 - **Do** keep one primary (ink) action per view. **Don't** colour tabs, filters or toggles.

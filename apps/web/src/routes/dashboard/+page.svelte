@@ -44,7 +44,8 @@
     { label: "Draft", value: counts.draft, href: "/content?stage=draft", color: "" },
     { label: "Siap render", value: counts.generated, href: "/content?stage=generated", color: "text-blue-600 dark:text-blue-400" },
     { label: "Dirender", value: counts.rendered, href: "/content?stage=rendered", color: "text-emerald-600 dark:text-emerald-400" },
-    { label: "Antrian aktif", value: data.activeJobs, href: "/jobs", color: "" },
+    // Antrian proses is the App Admin's page; others see the count without a link.
+    { label: "Antrian aktif", value: data.activeJobs, href: $page.data.isAppAdmin ? "/jobs" : "", color: "" },
     { label: "File siap unduh", value: data.renderedOutputs, href: "/assets", color: "" },
   ]);
   const rowClass = "hover:bg-accent/50 flex items-center justify-between gap-4 px-6 py-3 text-foreground no-underline";
@@ -79,10 +80,10 @@
 
   <nav class="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Ringkasan produksi">
     {#each stageCards as card (card.label)}
-      <a href={card.href} class="bg-card hover:bg-accent focus-visible:ring-ring/50 grid gap-0.5 rounded-xl border px-4 py-3 text-card-foreground no-underline transition-colors outline-none focus-visible:ring-[3px]">
+      <svelte:element this={card.href ? "a" : "div"} href={card.href || undefined} class={["bg-card grid gap-0.5 rounded-xl border px-4 py-3 text-card-foreground no-underline", card.href && "hover:bg-accent focus-visible:ring-ring/50 transition-colors outline-none focus-visible:ring-[3px]"]}>
         <span class="font-serif text-3xl font-medium tabular-nums {card.color}">{card.value}</span>
         <span class="text-muted-foreground text-xs">{card.label}</span>
-      </a>
+      </svelte:element>
     {/each}
   </nav>
 
@@ -122,7 +123,7 @@
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="queue-title">
       <Card.Header class="flex items-center justify-between border-b py-4">
         <Card.Title id="queue-title" class="font-serif text-xl font-normal tracking-tight">Antrian</Card.Title>
-        <Button variant="ghost" size="sm" href="/jobs">Lihat semua</Button>
+        {#if $page.data.isAppAdmin}<Button variant="ghost" size="sm" href="/jobs">Lihat semua</Button>{/if}
       </Card.Header>
       {#if recentJobs.length === 0}
         <p class="text-muted-foreground px-6 py-6 text-sm">Belum ada pekerjaan latar. Render dan unduhan media muncul di sini.</p>

@@ -1,16 +1,14 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { desc, eq } from "drizzle-orm";
-import { isAppAdmin, requireWorkspaceOrAppAdmin } from "$lib/server/workspace";
+import { desc } from "drizzle-orm";
+import { requireAppAdminPage } from "$lib/server/workspace";
 
-/** The App Admin sees every job; anyone else only their active workspace's jobs. */
+/**
+ * Antrian proses: the App Admin only (operations view of every workspace's jobs). Workspace
+ * members follow their own renders on the content pages and the dashboard.
+ */
 export const load: PageServerLoad = async ({ locals }) => {
-  const { user, workspace } = requireWorkspaceOrAppAdmin(locals);
-  const all = isAppAdmin(user);
-  const query = db.select().from(schema.jobs);
-  const jobs = await (all ? query : query.where(eq(schema.jobs.workspaceId, workspace!.id)))
-    .orderBy(desc(schema.jobs.createdAt))
-    .limit(50);
-
-  return { jobs, allWorkspaces: all };
+  requireAppAdminPage(locals);
+  const jobs = await db.select().from(schema.jobs).orderBy(desc(schema.jobs.createdAt)).limit(50);
+  return { jobs, allWorkspaces: true };
 };

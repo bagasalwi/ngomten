@@ -30,14 +30,14 @@ export function validateUserInput(input: Record<string, unknown>, requirePasswor
   const confirmPassword = typeof input.confirmPassword === "string" ? input.confirmPassword : "";
   const errors: UserFieldErrors = {};
 
-  if (!name || name.length > 255) errors.name = "Name is required and must be 255 characters or fewer.";
-  if (!/^[A-Za-z0-9_-]{3,64}$/.test(username)) errors.username = "Username must be 3-64 letters, numbers, underscores, or hyphens.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) errors.email = "Enter a valid email address.";
+  if (!name || name.length > 255) errors.name = "Nama wajib diisi (maksimal 255 karakter).";
+  if (!/^[A-Za-z0-9_-]{3,64}$/.test(username)) errors.username = "Username 3–64 karakter: huruf, angka, garis bawah, atau tanda hubung.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) errors.email = "Masukkan alamat email yang valid.";
   if (requirePassword || password) {
-    if (password.length < 12 || password.length > 128) errors.password = "Password must be 12-128 characters.";
-    if (password !== confirmPassword) errors.confirmPassword = "Passwords do not match.";
+    if (password.length < 12 || password.length > 128) errors.password = "Password 12–128 karakter.";
+    if (password !== confirmPassword) errors.confirmPassword = "Kedua password tidak sama.";
   } else if (confirmPassword) {
-    errors.password = "Enter the new password before confirming it.";
+    errors.password = "Isi password baru dulu sebelum mengulanginya.";
   }
 
   return { errors, values: { name, username, email, password } };
