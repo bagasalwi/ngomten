@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { page } from "$app/stores";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
-  import PageHeader from "$lib/components/PageHeader.svelte";
+  import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
@@ -25,11 +25,27 @@
     type BrandKit, type BrandKitRecord, type WorkspaceBrand,
   } from "@mokusocial/template-engine";
 
-  let { data }: { data: { kits: BrandKitRecord[]; loadError?: string; brandKit?: BrandKit; brand?: WorkspaceBrand } } = $props();
-  const workspaceName = $derived($page.data?.workspace?.name || "Brand workspace");
+  /**
+   * "Gaya" on /brand: how posts look. The brand palette (saved with the identity by the page) and
+   * the brand kits: colours, fonts, logo and footer placement, applied per output from the editor.
+   * The default kit dresses every new output.
+   */
+  let { brand = $bindable(), initialKits, brandKit, loadError = "", workspaceName }: {
+    brand: WorkspaceBrand;
+    initialKits: BrandKitRecord[];
+    /** A kit made from the palette over the Reels Card defaults ("Buat dari palet brand"). */
+    brandKit?: BrandKit;
+    loadError?: string;
+    workspaceName: string;
+  } = $props();
 
-  let kits = $state<BrandKitRecord[]>(untrack(() => data.kits || []));
-  const canEdit = $derived($page.data?.workspaceRole === "admin");
+  let kits = $state<BrandKitRecord[]>(untrack(() => initialKits));
+
+  const PALETTE: Array<{ key: "accent" | "ink" | "highlight"; label: string; hint: string; fallback: string }> = [
+    { key: "highlight", label: "Sorotan", hint: "Badge kategori dan penanda.", fallback: "#F1FF32" },
+    { key: "accent", label: "Aksen", hint: "Kata tebal di judul.", fallback: "#AD171C" },
+    { key: "ink", label: "Tinta", hint: "Teks judul.", fallback: "#000000" },
+  ];
 
   // --- Create / edit dialog ---
   let editorOpen = $state(false);
@@ -51,7 +67,7 @@
   ];
   const alignLabels: Record<string, string> = { left: "Kiri", center: "Tengah", right: "Kanan" };
 
-  function openEditor(record?: BrandKitRecord, preset?: BrandKit, presetName = "") {
+  export function openEditor(record?: BrandKitRecord, preset?: BrandKit, presetName = "") {
     editingId = record?.id || "";
     name = record?.name || presetName;
     isDefault = record?.isDefault ?? !kits.length;
@@ -59,6 +75,7 @@
     formError = "";
     editorOpen = true;
   }
+  const fromPalette = () => openEditor(undefined, brandKit || DEFAULT_BRAND_KIT, workspaceName);
 
   // Classic White carousel defaults dressed in the draft kit: the same pipeline the editors use.
   const SAMPLE_IMAGE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
@@ -66,12 +83,12 @@
   const previewInput = $derived({
     design: "classic" as const,
     headline: "Cerita **di balik** layar",
-    category: data.brand?.category || "Kategori",
+    category: brand.category || "Kategori",
     summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.",
     source: "© Pemilik karya",
     imageUrl: SAMPLE_IMAGE,
     style: applyBrandKit("editorial", previewBase, kit, { design: "classic" }),
-    ...brandEditorialInput(data.brand),
+    ...brandEditorialInput(brand),
   });
 
   function setOptionalNumber(target: "logo" | "footer", value: string) {
@@ -146,7 +163,6 @@
     }
   }
 
-  // --- Delete confirmation ---
   async function deleteKit(record: BrandKitRecord) {
     const confirmed = await confirmAction({ title: "Hapus brand kit?", description: `“${record.name}” akan dihapus permanen. Output yang sudah memakai brand kit ini tidak berubah.`, confirmLabel: "Hapus", destructive: true });
     if (!confirmed) return;
@@ -162,67 +178,83 @@
   const field = "grid min-w-0 gap-2";
 </script>
 
-<svelte:head><title>Brand kit · Mokusocial</title></svelte:head>
-
 {#snippet uploadField(target: "logo" | "footer", url: string | undefined, labelNew: string, labelReplace: string, alt: string)}
   <div class="flex items-center gap-3">
     {#if url}<img src={url} alt={alt} class="bg-muted max-h-11 max-w-32 rounded-md border border-dashed object-contain p-1" />{/if}
-    <label class={buttonVariants({ variant: "outline" })}>
-      <Icon name="upload" />{uploading === target ? "Mengunggah…" : url ? labelReplace : labelNew}
+    <label class={buttonVariants({ variant: "outline", size: "sm" })}>
+      <Icon name="upload" size={15} />{uploading === target ? "Mengunggah…" : url ? labelReplace : labelNew}
       <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} onchange={(event) => upload(event, target)} />
     </label>
   </div>
 {/snippet}
 
-<div data-slot="page" class="grid gap-6">
-  <div class="grid gap-1">
-    <a class="text-muted-foreground hover:text-foreground inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium no-underline" href="/templates"><Icon name="arrow-left" size={15} />Template</a>
-    <PageHeader title="Brand kit">
-      {#snippet description()}Simpan warna, font, logo, footer, dan gaya kategori, lalu terapkan ke output mana pun dari menu editor. Brand kit <strong class="text-foreground font-medium">default</strong> otomatis dipakai untuk output baru.{/snippet}
-      {#snippet actions()}
-        {#if canEdit}
-          <Button variant="outline" onclick={() => openEditor(undefined, data.brandKit || DEFAULT_BRAND_KIT, workspaceName)}><Icon name="sparkles" />Buat dari brand workspace</Button>
-          <Button onclick={() => openEditor(undefined, undefined, "")}><Icon name="plus" />Brand kit baru</Button>
-        {/if}
-      {/snippet}
-    </PageHeader>
-  </div>
-
-  {#if data.loadError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{data.loadError}</Alert.Description></Alert.Root>{/if}
-  {#if !canEdit}<p class="text-muted-foreground text-sm">Hanya admin yang dapat membuat atau mengubah brand kit. Semua editor dapat menerapkannya dari menu editor.</p>{/if}
-
-  {#if kits.length}
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {#each kits as record (record.id)}
-        <article class="bg-card flex flex-col rounded-xl border" aria-label={`Brand kit ${record.name}`}>
-          <div class="grid flex-1 content-start gap-4 p-5">
-            <div class="flex items-center gap-2">
-              <h2 class="truncate font-semibold">{record.name}</h2>
-              {#if record.isDefault}<Badge variant="secondary">Default</Badge>{/if}
-            </div>
-            <BrandKitSwatches kit={record.config} />
-            <p class="text-muted-foreground text-xs">Logo {LOGO_LABELS[record.config.logo.variant]} · Footer {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}</p>
-          </div>
-          {#if canEdit}
-            <div class="flex items-center gap-2 border-t p-3">
-              <Button variant="outline" onclick={() => openEditor(record)}><Icon name="edit" />Ubah</Button>
-              {#if !record.isDefault}<Button variant="ghost" onclick={() => makeDefault(record)}>Jadikan default</Button>{/if}
-              <Button variant="ghost" size="icon" class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive ml-auto" aria-label={`Hapus brand kit ${record.name}`} onclick={() => deleteKit(record)}><Icon name="trash" /></Button>
-            </div>
-          {/if}
-        </article>
+<div class="grid min-w-0 gap-4">
+  <Card.Root role="region" aria-labelledby="brand-palette">
+    <Card.Header>
+      <Card.Title id="brand-palette">Palet brand</Card.Title>
+      <Card.Description>Tiga warna dasar. Jadi titik awal brand kit baru dan muncul sebagai pilihan warna di editor. Kosongkan untuk memakai warna template.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-4 sm:grid-cols-3">
+      {#each PALETTE as color (color.key)}
+        <div class="grid content-start gap-1.5">
+          <HexColorControl label={color.label} value={brand[color.key] || color.fallback} on:change={(event) => (brand = { ...brand, [color.key]: event.detail })} />
+          <span class="text-muted-foreground text-xs">{color.hint}{#if brand[color.key]}{" "}<button type="button" class="text-foreground underline underline-offset-4" onclick={() => (brand = { ...brand, [color.key]: "" })}>Kosongkan</button>{:else}{" "}Belum diatur.{/if}</span>
+        </div>
       {/each}
+    </Card.Content>
+  </Card.Root>
+
+  <section class="grid gap-3" aria-labelledby="brand-kits-title">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div class="grid gap-0.5">
+        <h2 id="brand-kits-title" class="text-base font-semibold">Brand kit</h2>
+        <p class="text-muted-foreground text-sm">Paket gaya siap pakai. Yang <strong class="text-foreground font-medium">default</strong> otomatis dipakai output baru; output lain bisa memilih dari menu editor.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onclick={fromPalette}><Icon name="sparkles" size={15} />Dari palet brand</Button>
+        <Button size="sm" onclick={() => openEditor(undefined, undefined, "")}><Icon name="plus" size={15} />Brand kit baru</Button>
+      </div>
     </div>
-  {:else if !data.loadError}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="palette" /></Empty.Media>
-        <Empty.Title>Belum ada brand kit</Empty.Title>
-        <Empty.Description>Mulai dari warna brand workspace dan gaya template yang sudah dipakai, lalu sesuaikan untuk rubrik atau kampanye lain.</Empty.Description>
-      </Empty.Header>
-      {#if canEdit}<Empty.Content><Button variant="outline" onclick={() => openEditor(undefined, data.brandKit || DEFAULT_BRAND_KIT, workspaceName)}><Icon name="sparkles" />Buat dari brand workspace</Button></Empty.Content>{/if}
-    </Empty.Root>
-  {/if}
+
+    {#if loadError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{loadError}</Alert.Description></Alert.Root>{/if}
+
+    {#if kits.length}
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {#each kits as record (record.id)}
+          <Card.Root class="gap-0 py-0" role="article" aria-label={`Brand kit ${record.name}`}>
+            <div class="grid flex-1 content-start gap-3 p-4">
+              <div class="flex items-start gap-2">
+                <h3 class="min-w-0 flex-1 truncate font-medium">{record.name}</h3>
+                {#if record.isDefault}<Badge variant="secondary">Default</Badge>{/if}
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground -me-1.5 -mt-1" })} aria-label={`Opsi brand kit ${record.name}`}><Icon name="more" size={16} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" class="w-48">
+                    <DropdownMenu.Item onSelect={() => openEditor(record)}><Icon name="edit" />Ubah</DropdownMenu.Item>
+                    {#if !record.isDefault}<DropdownMenu.Item onSelect={() => makeDefault(record)}><Icon name="check" />Jadikan default</DropdownMenu.Item>{/if}
+                    <DropdownMenu.Item onSelect={() => openEditor(undefined, record.config, `${record.name} (salinan)`)}><Icon name="copy" />Duplikat</DropdownMenu.Item>
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.Item variant="destructive" onSelect={() => deleteKit(record)}><Icon name="trash" />Hapus</DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </div>
+              <BrandKitSwatches kit={record.config} />
+              <p class="text-muted-foreground text-xs">Logo: {LOGO_LABELS[record.config.logo.variant]} · Footer: {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}</p>
+            </div>
+            <div class="border-t p-2"><Button variant="ghost" size="sm" class="w-full" onclick={() => openEditor(record)}><Icon name="edit" size={15} />Ubah brand kit</Button></div>
+          </Card.Root>
+        {/each}
+      </div>
+    {:else if !loadError}
+      <Empty.Root class="border">
+        <Empty.Header>
+          <Empty.Media variant="icon"><Icon name="palette" /></Empty.Media>
+          <Empty.Title>Belum ada brand kit</Empty.Title>
+          <Empty.Description>Mulai dari palet brand di atas, lalu sesuaikan untuk rubrik atau kampanye lain.</Empty.Description>
+        </Empty.Header>
+        <Empty.Content><Button variant="outline" onclick={fromPalette}><Icon name="sparkles" />Buat dari palet brand</Button></Empty.Content>
+      </Empty.Root>
+    {/if}
+  </section>
 </div>
 
 <Dialog.Root bind:open={editorOpen}>
@@ -230,7 +262,10 @@
   <Dialog.Content class="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-4xl">
     {#if editorOpen}
       <form class="flex min-h-0 flex-col" onsubmit={save} novalidate>
-        <Dialog.Header class="border-b p-6 pb-4"><Dialog.Title>{editingId ? "Ubah brand kit" : "Brand kit baru"}</Dialog.Title></Dialog.Header>
+        <Dialog.Header class="border-b p-6 pb-4">
+          <Dialog.Title>{editingId ? "Ubah brand kit" : "Brand kit baru"}</Dialog.Title>
+          <Dialog.Description>Logo dan akun tetap diambil dari Identitas; brand kit hanya mengatur tampilannya.</Dialog.Description>
+        </Dialog.Header>
         <div class="brand-kit-form grid min-h-0 items-start gap-5 overflow-y-auto p-6 md:grid-cols-[minmax(0,1fr)_15.5rem]">
           <div class="grid min-w-0 gap-6">
             <div class={field}>
@@ -247,7 +282,7 @@
               </div>
               <div class={field}>
                 <div class="flex items-center justify-between"><Label for="brand-kit-radius">Sudut kategori</Label><Badge variant="secondary" class="tabular-nums">{kit.categoryRadius}px</Badge></div>
-                <input id="brand-kit-radius" class="accent-primary h-5 w-full" type="range" min="0" max={BRAND_KIT_LIMITS.radiusMax} step="1" value={kit.categoryRadius} oninput={(event) => (kit = { ...kit, categoryRadius: Number(event.currentTarget.value) })} />
+                <input id="brand-kit-radius" class="ui-range h-5 w-full" type="range" min="0" max={BRAND_KIT_LIMITS.radiusMax} step="1" value={kit.categoryRadius} oninput={(event) => (kit = { ...kit, categoryRadius: Number(event.currentTarget.value) })} />
               </div>
             </fieldset>
 
@@ -267,7 +302,7 @@
             <fieldset class="m-0 grid min-w-0 gap-3 border-0 p-0">
               <legend class={legend}>Logo</legend>
               <div class="grid gap-3 sm:grid-cols-2">
-                <div class={field}><Label for="brand-kit-logo">Logo</Label>
+                <div class={field}><Label for="brand-kit-logo">Logo yang dipakai</Label>
                   <NativeSelect.Root id="brand-kit-logo" class="w-full" value={kit.logo.variant} onchange={(event) => (kit = { ...kit, logo: { ...kit.logo, variant: event.currentTarget.value as BrandKit["logo"]["variant"] } })}>
                     {#each BRAND_KIT_LOGO_VARIANTS as variant (variant)}<NativeSelect.Option value={variant}>{LOGO_LABELS[variant]}</NativeSelect.Option>{/each}
                   </NativeSelect.Root>
@@ -284,7 +319,7 @@
               </div>
               {#if kit.logo.variant === "custom"}
                 {@render uploadField("logo", kit.logo.customUrl, "Unggah logo", "Ganti logo", "Logo unggahan")}
-                <p class="text-muted-foreground text-xs">Logo unggahan dipakai di video. Template gambar tetap memakai logo dari halaman Brand.</p>
+                <p class="text-muted-foreground text-xs">Logo unggahan dipakai di video. Template gambar tetap memakai logo dari Identitas.</p>
               {/if}
             </fieldset>
 
@@ -306,7 +341,7 @@
                   <Input id="brand-kit-footer-scale" class="tabular-nums" type="number" min={BRAND_KIT_LIMITS.scaleMin} max={BRAND_KIT_LIMITS.scaleMax} step="0.1" placeholder="Ikuti template" value={kit.footer.scale ?? ""} oninput={(event) => setOptionalNumber("footer", event.currentTarget.value)} />
                 </div>
                 <div class={field}><Label for="brand-kit-footer-text">Teks footer</Label>
-                  <Input id="brand-kit-footer-text" maxlength={BRAND_KIT_LIMITS.footerTextMax} placeholder={data.brand?.instagram || "@akun"} value={kit.footer.text ?? ""} oninput={(event) => (kit = { ...kit, footer: { ...kit.footer, text: event.currentTarget.value } })} />
+                  <Input id="brand-kit-footer-text" maxlength={BRAND_KIT_LIMITS.footerTextMax} placeholder={brand.instagram || "@akun"} value={kit.footer.text ?? ""} oninput={(event) => (kit = { ...kit, footer: { ...kit.footer, text: event.currentTarget.value } })} />
                 </div>
               </div>
               {#if kit.footer.type === "custom"}
@@ -316,7 +351,7 @@
 
             <div class="flex items-start gap-2">
               <Checkbox id="brand-kit-default" bind:checked={isDefault} class="mt-0.5" />
-              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Brand kit default otomatis dipakai untuk setiap output baru (kecuali Music). Output yang sudah ada tidak berubah.</span></Label>
+              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk setiap output baru (kecuali Music). Output yang sudah ada tidak berubah.</span></Label>
             </div>
           </div>
 

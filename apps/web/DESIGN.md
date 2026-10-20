@@ -1,203 +1,265 @@
 ---
 name: Mokusocial
-description: Editorial content workbench for Mokultur on Tabler 1.6.1 (Bootstrap 5), warm cream surfaces, one terracotta voice.
+description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
+updated: 2026-10-20
 colors:
-  terracotta: "#B7442B"
-  terracotta-deep: "#93361F"
-  on-terracotta: "#FFFFFF"
-  cream-page: "#F3F0E9"
-  cream-surface: "#FFFCF7"
-  cream-surface-secondary: "#F8F5EF"
-  sand-border: "#D8D1C5"
-  sand-border-active: "#B9AE9E"
-  ink: "oklch(26.86% 0 0deg)"
-  ink-muted: "color-mix(in oklab, oklch(26.86% 0 0deg) 75%, transparent)"
-  night-page: "#11110F"
-  night-surface: "#1A1916"
-  night-surface-secondary: "#211F1B"
-  night-border: "#37332E"
-  night-border-active: "#5A544B"
-  status-generated: "oklch(54.6% 0.1724 254.2deg)"
-  status-rendered: "oklch(67.38% 0.1885 145.43deg)"
-  status-stale: "oklch(77.02% 0.1658 71.02deg)"
-  danger: "oklch(58.29% 0.1941 25.59deg)"
-  mokultur-neon: "#F1FF32"
+  background: "oklch(1 0 0)"
+  foreground: "oklch(0.145 0 0)"
+  card: "oklch(1 0 0)"
+  primary: "oklch(0.205 0 0)"
+  primary-foreground: "oklch(0.985 0 0)"
+  muted: "oklch(0.97 0 0)"
+  muted-foreground: "oklch(0.556 0 0)"
+  accent: "oklch(0.97 0 0)"
+  border: "oklch(0.922 0 0)"
+  input: "oklch(0.922 0 0)"
+  ring: "oklch(0.708 0 0)"
+  destructive: "oklch(0.577 0.245 27.325)"
+  dark-background: "oklch(0.145 0 0)"
+  dark-card: "oklch(0.205 0 0)"
+  dark-primary: "oklch(0.922 0 0)"
+  dark-muted: "oklch(0.269 0 0)"
+  dark-border: "oklch(1 0 0 / 10%)"
+  status-neutral: "muted-foreground / 60%"
+  status-info: "#3B82F6 (blue-500)"
+  status-success: "#10B981 (emerald-500)"
+  status-warning: "#F59E0B (amber-500)"
+  status-danger: "#EF4444 (red-500)"
 typography:
-  page-title:
-    fontFamily: "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 600
-    lineHeight: 1.4
-  title:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 600
-    lineHeight: 1.5
-  section:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "0.8125rem"
-    fontWeight: 750
-    letterSpacing: "0.01em"
-  body:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "0.875rem"
-    fontWeight: 400
-    lineHeight: 1.4286
-  label:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "0.75rem"
-    fontWeight: 600
-  mono:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
-    fontSize: "0.8125rem"
+  sans: "Inter (self-hosted InterVariable), system-ui"
+  serif: "Newsreader, Georgia (wordmark, landing, dashboard greeting only)"
+  mono: "JetBrains Mono (ids, hex codes, URLs)"
+  page-title: "text-2xl font-semibold tracking-tight"
+  card-title: "font-semibold (Card.Title), text-base"
+  body: "text-sm (0.875rem / 1.43)"
+  hint: "text-xs text-muted-foreground"
+  studio-label: ".ins-label 0.8125rem/600"
 rounded:
-  sm: "4px"
-  md: "6px"
-  lg: "8px"
-  panel: "1rem"
-  pill: "100rem"
+  base: "--radius 0.625rem"
+  sm: "calc(radius * .6)"
+  md: "calc(radius * .8)  (controls)"
+  lg: "radius  (cards, tables, toolbars)"
+  xl: "calc(radius * 1.4)  (selectable cards, studio panels)"
+  pill: "9999px (badges, status)"
 spacing:
-  "1": "0.25rem"
-  "2": "0.5rem"
-  "3": "1rem"
-  "4": "1.5rem"
-  "5": "2rem"
-  page-y-desktop: "1.5rem"
-  page-y-phone: "1rem"
-  page-y-workspace: "0.75rem"
-  touch-target: "2.75rem"
-components:
-  button-primary:
-    backgroundColor: "{colors.terracotta}"
-    textColor: "{colors.on-terracotta}"
-    rounded: "{rounded.md}"
-    height: "2.5rem"
-  button-secondary:
-    backgroundColor: "{colors.cream-surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-  button-success-download:
-    backgroundColor: "{colors.status-rendered}"
-    textColor: "{colors.on-terracotta}"
-    rounded: "{rounded.md}"
-  card:
-    backgroundColor: "{colors.cream-surface}"
-    rounded: "{rounded.lg}"
-  studio-panel:
-    backgroundColor: "{colors.cream-surface}"
-    rounded: "{rounded.panel}"
-    padding: "1rem"
-  input:
-    backgroundColor: "{colors.cream-surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    height: "2.5rem"
-  segmented-selected:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.cream-surface}"
-  tab-active:
-    textColor: "{colors.ink}"
-  status-pill:
-    rounded: "{rounded.pill}"
-    padding: "0.15rem 0.6rem"
+  page-gap: "gap-6 between page sections, gap-4 inside a section"
+  page-padding-y: "1.5rem desktop, 1rem phone (--page-padding-y)"
+  page-gutter-x: "2rem desktop, 1rem phone (--page-gutter-x)"
+  touch-target: "44px (2.75rem) on phones; 36px for size=sm"
+breakpoints:
+  sm: 640px
+  md: 768px
+  lg: 1024px
+  xl: 1280px
+  studio-one-screen: "≥1200px wide and ≥680px tall"
 ---
 
 # Design System: Mokusocial
 
-## Overview
+> **Read this before building or changing any screen.** It describes the system as it is in the
+> code (`src/app.css`, `src/lib/components/ui/*`, `src/studio.css`). When the code and this file
+> disagree, fix one of them in the same change. Update the `updated:` date when you edit it.
 
-**Creative North Star: "The Warm Workbench"**
+## 1. Direction
 
-Mokusocial is the place where Mokultur's editors turn a link, a clip or a note into a finished post. The interface behaves like a well-kept workbench: warm cream surfaces, ink text, quiet tools laid out in the same place every time, and a single terracotta element that always marks the next production step. The product content (the post previews) is the loudest thing on screen. The chrome around it stays calm.
+**North star: "The quiet workbench."** Mokusocial is where an editor turns a link, a clip or a
+note into a finished post, often on a phone. The chrome is calm, monochrome and predictable; the
+**post previews are the loudest thing on screen**. Colour in the UI means *state*, never decoration.
 
-The system is **Tabler UI 1.6.1** (Bootstrap 5 bundled, CSS only) with Mokultur's brand applied through `--tblr-*` tokens in `src/app.css`. Svelte owns all state and Tabler owns the paint: there is no Bootstrap JavaScript, and dropdowns, collapses, tabs and dialogs are driven by Svelte (`class:show`, `class:active`, native `<dialog>` with the `use:modal` action in `src/lib/modal.ts`). Icons come from `@tabler/icons-svelte` through `src/lib/components/Icon.svelte`. Tailwind is not used anywhere in the app UI.
+- One visual language everywhere: **shadcn-svelte** (style *vega*, base colour *neutral*) on
+  **Tailwind v4**. No Bootstrap, no Tabler (removed 2026-10-18), no second component library.
+- Light and dark from the same tokens (`.dark` class set by `mode-watcher`).
+- Phone first: every task in the content flow works at 375px wide.
+- Indonesian UI copy, short and concrete (see §9).
 
-The code's own label for this direction (Hallmark comment in `+layout.svelte` and `content/[id]`): *genre editorial · macrostructure workbench · tone warm operational · anchor hue terracotta.*
+## 2. Colour
 
-**Key Characteristics:**
-- Warm cream in light mode, deep warm neutrals in dark mode, both from the same `light-dark()` tokens.
-- One terracotta voice per screen: the primary action ("Buat konten", "Render video", "Render gambar").
-- Selected states are ink (near-black on cream, near-white in dark mode), never terracotta.
-- Production state uses Tabler's status colours: Draft grey, Generated blue, Rendered green.
-- Phone-first workflow: every task in the content flow can be completed at 375px.
+All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--foreground`,
+`--card`, `--muted`, `--muted-foreground`, `--primary`, `--border`, `--input`, `--ring`,
+`--destructive`, `--sidebar-*`), used through Tailwind classes (`bg-card`, `text-muted-foreground`,
+`border`, `ring-ring/50`, …).
 
-## Colors
+- **Primary is ink** (near-black in light mode, near-white in dark). It marks the one main action
+  of a view, the selected item of a group, and the active rail/sidebar entry.
+- **Status colours** are the only hues in the chrome, and only through `StatusBadge` (dot + label)
+  or a small dot: neutral (Draft), info/blue (Siap render, Terjadwal), success/emerald (Dirender,
+  Tayang), warning/amber (render lama, belum lengkap, unsaved), danger/red (Gagal, errors).
+  Colour is never the only signal: the label always says it.
+- **Destructive** red appears at rest only inside a confirmed destructive context (an alert
+  dialog's button, a `variant="destructive"` menu item). In lists, delete lives in the row's
+  "⋯" menu, never as a red icon on every row.
+- **Brand and template colours** (Mokultur neon `#F1FF32`, template palettes) live inside post
+  previews and renders only. They never style the app chrome.
+- Never hard-code hex values in app chrome. Exceptions: post previews, logo checks on white/dark
+  tiles (`bg-white`, `bg-neutral-900`), and the status dot colours above.
 
-A warm, low-chroma neutral world with one saturated brand accent and a small set of status colours.
+## 3. Typography
 
-### Primary
-- **Mokultur Terracotta** (#B7442B): `--tblr-primary`. The single call to action on a screen, links, focus rings, the active sidebar mark. Tabler derives its tints (`--tblr-primary-lt`) from it; those tints mark a chosen template or asset choice.
-- **Deep Terracotta** (#93361F): link hover.
+- **Inter** for everything (self-hosted, `/fonts`; nothing loads from Google at runtime).
+  Hierarchy comes from size and weight, not from a second family.
+- **Newsreader** (`font-serif`) only for the wordmark, the landing page and the dashboard greeting.
+- **JetBrains Mono** (`font-mono`) for ids, hex codes, storage paths.
+- Scale: page title `text-2xl font-semibold tracking-tight` (via `PageHeader`); section heading
+  `text-base font-semibold`; card title `Card.Title`; body `text-sm`; hints and meta `text-xs
+  text-muted-foreground`; studio labels `.ins-label`.
+- Numbers that change (counts, sizes, timecodes, "24 dari 190") use `tabular-nums`.
+- Truncate long titles with `truncate` / `line-clamp-2`, never let them push the layout wider.
 
-### Neutral
-- **Cream Page** (#F3F0E9 / night #11110F): `--tblr-body-bg`, the page behind cards.
-- **Cream Surface** (#FFFCF7 / night #1A1916): `--tblr-bg-surface`, cards, panels, inputs.
-- **Cream Surface Secondary** (#F8F5EF / night #211F1B): `--tblr-bg-surface-secondary`, hover rows, preview stage, nested groups.
-- **Sand Border** (#D8D1C5 / night #37332E): `--tblr-border-color`, every divider and resting border.
-- **Sand Border Active** (#B9AE9E / night #5A544B): `--tblr-border-color-active`, hover borders, dashed upload targets.
-- **Ink** (Tabler body colour): text and every selected state. **Ink Muted** (`--tblr-secondary-color`): hints, meta lines, inactive tabs.
+## 4. Layout
 
-### Status
-- **Generated Blue**, **Rendered Green**, **Stale Amber**, **Danger Red**: Tabler's `--tblr-blue`, `--tblr-green`, `--tblr-yellow`, `--tblr-danger`. Used only for state (status pills, render chip, alerts, destructive buttons), never for decoration.
+- **Shell** (`src/routes/+layout.svelte`): shadcn `Sidebar` with groups (member · Workspace ·
+  Admin aplikasi; a creator sees one plain list), app bar on phones and a fixed bottom nav
+  (Dashboard, Konten, Buat, Lainnya). New nav items go in `navItems` with an `access` level.
+- **Page**: `<div data-slot="page" class="grid gap-6">` → `PageHeader` (title, one-line
+  description, actions on the right) → content. `data-slot="page"` keeps the column from growing
+  past the screen.
+- **Settings-style pages** (Brand, Pengaturan): main column `lg:col-span-7` of cards plus a sticky
+  preview/aside `lg:col-span-5 lg:sticky lg:top-4`. On phones the aside follows the content.
+- **List pages** (Konten): toolbar → optional bulk bar → data table or grid → footer with
+  count and "Muat lagi" (§6).
+- **Full-window tools** have no sidebar: the content editor (`/content/[id]`, `StudioShell`) and
+  the template builder (`/templates/builder/[id]`, desktop only, shows a "not optimized on
+  mobile" warning on phones).
+- **Studio** (`StudioShell.svelte`): header (back, title, Caption, Konten menu, editor menu,
+  primary action) · task rail · preview stage · inspector panel. One screen at ≥1200×680 (each
+  column scrolls itself); sticky stage with a bounded preview on 768–1199px or short screens;
+  phones get the preview on top and a bottom sheet per task.
+- Gaps: `gap-6` between page sections, `gap-4` between cards, `gap-2`/`gap-3` inside rows.
 
-### Brand content colours
-- **Mokultur Neon** (#F1FF32) and the template palettes live inside post previews and renders only. They never style the app chrome.
+## 5. Shape and depth
 
-### Named Rules
-**The One Voice Rule.** Terracotta appears on one primary action per view, plus links and focus. Tabs, filters, segmented controls and toggles select in ink.
+- Radius from `--radius` (0.625rem): controls `rounded-md`, cards/tables/toolbars `rounded-lg`,
+  selectable cards and studio panels `rounded-xl`, badges `rounded-full`.
+- Flat by default: depth is borders and surface steps (`bg-background` → `bg-card` → `bg-muted`).
+  Shadows only for things that float: popovers, dialogs, toasts, the sticky save bar
+  (`shadow-sm`), the selected card (`shadow-sm`). Post previews keep their own frame (`.preview-host`).
+- Dashed borders mean "add or drop something here" (upload tiles, "+ Tambah" slide, empty logo).
 
-**The Quiet Destruction Rule.** Destructive actions in lists are secondary-colour icons that turn red on hover or focus. Red at rest is reserved for confirmed danger (Danger Zone card, delete dialogs).
+## 6. Components and patterns
 
-## Typography
+Use the shadcn-svelte components in `src/lib/components/ui/` (alert, alert-dialog, avatar, badge,
+button, card, checkbox, dialog, dropdown-menu, empty, field, input, item, kbd, label,
+native-select, progress, separator, sheet, sidebar, skeleton, sonner, spinner, switch, table,
+tabs, textarea, tooltip). Add a missing one with the shadcn-svelte CLI rather than hand-rolling it.
+App-level building blocks:
 
-**Body Font:** Inter (system-ui fallback), self-hosted: `app.html` links `/fonts/google/app.css` (Google's files and rules, mirrored by `scripts/mirror-google-fonts.ts`). Nothing loads from Google at runtime.
-**Mono Font:** JetBrains Mono, for IDs, URLs, hex codes and storage paths.
+| Need | Use |
+|---|---|
+| Page title row | `PageHeader` (`title`, `description` string or snippet, `actions` snippet) |
+| Status | `StatusBadge tone="neutral|info|success|warning|danger"` |
+| Icons | `Icon name="…"` (lucide via `src/lib/components/Icon.svelte`; add names there) |
+| Colour input | `HexColorControl` (swatch + mono hex field) |
+| Confirm | `confirmAction({ title, description, confirmLabel, destructive })` (alert dialog) |
+| Feedback | `toast` / `toast.success` / `toast.error` from `svelte-sonner` |
+| Empty state | `Empty.Root` → Header (Media icon, Title, Description) → Content (one action) |
+| Native form controls in editors | classes from `$lib/ui-classes.ts` (`ui.input`, `ui.select`, `ui.range`, …) |
+| Post previews | `EditorialPreview` inside `ScaledPreview` (sandboxed iframe) |
 
-**Character:** One neutral grotesque throughout; hierarchy comes from weight and size, not from a second family. Post previews use their own template fonts and are not part of the app type scale.
+### Buttons
+- `Button` default (ink) for the one main action of a view; `variant="outline"` for ordinary
+  actions; `ghost` for quiet ones (Batal, Batalkan, row menus); `destructive` only inside a
+  confirm dialog. Size `sm` in toolbars, cards and bars; default size for page actions.
+- A link that looks like a button: `<a class={buttonVariants({…})}>`. Icon-only buttons need
+  `aria-label`.
 
-### Hierarchy
-- **Page title** (600, 1.25rem): `.page-title` in every `.page-header`; content titles in the editor are truncated to one line.
-- **Title** (600, 1rem): `.card-title`, dialog `.modal-title`.
-- **Section** (750, 0.8125rem, 0.01em tracking): inspector headings (`.ins-heading h3`, `.ins-title`).
-- **Body** (400, 0.875rem, 1.43): Tabler base; list rows, form values.
-- **Label** (600, 0.75–0.8125rem): form labels (`.ins-label`), meta lines, status pills, key hints.
-- Numbers that change (counts, sizes, time codes) use `.tabular-nums`.
+### Toolbar → table/grid (list pages)
+- Toolbar: search `Input` with a leading icon and a `/` `Kbd` hint; filter buttons as
+  `DropdownMenu` with a `RadioGroup` (dashed outline while unset); a segmented view toggle; the
+  stage filter as a muted segmented nav (`bg-muted p-[3px]`, active `bg-background shadow-sm`).
+  Filters live in the URL (`?stage=&kind=&sort=&q=`).
+- Table: `Table.Root class="table-fixed"` inside `bg-card rounded-lg border`, header
+  `bg-muted/40`, select-all checkbox in the header, columns that do not fit move into the row's
+  meta line (`max-md:hidden` / `max-lg:hidden`, mirrored with `md:hidden` in the meta line).
+- Row actions: one visible primary (e.g. Download) + a ghost "⋯" `DropdownMenu` (Buka, …,
+  separator, destructive Hapus).
+- Selection shows a bulk bar (`bg-muted/60 rounded-lg border`): "N dipilih · Batal" + actions.
+- Footer: "24 dari 190 konten" (tabular) + "Muat lagi" (also triggered by an intersection
+  sentinel).
 
-## Layout
+### Selectable cards as tabs
+For a page with two halves that need explaining (Brand: Identitas / Gaya), use cards as the tab
+list: `role="tablist"`, each card `role="tab"` with icon, title, one-sentence explanation and a
+status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow-sm`, icon tile
+`bg-primary`. Arrow keys / Home / End move between tabs. The tab is in the URL (`?tab=`).
 
-- **Shell:** Tabler vertical sidebar (`aside.navbar.navbar-vertical.navbar-expand-lg`, 16rem) + `.page-wrapper` with `main.page-body > .container-xl`. Below 992px the sidebar becomes a sticky top bar with a collapsible menu, and phones get a fixed bottom nav (Dashboard, Content, Create, More).
-- **Content workspace** (`/content/[id]`): the sidebar folds to icons (`html[data-bs-sidebar=folded]`, 4rem), the container is `.container-fluid`, and page padding drops to 0.75rem.
-- **Studio** (`StudioShell.svelte`): at ≥1200px wide and ≥680px tall it is a one-screen grid (toolbar, notices, inspector on the left; preview column on the right, `--stage-width: clamp(21rem, 24vw, 28rem)`), sized by `use:workspaceHeight`. The inspector scrolls inside itself, and the split inspector shows Teks and Media & Gaya side by side. From 768px the preview sits beside the inspector; below 768px it is a sticky stage under the top bar with a mobile action dock.
-- **Spacing:** Tabler spacers (0.25 / 0.5 / 1 / 1.5 / 2rem). Page padding is 1.5rem on desktop and 1rem on phones; inspector sections use 1.5rem between groups and 0.75rem inside.
-- **Touch:** below 768px every `.btn`, `.form-control`, `.form-select`, `.nav-link`, `.dropdown-item` is at least 44px tall and inputs are 16px to prevent iOS zoom.
+### Forms
+- Group fields in `Card`s with `Card.Title` + `Card.Description` saying what the fields are for
+  and where they show up. Label above control; hint below in `text-xs text-muted-foreground`.
+- Long forms save with a **sticky save bar** that appears only when something changed: amber dot
+  + "belum disimpan" text, `Batalkan` (ghost) and the primary save button. Warn before leaving
+  with unsaved changes (`beforeNavigate` + `beforeunload`).
+- Dialog forms (`Dialog.Content class="flex max-h-[92vh] flex-col p-0"`): fixed header and
+  footer, only the fields scroll; a live preview on the right on desktop, above on phones.
 
-## Elevation & Depth
+### Destructive actions
+- Prefer **undo over confirm** for reversible-feeling bulk actions: hide the rows at once, show a
+  toast with "Urungkan" for 6 s, send the request when it ends (or with `keepalive` on
+  `pagehide`). Content list delete works this way.
+- Use `confirmAction` for permanent, single, high-cost actions (delete a brand kit, a workspace).
 
-Mostly flat and tonal. Depth comes from surface steps (page → surface → surface-secondary) and sand borders, not shadows. Tabler's card shadow stays subtle, and the only lifted elements are dialogs (top layer with a 50% backdrop), the open dropdown menu and the primary render button (a soft terracotta glow). Post previews keep their own drop shadow (`.preview-host`) so they read as an object on the workbench.
+### Studio (content editor)
+- The rail is the only editor layout. Every inspector block declares its task with
+  `data-task="<id>"` (and `data-task-adv` for "Opsi lanjutan"); tasks and groups are in
+  `src/lib/editor-tasks.ts`. A new control without a marker lands in "Lainnya".
+- Field vocabulary in `src/studio.css`: `.ins-stack`, `.ins-section`, `.ins-heading`,
+  `.ins-title`, `.ins-label`, `.ins-check` (checkbox + text), `.ins-details` (folded group),
+  `.seg` (segmented), `.choice` (option rows, selected in ink), value badges with
+  `badgeVariants({ variant: "secondary" })` + `tabular-nums`.
+- **Click to edit:** selecting an element in the preview opens its task (`requestPartTask` for the
+  DOM edit layers, `withPreviewTasks` frame script for sandboxed previews). New preview parts map
+  to a task in `taskForPart` / `TASK_SELECTORS`.
 
-## Shapes
+### Downloads
+- A rendered output downloads from `/api/outputs/<id>/download` (one file, or a ZIP of slides);
+  several contents from `/api/content/download?ids=` (streamed ZIP, folder per content). Files are
+  named "<judul konten> - <nama output>". A render older than the design shows an amber dot and
+  "render lama".
 
-- 6px for controls (buttons and inputs are 40px tall on desktop, 44px on phones), 8px for cards and choice rows, 1rem for studio panels (toolbar, inspector, preview stage), pill radius for status pills, badges and the render chip.
-- Dashed sand borders mean "add or drop something here" (upload tiles, add-slide tile, AI suggestion buttons).
+## 7. Motion
 
-## Components
+- Short and functional: 120–200 ms with `--ease-out`. Hover/active transitions on colour,
+  border and shadow; a one-time ring flash to show where focus moved (studio panel).
+- Respect `prefers-reduced-motion` (no animation; spinners stop).
 
-- **Buttons:** `.btn-primary` (terracotta) for the one next step. `.btn-outline-secondary` for ordinary actions. `.btn-ghost-secondary` for toolbar-level quiet actions ("Render ulang", shortcut strip). `.btn-success` only for a ready download. `.btn-outline-danger` / `.btn-danger` only in confirmed destructive contexts.
-- **Tabs:** underline tabs with no boxes: inactive in muted ink, active in ink with a 2px ink underline. Used for page tabs (Desain · Caption · Sumber) and studio tabs (Edit · Template). Keep `role=tablist/tab`, `aria-selected` and roving tabindex.
-- **Filters and segmented controls:** pills (`.nav-pills` stage filter) and `.seg` groups select in ink with surface-coloured text. State lives in `aria-pressed` / `aria-current`.
-- **Status:** `.status.status-{secondary|blue|green|red}` for Draft / Generated / Rendered / Failed. `.render-chip[data-state]` in the studio preview header.
-- **Cards and lists:** `.card` with `.card-header` + `.list-group-flush` rows. Rows show title, one muted context line and a meta line, with the status pill and a quiet icon action on the right.
-- **Forms:** Tabler `.form-control`, `.form-select`, `.form-range` (terracotta thumb), `.form-check`. Studio labels use `.ins-label` (label text above the control), values use `.badge.bg-secondary-lt.tabular-nums`, hints use `.form-hint`. Colours use `HexColorControl` (fixed square swatch + mono hex input).
-- **Overlays:** native `<dialog class="app-dialog">` + `.modal-content` (header, body, footer). Add `app-dialog--sheet` for a bottom sheet on phones and `app-dialog--lg` for wide pickers.
-- **Menus:** `MoreMenu.svelte` renders a Tabler `.dropdown-menu.show` with `role=menu/menuitem` and arrow-key focus.
-- **Empty states:** Tabler `.empty` with icon, title, one-sentence subtitle and a single action.
-- **Post previews:** mock-ups inside `.canva-preview-canvas`, `.carousel-preview` and `.template-reference-art` keep Tailwind-equivalent rules from `src/preview-utilities.css` so they match the renderer pixel for pixel. Template previews render in a sandboxed iframe (`EditorialPreview`).
+## 8. Accessibility and responsiveness
 
-## Do's and Don'ts
+- One focus ring everywhere (`--ring`, 2px, offset 2px); never remove it without a replacement.
+- Phones (<768px): controls ≥44px tall (sm buttons 36px), inputs 16px (no iOS zoom), no
+  horizontal page scroll. Check every new screen at **375, 768, 1440** and in **dark mode**.
+- Icon-only controls get `aria-label`; groups get `role` + `aria-label`; live counts use
+  `aria-live="polite"`; tabs use `role="tab"`/`aria-selected`/`aria-controls`.
+- Status is never colour alone; images have alt text (logos: "di latar terang/gelap").
 
-- **Do** use `--tblr-*` tokens for every colour, border and surface. **Don't** hard-code hex values in app chrome (template/preview colours are the exception).
-- **Do** keep one terracotta action per view. **Don't** use terracotta for selected tabs, filters or toggles.
-- **Do** drive Tabler components with Svelte state. **Don't** import Bootstrap or Tabler JavaScript.
-- **Do** keep studio mock-up classes inside the preview roots. **Don't** add Tailwind or Tailwind-style utility classes to app UI. Use Tabler/Bootstrap utilities or scoped CSS.
-- **Do** check new screens at 1440 and 375, light and dark (`apps/web/scripts/ui-screenshots.ts` against `scripts/preview.sh`).
-- **Don't** show social publishing controls in the content flow (see `PRODUCT.md`).
+## 9. Copy (Indonesian)
+
+- Sentence case, verbs first on buttons: "Buat konten", "Simpan brand", "Download", "Urungkan".
+- Explain *what it does and where it shows up* in one sentence under a title ("Tampil di footer
+  'Media sosial resmi'."). Avoid internal terms (output id, config, slot) in the UI.
+- Name things the way the user thinks of them: **Brand → Identitas** (siapa Anda: logo, akun,
+  teks) and **Gaya** (seperti apa tampilannya: palet, brand kit). Tahap: Draft · Siap render ·
+  Dirender. Jenis: Reel · Carousel · Gambar.
+- Errors say what happened and what to do: "Konten gagal dihapus. Coba lagi."
+- Numbers with units without a space ("16px", "4:5"); dates as "20 Okt" (year only when not this
+  year), times "20 Okt 14.30".
+
+## 10. Engineering rules that shape the UI
+
+- Svelte 5 runes in new code; legacy `$:` components (CanvaEditor, CarouselEditor, StudioShell)
+  are being migrated, do not add new legacy components.
+- **Never call `replaceState`/`goto` inside an effect that reads `$page`** (or anything they
+  update): it loops after a client-side navigation (`effect_update_depth_exceeded`) and freezes
+  the page. Update the URL from event handlers, or read `window.location` inside `untrack`.
+- Post previews and renders must stay pixel-identical: `preview-utilities.css` is unlayered and
+  only applies inside preview roots; do not restyle it from the app.
+- Verify with `bun run check` (0 errors, 0 warnings), the browser tests for the screens you
+  touched, and screenshots at 375 / 1440 light and dark before shipping.
+
+## 11. Do / Don't
+
+- **Do** use shadcn components and tokens. **Don't** add one-off colours, shadows or radii.
+- **Do** keep one primary (ink) action per view. **Don't** colour tabs, filters or toggles.
+- **Do** put row actions in a "⋯" menu. **Don't** show a red trash icon on every row.
+- **Do** say where a setting shows up. **Don't** ship a form field without a label and a hint
+  when its effect is not obvious.
+- **Do** keep publishing (social posting) out of the content creation flow; the Konten list may
+  show publication *status* only (Publikasi column).

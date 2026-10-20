@@ -106,8 +106,7 @@
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default desain disimpan dari editor (“Simpan sebagai default”).`}>
     {#snippet actions()}
-      <Button variant="outline" href="/brand"><Icon name="brand" />Brand</Button>
-      <Button variant="outline" href="/templates/brand-kits"><Icon name="palette" />Brand kit</Button>
+      <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
       <Button onclick={() => (bankOpen = true)}><Icon name="add-template" />Tambah dari bank</Button>
     {/snippet}
   </PageHeader>

@@ -10,7 +10,7 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
 const shots = process.env.BRAND_KIT_SCREENSHOTS || resolve(tmpdir(), "brand-kit-validation");
 const PORT = 3141;
 
-test("Brand kit page manages kits and editors apply them with one undo", async () => {
+test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors apply kits with one undo", async () => {
   const root = resolve("apps/web"), prefix = "brandkit-validation";
   const files: string[] = [];
   const write = async (name: string, body: string) => { const file = resolve(root, `${prefix}.${name}`); files.push(file); await writeFile(file, body); };
@@ -22,11 +22,14 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
   ];
   const slides = [{ id: "slide-1", outputId: "carousel", position: 1, templateSlideType: "cover", content: { title: "Cerita di balik **layar**", badge: "FILM", image: "image", source: "© Studio" }, styleOverrides: { headline: { fontSize: 72, color: "#000000" } } }];
   const carouselOutput = { id: "carousel", type: "carousel", templateId: "tmpl_mokultur_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel", editorialStyle: {} } };
-  await write("nav.ts", "export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async () => {};");
-  await write("stores.ts", 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"admin",name:"Admin"},workspaceRole:"admin",workspace:{id:"ws_mokultur",name:"Mokultur",slug:"mokultur"}},url:new URL("http://localhost/templates/brand-kits")});');
+  await write("nav.ts", "export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async () => {}; export const beforeNavigate = () => {}; export const replaceState = (url: any) => history.replaceState(history.state, '', url);");
+  await write("stores.ts", 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"admin",name:"Admin"},workspaceRole:"admin",workspace:{id:"ws_mokultur",name:"Mokultur",slug:"mokultur"}},url:new URL("http://localhost/brand"),state:{}});');
   await write("svelte", `<script lang="ts">
-    import Layout from './src/routes/+layout.svelte'; import BrandKits from './src/routes/templates/brand-kits/+page.svelte'; import Catalog from './src/routes/templates/+page.svelte';
+    import Layout from './src/routes/+layout.svelte'; import BrandPage from './src/routes/brand/+page.svelte'; import Catalog from './src/routes/templates/+page.svelte';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte'; import CarouselEditor from './src/lib/components/CarouselEditor.svelte';
+    import { setContext } from 'svelte'; import { writable } from 'svelte/store'; import { EDITOR_CHROME_CONTEXT } from './src/lib/editor-layout';
+    // The content page gives the editor its header (where the studio menu lives).
+    setContext(EDITOR_CHROME_CONTEXT, writable({ title: 'Cerita', subtitle: '', backHref: '/content', onCaption: null, items: [] }));
     const mode = new URLSearchParams(location.search).get('mode');
     let data = { slides: ${JSON.stringify(slides)}, assets: [{ id: 'image', role: 'source', type: 'image', storageKey: 'fixture.svg', originalFilename: 'fixture.svg' }], outputs: [], captions: [] };
     let output = ${JSON.stringify(carouselOutput)};
@@ -34,7 +37,7 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     const saveOutput = async (config: any) => { await fetch('/api/outputs/carousel', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) }); await (window as any).__refresh(); };
   </script>
   <Layout data={{user:{role:"admin",username:"admin"},brand:${JSON.stringify(MOKULTUR)}}}>
-  {#if mode === 'page'}<BrandKits data={{ kits: ${JSON.stringify(kits)}, loadError: '', brandKit: ${JSON.stringify(mokultur)} }} />
+  {#if mode === 'page'}<BrandPage data={{ savedBrand: ${JSON.stringify(MOKULTUR)}, kits: ${JSON.stringify(kits)}, loadError: '', brandKit: ${JSON.stringify(mokultur)}, tab: 'identitas' }} />
   {:else if mode === 'catalog'}<Catalog data={{templates:[]}} />
   {:else if mode === 'video'}<CanvaEditor content={{id:'fixture',title:'Cerita'}} output={{id:'video',type:'video',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',category:'Film, Anime',source:'© Studio',mediaAssetId:'image'}}} assets={data.assets} onSave={async (config) => { (window as any).saved = structuredClone(config); }} onRender={async () => {}} />
   {:else}<CarouselEditor bind:data {output} templates={[]} onSaveOutputConfig={saveOutput} onSaveTemplateDefault={async () => {}} />{/if}
@@ -78,17 +81,33 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     });
     const go = async (mode: string) => { await page.goto(`http://localhost:${PORT}/${prefix}.html?mode=${mode}`); };
 
-    // Templates header links to the brand kit page.
+    // Templates header links to the one brand page; the sidebar has no separate Brand kit item.
     await go("catalog");
-    expect(await page.getByRole("link", { name: "Brand kit" }).getAttribute("href")).toBe("/templates/brand-kits");
+    expect(await page.getByRole("link", { name: "Brand & brand kit" }).getAttribute("href")).toBe("/brand");
+    expect(await page.getByRole("link", { name: "Brand kit", exact: true }).count()).toBe(0);
 
-    // --- Brand kit page ---
+    // --- Brand page: Identitas first, Gaya holds the palette and the kits ---
     await go("page");
+    const identitas = page.getByRole("tab", { name: /Identitas/ }), gaya = page.getByRole("tab", { name: /Gaya/ });
+    expect(await identitas.getAttribute("aria-selected")).toBe("true");
+    await page.getByRole("region", { name: "Logo", exact: true }).waitFor();
+    await page.screenshot({ path: `${shots}/brand-identitas-1440.png`, fullPage: true });
+    // Editing the identity shows the save bar; Batalkan restores it.
+    await page.getByLabel("Watermark").fill("UJI");
+    await page.getByRole("region", { name: "Simpan brand" }).waitFor();
+    await page.getByRole("button", { name: "Batalkan" }).click();
+    expect(await page.getByRole("region", { name: "Simpan brand" }).count()).toBe(0);
+    // Arrow keys move between the tabs; the address bar keeps ?tab=gaya.
+    await identitas.focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await gaya.getAttribute("aria-selected")).toBe("true");
+    expect(page.url()).toContain("tab=gaya");
     await page.getByRole("heading", { name: "Brand kit", exact: true }).waitFor();
+    await page.getByRole("region", { name: "Palet brand", exact: true }).waitFor();
     expect(await page.getByRole("article").count()).toBe(2);
     expect(await page.getByRole("article").first().textContent()).toContain("Default");
-    await page.screenshot({ path: `${shots}/brand-kit-page-1440.png`, fullPage: true });
-    await page.getByRole("button", { name: "Buat dari brand workspace" }).first().click();
+    await page.screenshot({ path: `${shots}/brand-gaya-1440.png`, fullPage: true });
+    await page.getByRole("button", { name: "Dari palet brand" }).first().click();
     const editor = page.getByRole("dialog", { name: "Brand kit baru" });
     await editor.waitFor();
     expect(await editor.getByLabel("Nama").inputValue()).toBe("Mokultur");
@@ -107,18 +126,20 @@ test("Brand kit page manages kits and editors apply them with one undo", async (
     const created = writes.find((w) => w[0] === "POST")[1];
     expect(created).toMatchObject({ name: "Kampanye Anime", isDefault: false, config: { categoryBackground: "#7C3AED", categoryText: "#FFFFFF", headlineFont: "barlow-condensed", footer: { type: "text", text: "@animekultur" } } });
     expect(await page.getByRole("article").count()).toBe(3);
-    await page.getByRole("article", { name: "Brand kit Ngobrolin Kultur" }).getByRole("button", { name: "Jadikan default" }).click();
+    await page.getByRole("button", { name: "Opsi brand kit Ngobrolin Kultur" }).click();
+    await page.getByRole("menuitem", { name: "Jadikan default" }).click();
     await page.getByText("“Ngobrolin Kultur” sekarang brand kit default.").waitFor();
     expect(await page.getByRole("article").first().getAttribute("aria-label")).toBe("Brand kit Ngobrolin Kultur");
-    await page.getByRole("button", { name: "Hapus brand kit Kampanye Anime" }).click();
+    await page.getByRole("button", { name: "Opsi brand kit Kampanye Anime" }).click();
+    await page.getByRole("menuitem", { name: "Hapus" }).click();
     await page.getByRole("alertdialog", { name: "Hapus brand kit?" }).getByRole("button", { name: "Hapus", exact: true }).click();
     await page.getByText("Brand kit “Kampanye Anime” dihapus.").waitFor();
     expect(writes.map((w) => w[0])).toEqual(["POST", "PATCH", "DELETE"]);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: `${shots}/brand-kit-page-375.png`, fullPage: true });
-    await page.getByRole("button", { name: "Ubah" }).first().click();
+    await page.screenshot({ path: `${shots}/brand-gaya-375.png`, fullPage: true });
+    await page.getByRole("button", { name: "Ubah brand kit" }).first().click();
     await page.getByRole("dialog", { name: "Ubah brand kit" }).waitFor();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -45,7 +45,6 @@
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
     { label: "Template", href: "/templates", icon: "templates", access: "workspaceAdmin" },
     { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
-    { label: "Brand kit", href: "/templates/brand-kits", icon: "palette", access: "workspaceAdmin" },
     { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
     { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },

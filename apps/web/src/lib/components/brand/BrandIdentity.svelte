@@ -1,0 +1,158 @@
+<script lang="ts">
+  import Icon from "$lib/components/Icon.svelte";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
+  import { uploadBrandingImage } from "$lib/brand-kits";
+  import { BRAND_LIMITS, brandSocialFooterHtml, type WorkspaceBrand } from "@mokusocial/template-engine";
+
+  /**
+   * "Identitas" on /brand: who the workspace is. Logos, social accounts, the social footer and the
+   * brand texts; one per workspace, every template draws them. The page owns saving.
+   */
+  let { brand = $bindable(), workspaceName, uploading = $bindable(""), onError }: {
+    brand: WorkspaceBrand;
+    workspaceName: string;
+    uploading?: string;
+    onError: (message: string) => void;
+  } = $props();
+
+  type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl";
+  const LOGO_SLOTS: Array<{ key: UrlKey; nameKey: "primaryLogoName" | "secondaryLogoName"; label: string; hint: string }> = [
+    { key: "primaryLogoUrl", nameKey: "primaryLogoName", label: "Logo utama", hint: "Tampil di semua template." },
+    { key: "secondaryLogoUrl", nameKey: "secondaryLogoName", label: "Logo kedua", hint: "Opsional. Tampil di samping logo utama bila template memilih “Keduanya”." },
+  ];
+  const HANDLES: Array<{ key: "instagram" | "website" | "tiktok" | "youtube" | "x"; label: string; icon: string; placeholder: string; optional?: boolean }> = [
+    { key: "instagram", label: "Instagram", icon: "instagram", placeholder: "@namamedia" },
+    { key: "tiktok", label: "TikTok", icon: "tiktok", placeholder: "@namamedia" },
+    { key: "website", label: "Website", icon: "website", placeholder: "namamedia.com" },
+    { key: "youtube", label: "YouTube", icon: "youtube", placeholder: "@namamedia", optional: true },
+    { key: "x", label: "X", icon: "x", placeholder: "@namamedia", optional: true },
+  ];
+  const socialsPreview = $derived(brandSocialFooterHtml(brand, { fontSize: "14px", color: "currentColor", justify: "flex-start" }));
+
+  async function upload(event: Event, key: UrlKey) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    uploading = key;
+    onError("");
+    try {
+      const url = await uploadBrandingImage(file, key === "socialFooterUrl" ? "footer" : key === "secondaryLogoUrl" ? "logo-second" : "logo");
+      brand = { ...brand, [key]: url };
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Gambar gagal diunggah.");
+    } finally {
+      uploading = "";
+      input.value = "";
+    }
+  }
+  const hint = "text-muted-foreground text-xs";
+</script>
+
+{#snippet uploadButton(key: UrlKey, newLabel: string, replaceLabel: string)}
+  <label class={buttonVariants({ variant: "outline", size: "sm" })}>
+    <Icon name="upload" size={15} />{uploading === key ? "Mengunggah…" : brand[key] ? replaceLabel : newLabel}
+    <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} onchange={(event) => upload(event, key)} />
+  </label>
+{/snippet}
+
+<div class="grid min-w-0 gap-4">
+  <Card.Root role="region" aria-labelledby="brand-logos">
+    <Card.Header>
+      <Card.Title id="brand-logos">Logo</Card.Title>
+      <Card.Description>PNG transparan, WebP, atau SVG. Dicek di latar terang dan gelap.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-6">
+      {#each LOGO_SLOTS as slot (slot.key)}
+        {@const url = brand[slot.key]}
+        <div class="grid items-start gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+          <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-1" aria-hidden={!url}>
+            {#if url}
+              <span class="flex h-12 items-center justify-center rounded-md border bg-white p-1.5"><img class="max-h-full max-w-full object-contain" src={url} alt={`${slot.label} di latar terang`} /></span>
+              <span class="flex h-12 items-center justify-center rounded-md border bg-neutral-900 p-1.5"><img class="max-h-full max-w-full object-contain" src={url} alt={`${slot.label} di latar gelap`} /></span>
+            {:else}
+              <span class="bg-muted text-muted-foreground col-span-2 flex h-12 items-center justify-center gap-1.5 rounded-md border border-dashed text-xs sm:col-span-1 sm:h-[6.375rem]"><Icon name="image" size={16} />Belum ada</span>
+            {/if}
+          </div>
+          <div class="grid min-w-0 gap-2">
+            <div class="grid gap-0.5"><span class="text-sm font-medium">{slot.label}</span><span class={hint}>{slot.hint}</span></div>
+            <div class="flex flex-wrap gap-2">
+              {@render uploadButton(slot.key, "Unggah", "Ganti")}
+              {#if url}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, [slot.key]: "" })}>Hapus</Button>{/if}
+            </div>
+            <div class="grid gap-1.5 pt-1">
+              <Label for={`brand-${slot.nameKey}`} class="text-xs">Nama logo (teks alternatif)</Label>
+              <Input id={`brand-${slot.nameKey}`} maxlength={BRAND_LIMITS.name} placeholder={slot.key === "primaryLogoUrl" ? workspaceName : "Nama program atau mitra"} bind:value={brand[slot.nameKey]} />
+            </div>
+          </div>
+        </div>
+      {/each}
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="brand-socials">
+    <Card.Header>
+      <Card.Title id="brand-socials">Akun media sosial</Card.Title>
+      <Card.Description>Tampil di footer “Media sosial resmi”. Instagram juga jadi teks footer bawaan.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-4 sm:grid-cols-2">
+      {#each HANDLES as handle (handle.key)}
+        <div class="grid gap-2">
+          <Label for={`brand-${handle.key}`}>{handle.label}{#if handle.optional}<span class="text-muted-foreground font-normal"> (opsional)</span>{/if}</Label>
+          <div class="relative">
+            <span class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"><Icon name={handle.icon} size={16} /></span>
+            <Input id={`brand-${handle.key}`} class="pl-8" maxlength={handle.key === "website" ? BRAND_LIMITS.website : BRAND_LIMITS.handle} placeholder={handle.placeholder} bind:value={brand[handle.key]} />
+          </div>
+        </div>
+      {/each}
+    </Card.Content>
+    <Card.Footer class="grid gap-3 border-t">
+      <div class="grid gap-0.5">
+        <span class="text-sm font-medium">Footer media sosial</span>
+        <span class={hint}>{brand.socialFooterUrl ? "Memakai gambar footer unggahan." : "Dibuat otomatis dari akun di atas. Unggah gambar bila media punya desain footer sendiri."}</span>
+      </div>
+      {#if brand.socialFooterUrl}
+        <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black"><img class="max-h-7 max-w-full object-contain" src={brand.socialFooterUrl} alt="Gambar footer media sosial" /></div>
+      {:else if socialsPreview}
+        <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black" aria-label="Contoh footer otomatis">{@html socialsPreview}</div>
+      {:else}
+        <p class="text-muted-foreground text-sm">Isi minimal satu akun agar footer tampil.</p>
+      {/if}
+      <div class="flex flex-wrap gap-2">
+        {@render uploadButton("socialFooterUrl", "Unggah gambar footer", "Ganti gambar footer")}
+        {#if brand.socialFooterUrl}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, socialFooterUrl: "" })}>Pakai footer otomatis</Button>{/if}
+      </div>
+    </Card.Footer>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="brand-texts">
+    <Card.Header>
+      <Card.Title id="brand-texts">Teks brand</Card.Title>
+      <Card.Description>Teks yang muncul di template dan caption bila output tidak mengisinya sendiri.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-4 sm:grid-cols-2">
+      <div class="grid gap-2">
+        <Label for="brand-watermark">Watermark</Label>
+        <Input id="brand-watermark" class="uppercase" maxlength={BRAND_LIMITS.watermark} placeholder="NAMAMEDIA" bind:value={brand.watermark} />
+        <span class={hint}>Pengganti logo dan label seperti “… PERSPEKTIF”.</span>
+      </div>
+      <div class="grid gap-2">
+        <Label for="brand-tagline">Tagline berita</Label>
+        <Input id="brand-tagline" maxlength={BRAND_LIMITS.tagline} placeholder="NAMAMEDIA NEWS" bind:value={brand.tagline} />
+        <span class={hint}>Label berita di reels dan poster berita.</span>
+      </div>
+      <div class="grid gap-2">
+        <Label for="brand-byline">Byline</Label>
+        <Input id="brand-byline" maxlength={BRAND_LIMITS.byline} placeholder="Redaksi" bind:value={brand.byline} />
+        <span class={hint}>Penulis bawaan “Oleh …” pada gambar dari sumber otomatis.</span>
+      </div>
+      <div class="grid gap-2">
+        <Label for="brand-category">Kategori utama</Label>
+        <Input id="brand-category" maxlength={BRAND_LIMITS.category} placeholder="Contoh: Pop Culture" bind:value={brand.category} />
+        <span class={hint}>Kategori pertama di setiap caption, mis. “{brand.category || "Pop Culture"}, Anime”.</span>
+      </div>
+    </Card.Content>
+  </Card.Root>
+</div>

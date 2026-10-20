@@ -118,7 +118,7 @@
         {#if error}<p class="text-destructive text-sm mb-0" role="alert">{error}</p>{/if}
       </div>
       <div class="app-dialog__footer">
-        <a class={buttonVariants({ variant: "ghost", class: "me-auto" })} href="/templates/brand-kits">Kelola brand kit</a>
+        <a class={buttonVariants({ variant: "ghost", class: "me-auto" })} href="/brand?tab=gaya">Kelola brand kit</a>
         <button type="button" class="{buttonVariants({ variant: "outline" })}" on:click={() => (open = false)}>Batal</button>
         <button type="submit" class="{buttonVariants({ variant: "default" })}" disabled={!selectedId || loading || applying}>{applying ? "Menerapkan…" : "Terapkan"}</button>
       </div>
