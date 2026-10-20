@@ -212,3 +212,10 @@ def test_import_session_checked(api, fake):
     fake["check"] = False
     bad = api.post("/tt/import", json={"username": "m", "sessionId": "abcdefghijkl"}, headers=H).json()
     assert bad["state"] == "failed"
+
+
+def test_viewer_page_reconnects_dropped_connections():
+    page = "<script>ws.onopen = () => {\n x();\n};\nws.onclose = () => {\n y();\n};</script>"
+    patched = viewer._with_reconnect(page)
+    assert "connectTabWebSocket(pageId)" in patched and "mkRetry:" in patched
+    assert viewer._with_reconnect("<p>other player</p>") == "<p>other player</p>"

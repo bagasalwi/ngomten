@@ -56,6 +56,37 @@ SECURITY_HEADERS = {
 }
 
 
+# Steel's player never reconnects: a dropped cast connection (navigation inside TikTok, a new
+# tab, a network blip) leaves a frozen frame that ignores clicks. Reconnect while the tab exists.
+_CLOSE_ANCHOR = "ws.onclose = () => {"
+_RECONNECT = """ws.onclose = () => {
+                  const mkIntentional = Boolean(tabs[pageId] && tabs[pageId].intentionalClose);
+                  const mkKey = 'mkRetry:' + pageId;
+                  window[mkKey] = (window[mkKey] || 0) + 1;
+                  if (!mkIntentional && window[mkKey] <= 20 && (pageId === 'tab-discovery' || tabs[pageId])) {
+                      setTimeout(() => {
+                          const current = tabs[pageId] && tabs[pageId].websocket;
+                          if (pageId === 'tab-discovery' || !current || current.readyState === WebSocket.CLOSED) {
+                              if (tabs[pageId]) tabs[pageId].reconnecting = false;
+                              const next = connectTabWebSocket(pageId);
+                              if (pageId === 'tab-discovery' && next) tabDiscoveryWebSocket = next;
+                          }
+                      }, Math.min(500 * window[mkKey], 4000));
+                  }
+"""
+_OPEN_ANCHOR = "ws.onopen = () => {"
+_OPEN = """ws.onopen = () => {
+                  window['mkRetry:' + pageId] = 0;
+"""
+
+
+def _with_reconnect(html: str) -> str:
+    if html.count(_CLOSE_ANCHOR) != 1 or html.count(_OPEN_ANCHOR) != 1:
+        log("viewer.reconnect.unpatched")
+        return html
+    return html.replace(_CLOSE_ANCHOR, _RECONNECT, 1).replace(_OPEN_ANCHOR, _OPEN, 1)
+
+
 @router.get("/social-view/{token}/")
 def view_page(token: str, request: Request) -> HTMLResponse:
     _login_for(token)
@@ -67,6 +98,7 @@ def view_page(token: str, request: Request) -> HTMLResponse:
     for proto in ("ws", "wss"):
         html = html.replace(f"{proto}://{STEEL_DOMAIN}/v1/sessions/cast", f"{scheme}://{host}/social-view/{token}/cast")
     html = html.replace("<title>", "<title>Login TikTok · Mokusocial — ", 1) if "<title>" in html else html
+    html = _with_reconnect(html)
     return HTMLResponse(html, headers=SECURITY_HEADERS)
 
 
@@ -108,7 +140,7 @@ async def view_cast(websocket: WebSocket, token: str) -> None:
             ended = done.pop()
             failure = ended.exception() if not ended.cancelled() else None
             log("viewer.cast.closed", side="browser" if ended is tasks[0] else "steel",
-                code=upstream.close_code, error_class=type(failure).__name__ if failure else None)
+                ws_close=upstream.close_code, error_class=type(failure).__name__ if failure else None)
     except Exception as exc:  # noqa: BLE001 — the window closes; the login thread reports the outcome
         log("viewer.cast.failed", error_class=type(exc).__name__)
     finally:
