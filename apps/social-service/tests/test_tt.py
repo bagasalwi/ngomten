@@ -219,3 +219,20 @@ def test_viewer_page_reconnects_dropped_connections():
     patched = viewer._with_reconnect(page)
     assert "connectTabWebSocket(pageId)" in patched and "mkRetry:" in patched
     assert viewer._with_reconnect("<p>other player</p>") == "<p>other player</p>"
+
+
+def test_second_login_waits_for_the_first(api, fake):
+    gate = {"go": False}
+
+    def login(on_live_url):
+        on_live_url("http://steel.invalid/v1/sessions/debug")
+        while not gate["go"]:
+            time.sleep(0.02)
+        return [{"name": "sessionid", "value": "s"}], "UA"
+    fake["login"] = login
+    first = api.post("/tt/login", json={"username": "a"}, headers=H).json()
+    second = api.post("/tt/login", json={"username": "b"}, headers=H).json()
+    assert first["state"] == "needs_code"
+    assert second["state"] == "failed" and "sedang dipakai" in second["message"]
+    gate["go"] = True
+    assert api.get(f"/tt/login/{first['loginId']}", headers=H).json()["state"] == "connected"

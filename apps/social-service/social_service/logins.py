@@ -91,6 +91,14 @@ def get(login_id: str) -> Login | None:
         return _logins.get(login_id)
 
 
+def busy(platform: str) -> bool:
+    """Another login of this platform is still running (and someone is watching it)."""
+    sweep()
+    with _lock:
+        return any(item.platform == platform and item.state in ("waiting", "needs_code") and not item.abandoned()
+                   for item in _logins.values())
+
+
 def discard(login_id: str) -> None:
     with _lock:
         login = _logins.pop(login_id, None)
