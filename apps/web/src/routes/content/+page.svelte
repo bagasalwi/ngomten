@@ -7,9 +7,10 @@
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Kbd } from "$lib/components/ui/kbd/index.js";
@@ -21,10 +22,10 @@
   let { data } = $props();
 
   const stageTabs = [
-    { key: "all", label: "Semua" },
-    { key: "draft", label: "Draft" },
-    { key: "generated", label: "Siap render" },
-    { key: "rendered", label: "Dirender" },
+    { key: "all", label: "Semua", short: "Semua" },
+    { key: "draft", label: "Draft", short: "Draft" },
+    { key: "generated", label: "Siap render", short: "Siap" },
+    { key: "rendered", label: "Dirender", short: "Selesai" },
   ] as const;
   const stageLabel: Record<string, string> = workflowStageLabel;
   const stageColor: Record<string, string> = { draft: "secondary", generated: "blue", rendered: "green" };
@@ -158,6 +159,15 @@
     }
   }
 
+  type Download = { outputId: string; name: string; kind: "video" | "carousel" | "image"; stale: boolean; files: number; href: string };
+  /** "Video MP4", "Carousel · 8 PNG (ZIP)", "Gambar PNG". */
+  function downloadLabel(download: Download) {
+    if (download.kind === "video") return "Video MP4";
+    if (download.kind === "carousel") return `Carousel · ${download.files} PNG (ZIP)`;
+    return "Gambar PNG";
+  }
+  const downloadIcon = (download: Download) => (download.kind === "video" ? "video" : download.kind === "carousel" ? "carousel" : "image");
+
   onMount(() => {
     if ($page.url.searchParams.get("focus") === "search") searchInput?.focus();
     const observer = new IntersectionObserver(
@@ -175,57 +185,52 @@
   <title>Konten · Mokusocial</title>
 </svelte:head>
 
-<div data-slot="page" class="grid gap-6">
-  <PageHeader title="Konten">
-    {#snippet description()}
-      <span class="tabular-nums">{data.counts.all} konten · {data.counts.draft} draft · {data.counts.generated} siap render · {data.counts.rendered} dirender</span>
-    {/snippet}
+<div data-slot="page" class="grid gap-4">
+  <PageHeader title="Konten" description="Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya.">
     {#snippet actions()}
       <!-- Phones already have "+" in the top bar and "Buat" in the bottom nav. -->
       <Button href="/content/new" class="max-sm:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>
     {/snippet}
   </PageHeader>
 
-  <section class="flex flex-col gap-2 md:flex-row md:items-center" aria-label="Cari dan saring konten">
-    <div class="relative min-w-0 md:flex-1">
+  <!-- Toolbar: search and the stage filter (shadcn data table). -->
+  <section class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between" aria-label="Cari dan saring konten">
+    <div class="relative min-w-0 md:w-80 lg:w-96">
       <Label class="sr-only" for="content-search">Cari konten</Label>
-      <Icon name="search" size={18} class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
-      <Input id="content-search" bind:ref={searchInput} type="search" bind:value={searchTerm} oninput={onSearchInput} placeholder="Cari judul atau konteks" aria-keyshortcuts="/" autocomplete="off" class="bg-background pr-11 pl-10 [&::-webkit-search-cancel-button]:hidden" />
+      <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
+      <Input id="content-search" bind:ref={searchInput} type="search" bind:value={searchTerm} oninput={onSearchInput} placeholder="Cari judul atau konteks…" aria-keyshortcuts="/" autocomplete="off" class="bg-background h-9 pr-10 pl-8 [&::-webkit-search-cancel-button]:hidden" />
       {#if searchTerm}
-        <Button variant="ghost" size="icon-sm" class="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2" onclick={() => { searchTerm = ""; onSearchInput(); searchInput?.focus(); }} aria-label="Hapus pencarian"><Icon name="close" size={16} /></Button>
+        <Button variant="ghost" size="icon-sm" class="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2" onclick={() => { searchTerm = ""; onSearchInput(); searchInput?.focus(); }} aria-label="Hapus pencarian"><Icon name="close" size={14} /></Button>
       {:else}
-        <Kbd class="absolute top-1/2 right-3 -translate-y-1/2 max-md:hidden" aria-hidden="true">/</Kbd>
+        <Kbd class="absolute top-1/2 right-2.5 -translate-y-1/2 max-md:hidden" aria-hidden="true">/</Kbd>
       {/if}
     </div>
-    <nav class="bg-muted text-foreground/70 flex h-9 max-w-full items-center overflow-x-auto rounded-lg p-[3px] [scrollbar-width:none] max-md:w-full" aria-label="Saring tahap">
+    <nav class="bg-muted text-muted-foreground grid h-9 grid-cols-4 items-center rounded-lg p-[3px] md:inline-flex" aria-label="Saring tahap">
       {#each stageTabs as tab (tab.key)}
         {@const active = data.stage === tab.key}
         <a href={listUrl(tab.key, data.q || "")} data-sveltekit-noscroll data-sveltekit-keepfocus aria-current={active ? "page" : undefined} data-active={active || undefined}
-          class="data-active:bg-background data-active:text-foreground focus-visible:ring-ring/50 hover:text-foreground inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-[3px] data-active:shadow-sm max-md:flex-1">
-          {tab.label}<span class="bg-foreground/10 rounded-full px-1.5 text-xs tabular-nums">{data.counts[tab.key]}</span>
+          aria-label={`${tab.label}, ${data.counts[tab.key]} konten`}
+          class="data-active:bg-background data-active:text-foreground focus-visible:ring-ring/50 hover:text-foreground inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-[3px] data-active:shadow-sm">
+          <span class="truncate"><span class="sm:hidden">{tab.short}</span><span class="max-sm:hidden">{tab.label}</span></span>
+          <span class="tabular-nums text-xs opacity-70 max-sm:hidden">{data.counts[tab.key]}</span>
         </a>
       {/each}
     </nav>
   </section>
 
-  <Card.Root class="gap-0 py-0" role="region" aria-labelledby="results-title">
-    <Card.Header class="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b py-3">
-      <h2 id="results-title" class="flex min-w-0 items-baseline gap-2 text-base font-medium">
-        <span class="truncate">{#if data.q}Hasil untuk "{data.q}"{:else if data.stage !== "all"}{stageTabs.find((tab) => tab.key === data.stage)?.label}{:else}Semua konten{/if}</span>
-        <span class="text-muted-foreground font-normal tabular-nums">{data.total}</span>
-      </h2>
-      <div class="flex items-center gap-2">
-        {#if selectedIds.size > 0}
-          <span class="text-muted-foreground text-sm">{selectedIds.size} dipilih</span>
-          <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={deleteSelected} disabled={isDeletingSelection}>
-            <Icon name="trash" size={15} />{isDeletingSelection ? "Menghapus…" : "Hapus"}
-          </Button>
-        {:else if isFiltered}
-          <Button variant="ghost" size="sm" onclick={clearFilters}>Tampilkan semua</Button>
-        {/if}
-      </div>
-    </Card.Header>
+  {#if selectedIds.size > 0}
+    <!-- Bulk actions for the checked rows. -->
+    <div class="bg-muted/60 flex min-h-11 items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk konten terpilih">
+      <span class="font-medium tabular-nums">{selectedIds.size} dipilih</span>
+      <Button variant="ghost" size="sm" onclick={() => (selectedIds = new Set())}>Batal</Button>
+      <Button variant="outline" size="sm" class="text-destructive hover:text-destructive ms-auto" onclick={deleteSelected} disabled={isDeletingSelection}>
+        <Icon name="trash" size={15} />{isDeletingSelection ? "Menghapus…" : "Hapus"}
+      </Button>
+    </div>
+  {/if}
 
+  <div class="bg-card overflow-hidden rounded-lg border" role="region" aria-labelledby="results-title">
+    <h2 id="results-title" class="sr-only">{#if data.q}Hasil untuk "{data.q}"{:else}{stageTabs.find((tab) => tab.key === data.stage)?.label} konten{/if}, {data.total}</h2>
     {#if contentItems.length === 0}
       <Empty.Root class="border-0">
         <Empty.Header>
@@ -247,41 +252,100 @@
         </Empty.Content>
       </Empty.Root>
     {:else}
-      <div class="flex items-center gap-3 border-b px-4 py-2 sm:px-6">
-        <Checkbox id="content-select-all" class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} />
-        <Label for="content-select-all" class="text-muted-foreground min-h-9 font-normal">Pilih semua yang tampil</Label>
+      <Table.Root class="table-fixed">
+        <Table.Header class="bg-muted/40">
+          <Table.Row class="hover:bg-transparent">
+            <Table.Head class="w-10 ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} aria-label="Pilih semua yang tampil" /></Table.Head>
+            <Table.Head>Konten</Table.Head>
+            <Table.Head class="w-32 max-md:hidden">Tahap</Table.Head>
+            <Table.Head class="w-28 max-lg:hidden">Output</Table.Head>
+            <Table.Head class="w-24 max-lg:hidden">Diperbarui</Table.Head>
+            <Table.Head class="w-[5.5rem] pe-3 text-end sm:w-40"><span class="sr-only">Aksi</span></Table.Head>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
+          {#each contentItems as content (content.id)}
+            {@const selected = selectedIds.has(content.id)}
+            {@const downloads = (content.downloads || []) as Download[]}
+            {@const updated = new Date(content.updatedAt || content.createdAt)}
+            <Table.Row data-state={selected ? "selected" : undefined}>
+              <Table.Cell class="ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.title}`} /></Table.Cell>
+              <Table.Cell class="py-2.5 whitespace-normal">
+                <a href="/content/{content.id}" class="group flex min-w-0 items-center gap-3 no-underline">
+                  <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
+                  <span class="grid min-w-0 gap-0.5">
+                    <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{content.title}</strong>
+                    <span class="text-muted-foreground truncate text-[13px] max-sm:hidden">
+                      <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:")}{" · "}<span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
+                    </span>
+                    <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:hidden">
+                      <StatusBadge tone={TONE_FROM_COLOR[stageColor[content.stage] || "secondary"]} label={stageLabel[content.stage] || content.stage} />
+                      <span class="capitalize">{content.sourceType}</span>
+                      <span aria-hidden="true">·</span>
+                      <time datetime={updated.toISOString()}>{formatDate(updated)}</time>
+                    </span>
+                    <span class="text-muted-foreground flex items-center gap-1.5 text-xs max-sm:hidden lg:hidden">
+                      <StatusBadge tone={TONE_FROM_COLOR[stageColor[content.stage] || "secondary"]} label={stageLabel[content.stage] || content.stage} class="md:hidden" />
+                      <time datetime={updated.toISOString()}>{formatDate(updated)}</time>
+                    </span>
+                  </span>
+                </a>
+              </Table.Cell>
+              <Table.Cell class="max-md:hidden"><StatusBadge tone={TONE_FROM_COLOR[stageColor[content.stage] || "secondary"]} label={stageLabel[content.stage] || content.stage} /></Table.Cell>
+              <Table.Cell class="text-muted-foreground tabular-nums max-lg:hidden">
+                {#if content.outputCount}<span class="text-foreground">{content.renderedCount}</span>/{content.outputCount} dirender{:else}Belum ada{/if}
+              </Table.Cell>
+              <Table.Cell class="text-muted-foreground max-lg:hidden"><time datetime={updated.toISOString()}>{formatDate(updated)}</time></Table.Cell>
+              <Table.Cell class="pe-3">
+                <div class="flex items-center justify-end gap-1">
+                  {#if downloads.length === 1}
+                    <a href={downloads[0].href} download class={buttonVariants({ variant: "outline", size: "sm", class: "relative max-sm:size-9 max-sm:px-0" })} title={downloads[0].stale ? `Download ${downloadLabel(downloads[0])} · render lama: desainnya sudah diubah sejak dirender` : `Download ${downloadLabel(downloads[0])}`} aria-label={`Download ${downloadLabel(downloads[0])}${downloads[0].stale ? " (render lama)" : ""}: ${content.title}`}>
+                      <Icon name="download" size={15} /><span class="max-sm:hidden">Download</span>
+                      {#if downloads[0].stale}<span class="bg-amber-500 absolute top-1 right-1 size-1.5 rounded-full" aria-hidden="true"></span>{/if}
+                    </a>
+                  {:else if downloads.length > 1}
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger data-download-menu class={buttonVariants({ variant: "outline", size: "sm", class: "max-sm:size-9 max-sm:px-0" })} aria-label={`Download hasil render: ${content.title}`}>
+                        <Icon name="download" size={15} /><span class="max-sm:hidden">Download</span><span class="text-muted-foreground tabular-nums text-xs max-sm:hidden">{downloads.length}</span>
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Content align="end" class="w-72">
+                        <DropdownMenu.Label>Hasil render</DropdownMenu.Label>
+                        {#each downloads as download (download.outputId)}
+                          <DropdownMenu.Item>
+                            {#snippet child({ props })}
+                              <a {...props} href={download.href} download>
+                                <Icon name={downloadIcon(download)} />
+                                <span class="grid min-w-0 flex-1"><span class="truncate">{download.name}</span><span class="text-muted-foreground text-xs">{downloadLabel(download)}{#if download.stale} · <span class="text-amber-600 dark:text-amber-400">render lama</span>{/if}</span></span>
+                              </a>
+                            {/snippet}
+                          </DropdownMenu.Item>
+                        {/each}
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Root>
+                  {/if}
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: "text-muted-foreground size-9" })} aria-label={`Opsi ${content.title}`} disabled={deletingId === content.id}>
+                      <Icon name={deletingId === content.id ? "refresh" : "more"} size={16} class={deletingId === content.id ? "animate-spin" : ""} />
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content align="end" class="w-48">
+                      <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/content/{content.id}"><Icon name="pen" />Buka editor</a>{/snippet}</DropdownMenu.Item>
+                      {#if content.sourceUrl}
+                        <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
+                      {/if}
+                      <DropdownMenu.Separator />
+                      <DropdownMenu.Item variant="destructive" onSelect={() => deleteOne(content.id, content.title)}><Icon name="trash" />Hapus</DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Root>
+                </div>
+              </Table.Cell>
+            </Table.Row>
+          {/each}
+        </Table.Body>
+      </Table.Root>
+      <div bind:this={loadMoreSentinel} class="text-muted-foreground flex min-h-12 items-center justify-between gap-3 border-t px-3 py-2 text-sm" aria-live="polite">
+        <span class="tabular-nums">{contentItems.length} dari {data.total} konten{#if isFiltered} · <button type="button" class="hover:text-foreground underline underline-offset-4" onclick={clearFilters}>tampilkan semua</button>{/if}</span>
+        {#if hasMore}<Button variant="outline" size="sm" onclick={loadMore} disabled={isLoadingMore}>{isLoadingMore ? "Memuat…" : "Muat lagi"}</Button>{/if}
       </div>
-      <ul class="divide-y">
-        {#each contentItems as content (content.id)}
-          {@const selected = selectedIds.has(content.id)}
-          <li class={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:px-6", selected && "bg-muted/50")}>
-            <Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.title}`} />
-            <a href="/content/{content.id}" class="group flex min-w-0 items-center gap-3 no-underline">
-              <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
-              <span class="grid min-w-0 gap-0.5">
-                <strong class="group-hover:text-primary text-sm font-medium group-hover:underline max-sm:line-clamp-2 sm:truncate">{content.title}</strong>
-                {#if content.context}<span class="text-muted-foreground max-w-[70ch] truncate text-sm max-sm:hidden">{content.context}</span>{/if}
-                <small class="text-muted-foreground text-xs">
-                  <span class="capitalize">{content.sourceType}</span>
-                  {#if content.createdBy?.startsWith("srcmon:")}· <span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}
-                  · {content.outputCount ? `${content.renderedCount}/${content.outputCount} output dirender` : "Belum ada output"}
-                  · <time datetime={new Date(content.updatedAt || content.createdAt).toISOString()}>{formatDate(content.updatedAt || content.createdAt)}</time>
-                </small>
-              </span>
-            </a>
-            <StatusBadge tone={TONE_FROM_COLOR[stageColor[content.stage] || "secondary"]} label={stageLabel[content.stage] || content.stage} class="max-sm:col-start-2 max-sm:justify-self-start" />
-            <!-- Delete is a quiet secondary action; it only turns red when pointed at. -->
-            <Button variant="ghost" size="icon" class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1" onclick={() => deleteOne(content.id, content.title)} disabled={deletingId === content.id} aria-label={`Hapus ${content.title}`} title="Hapus konten">
-              <Icon name={deletingId === content.id ? "refresh" : "trash"} size={16} class={deletingId === content.id ? "animate-spin" : ""} />
-            </Button>
-          </li>
-        {/each}
-      </ul>
-      {#if hasMore}
-        <div bind:this={loadMoreSentinel} class="flex justify-center border-t px-6 py-3" aria-live="polite">
-          <Button variant="outline" onclick={loadMore} disabled={isLoadingMore}>{isLoadingMore ? "Memuat…" : "Muat lagi"}</Button>
-        </div>
-      {/if}
     {/if}
-  </Card.Root>
+  </div>
 </div>

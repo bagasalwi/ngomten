@@ -2,6 +2,7 @@ import { db, schema } from "@mokusocial/database";
 import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { WorkflowStage } from "$lib/workflow";
 import { thumbnailAssetIds } from "./content-thumbnails";
+import { contentDownloads } from "./render-downloads";
 
 export type StageFilter = WorkflowStage | "all";
 export const STAGE_FILTERS: StageFilter[] = ["all", "draft", "generated", "rendered"];
@@ -66,12 +67,18 @@ export async function listContents(query: ContentListQuery) {
     counts[row.stage] = row.total;
     counts.all += row.total;
   }
-  const thumbs = await thumbnailAssetIds(rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  const [thumbs, downloads] = await Promise.all([thumbnailAssetIds(ids), contentDownloads(ids)]);
   const contents = rows.map((row) => ({
     ...row,
     isProcessing: ["ingesting", "preparing", "rendering"].includes(row.contentStatus || ""),
     /** Asset for /api/assets/<id>/thumbnail, or null when the content has no media yet. */
     thumbAssetId: thumbs.get(row.id) ?? null,
+    /** Rendered outputs to download from the list (/api/outputs/<id>/download: a file, or a ZIP of slides). */
+    downloads: (downloads.get(row.id) || []).map((download) => ({
+      outputId: download.outputId, name: download.name, kind: download.kind, stale: download.stale,
+      files: download.files.length, href: `/api/outputs/${download.outputId}/download`,
+    })),
   }));
   const total = counts[query.stage || "all"];
   const nextOffset = queries.offset + contents.length;
