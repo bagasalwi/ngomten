@@ -21,15 +21,26 @@ def base_url() -> str:
     return os.environ.get("STEEL_BASE_URL", "http://127.0.0.1:3022").rstrip("/")
 
 
+def _answers(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=3) as response:
+            return response.status < 500
+    except Exception:  # noqa: BLE001 — not up yet
+        return False
+
+
 def _ready(timeout: float) -> bool:
+    """The API and its Chromium answer, and Steel has finished preparing the first page.
+
+    Steel's API answers before its own browser launch has finished attaching to the first
+    page; a session requested in that window breaks the launch (the login fails at once).
+    """
+    cdp = os.environ.get("STEEL_CDP_URL", "http://127.0.0.1:9222").rstrip("/") + "/json/version"
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        try:
-            with urllib.request.urlopen(base_url() + "/v1/sessions/debug", timeout=3) as response:
-                if response.status < 500:
-                    return True
-        except Exception:  # noqa: BLE001 — not up yet
-            pass
+        if _answers(base_url() + "/v1/sessions/debug") and _answers(cdp):
+            time.sleep(float(os.environ.get("STEEL_SETTLE_SECONDS", "4")))
+            return True
         time.sleep(1)
     return False
 
