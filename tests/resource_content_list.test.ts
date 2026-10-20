@@ -68,3 +68,38 @@ describe("bounded content library SQL", () => {
     } finally { sqlite.close(); }
   });
 });
+
+describe("content list kind filter and sort", () => {
+  function kinds() {
+    const sqlite = new Database(":memory:");
+    sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+      CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT);
+      INSERT INTO contents (id,workspace_id,title,content_status,created_at,updated_at) VALUES
+        ('reel','ws_a','r','generated','2026-10-01','2026-10-09'),('car','ws_a','c','generated','2026-10-02','2026-10-03'),
+        ('img','ws_a','i','generated','2026-10-03','2026-10-04'),('none','ws_a','n','draft','2026-10-04','2026-10-05');
+      INSERT INTO content_outputs VALUES ('r1','reel','ready','video','{}'),('c1','car','ready','carousel','{"imageMode":"carousel"}'),
+        ('i1','img','rendered','carousel','{"imageMode":"single"}'),('i2','img','ready','video',NULL);`);
+    return sqlite;
+  }
+  it("keeps contents that have an output of the kind, in counts too", () => {
+    const sqlite = kinds();
+    try {
+      const ids = (kind: any) => rows(sqlite, listing.buildContentListQueries({ workspaceId: "ws_a", kind }).page).map((row) => row.id);
+      expect(ids("reel")).toEqual(["img", "reel"]);
+      expect(ids("carousel")).toEqual(["car"]);
+      expect(ids("image")).toEqual(["img"]);
+      expect(ids("all")).toEqual(["none", "img", "car", "reel"]);
+      expect(rows(sqlite, listing.buildContentListQueries({ workspaceId: "ws_a", kind: "image" }).counts).reduce((sum, row) => sum + row.total, 0)).toBe(1);
+    } finally { sqlite.close(); }
+  });
+  it("sorts oldest first or by the last update", () => {
+    const sqlite = kinds();
+    try {
+      const ids = (sort: any) => rows(sqlite, listing.buildContentListQueries({ workspaceId: "ws_a", sort }).page).map((row) => row.id);
+      expect(ids("oldest")).toEqual(["reel", "car", "img", "none"]);
+      expect(ids("updated")).toEqual(["reel", "none", "img", "car"]);
+      expect(listing.parseSort("x")).toBe("newest");
+      expect(listing.parseKind("reel")).toBe("reel");
+    } finally { sqlite.close(); }
+  });
+});

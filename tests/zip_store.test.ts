@@ -26,3 +26,23 @@ test("download names are safe file stems", () => {
   expect(fileStem('Reels: "Ichigo/Uryu".mp4', "x")).toBe("Reels Ichigo Uryu");
   expect(fileStem("  ...  ", "video-out_1")).toBe("video-out_1");
 });
+
+test("a streamed ZIP (data descriptors) opens with unzip, folders and bytes intact", async () => {
+  const { zipStream } = await import("../apps/web/src/lib/server/zip");
+  const files = [
+    { name: "Ichigo × Uryu/Classic White Reel.mp4", data: new Uint8Array(200_000).map((_, i) => (i * 7) % 256) },
+    { name: "Ichigo × Uryu/Carousel 01.png", data: new Uint8Array(5000).map((_, i) => i % 13) },
+    { name: "Spider-Man/Reel.mp4", data: new Uint8Array(0) },
+  ];
+  // Each file arrives in several chunks, like a storage stream.
+  const stream = zipStream(files.map((file) => ({ name: file.name, open: async () => new ReadableStream<Uint8Array>({
+    start(controller) { for (let i = 0; i < file.data.length; i += 65536) controller.enqueue(file.data.slice(i, i + 65536)); controller.close(); },
+  }) })));
+  const dir = await mkdtemp(join(tmpdir(), "zip-stream-"));
+  const path = join(dir, "bulk.zip");
+  await writeFile(path, new Uint8Array(await new Response(stream).arrayBuffer()));
+  expect(Bun.spawnSync(["unzip", "-t", path]).exitCode).toBe(0);
+  expect(Bun.spawnSync(["unzip", "-Z1", path]).stdout.toString().trim().split("\n")).toEqual(files.map((file) => file.name));
+  const first = Bun.spawnSync(["unzip", "-p", path, files[0].name]).stdout;
+  expect(Buffer.compare(Buffer.from(first), Buffer.from(files[0].data))).toBe(0);
+});

@@ -6,7 +6,14 @@ import { and, asc, eq, inArray } from "drizzle-orm";
  * use their newest batch), slides in order, one file for a video. The content list's download
  * menu and /api/outputs/<id>/download share it.
  */
-export interface RenderFile { storageKey: string; filename: string; mimeType: string }
+export interface RenderFile {
+  storageKey: string;
+  /** "<content title> - <output name>.mp4", for a download on its own. */
+  filename: string;
+  /** "<output name>.mp4", inside a folder named after the content (bulk ZIP). */
+  shortName: string;
+  mimeType: string;
+}
 export interface OutputDownload {
   outputId: string;
   name: string;
@@ -42,10 +49,11 @@ function downloadsFor(output: OutputRow, assets: AssetRow[]): OutputDownload | n
   const title = fileStem(output.contentTitle || "", "").slice(0, 80).trim();
   const stem = fileStem([title, output.name || ""].filter(Boolean).join(" - "), `${isVideo ? "video" : "slide"}-${output.id}`);
   const chosen = isVideo ? active.slice(0, 1) : active;
+  const short = fileStem(output.name || "", isVideo ? "Video" : "Slide");
   const files = chosen.map((asset, index) => {
     const ext = asset.mimeType === "video/webm" ? "webm" : asset.mimeType === "video/mp4" || asset.type === "video" ? "mp4" : asset.mimeType === "image/jpeg" ? "jpg" : "png";
-    const filename = chosen.length > 1 ? `${stem} ${String(index + 1).padStart(2, "0")}.${ext}` : `${stem}.${ext}`;
-    return { storageKey: asset.storageKey, filename, mimeType: asset.mimeType };
+    const suffix = chosen.length > 1 ? ` ${String(index + 1).padStart(2, "0")}.${ext}` : `.${ext}`;
+    return { storageKey: asset.storageKey, filename: `${stem}${suffix}`, shortName: `${short}${suffix}`, mimeType: asset.mimeType };
   });
   return { outputId: output.id, name: output.name || stem, fileStem: stem, kind, stale: output.status !== "rendered", files };
 }

@@ -7,7 +7,7 @@ import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema } from "@mokusocial/shared";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
-import { listContents, parseStage } from "$lib/server/content-list";
+import { listContents, parseKind, parseSort, parseStage } from "$lib/server/content-list";
 import { isLayerChoice, parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
@@ -53,12 +53,14 @@ export const GET: RequestHandler = async ({ url, locals }) => {
   const isPaginated = Number.isFinite(requestedLimit) && requestedLimit > 0;
   const stage = parseStage(url.searchParams.get("stage"));
   const q = url.searchParams.get("q") || "";
+  const kind = parseKind(url.searchParams.get("kind"));
+  const sort = parseSort(url.searchParams.get("sort"));
   if (isPaginated) {
     const offset = Math.max(Math.floor(Number(url.searchParams.get("offset")) || 0), 0);
-    return json(await listContents({ workspaceId: workspace.id, stage, q, offset, limit: Math.min(Math.floor(requestedLimit), 50) }));
+    return json(await listContents({ workspaceId: workspace.id, stage, kind, sort, q, offset, limit: Math.min(Math.floor(requestedLimit), 50) }));
   }
   // Default to a bounded page; clients can continue using nextOffset/hasMore.
-  return json(await listContents({ workspaceId: workspace.id, stage, q, offset: 0, limit: 24 }));
+  return json(await listContents({ workspaceId: workspace.id, stage, kind, sort, q, offset: 0, limit: 24 }));
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
