@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 TTL_SECONDS = 15 * 60
+# A login nobody polls any more (dialog or tab closed, connection lost) is given up.
+ABANDON_SECONDS = 90
 
 
 @dataclass
@@ -27,6 +29,8 @@ class Login:
     result: dict = field(default_factory=dict)   # connected: session + profile (secret, never logged)
     context: dict = field(default_factory=dict)  # private resume data (username, password, settings)
     created: float = field(default_factory=time.monotonic)
+    # Last time someone asked about this login (the web app polls while its dialog is open).
+    seen: float = field(default_factory=time.monotonic)
     changed: threading.Condition = field(default_factory=threading.Condition)
     code: str = ""
     code_event: threading.Event = field(default_factory=threading.Event)
@@ -46,6 +50,12 @@ class Login:
                 if remaining <= 0:
                     return
                 self.changed.wait(remaining)
+
+    def touch(self) -> None:
+        self.seen = time.monotonic()
+
+    def abandoned(self) -> bool:
+        return time.monotonic() - self.seen > ABANDON_SECONDS
 
     def public(self) -> dict:
         """What the web app may see (no secrets except the session on `connected`, sent once)."""

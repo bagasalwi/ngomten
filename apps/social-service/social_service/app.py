@@ -125,9 +125,11 @@ def tt_login_status(login_id: str) -> dict:
     login = logins.get(login_id)
     if not login or login.platform != "tiktok":
         raise HTTPException(status_code=404, detail="login not found")
+    login.touch()
     # Long poll: answers when the state changes (live view ready, connected) or after 15 s.
     before = (login.state, login.view_url)
     login.wait_change(15.0, lambda item: (item.state, item.view_url) != before)
+    login.touch()
     return login.public()
 
 

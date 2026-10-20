@@ -66,6 +66,8 @@ def fake(monkeypatch, tmp_path):
     auth = types.SimpleNamespace(open_browser=None)
 
     def open_login_session(proxy=None, timeout=None, should_stop=None, on_live_url=None):
+        if state.get("pass_stop"):
+            return state["login"](on_live_url, should_stop)
         return state["login"](on_live_url)
     auth.open_login_session = open_login_session
     autotok = types.SimpleNamespace(Account=FakeAccount)
@@ -123,6 +125,30 @@ def test_login_timeout_message(api, fake):
     fake["login"] = login
     body = api.post("/tt/login", json={"username": "m"}, headers=H).json()
     assert body["state"] == "timeout" and "habis" in body["message"]
+
+
+def test_unwatched_login_is_cancelled(api, fake, monkeypatch):
+    monkeypatch.setattr(logins, "ABANDON_SECONDS", 0.2)
+    released = []
+    monkeypatch.setattr(steel, "release", lambda: released.append(True))
+
+    def login(on_live_url, should_stop):
+        on_live_url("http://steel.invalid/v1/sessions/debug")
+        for _ in range(200):
+            if should_stop():
+                raise LoginError("login cancelled")
+            time.sleep(0.02)
+        return [{"name": "sessionid", "value": "s"}], "UA"
+    fake["login"], fake["pass_stop"] = login, True
+    first = api.post("/tt/login", json={"username": "m"}, headers=H).json()
+    login_id = first["loginId"]
+    for _ in range(100):
+        item = logins.get(login_id)
+        if item is None or item.state == "failed":
+            break
+        time.sleep(0.02)
+    assert item is None or (item.state == "failed" and "dibatalkan" in item.message)
+    assert released
 
 
 def test_viewer_gateway(api, fake, monkeypatch):

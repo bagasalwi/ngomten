@@ -69,11 +69,15 @@ def _run_login(login: logins.Login, name: str, proxy: str | None) -> None:
             log("tt.login.live_view", login=login.id)
 
         cookies, user_agent = auth.open_login_session(proxy=proxy or None, timeout=LOGIN_TIMEOUT_SECONDS,
-                                                      should_stop=lambda: logins.get(login.id) is None, on_live_url=on_live_url)
+                                                      should_stop=lambda: logins.get(login.id) is None or login.abandoned(), on_live_url=on_live_url)
         account = autotok.Account(name=name, cookies=cookies, user_agent=user_agent, proxy=proxy or None)
         login.update(state="connected", kind="", view_url="", result={"account": account.to_dict(), "username": name})
         log("tt.login.connected", login=login.id)
     except Exception as exc:  # noqa: BLE001
+        if login.abandoned() or logins.get(login.id) is None:
+            login.update(state="failed", view_url="", message="Login dibatalkan.")
+            log("tt.login.cancelled", login=login.id)
+            return
         timed_out = "timed out" in str(exc).lower()
         message = ("Waktu login habis (10 menit). Mulai lagi." if timed_out else
                    "Jendela login ditutup sebelum selesai." if isinstance(exc, errors.LoginError) else

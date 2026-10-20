@@ -148,6 +148,8 @@
         if (body.viewUrl) { ttViewUrl = body.viewUrl; ttState = "window"; }
         body = (await call(`/api/social/tiktok/login/${ttLoginId}`)).body;
       }
+      // The dialog was closed while waiting: stop the login (the server browser closes).
+      if (ttLoginId) { await fetch(`/api/social/tiktok/login/${ttLoginId}`, { method: "DELETE" }).catch(() => {}); ttLoginId = ""; ttState = "idle"; }
     } finally { ttBusy = false; }
   }
   async function closeTiktok(open: boolean) {
@@ -168,6 +170,8 @@
     ? codeVia === "totp" ? "Buka aplikasi autentikator (Google Authenticator, dll.) dan masukkan kode 6 digit." : "Masukkan kode yang dikirim Instagram lewat SMS."
     : codeVia === "email" ? "Instagram mengirim kode keamanan ke email akun ini." : "Instagram mengirim kode keamanan lewat SMS.");
 </script>
+
+<svelte:window onpagehide={() => { if (ttLoginId && ttState !== "done") fetch(`/api/social/tiktok/login/${ttLoginId}`, { method: "DELETE", keepalive: true }).catch(() => {}); }} />
 
 <svelte:head><title>Akun publikasi · Mokusocial</title></svelte:head>
 

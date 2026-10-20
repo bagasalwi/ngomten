@@ -112,6 +112,9 @@ TikTok's login needs a real browser window, and the server has no screen.
    are returned to the web app and saved encrypted.
 4. **Fallback (always available):** "Tempel session". Paste `sessionid` and `tt-target-idc` from
    a browser that is already logged in. The session is checked once (`check_session`).
+5. **Cancelling:** closing the dialog (or the tab) cancels the login. As a safety net,
+   social-service cancels any login that nobody has polled for 90 seconds
+   (`logins.ABANDON_SECONDS`), so Steel never keeps running for an abandoned window.
 
 The reverse proxy must forward `/social-view/*` to `127.0.0.1:3021` (Caddy handles websockets).
 Then set `SOCIAL_TIKTOK_WINDOW=1`; until then the dialog offers "Tempel session" only.
@@ -178,8 +181,8 @@ Publishing uses autotok's HTTP upload: chunks go straight from the server to Tik
 
 ## Reverse proxy for the TikTok login window
 
-Proposed `Caddyfile` change, inside the `mokusocial.mokultur.com` block, before the main
-`reverse_proxy`. Not applied without approval:
+`Caddyfile` route, inside the `mokusocial.mokultur.com` block, before the main
+`reverse_proxy` (applied on prod 2026-10-20):
 
 ```
 	handle /social-view/* {
