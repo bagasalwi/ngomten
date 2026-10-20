@@ -57,4 +57,5 @@ def release() -> None:
         _users = max(0, _users - 1)
         if _users == 0 and os.environ.get("STEEL_ON_DEMAND", "1") == "1":
             _systemctl("stop")
+            _systemctl("reset-failed")
             log("steel.stopped")

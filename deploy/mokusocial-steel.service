@@ -24,6 +24,10 @@ ExecStartPre=/bin/rm -f /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chr
 ExecStart=/usr/bin/node api/build/index.js
 # Stop Chromium with Node (the whole cgroup), so no browser outlives a login.
 KillMode=control-group
+# Steel's Node ignores SIGTERM and the Chromium profile is throwaway: kill at once, a normal stop.
+TimeoutStopSec=5
+KillSignal=SIGKILL
+SuccessExitStatus=SIGKILL SIGTERM 143 137
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
