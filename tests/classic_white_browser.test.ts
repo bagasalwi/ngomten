@@ -68,6 +68,15 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
     const headlineLayer = page.getByRole("button", { name: /^Geser judul/ });
     await headlineLayer.waitFor({ timeout: 15000 });
     for (const name of [/^Geser logo/, /^Geser video/, /^Geser badge kategori/, /^Geser sumber/, /^Geser footer/]) await page.getByRole("button", { name }).waitFor();
+    // A click on an element opens its task in the panel (Lainnya first, so each switch shows).
+    const activeTask = () => page.locator(".studio-rail button[data-active]").first().getAttribute("data-task-id");
+    for (const [name, task] of [[/^Geser logo/, "logo"], [/^Geser badge kategori/, "kategori"], [/^Geser sumber/, "sumber"], [/^Geser footer/, "footer"], [/^Geser judul/, "judul"]] as const) {
+      await openTask(page, "Lainnya");
+      await page.getByRole("button", { name }).click();
+      await page.waitForFunction((id: string) => document.querySelector(".studio-rail button[data-active]")?.getAttribute("data-task-id") === id, task);
+      expect(await activeTask()).toBe(task);
+    }
+    await page.keyboard.press("Escape");
     // Unmoved: no transform anywhere in the Classic White markup.
     expect(await page.locator('[data-cw-part="headline"]').evaluate((el: HTMLElement) => el.style.transform)).toBe("");
 

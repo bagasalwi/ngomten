@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { requestPartTask } from "$lib/editor-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -215,7 +216,7 @@
   $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
   $: mediaVisible = asset ? onCanvas(mediaBox) : null;
   $: selBox = selected === "card" ? cardBox : selected === "logo" ? logoBox : selected === "media" ? mediaVisible : selected === "lyrics" && c.lyricsVisible ? lyricsBox : null;
-  const select = (part: MusicPart | null) => musicSelection.set(part);
+  const select = (part: MusicPart | null) => { musicSelection.set(part); if (part) requestPartTask(stage, part); };
   const inside = (event: PointerEvent, b: { left: number; top: number; width: number; height: number } | null) => {
     if (!b || !stage) return false;
     const rect = stage.getBoundingClientRect(), k = 1080 / rect.width;

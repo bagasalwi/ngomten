@@ -5,12 +5,16 @@
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { imageSlots, type ImageSlotController } from "$lib/image-slots";
   import ImageSlotOutline from "./ImageSlotOutline.svelte";
+  import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   export let input: EditorialInput;
   /**
    * The main editor preview's image slots (click to select, paste or drop an image); the document
    * then marks its slots and shows placeholders. Thumbnails and renders leave it null.
    */
   export let slots: ImageSlotController | null = null;
+  /** The editor's main preview: a click on the title, badge, source, logo… opens that panel task. */
+  export let tasks = false;
+  $: clickable = tasks || Boolean(slots);
   // The active workspace's logos, handles and texts, unless the caller passes its own.
   const workspaceBrand = useWorkspaceBrand();
   $: brandInput = brandEditorialInput(input.brand ?? $workspaceBrand);
@@ -19,7 +23,7 @@
   $: footerUrl = input.footerUrl ?? brandInput.footerUrl;
   // The embedded fonts load by URL (cached once) instead of about 480 KB of data URIs per document;
   // withLiveBody lets the frame take body changes without a new document.
-  $: previewHtml = withLiveBody(linkEmbeddedFonts(isPopCultureReel(input.design) ? renderEditorialHtml({ ...input, brand: brandInput.brand, logoUrl, footerUrl }) : input.design === "ranking-list" ? renderImageSlideHtml({
+  $: previewHtml = withLiveBody((clickable ? withPreviewTasks : (html: string) => html)(linkEmbeddedFonts(isPopCultureReel(input.design) ? renderEditorialHtml({ ...input, brand: brandInput.brand, logoUrl, footerUrl }) : input.design === "ranking-list" ? renderImageSlideHtml({
     // Ranking List: the whole slide content, with a still and a title logo per row.
     design: "ranking-list", content: input.content || {}, images: { rows: input.rowImageUrls, rowLogos: input.rowLogoUrls },
     logoUrl, logoAltUrl, footerUrl, brand: brandInput.brand, style: input.style || {}, imageSlots: Boolean(slots),
@@ -30,7 +34,7 @@
     logoUrl, logoAltUrl, footerUrl, brand: brandInput.brand, style: input.style || {},
     // The slide's image, inset, sources and custom footer: `slides.<slideId>.<key>`.
     imageSlots: Boolean(slots), slideId: input.slideId,
-  })));
+  }))));
   // The frame runs its own layout scripts (opaque origin): liveDocument posts body changes to it and
   // holds changes back while typing. The attribute carries the first document (server render).
   let srcdoc: string | undefined;
@@ -48,7 +52,7 @@
 </script>
 
 <svelte:window on:message={onMessage} />
-<iframe bind:this={frame} title="Preview template" sandbox="allow-scripts" {srcdoc} use:liveDocument={{ html: previewHtml }} use:imageSlots={{ controller: slots }} class="editorial-preview-frame"></iframe>
+<iframe bind:this={frame} title="Preview template" sandbox="allow-scripts" {srcdoc} use:liveDocument={{ html: previewHtml }} use:imageSlots={{ controller: slots }} use:previewTasks={clickable} class="editorial-preview-frame"></iframe>
 {#if slots}<ImageSlotOutline controller={slots} />{/if}
 
 <style>

@@ -5,7 +5,7 @@
   import { IMAGE_DESIGNS, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
-  import { onMount, setContext, tick } from "svelte";
+  import { onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
   import { writable } from "svelte/store";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
@@ -572,12 +572,18 @@
     getOutputRenderState(output, renderFilesFor(output, assets).length > 0, isRendering && renderingOutputId === output.id),
   ])));
   let outputMetas = $derived(new Map(outputs.map((output) => [output.id, outputMeta(output, data.slides || [])])));
+  // Keeps ?output= on the open output. It reads the address bar, not $page, without tracking:
+  // replaceState updates the page store, and a tracked read re-ran this effect in a loop after a
+  // client-side navigation (effect_update_depth_exceeded), which froze the editor preview.
   $effect.pre(() => {
-    if (routerReady && selectedOutputId && $page.url.searchParams.get("output") !== selectedOutputId) {
-      const url = new URL($page.url);
-      url.searchParams.set("output", selectedOutputId);
+    const id = selectedOutputId;
+    if (!routerReady || !id) return;
+    untrack(() => {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("output") === id) return;
+      url.searchParams.set("output", id);
       replaceState(url, $page.state);
-    }
+    });
   });
   $effect.pre(() => {
     if (data.content.id !== identityContentId) {

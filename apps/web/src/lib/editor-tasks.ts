@@ -42,3 +42,27 @@ const GROUP_TASKS: Record<string, EditorTaskId> = {
 
 /** The task a template field group belongs to; undefined keeps it under "Lainnya". */
 export const taskForGroup = (group: string): EditorTaskId | undefined => GROUP_TASKS[group];
+
+/**
+ * The task of a preview element a person selects (the drag layers of Classic White, Reels Card,
+ * Music, Highlight and the Reels designs): part ids first, then the part's label as a field group.
+ */
+const PART_TASKS: Record<string, EditorTaskId> = {
+  media: "media", frameA: "media", frameB: "media",
+  headline: "judul", header: "judul", title: "judul", tategaki: "judul", pill: "judul",
+  badge: "kategori",
+  text: "teks", label: "teks", labelA: "teks", labelB: "teks", vs: "teks", caption: "teks", note: "teks",
+  lyrics: "lirik",
+  source: "sumber", credits: "sumber",
+  card: "kartu", player: "kartu",
+  logo: "logo",
+  footer: "footer",
+};
+export const taskForPart = (id: string, label = ""): EditorTaskId | undefined => PART_TASKS[id] ?? taskForGroup(label);
+export const isEditorTaskId = (value: unknown): value is EditorTaskId => typeof value === "string" && EDITOR_TASKS.some((task) => task.id === value);
+
+/** A preview element was selected: StudioShell shows its task's panel (when the editor has it). */
+export function requestPartTask(from: Element | null | undefined, part: string, label = "") {
+  const id = taskForPart(part, label);
+  if (from && id) from.dispatchEvent(new CustomEvent("studio-task", { bubbles: true, detail: id }));
+}

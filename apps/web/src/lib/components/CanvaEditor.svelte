@@ -1515,7 +1515,7 @@
             secondaryImageUrl: sourceAssets.find(a => a.id === config.secondaryImage) ? `/api/storage/${sourceAssets.find(a => a.id === config.secondaryImage).storageKey}` : undefined,
             cropX: config.cropX, cropY: config.cropY, secondaryCropX: config.secondaryCropX, secondaryCropY: config.secondaryCropY,
             style: { ...config, ...(config.editorialStyle || {}) },
-          }} />
+          }} tasks />
         {:else if currentAsset}
           {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
             <div class="absolute inset-0 overflow-hidden pointer-events-none">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { requestPartTask } from "$lib/editor-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -134,7 +135,7 @@
   $: selBox = selected ? partBox(selected, c, elementBoxes, drag) : null;
   $: selSpec = selected ? reelsPartSizeSpec(selected) : null;
   $: selValue = selSpec ? Number(c[selSpec.key]) : 0;
-  const select = (id: string | null) => reelsDesignSelection.set(id);
+  const select = (id: string | null) => { reelsDesignSelection.set(id); if (id) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
 
   // ------------------------------------------------------------------ playback
   /** Where each clip's media is, and whether it plays, at output time `at`. */

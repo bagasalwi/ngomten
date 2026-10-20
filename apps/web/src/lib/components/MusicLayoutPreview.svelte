@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { requestPartTask } from "$lib/editor-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -141,7 +142,7 @@
   $: selBox = selected ? partBox(selected, c, elementBoxes, drag) : null;
   $: selSpec = selected ? partSizeSpec(selected) : null;
   $: selValue = selSpec ? Number(c[selSpec.key]) : 0;
-  const select = (id: string | null) => musicLayoutSelection.set(id);
+  const select = (id: string | null) => { musicLayoutSelection.set(id); if (id) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
 
   // ------------------------------------------------------------------ playback
   function seek(next: number) {

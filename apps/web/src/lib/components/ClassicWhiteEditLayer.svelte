@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { requestPartTask } from "$lib/editor-tasks";
   import { onMount, createEventDispatcher } from "svelte";
   import { CLASSIC_WHITE_SIZES, classicWhiteMediaBox, type ClassicWhitePart } from "@mokusocial/template-engine";
   import { DRAG_THRESHOLD, nudgeStep, sizeClamp, sizeKeyDirection, union, type Box } from "$lib/element-edit";
@@ -100,7 +101,7 @@
   $: selected = $classicWhiteSelection;
   $: selSpec = selected ? classicWhiteSizeSpec(selected) : null;
   $: selBox = selected ? boxFor(selected) : null;
-  const select = (part: ClassicWhitePart | null) => classicWhiteSelection.set(part);
+  const select = (part: ClassicWhitePart | null) => { classicWhiteSelection.set(part); if (part) requestPartTask(stage, part); };
   let resize: { part: ClassicWhitePart; pointerId: number; cx: number; cy: number; startDist: number; from: number } | null = null;
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !stage || !selected || !selBox) return;

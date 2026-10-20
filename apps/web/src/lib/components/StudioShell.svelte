@@ -257,14 +257,28 @@
     stageEl?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
   /** An editor asks for the task of a block (e.g. a click on the logo in the preview). */
-  function onTaskRequest(event: Event) {
+  async function onTaskRequest(event: Event) {
     const target = event.target as Element | null;
-    const marked = (target?.closest("[data-task]") ?? target?.querySelector("[data-task]")) as HTMLElement | null | undefined;
-    const id = (event as CustomEvent<string | undefined>).detail || marked?.dataset.task?.split(/\s+/)[0];
+    const requested = (event as CustomEvent<string | undefined>).detail;
+    const marked = requested ? null : (target?.closest("[data-task]") ?? target?.querySelector("[data-task]")) as HTMLElement | null | undefined;
+    const id = requested || marked?.dataset.task?.split(/\s+/)[0];
     if (!id || !present.includes(id)) return;
+    const changed = inTemplateView || taskView !== id;
     taskView = id;
     if (inTemplateView) leaveTemplateView();
+    // A click in the preview (detail = the task): the panel starts at the task's first field and
+    // flashes once, so the switch is seen. A control that asked to be shown scrolls itself.
+    if (!requested || !changed) return;
+    await tick();
+    inspectorBody?.scrollTo({ top: 0 });
+    panelFlash = false;
+    await tick();
+    panelFlash = true;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => (panelFlash = false), 700);
   }
+  let panelFlash = false;
+  let flashTimer: ReturnType<typeof setTimeout>;
   let stageEl: HTMLElement;
 
   // Phones: while typing in the panel the preview shrinks, so the field stays above the keyboard.
@@ -316,7 +330,7 @@
           </ul>
         </div>
       {/each}
-      <p class="studio-rail__note">Klik gambar atau judul di preview untuk langsung mengubahnya.</p>
+      <p class="studio-rail__note">Klik judul, logo, footer, atau bagian lain di preview untuk membuka pengaturannya.</p>
     </nav>
       <!-- A focusable separator is a widget (arrow keys resize the columns). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -334,7 +348,7 @@
     <div class="studio-split studio-split--1" class:is-active={resizing === 1} role="separator" aria-orientation="vertical" aria-label="Ubah lebar preview dan panel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[1])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
         on:pointerdown={(e) => startSplit(e, 1)} on:pointermove={(e) => dragSplit(e, 1)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 1)} on:dblclick={resetCols}></div>
 
-    <section class="studio-inspector" class:is-sheet-open={sheetOpen} aria-label="Pengaturan desain" bind:this={inspector}>
+    <section class="studio-inspector" class:is-sheet-open={sheetOpen} class:is-flash={panelFlash} aria-label="Pengaturan desain" bind:this={inspector}>
       <div class="studio-sheet-head">
           <h2 class="studio-sheet-head__title">{sheetTitle}</h2>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
@@ -569,4 +583,8 @@
   .studio-task-empty { margin: 0; color: var(--muted-foreground); font-size: .8125rem; }
   /* Framing and corners stay with the design controls (the media task's "Opsi lanjutan"). */
   :global(.studio [data-task-image] .media-advanced) { display: none; }
+  /* A click in the preview opened this task: one soft ring, so the eye follows the switch. */
+  .studio-inspector.is-flash { animation: studio-flash .7s var(--ease-out, ease); }
+  @keyframes studio-flash { from { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 55%, transparent); } to { box-shadow: 0 0 0 3px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .studio-inspector.is-flash { animation: none; } }
 </style>

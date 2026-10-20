@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { requestPartTask } from "$lib/editor-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -174,7 +175,7 @@
   $: selSpec = selected ? SIZES[selected] : null;
   $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
   $: selBox = selected === "media" ? { left: 0, top: c.frameTop, width: 1080, height: frameH } : selected ? boxes[selected] : null;
-  const select = (part: HighlightPart | null) => highlightSelection.set(part);
+  const select = (part: HighlightPart | null) => { highlightSelection.set(part); if (part) requestPartTask(stage, part); };
 
   /** Write a size straight into the overlay document so the preview follows the pointer, then re-measure. */
   function applyLiveSize(part: HighlightPart, value: number) {
