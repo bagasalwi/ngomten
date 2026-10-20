@@ -54,7 +54,7 @@ for (const { workspaceId, path } of visits) {
     const response = await fetch(BASE + path, { headers: { cookie: `mokusocial_session=${token}; mokusocial_workspace=${workspaceId}` }, redirect: "manual" });
     const redirectTo = EXPECTED_REDIRECTS[path];
     if (redirectTo) {
-      if (response.status < 300 || response.status >= 400 || new URL(response.headers.get("location") || "", BASE).pathname !== redirectTo) failures.push(`${response.status} ${path} (expected redirect to ${redirectTo})`);
+      if (response.status < 300 || response.status >= 400 || (({ pathname, search }) => pathname + search)(new URL(response.headers.get("location") || "", BASE)) !== redirectTo) failures.push(`${response.status} ${path} (expected redirect to ${redirectTo})`);
     } else if (response.status !== 200) failures.push(`${response.status} ${path} [${workspaceId}]`);
   } catch (error) {
     failures.push(`ERR ${path}: ${error instanceof Error ? error.message : String(error)}`);
