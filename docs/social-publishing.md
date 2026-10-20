@@ -61,6 +61,24 @@ browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3
 
 ## Instagram login
 
+Three ways, in the order the dialog offers them:
+
+- **Login di jendela (default):** `POST /ig/window`. The service opens instagram.com in Steel
+  (the same window and `/social-view/` gateway as TikTok, one window at a time) and the person
+  logs in there, including any verification Instagram asks for (app approval, WhatsApp, SMS,
+  authenticator). The service waits for the web `sessionid` cookie, then instagrapi uses it on
+  the private API (`login_by_sessionid`, tried as given and URL-decoded) and checks it with
+  `account_info`. No password is stored, so an expired session means **Perlu login ulang**.
+  The home page is opened, not `/accounts/login/`, which answers 429 to the server's IP.
+  Enabled by `SOCIAL_INSTAGRAM_WINDOW=1` (defaults to `SOCIAL_TIKTOK_WINDOW`).
+- **Tempel session:** `POST /ig/import` with the `sessionid` cookie copied from a browser.
+- **Password (below):** for accounts without two-factor; the password is kept for relogin.
+
+Steel starts every login from an empty browser profile and deletes it when it stops
+(`ExecStartPre`/`ExecStopPost`), so no tab or cookie from one login reaches the next.
+
+Password login:
+
 1. The admin enters username, password and optional proxy. The proxy is used for the login and
    for every upload, so Instagram keeps seeing the same IP.
 2. If Instagram asks for a code, the dialog asks for it:
