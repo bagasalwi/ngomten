@@ -91,12 +91,15 @@ def get(login_id: str) -> Login | None:
         return _logins.get(login_id)
 
 
-def busy(platform: str) -> bool:
-    """Another login of this platform is still running (and someone is watching it)."""
+def busy_window() -> bool:
+    """A login window (TikTok or Instagram) is still running and watched: Steel has one session."""
     sweep()
     with _lock:
-        return any(item.platform == platform and item.state in ("waiting", "needs_code") and not item.abandoned()
+        return any(item.context.get("window") and item.state in ("waiting", "needs_code") and not item.abandoned()
                    for item in _logins.values())
+
+
+BUSY_MESSAGE = "Jendela login sedang dipakai login lain. Coba lagi dalam beberapa menit."
 
 
 def discard(login_id: str) -> None:

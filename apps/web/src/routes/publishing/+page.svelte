@@ -14,7 +14,7 @@
   import { confirmAction } from "$lib/confirm.svelte";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null };
-  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean } } = $props();
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean } } = $props();
 
   let accounts = $state<Account[]>(untrack(() => data.accounts));
   const byPlatform = (platform: string) => accounts.find((account) => account.platform === platform && account.status !== "disconnected") || null;
@@ -31,8 +31,12 @@
   ] as const;
   const when = (value: string | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "Belum pernah");
 
-  // --- Instagram connect: credentials → (code) → connected ---
+  // --- Instagram connect: a login window on the server (Steel), a pasted session, or the password ---
   let igOpen = $state(false);
+  let igMode = $state<"window" | "session" | "password">("window");
+  let igWindow = $state<"idle" | "starting" | "window" | "checking">("idle");
+  let igViewUrl = $state("");
+  let igSession = $state("");
   let step = $state<"credentials" | "code" | "waiting">("credentials");
   let username = $state("");
   let password = $state("");
@@ -47,7 +51,8 @@
 
   function openInstagram() {
     const current = byPlatform("instagram");
-    username = current?.username || ""; password = ""; proxy = ""; code = ""; loginId = "";
+    username = current?.username || ""; password = ""; proxy = ""; code = ""; loginId = ""; igSession = "";
+    igViewUrl = ""; igWindow = "idle"; igMode = data.instagramWindow ? "window" : "session";
     showProxy = Boolean(current?.proxyHint); step = "credentials"; formError = ""; igOpen = true;
   }
 
@@ -86,6 +91,39 @@
     try {
       const { body } = await call("/api/social/instagram/login", { method: "POST", body: JSON.stringify({ username, password, proxy: showProxy ? proxy : "" }) });
       await follow(body);
+    } finally { busy = false; }
+  }
+
+  async function startInstagramWindow(event: SubmitEvent) {
+    event.preventDefault();
+    busy = true; formError = ""; igWindow = "starting"; igViewUrl = "";
+    try {
+      let { body } = await call("/api/social/instagram/window", { method: "POST", body: JSON.stringify({ proxy: showProxy ? proxy : "" }) });
+      // Poll (long poll on the server) until connected, failed, or the dialog is closed.
+      while (igOpen) {
+        if (body.state === "connected") { igWindow = "idle"; loginId = ""; await follow(body); return; }
+        if (body.state === "failed" || body.state === "timeout" || !body.loginId) { formError = body.message || "Login Instagram gagal."; igWindow = "idle"; loginId = ""; return; }
+        loginId = body.loginId;
+        if (body.viewUrl) { igViewUrl = body.viewUrl; igWindow = "window"; }
+        else if (igWindow === "window") igWindow = "checking";
+        body = (await call(`/api/social/instagram/login/${loginId}`)).body;
+      }
+      // The dialog was closed while waiting: stop the login (the server browser closes).
+      if (loginId) { await fetch(`/api/social/instagram/login/${loginId}`, { method: "DELETE" }).catch(() => {}); loginId = ""; igWindow = "idle"; }
+    } finally { busy = false; }
+  }
+
+  function closeInstagram(open: boolean) {
+    if (open || !loginId || igWindow === "idle") return;
+    fetch(`/api/social/instagram/login/${loginId}`, { method: "DELETE" }).catch(() => {});
+  }
+
+  async function importInstagram(event: SubmitEvent) {
+    event.preventDefault();
+    busy = true; formError = "";
+    try {
+      const { body } = await call("/api/social/instagram/import", { method: "POST", body: JSON.stringify({ sessionId: igSession, proxy: showProxy ? proxy : "" }) });
+      if (body.state === "connected") await follow(body); else formError = body.message || "Session Instagram tidak bisa dipakai.";
     } finally { busy = false; }
   }
 
@@ -166,12 +204,19 @@
     } finally { ttBusy = false; }
   }
 
+  const igDescription = $derived(igMode === "window"
+    ? "Instagram dibuka di browser server; Anda login di jendela itu seperti biasa. Session disimpan terenkripsi."
+    : igMode === "session" ? "Tempel session dari browser yang sudah login Instagram."
+    : "Login dengan username dan password lewat jalur aplikasi ponsel.");
   const viaText = $derived(codeKind === "two_factor"
     ? codeVia === "totp" ? "Buka aplikasi autentikator (Google Authenticator, dll.) dan masukkan kode 6 digit." : "Masukkan kode yang dikirim Instagram lewat SMS."
     : codeVia === "email" ? "Instagram mengirim kode keamanan ke email akun ini." : "Instagram mengirim kode keamanan lewat SMS.");
 </script>
 
-<svelte:window onpagehide={() => { if (ttLoginId && ttState !== "done") fetch(`/api/social/tiktok/login/${ttLoginId}`, { method: "DELETE", keepalive: true }).catch(() => {}); }} />
+<svelte:window onpagehide={() => {
+  if (ttLoginId && ttState !== "done") fetch(`/api/social/tiktok/login/${ttLoginId}`, { method: "DELETE", keepalive: true }).catch(() => {});
+  if (loginId && igWindow !== "idle") fetch(`/api/social/instagram/login/${loginId}`, { method: "DELETE", keepalive: true }).catch(() => {});
+}} />
 
 <svelte:head><title>Akun publikasi · Mokusocial</title></svelte:head>
 
@@ -233,12 +278,19 @@
   </section>
 </div>
 
-<Dialog.Root bind:open={igOpen}>
+<Dialog.Root bind:open={igOpen} onOpenChange={closeInstagram}>
   <Dialog.Content class="sm:max-w-md" interactOutsideBehavior={busy ? "ignore" : "close"}>
     <Dialog.Header>
       <Dialog.Title>{step === "code" ? "Masukkan kode verifikasi" : "Hubungkan Instagram"}</Dialog.Title>
-      <Dialog.Description>{step === "code" ? viaText : "Login sekali; setelah itu Mokusocial memakai session tersimpan (terenkripsi). Password disimpan terenkripsi untuk login ulang otomatis."}</Dialog.Description>
+      <Dialog.Description>{step === "code" ? viaText : igDescription}</Dialog.Description>
     </Dialog.Header>
+    {#if step !== "code"}
+      <div class="bg-muted grid h-9 grid-cols-3 rounded-lg p-[3px]" role="radiogroup" aria-label="Cara menghubungkan">
+        {#each [["window", "Login di jendela"], ["session", "Tempel session"], ["password", "Password"]] as const as [id, label] (id)}
+          <button type="button" role="radio" aria-checked={igMode === id} disabled={busy || (id === "window" && !data.instagramWindow)} title={id === "window" && !data.instagramWindow ? "Belum tersedia di server ini" : undefined} onclick={() => { igMode = id; formError = ""; }} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
+        {/each}
+      </div>
+    {/if}
     {#if formError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{formError}</Alert.Description></Alert.Root>{/if}
     {#if step === "code"}
       <form class="grid gap-4" onsubmit={submitCode}>
@@ -252,6 +304,60 @@
           <Button type="submit" disabled={busy || code.trim().length < 4}>{busy ? "Memeriksa…" : "Kirim kode"}</Button>
         </Dialog.Footer>
       </form>
+    {:else if igMode === "window" && igWindow !== "idle"}
+      <div class="grid gap-3">
+        {#if igWindow === "checking"}
+          <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={16} class="animate-spin" />Login berhasil. Memeriksa session…</p>
+        {:else if igViewUrl}
+          <a href={igViewUrl} target="_blank" rel="noopener" class="bg-primary text-primary-foreground inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium no-underline"><Icon name="external-link" size={16} />Buka jendela login Instagram</a>
+          <ol class="text-muted-foreground list-decimal ps-5 text-sm">
+            <li>Login di tab baru seperti biasa, termasuk verifikasi yang diminta Instagram (persetujuan di aplikasi, WhatsApp, SMS, atau aplikasi autentikator).</li>
+            <li>Kalau Instagram bertanya "Simpan info login?", pilih yang mana saja.</li>
+            <li>Biarkan dialog ini terbuka; akun terhubung otomatis begitu login selesai.</li>
+          </ol>
+        {:else}
+          <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={16} class="animate-spin" />Menyiapkan browser login…</p>
+        {/if}
+        <p class="text-muted-foreground text-xs">Jendela berlaku 10 menit dan hanya bisa dibuka dari akun Anda. Password Anda tidak disimpan Mokusocial.</p>
+        <Dialog.Footer><Button type="button" variant="ghost" onclick={() => (igOpen = false)}>Batal</Button></Dialog.Footer>
+      </div>
+    {:else if igMode === "window"}
+      <form class="grid gap-4" onsubmit={startInstagramWindow} autocomplete="off">
+        {#if showProxy}
+          <div class="grid gap-2">
+            <Label for="ig-proxy">Proxy <span class="text-muted-foreground font-normal">(opsional)</span></Label>
+            <Input id="ig-proxy" bind:value={proxy} autocomplete="off" placeholder="http://user:pass@host:port" class="font-mono text-sm" maxlength={500} />
+            <p class="text-muted-foreground text-xs">Dipakai untuk login dan setiap unggahan akun ini, supaya Instagram selalu melihat IP yang sama.</p>
+          </div>
+        {:else}
+          <button type="button" class="text-muted-foreground hover:text-foreground w-fit text-xs underline underline-offset-4" onclick={() => (showProxy = true)}>Pakai proxy</button>
+        {/if}
+        <Dialog.Footer>
+          <Button type="button" variant="ghost" onclick={() => (igOpen = false)}>Batal</Button>
+          <Button type="submit" disabled={busy}>Buka browser login</Button>
+        </Dialog.Footer>
+      </form>
+    {:else if igMode === "session"}
+      <form class="grid gap-4" onsubmit={importInstagram} autocomplete="off">
+        <div class="grid gap-2">
+          <Label for="ig-session">sessionid</Label>
+          <Input id="ig-session" bind:value={igSession} class="font-mono text-sm" placeholder="1234567890%3A…" required maxlength={300} />
+        </div>
+        <details class="text-muted-foreground text-xs"><summary class="cursor-pointer">Cara mengambil nilainya</summary><ol class="mt-2 list-decimal ps-5"><li>Login instagram.com di Chrome/Firefox komputer.</li><li>Buka DevTools (F12) → Application/Storage → Cookies → https://www.instagram.com.</li><li>Salin nilai <code>sessionid</code>.</li><li>Jangan bagikan nilai ini ke siapa pun: siapa pun yang memegangnya bisa masuk ke akun.</li></ol></details>
+        {#if showProxy}
+          <div class="grid gap-2">
+            <Label for="ig-proxy">Proxy <span class="text-muted-foreground font-normal">(opsional)</span></Label>
+            <Input id="ig-proxy" bind:value={proxy} autocomplete="off" placeholder="http://user:pass@host:port" class="font-mono text-sm" maxlength={500} />
+            <p class="text-muted-foreground text-xs">Dipakai untuk login dan setiap unggahan akun ini, supaya Instagram selalu melihat IP yang sama.</p>
+          </div>
+        {:else}
+          <button type="button" class="text-muted-foreground hover:text-foreground w-fit text-xs underline underline-offset-4" onclick={() => (showProxy = true)}>Pakai proxy</button>
+        {/if}
+        <Dialog.Footer>
+          <Button type="button" variant="ghost" disabled={busy} onclick={() => (igOpen = false)}>Batal</Button>
+          <Button type="submit" disabled={busy || igSession.trim().length < 30}>{busy ? "Memeriksa…" : "Hubungkan"}</Button>
+        </Dialog.Footer>
+      </form>
     {:else}
       <form class="grid gap-4" onsubmit={submitCredentials} autocomplete="off">
         <div class="grid gap-2">
@@ -261,6 +367,7 @@
         <div class="grid gap-2">
           <Label for="ig-password">Password</Label>
           <Input id="ig-password" type="password" bind:value={password} autocomplete="new-password" required maxlength={256} />
+          <p class="text-muted-foreground text-xs">Cocok untuk akun tanpa verifikasi dua langkah. Password disimpan terenkripsi untuk login ulang otomatis.</p>
         </div>
         {#if showProxy}
           <div class="grid gap-2">

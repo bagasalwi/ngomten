@@ -70,3 +70,24 @@ def release() -> None:
             _systemctl("stop")
             _systemctl("reset-failed")
             log("steel.stopped")
+
+
+def open_session(timeout_seconds: float) -> tuple[str, str]:
+    """A Steel browser session (id, CDP websocket URL) for a login window."""
+    import json
+    body = json.dumps({"timeout": int(max(60, timeout_seconds) * 1000)}).encode()
+    request = urllib.request.Request(base_url() + "/v1/sessions", data=body, method="POST",
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        session_id = json.load(response)["id"]
+    connect = (os.environ.get("STEEL_CONNECT_URL") or base_url().replace("http", "ws", 1) + "/").strip()
+    return session_id, connect + ("&" if "?" in connect else "?") + f"sessionId={session_id}"
+
+
+def close_session(session_id: str) -> None:
+    try:
+        request = urllib.request.Request(base_url() + f"/v1/sessions/{session_id}/release", data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(request, timeout=15).close()
+    except Exception:  # noqa: BLE001 — Steel stops anyway when no login needs it
+        pass

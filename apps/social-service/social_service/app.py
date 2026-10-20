@@ -57,8 +57,39 @@ def ig_login_status(login_id: str) -> dict:
     login = logins.get(login_id)
     if not login or login.platform != "instagram":
         raise HTTPException(status_code=404, detail="login not found")
-    login.wait_change(5.0, _settled)
+    login.touch()
+    if login.context.get("window"):
+        # Long poll, like TikTok: the window link, then connected / failed.
+        before = (login.state, login.view_url, login.message)
+        login.wait_change(15.0, lambda item: (item.state, item.view_url, item.message) != before)
+        login.touch()
+    else:
+        login.wait_change(5.0, _settled)
     return login.public()
+
+
+class IgWindowIn(BaseModel):
+    proxy: Optional[str] = Field(default=None, max_length=500)
+    settings: Optional[dict] = None
+
+
+@app.post("/ig/window", dependencies=[Depends(require_token)])
+def ig_window(body: IgWindowIn) -> dict:
+    """Login on instagram.com in the Steel window; the answer carries the window link when ready."""
+    login = ig.start_window_login(body.proxy, body.settings)
+    login.wait_change(30.0, lambda item: item.state != "waiting" or bool(item.view_url))
+    return login.public()
+
+
+class IgImportIn(BaseModel):
+    sessionId: str = Field(min_length=30, max_length=300)
+    proxy: Optional[str] = Field(default=None, max_length=500)
+    settings: Optional[dict] = None
+
+
+@app.post("/ig/import", dependencies=[Depends(require_token)])
+def ig_import(body: IgImportIn) -> dict:
+    return ig.import_session(body.sessionId, body.proxy, body.settings)
 
 
 @app.post("/ig/login/{login_id}/code", dependencies=[Depends(require_token)])

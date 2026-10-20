@@ -43,7 +43,7 @@ def _login_for(token: str) -> logins.Login:
     if not os.environ.get("SOCIAL_SERVICE_TOKEN") or not hmac.compare_digest(signature, _sign(f"{login_id}.{expiry}")) or int(expiry) < time.time():
         raise HTTPException(status_code=404)
     login = logins.get(login_id)
-    if not login or login.platform != "tiktok" or login.kind != "live_view" or login.state != "needs_code":
+    if not login or login.platform not in ("tiktok", "instagram") or login.kind != "live_view" or login.state != "needs_code":
         raise HTTPException(status_code=404)
     return login
 

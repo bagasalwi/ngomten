@@ -147,6 +147,108 @@ def submit_code(login: logins.Login, code: str) -> None:
                                               ctx.get("settings"), code), daemon=True).start()
 
 
+# --- login through a window, or a pasted session -----------------------------------------------
+# The person logs in on instagram.com in the Steel window (any verification Instagram asks for:
+# app approval, WhatsApp, SMS, authenticator). Only the web `sessionid` cookie is taken; instagrapi
+# then uses it on the private API (login_by_sessionid). No password is kept for these accounts.
+WINDOW_TIMEOUT_SECONDS = 10 * 60
+WEB_LOGIN_URL = "https://www.instagram.com/accounts/login/"
+
+
+def _session_client(sessionid: str, proxy: str | None, settings: dict | None) -> Client:
+    """A client logged in with a web session (checked: Instagram must accept it)."""
+    from urllib.parse import unquote
+    last: Exception | None = None
+    # Browsers keep the cookie URL-encoded ("123%3Aabc…"); try it as given, then decoded.
+    for value in dict.fromkeys([sessionid.strip(), unquote(sessionid.strip())]):
+        client = make_client(settings, proxy, challenge_flow=False)
+        client.change_password_handler = _no_password_change
+        try:
+            client.login_by_sessionid(value)
+            client.account_info()
+            return client
+        except Exception as exc:  # noqa: BLE001 — try the other spelling, then report
+            last = exc
+    raise last or E.LoginRequired("session refused")
+
+
+def _session_result(client: Client) -> dict:
+    return {"settings": client.get_settings(), **_profile(client)}
+
+
+def import_session(sessionid: str, proxy: str | None, settings: dict | None) -> dict:
+    try:
+        client = _session_client(sessionid, proxy, settings)
+    except AssertionError:
+        return {"state": "failed", "message": "Itu bukan sessionid Instagram yang valid."}
+    except Exception as exc:  # noqa: BLE001
+        log("ig.import.failed", error_class=type(exc).__name__)
+        return {"state": "failed", "message": "Instagram menolak session ini. Login lagi di browser lalu salin ulang."}
+    log("ig.import.connected")
+    return {"state": "connected", "result": _session_result(client)}
+
+
+def _wait_for_web_session(connect_url: str, login: logins.Login) -> str | None:
+    """Opens the Instagram login page in Steel and waits for the `sessionid` cookie."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.connect_over_cdp(connect_url, timeout=30_000)
+        context = browser.contexts[0] if browser.contexts else browser.new_context()
+        page = context.pages[0] if context.pages else context.new_page()
+        page.goto(WEB_LOGIN_URL, wait_until="domcontentloaded", timeout=60_000)
+        from .viewer import make_token
+        login.update(state="needs_code", kind="live_view", view_url=f"/social-view/{make_token(login.id)}/", message="")
+        log("ig.login.live_view", login=login.id)
+        deadline = time.monotonic() + WINDOW_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            if logins.get(login.id) is None or login.abandoned():
+                return None
+            for cookie in context.cookies("https://www.instagram.com"):
+                if cookie.get("name") == "sessionid" and cookie.get("value"):
+                    return cookie["value"]
+            time.sleep(1.5)
+        raise TimeoutError("timed out waiting for Instagram login")
+
+
+def _run_window_login(login: logins.Login, proxy: str | None, settings: dict | None) -> None:
+    from . import steel
+    session_id = ""
+    try:
+        if not steel.acquire():
+            raise RuntimeError("Steel did not start")
+        session_id, connect_url = steel.open_session(WINDOW_TIMEOUT_SECONDS + 60)
+        sessionid = _wait_for_web_session(connect_url, login)
+        if sessionid is None:
+            login.update(state="failed", view_url="", message="Login dibatalkan.")
+            log("ig.login.cancelled", login=login.id)
+            return
+        login.update(view_url="", message="Memeriksa session…")
+        client = _session_client(sessionid, proxy, settings)
+        login.update(state="connected", kind="", view_url="", message="", result=_session_result(client))
+        log("ig.login.connected", login=login.id, via="window")
+    except Exception as exc:  # noqa: BLE001
+        timed_out = isinstance(exc, TimeoutError)
+        message = ("Waktu login habis (10 menit). Mulai lagi." if timed_out else
+                   "Instagram menolak session dari jendela login. Coba lagi." if isinstance(exc, E.ClientError) else
+                   "Browser login tidak bisa dibuka. Coba lagi, atau tempel session.")
+        login.update(state="timeout" if timed_out else "failed", kind="", view_url="", message=message)
+        log("ig.login.failed", login=login.id, via="window", error_class=type(exc).__name__)
+    finally:
+        if session_id:
+            steel.close_session(session_id)
+        steel.release()
+
+
+def start_window_login(proxy: str | None, settings: dict | None) -> logins.Login:
+    login = logins.create("instagram")
+    if logins.busy_window():
+        login.update(state="failed", message=logins.BUSY_MESSAGE)
+        return login
+    login.context["window"] = True
+    threading.Thread(target=_run_window_login, args=(login, proxy, settings), daemon=True).start()
+    return login
+
+
 # --- publishing ---------------------------------------------------------------------------------
 def _ffmpeg() -> str:
     return os.environ.get("FFMPEG_PATH") or shutil.which("ffmpeg") or "ffmpeg"

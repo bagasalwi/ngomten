@@ -59,3 +59,5 @@ export const service = () => socialService();
 export const tiktokEnabled = () => process.env.SOCIAL_TIKTOK_ENABLED === "1";
 /** The login window needs the reverse proxy to forward /social-view/* to social-service (SOCIAL_TIKTOK_WINDOW=1). */
 export const tiktokWindowEnabled = () => process.env.SOCIAL_TIKTOK_WINDOW === "1";
+/** The Instagram login window uses the same Steel browser and /social-view/ route as TikTok's. */
+export const instagramWindowEnabled = () => (process.env.SOCIAL_INSTAGRAM_WINDOW ?? process.env.SOCIAL_TIKTOK_WINDOW) === "1";

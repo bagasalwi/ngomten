@@ -36,6 +36,14 @@ class FakeClient:
         self.username, self.user_id = username, "42"
         return True
 
+    def login_by_sessionid(self, sessionid):
+        self.calls.append(("login_by_sessionid", sessionid))
+        assert len(sessionid) > 30 and sessionid[0].isdigit(), "Invalid sessionid"
+        if "%" in sessionid and FakeClient.script.get("decoded_only"):
+            raise E.LoginRequired("encoded refused")
+        self.username, self.user_id = "mokultur", sessionid.split("%")[0].split(":")[0]
+        return True
+
     def get_settings(self):
         return {"uuids": {"uuid": "dev-1"}, "authorization_data": {"sessionid": "secret"}, "from": id(self)}
 
@@ -207,3 +215,54 @@ def test_media_outside_storage_is_refused_before_upload(api, fake, tmp_path_fact
     body = publish(api, fake, files=[png(other)])
     assert body["outcome"] == "failed" and "tidak diizinkan" in body["message"]
     assert FakeClient.instances[0].calls == []
+
+
+SESSION = "4242424242%3AabcdefghijklMN%3A12%3AAYdQ0123456789"
+
+
+def test_import_session_connects(api):
+    body = api.post("/ig/import", json={"sessionId": SESSION}, headers=H).json()
+    assert body["state"] == "connected" and body["result"]["username"] == "mokultur"
+    assert "settings" in body["result"]
+
+
+def test_import_session_tries_the_decoded_cookie(api):
+    FakeClient.script = {"decoded_only": True}
+    body = api.post("/ig/import", json={"sessionId": SESSION}, headers=H).json()
+    assert body["state"] == "connected"
+    assert FakeClient.instances[-1].calls[0][1] == "4242424242:abcdefghijklMN:12:AYdQ0123456789"
+
+
+def test_import_rejects_non_sessions(api):
+    body = api.post("/ig/import", json={"sessionId": "x" * 40}, headers=H).json()
+    assert body["state"] == "failed" and "valid" in body["message"]
+
+
+def test_window_login_takes_the_web_session(api, monkeypatch):
+    from social_service import logins, steel
+    monkeypatch.setattr(steel, "acquire", lambda: True)
+    monkeypatch.setattr(steel, "release", lambda: None)
+    closed = []
+    monkeypatch.setattr(steel, "open_session", lambda timeout: ("s1", "ws://steel.invalid/?sessionId=s1"))
+    monkeypatch.setattr(steel, "close_session", lambda sid: closed.append(sid))
+    gate = {"go": False}
+
+    def wait(connect_url, login):
+        from social_service.viewer import make_token
+        login.update(state="needs_code", kind="live_view", view_url=f"/social-view/{make_token(login.id)}/")
+        while not gate["go"]:
+            time.sleep(0.02)
+        return SESSION
+    monkeypatch.setattr(ig, "_wait_for_web_session", wait)
+    first = api.post("/ig/window", json={}, headers=H).json()
+    assert first["state"] == "needs_code" and first["viewUrl"].startswith("/social-view/")
+    second = api.post("/ig/window", json={}, headers=H).json()
+    assert second["state"] == "failed" and "sedang dipakai" in second["message"]
+    gate["go"] = True
+    done = api.get(f"/ig/login/{first['loginId']}", headers=H).json()
+    for _ in range(50):
+        if done["state"] != "needs_code":
+            break
+        done = api.get(f"/ig/login/{first['loginId']}", headers=H).json()
+    assert done["state"] == "connected" and done["result"]["username"] == "mokultur"
+    assert closed == ["s1"]

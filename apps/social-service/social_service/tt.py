@@ -91,11 +91,12 @@ def _run_login(login: logins.Login, name: str, proxy: str | None) -> None:
 
 def start_login(username: str, proxy: str | None) -> logins.Login:
     # Steel runs one browser session: a second login would close the first one's window.
-    if logins.busy("tiktok"):
+    if logins.busy_window():
         login = logins.create("tiktok")
-        login.update(state="failed", message="Jendela login TikTok sedang dipakai login lain. Coba lagi dalam beberapa menit.")
+        login.update(state="failed", message=logins.BUSY_MESSAGE)
         return login
     login = logins.create("tiktok")
+    login.context["window"] = True
     threading.Thread(target=_run_login, args=(login, _account_name(username), proxy), daemon=True).start()
     return login
 
