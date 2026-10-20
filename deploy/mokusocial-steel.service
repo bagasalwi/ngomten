@@ -19,6 +19,8 @@ Environment=TMPDIR=/home/ubuntu/.local/share/mokusocial/steel-tmp
 Environment=CHROME_EXECUTABLE_PATH=/home/ubuntu/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome
 # Ubuntu 24.04 blocks Chromium's user-namespace sandbox (AppArmor); the renderers run the same way.
 Environment=DISABLE_CHROME_SANDBOX=true
+# Steel logs every page request (with TikTok tokens) at debug; keep secrets out of journald.
+Environment=LOG_LEVEL=warn
 # A Chromium killed with the service leaves its profile lock behind; the profile is throwaway.
 ExecStartPre=/bin/rm -f /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome/SingletonLock /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome/SingletonSocket /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome/SingletonCookie
 ExecStart=/usr/bin/node api/build/index.js
