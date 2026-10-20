@@ -152,7 +152,8 @@ def submit_code(login: logins.Login, code: str) -> None:
 # app approval, WhatsApp, SMS, authenticator). Only the web `sessionid` cookie is taken; instagrapi
 # then uses it on the private API (login_by_sessionid). No password is kept for these accounts.
 WINDOW_TIMEOUT_SECONDS = 10 * 60
-WEB_LOGIN_URL = "https://www.instagram.com/accounts/login/"
+# The home page shows the login form too; /accounts/login/ answers 429 to this server's IP.
+WEB_LOGIN_URLS = ("https://www.instagram.com/", "https://www.instagram.com/accounts/login/")
 
 
 def _session_client(sessionid: str, proxy: str | None, settings: dict | None) -> Client:
@@ -195,7 +196,12 @@ def _wait_for_web_session(connect_url: str, login: logins.Login) -> str | None:
         browser = playwright.chromium.connect_over_cdp(connect_url, timeout=30_000)
         context = browser.contexts[0] if browser.contexts else browser.new_context()
         page = context.pages[0] if context.pages else context.new_page()
-        page.goto(WEB_LOGIN_URL, wait_until="domcontentloaded", timeout=60_000)
+        for url in WEB_LOGIN_URLS:
+            try:
+                page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+                break
+            except Exception as exc:  # noqa: BLE001 — an error page; the person can still reload in the window
+                log("ig.login.page_error", login=login.id, error_class=type(exc).__name__)
         from .viewer import make_token
         login.update(state="needs_code", kind="live_view", view_url=f"/social-view/{make_token(login.id)}/", message="")
         log("ig.login.live_view", login=login.id)
