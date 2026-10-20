@@ -122,7 +122,9 @@ TikTok's login needs a real browser window, and the server has no screen.
    clicks. `viewer._with_reconnect` patches the served player to reconnect. Steel's readiness
    check waits for its Chromium (`STEEL_SETTLE_SECONDS`, default 4) because a session requested
    while Steel is still launching fails at once. The unit sets `LOG_LEVEL=warn`, since Steel
-   logs every page request (with TikTok tokens) at debug.
+   logs every page request (with TikTok tokens) at debug. `deploy/steel-patches.sh` fixes the
+   mouse `buttons` state Steel sends (TikTok security dialogs ignored its clicks); re-run it
+   after reinstalling Steel.
 
 The reverse proxy must forward `/social-view/*` to `127.0.0.1:3021` (Caddy handles websockets).
 Then set `SOCIAL_TIKTOK_WINDOW=1`; until then the dialog offers "Tempel session" only.
