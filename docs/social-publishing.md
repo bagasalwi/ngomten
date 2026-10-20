@@ -115,6 +115,14 @@ TikTok's login needs a real browser window, and the server has no screen.
 5. **Cancelling:** closing the dialog (or the tab) cancels the login. As a safety net,
    social-service cancels any login that nobody has polled for 90 seconds
    (`logins.ABANDON_SECONDS`), so Steel never keeps running for an abandoned window.
+6. **One window at a time:** Steel runs a single browser session, so a second TikTok login
+   (any workspace) is refused with "sedang dipakai" until the first ends.
+7. **Viewer quirks handled by the gateway:** Steel's player never reconnects a dropped cast
+   connection (it happens after navigation or a new tab), which froze the frame and ignored
+   clicks. `viewer._with_reconnect` patches the served player to reconnect. Steel's readiness
+   check waits for its Chromium (`STEEL_SETTLE_SECONDS`, default 4) because a session requested
+   while Steel is still launching fails at once. The unit sets `LOG_LEVEL=warn`, since Steel
+   logs every page request (with TikTok tokens) at debug.
 
 The reverse proxy must forward `/social-view/*` to `127.0.0.1:3021` (Caddy handles websockets).
 Then set `SOCIAL_TIKTOK_WINDOW=1`; until then the dialog offers "Tempel session" only.
