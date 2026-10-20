@@ -22,7 +22,10 @@ Environment=DISABLE_CHROME_SANDBOX=true
 # Steel logs every page request (with TikTok tokens) at debug; keep secrets out of journald.
 Environment=LOG_LEVEL=warn
 # A Chromium killed with the service leaves its profile lock behind; the profile is throwaway.
-ExecStartPre=/bin/rm -f /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome/SingletonLock /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome/SingletonSocket /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome/SingletonCookie
+# Every login starts from an empty browser profile and leaves none behind: tabs, cookies and
+# sessions from one person's login must never reach the next (another workspace).
+ExecStartPre=/bin/rm -rf /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome /home/ubuntu/.local/share/mokusocial/steel-tmp/files
+ExecStopPost=/bin/rm -rf /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome /home/ubuntu/.local/share/mokusocial/steel-tmp/files
 ExecStart=/usr/bin/node api/build/index.js
 # Stop Chromium with Node (the whole cgroup), so no browser outlives a login.
 KillMode=control-group

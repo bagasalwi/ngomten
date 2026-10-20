@@ -195,7 +195,10 @@ def _wait_for_web_session(connect_url: str, login: logins.Login) -> str | None:
     with sync_playwright() as playwright:
         browser = playwright.chromium.connect_over_cdp(connect_url, timeout=30_000)
         context = browser.contexts[0] if browser.contexts else browser.new_context()
-        page = context.pages[0] if context.pages else context.new_page()
+        page = context.new_page()
+        for other in list(context.pages):  # the window shows one tab: the login
+            if other != page:
+                other.close()
         for url in WEB_LOGIN_URLS:
             try:
                 page.goto(url, wait_until="domcontentloaded", timeout=60_000)
