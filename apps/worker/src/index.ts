@@ -55,6 +55,7 @@ export class JobWorker {
     if (this.lane.bootstrap) await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
 
     let lastRenderSweep = 0;
+    let lastSocialSweep = 0;
     let lastPreviewSweep = 0;
     while (this.isRunning) {
       // Main lane: H.264 copies for source videos the browser cannot play (HEVC), in the background.
@@ -68,6 +69,13 @@ export class JobWorker {
         await expireStaleClientRenders()
           .then(({ expired, outputsReset }) => { if (expired.length) console.log(`[JobWorker] Expired ${expired.length} abandoned browser render(s); reset ${outputsReset.length} output(s).`); })
           .catch((error) => console.warn("[JobWorker] Stale render sweep skipped:", error?.message || error));
+      }
+      // Main lane: uploaded post media nobody needs any more (hourly).
+      if (this.lane.bootstrap && Date.now() - lastSocialSweep > 60 * 60 * 1000) {
+        lastSocialSweep = Date.now();
+        void import("./social").then(({ cleanupSocialUploads }) => cleanupSocialUploads())
+          .then((removed) => { if (removed) console.log(`[JobWorker] Removed ${removed} unused social upload(s).`); })
+          .catch((error) => console.warn("[JobWorker] Social upload cleanup skipped:", error?.message || error));
       }
       let processed = false;
       try {

@@ -147,6 +147,48 @@ Publishing uses autotok's HTTP upload: chunks go straight from the server to Tik
      *Sedang diunggah* → *Tayang*, and "Lihat" opens the post.
   2. Schedule a TikTok video 20 minutes ahead, then use "Ubah jadwal" or "Batalkan".
 
+## Security checklist
+
+- **Secrets at rest:**
+  - `social_accounts.secret_data` is AES-256-GCM encrypted, with a fresh IV per value.
+  - The key comes from env, not the repo.
+  - Rotate with `scripts/social-rotate-key.ts` (see its header).
+- **Never sent out:** sessions, passwords, cookies and proxy credentials never reach the browser
+  (`SOCIAL_ACCOUNT_PUBLIC_FIELDS`, `proxyHint` shows the host only), logs (Python `log.redact`,
+  access log off; the worker logs ids and outcomes only), or error messages (fixed Indonesian
+  messages, never the platform's raw response).
+- **Ownership:**
+  - Every route checks the workspace (`requireWorkspace` / `requireWorkspaceAdmin` plus a
+    `workspace_id` filter).
+  - A login id only works for the person and workspace that started it.
+  - The worker checks again that post, target and account share one workspace before decrypting.
+- **Rate limits:** logins 5 per 10 min, codes 10 per 10 min, posts 20 per hour, uploads 60 per
+  hour (`$lib/server/rate-limit.ts`).
+- **Internal only:**
+  - social-service listens on `127.0.0.1:3021` and every call needs `X-Internal-Token`.
+  - Steel listens on `127.0.0.1:3022` and `127.0.0.1:9222`.
+  - The only public path is `/social-view/<token>/` (TikTok login window, see above).
+- **Uploads:**
+  - The type is checked from the first bytes; size is capped by `SOCIAL_UPLOAD_MAX_MB`.
+  - Files are stored under `social/<workspace>/`, readable by that workspace's members only (not
+    public like renders).
+  - They are removed after publishing, and unused ones after 7 days (worker, hourly).
+- **Session files:** `.autotok/`, autotok-home and Python caches are gitignored. Mokusocial
+  writes no session to disk.
+
+## Reverse proxy for the TikTok login window
+
+Proposed `Caddyfile` change, inside the `mokusocial.mokultur.com` block, before the main
+`reverse_proxy`. Not applied without approval:
+
+```
+	handle /social-view/* {
+		reverse_proxy 127.0.0.1:3021
+	}
+```
+
+Then set `SOCIAL_TIKTOK_WINDOW=1` in `.env` and restart the web app.
+
 ## Risks
 
 - **Terms of service.** Both libraries use unofficial APIs. Accounts can get security checks,

@@ -209,3 +209,35 @@ export async function recoverInterruptedJobs(startedBefore = new Date()) {
   }
   return stale.length;
 }
+
+/**
+ * Uploaded post media older than `maxAgeDays` that no waiting or running target needs: files
+ * uploaded but never posted, and those of posts that ended without being published (failed ones
+ * can no longer be retried after this). Published/cancelled posts already removed theirs.
+ */
+export async function cleanupSocialUploads(maxAgeDays = 7, now = Date.now()) {
+  const storage = getStorageProvider();
+  if (!(storage instanceof LocalStorageProvider)) return 0;
+  const { readdir, stat, unlink } = await import("node:fs/promises");
+  const path = await import("node:path");
+  const root = storage.getAbsoluteFilePath("social");
+  const workspaces = await readdir(root).catch(() => [] as string[]);
+  if (!workspaces.length) return 0;
+  const active = await db.select({ media: schema.socialPosts.media }).from(schema.socialPosts)
+    .innerJoin(schema.publications, eq(schema.publications.postId, schema.socialPosts.id))
+    .where(inArray(schema.publications.status, ["queued", "processing"]));
+  const needed = new Set(active.flatMap((row) => ((row.media as any)?.files || []).map((file: any) => String(file.storageKey))));
+  let removed = 0;
+  for (const workspace of workspaces) {
+    const dir = path.join(root, workspace);
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+      const key = `social/${workspace}/${name}`;
+      if (needed.has(key)) continue;
+      const info = await stat(path.join(dir, name)).catch(() => null);
+      if (!info?.isFile() || now - info.mtimeMs < maxAgeDays * 86_400_000) continue;
+      await unlink(path.join(dir, name)).catch(() => {});
+      removed++;
+    }
+  }
+  return removed;
+}
