@@ -283,3 +283,12 @@ def resolve_users(*, settings: dict, proxy: str | None, usernames: list[str]) ->
             missing.append(name)
         time.sleep(0.5)
     return {"ids": found, "missing": missing, "settings": _safe_settings(client)}
+
+
+def check(*, settings: dict, proxy: str | None) -> dict:
+    client = make_client(settings, proxy, challenge_flow=False)
+    try:
+        info = client.account_info()
+        return {"ok": True, "username": info.username, "settings": client.get_settings()}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "errorClass": type(exc).__name__, "message": _message(exc)}

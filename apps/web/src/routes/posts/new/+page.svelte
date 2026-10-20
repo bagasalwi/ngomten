@@ -63,6 +63,13 @@
   const autoKind = $derived<SocialKind>(files.length > 1 ? "carousel" : files[0]?.mimeType.startsWith("video/") ? "reels" : "photo");
   const igKind = $derived<SocialKind>(kindChoice || autoKind);
 
+  let collaboratorsText = $state("");
+  let shareToFacebook = $state(false);
+  let fbDestinationId = $state("");
+  let fbDestinationType = $state<"PAGE" | "USER">("PAGE");
+  const collaborators = $derived(collaboratorsText.split(/[\s,]+/).map((name) => name.trim().replace(/^@/, "")).filter(Boolean));
+  const igExtrasProblem = $derived(!toInstagram ? "" : collaborators.length > SOCIAL_LIMITS.instagram.maxCollaborators ? `Maksimal ${SOCIAL_LIMITS.instagram.maxCollaborators} kolaborator.` : "");
+
   let ttPrivate = $state(false);
   let ttComment = $state(true);
   let ttDuet = $state(false);
@@ -91,7 +98,7 @@
   const ttProblems = $derived(toTiktok ? validateSocialMedia("tiktok", "video", files, caption) : []);
   const warnings = $derived(toTiktok ? socialMediaWarnings("tiktok", files) : []);
   const scheduleProblem = $derived(when === "later" && (!scheduleLocal || new Date(scheduleLocal).getTime() < Date.now() + 60_000) ? "Pilih waktu jadwal minimal 1 menit dari sekarang." : "");
-  const canSubmit = $derived((toInstagram || toTiktok) && files.length > 0 && !igProblems.length && !ttProblems.length && !scheduleProblem && !uploading);
+  const canSubmit = $derived((toInstagram || toTiktok) && files.length > 0 && !igProblems.length && !ttProblems.length && !scheduleProblem && !igExtrasProblem && !uploading);
 
   let submitting = $state(false);
   let serverProblems = $state<string[]>([]);
@@ -99,7 +106,7 @@
     submitting = true; serverProblems = [];
     try {
       const targets = [
-        ...(toInstagram ? [{ platform: "instagram", options: {} }] : []),
+        ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : { collaborators, shareToFacebook, ...(shareToFacebook && fbDestinationId.trim() ? { fbDestinationId: fbDestinationId.trim(), fbDestinationType } : {}) } }] : []),
         ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel } }] : []),
       ];
       const response = await fetch("/api/social/posts", {
@@ -217,6 +224,24 @@
               </div>
               <p class="text-muted-foreground text-xs">{igKind === "story" ? "Story tidak memakai caption dan hilang setelah 24 jam." : igKind === "carousel" ? `Carousel ${SOCIAL_LIMITS.instagram.carousel.minItems}–${SOCIAL_LIMITS.instagram.carousel.maxItems} foto/video.` : "Dipilih otomatis dari media; ubah bila perlu."}</p>
             </div>
+            {#if igKind !== "story"}
+              <div class="grid gap-2">
+                <Label for="ig-collab" class="flex items-center gap-2">Kolaborator <span class="text-muted-foreground font-normal">(opsional, maks. {SOCIAL_LIMITS.instagram.maxCollaborators})</span>{#if igKind === "reels" && collaborators.length}<span class="rounded-full border border-amber-500/60 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">Eksperimental</span>{/if}</Label>
+                <Input id="ig-collab" bind:value={collaboratorsText} placeholder="@akun1 @akun2" autocomplete="off" />
+                <p class="text-muted-foreground text-xs">Undangan kolaborasi dikirim ke akun ini; post tampil di profil mereka setelah mereka menerima.{igKind === "reels" ? " Untuk reels, undangan dikirim lewat jalur yang belum didukung resmi oleh library." : ""}</p>
+              </div>
+              <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
+              {#if shareToFacebook}
+                <details class="text-sm">
+                  <summary class="text-muted-foreground cursor-pointer text-xs">Tujuan Facebook (kalau deteksi otomatis gagal)</summary>
+                  <div class="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                    <Input bind:value={fbDestinationId} placeholder="ID Page/akun Facebook" inputmode="numeric" class="font-mono text-sm" aria-label="ID tujuan Facebook" />
+                    <select bind:value={fbDestinationType} class="border-input h-9 rounded-md border bg-transparent px-2 text-sm" aria-label="Jenis tujuan"><option value="PAGE">Page</option><option value="USER">Akun pribadi</option></select>
+                  </div>
+                  <p class="text-muted-foreground mt-1 text-xs">Kosongkan untuk memakai akun Facebook yang terhubung ke Instagram ini.</p>
+                </details>
+              {/if}
+            {/if}
           </Card.Content>
         </Card.Root>
       {/if}
@@ -280,11 +305,11 @@
         </Card.Content>
       </Card.Root>
 
-      {#if igProblems.length || ttProblems.length || serverProblems.length || scheduleProblem}
+      {#if igProblems.length || ttProblems.length || serverProblems.length || scheduleProblem || igExtrasProblem}
         <Alert.Root variant="destructive">
           <Icon name="alert-triangle" />
           <Alert.Title>Belum bisa dikirim</Alert.Title>
-          <Alert.Description><ul class="list-disc ps-4">{#each [...serverProblems, ...igProblems, ...ttProblems, ...(scheduleProblem ? [scheduleProblem] : [])] as problem}<li>{problem}</li>{/each}</ul></Alert.Description>
+          <Alert.Description><ul class="list-disc ps-4">{#each [...serverProblems, ...igProblems, ...ttProblems, ...(igExtrasProblem ? [igExtrasProblem] : []), ...(scheduleProblem ? [scheduleProblem] : [])] as problem}<li>{problem}</li>{/each}</ul></Alert.Description>
         </Alert.Root>
       {:else if warnings.length}
         <Alert.Root class="border-amber-500/50"><Icon name="info" /><Alert.Description>{warnings.join(" ")}</Alert.Description></Alert.Root>

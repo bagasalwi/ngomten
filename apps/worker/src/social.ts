@@ -16,7 +16,7 @@ import {
  * Instagram never once an upload started. Each target is independent of the post's other targets.
  */
 export interface TargetBundle {
-  target: { id: string; workspaceId: string | null; postId: string | null; platform: string; status: string; attempts: number; options: Record<string, any> | null; socialAccountId: string };
+  target: { id: string; workspaceId: string | null; postId: string | null; platform: string; status: string; attempts: number; options: Record<string, any> | null; socialAccountId: string; scheduledAt?: Date | null };
   post: { id: string; workspaceId: string; caption: string; media: Record<string, any> };
   account: { id: string; workspaceId: string; platform: string; username: string | null; status: string; secretData: string | null; updatedAt: Date };
 }
@@ -46,6 +46,8 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   const { target, post, account } = bundle;
   // Only queued targets run (cancelled, done, or already running ones are left alone).
   if (target.status !== "queued") return `skip:${target.status}`;
+  // Rescheduled later: this job was queued for the old time; the new job runs at the new time.
+  if (target.scheduledAt && target.scheduledAt.getTime() > deps.now().getTime() + 30_000) return "skip:rescheduled";
   // The same workspace end to end, checked again here before any secret is decrypted.
   if (!target.workspaceId || target.workspaceId !== post.workspaceId || post.workspaceId !== account.workspaceId || (payload.workspaceId && payload.workspaceId !== target.workspaceId) || account.platform !== target.platform) {
     await repo.updateTarget(target.id, { status: "failed", error: "Akun tujuan tidak cocok dengan workspace post ini." });
@@ -137,7 +139,7 @@ export const databaseSocialRepo: SocialRepo = {
     const [account] = await db.select().from(schema.socialAccounts).where(eq(schema.socialAccounts.id, target.socialAccountId)).limit(1);
     if (!post || !account) return null;
     return {
-      target: { id: target.id, workspaceId: target.workspaceId, postId: target.postId, platform: target.platform, status: target.status, attempts: target.attempts, options: (target.options as any) || {}, socialAccountId: target.socialAccountId },
+      target: { id: target.id, workspaceId: target.workspaceId, postId: target.postId, platform: target.platform, status: target.status, attempts: target.attempts, options: (target.options as any) || {}, socialAccountId: target.socialAccountId, scheduledAt: target.scheduledAt },
       post: { id: post.id, workspaceId: post.workspaceId, caption: post.caption, media: (post.media as any) || {} },
       account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username, status: account.status, secretData: account.secretData, updatedAt: account.updatedAt },
     };

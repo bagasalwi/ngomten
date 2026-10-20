@@ -148,3 +148,11 @@ def publish(*, account: dict, username: str, proxy: str | None, file: str, capti
             outcome, account_status, message = "uncertain", None, "Koneksi ke TikTok terputus. Post mungkin sudah tayang: cek profil sebelum mencoba lagi."
         log("tt.publish.error", outcome=outcome, error_class=name, retryable=retryable)
         return {"outcome": outcome, "accountStatus": account_status, "errorClass": name, "message": message, "retryable": retryable and outcome == "failed"}
+
+
+def check(*, account: dict, proxy: str | None) -> dict:
+    try:
+        ok = make_client(make_account(account), proxy).check_session()
+        return {"ok": bool(ok), **({} if ok else {"message": "Session TikTok tidak berlaku."})}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "errorClass": type(exc).__name__, "message": "Session TikTok tidak bisa diperiksa."}

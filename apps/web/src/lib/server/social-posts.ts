@@ -7,6 +7,9 @@ import { JobType } from "@mokusocial/shared";
 import { validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
 import type { SocialPlatform, TargetStatus } from "@mokusocial/publishing/src/rules";
 import { outputDownload } from "./render-downloads";
+import { encryptSecret, socialService } from "@mokusocial/publishing";
+import { SOCIAL_LIMITS } from "@mokusocial/shared/src/social-limits";
+import { readSecret, type InstagramSecret } from "./social-accounts";
 import { outputInWorkspace } from "./workspace";
 
 /**
@@ -94,12 +97,47 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
   const problems = platforms.flatMap((platform) => validateSocialMedia(platform, platform === "tiktok" ? "video" : kind, media.files, caption));
   if (problems.length) throw new PostInputError("Media belum sesuai syarat platform.", problems);
 
+  // Instagram options: collaborators (resolved to ids now, so a wrong username is caught here) and
+  // sharing to Facebook. Stories take neither (IG-REF: collaborators not supported for Stories;
+  // instagrapi's story uploads have no Facebook parameters).
+  const igInput = input.targets.find((target) => target.platform === "instagram")?.options || {};
+  const igOptions: Record<string, unknown> = {};
+  if (platforms.includes("instagram")) {
+    const collaborators = (Array.isArray(igInput.collaborators) ? igInput.collaborators : [])
+      .map((name: unknown) => String(name).trim().replace(/^@/, "")).filter(Boolean);
+    if (collaborators.length) {
+      if (kind === "story") throw new PostInputError("Story tidak mendukung kolaborator.");
+      if (collaborators.length > SOCIAL_LIMITS.instagram.maxCollaborators) throw new PostInputError(`Maksimal ${SOCIAL_LIMITS.instagram.maxCollaborators} kolaborator.`);
+      if (collaborators.some((name: string) => !/^[A-Za-z0-9._]{1,30}$/.test(name))) throw new PostInputError("Username kolaborator tidak valid.");
+      const account = accounts.find((row) => row.platform === "instagram")!;
+      const secret = readSecret<InstagramSecret>(account)!;
+      const resolved = await socialService().post<{ ids: Record<string, string>; missing: string[]; settings?: Record<string, unknown> | null }>(
+        "/ig/resolve-users", { settings: secret.settings, proxy: secret.proxy || null, usernames: collaborators }, 60_000,
+      ).catch(() => null);
+      if (!resolved) throw new PostInputError("Kolaborator belum bisa diperiksa ke Instagram. Coba lagi sebentar.");
+      if (resolved.settings) await db.update(schema.socialAccounts).set({ secretData: encryptSecret({ ...secret, settings: resolved.settings }) }).where(eq(schema.socialAccounts.id, account.id));
+      if (resolved.missing.length) throw new PostInputError(`Akun Instagram tidak ditemukan: @${resolved.missing.join(", @")}.`);
+      igOptions.collaborators = collaborators;
+      igOptions.coauthorUserIds = collaborators.map((name: string) => resolved.ids[name]);
+    }
+    if (igInput.shareToFacebook === true) {
+      if (kind === "story") throw new PostInputError("Story tidak bisa dibagikan ke Facebook dari sini.");
+      igOptions.shareToFacebook = true;
+      const destination = typeof igInput.fbDestinationId === "string" ? igInput.fbDestinationId.trim() : "";
+      if (destination) {
+        if (!/^\d{5,30}$/.test(destination)) throw new PostInputError("ID tujuan Facebook harus berupa angka.");
+        igOptions.fbDestinationId = destination;
+        igOptions.fbDestinationType = igInput.fbDestinationType === "USER" ? "USER" : "PAGE";
+      }
+    }
+  }
+
   const now = new Date();
   const postId = `sp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const runAt = input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now;
   const targets = platforms.map((platform) => {
     const account = accounts.find((row) => row.platform === platform)!;
-    const options = { ...(input.targets.find((target) => target.platform === platform)?.options || {}), ...(platform === "instagram" ? { kind } : {}) };
+    const options = platform === "instagram" ? { kind, ...igOptions } : { ...(input.targets.find((target) => target.platform === platform)?.options || {}) };
     return {
       id: `pub_${platform.slice(0, 2)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       workspaceId, postId, contentId: media.contentId, outputId: media.outputId, socialAccountId: account.id, platform,
@@ -148,4 +186,19 @@ export async function targetInWorkspace(targetId: string, postId: string, worksp
 export async function requeueTarget(target: { id: string; platform: string; workspaceId: string | null }) {
   await db.update(schema.publications).set({ status: "queued", error: null, updatedAt: new Date() }).where(eq(schema.publications.id, target.id));
   await contentEngine.enqueueJob(JOB_FOR[target.platform as SocialPlatform] as any, { publicationId: target.id, workspaceId: target.workspaceId }, new Date());
+}
+
+/** Moves the queued targets of a post to a new time (the old jobs see the new time and skip). */
+export async function reschedulePost(postId: string, workspaceId: string, scheduledAt: Date) {
+  if (scheduledAt.getTime() < Date.now() + 60_000) throw new PostInputError("Jadwal minimal 1 menit dari sekarang.");
+  if (scheduledAt.getTime() > Date.now() + 90 * 24 * 3_600_000) throw new PostInputError("Jadwal maksimal 90 hari dari sekarang.");
+  const targets = await db.select().from(schema.publications)
+    .where(and(eq(schema.publications.postId, postId), eq(schema.publications.workspaceId, workspaceId), eq(schema.publications.status, "queued")));
+  if (!targets.length) throw new PostInputError("Tidak ada target yang masih menunggu di post ini.");
+  await db.update(schema.publications).set({ scheduledAt, updatedAt: new Date() }).where(inArray(schema.publications.id, targets.map((t) => t.id)));
+  await db.update(schema.socialPosts).set({ scheduledAt, updatedAt: new Date() }).where(and(eq(schema.socialPosts.id, postId), eq(schema.socialPosts.workspaceId, workspaceId)));
+  for (const target of targets) {
+    await contentEngine.enqueueJob(JOB_FOR[target.platform as SocialPlatform] as any, { publicationId: target.id, workspaceId }, scheduledAt);
+  }
+  return targets.length;
 }

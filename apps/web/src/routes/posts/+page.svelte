@@ -36,6 +36,18 @@
     return () => clearInterval(timer);
   });
 
+  let editing = $state("");
+  let newTime = $state("");
+  const localInput = (value: string | Date | null) => value ? new Date(new Date(value).getTime() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "";
+  async function reschedule(post: Post) {
+    const response = await fetch(`/api/social/posts/${post.id}/schedule`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduledAt: new Date(newTime).toISOString() }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) { toast.error(body.error || "Jadwal gagal diubah."); return; }
+    editing = "";
+    toast.success("Jadwal diubah.");
+    await invalidateAll();
+  }
+
   async function act(post: Post, target: Target, action: "retry" | "cancel") {
     let body: Record<string, unknown> = {};
     if (action === "retry" && target.status === "needs_action" && target.platform === "instagram") {
@@ -82,6 +94,17 @@
           <div class="grid min-w-0 content-start gap-1">
             <span class="text-muted-foreground text-xs">{KIND[post.kind] || "Post"} · {post.files.length} file · {post.scheduledAt ? `dijadwalkan ${time(post.scheduledAt)}` : `dibuat ${time(post.createdAt)}`}</span>
             <p class="line-clamp-3 text-sm whitespace-pre-line">{post.caption || "Tanpa caption"}</p>
+            {#if post.scheduledAt && post.targets.some((target) => target.status === "queued")}
+              {#if editing === post.id}
+                <form class="mt-1 flex flex-wrap items-center gap-2" onsubmit={(event) => { event.preventDefault(); void reschedule(post); }}>
+                  <input type="datetime-local" bind:value={newTime} class="border-input h-8 rounded-md border bg-transparent px-2 text-sm" aria-label="Jadwal baru (WIB)" required />
+                  <Button size="sm" type="submit">Simpan</Button>
+                  <Button size="sm" variant="ghost" type="button" onclick={() => (editing = "")}>Batal</Button>
+                </form>
+              {:else}
+                <Button variant="ghost" size="sm" class="w-fit px-0" onclick={() => { editing = post.id; newTime = localInput(post.scheduledAt); }}><Icon name="clock" size={14} />Ubah jadwal</Button>
+              {/if}
+            {/if}
           </div>
           <ul class="grid content-start gap-2">
             {#each post.targets as target (target.id)}
@@ -98,6 +121,7 @@
                   </span>
                 </div>
                 {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
+                {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
                 {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
               </li>
             {/each}

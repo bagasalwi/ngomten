@@ -123,6 +123,14 @@ describe("publishing one target", () => {
     expect(log.calls).toHaveLength(0);
   });
 
+  test("a job for an older schedule skips once the post was moved later", async () => {
+    const { log, deps } = harness(bundle({ target: { scheduledAt: new Date(NOW.getTime() + 3_600_000) } }), { outcome: "published" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("skip:rescheduled");
+    expect(log.calls).toHaveLength(0);
+    const due = harness(bundle({ target: { scheduledAt: new Date(NOW.getTime() - 1000) } }), { outcome: "published", result: { id: "1", url: "u" } });
+    expect(await publishTarget({ publicationId: "pub_1" }, due.deps)).toBe("published");
+  });
+
   test("another workspace's account is refused before decrypting", async () => {
     const { log, deps } = harness(bundle({ account: { workspaceId: "ws_b" } }), { outcome: "published" });
     expect(await publishTarget({ publicationId: "pub_1", workspaceId: "ws_a" }, deps)).toBe("fail:workspace");

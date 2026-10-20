@@ -156,3 +156,21 @@ class TtPublishIn(BaseModel):
 def tt_publish(body: TtPublishIn) -> dict:
     log("tt.publish.start")
     return tt.publish(account=body.account, username=body.username, proxy=body.proxy, file=body.file, caption=body.caption, options=body.options)
+
+
+class CheckIn(BaseModel):
+    settings: Optional[dict] = None
+    account: Optional[dict] = None
+    proxy: Optional[str] = None
+
+
+@app.post("/ig/check", dependencies=[Depends(require_token)])
+def ig_check(body: CheckIn) -> dict:
+    """Is the saved Instagram session still accepted? (no post, no password)"""
+    return ig.check(settings=body.settings or {}, proxy=body.proxy)
+
+
+@app.post("/tt/check", dependencies=[Depends(require_token)])
+def tt_check(body: CheckIn) -> dict:
+    """Is the saved TikTok session still accepted? (no post)"""
+    return tt.check(account=body.account or {}, proxy=body.proxy)

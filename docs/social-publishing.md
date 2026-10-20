@@ -77,6 +77,24 @@ browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3
    - `feedback_required`, "please wait a few minutes", rate limits, IP blocks → `restricted`, and
      the account rests an hour before the next try
 
+## Instagram extras
+
+- **Collaborators:** up to 3. The usernames are resolved to ids when the post is created, so a
+  wrong name is refused right away.
+  - Photo, carousel and video use instagrapi's `coauthor_user_ids`.
+  - `clip_upload` (reels) has no such parameter in instagrapi 3.1.0. Mokusocial sends the same
+    field through `extra_data={"invite_coauthor_user_ids": [...]}`, and the UI marks it
+    **Eksperimental**.
+  - Stories do not support collaborators.
+- **Share to Facebook:** `share_to_facebook=True`. instagrapi discovers the linked Facebook
+  destination by itself. If that fails, enter `fb_destination_id` (a number) and the type
+  (Page / personal account) in the composer. Not available for Stories, because instagrapi's
+  story uploads have no Facebook parameters.
+- **Story:** photo or video, with no caption (the story upload ignores it).
+- **Schedules:** "Ubah jadwal" on Publikasi moves every target still waiting. Each target keeps
+  its own `scheduled_at`; a job queued for the old time sees the new time and skips, so nothing is
+  posted twice.
+
 ## TikTok login
 
 TikTok's login needs a real browser window, and the server has no screen.
@@ -116,8 +134,18 @@ Publishing uses autotok's HTTP upload: chunks go straight from the server to Tik
   replace instagrapi, autotok and Steel; nothing reaches Instagram or TikTok.
 - `bun test tests/social_publish.test.ts tests/admin_routes.test.ts` covers encryption,
   decisions, throttle, limits, the worker flow with a fake service, and permissions.
-- A real account: connect a **test account** in Akun publikasi, then publish one photo from Buat
-  post. Expected path: Publikasi shows *Sedang diunggah* → *Tayang* with a link.
+- **A real account** (operators). Connect a **test account** in Akun publikasi; the login needs a
+  person. Then, from `apps/web`:
+  ```
+  bun --env-file=../../.env scripts/social-try.ts --workspace <id> --platform instagram --check
+  bun --env-file=../../.env scripts/social-try.ts --workspace <id> --platform tiktok --publish <storage key> --caption "Uji"
+  ```
+  `--check` only asks whether the session works. `--publish` posts one file already in storage,
+  the way the worker does (TikTok defaults to private). Nothing secret is printed.
+- **End to end:**
+  1. Buat post with a photo to Instagram, "Sekarang". Publikasi shows *Dalam antrean* →
+     *Sedang diunggah* → *Tayang*, and "Lihat" opens the post.
+  2. Schedule a TikTok video 20 minutes ahead, then use "Ubah jadwal" or "Batalkan".
 
 ## Risks
 
