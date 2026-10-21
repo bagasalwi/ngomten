@@ -280,7 +280,7 @@
 </div>
 
 <Dialog.Root bind:open={igOpen} onOpenChange={closeInstagram}>
-  <Dialog.Content class={igMode === "window" && igWindow === "window" && igViewUrl ? "sm:max-w-4xl" : "sm:max-w-md"} interactOutsideBehavior={busy ? "ignore" : "close"}>
+  <Dialog.Content class={igMode === "window" && igWindow === "window" && igViewUrl ? "sm:max-w-6xl" : "sm:max-w-md"} interactOutsideBehavior={busy ? "ignore" : "close"}>
     <Dialog.Header>
       <Dialog.Title>{step === "code" ? "Masukkan kode verifikasi" : "Hubungkan Instagram"}</Dialog.Title>
       <Dialog.Description>{step === "code" ? viaText : igDescription}</Dialog.Description>
@@ -385,7 +385,7 @@
 </Dialog.Root>
 
 <Dialog.Root bind:open={ttOpen} onOpenChange={closeTiktok}>
-  <Dialog.Content class={ttState === "window" && ttViewUrl ? "sm:max-w-4xl" : "sm:max-w-md"}>
+  <Dialog.Content class={ttState === "window" && ttViewUrl ? "sm:max-w-6xl" : "sm:max-w-md"}>
     <Dialog.Header>
       <Dialog.Title>Hubungkan TikTok</Dialog.Title>
       <Dialog.Description>{ttMode === "window" ? "TikTok dibuka di browser server; Anda login lewat jendela itu (QR, email, atau username). Session disimpan terenkripsi." : "Tempel session dari browser yang sudah login TikTok."}</Dialog.Description>
