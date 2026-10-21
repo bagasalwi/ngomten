@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-20 (publishing)
+updated: 2026-10-21 (login window, large uploads)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -282,9 +282,16 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 ## 12. Publishing (Instagram, TikTok)
 
 - **Akun publikasi** (`/publishing`, admin): one card per platform (icon, status badge, username,
-  last publish, proxy host). Connecting is a **stepped dialog**: credentials → a code when the
-  platform asks (say where the code comes from: SMS, email, authenticator) → connected. Show the
-  unofficial-API risk once as an amber alert.
+  last publish, proxy host). Show the unofficial-API risk once as an amber alert. Connecting
+  offers ways as a segmented control: **Login di jendela** (default), **Tempel session**, and for
+  Instagram **Password** (a stepped dialog: credentials → a code, saying where it comes from →
+  connected).
+- **Login window:** `LoginWindow.svelte` shows the server browser (`/social-view/…`) *inside* the
+  dialog (16:10, max 60vh; the dialog widens to `sm:max-w-6xl` and scrolls), with "Buka di tab
+  baru" as fallback. Keep it in the dialog: the dialog's polling keeps the login alive, and a
+  closed dialog cancels it.
+- **Large uploads** (over 64 MB) go up in pieces (`lib/chunked-upload.ts`) and the button shows
+  "Mengunggah N%…"; Cloudflare refuses one request over 100 MB.
 - **Publikasi** (`/posts`) lists posts with **one row per target** (platform icon, StatusBadge:
   Dalam antrean · Sedang diunggah · Tayang · Gagal · Perlu dicek · Dibatalkan, the reason, Lihat /
   Coba lagi / Batalkan). It refreshes itself while anything is queued or uploading.
