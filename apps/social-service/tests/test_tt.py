@@ -161,7 +161,7 @@ def test_viewer_gateway(api, fake, monkeypatch):
     assert page.status_code == 200
     assert f"wss://mokusocial.example/social-view/{token}/cast" in page.text
     assert "steel.invalid" not in page.text
-    assert page.headers["cache-control"] == "no-store" and "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    assert page.headers["cache-control"] == "no-store" and "frame-ancestors 'self'" in page.headers["content-security-policy"]
     # Tampered, wrong-key and expired tokens, and a login that no longer waits: not found.
     assert api.get(f"/social-view/{token[:-2]}xx/").status_code == 404
     expired = f"{login.id}.{int(time.time()) - 5}"
