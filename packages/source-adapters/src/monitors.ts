@@ -455,7 +455,8 @@ export interface MonitorLike {
 }
 
 const USER_AGENT = "Mozilla/5.0 (compatible; Mokusocial source monitor; +https://mokultur.com)";
-const MAX_FEED_BYTES = 3 * 1024 * 1024;
+// Some feeds carry whole articles (PC Gamer: about 3.3 MB for 50 items).
+const MAX_FEED_BYTES = 8 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 20_000;
 
 function isPrivateAddress(address: string): boolean {
