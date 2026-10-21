@@ -267,7 +267,7 @@ describe("run planning", () => {
   const items = [item("a", 1, now), item("b", 2, now), item("c", 3, now), item("d", 4, now), item("old", 48, now)];
 
   it("first run marks existing items as seen without creating content", () => {
-    const plan = planMonitorRun({ kind: "youtube", createdAt, initializedAt: null, lastSeenAt: null, options: {} }, items, new Set());
+    const plan = planMonitorRun({ kind: "youtube", createdAt, initializedAt: null, lastSeenAt: null, options: { autoContent: true } }, items, new Set());
     expect(plan.initializes).toBe(true);
     expect(plan.candidates).toEqual([]);
     expect(plan.seen).toHaveLength(5);
@@ -275,13 +275,13 @@ describe("run planning", () => {
   });
 
   it("first run with \"ambil 3 terbaru\" takes only the newest three", () => {
-    const plan = planMonitorRun({ kind: "youtube", createdAt, initializedAt: null, lastSeenAt: null, options: { backfill: true, maxPerRun: 10 } }, [...items].reverse(), new Set());
+    const plan = planMonitorRun({ kind: "youtube", createdAt, initializedAt: null, lastSeenAt: null, options: { backfill: true, maxPerRun: 10, autoContent: true } }, [...items].reverse(), new Set());
     expect(plan.candidates.map((entry) => entry.key)).toEqual(["a", "b", "c"]);
     expect(plan.seen.map((entry) => entry.key)).toEqual(["d", "old"]);
   });
 
   it("later runs skip seen keys and items older than the monitor", () => {
-    const plan = planMonitorRun({ kind: "youtube", createdAt, initializedAt: createdAt, lastSeenAt: null, options: { maxPerRun: 2 } }, items, new Set(["b"]));
+    const plan = planMonitorRun({ kind: "youtube", createdAt, initializedAt: createdAt, lastSeenAt: null, options: { maxPerRun: 2, autoContent: true } }, items, new Set(["b"]));
     expect(plan.candidates.map((entry) => entry.key)).toEqual(["a", "c", "d"]);
     expect(plan.limit).toBe(2);
     expect(plan.seen.map((entry) => entry.key)).toEqual(["old"]);
@@ -324,7 +324,7 @@ describe("scheduling", () => {
   const now = new Date("2026-10-12T10:00:00Z");
   const monitor = (patch: Partial<SourceMonitor>): SourceMonitor => ({
     id: "srcmon_1", label: "Nintendo", kind: "youtube", target: "UCGIY_O-8vW4rfX98KlMkvRg", isActive: true, intervalMinutes: 60,
-    options: { maxPerRun: 3 }, nextCheckAt: null, lastCheckedAt: null, lastSeenAt: null, lastError: null, initializedAt: null,
+    options: { maxPerRun: 3, autoContent: true }, nextCheckAt: null, lastCheckedAt: null, lastSeenAt: null, lastError: null, initializedAt: null,
     createdBy: "usr_1", createdAt: new Date("2026-10-12T00:00:00Z"), updatedAt: now, ...patch,
   });
 
@@ -381,7 +381,7 @@ describe("source-monitor.poll job", () => {
   const start = new Date("2026-10-12T10:00:00Z");
   const baseMonitor = (): SourceMonitor => ({
     id: "srcmon_yt", label: "Nintendo", kind: "youtube", target: "UCGIY_O-8vW4rfX98KlMkvRg", isActive: true, intervalMinutes: 60,
-    options: { maxPerRun: 2 }, nextCheckAt: start, lastCheckedAt: null, lastSeenAt: null, lastError: null, initializedAt: null,
+    options: { maxPerRun: 2, autoContent: true }, nextCheckAt: start, lastCheckedAt: null, lastSeenAt: null, lastError: null, initializedAt: null,
     createdBy: "usr_1", createdAt: new Date("2026-10-12T09:00:00Z"), updatedAt: start,
   });
 
@@ -439,6 +439,26 @@ describe("source-monitor.poll job", () => {
     expect(third.results[0]).toMatchObject({ created: 0, skipped: 0, seen: 0 });
     expect(h.contents.size).toBe(2);
     expect(h.calls.pruned).toBe(4);
+  });
+
+  it("Draft sumber (default): lists new items with their summary, never makes content", async () => {
+    const monitor = { ...baseMonitor(), kind: "rss", target: "https://feeds.example/rss", options: { keywords: ["anime"] } } as SourceMonitor;
+    const news = (key: string, hoursAgo: number, title: string): FeedItem => ({ key, url: `https://news.example/${key}`, title, summary: `Ringkasan ${key}`, publishedAt: new Date(start.getTime() - hoursAgo * 3_600_000) });
+    let feed = [news("a1", 1, "Anime baru diumumkan"), news("x1", 2, "Harga cabai"), news("a2", 3, "Film anime tayang")];
+    const h = harness([monitor], () => feed);
+
+    // First check: the newest matching items are listed right away (no content).
+    const first = await runSourceMonitorPoll(h.deps);
+    expect(first.results[0]).toMatchObject({ listed: 2, created: 0 });
+    expect(h.contents.size).toBe(0);
+    expect(h.items.filter((row) => row.status === "inbox").map((row) => [row.itemKey, row.summary])).toEqual([["a1", "Ringkasan a1"], ["a2", "Ringkasan a2"]]);
+    expect(h.items.find((row) => row.itemKey === "x1")?.status).toBe("seen");
+
+    h.advance(3_600_000);
+    feed = [news("a3", 0.1, "Anime musim depan"), ...feed];
+    const second = await runSourceMonitorPoll(h.deps);
+    expect(second.results[0]).toMatchObject({ listed: 1, created: 0 });
+    expect(h.contents.size).toBe(0);
   });
 
   it("de-duplicates against content that already exists for the same source", async () => {

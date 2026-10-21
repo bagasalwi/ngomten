@@ -41,6 +41,7 @@
   const navItems: Array<{ label: string; href: string; icon: string; access: Access }> = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard", access: "member" },
     { label: "Konten", href: "/content", icon: "content", access: "member" },
+    { label: "Draft sumber", href: "/source-drafts", icon: "inbox", access: "member" },
     { label: "Aset", href: "/assets", icon: "assets", access: "member" },
     { label: "Publikasi", href: "/posts", icon: "send", access: "member" },
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },

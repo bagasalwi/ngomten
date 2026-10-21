@@ -28,9 +28,9 @@
     id: string; label: string; kind: Kind; target: string; isActive: boolean; intervalMinutes: number;
     options: Record<string, any>; nextCheckAt: string | Date | null; lastCheckedAt: string | Date | null;
     lastSeenAt: string | Date | null; lastError: string | null; initializedAt: string | Date | null;
-    createdAt: string | Date; counts: { created: number; failed: number; lastCreatedAt: string | Date | null };
+    createdAt: string | Date; counts: { created: number; failed: number; inbox?: number; lastCreatedAt: string | Date | null };
   };
-  type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; keywords: string; outputs: OutputRequest[]; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
+  type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; keywords: string; autoContent: boolean; outputs: OutputRequest[]; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
 
   const KIND_META: Record<Kind, { label: string; icon: string; targetLabel: string; placeholder: string; hint: string }> = {
     youtube: { label: "YouTube", icon: "youtube", targetLabel: "Channel YouTube", placeholder: "@namachannel atau https://www.youtube.com/@…", hint: "Handle, link channel, atau ID channel (UC…). Dibaca dari feed RSS resmi YouTube." },
@@ -57,7 +57,7 @@
   const meta = $derived(KIND_META[form.kind]);
 
   function emptyForm(): Form {
-    return { kind: "youtube", target: "", label: "", intervalMinutes: 60, maxPerRun: 3, context: "", keywords: "", outputs: [], shortsOnly: false, includeReplies: false, backfill: false };
+    return { kind: "youtube", target: "", label: "", intervalMinutes: 60, maxPerRun: 3, context: "", keywords: "", autoContent: false, outputs: [], shortsOnly: false, includeReplies: false, backfill: false };
   }
 
   function intervalLabel(minutes: number): string {
@@ -132,7 +132,7 @@
     const options = monitor.options || {};
     form = {
       kind: monitor.kind, target: displayTarget(monitor), label: monitor.label, intervalMinutes: monitor.intervalMinutes,
-      maxPerRun: options.maxPerRun || 3, context: options.context || "", keywords: Array.isArray(options.keywords) ? options.keywords.join(", ") : "", outputs: Array.isArray(options.outputs) ? options.outputs : [], shortsOnly: Boolean(options.shortsOnly),
+      maxPerRun: options.maxPerRun || 3, context: options.context || "", keywords: Array.isArray(options.keywords) ? options.keywords.join(", ") : "", autoContent: options.autoContent === true, outputs: Array.isArray(options.outputs) ? options.outputs : [], shortsOnly: Boolean(options.shortsOnly),
       includeReplies: Boolean(options.includeReplies), backfill: false,
     };
     formError = "";
@@ -149,7 +149,7 @@
       label: form.label,
       intervalMinutes: Number(form.intervalMinutes),
       options: {
-        maxPerRun: Number(form.maxPerRun), context: form.context, keywords: form.keywords, outputs: form.outputs, shortsOnly: form.shortsOnly,
+        maxPerRun: Number(form.maxPerRun), context: form.context, keywords: form.keywords, autoContent: form.autoContent, outputs: form.outputs, shortsOnly: form.shortsOnly,
         includeReplies: form.includeReplies, ...(editing ? {} : { backfill: form.backfill }),
       },
     };
@@ -289,7 +289,7 @@
                 <div class="text-muted-foreground text-xs">Output: {outputSummary(monitor.options.outputs)}</div>
               {/if}
               <div class="text-muted-foreground text-xs tabular-nums">
-                {intervalLabel(monitor.intervalMinutes)} · Dicek {ago(monitor.lastCheckedAt)} · {monitor.counts?.created || 0} konten dibuat{#if monitor.counts?.lastCreatedAt}, terakhir {ago(monitor.counts.lastCreatedAt)}{/if}
+                {intervalLabel(monitor.intervalMinutes)} · Dicek {ago(monitor.lastCheckedAt)} · {#if monitor.options?.autoContent}{monitor.counts?.created || 0} konten dibuat{#if monitor.counts?.lastCreatedAt}, terakhir {ago(monitor.counts.lastCreatedAt)}{/if}{:else}<a href={`/source-drafts?monitor=${monitor.id}`}>{monitor.counts?.inbox || 0} di Draft sumber</a>{/if}
               </div>
               {#if monitor.lastError}
                 <div class="text-destructive flex items-start gap-1 text-xs [overflow-wrap:anywhere]"><Icon name="alert-triangle" size={14} class="mt-px" />{monitor.lastError}</div>
@@ -366,7 +366,11 @@
             {#each INTERVALS as minutes (minutes)}<NativeSelect.Option value={minutes}>{shortInterval(minutes)}</NativeSelect.Option>{/each}
           </NativeSelect.Root>
         </div>
-        <div class="grid gap-2">
+        <div class="flex items-start gap-2 sm:col-span-4">
+          <Checkbox id="source-auto" bind:checked={form.autoContent} class="mt-0.5" />
+          <div class="grid gap-0.5"><Label for="source-auto" class="font-normal">Langsung jadikan konten</Label><p class="text-muted-foreground text-xs">Tanpa centang, artikel baru masuk <a href="/source-drafts">Draft sumber</a> dulu dan baru jadi konten (beserta caption AI) setelah dipilih.</p></div>
+        </div>
+        <div class="grid gap-2" class:opacity-60={!form.autoContent}>
           <Label for="source-max">Maks per cek</Label>
           <Input id="source-max" class="tabular-nums" type="number" min={1} max={10} bind:value={form.maxPerRun} required />
         </div>

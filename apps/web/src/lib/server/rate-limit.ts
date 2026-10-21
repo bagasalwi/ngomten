@@ -31,4 +31,5 @@ export const LIMITS = {
   /** Media uploads: 60 per hour per person. */
   socialUpload: { windowMs: 60 * 60_000, max: 60 },
   chunkedUpload: { windowMs: 60 * 60_000, max: 60 },
+  sourceDrafts: { windowMs: 60 * 60_000, max: 60 },
 } satisfies Record<string, RateLimit>;

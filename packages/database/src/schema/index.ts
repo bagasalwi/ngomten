@@ -439,7 +439,9 @@ export const sourceMonitorItems = mysqlTable("source_monitor_items", {
   url: text("url"),
   title: varchar("title", { length: 512 }),
   publishedAt: timestamp("published_at"),
-  status: varchar("status", { length: 32 }).notNull(), // 'seen' | 'created' | 'existing' | 'skipped' | 'failed'
+  status: varchar("status", { length: 32 }).notNull(), // 'seen' | 'inbox' | 'dismissed' | 'created' | 'existing' | 'skipped' | 'failed'
+  /** Feed summary, kept for Draft sumber (inbox) items so they can become content later. */
+  summary: text("summary"),
   contentId: varchar("content_id", { length: 128 }).references(() => contents.id, { onDelete: "set null" }),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

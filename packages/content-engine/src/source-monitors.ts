@@ -9,7 +9,8 @@ import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { JobStatus, JobType } from "@mokusocial/shared";
 
 export type SourceMonitor = typeof schema.sourceMonitors.$inferSelect;
-export type SourceMonitorItemStatus = "seen" | "created" | "existing" | "skipped" | "failed";
+/** inbox: waiting in Draft sumber for a person to pick it; dismissed: set aside there. */
+export type SourceMonitorItemStatus = "seen" | "inbox" | "dismissed" | "created" | "existing" | "skipped" | "failed";
 
 export interface SourceMonitorItemRow {
   monitorId: string;
@@ -17,6 +18,7 @@ export interface SourceMonitorItemRow {
   url?: string | null;
   title?: string | null;
   publishedAt?: Date | null;
+  summary?: string | null;
   status: SourceMonitorItemStatus;
   contentId?: string | null;
   error?: string | null;
@@ -129,6 +131,7 @@ export function createSourceMonitorStore(database = db): SourceMonitorStore {
           url: row.url ?? null,
           title: row.title ? row.title.slice(0, 512) : null,
           publishedAt: row.publishedAt ?? null,
+          summary: row.summary ? row.summary.slice(0, 4000) : null,
           status: row.status,
           contentId: row.contentId ?? null,
           error: row.error ? row.error.slice(0, 2000) : null,
@@ -174,7 +177,7 @@ export function createSourceMonitorStore(database = db): SourceMonitorStore {
 
 /** Per-monitor item counts for the /sources list. */
 export async function sourceMonitorItemCounts(monitorIds: string[], database = db) {
-  const counts = new Map<string, { created: number; failed: number; lastCreatedAt: Date | null }>();
+  const counts = new Map<string, { created: number; failed: number; inbox: number; lastCreatedAt: Date | null }>();
   if (!monitorIds.length) return counts;
   const rows = await database.select({
     monitorId: schema.sourceMonitorItems.monitorId,
@@ -185,7 +188,8 @@ export async function sourceMonitorItemCounts(monitorIds: string[], database = d
     .where(and(inArray(schema.sourceMonitorItems.monitorId, monitorIds), ne(schema.sourceMonitorItems.status, "seen")))
     .groupBy(schema.sourceMonitorItems.monitorId, schema.sourceMonitorItems.status);
   for (const row of rows) {
-    const entry = counts.get(row.monitorId) ?? { created: 0, failed: 0, lastCreatedAt: null };
+    const entry = counts.get(row.monitorId) ?? { created: 0, failed: 0, inbox: 0, lastCreatedAt: null };
+    if (row.status === "inbox") entry.inbox += row.total;
     if (row.status === "created") {
       entry.created += row.total;
       entry.lastCreatedAt = row.latest ? new Date(row.latest) : null;
@@ -201,7 +205,7 @@ export async function listSourceMonitors(workspaceId: string, database = db) {
   const monitors = await database.select().from(schema.sourceMonitors)
     .where(eq(schema.sourceMonitors.workspaceId, workspaceId)).orderBy(asc(schema.sourceMonitors.createdAt));
   const counts = await sourceMonitorItemCounts(monitors.map((monitor) => monitor.id), database);
-  return monitors.map((monitor) => ({ ...monitor, counts: counts.get(monitor.id) ?? { created: 0, failed: 0, lastCreatedAt: null } }));
+  return monitors.map((monitor) => ({ ...monitor, counts: counts.get(monitor.id) ?? { created: 0, failed: 0, inbox: 0, lastCreatedAt: null } }));
 }
 
 /** A monitor by id, only when it belongs to `workspaceId` (null otherwise, so callers answer 404). */
@@ -222,4 +226,58 @@ export async function recentSourceMonitorItems(monitorId: string, limit = 10, da
   return database.select().from(schema.sourceMonitorItems)
     .where(and(eq(schema.sourceMonitorItems.monitorId, monitorId), ne(schema.sourceMonitorItems.status, "seen")))
     .orderBy(sql`${schema.sourceMonitorItems.createdAt} desc`).limit(limit);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Draft sumber: feed items waiting for a person to turn them into content (or set them aside).
+
+export type SourceDraftStatus = "inbox" | "dismissed" | "created";
+
+export interface SourceDraftQuery { status?: SourceDraftStatus; monitorId?: string; q?: string; limit?: number; offset?: number }
+
+/** One workspace's Draft sumber, newest first, with the source each came from. */
+export async function listSourceDrafts(workspaceId: string, query: SourceDraftQuery = {}, database = db) {
+  const status = query.status ?? "inbox";
+  const filters = [
+    eq(schema.sourceMonitors.workspaceId, workspaceId),
+    status === "created" ? inArray(schema.sourceMonitorItems.status, ["created", "existing"]) : eq(schema.sourceMonitorItems.status, status),
+    ...(query.monitorId ? [eq(schema.sourceMonitorItems.monitorId, query.monitorId)] : []),
+    ...(query.q?.trim() ? [sql`lower(${schema.sourceMonitorItems.title}) like ${`%${query.q.trim().toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`}`] : []),
+  ];
+  const where = and(...filters);
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+  const rows = await database.select({
+    id: schema.sourceMonitorItems.id, monitorId: schema.sourceMonitorItems.monitorId, url: schema.sourceMonitorItems.url,
+    title: schema.sourceMonitorItems.title, summary: schema.sourceMonitorItems.summary, publishedAt: schema.sourceMonitorItems.publishedAt,
+    status: schema.sourceMonitorItems.status, contentId: schema.sourceMonitorItems.contentId, createdAt: schema.sourceMonitorItems.createdAt,
+    source: schema.sourceMonitors.label, kind: schema.sourceMonitors.kind,
+  }).from(schema.sourceMonitorItems)
+    .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
+    .where(where)
+    .orderBy(sql`coalesce(${schema.sourceMonitorItems.publishedAt}, ${schema.sourceMonitorItems.createdAt}) desc`)
+    .limit(limit).offset(Math.max(query.offset ?? 0, 0));
+  const [{ total }] = await database.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(schema.sourceMonitorItems)
+    .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId)).where(where);
+  return { items: rows, total };
+}
+
+/** Draft sumber items by id, only those of `workspaceId`, with their source monitor. */
+export async function sourceDraftsInWorkspace(ids: string[], workspaceId: string, database = db) {
+  if (!ids.length) return [];
+  return database.select({ item: schema.sourceMonitorItems, monitor: schema.sourceMonitors }).from(schema.sourceMonitorItems)
+    .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
+    .where(and(inArray(schema.sourceMonitorItems.id, ids), eq(schema.sourceMonitors.workspaceId, workspaceId)));
+}
+
+/** Set Draft sumber items aside, or back to the inbox (only items that are not content yet). */
+export async function setSourceDraftStatus(ids: string[], workspaceId: string, status: "inbox" | "dismissed", database = db) {
+  const owned = (await sourceDraftsInWorkspace(ids, workspaceId, database)).filter(({ item }) => item.status === "inbox" || item.status === "dismissed");
+  if (!owned.length) return 0;
+  await database.update(schema.sourceMonitorItems).set({ status }).where(inArray(schema.sourceMonitorItems.id, owned.map(({ item }) => item.id)));
+  return owned.length;
+}
+
+/** A Draft sumber item became content. */
+export async function markSourceDraftCreated(id: string, contentId: string, database = db) {
+  await database.update(schema.sourceMonitorItems).set({ status: "created", contentId, error: null }).where(eq(schema.sourceMonitorItems.id, id));
 }

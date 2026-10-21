@@ -21,6 +21,7 @@ import {
 } from "@mokusocial/content-engine";
 import {
   fetchMonitorItems,
+  isInboxMonitor,
   isTiktokMonitoringEnabled,
   itemToContentRequest,
   normalizeIntervalMinutes,
@@ -46,6 +47,8 @@ export interface MonitorCheckResult {
   skipped: number;
   failed: number;
   seen: number;
+  /** Items put in Draft sumber (sources that do not make content right away). */
+  listed: number;
   error?: string;
 }
 
@@ -61,7 +64,7 @@ function itemRow(monitorId: string, item: FeedItem, status: SourceMonitorItemRow
 
 export async function checkSourceMonitor(monitor: SourceMonitor, deps: SourceMonitorPollDeps): Promise<MonitorCheckResult> {
   const now = deps.now();
-  const result: MonitorCheckResult = { monitorId: monitor.id, created: 0, existing: 0, skipped: 0, failed: 0, seen: 0 };
+  const result: MonitorCheckResult = { monitorId: monitor.id, created: 0, existing: 0, skipped: 0, failed: 0, seen: 0, listed: 0 };
   const nextCheckAt = new Date(now.getTime() + normalizeIntervalMinutes(monitor.intervalMinutes) * 60_000);
   try {
     const fetched = await deps.fetchItems(monitor);
@@ -71,7 +74,14 @@ export async function checkSourceMonitor(monitor: SourceMonitor, deps: SourceMon
     const rows: SourceMonitorItemRow[] = [];
     const errors: string[] = [];
 
-    for (const item of plan.candidates) {
+    // Draft sumber: list new items for a person to pick; no content, no AI.
+    const inbox = isInboxMonitor(options);
+    for (const item of inbox ? plan.candidates : []) {
+      if (result.listed >= plan.limit) { rows.push(itemRow(monitor.id, item, "seen")); result.seen++; continue; }
+      rows.push(itemRow(monitor.id, item, "inbox", { summary: item.summary ?? null }));
+      result.listed++;
+    }
+    for (const item of inbox ? [] : plan.candidates) {
       if (result.created >= plan.limit) {
         rows.push(itemRow(monitor.id, item, "skipped"));
         result.skipped++;
@@ -90,7 +100,7 @@ export async function checkSourceMonitor(monitor: SourceMonitor, deps: SourceMon
       }
     }
     for (const item of plan.seen) rows.push(itemRow(monitor.id, item, "seen"));
-    result.seen = plan.seen.length;
+    result.seen += plan.seen.length;
 
     await deps.store.recordItems(rows);
     if (errors.length) result.error = `${errors.length} item gagal dibuat: ${errors[0]}`;
@@ -118,7 +128,7 @@ export async function runSourceMonitorPoll(deps: SourceMonitorPollDeps): Promise
     for (const monitor of due) {
       const checked = await checkSourceMonitor(monitor, deps);
       results.push(checked);
-      console.log(`[SourceMonitor] ${monitor.kind} ${monitor.label}: ${checked.created} baru, ${checked.existing} sudah ada, ${checked.skipped} dilewati, ${checked.seen} ditandai${checked.error ? `, error: ${checked.error}` : ""}`);
+      console.log(`[SourceMonitor] ${monitor.kind} ${monitor.label}: ${checked.listed} ke Draft sumber, ${checked.created} baru, ${checked.existing} sudah ada, ${checked.skipped} dilewati, ${checked.seen} ditandai${checked.error ? `, error: ${checked.error}` : ""}`);
     }
   } finally {
     // Always reschedule from the stored state, so edits made during the run are respected.

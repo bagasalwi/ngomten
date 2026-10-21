@@ -17,6 +17,9 @@ export const DEFAULT_MAX_PER_RUN = 3;
 export const MAX_PER_RUN_LIMIT = 10;
 /** "Ambil 3 terbaru sekarang" never takes more than this on the first run. */
 export const BACKFILL_LIMIT = 3;
+/** Draft sumber: a new source lists its newest items right away; one check lists at most this many. */
+export const INBOX_BACKFILL = 10;
+export const INBOX_RUN_LIMIT = 30;
 
 export interface MonitorOptions {
   maxPerRun: number;
@@ -34,7 +37,15 @@ export interface MonitorOptions {
   outputs?: MonitorOutputRequest[];
   /** Only items whose title or summary has one of these words become content (lowercase). */
   keywords?: string[];
+  /**
+   * Make content from every new item right away (the old behaviour). Otherwise new items wait in
+   * Draft sumber until a person picks them: no content and no AI caption before that.
+   */
+  autoContent?: boolean;
 }
+
+/** New items go to Draft sumber unless the source makes content right away. */
+export const isInboxMonitor = (options: Pick<MonitorOptions, "autoContent"> | null | undefined) => options?.autoContent !== true;
 
 export const MAX_MONITOR_KEYWORDS = 40;
 
@@ -177,6 +188,7 @@ export function normalizeMonitorOptions(raw: unknown, kind: string): MonitorOpti
     ...(kind === "youtube" && typeof value.channelId === "string" && YT_CHANNEL_ID.test(value.channelId) ? { channelId: value.channelId } : {}),
     ...(normalizeMonitorOutputs(value.outputs).length ? { outputs: normalizeMonitorOutputs(value.outputs) } : {}),
     ...(normalizeMonitorKeywords(value.keywords).length ? { keywords: normalizeMonitorKeywords(value.keywords) } : {}),
+    ...(value.autoContent === true ? { autoContent: true } : {}),
   };
 }
 
@@ -606,7 +618,7 @@ export function planMonitorRun(state: MonitorRunState, items: FeedItem[], seenKe
 
   if (!state.initializedAt) {
     // First successful fetch: remember what already exists so the library is not flooded.
-    const limit = options.backfill ? Math.min(options.maxPerRun, BACKFILL_LIMIT) : 0;
+    const limit = isInboxMonitor(options) ? INBOX_BACKFILL : options.backfill ? Math.min(options.maxPerRun, BACKFILL_LIMIT) : 0;
     return { candidates: fresh.slice(0, limit), limit, seen: [...fresh.slice(limit), ...unmatched], lastSeenAt, initializes: true };
   }
 
@@ -617,7 +629,7 @@ export function planMonitorRun(state: MonitorRunState, items: FeedItem[], seenKe
     if (item.publishedAt && item.publishedAt.getTime() < createdAt) seen.push(item);
     else candidates.push(item);
   }
-  return { candidates, limit: options.maxPerRun, seen, lastSeenAt, initializes: false };
+  return { candidates, limit: isInboxMonitor(options) ? INBOX_RUN_LIMIT : options.maxPerRun, seen, lastSeenAt, initializes: false };
 }
 
 export interface ContentRequest {
