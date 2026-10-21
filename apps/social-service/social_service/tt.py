@@ -149,14 +149,19 @@ def publish(*, account: dict, username: str, proxy: str | None, file: str, capti
         elif isinstance(exc, errors.ValidationError):
             outcome, account_status, message = "failed", None, "TikTok menolak video atau opsinya. Periksa durasi, format, dan caption."
         elif isinstance(exc, errors.PublishError):
-            outcome, account_status, message = "failed", None, "TikTok menolak post ini."
+            # TikTok's own reason (status_code / status_msg) is not secret and tells what to fix.
+            reason = str(getattr(exc, "status_msg", "") or "").strip()[:200]
+            status = getattr(exc, "status_code", None)
+            outcome, account_status = "failed", None
+            message = f"TikTok menolak post ini: {reason or 'tanpa alasan'}" + (f" (kode {status})." if status is not None else ".")
         elif isinstance(exc, errors.AutotokError):
             outcome, account_status, message = "failed", None, ("Unggah ke TikTok terputus; dicoba lagi otomatis." if retryable else "TikTok tidak bisa dipakai saat ini.")
         elif not started:
             outcome, account_status, message = "failed", None, (str(exc)[:200] if isinstance(exc, ValueError) else "Media gagal disiapkan untuk TikTok.")
         else:
             outcome, account_status, message = "uncertain", None, "Koneksi ke TikTok terputus. Post mungkin sudah tayang: cek profil sebelum mencoba lagi."
-        log("tt.publish.error", outcome=outcome, error_class=name, retryable=retryable)
+        log("tt.publish.error", outcome=outcome, error_class=name, retryable=retryable,
+            tiktok_status=getattr(exc, "status_code", None), tiktok_message=str(getattr(exc, "status_msg", "") or "")[:200] or None)
         return {"outcome": outcome, "accountStatus": account_status, "errorClass": name, "message": message, "retryable": retryable and outcome == "failed"}
 
 
