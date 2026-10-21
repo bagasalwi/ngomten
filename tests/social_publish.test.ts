@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { publishTarget, type SocialRepo, type TargetBundle } from "../apps/worker/src/social";
 import { decide, decryptSecret, encryptSecret, jsonObject, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
-import { validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
+import { flattenForTiktok, validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
 
 const env = { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), SOCIAL_MIN_GAP_SECONDS: "120", SOCIAL_MAX_PER_HOUR: "6" };
 const NOW = new Date("2026-10-20T10:00:00Z");
@@ -180,6 +180,22 @@ describe("publishing one target", () => {
   test("a request the service refuses (4xx) failed before any upload: failed, not 'maybe online'", async () => {
     const refused = harness(bundle(), new SocialServiceError("Layanan publikasi menolak permintaan.", 422));
     expect(await publishTarget({ publicationId: "pub_1" }, refused.deps)).toBe("failed");
+  });
+
+  test("TikTok gets its own caption when the post has one, else the main caption", async () => {
+    const ttAccount = { platform: "tiktok", secretData: encryptSecret({ platform: "tiktok", account: { name: "m" }, proxy: null }, env) };
+    const own = harness(bundle({ target: { platform: "tiktok", options: { visibility: "public", caption: "Pendek #anime" } }, account: ttAccount as any }), { outcome: "published", result: { id: "7", url: "u" } });
+    await publishTarget({ publicationId: "pub_1" }, own.deps);
+    expect(own.log.calls[0]).toMatchObject({ path: "/tt/publish", body: { caption: "Pendek #anime" } });
+    const main = harness(bundle({ target: { platform: "tiktok", options: { visibility: "public" } }, account: ttAccount as any }), { outcome: "published", result: { id: "7", url: "u" } });
+    await publishTarget({ publicationId: "pub_1" }, main.deps);
+    expect(main.log.calls[0].body.caption).toBe("Halo");
+  });
+
+  test("a caption as TikTok shows it: lines joined by one space", () => {
+    expect(flattenForTiktok("Jujur, merinding.\n\nDi episode ini…\r\n  #aot  #anime \n")).toBe("Jujur, merinding. Di episode ini… #aot #anime");
+    expect(flattenForTiktok("satu baris")).toBe("satu baris");
+    expect(flattenForTiktok("\n\n")).toBe("");
   });
 
   test("JSON columns read back as text become objects", () => {

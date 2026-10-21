@@ -113,6 +113,15 @@ function checkFile(file: MediaFacts, rule: MediaRule, label: string): string[] {
 
 const isVideo = (file: MediaFacts) => file.mimeType.startsWith("video/");
 
+/**
+ * A caption as TikTok shows it: TikTok drops line breaks from captions posted through the web
+ * uploader or an API (Publer and Ayrshare document the same), so paragraphs run together.
+ * Lines are joined with a space, never glued word to word.
+ */
+export function flattenForTiktok(caption: string): string {
+  return caption.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join(" ").replace(/[ \t]{2,}/g, " ").trim();
+}
+
 /** Problems with this media for this platform and kind (empty = fine). Indonesian, one per issue. */
 export function validateSocialMedia(platform: "instagram" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string): string[] {
   const problems: string[] = [];

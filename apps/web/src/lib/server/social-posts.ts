@@ -94,7 +94,10 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
 
   const media = await mediaFor(workspaceId, input);
   const kind: SocialKind = input.instagramKind || (media.files.length > 1 ? "carousel" : media.files[0]?.mimeType.startsWith("video/") ? "reels" : "photo");
-  const problems = platforms.flatMap((platform) => validateSocialMedia(platform, platform === "tiktok" ? "video" : kind, media.files, caption));
+  // TikTok may have its own caption (it drops line breaks, so people often shorten it); else the main one.
+  const ttRaw = input.targets.find((target) => target.platform === "tiktok")?.options?.caption;
+  const ttCaption = typeof ttRaw === "string" && ttRaw.trim() ? ttRaw.trim().slice(0, 2200) : caption;
+  const problems = platforms.flatMap((platform) => validateSocialMedia(platform, platform === "tiktok" ? "video" : kind, media.files, platform === "tiktok" ? ttCaption : caption));
   if (problems.length) throw new PostInputError("Media belum sesuai syarat platform.", problems);
 
   // Instagram options: collaborators (resolved to ids now, so a wrong username is caught here) and
@@ -137,7 +140,7 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
   const runAt = input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now;
   const targets = platforms.map((platform) => {
     const account = accounts.find((row) => row.platform === platform)!;
-    const options = platform === "instagram" ? { kind, ...igOptions } : { ...(input.targets.find((target) => target.platform === platform)?.options || {}) };
+    const options = platform === "instagram" ? { kind, ...igOptions } : { ...(input.targets.find((target) => target.platform === platform)?.options || {}), caption: ttCaption === caption ? undefined : ttCaption };
     return {
       id: `pub_${platform.slice(0, 2)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       workspaceId, postId, contentId: media.contentId, outputId: media.outputId, socialAccountId: account.id, platform,

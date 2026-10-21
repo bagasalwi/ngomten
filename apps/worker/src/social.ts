@@ -91,7 +91,7 @@ export async function publishTarget(payload: { publicationId?: string; workspace
       }, PUBLISH_TIMEOUT_MS)
       : await deps.service.post<ServicePublishResult>("/tt/publish", {
         account: secret.account, username: account.username || "", proxy: secret.proxy || null,
-        file: files[0], caption: post.caption, options,
+        file: files[0], caption: typeof options.caption === "string" && options.caption.trim() ? options.caption : post.caption, options,
       }, PUBLISH_TIMEOUT_MS);
     if (result.settings && platform === "instagram") {
       await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, settings: result.settings }, deps.env) });

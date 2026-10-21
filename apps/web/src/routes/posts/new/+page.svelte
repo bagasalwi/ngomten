@@ -15,7 +15,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
   import { CHUNKED_FROM_BYTES, uploadInPieces } from "$lib/chunked-upload";
-  import { SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
+  import { flattenForTiktok, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string };
   type Facts = MediaFacts & { storageKey: string };
@@ -101,12 +101,17 @@
       kindChoice = "";
     });
   });
+  // TikTok drops line breaks: its caption follows the main one (flattened) until the person edits it.
+  let ttCaptionEdited = $state(false);
+  let ttCaptionText = $state("");
+  const ttCaption = $derived(ttCaptionEdited ? ttCaptionText : flattenForTiktok(caption));
+  const ttLosesBreaks = $derived(!ttCaptionEdited && /\n/.test(caption.trim()));
   let when = $state<"now" | "later">("now");
   let scheduleLocal = $state("");
 
   // --- checks (the server checks again) ---
   const igProblems = $derived(toInstagram ? validateSocialMedia("instagram", igKind, files, caption) : []);
-  const ttProblems = $derived(toTiktok ? validateSocialMedia("tiktok", "video", files, caption) : []);
+  const ttProblems = $derived(toTiktok ? validateSocialMedia("tiktok", "video", files, ttCaption) : []);
   const warnings = $derived(toTiktok ? socialMediaWarnings("tiktok", files) : []);
   const scheduleProblem = $derived(when === "later" && (!scheduleLocal || new Date(scheduleLocal).getTime() < Date.now() + 60_000) ? "Pilih waktu jadwal minimal 1 menit dari sekarang." : "");
   const canSubmit = $derived((toInstagram || toTiktok) && files.length > 0 && !igProblems.length && !ttProblems.length && !scheduleProblem && !igExtrasProblem && !uploading);
@@ -118,7 +123,7 @@
     try {
       const targets = [
         ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : { collaborators, shareToFacebook, ...(shareToFacebook && fbDestinationId.trim() ? { fbDestinationId: fbDestinationId.trim(), fbDestinationType } : {}) } }] : []),
-        ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel } }] : []),
+        ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel, caption: ttCaption } }] : []),
       ];
       const response = await fetch("/api/social/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -275,9 +280,35 @@
         <Card.Content class="grid gap-2">
           <Label for="post-caption" class="sr-only">Caption</Label>
           <Textarea id="post-caption" bind:value={caption} rows={8} maxlength={2200} placeholder="Tulis caption, hashtag, dan mention…" />
-          <p class="text-muted-foreground flex justify-between text-xs"><span>{toTiktok ? "TikTok mewajibkan caption." : "Instagram: maks. 30 hashtag dan 20 mention."}</span><span class="tabular-nums">{caption.length}/2200</span></p>
+          <p class="text-muted-foreground flex justify-between text-xs"><span>{toInstagram ? "Instagram: maks. 30 hashtag dan 20 mention." : "Dipakai juga sebagai dasar caption TikTok."}</span><span class="tabular-nums">{caption.length}/2200</span></p>
         </Card.Content>
       </Card.Root>
+
+      {#if toTiktok}
+        <Card.Root>
+          <Card.Header>
+            <Card.Title>Caption TikTok</Card.Title>
+            <Card.Description>TikTok membuang baris baru, jadi caption tampil sebagai satu paragraf. Caption yang pendek biasanya lebih efektif di TikTok.</Card.Description>
+          </Card.Header>
+          <Card.Content class="grid gap-2">
+            <Label for="tt-caption" class="sr-only">Caption TikTok</Label>
+            <Textarea id="tt-caption" value={ttCaption} oninput={(event) => { ttCaptionText = event.currentTarget.value; ttCaptionEdited = true; }} rows={5} maxlength={2200} placeholder="Caption untuk TikTok…" />
+            <p class="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>{ttCaptionEdited ? "Caption TikTok sendiri." : ttLosesBreaks ? "Mengikuti caption di atas, tanpa baris baru." : "Mengikuti caption di atas."}</span>
+              <span class="flex items-center gap-3">
+                {#if ttCaptionEdited}<button type="button" class="text-foreground underline underline-offset-4" onclick={() => { ttCaptionEdited = false; ttCaptionText = ""; }}>Samakan lagi dengan caption utama</button>{/if}
+                <span class="tabular-nums">{ttCaption.length}/2200</span>
+              </span>
+            </p>
+            {#if ttCaption.trim()}
+              <div class="bg-muted/50 grid gap-1 rounded-lg border p-3">
+                <span class="text-muted-foreground text-xs font-medium">Tampil di TikTok</span>
+                <p class="text-sm break-words">{flattenForTiktok(ttCaption)}</p>
+              </div>
+            {/if}
+          </Card.Content>
+        </Card.Root>
+      {/if}
 
       <Card.Root>
         <Card.Header><Card.Title>Waktu</Card.Title></Card.Header>
