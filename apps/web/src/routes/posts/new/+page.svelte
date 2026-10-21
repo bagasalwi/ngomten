@@ -4,7 +4,6 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
-  import PageHeader from "$lib/components/PageHeader.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -106,6 +105,8 @@
   let ttCaptionText = $state("");
   const ttCaption = $derived(ttCaptionEdited ? ttCaptionText : flattenForTiktok(caption));
   const ttLosesBreaks = $derived(!ttCaptionEdited && /\n/.test(caption.trim()));
+  let captionTab = $state<"main" | "tiktok">("main");
+  $effect.pre(() => { if (!toTiktok) captionTab = "main"; });
   let when = $state<"now" | "later">("now");
   let scheduleLocal = $state("");
 
@@ -163,21 +164,25 @@
   </label>
 {/snippet}
 
-<div data-slot="page" class="grid gap-6">
-  <div class="grid gap-1">
-    <a class="text-muted-foreground hover:text-foreground inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium no-underline" href="/posts"><Icon name="arrow-left" size={15} />Publikasi</a>
-    <PageHeader title="Buat post" description="Pilih media, akun tujuan, dan caption. Post diunggah di latar belakang; statusnya tampil di halaman Publikasi." />
+<div data-slot="page" class="grid gap-4">
+  <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <div class="grid gap-0.5">
+      <a class="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1.5 text-sm font-medium no-underline" href="/posts"><Icon name="arrow-left" size={15} />Publikasi</a>
+      <h1 class="text-2xl font-semibold tracking-tight">Buat post</h1>
+    </div>
+    <p class="text-muted-foreground max-w-xl text-sm">Post diunggah di latar belakang; statusnya tampil di halaman Publikasi.</p>
   </div>
 
   {#if !igAccount && !ttAccount}
     <Alert.Root><Icon name="info" /><Alert.Description>Belum ada akun Instagram atau TikTok yang terhubung. {isAdmin ? "Hubungkan di halaman Akun publikasi." : "Minta admin workspace menghubungkannya."}</Alert.Description></Alert.Root>
   {/if}
 
-  <div class="grid items-start gap-4 lg:grid-cols-12">
-    <div class="grid min-w-0 gap-4 lg:col-span-7">
-      <Card.Root>
-        <Card.Header><Card.Title>Media</Card.Title><Card.Description>Hasil render dari Konten, atau file dari perangkat Anda.</Card.Description></Card.Header>
-        <Card.Content class="grid gap-3">
+  <!-- lg: settings + caption on the left, preview on the right; xl: settings | caption | preview. -->
+  <div class="grid items-start gap-4 lg:grid-cols-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(15rem,18rem)]">
+    <div class="grid min-w-0 gap-3 lg:col-span-7 xl:col-span-1">
+      <Card.Root class="gap-3 py-4">
+        <Card.Header class="px-4"><Card.Title>Media</Card.Title></Card.Header>
+        <Card.Content class="grid gap-3 px-4">
           <div class="bg-muted grid h-9 grid-cols-2 rounded-lg p-[3px] sm:w-80" role="radiogroup" aria-label="Sumber media">
             {#each [["content", "Dari konten"], ["upload", "Unggah"]] as const as [id, label] (id)}
               <button type="button" role="radio" aria-checked={source === id} onclick={() => (source = id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
@@ -187,7 +192,7 @@
             {#if data.selected}
               <div class="flex items-center gap-3 rounded-lg border p-3">
                 <Icon name={data.selected.kind === "video" ? "video" : data.selected.kind === "carousel" ? "carousel" : "image"} size={18} />
-                <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{data.selected.name}</span><span class="text-muted-foreground text-xs">{data.selected.files.length} file</span></span>
+                <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{data.selected.name}</span><span class="text-muted-foreground truncate text-xs">{data.selected.files.length === 1 && files[0] ? factText(files[0]) : `${data.selected.files.length} file`}</span></span>
                 <Button variant="outline" size="sm" onclick={() => (pickerOpen = true)}>Ganti</Button>
               </div>
             {:else if data.outputs.length}
@@ -203,7 +208,7 @@
               <input type="file" class="sr-only" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onchange={addFiles} />
             </label>
           {/if}
-          {#if files.length}
+          {#if files.length && (source === "upload" || files.length > 1)}
             <ul class="grid gap-2">
               {#each files as file, index (file.storageKey)}
                 <li class="flex items-center gap-3 text-sm">
@@ -218,24 +223,38 @@
         </Card.Content>
       </Card.Root>
 
-      <Card.Root>
-        <Card.Header><Card.Title>Tujuan</Card.Title><Card.Description>Satu post bisa dikirim ke beberapa akun; tiap akun punya status sendiri.</Card.Description></Card.Header>
-        <Card.Content class="grid gap-2 sm:grid-cols-2">
-          {@render targetCard("instagram", igAccount, igReady)}
-          {@render targetCard("tiktok", ttAccount, ttReady)}
+      <Card.Root class="gap-3 py-4">
+        <Card.Header class="px-4"><Card.Title>Tujuan dan waktu</Card.Title></Card.Header>
+        <Card.Content class="grid gap-3 px-4">
+          <div class="grid gap-2 sm:grid-cols-2">
+            {@render targetCard("instagram", igAccount, igReady)}
+            {@render targetCard("tiktok", ttAccount, ttReady)}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-muted grid h-9 w-56 grid-cols-2 rounded-lg p-[3px]" role="radiogroup" aria-label="Waktu publikasi">
+              {#each [["now", "Sekarang"], ["later", "Jadwalkan"]] as const as [id, label] (id)}
+                <button type="button" role="radio" aria-checked={when === id} onclick={() => (when = id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
+              {/each}
+            </div>
+            {#if when === "later"}
+              <Label for="post-when" class="sr-only">Tanggal dan jam (WIB)</Label>
+              <Input id="post-when" type="datetime-local" bind:value={scheduleLocal} min={minSchedule} class="w-56" />
+              <span class="text-muted-foreground text-xs">WIB</span>
+            {/if}
+          </div>
         </Card.Content>
       </Card.Root>
 
       {#if toInstagram}
-        <Card.Root>
-          <Card.Header><Card.Title class="flex items-center gap-2"><Icon name="instagram" size={16} />Instagram</Card.Title></Card.Header>
-          <Card.Content class="grid gap-3">
+        <Card.Root class="gap-3 py-4">
+          <Card.Header class="px-4"><Card.Title class="flex items-center gap-2"><Icon name="instagram" size={16} />Instagram</Card.Title></Card.Header>
+          <Card.Content class="grid gap-3 px-4">
             <div class="grid gap-2">
               <Label>Jenis post</Label>
               <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Jenis post Instagram">
                 {#each KINDS as kind (kind.id)}
                   <button type="button" role="radio" aria-checked={igKind === kind.id} onclick={() => (kindChoice = kind.id)}
-                    class="aria-checked:bg-primary aria-checked:text-primary-foreground hover:bg-muted rounded-md border px-3 py-1.5 text-sm aria-checked:border-transparent">{kind.label}</button>
+                    class="aria-checked:bg-primary aria-checked:text-primary-foreground hover:bg-muted rounded-md border px-2.5 py-1 text-sm aria-checked:border-transparent">{kind.label}</button>
                 {/each}
               </div>
               <p class="text-muted-foreground text-xs">{igKind === "story" ? "Story tidak memakai caption dan hilang setelah 24 jam." : igKind === "carousel" ? `Carousel ${SOCIAL_LIMITS.instagram.carousel.minItems}–${SOCIAL_LIMITS.instagram.carousel.maxItems} foto/video.` : "Dipilih otomatis dari media; ubah bila perlu."}</p>
@@ -244,9 +263,9 @@
               <div class="grid gap-2">
                 <Label for="ig-collab" class="flex items-center gap-2">Kolaborator <span class="text-muted-foreground font-normal">(opsional, maks. {SOCIAL_LIMITS.instagram.maxCollaborators})</span>{#if igKind === "reels" && collaborators.length}<span class="rounded-full border border-amber-500/60 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">Eksperimental</span>{/if}</Label>
                 <Input id="ig-collab" bind:value={collaboratorsText} placeholder="@akun1 @akun2" autocomplete="off" />
-                <p class="text-muted-foreground text-xs">Undangan kolaborasi dikirim ke akun ini; post tampil di profil mereka setelah mereka menerima.{igKind === "reels" ? " Untuk reels, undangan dikirim lewat jalur yang belum didukung resmi oleh library." : ""}</p>
+                <p class="text-muted-foreground text-xs">Post tampil di profil mereka setelah undangan diterima.{igKind === "reels" ? " Reels: lewat jalur tidak resmi." : ""}</p>
               </div>
-              <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
+              <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
               {#if shareToFacebook}
                 <details class="text-sm">
                   <summary class="text-muted-foreground cursor-pointer text-xs">Tujuan Facebook (kalau deteksi otomatis gagal)</summary>
@@ -263,84 +282,76 @@
       {/if}
 
       {#if toTiktok}
-        <Card.Root>
-          <Card.Header><Card.Title class="flex items-center gap-2"><Icon name="tiktok" size={16} />TikTok</Card.Title></Card.Header>
-          <Card.Content class="grid gap-3 sm:grid-cols-2">
-            <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={ttPrivate} />Hanya saya (privat)</label>
-            <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={ttAiLabel} />Label konten AI</label>
-            <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={ttComment} />Izinkan komentar</label>
-            <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={ttDuet} />Izinkan duet</label>
-            <label class="ins-check"><input type="checkbox" class="accent-primary size-4" bind:checked={ttStitch} />Izinkan stitch</label>
-          </Card.Content>
-        </Card.Root>
-      {/if}
-
-      <Card.Root>
-        <Card.Header><Card.Title>Caption</Card.Title></Card.Header>
-        <Card.Content class="grid gap-2">
-          <Label for="post-caption" class="sr-only">Caption</Label>
-          <Textarea id="post-caption" bind:value={caption} rows={8} maxlength={2200} placeholder="Tulis caption, hashtag, dan mention…" />
-          <p class="text-muted-foreground flex justify-between text-xs"><span>{toInstagram ? "Instagram: maks. 30 hashtag dan 20 mention." : "Dipakai juga sebagai dasar caption TikTok."}</span><span class="tabular-nums">{caption.length}/2200</span></p>
-        </Card.Content>
-      </Card.Root>
-
-      {#if toTiktok}
-        <Card.Root>
-          <Card.Header>
-            <Card.Title>Caption TikTok</Card.Title>
-            <Card.Description>TikTok membuang baris baru, jadi caption tampil sebagai satu paragraf. Caption yang pendek biasanya lebih efektif di TikTok.</Card.Description>
-          </Card.Header>
-          <Card.Content class="grid gap-2">
-            <Label for="tt-caption" class="sr-only">Caption TikTok</Label>
-            <Textarea id="tt-caption" value={ttCaption} oninput={(event) => { ttCaptionText = event.currentTarget.value; ttCaptionEdited = true; }} rows={5} maxlength={2200} placeholder="Caption untuk TikTok…" />
-            <p class="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span>{ttCaptionEdited ? "Caption TikTok sendiri." : ttLosesBreaks ? "Mengikuti caption di atas, tanpa baris baru." : "Mengikuti caption di atas."}</span>
-              <span class="flex items-center gap-3">
-                {#if ttCaptionEdited}<button type="button" class="text-foreground underline underline-offset-4" onclick={() => { ttCaptionEdited = false; ttCaptionText = ""; }}>Samakan lagi dengan caption utama</button>{/if}
-                <span class="tabular-nums">{ttCaption.length}/2200</span>
-              </span>
-            </p>
-            {#if ttCaptionEdited && /\n/.test(ttCaption.trim())}
-              <div class="bg-muted/50 grid gap-1 rounded-lg border p-3">
-                <span class="text-muted-foreground text-xs font-medium">Tampil di TikTok</span>
-                <p class="text-sm break-words">{flattenForTiktok(ttCaption)}</p>
-              </div>
-            {/if}
-          </Card.Content>
-        </Card.Root>
-      {/if}
-
-      <Card.Root>
-        <Card.Header><Card.Title>Waktu</Card.Title></Card.Header>
-        <Card.Content class="grid gap-3">
-          <div class="bg-muted grid h-9 grid-cols-2 rounded-lg p-[3px] sm:w-80" role="radiogroup" aria-label="Waktu publikasi">
-            {#each [["now", "Sekarang"], ["later", "Jadwalkan"]] as const as [id, label] (id)}
-              <button type="button" role="radio" aria-checked={when === id} onclick={() => (when = id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
-            {/each}
-          </div>
-          {#if when === "later"}
-            <div class="grid gap-2 sm:w-80">
-              <Label for="post-when">Tanggal dan jam (WIB)</Label>
-              <Input id="post-when" type="datetime-local" bind:value={scheduleLocal} min={minSchedule} />
+        <Card.Root class="gap-3 py-4">
+          <Card.Header class="px-4"><Card.Title class="flex items-center gap-2"><Icon name="tiktok" size={16} />TikTok</Card.Title></Card.Header>
+          <Card.Content class="grid gap-2 px-4 text-sm">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <span class="text-muted-foreground w-16 text-xs">Privasi</span>
+              <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttPrivate} />Hanya saya</label>
+              <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttAiLabel} />Label konten AI</label>
             </div>
-          {/if}
-        </Card.Content>
-      </Card.Root>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <span class="text-muted-foreground w-16 text-xs">Izinkan</span>
+              <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttComment} />Komentar</label>
+              <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttDuet} />Duet</label>
+              <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttStitch} />Stitch</label>
+            </div>
+          </Card.Content>
+        </Card.Root>
+      {/if}
     </div>
 
-    <aside class="grid min-w-0 gap-4 lg:sticky lg:top-4 lg:col-span-5" aria-label="Pratinjau dan pemeriksaan">
-      <Card.Root>
-        <Card.Header><Card.Title>Pratinjau</Card.Title></Card.Header>
-        <Card.Content>
+    <Card.Root class="min-w-0 gap-3 py-4 lg:col-span-7 xl:col-span-1 xl:col-start-2 xl:row-start-1">
+      <Card.Header class="flex flex-wrap items-center justify-between gap-2 px-4">
+        <Card.Title>Caption</Card.Title>
+        {#if toTiktok}
+          <div class="bg-muted grid h-8 grid-cols-2 rounded-lg p-[3px]" role="tablist" aria-label="Caption per platform">
+            {#each [["main", toInstagram ? "Instagram" : "Utama"], ["tiktok", "TikTok"]] as const as [id, label] (id)}
+              <button type="button" role="tab" aria-selected={captionTab === id} onclick={() => (captionTab = id)} class="text-muted-foreground aria-selected:bg-background aria-selected:text-foreground rounded-md px-3 text-xs font-medium aria-selected:shadow-sm">{label}</button>
+            {/each}
+          </div>
+        {/if}
+      </Card.Header>
+      <Card.Content class="grid gap-2 px-4">
+        {#if captionTab === "tiktok" && toTiktok}
+          <Label for="tt-caption" class="sr-only">Caption TikTok</Label>
+          <Textarea id="tt-caption" value={ttCaption} oninput={(event) => { ttCaptionText = event.currentTarget.value; ttCaptionEdited = true; }} maxlength={2200} placeholder="Caption untuk TikTok…" class="h-72 resize-y [field-sizing:fixed] xl:h-[min(56vh,34rem)]" />
+          <p class="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>{ttCaptionEdited ? "Caption TikTok sendiri." : ttLosesBreaks ? "Mengikuti caption utama, tanpa baris baru: TikTok membuangnya." : "Mengikuti caption utama."}</span>
+            <span class="flex items-center gap-3">
+              {#if ttCaptionEdited}<button type="button" class="text-foreground underline underline-offset-4" onclick={() => { ttCaptionEdited = false; ttCaptionText = ""; }}>Samakan lagi</button>{/if}
+              <span class="tabular-nums">{ttCaption.length}/2200</span>
+            </span>
+          </p>
+          {#if ttCaptionEdited && /\n/.test(ttCaption.trim())}
+            <div class="bg-muted/50 grid gap-1 rounded-lg border p-3">
+              <span class="text-muted-foreground text-xs font-medium">Tampil di TikTok (tanpa baris baru)</span>
+              <p class="line-clamp-4 text-sm break-words">{flattenForTiktok(ttCaption)}</p>
+            </div>
+          {/if}
+        {:else}
+          <Label for="post-caption" class="sr-only">Caption</Label>
+          <Textarea id="post-caption" bind:value={caption} maxlength={2200} placeholder="Tulis caption, hashtag, dan mention…" class="h-72 resize-y [field-sizing:fixed] xl:h-[min(56vh,34rem)]" />
+          <p class="text-muted-foreground flex justify-between gap-2 text-xs"><span>{toInstagram ? "Instagram: maks. 30 hashtag dan 20 mention." : "Caption utama."}{toTiktok ? " TikTok punya tab sendiri." : ""}</span><span class="tabular-nums">{caption.length}/2200</span></p>
+        {/if}
+      </Card.Content>
+    </Card.Root>
+
+    <aside class="grid min-w-0 gap-3 lg:sticky lg:top-4 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 xl:col-span-1 xl:col-start-3 xl:row-span-1" aria-label="Pratinjau dan pemeriksaan">
+      <Card.Root class="gap-3 py-4">
+        <Card.Header class="px-4"><Card.Title>Pratinjau</Card.Title></Card.Header>
+        <Card.Content class="px-4">
           {#if files[0]}
-            <div class="bg-muted grid aspect-[4/5] place-items-center overflow-hidden rounded-lg border">
+            {@const tall = files[0].height && files[0].width ? files[0].height / files[0].width > 1.4 : files[0].mimeType.startsWith("video/")}
+            <!-- The media's own shape (9:16 reels/story, 4:5 feed), never cropped, at most ~58% of the screen high. -->
+            <div class={cn("bg-muted relative mx-auto w-full overflow-hidden rounded-lg border", tall ? "aspect-[9/16] max-w-[calc(58vh*9/16)]" : "aspect-[4/5] max-w-[calc(58vh*4/5)]")}>
               {#if files[0].mimeType.startsWith("video/")}
-                <video src={mediaUrl(files[0])} class="size-full object-contain" controls muted playsinline preload="metadata"></video>
+                <video src={mediaUrl(files[0])} class="absolute inset-0 size-full object-contain" controls muted playsinline preload="metadata"></video>
               {:else}
-                <img src={mediaUrl(files[0])} alt="Media pertama" class="size-full object-contain" />
+                <img src={mediaUrl(files[0])} alt="Media pertama" class="absolute inset-0 size-full object-contain" />
               {/if}
             </div>
-            {#if files.length > 1}<p class="text-muted-foreground mt-2 text-xs">+{files.length - 1} media lain</p>{/if}
+            {#if files.length > 1}<p class="text-muted-foreground mt-2 text-center text-xs">+{files.length - 1} media lain</p>{/if}
           {:else}
             <p class="text-muted-foreground text-sm">Belum ada media.</p>
           {/if}
