@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 
 from . import ig, logins, tt
@@ -16,6 +18,14 @@ app = FastAPI(title="mokusocial-social", docs_url=None, redoc_url=None, openapi_
 app.include_router(viewer_router)
 
 LOGIN_WAIT_SECONDS = 25.0
+
+
+@app.exception_handler(RequestValidationError)
+async def log_refused_request(request: Request, exc: RequestValidationError):
+    """A refused request is logged (route and field names only, never values)."""
+    fields = sorted({".".join(str(part) for part in error.get("loc", ())[1:]) for error in exc.errors()})
+    log("request.invalid", path=request.url.path, fields=fields)
+    return await request_validation_exception_handler(request, exc)
 
 
 def require_token(x_internal_token: Optional[str] = Header(default=None)) -> None:

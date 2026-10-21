@@ -4,7 +4,7 @@ import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType } from "@mokusocial/shared";
 import {
-  decide, decryptSecret, encryptSecret, socialService, SocialServiceError, throttleConfig, throttleWait,
+  decide, decryptSecret, encryptSecret, jsonObject, socialService, SocialServiceError, throttleConfig, throttleWait,
   type ServicePublishResult, type SocialPlatform, type TargetStatus,
 } from "@mokusocial/publishing";
 
@@ -103,9 +103,13 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     // The service could not be reached: nothing was sent, try again. A timeout while it worked
     // may have posted: a person checks.
     const unreachable = error instanceof SocialServiceError && /tidak bisa dihubungi|belum dikonfigurasi/.test(error.message);
+    // The service refused the request (4xx): nothing was uploaded, so this is a plain failure.
+    const refused = error instanceof SocialServiceError && error.status >= 400 && error.status < 500;
     result = unreachable
       ? { outcome: "retry", message: "Layanan publikasi sedang tidak tersedia; dicoba lagi otomatis." }
-      : { outcome: "uncertain", message: "Layanan publikasi tidak menjawab tepat waktu. Post mungkin sudah tayang: cek profil sebelum mencoba lagi." };
+      : refused
+        ? { outcome: "failed", message: "Layanan publikasi menolak data post ini; belum ada yang diunggah. Coba lagi, atau hubungi App Admin bila terulang." }
+        : { outcome: "uncertain", message: "Layanan publikasi tidak menjawab tepat waktu. Post mungkin sudah tayang: cek profil sebelum mencoba lagi." };
   }
 
   const decision = decide(platform, result, attempt, deps.now());
@@ -139,8 +143,8 @@ export const databaseSocialRepo: SocialRepo = {
     const [account] = await db.select().from(schema.socialAccounts).where(eq(schema.socialAccounts.id, target.socialAccountId)).limit(1);
     if (!post || !account) return null;
     return {
-      target: { id: target.id, workspaceId: target.workspaceId, postId: target.postId, platform: target.platform, status: target.status, attempts: target.attempts, options: (target.options as any) || {}, socialAccountId: target.socialAccountId, scheduledAt: target.scheduledAt },
-      post: { id: post.id, workspaceId: post.workspaceId, caption: post.caption, media: (post.media as any) || {} },
+      target: { id: target.id, workspaceId: target.workspaceId, postId: target.postId, platform: target.platform, status: target.status, attempts: target.attempts, options: jsonObject(target.options), socialAccountId: target.socialAccountId, scheduledAt: target.scheduledAt },
+      post: { id: post.id, workspaceId: post.workspaceId, caption: post.caption, media: jsonObject(post.media) },
       account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username, status: account.status, secretData: account.secretData, updatedAt: account.updatedAt },
     };
   },

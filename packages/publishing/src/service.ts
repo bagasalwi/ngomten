@@ -27,7 +27,8 @@ export function socialService(options: SocialServiceOptions = {}) {
       throw new SocialServiceError(timedOut ? "Layanan publikasi tidak menjawab tepat waktu." : "Layanan publikasi tidak bisa dihubungi.", 503);
     }
     if (response.status === 404) throw new SocialServiceError("Proses login sudah berakhir. Mulai lagi.", 404);
-    if (!response.ok) throw new SocialServiceError("Layanan publikasi menolak permintaan.", 502);
+    // 4xx: refused before doing anything (bad token or data); 5xx: it failed while working.
+    if (!response.ok) throw new SocialServiceError("Layanan publikasi menolak permintaan.", response.status);
     return (await response.json()) as T;
   }
   return {
@@ -35,6 +36,18 @@ export function socialService(options: SocialServiceOptions = {}) {
     post: <T>(path: string, body: unknown, timeoutMs?: number) => call<T>("POST", path, body, timeoutMs),
     delete: <T>(path: string) => call<T>("DELETE", path),
   };
+}
+
+/**
+ * A JSON column as an object. MariaDB keeps JSON as text and some columns come back from the
+ * driver as a string (publications.options did, so Instagram options reached the service as
+ * text and were refused).
+ */
+export function jsonObject(value: unknown): Record<string, any> {
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return {}; }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, any>) : {};
 }
 
 /** A login in progress, as the service reports it. `result` only on "connected". */

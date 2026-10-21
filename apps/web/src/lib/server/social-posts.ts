@@ -7,7 +7,7 @@ import { JobType } from "@mokusocial/shared";
 import { validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
 import type { SocialPlatform, TargetStatus } from "@mokusocial/publishing/src/rules";
 import { outputDownload } from "./render-downloads";
-import { encryptSecret, socialService } from "@mokusocial/publishing";
+import { encryptSecret, jsonObject, socialService } from "@mokusocial/publishing";
 import { SOCIAL_LIMITS } from "@mokusocial/shared/src/social-limits";
 import { readSecret, type InstagramSecret } from "./social-accounts";
 import { outputInWorkspace } from "./workspace";
@@ -171,8 +171,8 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
   }).from(schema.publications).where(inArray(schema.publications.postId, posts.map((post) => post.id)));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
-    kind: (post.media as any)?.kind, files: ((post.media as any)?.files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType })),
-    targets: targets.filter((target) => target.postId === post.id),
+    kind: jsonObject(post.media).kind, files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType })),
+    targets: targets.filter((target) => target.postId === post.id).map((target) => ({ ...target, options: jsonObject(target.options) })),
   }));
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { publishTarget, type SocialRepo, type TargetBundle } from "../apps/worker/src/social";
-import { decide, decryptSecret, encryptSecret, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
+import { decide, decryptSecret, encryptSecret, jsonObject, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
 import { validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
 
 const env = { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), SOCIAL_MIN_GAP_SECONDS: "120", SOCIAL_MAX_PER_HOUR: "6" };
@@ -175,5 +175,18 @@ describe("publishing one target", () => {
     expect(await publishTarget({ publicationId: "pub_1" }, down.deps)).toBe("queued:retry");
     const slow = harness(bundle(), new SocialServiceError("Layanan publikasi tidak menjawab tepat waktu.", 503));
     expect(await publishTarget({ publicationId: "pub_1" }, slow.deps)).toBe("needs_action");
+  });
+
+  test("a request the service refuses (4xx) failed before any upload: failed, not 'maybe online'", async () => {
+    const refused = harness(bundle(), new SocialServiceError("Layanan publikasi menolak permintaan.", 422));
+    expect(await publishTarget({ publicationId: "pub_1" }, refused.deps)).toBe("failed");
+  });
+
+  test("JSON columns read back as text become objects", () => {
+    expect(jsonObject('{"kind":"reels","shareToFacebook":true}')).toEqual({ kind: "reels", shareToFacebook: true });
+    expect(jsonObject({ kind: "photo" })).toEqual({ kind: "photo" });
+    expect(jsonObject(null)).toEqual({});
+    expect(jsonObject("not json")).toEqual({});
+    expect(jsonObject("[1]")).toEqual({});
   });
 });

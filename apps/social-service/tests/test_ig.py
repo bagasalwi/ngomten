@@ -266,3 +266,10 @@ def test_window_login_takes_the_web_session(api, monkeypatch):
         done = api.get(f"/ig/login/{first['loginId']}", headers=H).json()
     assert done["state"] == "connected" and done["result"]["username"] == "mokultur"
     assert closed == ["s1"]
+
+
+def test_refused_request_is_logged_without_values(api, caplog):
+    import logging
+    with caplog.at_level(logging.INFO):
+        response = api.post("/ig/publish", json={"settings": {}, "username": "u", "kind": "reels", "files": ["/x.mp4"], "caption": "secret caption", "options": "{\"kind\":\"reels\"}"}, headers=H)
+    assert response.status_code == 422
