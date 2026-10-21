@@ -32,6 +32,33 @@ export interface MonitorOptions {
   channelId?: string;
   /** Outputs created with every new content, like "Buat juga" ({ format, templateId }). */
   outputs?: MonitorOutputRequest[];
+  /** Only items whose title or summary has one of these words become content (lowercase). */
+  keywords?: string[];
+}
+
+export const MAX_MONITOR_KEYWORDS = 40;
+
+/** Keywords from a list or a comma/newline separated text: trimmed, lowercase, unique, 2–40 chars. */
+export function normalizeMonitorKeywords(raw: unknown): string[] {
+  const parts = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,\n;]/) : [];
+  const keywords: string[] = [];
+  for (const part of parts) {
+    const keyword = String(part ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (keyword.length < 2 || keyword.length > 40 || keywords.includes(keyword)) continue;
+    keywords.push(keyword);
+    if (keywords.length >= MAX_MONITOR_KEYWORDS) break;
+  }
+  return keywords;
+}
+
+/**
+ * Does the item mention a keyword? A keyword must start a word ("game" matches "games" and
+ * "gameplay", not "endgame"); title and summary are searched, case-insensitively.
+ */
+export function matchesMonitorKeywords(item: Pick<FeedItem, "title" | "summary">, keywords: string[] | undefined): boolean {
+  if (!keywords?.length) return true;
+  const text = `${item.title || ""} ${item.summary || ""}`.toLowerCase();
+  return keywords.some((keyword) => new RegExp(`(^|[^\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u").test(text));
 }
 
 export interface MonitorOutputRequest {
@@ -149,6 +176,7 @@ export function normalizeMonitorOptions(raw: unknown, kind: string): MonitorOpti
     ...(kind === "x" && value.includeReplies === true ? { includeReplies: true } : {}),
     ...(kind === "youtube" && typeof value.channelId === "string" && YT_CHANNEL_ID.test(value.channelId) ? { channelId: value.channelId } : {}),
     ...(normalizeMonitorOutputs(value.outputs).length ? { outputs: normalizeMonitorOutputs(value.outputs) } : {}),
+    ...(normalizeMonitorKeywords(value.keywords).length ? { keywords: normalizeMonitorKeywords(value.keywords) } : {}),
   };
 }
 
@@ -568,19 +596,22 @@ export function planMonitorRun(state: MonitorRunState, items: FeedItem[], seenKe
   const options = normalizeMonitorOptions(state.options, state.kind);
   const unique = new Map<string, FeedItem>();
   for (const item of items) if (!seenKeys.has(item.key) && !unique.has(item.key)) unique.set(item.key, item);
-  const fresh = newestFirst([...unique.values()]);
+  // Items without a keyword are only remembered as seen: no content, no AI call.
+  const all = newestFirst([...unique.values()]);
+  const fresh = all.filter((item) => matchesMonitorKeywords(item, options.keywords));
+  const unmatched = all.filter((item) => !matchesMonitorKeywords(item, options.keywords));
   const newestDate = items.reduce<number>((max, item) => Math.max(max, item.publishedAt?.getTime() ?? 0), state.lastSeenAt?.getTime() ?? 0);
   const lastSeenAt = newestDate > 0 ? new Date(newestDate) : null;
 
   if (!state.initializedAt) {
     // First successful fetch: remember what already exists so the library is not flooded.
     const limit = options.backfill ? Math.min(options.maxPerRun, BACKFILL_LIMIT) : 0;
-    return { candidates: fresh.slice(0, limit), limit, seen: fresh.slice(limit), lastSeenAt, initializes: true };
+    return { candidates: fresh.slice(0, limit), limit, seen: [...fresh.slice(limit), ...unmatched], lastSeenAt, initializes: true };
   }
 
   const createdAt = state.createdAt.getTime();
   const candidates: FeedItem[] = [];
-  const seen: FeedItem[] = [];
+  const seen: FeedItem[] = [...unmatched];
   for (const item of fresh) {
     if (item.publishedAt && item.publishedAt.getTime() < createdAt) seen.push(item);
     else candidates.push(item);

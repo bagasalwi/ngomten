@@ -4,8 +4,10 @@ import {
   extractYoutubeChannelId,
   fetchMonitorItems,
   itemToContentRequest,
+  matchesMonitorKeywords,
   MonitorInputError,
   normalizeIntervalMinutes,
+  normalizeMonitorKeywords,
   normalizeMonitorOptions,
   normalizeMonitorTarget,
   parseFeed,
@@ -283,6 +285,38 @@ describe("run planning", () => {
     expect(plan.candidates.map((entry) => entry.key)).toEqual(["a", "c", "d"]);
     expect(plan.limit).toBe(2);
     expect(plan.seen.map((entry) => entry.key)).toEqual(["old"]);
+  });
+});
+
+describe("keywords", () => {
+  const now = new Date("2026-10-12T10:00:00Z");
+  const createdAt = new Date("2026-10-12T00:00:00Z");
+  const news = (key: string, title: string, summary = "") => ({ key, title, summary, publishedAt: new Date(now.getTime() - 3_600_000) });
+
+  it("are normalized from text or a list", () => {
+    expect(normalizeMonitorKeywords("Game, ANIME ;esports\nMobile  Legends, game, x")).toEqual(["game", "anime", "esports", "mobile legends"]);
+    expect(normalizeMonitorKeywords(["One Piece", " ", "one piece"])).toEqual(["one piece"]);
+    expect(normalizeMonitorOptions({ keywords: "game, anime" }, "rss").keywords).toEqual(["game", "anime"]);
+    expect(normalizeMonitorOptions({ keywords: "" }, "rss").keywords).toBeUndefined();
+  });
+
+  it("match at the start of a word, in the title or the summary", () => {
+    expect(matchesMonitorKeywords({ title: "Games terbaik 2026" }, ["game"])).toBe(true);
+    expect(matchesMonitorKeywords({ title: "Review gameplay baru" }, ["game"])).toBe(true);
+    expect(matchesMonitorKeywords({ title: "Avengers: Endgame tayang ulang" }, ["game"])).toBe(false);
+    expect(matchesMonitorKeywords({ title: "Harga HP turun", summary: "Cocok untuk main Mobile Legends" }, ["mobile legends"])).toBe(true);
+    expect(matchesMonitorKeywords({ title: "Apa saja" }, undefined)).toBe(true);
+    expect(matchesMonitorKeywords({ title: "C++ (bahasa)" }, ["c++"])).toBe(true);
+  });
+
+  it("items without a keyword are only seen, never content", () => {
+    const items = [news("a", "Anime baru diumumkan"), news("b", "Harga cabai naik"), news("c", "Turnamen esports akhir pekan")];
+    const plan = planMonitorRun({ kind: "rss", createdAt, initializedAt: createdAt, lastSeenAt: null, options: { keywords: ["anime", "esports"] } }, items, new Set());
+    expect(plan.candidates.map((entry) => entry.key).sort()).toEqual(["a", "c"]);
+    expect(plan.seen.map((entry) => entry.key)).toEqual(["b"]);
+    const first = planMonitorRun({ kind: "rss", createdAt, initializedAt: null, lastSeenAt: null, options: { keywords: ["anime"], backfill: true } }, items, new Set());
+    expect(first.candidates.map((entry) => entry.key)).toEqual(["a"]);
+    expect(first.seen.map((entry) => entry.key).sort()).toEqual(["b", "c"]);
   });
 });
 

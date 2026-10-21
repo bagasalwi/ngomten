@@ -30,7 +30,7 @@
     lastSeenAt: string | Date | null; lastError: string | null; initializedAt: string | Date | null;
     createdAt: string | Date; counts: { created: number; failed: number; lastCreatedAt: string | Date | null };
   };
-  type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; outputs: OutputRequest[]; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
+  type Form = { kind: Kind; target: string; label: string; intervalMinutes: number; maxPerRun: number; context: string; keywords: string; outputs: OutputRequest[]; shortsOnly: boolean; includeReplies: boolean; backfill: boolean };
 
   const KIND_META: Record<Kind, { label: string; icon: string; targetLabel: string; placeholder: string; hint: string }> = {
     youtube: { label: "YouTube", icon: "youtube", targetLabel: "Channel YouTube", placeholder: "@namachannel atau https://www.youtube.com/@…", hint: "Handle, link channel, atau ID channel (UC…). Dibaca dari feed RSS resmi YouTube." },
@@ -57,7 +57,7 @@
   const meta = $derived(KIND_META[form.kind]);
 
   function emptyForm(): Form {
-    return { kind: "youtube", target: "", label: "", intervalMinutes: 60, maxPerRun: 3, context: "", outputs: [], shortsOnly: false, includeReplies: false, backfill: false };
+    return { kind: "youtube", target: "", label: "", intervalMinutes: 60, maxPerRun: 3, context: "", keywords: "", outputs: [], shortsOnly: false, includeReplies: false, backfill: false };
   }
 
   function intervalLabel(minutes: number): string {
@@ -132,7 +132,7 @@
     const options = monitor.options || {};
     form = {
       kind: monitor.kind, target: displayTarget(monitor), label: monitor.label, intervalMinutes: monitor.intervalMinutes,
-      maxPerRun: options.maxPerRun || 3, context: options.context || "", outputs: Array.isArray(options.outputs) ? options.outputs : [], shortsOnly: Boolean(options.shortsOnly),
+      maxPerRun: options.maxPerRun || 3, context: options.context || "", keywords: Array.isArray(options.keywords) ? options.keywords.join(", ") : "", outputs: Array.isArray(options.outputs) ? options.outputs : [], shortsOnly: Boolean(options.shortsOnly),
       includeReplies: Boolean(options.includeReplies), backfill: false,
     };
     formError = "";
@@ -149,7 +149,7 @@
       label: form.label,
       intervalMinutes: Number(form.intervalMinutes),
       options: {
-        maxPerRun: Number(form.maxPerRun), context: form.context, outputs: form.outputs, shortsOnly: form.shortsOnly,
+        maxPerRun: Number(form.maxPerRun), context: form.context, keywords: form.keywords, outputs: form.outputs, shortsOnly: form.shortsOnly,
         includeReplies: form.includeReplies, ...(editing ? {} : { backfill: form.backfill }),
       },
     };
@@ -282,6 +282,9 @@
                 <StatusBadge tone={TONE_FROM_COLOR[badge.tone] || "neutral"} label={badge.label} />
               </div>
               <div class="text-muted-foreground truncate font-mono text-xs" title={displayTarget(monitor)}>{KIND_META[monitor.kind]?.label} · {displayTarget(monitor)}{monitor.options?.shortsOnly ? " · Shorts" : ""}</div>
+              {#if monitor.options?.keywords?.length}
+                <div class="text-muted-foreground truncate text-xs" title={monitor.options.keywords.join(", ")}>Kata kunci: {monitor.options.keywords.slice(0, 6).join(", ")}{monitor.options.keywords.length > 6 ? ` +${monitor.options.keywords.length - 6}` : ""}</div>
+              {/if}
               {#if monitor.options?.outputs?.length}
                 <div class="text-muted-foreground text-xs">Output: {outputSummary(monitor.options.outputs)}</div>
               {/if}
@@ -372,6 +375,13 @@
         {/if}
         {#if form.kind === "x"}
           <div class="flex items-center gap-2 sm:col-span-4"><Checkbox id="source-replies" bind:checked={form.includeReplies} /><Label for="source-replies" class="font-normal">Sertakan balasan dan repost</Label></div>
+        {/if}
+        {#if form.kind === "rss"}
+          <div class="grid gap-2 sm:col-span-4">
+            <Label for="source-keywords">Kata kunci (opsional)</Label>
+            <Input id="source-keywords" bind:value={form.keywords} maxlength={1200} placeholder="game, anime, esports, mobile legends" />
+            <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Hanya artikel yang judul atau ringkasannya memuat salah satu kata ini yang jadi draft; sisanya dilewati tanpa caption AI. Kosongkan untuk mengambil semua.</p>
+          </div>
         {/if}
         <div class="grid gap-2 sm:col-span-4">
           <Label for="source-context">Konteks editorial (opsional)</Label>
