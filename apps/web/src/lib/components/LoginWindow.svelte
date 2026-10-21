@@ -9,7 +9,7 @@
 </script>
 
 <div class="grid gap-2">
-  <div class="bg-muted relative aspect-[16/10] w-full overflow-hidden rounded-lg border">
+  <div class="bg-muted relative aspect-[16/10] max-h-[60vh] w-full overflow-hidden rounded-lg border">
     <iframe src={url} title={`Jendela login ${platform}`} class="absolute inset-0 size-full" allow="clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe>
   </div>
   <p class="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
