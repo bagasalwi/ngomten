@@ -14,6 +14,7 @@
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
+  import { CHUNKED_FROM_BYTES, uploadInPieces } from "$lib/chunked-upload";
   import { SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string };
@@ -29,6 +30,8 @@
   let source = $state<"content" | "upload">(untrack(() => (data.selected ? "content" : data.outputs.length ? "content" : "upload")));
   let uploads = $state<Facts[]>([]);
   let uploading = $state(0);
+  /** Percent of the large file being sent in pieces (null when none). */
+  let uploadPercent = $state<number | null>(null);
   let pickerOpen = $state(false);
   const files = $derived<Facts[]>(source === "content" ? (data.selected?.files || []) : uploads);
 
@@ -37,13 +40,21 @@
     for (const file of Array.from(input.files || []).slice(0, 20 - uploads.length)) {
       uploading++;
       try {
-        const response = await fetch("/api/social/uploads", { method: "POST", body: file });
+        // Big files go up in pieces first (Cloudflare refuses one request over 100 MB).
+        let response: Response;
+        if (file.size > CHUNKED_FROM_BYTES) {
+          uploadPercent = 0;
+          const uploadId = await uploadInPieces(file, (sent, total) => { uploadPercent = Math.floor((sent / total) * 100); });
+          response = await fetch("/api/social/uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uploadId }) });
+        } else {
+          response = await fetch("/api/social/uploads", { method: "POST", body: file });
+        }
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "File gagal diunggah.");
         uploads = [...uploads, { ...body.upload, name: file.name }];
       } catch (error) {
         toast.error(`${file.name}: ${error instanceof Error ? error.message : "gagal diunggah"}`);
-      } finally { uploading--; }
+      } finally { uploading--; uploadPercent = null; }
     }
     input.value = "";
   }
@@ -182,7 +193,7 @@
           {:else}
             <label class="hover:bg-muted/50 flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center">
               <Icon name="upload" size={20} />
-              <span class="text-sm font-medium">{uploading ? `Mengunggah ${uploading} file…` : "Pilih foto atau video"}</span>
+              <span class="text-sm font-medium">{uploading ? (uploadPercent !== null ? `Mengunggah ${uploadPercent}%…` : `Mengunggah ${uploading} file…`) : "Pilih foto atau video"}</span>
               <span class="text-muted-foreground text-xs">JPG, PNG, WebP, MP4, MOV, WebM · beberapa foto = carousel</span>
               <input type="file" class="sr-only" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onchange={addFiles} />
             </label>

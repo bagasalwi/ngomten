@@ -7,14 +7,22 @@ type FileLike = { name: string; type: string; size: number };
  */
 export const EASY_UPLOAD_LIMITS = { files: 10, imageBytes: 20 * 1024 * 1024, videoBytes: 95 * 1024 * 1024, totalBytes: 95 * 1024 * 1024 } as const;
 
+/**
+ * /content/new sends big files in pieces (lib/chunked-upload.ts), so a video may be larger there.
+ * The server still reads a source video into memory once, hence 300 MB rather than more.
+ */
+export const PIECED_UPLOAD_LIMITS = { ...EASY_UPLOAD_LIMITS, videoBytes: 300 * 1024 * 1024, totalBytes: 300 * 1024 * 1024 } as const;
+
+const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+
 /** The first limit a set of files breaks, as an Indonesian message; null when they fit. */
-export function uploadLimitError(files: FileLike[]): string | null {
-  if (files.length > EASY_UPLOAD_LIMITS.files) return `Maksimal ${EASY_UPLOAD_LIMITS.files} file sekaligus.`;
+export function uploadLimitError(files: FileLike[], limits: { files: number; imageBytes: number; videoBytes: number; totalBytes: number } = EASY_UPLOAD_LIMITS): string | null {
+  if (files.length > limits.files) return `Maksimal ${limits.files} file sekaligus.`;
   for (const file of files) {
-    if (isVideoFile(file) && file.size > EASY_UPLOAD_LIMITS.videoBytes) return "Ukuran video maksimal 95 MB. Potong atau kompres videonya, atau tempel link-nya saja.";
-    if (!isVideoFile(file) && file.size > EASY_UPLOAD_LIMITS.imageBytes) return "Ukuran gambar maksimal 20 MB per file. Pilih gambar yang lebih kecil.";
+    if (isVideoFile(file) && file.size > limits.videoBytes) return `Ukuran video maksimal ${mb(limits.videoBytes)} MB. Potong atau kompres videonya, atau tempel link-nya saja.`;
+    if (!isVideoFile(file) && file.size > limits.imageBytes) return `Ukuran gambar maksimal ${mb(limits.imageBytes)} MB per file. Pilih gambar yang lebih kecil.`;
   }
-  if (files.reduce((total, file) => total + file.size, 0) > EASY_UPLOAD_LIMITS.totalBytes) return "Total ukuran file maksimal 95 MB.";
+  if (files.reduce((total, file) => total + file.size, 0) > limits.totalBytes) return `Total ukuran file maksimal ${mb(limits.totalBytes)} MB.`;
   return null;
 }
 

@@ -20,6 +20,8 @@
   import { cn } from "$lib/utils.js";
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
+  import { CHUNKED_FROM_BYTES, uploadInPieces } from "$lib/chunked-upload";
+  import { EASY_UPLOAD_LIMITS, PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
 
   /** "Mulai dari": a link, files from the device, or a template; text sources sit behind a small link. */
   let { data = {} }: {
@@ -73,6 +75,8 @@
   const variantId = "classic";
   let imageTemplateId = $state("tmpl_mokultur_white_images");
   let isSubmitting = $state(false);
+  /** Percent of a large upload sent in pieces (null when none is running). */
+  let uploadPercent = $state<number | null>(null);
   let errorMessage = $state("");
   const newsNewTemplateId = "tmpl_mokultur_news_new_images";
 
@@ -187,13 +191,33 @@
       return;
     }
 
+    // Big files go up in pieces first (Cloudflare refuses one request over 100 MB).
+    const pieced = mode === "upload" && sourceFiles.reduce((total, file) => total + file.size, 0) > CHUNKED_FROM_BYTES;
+    const limitMessage = mode === "upload" ? uploadLimitError(sourceFiles, pieced ? PIECED_UPLOAD_LIMITS : EASY_UPLOAD_LIMITS) : null;
+    if (limitMessage) {
+      errorMessage = limitMessage;
+      return;
+    }
+
     isSubmitting = true;
     try {
       let body: BodyInit;
       let headers: HeadersInit | undefined;
       if (mode === "upload") {
         const form = new FormData();
-        sourceFiles.forEach((file) => form.append("sourceFiles", file));
+        if (pieced) {
+          const total = sourceFiles.reduce((sum, file) => sum + file.size, 0);
+          let done = 0;
+          uploadPercent = 0;
+          for (const file of sourceFiles) {
+            const id = await uploadInPieces(file, (sent) => { uploadPercent = Math.floor(((done + sent) / total) * 100); });
+            done += file.size;
+            form.append("sourceUploads", id);
+          }
+          uploadPercent = null;
+        } else {
+          sourceFiles.forEach((file) => form.append("sourceFiles", file));
+        }
         form.set("context", context);
         form.set("workIdentity", JSON.stringify(workIdentity));
         if (sourceText.trim()) form.set("sourceText", sourceText);
@@ -226,6 +250,7 @@
       errorMessage = error?.message || "Content gagal dibuat. Coba lagi.";
     } finally {
       isSubmitting = false;
+      uploadPercent = null;
     }
   }
   // YouTube links are off (DISABLED_VIDEO_PLATFORMS): say so before the editor submits one.
@@ -349,7 +374,7 @@
         <Button variant="ghost" href="/content" class="text-muted-foreground">Batal</Button>
         <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11">
           {#if isSubmitting}
-            <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : "Menyimpan sumber…"}
+            <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : uploadPercent !== null ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
           {:else if !mode}
             Pilih cara mulai dulu
           {:else}

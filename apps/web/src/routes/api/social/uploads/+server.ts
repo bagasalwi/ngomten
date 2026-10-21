@@ -5,6 +5,8 @@ import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspace } from "$lib/server/workspace";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
 import { receiveUpload, UploadSizeError } from "$lib/server/stream-upload";
+import { ChunkedUploadError, discardChunkedUpload, openChunkedUpload } from "$lib/server/chunked-uploads";
+import { open } from "node:fs/promises";
 import { EXTENSION, measure, sniffMime } from "$lib/server/social-posts";
 
 const maxBytes = () => Math.max(1, Number(process.env.SOCIAL_UPLOAD_MAX_MB) || 500) * 1024 * 1024;
@@ -18,6 +20,28 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   const { workspace, user } = requireWorkspace(locals);
   if (!isSameOrigin(request, url)) return json({ error: "Invalid origin" }, { status: 403 });
   if (rateLimited(`social-upload:${user.id}`, LIMITS.socialUpload)) return json({ error: "Terlalu banyak unggahan. Coba lagi nanti." }, { status: 429 });
+  // A large file sent in pieces first (POST/PUT /api/uploads) arrives as { uploadId }.
+  if ((request.headers.get("content-type") || "").includes("application/json")) {
+    const owner = { userId: user.id, workspaceId: workspace.id };
+    const id = String((await request.json().catch(() => null))?.uploadId || "");
+    try {
+      const { meta, path } = await openChunkedUpload(id, owner);
+      if (meta.size > maxBytes()) return json({ error: `File terlalu besar (maksimal ${Math.round(maxBytes() / 1024 / 1024)} MB).` }, { status: 413 });
+      const handle = await open(path, "r");
+      const signature = Buffer.alloc(16);
+      try { await handle.read(signature, 0, 16, 0); } finally { await handle.close(); }
+      const mimeType = sniffMime(signature);
+      if (!mimeType) return json({ error: "Format file tidak didukung. Pakai JPG, PNG, WebP, MP4, MOV, atau WebM." }, { status: 415 });
+      const storageKey = `social/${workspace.id}/up_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${EXTENSION[mimeType]}`;
+      await getStorageProvider().putFile(storageKey, path, mimeType);
+      return json({ upload: await measure(storageKey, mimeType) }, { status: 201 });
+    } catch (error) {
+      if (error instanceof ChunkedUploadError) return json({ error: "Unggahan file tidak lengkap. Pilih file lagi." }, { status: 400 });
+      throw error;
+    } finally {
+      await discardChunkedUpload(id, owner);
+    }
+  }
   let upload;
   try {
     upload = await receiveUpload(request.body, maxBytes());
