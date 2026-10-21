@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-21 (login window, large uploads)
+updated: 2026-10-21 (Buat post layout, login window, large uploads)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -295,9 +295,13 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - **Publikasi** (`/posts`) lists posts with **one row per target** (platform icon, StatusBadge:
   Dalam antrean · Sedang diunggah · Tayang · Gagal · Perlu dicek · Dibatalkan, the reason, Lihat /
   Coba lagi / Batalkan). It refreshes itself while anything is queued or uploading.
-- **Buat post** (`/posts/new`): settings layout (cards: Media, Tujuan, per-platform options,
-  Caption, Waktu) with a sticky aside (preview, problems, the one primary button). Platform limits
-  come from `@mokusocial/shared/src/social-limits` and are checked live and again on the server.
+- **Buat post** (`/posts/new`) fits one desktop screen: on `xl` three columns (settings | caption
+  | preview + the one primary button), on `lg` settings and caption left with the preview sticky
+  right. Compact cards (`gap-3 py-4`, `px-4`); Tujuan and Waktu share a card. Captions sit in one
+  card with Instagram/TikTok tabs and a fixed-height textarea (`[field-sizing:fixed]`), never a
+  textarea that grows with its text. The preview keeps the media's shape (9:16 reels/story, 4:5
+  feed) within `58vh`, `object-contain`, never cropped. Platform limits come from
+  `@mokusocial/shared/src/social-limits` and are checked live and again on the server.
 - **Caption TikTok** card (shown when TikTok is a target): TikTok drops line breaks, so it follows
   the main caption flattened (`flattenForTiktok`: sentences joined by a space, list lines by " · ")
   until edited, with "Samakan lagi dengan caption utama"; stored in the TikTok target's options.
