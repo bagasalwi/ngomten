@@ -3,16 +3,18 @@ import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
 import { defaultRankingContent } from "./ranking-list";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ranking-list";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
 export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   { id: "tmpl_mokultur_single_image", name: "Single Image", design: "single-image", allowedModes: ["single"], maxSingleSources: 1 },
+  // A quote in a bright box over a photo (quote-card.ts): the headline is the quote, the source its tag.
+  { id: "tmpl_mokultur_quote_card", name: "Kutipan", design: "quote-card", allowedModes: ["single"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_news_poster_images", name: "News Poster", design: "news-poster", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_white_images", name: "Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },

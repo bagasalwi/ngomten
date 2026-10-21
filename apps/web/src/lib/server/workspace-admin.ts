@@ -102,6 +102,7 @@ export const DEFAULT_WORKSPACE_TEMPLATE_IDS = [
   "tmpl_mokultur_white_reels",
   "tmpl_mokultur_white_images",
   "tmpl_mokultur_single_image",
+  "tmpl_mokultur_quote_card",
   "tmpl_mokultur_news_poster_images",
   "tmpl_mokultur_news_new_images",
   "tmpl_mokultur_fact_card_images",

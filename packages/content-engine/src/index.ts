@@ -467,7 +467,7 @@ export class ContentEngine {
   // 5. Carousel Slide Operations (Section 21)
   async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
     const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",

@@ -1,5 +1,7 @@
 import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
+import { renderQuoteCardHtml } from "./quote-card";
+import { withSpaceGrotesk } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { isClassicPageType, PAGE_LAYOUT_DESIGNS, renderClassicPageHtml } from "./classic-layouts";
@@ -9,7 +11,7 @@ import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
 import { normalizeLayerDoc, renderLayersHtml } from "./layers";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "ranking-list" | "layers";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ranking-list" | "layers";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -82,7 +84,12 @@ function pagePhotos(c: Record<string, any>, images: ImageSlideInput["images"]) {
   };
 }
 
+/** One image slide as a document (a design that picks Space Grotesk gets that face embedded). */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
+  return withSpaceGrotesk(renderSlideDocument(input));
+}
+
+function renderSlideDocument(input: ImageSlideInput): string {
   const { design, content: c, images, logoUrl, brand, fontOrigin, imageSlots, slideId } = input;
   // A resolved custom footer travels as the footer image, so every design picks it up unchanged.
   const useResolvedFooter = Boolean(input.customFooterUrl) && input.style?.footerType === "custom";
@@ -117,6 +124,8 @@ export function renderImageSlideHtml(input: ImageSlideInput): string {
   }
 
   if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
+
+  if (design === "quote-card") return renderQuoteCardHtml({ design, headline, source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
   if (design === "news-poster") return renderNewsPosterHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), ...pagePhotos(c, images), logoUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 

@@ -1,6 +1,7 @@
 import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
 import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 import { INTER_FONT_FACE } from "./fonts/inter";
+import { SPACE_GROTESK_FONT_FACE } from "./fonts/space-grotesk";
 import { nunitoSansFontFaces } from "./fonts/nunito-sans";
 export { FONTS_CORS_PATH } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
@@ -9,7 +10,7 @@ import { validateRankingStyle } from "./ranking-list";
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
 /** Designs whose layout has always carried the social footer; the rest default to none. */
-const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster", "ranking-list"];
+const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster", "ranking-list", "quote-card"];
 export type EditorialTextAlign = "left" | "center" | "right";
 
 
@@ -21,6 +22,7 @@ export const EDITORIAL_FONT_OPTIONS = [
   { id: "arial", label: "Arial", value: "Arial, Helvetica, sans-serif" },
   { id: "trebuchet", label: "Trebuchet MS", value: "'Trebuchet MS', Arial, sans-serif" },
   { id: "georgia", label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
+  { id: "space-grotesk", label: "Space Grotesk", value: "'Space Grotesk', Inter, Arial, sans-serif" },
 ] as const;
 
 /**
@@ -33,6 +35,14 @@ export const EDITORIAL_FONT_OPTIONS = [
  */
 export function editorialFontCss(fontOrigin = ""): string {
   return nunitoSansFontFaces(fontOrigin) + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
+}
+/**
+ * Space Grotesk (the quote card's face) is embedded only in documents that use it, so every other
+ * render stays byte for byte what it was: a document whose CSS names it gets its @font-face added.
+ */
+export function withSpaceGrotesk(html: string): string {
+  if (!html.includes("font-family:'Space Grotesk'") || html.includes(SPACE_GROTESK_FONT_FACE)) return html;
+  return html.replace("<style>", `<style>${SPACE_GROTESK_FONT_FACE}`);
 }
 /** editorialFontCss() for the page's own origin. */
 export const EDITORIAL_FONT_IMPORT = editorialFontCss();
@@ -258,27 +268,29 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
   const isWhite = ["classic", "news-new", "fact-card", "notes", "news-poster"].includes(design);
   const poster = design === "news-poster";
   const single = design === "single-image";
+  // Quote card: black text on a bright box over a dark page (quote-card.ts).
+  const quote = design === "quote-card";
   const foreground = isWhite ? "#000000" : "#faf4e3";
   const sourceColor = isWhite ? "#334155" : "#faf4e3";
   return {
-    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}), ...(single ? { lineHeight: 1.08, letterSpacing: -1.2 } : {}) }, root, "headline"),
+    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}), ...(single ? { lineHeight: 1.08, letterSpacing: -1.2 } : {}), ...(quote ? { color: "#000000", fontFamily: "space-grotesk", fontWeight: 700, lineHeight: 1.22, letterSpacing: -0.5, backgroundColor: "#F2FF3A" } : {}) }, root, "headline"),
     category: textStyle(root.category, { ...defaults.category, backgroundRadius: ["classic", "spotlight", "fact-card", "pop-culture-spotlight", "culture-collage", "single-image"].includes(design) ? 6 : 0, ...(design === "news-new" ? { textAlign: "center" } : {}), ...(poster ? { backgroundColor: "#FFFFFF", textAlign: "center" } : {}) }, root, "category"),
-    source: textStyle(root.source, { ...defaults.source, color: single ? "#D5D0C3" : sourceColor, ...(poster ? { textAlign: "center" } : {}) }, root, "source"),
+    source: textStyle(root.source, { ...defaults.source, color: single ? "#D5D0C3" : sourceColor, ...(poster ? { textAlign: "center" } : {}), ...(quote ? { color: "#000000", fontFamily: "space-grotesk", fontWeight: 600, backgroundColor: "#FFD45E" } : {}) }, root, "source"),
     byline: textStyle(root.byline, { ...defaults.source, fontWeight: 400, color: single ? "#D5D0C3" : sourceColor }, root, "byline"),
     summary: textStyle(root.summary, { ...defaults.headline, fontSize: 24, fontWeight: 500, lineHeight: 1.4, color: isWhite ? "#475569" : "#D5D0C3", ...(poster ? { textAlign: "center", color: "#222222", lineHeight: 1.25 } : {}) }, root, "summary"),
-    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : single ? "#13151B" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
+    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : single ? "#13151B" : quote ? "#000000" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
     mediaFit: root.mediaFit === "contain" ? "contain" : "cover",
     mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 24 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
     logoScale: clamp(root.logoScale, 0.4, 1.8, 1),
     logoVisible: root.logoVisible !== false,
-    logoPosition: align(root.logoPosition, "left"),
-    photoHeight: clamp(root.photoHeight, 35, 75, 58),
+    logoPosition: align(root.logoPosition, quote ? "center" : "left"),
+    photoHeight: clamp(root.photoHeight, 35, 75, quote ? 62 : 58),
     gradientStrength: clamp(root.gradientStrength, 0, 100, 60),
     sourceGap: clamp(root.sourceGap, 0, 120, 16),
     bylineGap: clamp(root.bylineGap, 0, 240, 56),
-    logoPlacement: root.logoPlacement === "top" ? "top" : "inline",
+    logoPlacement: root.logoPlacement === "top" || (quote && root.logoPlacement === undefined) ? "top" : "inline",
     // Classic White shows both brand logos unless one was picked.
-    logoVariant: root.logoVariant === "mokultur" || root.logoVariant === "ngobrolin" || root.logoVariant === "dual" ? root.logoVariant : design === "classic" ? "dual" : "mokultur",
+    logoVariant: root.logoVariant === "mokultur" || root.logoVariant === "ngobrolin" || root.logoVariant === "dual" ? root.logoVariant : design === "classic" || quote ? "dual" : "mokultur",
     carouselIcon: root.carouselIcon !== false,
     footerType: EDITORIAL_FOOTER_TYPES.includes(root.footerType) ? root.footerType : FOOTER_BY_DEFAULT.includes(design) ? "official-socials" : "none",
     customFooterUrl: typeof root.customFooterUrl === "string" && validReelsBrandUrl(root.customFooterUrl) ? root.customFooterUrl : "",

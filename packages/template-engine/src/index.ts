@@ -2,6 +2,8 @@ export * from "./news-poster";
 import { MOKULTUR_NEWS_POSTER_IMAGES } from "./news-poster";
 export * from "./single-image";
 import { MOKULTUR_SINGLE_IMAGE } from "./single-image";
+export * from "./quote-card";
+import { MOKULTUR_QUOTE_CARD } from "./quote-card";
 export * from "./cinema-images";
 import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
@@ -253,6 +255,7 @@ export class TemplateRegistry {
     ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
     ["mokultur-news-poster-images", MOKULTUR_NEWS_POSTER_IMAGES],
     ["mokultur-single-image", MOKULTUR_SINGLE_IMAGE],
+    ["mokultur-quote-card", MOKULTUR_QUOTE_CARD],
     ["mokultur-cinema-images", MOKULTUR_CINEMA_IMAGES],
     ["mokultur-notes-images", MOKULTUR_NOTES_IMAGES],
     ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],

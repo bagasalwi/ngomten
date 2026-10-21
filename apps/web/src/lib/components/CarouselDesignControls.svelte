@@ -7,8 +7,11 @@
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
+  /** Quote card: photo height, gradient, logo, the quote box and source tag colours (its own palette). */
+  export let quoteCard = false;
   const dispatch = createEventDispatcher<{change: Record<string, any>}>();
   function set(key: string, next: unknown) { dispatch('change', { ...value, [key]: next }); }
+  function setPart(part: string, key: string, next: unknown) { dispatch('change', { ...value, [part]: { ...(value[part] || {}), [key]: next } }); }
   const palettes = [
     { name:'Classic', background:'#FFFFFF', ink:'#151515', accent:'#F1FF32', muted:'#475569' },
     { name:'Cinema', background:'#13151B', ink:'#FAF4E3', accent:'#F1FF32', muted:'#D5D0C3' },
@@ -18,7 +21,13 @@
 </script>
 
 <section class="ins-section design-controls" aria-label="Referensi media dan gaya">
-  <div class="ins-heading"><h3>Referensi warna</h3></div>
+  <div class="ins-heading"><h3>{quoteCard ? "Warna" : "Referensi warna"}</h3></div>
+  {#if quoteCard}
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="warna">
+      <div class="col-span-6"><HexColorControl label="Kotak kutipan dan footer" value={value.headline?.backgroundColor || '#F2FF3A'} on:change={e => setPart('headline','backgroundColor',e.detail)} /></div>
+      <div class="col-span-6"><HexColorControl label="Label sumber" value={value.source?.backgroundColor || '#FFD45E'} on:change={e => setPart('source','backgroundColor',e.detail)} /></div>
+    </div>
+  {:else}
   <div class="palettes" data-task="warna">
     {#each palettes as palette}
       <button type="button" class="palette" aria-label={`Palet ${palette.name}`} on:click={() => dispatch('change', {...value, backgroundColor:palette.background, headline:{...value.headline,color:palette.ink}, summary:{...value.summary,color:palette.muted}, source:{...value.source,color:palette.muted}, byline:{...value.byline,color:palette.muted}, category:{...value.category,color:palette.ink,backgroundColor:palette.accent}})}>
@@ -26,8 +35,18 @@
       </button>
     {/each}
   </div>
+  {/if}
   <div data-task="warna"><HexColorControl label="Warna kanvas" value={value.backgroundColor || '#FFFFFF'} on:change={e => set('backgroundColor',e.detail)} /></div>
   <label class="ins-label" data-task="media" data-task-adv>Framing gambar<select class="{ui.select}" aria-label="Framing gambar" value={value.mediaFit || 'cover'} on:change={e => set('mediaFit',e.currentTarget.value)}><option value="cover">Isi bingkai (crop)</option><option value="contain">Tampilkan seluruh gambar</option></select></label>
+  {#if quoteCard}
+    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Tinggi foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.photoHeight ?? 62}%</span></span><input type="range" class="{ui.range}" aria-label="Tinggi foto" min="35" max="75" step="1" value={value.photoHeight ?? 62} on:input={e => set('photoHeight',Number(e.currentTarget.value))} /></label>
+    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Gradasi foto ke latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.gradientStrength ?? 70}%</span></span><input type="range" class="{ui.range}" aria-label="Gradasi foto ke latar" min="0" max="100" step="5" value={value.gradientStrength ?? 70} on:input={e => set('gradientStrength',Number(e.currentTarget.value))} /></label>
+    <label class="ins-label" data-task="sumber" data-task-adv><span class="ins-label-row"><span>Jarak kutipan ke label sumber</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.sourceGap ?? 16}px</span></span><input type="range" class="{ui.range}" aria-label="Jarak kutipan ke label sumber" min="0" max="120" step="2" value={value.sourceGap ?? 16} on:input={e => set('sourceGap',Number(e.currentTarget.value))} /></label>
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="logo">
+      <div class="col-span-6"><label class="ins-label">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVariant || 'dual'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option></select></label></div>
+      <div class="col-span-6"><label class="ins-label">Posisi logo<select class="{ui.select}" aria-label="Posisi logo" value={value.logoPosition || 'center'} on:change={e => set('logoPosition',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
+    </div>
+  {/if}
   {#if singleImage}
     <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Tinggi foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.photoHeight ?? 58}%</span></span><input type="range" class="{ui.range}" aria-label="Tinggi foto" min="35" max="75" step="1" value={value.photoHeight ?? 58} on:input={e => set('photoHeight',Number(e.currentTarget.value))} /></label>
     <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Gradasi foto ke panel</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.gradientStrength ?? 60}%</span></span><input type="range" class="{ui.range}" aria-label="Gradasi foto ke panel" min="0" max="100" step="5" value={value.gradientStrength ?? 60} on:input={e => set('gradientStrength',Number(e.currentTarget.value))} /></label>
@@ -38,8 +57,10 @@
       <div class="col-span-6"><label class="ins-label">Letak logo<select class="{ui.select}" aria-label="Letak logo" value={value.logoPlacement || 'inline'} on:change={e => set('logoPlacement',e.currentTarget.value)}><option value="inline">Di samping kategori</option><option value="top">Di atas foto</option></select></label></div>
     </div>
   {/if}
+  {#if !quoteCard}
   <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? 24}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" value={value.mediaRadius ?? 24} on:input={e => set('mediaRadius',Number(e.currentTarget.value))} /></label>
   <p class="text-muted-foreground text-xs" data-task="warna">Palet mengubah warna halaman ini. Isi dan gambar tetap tersimpan.</p>
+  {/if}
 </section>
 
 <style>

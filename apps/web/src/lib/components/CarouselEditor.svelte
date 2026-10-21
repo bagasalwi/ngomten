@@ -62,6 +62,7 @@
   $: design = imageDesignForTemplate(output?.templateId);
   $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
   $: isSingleImage = design === "single-image";
+  $: isQuoteCard = design === "quote-card";
   // Template builder design: its copy of the document lives in the output config.
   $: isLayers = design === "layers";
   $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
@@ -1116,7 +1117,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}
@@ -1138,8 +1139,8 @@
             value={currentEditorialControls}
             source={currentSlide.content.source || ""}
             showSourceInput={false}
-            showCategory={currentSlide.templateSlideType !== "fullImage"}
-            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images"}
+            showCategory={currentSlide.templateSlideType !== "fullImage" && !isQuoteCard}
+            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images" && !isQuoteCard}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
             classicHeader={design === "classic" && currentSlide.templateSlideType !== "fullImage"}
             showByline={isSingleImage}

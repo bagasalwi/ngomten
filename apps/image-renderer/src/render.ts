@@ -84,7 +84,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     const brand = await loadWorkspaceBrand(await workspaceIdForContentId(output.contentId));
     const brandFiles = design ? await resolveBrandAssets(brand, storage) : undefined;
     const logoUrl = brandFiles?.primaryLogo || "";
-    const logoAltUrl = design === "single-image" || design === "ranking-list" || design === "classic" ? brandFiles?.secondaryLogo || "" : "";
+    const logoAltUrl = design === "single-image" || design === "quote-card" || design === "ranking-list" || design === "classic" ? brandFiles?.secondaryLogo || "" : "";
     const footerUrl = brandFiles?.socialFooter || "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);

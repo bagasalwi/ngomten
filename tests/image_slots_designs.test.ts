@@ -58,7 +58,9 @@ describe("image slots in every single-image and carousel design (preview only)",
   test("the slots per design", () => {
     const expected: Record<string, string[]> = {
       "tmpl_mokultur_single_image/cover/full": [S("image")],
-      "tmpl_mokultur_news_poster_images/cover/full": [S("image")],
+          "tmpl_mokultur_quote_card/cover/full": [S("image")],
+      "tmpl_mokultur_quote_card/cover/custom-footer": [S("image"), S("footer")],
+  "tmpl_mokultur_news_poster_images/cover/full": [S("image")],
       "tmpl_mokultur_white_images/cover/full": [S("image")],
       // Spotlight and Editorial V1: the inset, or a "+ Foto inset" button without one.
       "tmpl_mokultur_spotlight_images/cover/full": [S("image"), S("secondaryImage")],
@@ -106,7 +108,7 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it.
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) recorded when it was added.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {
@@ -116,6 +118,12 @@ const RECORDED: Record<string, string> = {
   "tmpl_mokultur_single_image/cover/custom-footer": "cab419f45659df3f13b2320f967a5e440cf878bd8508c21db4ae7dca1eb45b50",
   "tmpl_mokultur_single_image/cover/custom-footer-empty": "3affb5548b31aa051e489ad0be7fa2c6ff40719ccb6def3780432b9185ca5e84",
   "tmpl_mokultur_single_image/cover/resolved-footer": "51a96576212db63792f2258b19485d9e301252974aa3eba387bb210308104f5d",
+  "tmpl_mokultur_quote_card/cover/full": "d8034114af7ac2db7bcf9fdf2890af8d89ace57730466823bf59993ca182b4b1",
+  "tmpl_mokultur_quote_card/cover/empty": "ad6bd450ef7d4209b15c75e41ab14fba914a405c32204bce2d1452fff30330c6",
+  "tmpl_mokultur_quote_card/cover/primary-only": "d8034114af7ac2db7bcf9fdf2890af8d89ace57730466823bf59993ca182b4b1",
+  "tmpl_mokultur_quote_card/cover/custom-footer": "fc9089bcff92fa276292fe57ce1911bab242fc4c33d756099deb71ac07ea60b6",
+  "tmpl_mokultur_quote_card/cover/custom-footer-empty": "c4bb9f6b5b571fd03103cf1571d3d5faa2de933d22a43d501d9cabfb4c0cc7f0",
+  "tmpl_mokultur_quote_card/cover/resolved-footer": "33be87090f0b6f94c9f715d1ba6183817a0cc0c9f8363318f561f1dc138ab105",
   "tmpl_mokultur_news_poster_images/cover/full": "7f01239726ab6c9a07f849c8a4fd94264ce16e7bd7ba55bd8a7be55b6df21e83",
   "tmpl_mokultur_news_poster_images/cover/empty": "a221744aae61891b948c17d09134b4f7f2b06ea2b06f64065458c51a7a19147a",
   "tmpl_mokultur_news_poster_images/textImage/full": "ce8e132751aaf14916ac7231fe9429b18340c4e7adf2589d6520f5b7ee29fef6",
