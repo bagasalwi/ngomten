@@ -52,7 +52,8 @@ SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "frame-ancestors 'none'",
+    # Shown inside the Akun publikasi dialog (same site) or its own tab; never framed elsewhere.
+    "Content-Security-Policy": "frame-ancestors 'self'",
 }
 
 

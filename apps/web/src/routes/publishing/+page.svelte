@@ -12,6 +12,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
+  import LoginWindow from "$lib/components/LoginWindow.svelte";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null };
   let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean } } = $props();
@@ -279,7 +280,7 @@
 </div>
 
 <Dialog.Root bind:open={igOpen} onOpenChange={closeInstagram}>
-  <Dialog.Content class="sm:max-w-md" interactOutsideBehavior={busy ? "ignore" : "close"}>
+  <Dialog.Content class={igMode === "window" && igWindow === "window" && igViewUrl ? "sm:max-w-4xl" : "sm:max-w-md"} interactOutsideBehavior={busy ? "ignore" : "close"}>
     <Dialog.Header>
       <Dialog.Title>{step === "code" ? "Masukkan kode verifikasi" : "Hubungkan Instagram"}</Dialog.Title>
       <Dialog.Description>{step === "code" ? viaText : igDescription}</Dialog.Description>
@@ -309,12 +310,8 @@
         {#if igWindow === "checking"}
           <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={16} class="animate-spin" />Login berhasil. Memeriksa session…</p>
         {:else if igViewUrl}
-          <a href={igViewUrl} target="_blank" rel="noopener" class="bg-primary text-primary-foreground inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium no-underline"><Icon name="external-link" size={16} />Buka jendela login Instagram</a>
-          <ol class="text-muted-foreground list-decimal ps-5 text-sm">
-            <li>Login di tab baru seperti biasa, termasuk verifikasi yang diminta Instagram (persetujuan di aplikasi, WhatsApp, SMS, atau aplikasi autentikator).</li>
-            <li>Kalau Instagram bertanya "Simpan info login?", pilih yang mana saja.</li>
-            <li>Biarkan dialog ini terbuka; akun terhubung otomatis begitu login selesai.</li>
-          </ol>
+          <p class="text-muted-foreground text-sm">Login di jendela ini seperti biasa, termasuk verifikasi yang diminta Instagram (persetujuan di aplikasi, WhatsApp, SMS, atau aplikasi autentikator). Akun terhubung otomatis begitu login selesai.</p>
+          <LoginWindow url={igViewUrl} platform="Instagram" />
         {:else}
           <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={16} class="animate-spin" />Menyiapkan browser login…</p>
         {/if}
@@ -388,7 +385,7 @@
 </Dialog.Root>
 
 <Dialog.Root bind:open={ttOpen} onOpenChange={closeTiktok}>
-  <Dialog.Content class="sm:max-w-md">
+  <Dialog.Content class={ttState === "window" && ttViewUrl ? "sm:max-w-4xl" : "sm:max-w-md"}>
     <Dialog.Header>
       <Dialog.Title>Hubungkan TikTok</Dialog.Title>
       <Dialog.Description>{ttMode === "window" ? "TikTok dibuka di browser server; Anda login lewat jendela itu (QR, email, atau username). Session disimpan terenkripsi." : "Tempel session dari browser yang sudah login TikTok."}</Dialog.Description>
@@ -402,11 +399,8 @@
     {#if ttState === "window" || ttState === "starting"}
       <div class="grid gap-3">
         {#if ttViewUrl}
-          <a href={ttViewUrl} target="_blank" rel="noopener" class="bg-primary text-primary-foreground inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium no-underline"><Icon name="external-link" size={16} />Buka jendela login TikTok</a>
-          <ol class="text-muted-foreground list-decimal ps-5 text-sm">
-            <li>Login di tab baru: pindai QR dengan aplikasi TikTok, atau pakai email/username.</li>
-            <li>Biarkan dialog ini terbuka; akun terhubung otomatis begitu login selesai.</li>
-          </ol>
+          <p class="text-muted-foreground text-sm">Login di jendela ini: pindai QR dengan aplikasi TikTok, atau pakai email/username. Akun terhubung otomatis begitu login selesai.</p>
+          <LoginWindow url={ttViewUrl} platform="TikTok" />
         {:else}
           <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={16} class="animate-spin" />Menyiapkan browser login…</p>
         {/if}
