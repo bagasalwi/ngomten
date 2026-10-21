@@ -298,6 +298,9 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - **Buat post** (`/posts/new`): settings layout (cards: Media, Tujuan, per-platform options,
   Caption, Waktu) with a sticky aside (preview, problems, the one primary button). Platform limits
   come from `@mokusocial/shared/src/social-limits` and are checked live and again on the server.
+- **Caption TikTok** card (shown when TikTok is a target): TikTok drops line breaks, so it follows
+  the main caption flattened (`flattenForTiktok`: sentences joined by a space, list lines by " · ")
+  until edited, with "Samakan lagi dengan caption utama"; stored in the TikTok target's options.
 - "Perlu dicek" means the post may already be online: retrying an Instagram target asks the person
   to check the profile first (never a silent double post).
 - Secrets (sessions, passwords, proxies) never reach the browser; show `proxyHint` only.
