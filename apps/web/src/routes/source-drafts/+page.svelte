@@ -32,6 +32,12 @@
     if (minutes < 24 * 60) return `${Math.round(minutes / 60)} jam lalu`;
     return new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
   };
+  // Feed texts can keep HTML entities ("&hellip;", "&#8217;"); show them as characters.
+  const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", mdash: "—", ndash: "–", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
+  const decode = (text: string | null) => (text || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
+    if (code[0] === "#") { const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1)); return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : entity; }
+    return NAMED[code.toLowerCase()] ?? entity;
+  });
   const host = (url: string | null) => { try { return url ? new URL(url).hostname.replace(/^www\./, "") : ""; } catch { return ""; } };
 
   async function load(reset = true) {
@@ -129,15 +135,15 @@
     <ul class="grid gap-2">
       {#each drafts as draft (draft.id)}
         <li class={cn("bg-card flex gap-3 rounded-xl border p-3", selected.includes(draft.id) && "border-foreground/60")}>
-          {#if status === "inbox"}<Checkbox class="mt-1" checked={selected.includes(draft.id)} onCheckedChange={(on) => toggle(draft.id, on === true)} aria-label={`Pilih ${draft.title || "draft"}`} />{/if}
+          {#if status === "inbox"}<Checkbox class="mt-1" checked={selected.includes(draft.id)} onCheckedChange={(on) => toggle(draft.id, on === true)} aria-label={`Pilih ${decode(draft.title) || "draft"}`} />{/if}
           <div class="grid min-w-0 flex-1 gap-1">
             <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs"><span class="text-foreground font-medium">{draft.source}</span><span>·</span><span>{when(draft.publishedAt || draft.createdAt)}</span>{#if host(draft.url)}<span>·</span><span class="truncate">{host(draft.url)}</span>{/if}</div>
             {#if draft.url}
-              <a href={draft.url} target="_blank" rel="noopener noreferrer" class="text-foreground font-medium leading-snug no-underline hover:underline">{draft.title || draft.url}<Icon name="external-link" size={12} class="text-muted-foreground ms-1 inline align-baseline" /></a>
+              <a href={draft.url} target="_blank" rel="noopener noreferrer" class="text-foreground font-medium leading-snug no-underline hover:underline">{decode(draft.title) || draft.url}<Icon name="external-link" size={12} class="text-muted-foreground ms-1 inline align-baseline" /></a>
             {:else}
-              <span class="font-medium leading-snug">{draft.title}</span>
+              <span class="font-medium leading-snug">{decode(draft.title)}</span>
             {/if}
-            {#if draft.summary}<p class="text-muted-foreground line-clamp-2 text-sm">{draft.summary}</p>{/if}
+            {#if draft.summary}<p class="text-muted-foreground line-clamp-2 text-sm">{decode(draft.summary)}</p>{/if}
           </div>
           <div class="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-start">
             {#if status === "inbox"}

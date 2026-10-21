@@ -309,6 +309,15 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   to check the profile first (never a silent double post).
 - Secrets (sessions, passwords, proxies) never reach the browser; show `proxyHint` only.
 
+## 12b. Draft sumber
+
+- `/source-drafts` (every member): feed items waiting to become content. Status tabs (Baru ·
+  Sudah jadi konten · Diabaikan), source select and title search in one toolbar; one row per item
+  (source · time · host, the title linking out, two summary lines) with "Jadikan konten" and
+  "Abaikan" (undo in the toast). Selecting rows shows a sticky bar for bulk actions (max 10).
+- Nothing becomes content (or spends an AI call) until a person picks it; sources that should
+  keep making content right away say "Langsung jadikan konten".
+
 ## 13. Do / Don't
 
 - **Do** use shadcn components and tokens. **Don't** add one-off colours, shadows or radii.
