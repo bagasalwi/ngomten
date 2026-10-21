@@ -2,6 +2,15 @@ import { redirect, json, type Handle } from "@sveltejs/kit";
 import { verifySessionToken, rehydrateUser, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
 import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } from "$lib/server/workspace";
 
+// adapter-node stops taking requests on SIGTERM and emits "sveltekit:shutdown" once the last one
+// has ended; the database pool and timers would keep the process alive until systemd kills it
+// (TimeoutStopSec), so a deploy waited 10 s with the site down. Exit as soon as it is safe.
+const shutdownFlag = Symbol.for("mokusocial.web.shutdown");
+if (!(globalThis as any)[shutdownFlag]) {
+  (globalThis as any)[shutdownFlag] = true;
+  process.on("sveltekit:shutdown" as any, () => process.exit(0));
+}
+
 /** Paths a signed-in user without any workspace may still open. */
 function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
   if (pathname === NO_WORKSPACE_PATH || pathname.startsWith("/api/auth/")) return true;
