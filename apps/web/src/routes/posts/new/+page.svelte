@@ -300,7 +300,7 @@
                 <span class="tabular-nums">{ttCaption.length}/2200</span>
               </span>
             </p>
-            {#if ttCaption.trim()}
+            {#if ttCaptionEdited && /\n/.test(ttCaption.trim())}
               <div class="bg-muted/50 grid gap-1 rounded-lg border p-3">
                 <span class="text-muted-foreground text-xs font-medium">Tampil di TikTok</span>
                 <p class="text-sm break-words">{flattenForTiktok(ttCaption)}</p>

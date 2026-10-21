@@ -194,6 +194,7 @@ describe("publishing one target", () => {
 
   test("a caption as TikTok shows it: lines joined by one space", () => {
     expect(flattenForTiktok("Jujur, merinding.\n\nDi episode ini…\r\n  #aot  #anime \n")).toBe("Jujur, merinding. Di episode ini… #aot #anime");
+    expect(flattenForTiktok("Anime/Film: AoT\nStudio: MAPPA\n\nSuka?\n© 2023 Studio\nUntuk hiburan.\n#aot\n#anime")).toBe("Anime/Film: AoT · Studio: MAPPA · Suka? © 2023 Studio · Untuk hiburan. #aot #anime");
     expect(flattenForTiktok("satu baris")).toBe("satu baris");
     expect(flattenForTiktok("\n\n")).toBe("");
   });

@@ -116,10 +116,17 @@ const isVideo = (file: MediaFacts) => file.mimeType.startsWith("video/");
 /**
  * A caption as TikTok shows it: TikTok drops line breaks from captions posted through the web
  * uploader or an API (Publer and Ayrshare document the same), so paragraphs run together.
- * Lines are joined with a space, never glued word to word.
+ * A line that ends a sentence (or a hashtag run) is followed by a space; a line without closing
+ * punctuation ("Studio: MAPPA") by " · ", so list-like lines stay readable on one line.
  */
 export function flattenForTiktok(caption: string): string {
-  return caption.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join(" ").replace(/[ \t]{2,}/g, " ").trim();
+  const lines = caption.split(/\r?\n/).map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
+  return lines.map((line, index) => {
+    const next = lines[index + 1];
+    if (next === undefined) return line;
+    const closes = /[.!?…:;,)"'”’]$/.test(line) || /^#/.test(next) || /#[\p{L}\p{N}_]+$/u.test(line);
+    return line + (closes ? " " : " · ");
+  }).join("");
 }
 
 /** Problems with this media for this platform and kind (empty = fine). Indonesian, one per issue. */
