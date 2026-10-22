@@ -33,7 +33,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { brandLabel } from "@mokusocial/template-engine";
+  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, type NgobrolinItemPhoto } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
   const workspaceBrand = useWorkspaceBrand();
@@ -64,6 +64,11 @@
   $: isSingleImage = design === "single-image";
   $: isQuoteCard = design === "quote-card";
   $: isNgobrolin = design === "ngobrolin";
+  // Ngobrolin's Figma photo templates: their own field names, photo frames and item arrangements.
+  $: nkLayout = isNgobrolin ? ngobrolinLayoutFor(output?.templateId) : undefined;
+  $: nkFoto = isNgobrolinFotoLayout(nkLayout) ? nkLayout : null;
+  $: nkFields = nkFoto ? NGOBROLIN_FIELD_LABELS[nkFoto] : undefined;
+  $: nkItemPhoto = nkFoto === "carousel-foto" && currentSlide?.templateSlideType === "textImage" ? ngobrolinItemPhoto(currentSlide.content?.nkPhoto, slideIndex + 1) : undefined;
   // Template builder design: its copy of the document lives in the output config.
   $: isLayers = design === "layers";
   $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
@@ -518,6 +523,7 @@
   function slotAspect(key: string): number {
     const photo = currentLayerPage?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
     if (photo) return photo.w / photo.h;
+    if (nkFoto) return ngobrolinPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
     if (type === "twoImage") return 982 / 430;
@@ -541,7 +547,12 @@
   // Builder designs: one slot per image their photo layers show.
   $: layerSlotDefs = currentLayerPage ? (["image", "secondaryImage"] as const).filter((key) => currentLayerPage!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
     .map((key) => ({ key, label: key === "image" ? "Foto utama" : "Foto kedua", removable: key !== "image" })) : null;
-  $: mediaSlotDefs = !currentSlide ? [] : layerSlotDefs ?? pagePhotos ?? [
+  // Ngobrolin foto: Dulu vs sekarang and the two-photo item take a second photo.
+  $: nkSlotDefs = !nkFoto || !currentSlide ? null
+    : nkFoto === "dulu-sekarang" ? [{ key: "image", label: "Foto dulu (atas)" }, { key: "secondaryImage", label: "Foto sekarang (bawah)" }]
+    : nkItemPhoto === "dua" ? [{ key: "image", label: "Foto kiri" }, { key: "secondaryImage", label: "Foto kanan" }]
+    : [{ key: "image", label: "Foto" }];
+  $: mediaSlotDefs = !currentSlide ? [] : layerSlotDefs ?? nkSlotDefs ?? pagePhotos ?? [
     { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
     ...(mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? [{ key: "secondaryImage", label: "Foto 2" }]
       : mediaLayoutValue === "circle" ? [{ key: "secondaryImage", label: "Foto bulat" }]
@@ -948,12 +959,13 @@
                 value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             {/snippet}
             {#if currentSlide.templateSlideType === "cover"}
-              <label for="slide-field-1" class="ins-label" data-task="kategori">{isComposition ? "Kategori berita" : "Kategori"}
-                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
-                <span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>
+              <label for="slide-field-1" class="ins-label" data-task="kategori">{nkFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}
+                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields ? nkFields.badgePlaceholder || "" : isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
+                {#if !isNgobrolin}<span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>{/if}
               </label>
               <TitleField
                 id="slide-field-2"
+                label={nkFields?.title || "Judul"}
                 value={currentSlide.content.title || ""}
                 onChange={(next) => updateSlideField("title", next)}
                 maxLength={200}
@@ -968,9 +980,11 @@
                   <span class="text-muted-foreground text-xs">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
                 </label>
               {/if}
-              <label for="slide-field-3" class="ins-label" data-task="teks">{isComposition ? "Ringkasan" : "Subjudul"}
-                <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} class="{ui.textarea}"></textarea>
+              {#if !nkFields || nkFields.subtitle}
+              <label for="slide-field-3" class="ins-label" data-task="teks">{nkFields?.subtitle || (isComposition ? "Ringkasan" : "Subjudul")}
+                <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} placeholder={nkFields?.subtitlePlaceholder || ""} class="{ui.textarea}"></textarea>
               </label>
+              {/if}
             {:else if currentSlide.templateSlideType === "textImage"}
               <TitleField id="slide-field-4" label="Judul halaman" rows={2} maxLength={160}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
@@ -999,17 +1013,19 @@
             {:else if currentSlide.templateSlideType === "quote"}
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
                 value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design ? titleAdvanced : undefined} />
+              {#if nkFoto !== "carousel-foto"}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
                 <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="{ui.input}" />
               </label>
-              <label for="slide-field-9" class="ins-label" data-task="teks">Konteks / judul karya
-                <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} class="{ui.input}" />
+              {/if}
+              <label for="slide-field-9" class="ins-label" data-task="teks">{nkFoto === "carousel-foto" ? "Pembuka" : "Konteks / judul karya"}
+                <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} placeholder={nkFoto === "carousel-foto" ? "Tahukah kamu?" : ""} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
               <TitleField id="slide-field-10" label="Ajakan" rows={2} maxLength={120}
                 value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design ? titleAdvanced : undefined} />
-              <label for="slide-field-11" class="ins-label" data-task="teks">Akun media sosial
-                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder="@akun" class="{ui.input}" />
+              <label for="slide-field-11" class="ins-label" data-task="teks">{isNgobrolin ? "Tombol" : "Akun media sosial"}
+                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
             {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
               {#if currentSlide.templateSlideType !== "imageCaption"}
@@ -1104,6 +1120,16 @@
               {/each}
               <p class="text-muted-foreground text-xs">Satu gambar memenuhi area atas, dua gambar terbagi dua kolom, tiga gambar memakai satu panel besar dan dua panel bertumpuk.</p>
             {:else}
+              {#if nkItemPhoto}
+                <div class="ins-label">
+                  <span id="nk-item-photo">Susunan foto</span>
+                  <div class="seg" role="group" aria-labelledby="nk-item-photo">
+                    {#each Object.entries(NGOBROLIN_ITEM_PHOTOS) as [id, name] (id)}
+                      <button type="button" aria-pressed={nkItemPhoto === id} on:click={() => setSlideContent({ nkPhoto: id as NgobrolinItemPhoto })}>{name}</button>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
               <MediaPanel title={isLayers ? "Foto" : `Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={isLayers ? undefined : mediaLayoutValue}
                 layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}
                 circlePosition={currentSlide.content.circlePosition || "bottom-right"}
@@ -1121,7 +1147,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} ngobrolin={isNgobrolin} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}

@@ -131,7 +131,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               primary: imageUrl,
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
-              secondary: design === "spotlight" || design === "news-new" || (design === "layers" && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
+              secondary: design === "spotlight" || design === "news-new" || ((design === "layers" || design === "ngobrolin") && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
               tertiary: design === "news-new" || (pageDesign && pageType === "grid4") ? await resolveImage(slideData.tertiaryImage) : undefined,
               quaternary: pageDesign && pageType === "grid4" ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,

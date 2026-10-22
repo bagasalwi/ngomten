@@ -14,17 +14,20 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
  * Versus and the 5-slide carousel (cover, numbered items, fakta seru, closing).
  * Fields: headline = the slide's title (cover/quote/closing copy as slideEditorialCopy reads it),
  * summary = its second text, badge = the label, source = the credit, image = the photo.
+ * The Figma "foto" layouts (berita, fakta, dulu vs sekarang, carousel foto, Reels covers) are drawn
+ * by ngobrolin-foto.ts.
  */
 export * from "./ngobrolin-templates";
-import { NGOBROLIN_DIMENSIONS, NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
+import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
+import { renderNgobrolinFotoHtml } from "./ngobrolin-foto";
 
-/** Registry entries (templateRegistry): the 3:4 canvas sets the render size. */
+/** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
 export const NGOBROLIN_TEMPLATE_DEFINITIONS = NGOBROLIN_TEMPLATES.map((template) => ({
   ...MOKULTUR_WHITE_IMAGES,
   id: template.id,
   slug: template.slug,
   name: template.name,
-  dimensions: { ...NGOBROLIN_DIMENSIONS },
+  dimensions: { ...template.dimensions },
   slideTypes: IMAGE_BASE_SLIDE_TYPES,
 }));
 
@@ -38,6 +41,12 @@ export interface NgobrolinInput {
   imageUrl?: string;
   cropX?: number;
   cropY?: number;
+  /** Foto layouts: the second photo (dulu vs sekarang, a two-photo carousel item). */
+  secondaryImageUrl?: string;
+  secondaryCropX?: number;
+  secondaryCropY?: number;
+  /** Carousel foto items: content.nkPhoto (atas, penuh, dua). */
+  itemPhoto?: unknown;
   /** 1-based position and count (carousel numbers and the "2/5" slot). */
   slideNumber?: number;
   slideCount?: number;
@@ -87,6 +96,7 @@ function listRows(summary: string): string[] {
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
 
 export function renderNgobrolinHtml(input: NgobrolinInput): string {
+  if (isNgobrolinFotoLayout(input.layout)) return renderNgobrolinFotoHtml({ ...input, layout: input.layout });
   const s = resolveNgobrolinStyle(input.style);
   const p = NGOBROLIN_PALETTES[s.palette];
   const layout = input.layout;

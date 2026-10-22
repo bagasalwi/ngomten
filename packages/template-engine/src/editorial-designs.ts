@@ -39,7 +39,8 @@ export function easyCoverContent(design: ImageDesignDefinition["design"] | "laye
   // The ranking list keeps its rows in the cover content; it starts with the sample list.
   if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
-    badge: "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
+    // Ngobrolin's labels default per layout (Kabar kultur, Fakta, Nostalgia…) while the badge is empty.
+    badge: design === "ngobrolin" ? "" : "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
     ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
   };
 }
@@ -153,6 +154,8 @@ export interface EditorialInput {
   slideId?: string;
   /** 1-based slide position and the slide count (Ngobrolin carousel numbers). */
   slideNumber?: number; slideCount?: number;
+  /** Ngobrolin carousel foto items: the page's photo arrangement (atas, penuh, dua). */
+  nkPhoto?: string;
 }
 
 export type MediaLayout = "single" | "split-x" | "split-y" | "circle";

@@ -1,7 +1,7 @@
 import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
 import { renderQuoteCardHtml } from "./quote-card";
-import { renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
+import { NGOBROLIN_LAYOUTS, renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { withSpaceGrotesk } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
@@ -104,9 +104,10 @@ function renderSlideDocument(input: ImageSlideInput): string {
   // Ngobrolin Kultur: one renderer, the layout is in the template's page style (nkLayout).
   if (design === "ngobrolin") {
     return renderNgobrolinHtml({
-      layout: (["kabar", "kutipan", "hottake", "peringkat", "versus", "carousel"].includes(style?.nkLayout) ? style!.nkLayout : "kabar") as NgobrolinLayout,
+      layout: (NGOBROLIN_LAYOUTS.includes(style?.nkLayout) ? style!.nkLayout : "kabar") as NgobrolinLayout,
       slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
+      secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY), itemPhoto: c.nkPhoto,
       slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
     });
   }

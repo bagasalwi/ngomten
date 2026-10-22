@@ -327,8 +327,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.footerAlign !== undefined && !alignments.has(value.footerAlign)) return "footerAlign must be left, center, or right";
   if (value.gradientStrength !== undefined && (!Number.isFinite(Number(value.gradientStrength)) || Number(value.gradientStrength) < 0 || Number(value.gradientStrength) > 100)) return "gradientStrength must be between 0 and 100";
   // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
-  // Ngobrolin keys (nkLayout, nkPalette, nkLogo); other designs never set them.
-  if (value.nkLayout !== undefined && !["kabar", "kutipan", "hottake", "peringkat", "versus", "carousel"].includes(value.nkLayout)) return "Layout Ngobrolin tidak dikenal.";
+  // Ngobrolin keys (nkLayout, nkPalette, nkLogo, nkLabel); other designs never set them.
   const ngobrolinIssue = validateNgobrolinStyle(value);
   if (ngobrolinIssue) return ngobrolinIssue;
   const rankingIssue = validateRankingStyle(value);

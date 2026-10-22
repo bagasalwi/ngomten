@@ -1,4 +1,4 @@
-import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { VIDEO_OUTPUT_TEMPLATES, isLayerChoice, type OutputRequest } from "../output-formats";
 
 /** A template builder design an output request names ("layer:<id>"), loaded by the caller. */
@@ -50,12 +50,22 @@ export function buildImageOutputInput(input: {
     cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
   };
   const slideImages = sourceAssetIds.length > 0 ? sourceAssetIds : imageMode === "carousel" ? ["", ""] : [""];
+  // Ngobrolin carousels start as their five pages; more source images add items before the last page.
+  const nkLayout = imageMode === "carousel" ? ngobrolinLayoutFor(imageTemplateId) : undefined;
+  const nkTypes = nkLayout ? ngobrolinCarouselSlides(nkLayout) : [];
+  while (nkTypes.length > 1 && nkTypes.length < sourceAssetIds.length) nkTypes.splice(nkTypes.length - 1, 0, "textImage");
   // Ranking List: one cover whose rows take the source images in order (four sample rows at least).
   const isRanking = imageTemplateId === RANKING_LIST_ID;
   const slides = isRanking
     ? [{ templateSlideType: "cover" as const, content: defaultRankingContent(sourceAssetIds.slice(0, RANKING_FORMATS["4:5"].maxRows)) as unknown as Record<string, unknown>, styleOverrides: { variantId } }]
     : isNewsNew
     ? [{ templateSlideType: "cover" as const, content: initialNewsContent, styleOverrides: { variantId } }]
+    : nkTypes.length > 1
+    ? nkTypes.map((type, index) => ({
+        templateSlideType: type,
+        content: { ...(type === "cover" ? { badge: "", title } : type === "textImage" ? { heading: "", body: "" } : {}), image: sourceAssetIds[index] || "", source: "" },
+        styleOverrides: { variantId },
+      }))
     : slideImages.map((assetId, index) => ({
         templateSlideType: index === 0 ? "cover" as const : "textImage" as const,
         content: index === 0

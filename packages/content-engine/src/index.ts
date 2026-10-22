@@ -12,7 +12,7 @@ import {
   isVideoPlatformDisabled,
   DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, ngobrolinLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -467,8 +467,8 @@ export class ContentEngine {
   // 5. Carousel Slide Operations (Section 21)
   async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
     const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
-    // Ngobrolin: the carousel starts as its five slides (cover, two items, fakta seru, closing).
-    const ngobrolin = imageDesign === "ngobrolin" ? (ngobrolinLayoutFor(templateRegistry.get(templateSlug)?.id) === "carousel" ? ["cover", "textImage", "textImage", "quote", "closing"] as const : ["cover"] as const) : null;
+    // Ngobrolin: a carousel starts as its five slides (ngobrolinCarouselSlides), a post as one page.
+    const ngobrolin = imageDesign === "ngobrolin" ? ngobrolinCarouselSlides(ngobrolinLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
     const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = ngobrolin ? [...ngobrolin] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",

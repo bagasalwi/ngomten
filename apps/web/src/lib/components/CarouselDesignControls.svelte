@@ -3,7 +3,7 @@
   import { ui } from "$lib/ui-classes";
   import HexColorControl from './HexColorControl.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS, NGOBROLIN_PALETTES } from '@mokusocial/template-engine';
+  import { LOGO_CHOICE_LABELS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES } from '@mokusocial/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
@@ -11,6 +11,8 @@
   export let quoteCard = false;
   /** Ngobrolin Kultur: its own palettes and the "nk" bubble or the wordmark; nothing else applies. */
   export let ngobrolin = false;
+  /** Ngobrolin foto layouts: the top-right label's colour (per pillar). */
+  export let ngobrolinLabel = false;
   const dispatch = createEventDispatcher<{change: Record<string, any>}>();
   function set(key: string, next: unknown) { dispatch('change', { ...value, [key]: next }); }
   function setPart(part: string, key: string, next: unknown) { dispatch('change', { ...value, [part]: { ...(value[part] || {}), [key]: next } }); }
@@ -33,6 +35,9 @@
     {/each}
   </div>
   <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Ngobrolin" value={value.nkLogo || 'ikon'} on:change={e => set('nkLogo', e.currentTarget.value)}><option value="ikon">Ikon gelembung "nk"</option><option value="teks">Teks "ngobrolin Kultur."</option></select></label>
+  {#if ngobrolinLabel}
+    <label class="ins-label" data-task="kategori">Warna label<select class="{ui.select}" aria-label="Warna label Ngobrolin" value={value.nkLabel || 'auto'} on:change={e => set('nkLabel', e.currentTarget.value)}>{#each Object.entries(NGOBROLIN_LABEL_COLORS) as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
+  {/if}
   <p class="text-muted-foreground text-xs" data-task="warna">Logo selalu di kiri atas. Tulis satu kata kunci judul di antara **dua bintang** supaya tampil miring dan berwarna.</p>
 </section>
 {:else}
