@@ -16,6 +16,7 @@
     blocked = false,
     blockedReason = "",
     onRender = () => {},
+    onPublish = undefined,
   }: {
     /** Current render state of the selected output (see getOutputRenderState). */
     state?: OutputRenderState;
@@ -35,6 +36,8 @@
     blocked?: boolean;
     blockedReason?: string;
     onRender?: () => void | Promise<void>;
+    /** Publikasikan (the editor's dialog): with it, a ready render's main action is publishing and download turns outline. */
+    onPublish?: () => void;
   } = $props();
 
   const hasFiles = $derived(files.length > 0);
@@ -65,10 +68,13 @@
       <span id="primary-action-progress" class="text-muted-foreground max-w-64 truncate text-xs" aria-live="polite">{progress}</span>
     {/if}
   {:else if state === "rendered" && hasFiles}
+    {#if onPublish}
+      <Button onclick={() => onPublish?.()}><Icon name="send" size={17} />Publikasikan</Button>
+    {/if}
     {#if files.length === 1}
-      <Button href={files[0].href} download={files[0].filename}><Icon name="download" size={17} />{downloadText}</Button>
+      <Button variant={onPublish ? "outline" : "default"} href={files[0].href} download={files[0].filename}><Icon name="download" size={17} />{downloadText}</Button>
     {:else}
-      <Button onclick={downloadAll}><Icon name="download" size={17} />{downloadText}</Button>
+      <Button variant={onPublish ? "outline" : "default"} onclick={downloadAll}><Icon name="download" size={17} />{downloadText}</Button>
     {/if}
     {#if coverFile && coverLabel}
       <Button variant="outline" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)"><Icon name="image" size={17} />{coverLabel}</Button>

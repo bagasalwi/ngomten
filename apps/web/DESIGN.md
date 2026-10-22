@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-21 (Buat post layout, login window, large uploads)
+updated: 2026-10-22 (Publikasikan in the editor, PostComposer)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -302,6 +302,12 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   textarea that grows with its text. The preview keeps the media's shape (9:16 reels/story, 4:5
   feed) within `58vh`, `object-contain`, never cropped. Platform limits come from
   `@mokusocial/shared/src/social-limits` and are checked live and again on the server.
+- The composer is one component, `PostComposer` (`$lib/components/publish/`): the page passes its
+  media card (Dari konten / Unggah) and redirects to `/posts`; the editor's **Publikasikan** dialog
+  (`PublishDialog`, `sm:max-w-[min(72rem,calc(100vw-2rem))]`, `max-h-[92vh]` scrolling) passes the
+  open output, its caption, and shows one toast with "Lihat status". In the editor a ready render's
+  primary action is **Publikasikan** (default) with Download beside it in outline; on phones only
+  Publikasikan stays in the header and "Unduh hasil render" is in the Konten menu.
 - **Caption TikTok** card (shown when TikTok is a target): TikTok drops line breaks, so it follows
   the main caption flattened (`flattenForTiktok`: sentences joined by a space, list lines by " · ")
   until edited, with "Samakan lagi dengan caption utama"; stored in the TikTok target's options.

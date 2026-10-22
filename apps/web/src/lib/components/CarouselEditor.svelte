@@ -45,6 +45,8 @@
   /** The workspace's template builder designs (single images can switch to them). */
   export let layerTemplates: Array<{ id: string; name: string; doc: LayerDoc; updatedAt?: string | Date }> = [];
   export let captions: any[] = [];
+  /** The website the content came from (Draft sumber), e.g. "Variety": offered as every page's Sumber. */
+  export let articleSource = "";
   export let userRole = "editor";
   export let renderState: OutputRenderState = "idle";
   export let renderMessage = "";
@@ -605,6 +607,29 @@
     }
   }
 
+  // The article's site name as the Sumber of every page that shows one (not quote or closing pages).
+  const slideTakesSource = (slide: any) => !["quote", "closing"].includes(slide.templateSlideType) && slide.templateSlideType !== "fullImage";
+  let applyingSource = false;
+  async function applySourceToAll() {
+    applyingSource = true;
+    try {
+      const updated = new Map<string, any>();
+      for (const slide of currentSlides.filter((item: any) => slideTakesSource(item) && item.content?.source !== articleSource)) {
+        const content = { ...(slide.content || {}), source: articleSource };
+        const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
+        if (!response.ok) throw new Error("Sumber belum tersimpan di semua halaman. Coba lagi.");
+        updated.set(slide.id, content);
+      }
+      data = { ...data, slides: (data.slides || []).map((slide: any) => updated.has(slide.id) ? { ...slide, content: updated.get(slide.id) } : slide) };
+      markOutputEdited();
+      toast.success(`Sumber "${articleSource}" dipakai di ${updated.size} halaman`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Sumber belum tersimpan di semua halaman. Coba lagi.");
+    } finally {
+      applyingSource = false;
+    }
+  }
+
   function focusSlot(key: string, x: number, y: number) {
     const keys = cropKeys(key);
     setSlideContent({ [keys.x]: x, [keys.y]: y });
@@ -1089,6 +1114,11 @@
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && captions[0].structuredContent.copyright[0] !== currentSlide.content.source}
                 <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
                   <span>Saran AI: {captions[0].structuredContent.copyright[0]}</span><strong>Pakai</strong>
+                </button>
+              {/if}
+              {#if articleSource && currentSlides.some((slide: any) => slideTakesSource(slide) && slide.content?.source !== articleSource)}
+                <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} disabled={applyingSource} on:click={applySourceToAll}>
+                  <span>Sumber artikel: {articleSource}</span><strong>{applyingSource ? "Menerapkan…" : currentSlides.filter(slideTakesSource).length > 1 ? "Pakai di semua halaman" : "Pakai"}</strong>
                 </button>
               {/if}
             </section>

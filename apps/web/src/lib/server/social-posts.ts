@@ -47,6 +47,22 @@ export async function measure(storageKey: string, mimeType: string): Promise<Sto
   return { storageKey, mimeType, bytes, width: meta.width, height: meta.height, duration: mimeType.startsWith("video/") ? meta.duration : null, fps: mimeType.startsWith("video/") ? meta.fps : null };
 }
 
+/** A rendered output ready for the composer: its files measured, kind, and the content's newest caption. */
+export interface PublishSelection { outputId: string; contentId: string; name: string; kind: string; stale: boolean; caption: string; files: StoredMedia[] }
+
+/** The composer's "Dari konten" media for one output of the workspace; null when it has no render. */
+export async function publishSelection(outputId: string, workspaceId: string): Promise<PublishSelection | null> {
+  const output = await outputInWorkspace(outputId, workspaceId).catch(() => null);
+  const download = output ? await outputDownload(output.id) : null;
+  if (!output || !download) return null;
+  const [caption] = await db.select({ text: schema.captions.renderedContent }).from(schema.captions)
+    .where(eq(schema.captions.contentId, output.contentId)).orderBy(desc(schema.captions.createdAt)).limit(1);
+  // Cleaned-up or missing render files: say so instead of failing the page.
+  const files = await Promise.all(download.files.map((file) => measure(file.storageKey, file.mimeType.includes("video") ? "video/mp4" : file.storageKey.endsWith(".png") ? "image/png" : "image/jpeg")))
+    .catch((cause) => { throw cause instanceof PostInputError ? cause : new PostInputError("File hasil render tidak ditemukan. Render ulang dulu, lalu publikasikan."); });
+  return { outputId: output.id, contentId: output.contentId, name: download.name, kind: download.kind, stale: Boolean(download.stale), caption: caption?.text || "", files };
+}
+
 export interface TargetInput { platform: SocialPlatform; options?: Record<string, unknown> }
 export interface PostInput {
   caption: string;

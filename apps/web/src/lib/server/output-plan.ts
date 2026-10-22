@@ -18,6 +18,12 @@ export type CreateOutput = (input: CreateOutputInput) => Promise<{ id: string; t
 
 const NEWS_NEW_ID = "tmpl_mokultur_news_new_images";
 
+/** Pages that start without a credit take the article's site name ("Variety") as their "Sumber". */
+export function withSourceCredit(input: CreateOutputInput, source: string | undefined): CreateOutputInput {
+  if (!source) return input;
+  return { ...input, initialSlides: input.initialSlides?.map((slide) => (slide.content.source ? slide : { ...slide, content: { ...slide.content, source } })) };
+}
+
 /**
  * Draft for an image output (single image or carousel) seeded from the
  * content: one slide per source image, or one placeholder cover when the

@@ -11,6 +11,7 @@
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
+  import PublishDialog from "$lib/components/publish/PublishDialog.svelte";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -379,6 +380,8 @@
   let isEditingCaption = $state(false);
   let editableCaptionText = $state("");
   let copyFeedback = $state(false);
+  // Publikasikan: the composer in a dialog, for the selected output's render.
+  let publishOpen = $state(false);
 
   async function copyCaption() {
     if (!currentCaption) return;
@@ -623,8 +626,10 @@
         { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
         ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
         { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
-        // Publish the rendered output (the composer opens with it and the caption filled in).
-        ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", onSelect: () => void goto(`/posts/new?output=${currentOutput.id}`) }] : []),
+        // Publish the rendered output in a dialog (the composer opens with it and the caption filled in).
+        ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", onSelect: () => { publishOpen = true; } }] : []),
+        // On phones Publikasikan is the only header button; the download stays one tap away here.
+        ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; } }] : []),
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
@@ -906,6 +911,7 @@
                 bind:this={carouselEditor}
                 bind:data
                 output={currentOutput}
+                articleSource={data.articleSource?.name || ""}
                 {templates}
                 layerTemplates={data.layerTemplates || []}
                 {captions}
@@ -919,7 +925,7 @@
                 onSaveTemplateDefault={handleSaveTemplateDefault}
               >
                 <svelte:fragment slot="action">
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} />
+                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} onPublish={() => (publishOpen = true)} />
                 </svelte:fragment>
               </CarouselEditor>
             {/key}
@@ -945,7 +951,7 @@
                 onDownloadPendingRender={downloadPendingRender}
               >
                 <svelte:fragment slot="action" let:render>
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} />
+                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} onPublish={() => (publishOpen = true)} />
                 </svelte:fragment>
               </CanvaEditor>
             {/key}
@@ -1074,6 +1080,8 @@
 
 <!-- Output switcher -->
 <!-- Full-page editor: the caption opens beside the design instead of replacing it. -->
+{#if currentOutput}<PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} />{/if}
+
 <Sheet.Root bind:open={captionOpen}>
   <Sheet.Content side={captionSide} overlayClass="bg-black/5 supports-backdrop-filter:backdrop-blur-none" class="caption-sheet gap-0 data-[side=bottom]:max-h-[90dvh] data-[side=right]:w-[min(40vw,40rem)] data-[side=right]:min-w-[26rem] data-[side=right]:sm:max-w-none">
     <Sheet.Header class="border-b pr-12">
