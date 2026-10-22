@@ -269,5 +269,5 @@ function documentHtml(p: NgobrolinPalette, s: NgobrolinStyle, main: string, inpu
   .vs-b .source{margin-top:${u(27)};font-size:${t(44)};font-weight:500}
   .vs-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:${u(176)};height:${u(176)};border-radius:999px;display:flex;align-items:center;justify-content:center;font-family:'EB Garamond',serif;font-style:italic;font-weight:700;font-size:${u(88)}}
   ${titleFontCss(s.titleFont, "'Inter Tight',Inter")}</style>${imageSlotHead(slots.on)}</head><body>${main}
-  <script>(async()=>{try{await document.fonts.ready;if(${s.autoFit}){const boxes=[...document.querySelectorAll('.body,.vs-half')];const over=()=>boxes.some(b=>b.scrollHeight>b.clientHeight+1);let k=1;while(over()&&k>0.55){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
+  <script>(async()=>{try{await document.fonts.ready;if(${s.autoFit}){const boxes=[...document.querySelectorAll('.body,.vs-half')];const over=()=>boxes.some(b=>b.scrollHeight>b.clientHeight+1);let k=1;document.documentElement.style.removeProperty('--k');while(over()&&k>0.55){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }

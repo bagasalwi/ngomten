@@ -50,7 +50,8 @@ async function waitForFrame(frame: HTMLIFrameElement): Promise<void> {
   await document.fonts.ready;
   await Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => undefined)));
   const layoutStarted = performance.now();
-  while ((document.querySelector("[data-adaptive-frame]") && document.body.dataset.layoutReady !== "true") || document.body.dataset.highlightReady === "false") {
+  // Documents that fit their texts with a script (adaptive frames, Ngobrolin) say when they are done.
+  while ((document.querySelector('[data-adaptive-frame], [data-design="ngobrolin"]') && document.body.dataset.layoutReady !== "true") || document.body.dataset.highlightReady === "false") {
     if (performance.now() - layoutStarted > 15000) throw new Error("Preview layout timed out");
     await new Promise((resolve) => window.setTimeout(resolve, 16));
   }
@@ -97,6 +98,10 @@ async function htmlToPng(html: string, width: number, height: number): Promise<B
     if (sourceDocument.body.dataset.overflow) throw new Error(sourceDocument.body.dataset.overflow);
     const styles = await inlineFonts(Array.from(sourceDocument.querySelectorAll("style")).map((style) => style.textContent || "").join("\n").replace(/@import\s+[^;]+;/g, ""));
     const body = sourceDocument.body.cloneNode(true) as HTMLElement;
+    // Only <body> is exported: custom properties a layout script set on <html> (Ngobrolin's text
+    // scale --k) move onto it, or the export draws the texts at full size again.
+    const rootStyle = sourceDocument.documentElement.style.cssText;
+    if (rootStyle) body.style.cssText = `${rootStyle};${body.style.cssText}`;
     body.querySelectorAll("script").forEach((script) => script.remove());
     // SVG image documents cannot fetch external images. Embed every source and logo.
     await Promise.all(Array.from(body.querySelectorAll("img")).map(async (image) => {
