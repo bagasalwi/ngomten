@@ -4,8 +4,9 @@
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
   import { IMAGE_DESIGNS, isReelsCoverTemplate, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
-  import { page } from "$app/stores";
-  import { onMount, setContext, tick, untrack } from "svelte";
+  import { page, updated } from "$app/stores";
+  import { toast } from "svelte-sonner";
+  import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
   import { writable } from "svelte/store";
   import CanvaEditor from "$lib/components/CanvaEditor.svelte";
@@ -236,8 +237,23 @@
     return handleRenderOutput();
   }
 
+  // The updated store must have a subscriber before check() (SvelteKit throws otherwise).
+  const stopUpdated = updated.subscribe(() => undefined);
+  onDestroy(stopUpdated);
+  /** A newer build was deployed since this tab loaded (a failed check never blocks a render). */
+  async function appIsOutdated(): Promise<boolean> {
+    try { return await updated.check(); } catch { return false; }
+  }
+
   async function handleRenderOutput() {
     if (!currentOutput) return;
+    // Images and client videos are drawn by this tab's code: after a deploy, an old tab would draw
+    // with the previous renderer (a fix would not apply). Reload first.
+    if (await appIsOutdated()) {
+      renderStatusMessage = "Mokusocial baru saja diperbarui. Muat ulang halaman ini, lalu render lagi.";
+      toast.error("Mokusocial baru saja diperbarui. Muat ulang halaman ini dulu supaya render memakai versi terbaru.", { action: { label: "Muat ulang", onClick: () => location.reload() }, duration: 15000 });
+      return;
+    }
     isRendering = true;
     renderingOutputId = currentOutput.id;
     renderStatusMessage = "Menyiapkan render…";
