@@ -84,7 +84,8 @@ async function inlineFonts(css: string): Promise<string> {
   return urls.reduce((text, url, index) => text.split(`url(${url})`).join(`url(${uris[index]})`), css);
 }
 
-async function htmlToPng(html: string, width: number, height: number): Promise<Blob> {
+/** A document drawn into a canvas at `scale` of its size (1 = the export; small for thumbnails). */
+export async function htmlToCanvas(html: string, width: number, height: number, scale = 1): Promise<HTMLCanvasElement> {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = `position:fixed;left:-100000px;top:0;width:${width}px;height:${height}px;border:0;visibility:hidden`;
@@ -130,15 +131,20 @@ async function htmlToPng(html: string, width: number, height: number): Promise<B
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await image.decode();
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas is unavailable");
-    context.drawImage(image, 0, 0, width, height);
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png"));
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
   } finally {
     frame.remove();
   }
+}
+
+async function htmlToPng(html: string, width: number, height: number): Promise<Blob> {
+  const canvas = await htmlToCanvas(html, width, height);
+  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png"));
 }
 
 export async function renderClientCarousel(manifest: ClientRenderManifest, onProgress: RenderProgressHandler): Promise<Blob[]> {

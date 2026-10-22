@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-22 (Bedah from links and Draft sumber, Bahan dari artikel, Halaman ini)
+updated: 2026-10-23 (editor: undo/redo, keys, page pictures, server image renders)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -210,6 +210,19 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   photo is a frame of the source video (the browser-playable copy) or an image, and the 9:16 preview
   is the same document the worker draws at render time. Cover designs never appear among image or
   carousel templates; the template pages label them "Cover Reels" under Video & reels.
+- **Undo / redo** (`$lib/editor-history`): the editors record the state before each saved change
+  (typing shares one point); Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) and two outline icon buttons
+  (`undo`, `redo`) in the page toolbar (carousel) or next to the "…" menu (video). Keys act only
+  outside text fields and dialogs. Other keys: ← → change page, Ctrl+D duplicates, Ctrl+Enter
+  renders; every button they double has the key in its `title`.
+- The title card's typography folds under the task's one "Opsi lanjutan" (TitleField renders it as
+  a sibling `data-task-adv` block titled "Tipografi judul"): never two toggles with the same name.
+- **Page strip**: pictures of the pages (`$lib/page-thumbnails`, drawn with the export pipeline at
+  270 px, redrawn 600 ms after a page's document changes), not live documents; the "Tambah" tile
+  is sticky at the strip's end.
+- **Render** runs on the server for images too when `IMAGE_RENDER_EXECUTOR=server` (the worker's
+  carousel job, 5–10 s): the page polls like a video render and shows "Carousel sedang dirender di
+  server…"; the result does not depend on the tab, so phones render as well.
 - **Click to edit:** selecting an element in the preview opens its task (`requestPartTask` for the
   DOM edit layers, `withPreviewTasks` frame script for sandboxed previews). New preview parts map
   to a task in `taskForPart` / `TASK_SELECTORS`.

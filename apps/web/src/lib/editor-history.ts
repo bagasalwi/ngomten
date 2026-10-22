@@ -1,0 +1,67 @@
+import { writable, type Readable } from "svelte/store";
+
+/**
+ * Undo/redo for an editor's autosaved state. The editor records the state *before* each change
+ * (`record(previous)`); changes that follow one another quickly (typing) share one undo point.
+ * `undo(currentFor)` / `redo(currentFor)` return the state to show next; `currentFor(target)` gives
+ * the state that target replaces (the carousel editor keeps one history across its pages, so the
+ * counterpart is the page the target belongs to). `state` tells the UI whether either is possible.
+ */
+export class EditHistory<T> {
+  private past: T[] = [];
+  private future: T[] = [];
+  private lastRecordedAt = 0;
+  private readonly store = writable({ canUndo: false, canRedo: false });
+  readonly state: Readable<{ canUndo: boolean; canRedo: boolean }> = { subscribe: this.store.subscribe };
+
+  constructor(private readonly limit = 100, private readonly coalesceMs = 800) {}
+
+  /** The state before a change. Within `coalesceMs` of the last record the earlier point stands. */
+  record(previous: T): void {
+    const now = Date.now();
+    const coalesce = this.past.length > 0 && now - this.lastRecordedAt < this.coalesceMs;
+    if (!coalesce) {
+      this.past.push(previous);
+      if (this.past.length > this.limit) this.past.shift();
+    }
+    this.future = [];
+    this.lastRecordedAt = now;
+    this.publish();
+  }
+  undo(currentFor: (target: T) => T): T | undefined {
+    const target = this.past.pop();
+    if (target === undefined) return undefined;
+    this.future.push(currentFor(target));
+    this.lastRecordedAt = 0;
+    this.publish();
+    return target;
+  }
+  redo(currentFor: (target: T) => T): T | undefined {
+    const target = this.future.pop();
+    if (target === undefined) return undefined;
+    this.past.push(currentFor(target));
+    this.lastRecordedAt = 0;
+    this.publish();
+    return target;
+  }
+  clear(): void { this.past = []; this.future = []; this.lastRecordedAt = 0; this.publish(); }
+  private publish() { this.store.set({ canUndo: this.past.length > 0, canRedo: this.future.length > 0 }); }
+}
+
+/** A keydown that should act on the editor, not on a field the person is typing in or a dialog. */
+export function outsideTextInput(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null;
+  if (!target || typeof target.closest !== "function") return true;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable || target.closest("[contenteditable=true]")) return false;
+  return !document.querySelector("[role='dialog'], [role='alertdialog']");
+}
+
+/** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y as "undo" / "redo", else null. */
+export function historyKey(event: KeyboardEvent): "undo" | "redo" | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
+  const key = event.key.toLowerCase();
+  if (key === "z") return event.shiftKey ? "redo" : "undo";
+  if (key === "y" && !event.shiftKey) return "redo";
+  return null;
+}

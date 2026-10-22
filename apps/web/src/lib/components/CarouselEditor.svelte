@@ -2,7 +2,9 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
+  import { createPageThumbnails } from "$lib/page-thumbnails";
+  import { previewDocumentHtml } from "$lib/preview-document";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
@@ -21,6 +23,7 @@
   import TitleField from "./editor/TitleField.svelte";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
+  import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
   import { pickerImages, cropKeys } from "$lib/picker-images";
@@ -204,7 +207,79 @@
     if (next) selectedSlideId = next.id;
   }
 
+  // --- Undo / redo: one history across the pages of this output (texts, photos, page styles) ---
+  type PageSnapshot = { slideId: string; content: Record<string, any>; styleOverrides: Record<string, any> };
+  const history = new EditHistory<PageSnapshot>();
+  const historyState = history.state;
+  const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value ?? {}));
+  const snapshotOf = (slide: any): PageSnapshot => ({ slideId: slide.id, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides) });
+  /** Each page's last saved state: the undo point for whatever change comes next. */
+  const lastKnown = new Map<string, PageSnapshot>();
+  let applyingHistory = false;
+  let historyOutput = "";
+  $: if ((output?.id || "") !== historyOutput) { historyOutput = output?.id || ""; history.clear(); lastKnown.clear(); }
+  $: if (currentSlide && !lastKnown.has(currentSlide.id)) lastKnown.set(currentSlide.id, snapshotOf(currentSlide));
+  /** Called with a page's new state once it is saved: the previous one becomes an undo point. */
+  function trackPage(slideId: string, next: { content?: Record<string, any>; styleOverrides?: Record<string, any> }) {
+    const slide = currentSlides.find((item: any) => item.id === slideId);
+    if (!slide) return;
+    const before = lastKnown.get(slideId) ?? snapshotOf(slide);
+    const after: PageSnapshot = { slideId, content: next.content ? clone(next.content) : before.content, styleOverrides: next.styleOverrides ? clone(next.styleOverrides) : before.styleOverrides };
+    if (!applyingHistory && JSON.stringify(before) !== JSON.stringify(after)) history.record(before);
+    lastKnown.set(slideId, after);
+  }
+  async function applyHistory(direction: "undo" | "redo") {
+    const currentFor = (target: PageSnapshot) => { const slide = currentSlides.find((item: any) => item.id === target.slideId); return slide ? snapshotOf(slide) : target; };
+    const target = direction === "undo" ? history.undo(currentFor) : history.redo(currentFor);
+    if (!target) return;
+    const slide = currentSlides.find((item: any) => item.id === target.slideId);
+    if (!slide) { toast.info("Halaman itu sudah dihapus."); return; }
+    applyingHistory = true;
+    try {
+      selectedSlideId = slide.id;
+      slide.content = clone(target.content);
+      slide.styleOverrides = clone(target.styleOverrides);
+      data = { ...data, slides: (data.slides || []).map((item: any) => item.id === slide.id ? { ...item, content: slide.content, styleOverrides: slide.styleOverrides } : item) };
+      lastKnown.set(slide.id, snapshotOf(slide));
+      slideSaveStatus = "saving";
+      const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: slide.content, styleOverrides: slide.styleOverrides }) });
+      if (!response.ok) throw new Error();
+      markOutputEdited();
+      slideSaveStatus = "saved";
+      window.setTimeout(() => { if (slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
+    } catch {
+      slideSaveStatus = "error";
+      toast.error(direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
+    } finally {
+      applyingHistory = false;
+    }
+  }
+
+  /** Keys on the editor (not in a field or a dialog): ← → change page, Ctrl+Z / Ctrl+Shift+Z undo / redo, Ctrl+D duplicates. */
+  function onEditorKey(event: KeyboardEvent) {
+    if (!outsideTextInput(event)) return;
+    const change = historyKey(event);
+    if (change) { event.preventDefault(); void applyHistory(change); return; }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "d") {
+      if (currentSlide && !singlePage) { event.preventDefault(); void handleDuplicateSlide(currentSlide.id); }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "ArrowLeft") { event.preventDefault(); selectAdjacentSlide(-1); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); selectAdjacentSlide(1); }
+  }
+
   // Filmstrip: each thumbnail is a live document, so only the cards near the strip's view get one.
+  // Page pictures for the strip: drawn from each visible page's document, redrawn when it changes.
+  const thumbnails = createPageThumbnails();
+  const thumbUrls = thumbnails.urls;
+  onDestroy(() => thumbnails.destroy());
+  $: thumbCanvas = isRanking ? { width: rankingFormat.width, height: rankingFormat.height } : layerSize ? layerSize : templateSize && templateSize.height !== 1350 ? templateSize : { width: 1080, height: 1350 };
+  $: if (design && output) {
+    const known = new Set(currentSlides.map((slide: any) => slide.id));
+    for (const id of $thumbUrls.keys()) if (!known.has(id)) thumbnails.forget(id);
+    for (const slide of currentSlides) if (visibleThumbs.has(slide.id)) thumbnails.request(slide.id, previewDocumentHtml(editorialInput(slide), $workspaceBrand), thumbCanvas.width, thumbCanvas.height);
+  }
   let visibleThumbs = new Set<string>();
   function setThumbVisible(id: string, visible: boolean) {
     if (visible === visibleThumbs.has(id)) return;
@@ -272,6 +347,7 @@
     if (!currentSlide) return;
     const nextContent = { ...currentSlide.content };
     const slideId = currentSlide.id;
+    trackPage(slideId, { content: nextContent });
     data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, content: nextContent } : slide) };
     const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
@@ -296,6 +372,7 @@
   async function handleUpdateSlideStyle(styleOverrides: any) {
     if (!currentSlide) return;
     const slideId = currentSlide.id;
+    trackPage(slideId, { styleOverrides });
     data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, styleOverrides } : slide) };
     const patch = structuredClone(styleOverrides);
     const revision = ++slideSaveRevision;
@@ -759,13 +836,15 @@
 </script>
 
 
+<svelte:window on:keydown={onEditorKey} />
+
 <StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
   <svelte:fragment slot="format">
     {#if currentSlides.length > 1}
       <div class="seg carousel-pager" role="group" aria-label="Halaman">
-        <button type="button" aria-label="Halaman sebelumnya" disabled={slideIndex <= 0} on:click={() => selectAdjacentSlide(-1)}><Icon name="chevron-left" size={16} /></button>
+        <button type="button" aria-label="Halaman sebelumnya" title="Halaman sebelumnya (←)" disabled={slideIndex <= 0} on:click={() => selectAdjacentSlide(-1)}><Icon name="chevron-left" size={16} /></button>
         <span class="carousel-pager__count" aria-live="polite">{Math.max(0, slideIndex + 1)} / {currentSlides.length}</span>
-        <button type="button" aria-label="Halaman berikutnya" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
+        <button type="button" aria-label="Halaman berikutnya" title="Halaman berikutnya (→)" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
       </div>
     {:else}
       <span class="text-muted-foreground text-xs tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : layerSize ? `${layerSize.width} × ${layerSize.height}` : "1080 × 1350"}</span>
@@ -826,8 +905,10 @@
       <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
       {#if !singlePage && currentSlide}
         <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => applyHistory("undo")} disabled={!$historyState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={15} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={15} /></button>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat"><Icon name="copy" size={14} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat (Ctrl+D)"><Icon name="copy" size={14} /></button>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
         </div>
@@ -927,9 +1008,8 @@
           <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} role="listitem">
             <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => (selectedSlideId = s.id)}>
               <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio} use:inView={{ onChange: (visible) => setThumbVisible(s.id, visible) }}>
-                {#if design && visibleThumbs.has(s.id)}
-                  <!-- Absolutely placed: the scaled preview then measures the card, not its own 360px canvas. -->
-                  <div class="carousel-thumbnail" aria-hidden="true" inert><ScaledPreview ratio={canvasRatio}><EditorialPreview input={editorialInput(s)} /></ScaledPreview></div>
+                {#if design && $thumbUrls.get(s.id)}
+                  <img src={$thumbUrls.get(s.id)} alt="" class="carousel-thumbnail-image" />
                 {:else if slideImageUrl(s)}
                   <img src={slideImageUrl(s)} alt="" />
                 {:else}
@@ -1158,7 +1238,7 @@
           {#if currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section" data-task="sumber">
               <label for="slide-field-6" class="ins-label">Sumber / hak cipta
-                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="© Pemilik karya / sumber media" class="{ui.input}" />
+                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="Nama situs atau © pemilik karya, mis. Dexerto" class="{ui.input}" />
               </label>
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && captions[0].structuredContent.copyright[0] !== currentSlide.content.source}
                 <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
@@ -1337,7 +1417,8 @@
   .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--foreground); font-size: .6875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .carousel-slide-actions { display: flex; gap: .25rem; }
   .carousel-slide-actions :global(button) { padding-inline: .5rem; }
-  .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: .65rem; scroll-snap-align: start; }
+  /* Always in view at the end of the strip, whatever the scroll. */
+  .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: .65rem; scroll-snap-align: start; position: sticky; right: 0; z-index: 1; background: var(--background); }
   .carousel-add-tile:hover { border-style: solid; background: var(--card); }
   .carousel-add-tile__box { display: grid; place-items: center; border-radius: .4rem; color: var(--foreground); }
 

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { dbTestsAllowed } from "./helpers/db-guard";
+// These expectations are of the browser render path; the app may run images on the server (IMAGE_RENDER_EXECUTOR).
+process.env.IMAGE_RENDER_EXECUTOR = "client";
 
 /**
  * Workspaces against a real database (preview/test only):

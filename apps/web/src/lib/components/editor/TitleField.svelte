@@ -157,10 +157,11 @@
     </div>
   {/if}
 
-  {#if advanced}
-    <details class="ins-details title-advanced">
-      <summary>Opsi lanjutan</summary>
-      <div>{@render advanced()}</div>
-    </details>
-  {/if}
 </div>
+{#if advanced}
+  <!-- Beside the card, marked as the task's advanced block: the rail's one "Opsi lanjutan" opens it. -->
+  <details class="ins-details title-advanced" data-task={task || undefined} data-task-adv>
+    <summary>Tipografi judul</summary>
+    <div>{@render advanced()}</div>
+  </details>
+{/if}

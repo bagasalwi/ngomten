@@ -1,6 +1,8 @@
 import { dbTestsAllowed } from "./helpers/db-guard";
 import { expect, test } from "bun:test";
 import { MOKULTUR_WORKSPACE, workspaceLocals } from "./helpers/workspace-locals";
+// These expectations are of the browser render path; the app may run images on the server (IMAGE_RENDER_EXECUTOR).
+process.env.IMAGE_RENDER_EXECUTOR = "client";
 
 test.skipIf(!dbTestsAllowed("RUN_CAROUSEL_DB_TESTS"))("one-slide carousel renders, can return to one slide, and cannot delete its last slide", async () => {
   const { db, schema } = await import("../packages/database/src");

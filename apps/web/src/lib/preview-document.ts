@@ -1,0 +1,30 @@
+import { brandEditorialInput, isPopCultureReel, linkEmbeddedFonts, renderEditorialHtml, renderImageSlideHtml, type EditorialInput, type ImageDesign } from "@mokusocial/template-engine";
+
+/**
+ * The document an editorial preview shows for a slide: EditorialPreview (the live frame) and the
+ * page thumbnails draw the same one. `brand` is the active workspace's unless the input carries
+ * its own; `imageSlots` marks the image slots for the editor's main preview only.
+ */
+export function previewDocumentHtml(input: EditorialInput, brand: Parameters<typeof brandEditorialInput>[0], options: { imageSlots?: boolean } = {}): string {
+  const brandInput = brandEditorialInput(input.brand ?? brand);
+  const logoUrl = input.logoUrl ?? brandInput.logoUrl;
+  const logoAltUrl = input.logoAltUrl ?? brandInput.logoAltUrl;
+  const footerUrl = input.footerUrl ?? brandInput.footerUrl;
+  const imageSlots = Boolean(options.imageSlots);
+  if (isPopCultureReel(input.design)) return linkEmbeddedFonts(renderEditorialHtml({ ...input, brand: brandInput.brand, logoUrl, footerUrl }));
+  if (input.design === "ranking-list") {
+    // Ranking List: the whole slide content, with a still and a title logo per row.
+    return linkEmbeddedFonts(renderImageSlideHtml({
+      design: "ranking-list", content: input.content || {}, images: { rows: input.rowImageUrls, rowLogos: input.rowLogoUrls },
+      logoUrl, logoAltUrl, footerUrl, brand: brandInput.brand, style: input.style || {}, imageSlots,
+    }));
+  }
+  return linkEmbeddedFonts(renderImageSlideHtml({
+    design: input.design as ImageDesign, slideType: input.slideType,
+    content: { title: input.headline, heading: input.headline, headline: input.headline, quote: input.headline, cta: input.headline, subtitle: input.summary, body: input.summary, note: input.summary, handle: input.summary, badge: input.category, facts: input.facts, source: input.source, author: input.author, bylinePrefix: input.bylinePrefix, overlay: input.overlay, layerPage: input.layerPage, mediaLayout: input.mediaLayout, circlePosition: input.circlePosition, nkPhoto: input.nkPhoto, cropX: input.cropX, cropY: input.cropY, secondaryCropX: input.secondaryCropX, secondaryCropY: input.secondaryCropY, tertiaryCropX: input.tertiaryCropX, tertiaryCropY: input.tertiaryCropY, quaternaryCropX: input.quaternaryCropX, quaternaryCropY: input.quaternaryCropY },
+    images: { primary: input.imageUrl, secondary: input.secondaryImageUrl, tertiary: input.tertiaryImageUrl, quaternary: input.quaternaryImageUrl },
+    logoUrl, logoAltUrl, footerUrl, brand: brandInput.brand, style: input.style || {},
+    // The slide's image, inset, sources and custom footer: `slides.<slideId>.<key>`.
+    imageSlots, slideId: input.slideId, slideNumber: input.slideNumber, slideCount: input.slideCount,
+  }));
+}

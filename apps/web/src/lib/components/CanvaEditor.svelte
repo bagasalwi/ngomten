@@ -4,6 +4,7 @@
   import { ui } from "$lib/ui-classes";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, onDestroy } from "svelte";
+  import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
   import { workspaceHeight } from "$lib/workspace-height";
   import { REELS_CARD_DEFAULTS, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
@@ -786,8 +787,42 @@
   }
 
   let saveTimeout: any = null;
+  // --- Undo / redo: the output's config as it was before each saved change (typing shares one point) ---
+  const configHistory = new EditHistory<Record<string, any>>();
+  const configHistoryState = configHistory.state;
+  let configKnown = "";
+  let applyingConfigHistory = false;
+  onMount(() => { configKnown = JSON.stringify(config); });
+  function trackConfig() {
+    const now = JSON.stringify(config);
+    if (!configKnown) { configKnown = now; return; }
+    if (now === configKnown) return;
+    if (!applyingConfigHistory) configHistory.record(JSON.parse(configKnown));
+    configKnown = now;
+  }
+  function applyConfigHistory(direction: "undo" | "redo") {
+    const current = () => JSON.parse(JSON.stringify(config));
+    const target = direction === "undo" ? configHistory.undo(current) : configHistory.redo(current);
+    if (!target) return;
+    applyingConfigHistory = true;
+    try {
+      config = { ...target };
+      configKnown = JSON.stringify(config);
+      triggerAutoSave();
+    } finally {
+      applyingConfigHistory = false;
+    }
+  }
+  /** Keys on the editor (not in a field or a dialog): Ctrl+Z / Ctrl+Shift+Z undo / redo the design. */
+  function onEditorKey(event: KeyboardEvent) {
+    if (!outsideTextInput(event)) return;
+    const change = historyKey(event);
+    if (change) { event.preventDefault(); applyConfigHistory(change); }
+  }
+
   function triggerAutoSave() {
     clearTimeout(saveTimeout);
+    trackConfig();
     if (isReelsCard(config.layoutStyle)) {
       saveError = validateReelsCard(config) || "";
       if (saveError) return;
@@ -916,6 +951,8 @@
   {/if}
 </svelte:head>
 
+<svelte:window on:keydown={onEditorKey} />
+
 <StudioShell
   label="Studio reels"
   tabs={inspectorTabs}
@@ -953,6 +990,10 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
+    <div class="flex gap-1" role="group" aria-label="Riwayat perubahan">
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyConfigHistory("undo")} disabled={!$configHistoryState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={16} /></button>
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyConfigHistory("redo")} disabled={!$configHistoryState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={16} /></button>
+    </div>
     <MoreMenu label="Opsi studio reels">
         {#if fullscreenAvailable}
           <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>

@@ -60,7 +60,7 @@
         if (renderedOutput?.status === "rendered" || renderedOutput?.status === "failed") {
           renderStatusMessage = renderedOutput.status === "rendered"
             ? ""
-            : "Render video gagal. Coba render lagi; kalau tetap gagal, hubungi admin.";
+            : `Render ${renderedOutput.type === "video" ? "video" : "carousel"} gagal. Coba render lagi; kalau tetap gagal, hubungi admin.`;
           serverRenderOutputId = null;
           isRendering = false;
           renderingOutputId = "";
@@ -279,7 +279,7 @@
       const payload = await res.json();
       if (payload.mode === "server") {
         serverRenderOutputId = currentOutput.id;
-        renderStatusMessage = "Video sedang dirender di server…";
+        renderStatusMessage = currentOutput.type === "video" ? "Video sedang dirender di server…" : "Carousel sedang dirender di server…";
         keepServerRender = true;
         void refreshContentState();
         return;
@@ -508,6 +508,12 @@
   }
 
   function onWindowKeydown(event: KeyboardEvent) {
+    // Ctrl/Cmd+Enter renders the open output (the editors handle their own keys).
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && currentOutput && !isRendering && !document.querySelector("[role='dialog']")) {
+      event.preventDefault();
+      void runRender();
+      return;
+    }
     if (event.key !== "Escape") return;
     if (showCreateOutputModal) showCreateOutputModal = false;
     else if (showOutputSheet) showOutputSheet = false;

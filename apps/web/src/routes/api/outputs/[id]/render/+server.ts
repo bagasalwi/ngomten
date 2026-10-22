@@ -41,6 +41,20 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     : [];
   if (output.type === ContentType.CAROUSEL && slides.length === 0) throw error(400, "Output tidak memiliki slide untuk dirender.");
 
+  // Images drawn on the server (IMAGE_RENDER_EXECUTOR=server): the worker's carousel job, like
+  // videos, so phones render too and the result never depends on the tab's code.
+  if (output.type === ContentType.CAROUSEL && process.env.IMAGE_RENDER_EXECUTOR === "server") {
+    if (output.status === "rendering") throw error(409, "Render carousel sedang berjalan");
+    await db.update(schema.contentOutputs).set({ status: "rendering", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
+    try {
+      const job = await contentEngine.enqueueJob(JobType.CAROUSEL_RENDER, { outputId: output.id });
+      return json({ mode: "server", jobId: job.id, outputId: output.id });
+    } catch (cause) {
+      await db.update(schema.contentOutputs).set({ status: output.status, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
+      throw cause;
+    }
+  }
+
   const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
   const inputRevision = createHash("sha256").update(JSON.stringify({
     outputId: output.id,

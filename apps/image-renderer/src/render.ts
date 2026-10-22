@@ -4,7 +4,7 @@ import { acquireRenderBrowser } from "./browser";
 export { resetRenderBrowser as closeBrowser } from "./browser";
 import { renderSlideHtml } from "./templates/editorial-v1";
 import { renderClassicWhiteSlideHtml } from "./templates/classic-white-slide";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+import { getStorageProvider } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
@@ -56,6 +56,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     templateVersion: output.templateVersion || 1,
     input: { totalSlides: slides.length },
     status: "rendering",
+    executor: "server",
     startedAt: new Date(),
   });
 
@@ -190,12 +191,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         clip: { x: 0, y: 0, width: canvas.width, height: canvas.height },
       });
 
-      const storageKey = StoragePath.carouselSlide(
-        output.contentId,
-        outputId,
-        slide.position,
-        "png"
-      );
+      // One file per render, like the browser's renders: the page and the downloads pick the
+      // active render's files by renderId, and rendered-file cleanup treats both the same.
+      const storageKey = `renders/${outputId}/${renderId}/slide-${String(slide.position).padStart(3, "0")}.png`;
 
       await storage.put(storageKey, buffer, "image/png");
 
@@ -205,6 +203,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         id: assetId,
         contentId: output.contentId,
         outputId,
+        renderId,
+        position: slide.position,
         role: "render",
         type: "image",
         mimeType: "image/png",
@@ -231,11 +231,12 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       })
       .where(eq(schema.renders.id, renderId));
 
-    // Update output status to RENDERED
+    // Update output status to RENDERED; this render's files are the ones the page and downloads show.
     await db
       .update(schema.contentOutputs)
       .set({
         status: "rendered",
+        activeRenderId: renderId,
         updatedAt: new Date(),
       })
       .where(eq(schema.contentOutputs.id, outputId));

@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { dbTestsAllowed } from "./helpers/db-guard";
+// These expectations are of the browser render path; the app may run images on the server (IMAGE_RENDER_EXECUTOR).
+process.env.IMAGE_RENDER_EXECUTOR = "client";
 
 /**
  * Ranking List against a real database (preview/test only, after migration 0020):
