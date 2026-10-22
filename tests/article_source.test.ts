@@ -24,3 +24,14 @@ test("new pages credit the article's site unless they already have a source", ()
   expect(withSourceCredit({ ...input, initialSlides: [{ templateSlideType: "cover", content: { source: "© Studio" } }] }, "Variety").initialSlides![0].content.source).toBe("© Studio");
   expect(withSourceCredit(input, undefined)).toBe(input);
 });
+
+test("article links for Bedah: web pages, not posts or videos", async () => {
+  const { articleLink } = await import("../packages/shared/src/site-name");
+  const { cleanArticleTitle } = await import("../apps/worker/src/bedah");
+  const { defaultOutputPlan } = await import("../apps/web/src/lib/output-formats");
+  expect(articleLink("https://mokultur.com/article/1216/review-film-resident-evil-2026#komentar")).toBe("https://mokultur.com/article/1216/review-film-resident-evil-2026");
+  for (const bad of ["https://x.com/a/status/1", "https://www.tiktok.com/@a/video/1", "https://www.instagram.com/p/x/", "https://youtu.be/abc", "ftp://x.com/a", "bukan link", "http://localhost/a", 5]) expect(articleLink(bad)).toBeNull();
+  expect(cleanArticleTitle("EA shuts down BioWare - Dexerto", "Dexerto")).toBe("EA shuts down BioWare");
+  expect(cleanArticleTitle("Review Film Resident Evil 2026, Tanpa Leon", "Mokultur")).toBe("Review Film Resident Evil 2026, Tanpa Leon");
+  expect(defaultOutputPlan("article")).toEqual([{ format: "carousel", templateId: "tmpl_mokultur_white_images" }]);
+});

@@ -109,15 +109,18 @@ export function orderOutputRequests(requests: OutputRequest[]): OutputRequest[] 
 }
 
 /** What a source produces when nobody touches "Buat juga": the worker reel, the upload image draft, or nothing. */
-export type OutputSourceKind = "video" | "image" | "none";
+/** "article": a web article link (Bedah), which starts as a carousel. */
+export type OutputSourceKind = "video" | "image" | "article" | "none";
 export function defaultOutputPlan(kind: OutputSourceKind, imageMode: "single" | "carousel" = "single", imageTemplateId = DEFAULT_OUTPUT_TEMPLATE.single, workspaceTemplates?: WorkspaceTemplateChoice[] | null): OutputRequest[] {
   if (!workspaceTemplates) {
     if (kind === "video") return [{ format: "video", templateId: DEFAULT_OUTPUT_TEMPLATE.video }];
     if (kind === "image") return [{ format: imageMode, templateId: imageTemplateId }];
+    if (kind === "article") return [{ format: "carousel", templateId: DEFAULT_OUTPUT_TEMPLATE.carousel }];
     return [];
   }
   // Only templates the workspace enabled; a format it offers none for starts without an output.
   const pick = (format: OutputFormat, preferred?: string) => templatesForFormat(format, workspaceTemplates).some((template) => template.id === preferred) ? preferred : defaultTemplateFor(format, workspaceTemplates);
+  if (kind === "article") { const carousel = pick("carousel", DEFAULT_OUTPUT_TEMPLATE.carousel); return carousel ? [{ format: "carousel", templateId: carousel }] : []; }
   const templateId = kind === "video" ? pick("video", DEFAULT_OUTPUT_TEMPLATE.video) : kind === "image" ? pick(imageMode, imageTemplateId) : undefined;
   return templateId ? [{ format: kind === "video" ? "video" : imageMode, templateId }] : [];
 }

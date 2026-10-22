@@ -39,11 +39,30 @@ function absolute(src: string, base: string): string {
   try { const url = new URL(src, base); return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : ""; } catch { return ""; }
 }
 
-/** The article body: <article>, else <main>, else <body>, without page furniture. */
+const FURNITURE = /<(script|style|noscript|nav|header|footer|aside|form|svg|iframe|template)\b[\s\S]*?<\/\1>/gi;
+
+/** Paragraph text a block holds (how much of an article it is). */
+function paragraphWeight(html: string): number {
+  let total = 0;
+  for (const match of html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) { const text = htmlToText(match[1]); if (text.length >= 40) total += text.length; }
+  return total;
+}
+
+/**
+ * The article body without page furniture: of every <article>, <main> and the whole <body>, the
+ * block with the most paragraph text (an <article> can be a small teaser card; the body then wins).
+ */
 function bodyOf(html: string): string {
-  const pick = (tag: string) => { const m = html.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "i")); return m?.[1] || ""; };
-  const raw = pick("article") || pick("main") || pick("body") || html;
-  return raw.replace(/<(script|style|noscript|nav|header|footer|aside|form|svg|iframe|template)\b[\s\S]*?<\/\1>/gi, " ");
+  const clean = html.replace(FURNITURE, " ");
+  const blocks = [
+    ...[...clean.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)].map((match) => match[1]),
+    ...[...clean.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main>/gi)].map((match) => match[1]),
+    clean.match(/<body\b[^>]*>([\s\S]*)<\/body>/i)?.[1] || clean,
+  ];
+  // A block nearly as full as the biggest, but tighter, is preferred (less sidebar text).
+  const weights = blocks.map(paragraphWeight);
+  const best = Math.max(...weights);
+  return blocks.find((block, index) => weights[index] >= best * 0.85 && best > 0) || blocks[blocks.length - 1];
 }
 
 /** Images that look like the article's own (not icons, avatars, trackers or logos). */
@@ -67,8 +86,9 @@ export function parseArticle(html: string, url: string): ArticlePage {
     if (blocks.join("\n\n").length > MAX_TEXT) break;
   }
   const images: string[] = [];
-  // The same picture at another size (?width=…) is one picture.
-  const same = (a: string, b: string) => a.split("?")[0] === b.split("?")[0];
+  // The same picture at another size (?width=…, /1600/ vs /1080/ folders) is one picture.
+  const fileOf = (value: string) => value.split("?")[0].split("/").pop() || value;
+  const same = (a: string, b: string) => a.split("?")[0] === b.split("?")[0] || fileOf(a) === fileOf(b);
   const add = (src: string) => { const full = absolute(src, url); if (full && !images.some((image) => same(image, full)) && images.length < MAX_IMAGES) images.push(full); };
   add(meta(html, "og:image", "og:image:url", "og:image:secure_url"));
   add(meta(html, "twitter:image", "twitter:image:src"));

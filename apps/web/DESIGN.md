@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-22 (Bedah, Bahan dari artikel, Halaman ini; Cover Reels)
+updated: 2026-10-22 (Bedah from links and Draft sumber, Bahan dari artikel, Halaman ini)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -332,6 +332,9 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   workspace's templates as preview tiles (radio), and "Bedah artikel dengan AI" (on by default).
   "Lewati, pilih template nanti" keeps the old path. Bedah reads the article, checks it on the web,
   fills only empty page fields and the article's pictures, then the caption is written.
+- "Dari link" (Buat konten) takes web articles too: a link outside X/TikTok/Facebook/YouTube is an
+  article, the hint says it will be dibedah, "Buat juga" starts as Carousel (reels are skipped:
+  an article has no video), and the content is titled with the article's title once Bedah ran.
 - **Bahan dari artikel** (content page, tab Sumber): the Bedah brief, apart from the caption, in
   blocks that copy on their own (Judul, Ringkasan, Poin, Fakta, Angka penting, Tahukah kamu,
   Kutipan, Usulan teks halaman), the article's pictures and the web sources; "Bedah ulang" reads

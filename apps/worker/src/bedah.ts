@@ -33,6 +33,14 @@ export async function articleUrlFor(contentId: string, sourceText?: string | nul
   return item?.url || sourceText?.match(SOURCE_LINE)?.[1] || "";
 }
 
+/** "Title - Site" / "Title | Site" → "Title". */
+export function cleanArticleTitle(title: string, siteName: string): string {
+  const trimmed = title.replace(/\s+/g, " ").trim();
+  const parts = trimmed.split(/\s+[|–—-]\s+/);
+  if (parts.length > 1 && siteName && parts[parts.length - 1].toLowerCase().includes(siteName.toLowerCase().split(" ")[0])) return parts.slice(0, -1).join(" - ");
+  return trimmed;
+}
+
 // --- prompt and reply ---------------------------------------------------------------------------
 
 export interface BedahInput {
@@ -284,6 +292,12 @@ export async function runBedah(contentId: string, deps: BedahDeps): Promise<Cont
     const feed = { title: (content.title || feedTitle || "").trim(), summary: rest.filter((part) => !SOURCE_LINE.test(part)).join("\n\n").trim() };
     let article: ArticlePage | null = null;
     if (url) article = await fetchArticle(url, deps.fetchDeps).catch((error) => { console.warn(`[bedah] article not read (${url}):`, error?.message || error); return null; });
+    // "Dari link" contents start titled with the link itself: the article's own title replaces it.
+    if (/^https?:\/\//i.test(feed.title)) {
+      const title = cleanArticleTitle(article?.title || "", article?.siteName || siteName) || feed.title;
+      feed.title = title;
+      if (title !== content.title) await db.update(schema.contents).set({ title: title.slice(0, 500), updatedAt: new Date() }).where(eq(schema.contents.id, contentId));
+    }
     const web = await deps.search((article?.title || feed.title).slice(0, 200)).catch(() => undefined);
 
     const outputs = (await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId)))
@@ -307,8 +321,9 @@ export async function runBedah(contentId: string, deps: BedahDeps): Promise<Cont
       const config = (output.config || {}) as Record<string, any>;
       // Copy the system placed at creation (autoSeed: the feed title) is not a person's text.
       const seed = config.autoSeed && !config.aiSynced ? (config.autoSeed as Record<string, any>) : null;
+      // The cover's "KULTUR" badge is the editor's own placeholder too.
       const slides = (slidesByOutput.get(output.id) || []).map((slide, index) => index === 0 && seed
-        ? { ...slide, content: Object.fromEntries(Object.entries(slide.content || {}).filter(([key, value]) => !(key in seed) || value !== seed[key] || key === "source")) }
+        ? { ...slide, content: Object.fromEntries(Object.entries(slide.content || {}).filter(([key, value]) => (!(key in seed) || value !== seed[key] || key === "source") && !(key === "badge" && value === "KULTUR"))) }
         : slide);
       const plan = planSlides(slides, { templateId: output.templateId || "", imageMode: String((output.config as any)?.imageMode || "carousel"), brief, imageIds, siteName });
       const keep = new Set(plan.map((slide) => slide.id).filter(Boolean));

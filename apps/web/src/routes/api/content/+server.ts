@@ -5,14 +5,15 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { JobType, WorkIdentitySchema } from "@mokusocial/shared";
+import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@mokusocial/shared";
+import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { listContents, parseKind, parseSort, parseStage } from "$lib/server/content-list";
 import { isLayerChoice, parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
-import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest, type LayerTemplateSource } from "$lib/server/output-plan";
+import { buildImageOutputInput, buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest, withSourceCredit, type LayerTemplateSource } from "$lib/server/output-plan";
 
 /** The builder designs a plan names, for buildRequestedOutputInputs. */
 async function layerTemplatesFor(requests: OutputRequest[] | null, workspaceId: string): Promise<Map<string, LayerTemplateSource>> {
@@ -283,6 +284,28 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
   const outputRequests = await readOutputRequests(body.outputs, workspace.id);
+  // A web article (not a post or video link): the chosen image templates start right away and
+  // Bedah reads the article (text, pictures, web check) before the caption is written.
+  const article = body.sourceType === "url" ? articleLink(body.sourceUrl) : null;
+  if (article) {
+    const imageRequests = (outputRequests || []).filter((request) => request.format !== "video");
+    if (!imageRequests.length) throw error(400, "Pilih template carousel atau gambar tunggal untuk artikel ini.");
+    const created = await contentEngine.createFromSource({
+      workspaceId: workspace.id, sourceType: "text", sourceText: `${article}\n\nSumber: ${article}`, title: article,
+      sourceKey: `article:${createHash("sha256").update(article).digest("hex")}`,
+      workIdentity: identity?.success ? identity.data : undefined, context: body.context, createdBy: currentUser.id, enqueueProcessing: false,
+    }).catch((cause) => { if (cause instanceof ContentInputError) throw error(400, cause.message); throw cause; });
+    let outputs: Array<{ id: string; type: string }> = [];
+    if (created.created) {
+      const siteName = siteNameFromUrl(article) || undefined;
+      outputs = await createRequestedOutputs(buildRequestedOutputInputs({
+        contentId: created.content.id, requests: imageRequests, title: "", summary: String(body.context || "").trim(),
+        author: currentUser?.name || currentUser?.username || "", brand: await workspaceBrand(workspace.id, db), layerTemplates: await layerTemplatesFor(imageRequests, workspace.id),
+      }).map((input) => withSourceCredit(input, siteName)), (input) => contentEngine.createOutput(input));
+      await contentEngine.enqueueJob(JobType.CONTENT_BEDAH, { contentId: created.content.id });
+    }
+    return json({ ...created, outputs: outputs.map(({ id, type }) => ({ id, type })) }, { status: created.created ? 201 : 200 });
+  }
   const result = await contentEngine.createFromSource({
     workspaceId: workspace.id,
     sourceType: body.sourceType,

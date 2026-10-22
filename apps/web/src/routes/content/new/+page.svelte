@@ -20,6 +20,7 @@
   import { cn } from "$lib/utils.js";
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
+  import { looksLikeArticle } from "$lib/article-link";
   import { CHUNKED_FROM_BYTES, uploadInPieces } from "$lib/chunked-upload";
   import { EASY_UPLOAD_LIMITS, PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
 
@@ -33,7 +34,7 @@
   } = $props();
 
   const START_KINDS = [
-    { key: "url", label: "Link", icon: "website", description: "Video atau post dari X, YouTube, TikTok, Facebook" },
+    { key: "url", label: "Link", icon: "website", description: "Post atau video dari X, TikTok, Facebook, atau artikel web" },
     { key: "upload", label: "Gambar atau video", icon: "image", description: "Foto, video, atau dokumen dari perangkat" },
     { key: "template", label: "Template", icon: "templates", description: "Pilih desain dulu, isi gambar dan judul belakangan" },
   ] as const;
@@ -81,7 +82,9 @@
   const newsNewTemplateId = "tmpl_mokultur_news_new_images";
 
   // "Buat juga": the outputs this source starts with. Untouched, it is exactly the single default output.
-  const sourceKind = $derived((mode === "url" ? "video"
+  // A web article link (not a post or video) is read by Bedah and starts as a carousel.
+  const articleUrl = $derived(mode === "url" && looksLikeArticle(sourceUrl));
+  const sourceKind = $derived((mode === "url" ? (articleUrl ? "article" : "video")
     : mode === "upload" && sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/")) ? "image"
     : mode === "upload" && sourceFiles.some((file) => file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) ? "video"
     : "none") as OutputSourceKind);
@@ -97,7 +100,9 @@
   const outputPlan = $derived(planTouched ? touchedPlan : defaultPlan);
   const showOutputPlan = $derived(mode === "url" || mode === "text" || (mode === "upload" && sourceFiles.length > 0));
   const singleTemplate = $derived(IMAGE_DESIGNS.find((template) => template.id === outputPlan.find((request) => request.format === "single")?.templateId));
-  const planNotes = $derived(sourceKind === "image"
+  const planNotes = $derived(sourceKind === "article"
+    ? { carousel: "Teks dan gambar halaman diisi dari artikel.", single: "Teks dan gambar diisi dari artikel.", video: "Artikel tidak punya video; reels dilewati." }
+    : sourceKind === "image"
     ? (singleTemplate && sourceFiles.length > (singleTemplate.maxSingleSources || 1) ? { single: `Memakai ${singleTemplate.maxSingleSources || 1} gambar pertama.` } : {})
     : { carousel: "Gambar dipilih di editor setelah source siap.", single: "Gambar dipilih di editor setelah source siap." });
   function changeOutputPlan(next: OutputRequest[]) {
@@ -167,7 +172,11 @@
     errorMessage = "";
     if (mode === "template") return startFromTemplate();
     if (mode === "url" && !sourceUrl.trim()) {
-      errorMessage = "Masukkan link post atau video yang ingin diproses.";
+      errorMessage = "Masukkan link post, video, atau artikel yang ingin diproses.";
+      return;
+    }
+    if (articleUrl && !outputPlan.some((request) => request.format !== "video")) {
+      errorMessage = "Pilih template carousel atau gambar tunggal untuk artikel ini.";
       return;
     }
     if (mode === "text" && !sourceText.trim()) {
@@ -184,7 +193,8 @@
     }
     // Only send a plan the user changed, so the default path stays exactly as before.
     const orderedPlan = orderOutputRequests(outputPlan);
-    const requestedOutputs = orderedPlan.length > 0 && (planTouched || !sameOutputRequests(orderedPlan, defaultPlan)) ? orderedPlan : undefined;
+    // An article always sends its plan: its pages are made right away for Bedah to fill.
+    const requestedOutputs = orderedPlan.length > 0 && (articleUrl || planTouched || !sameOutputRequests(orderedPlan, defaultPlan)) ? orderedPlan : undefined;
     // A requested single image uses the first images it can hold; only the default path rejects extras.
     if (!requestedOutputs && mode === "upload" && imageMode === "single" && imageTemplateId === newsNewTemplateId && sourceFiles.length > 3) {
       errorMessage = "Template News New menerima maksimal 3 gambar untuk satu output.";
@@ -312,12 +322,14 @@
         </fieldset>
       {:else if mode === "url"}
         <div class="grid gap-2">
-          <Label for="sourceUrl">Link post atau video</Label>
-          <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://x.com/akun/status/..." aria-invalid={youtubeLink || undefined} aria-describedby="sourceUrl-hint" />
+          <Label for="sourceUrl">Link post, video, atau artikel</Label>
+          <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://x.com/akun/status/... atau link artikel" aria-invalid={youtubeLink || undefined} aria-describedby="sourceUrl-hint" />
           {#if youtubeLink}
             <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
+          {:else if articleUrl}
+            <p id="sourceUrl-hint" class="text-xs"><Icon name="sparkles" size={13} class="me-1 inline" />Link artikel: dibedah dengan AI. Teks halaman, fakta, dan gambar diambil dari artikel (dicek di web), lalu caption ditulis. Bahan dari artikel tersimpan di tab Sumber.</p>
           {:else}
-            <p id="sourceUrl-hint" class="text-muted-foreground text-xs">Link publik ke satu post atau video dari X, TikTok, atau Facebook. Playlist, live stream, dan konten privat belum didukung.</p>
+            <p id="sourceUrl-hint" class="text-muted-foreground text-xs">Link publik ke satu post atau video dari X, TikTok, atau Facebook, atau link artikel untuk dibedah. Playlist, live stream, dan konten privat belum didukung.</p>
           {/if}
         </div>
       {:else if mode === "upload"}
