@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
-  import { getBuiltInTemplateDefaults } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@mokusocial/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -19,7 +19,9 @@
   type BankRow = { id: string; slug: string; name: string; type: string; isActive: boolean; defaultConfig: Record<string, any>; workspaceCount: number };
   const templates = $derived((data.templates || []) as BankRow[]);
   let filter = $state("all");
-  const visible = $derived(templates.filter((template) => filter === "all" || template.type === filter));
+  /** Reels covers are stored as image templates but belong with video (the Reels editor's Cover panel). */
+  const formatOf = (template: BankRow) => (isReelsCoverTemplate(template.id) ? "video" : template.type);
+  const visible = $derived(templates.filter((template) => filter === "all" || formatOf(template) === filter));
   let busy = $state("");
 
   async function patch(template: BankRow, body: Record<string, unknown>) {
@@ -82,7 +84,7 @@
             <h2 class="flex-1 font-semibold">{template.name}</h2>
             {#if !template.isActive}<Badge variant="secondary">Nonaktif</Badge>{/if}
           </div>
-          <p class="text-muted-foreground text-xs">{template.type === "carousel" ? "Gambar & carousel" : "Video & reels"} · {size(template)}</p>
+          <p class="text-muted-foreground text-xs">{isReelsCoverTemplate(template.id) ? "Cover Reels" : template.type === "carousel" ? "Gambar & carousel" : "Video & reels"} · {size(template)}</p>
           <p class="text-muted-foreground text-xs"><span class="font-mono">{template.id}</span> · dipakai {template.workspaceCount} workspace</p>
         </div>
         <div class="grid gap-2 border-t p-3">

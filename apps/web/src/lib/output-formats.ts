@@ -1,4 +1,4 @@
-import { HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID, REELS_DESIGNS } from "@mokusocial/template-engine";
+import { HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID, REELS_DESIGNS, isReelsCoverTemplate } from "@mokusocial/template-engine";
 
 /** Output formats a new content can start with ("Buat juga" on /content/new). */
 export type OutputFormat = "video" | "carousel" | "single";
@@ -52,7 +52,7 @@ export function templatesForFormat(format: OutputFormat, workspaceTemplates?: Wo
 function bankTemplatesForFormat(format: OutputFormat, workspaceTemplates?: WorkspaceTemplateChoice[] | null): Array<{ id: string; name: string }> {
   const all = format === "video"
     ? [...VIDEO_OUTPUT_TEMPLATES]
-    : IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(format)).map(({ id, name }) => ({ id, name }));
+    : IMAGE_DESIGNS.filter((template) => template.allowedModes.includes(format) && !isReelsCoverTemplate(template.id)).map(({ id, name }) => ({ id, name }));
   if (!workspaceTemplates) return all;
   return workspaceTemplates
     .filter((template) => template.isActive)

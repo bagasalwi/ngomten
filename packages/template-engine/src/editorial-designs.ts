@@ -3,7 +3,7 @@ import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
 import { defaultRankingContent } from "./ranking-list";
-import { NGOBROLIN_TEMPLATES } from "./ngobrolin-templates";
+import { NGOBROLIN_TEMPLATES, isReelsCoverTemplate } from "./ngobrolin-templates";
 export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ngobrolin" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
@@ -30,7 +30,8 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   ...NGOBROLIN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "ngobrolin" as const, allowedModes: template.modes, maxSingleSources: 1 })),
 ];
 /** Templates that easy mode can start from: any image design that renders a single image. */
-export const EASY_IMAGE_TEMPLATES = IMAGE_DESIGNS.filter((definition) => definition.allowedModes.includes("single"));
+// Reels covers (9:16) are made in the Reels editor's cover picker, not as image posts.
+export const EASY_IMAGE_TEMPLATES = IMAGE_DESIGNS.filter((definition) => definition.allowedModes.includes("single") && !isReelsCoverTemplate(definition.id));
 export function easyImageTemplate(id: unknown): ImageDesignDefinition | undefined {
   return EASY_IMAGE_TEMPLATES.find((definition) => definition.id === id);
 }

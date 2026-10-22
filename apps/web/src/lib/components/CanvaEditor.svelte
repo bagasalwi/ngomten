@@ -5,7 +5,7 @@
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, onDestroy } from "svelte";
   import { workspaceHeight } from "$lib/workspace-height";
-  import { REELS_CARD_DEFAULTS, isReelsCard, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
+  import { REELS_CARD_DEFAULTS, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@mokusocial/template-engine";
@@ -434,6 +434,8 @@
   $: secondaryChoices = allAssets.filter((a) => !isRenderedRole(a.role));
   $: secondaryAsset = isReelsCompare(config.layoutStyle) ? secondaryChoices.find((a) => a.id === config.secondaryAssetId) || null : null;
   $: coverImageAssets = (assets || []).filter((a) => a.type === "image" && !isRenderedRole(a.role));
+  // Cover designs (Ngobrolin's Reels covers) the workspace has switched on.
+  $: coverTemplates = (templates || []).filter((template: any) => template.isActive && isReelsCoverTemplate(template.id)).map((template: any) => ({ id: template.id, name: template.name }));
   $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
   $: renderedCoverAsset = renderedVideoAsset ? (assets || []).find((a) => a.outputId === output?.id && a.role === "cover" && a.renderId === renderedVideoAsset.renderId) || null : null;
@@ -1215,8 +1217,9 @@
           {/if}
         </section>
 
-        <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? `/api/storage/${currentAsset.storageKey}` : ""} duration={currentAsset?.duration || 0} contentId={content?.id || ""}
+        <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? playableVideoSrc(currentAsset) : ""} duration={currentAsset?.duration || 0} contentId={content?.id || ""}
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
+          coverTemplates={coverTemplates} sourceAsset={currentAsset ? { id: currentAsset.id, type: currentAsset.type } : null} contentTitle={content?.title || ""}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
 
         {#if layersReel}

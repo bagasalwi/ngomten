@@ -143,3 +143,19 @@ test("the page's title size (headline.fontSize) replaces the frame's, in both fa
   expect(size("ngobrolin-kabar", "cover", 70)).toContain(`font-size:${px(70)}`);
   expect(size("ngobrolin-kabar", "cover")).toContain(`font-size:${px(95)}`);
 });
+
+test("Reels covers stay out of image and carousel pickers; their cover document is 9:16", async () => {
+  const { isReelsCoverTemplate, NGOBROLIN_REELS_COVER_IDS, reelsCoverHtml } = await import("../packages/template-engine/src/index");
+  expect(NGOBROLIN_REELS_COVER_IDS.length).toBe(3);
+  expect(isReelsCoverTemplate("tmpl_nk_reels_review")).toBe(true);
+  expect(isReelsCoverTemplate("tmpl_nk_kabar")).toBe(false);
+  expect(EASY_IMAGE_TEMPLATES.some((design) => isReelsCoverTemplate(design.id))).toBe(false);
+  // Existing outputs made with them still render (the design lookup is unchanged).
+  expect(imageDesignForTemplate("tmpl_nk_reels_kenapa")).toBe("ngobrolin");
+  const { templatesForFormat } = await import("../apps/web/src/lib/output-formats");
+  expect(templatesForFormat("single").some((template) => isReelsCoverTemplate(template.id))).toBe(false);
+  const html = reelsCoverHtml({ templateId: "tmpl_nk_reels_ngobrol", title: "Nama Tamu", subtitle: "soal anime", imageUrl: "data:image/jpeg;base64,AA" });
+  expect(html).toContain("aspect-ratio:1080/1920");
+  expect(html).toContain("Nama Tamu");
+  expect(() => reelsCoverHtml({ templateId: "tmpl_nk_kabar" })).toThrow();
+});

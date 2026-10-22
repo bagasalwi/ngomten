@@ -33,7 +33,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, type NgobrolinItemPhoto } from "@mokusocial/template-engine";
+  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, type NgobrolinItemPhoto } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
   const workspaceBrand = useWorkspaceBrand();
@@ -144,7 +144,7 @@
   });
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
   $: carouselTemplateOptions = IMAGE_DESIGNS
-    .filter((definition) => definition.allowedModes.includes(currentImageMode as any))
+    .filter((definition) => definition.allowedModes.includes(currentImageMode as any) && (!isReelsCoverTemplate(definition.id) || definition.id === output?.templateId))
     .flatMap((definition) => {
       const template = templates.find((item) => item.id === definition.id && item.isActive && item.type === "carousel");
       return template ? [{ ...template, label: definition.name }] : [];

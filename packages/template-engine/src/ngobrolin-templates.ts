@@ -37,6 +37,10 @@ export const NGOBROLIN_TEMPLATES: ReadonlyArray<NgobrolinTemplate> = [
   { id: "tmpl_nk_reels_kenapa", slug: "ngobrolin-reels-kenapa", name: "Ngobrolin · Cover Reels kenapa sih", layout: "reels-kenapa", modes: ["single"], dimensions: NGOBROLIN_REELS_DIMENSIONS },
 ];
 
+/** Ngobrolin's Reels covers: designs for a video's cover (CoverPicker "Desain"), never an image or carousel post. */
+export const NGOBROLIN_REELS_COVER_IDS: readonly string[] = ["tmpl_nk_reels_review", "tmpl_nk_reels_ngobrol", "tmpl_nk_reels_kenapa"];
+export const isReelsCoverTemplate = (templateId: unknown): boolean => NGOBROLIN_REELS_COVER_IDS.includes(String(templateId));
+
 export const ngobrolinLayoutFor = (templateId?: string | null): NgobrolinLayout | undefined =>
   NGOBROLIN_TEMPLATES.find((template) => template.id === templateId)?.layout;
 

@@ -115,3 +115,48 @@ describe("createRenderCover", () => {
     }
   }, 30_000);
 });
+
+describe("cover designs (Desain)", () => {
+  const design = { mode: "design", templateId: "tmpl_nk_reels_review", title: "Review **60 detik**", badge: "Film", subtitle: "Pengabdi Setan 2", assetId: "ast_video", timeSeconds: 3.5 };
+
+  test("validated and resolved with their template, texts and photo", () => {
+    expect(validateCoverConfig(design)).toBeNull();
+    expect(validateCoverConfig({ mode: "design" })).toContain("desain");
+    expect(validateCoverConfig({ ...design, templateId: "../x" })).toContain("desain");
+    expect(validateCoverConfig({ ...design, timeSeconds: 999 })).toContain("detik");
+    expect(validateCoverConfig({ ...design, title: "x".repeat(301) })).toContain("300");
+    expect(resolveCoverConfig({ ...design, extra: 1 })).toEqual(design as any);
+    expect(resolveCoverConfig({ mode: "design", templateId: "tmpl_nk_reels_kenapa" })).toEqual({ mode: "design", templateId: "tmpl_nk_reels_kenapa", title: "", badge: "", subtitle: "" });
+  });
+
+  async function make(cover: Record<string, any>, renderDesign?: RenderCoverDeps["renderDesign"]) {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "cover-design-"));
+    const calls: string[][] = [];
+    const drawn: any[] = [];
+    const deps: RenderCoverDeps = {
+      storage: { putFile: async (key: string) => ({ storageKey: key, size: 1 }) as any, getStream: async () => { throw new Error("unused"); } },
+      run: async (_command, args) => { calls.push(args); await fs.writeFile(args.at(-1)!, "img"); },
+      findAsset: async () => undefined,
+      insertAsset: async () => undefined,
+      renderDesign: renderDesign === undefined ? async (c, photo, out) => { drawn.push({ c, photo }); await fs.writeFile(out, "png"); } : renderDesign,
+    };
+    const result = await createRenderCover({ output: { id: "out_1", contentId: "cnt_1", config: { cover } }, renderId: "rnd_1", version: 1, videoPath: "/tmp/final.mp4", durationSeconds: 10, tmpDir, filenameBase: "Judul" }, deps);
+    await fs.rm(tmpDir, { recursive: true, force: true });
+    return { result, calls, drawn };
+  }
+
+  test("photo from the render (no asset), template drawn, then fitted to the 9:16 JPEG", async () => {
+    const { result, calls, drawn } = await make({ mode: "design", templateId: "tmpl_nk_reels_review", title: "Judul", timeSeconds: 2 });
+    expect(result.cover.mode).toBe("design");
+    expect(calls[0]).toContain("/tmp/final.mp4");
+    expect(calls[0].slice(0, 3)).toEqual(["-y", "-ss", "2.000"]);
+    expect(drawn[0].c.title).toBe("Judul");
+    expect(calls[1]).toContain(COVER_FILTER);
+  });
+
+  test("a design that cannot be drawn falls back to the first frame", async () => {
+    const { result, calls } = await make({ mode: "design", templateId: "tmpl_nk_reels_review" }, async () => { throw new Error("browser down"); });
+    expect(result.cover).toEqual({ mode: "auto" });
+    expect(calls.at(-1)!.slice(0, 3)).toEqual(["-y", "-ss", "0.000"]);
+  });
+});

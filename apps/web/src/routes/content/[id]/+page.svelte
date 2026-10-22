@@ -2,7 +2,7 @@
 
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
-  import { IMAGE_DESIGNS, type LayerDoc } from "@mokusocial/template-engine";
+  import { IMAGE_DESIGNS, isReelsCoverTemplate, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount, setContext, tick, untrack } from "svelte";
@@ -514,7 +514,8 @@
   let auditLogs = $derived(data.auditLogs || []);
   let templates = $derived(data.templates || []);
   // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
-  let availableTemplates = $derived(templates.filter((template) => template.isActive && (newOutputType === "video"
+  // Reels covers are chosen in the Reels editor's Cover panel, never as an output.
+  let availableTemplates = $derived(templates.filter((template) => template.isActive && !isReelsCoverTemplate(template.id) && (newOutputType === "video"
     ? template.type === "video"
     : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType))));
   // Builder designs: any as a single image, multi-page ones as carousels ("layer:<id>").

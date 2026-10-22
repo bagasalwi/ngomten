@@ -5,6 +5,9 @@
   import { createEventDispatcher } from "svelte";
   import { MAX_COVER_SECONDS, resolveCoverConfig, type OutputCoverConfig } from "@mokusocial/shared/src/output-cover";
   import Icon from "./Icon.svelte";
+  import ScaledPreview from "./ScaledPreview.svelte";
+  import EditorialPreview from "./EditorialPreview.svelte";
+  import { NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverStyle, type NgobrolinFotoLayout } from "@mokusocial/template-engine";
 
   /** `output.config.cover`; missing means automatic. */
   export let value: unknown = undefined;
@@ -17,13 +20,20 @@
   export let imageAssets: Array<{ id: string; storageKey: string; originalFilename?: string | null }> = [];
   /** Cover JPEG of the active render, if any. */
   export let renderedCover: { storageKey: string; originalFilename?: string | null } | null = null;
+  /** Cover designs active in the workspace (Ngobrolin's Reels covers); none hides "Desain". */
+  export let coverTemplates: Array<{ id: string; name: string }> = [];
+  /** The Reel's main media (its source video frames feed a design's photo). */
+  export let sourceAsset: { id: string; type: string } | null = null;
+  /** The content's title: a new design starts with it. */
+  export let contentTitle = "";
 
   const dispatch = createEventDispatcher<{ change: OutputCoverConfig }>();
-  const modes = [
+  $: modes = [
     { id: "auto", label: "Otomatis" },
     { id: "frame", label: "Pilih frame" },
     { id: "upload", label: "Unggah" },
-  ] as const;
+    ...(coverTemplates.length || cover.mode === "design" ? [{ id: "design", label: "Desain" }] : []),
+  ] as Array<{ id: OutputCoverConfig["mode"]; label: string }>;
 
   $: cover = resolveCoverConfig(value);
   $: hasVideo = Boolean(videoSrc);
@@ -60,8 +70,39 @@
       // Without an image yet, wait for the upload before saving the mode.
       if (assetId) dispatch("change", { mode, assetId });
       else pendingUploadMode = true;
+    } else if (mode === "design") {
+      dispatch("change", {
+        mode, templateId: coverTemplates[0]?.id, title: contentTitle.slice(0, 120), badge: "", subtitle: "",
+        ...(sourceAsset ? { assetId: sourceAsset.id } : imageAssets[0] ? { assetId: imageAssets[0].id } : {}),
+        ...(sourceAsset?.type === "video" ? { timeSeconds: Number(previewTime.toFixed(2)) } : {}),
+      });
     } else dispatch("change", { mode: "auto" });
   }
+
+  // --- Desain: a cover template with its texts; the photo is a frame of the source video or an image ---
+  function setDesign(patch: Partial<OutputCoverConfig>) {
+    dispatch("change", { ...cover, ...patch, mode: "design" });
+  }
+  $: designLayout = cover.mode === "design" ? (ngobrolinLayoutFor(cover.templateId) as NgobrolinFotoLayout | undefined) : undefined;
+  $: designFields = designLayout ? NGOBROLIN_FIELD_LABELS[designLayout] : undefined;
+  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId) : null; } catch { return null; } })();
+  $: designOnVideo = cover.mode === "design" && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
+  $: designImage = cover.mode === "design" && !designOnVideo ? imageAssets.find((asset) => asset.id === cover.assetId) : undefined;
+  $: designTime = cover.mode === "design" ? Math.min(cover.timeSeconds || 0, maxSeconds || MAX_COVER_SECONDS) : 0;
+  /** The preview's photo: a still of the source video at the chosen time, or the image. */
+  let designFrameUrl = "";
+  let designVideo: HTMLVideoElement | null = null;
+  $: if (designVideo && designOnVideo && Math.abs(designVideo.currentTime - designTime) > 0.05) designVideo.currentTime = designTime;
+  function captureFrame() {
+    if (!designVideo || !designVideo.videoWidth) return;
+    const scale = Math.min(1, 1080 / designVideo.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(designVideo.videoWidth * scale);
+    canvas.height = Math.round(designVideo.videoHeight * scale);
+    canvas.getContext("2d")?.drawImage(designVideo, 0, 0, canvas.width, canvas.height);
+    try { designFrameUrl = canvas.toDataURL("image/jpeg", 0.82); } catch { designFrameUrl = ""; }
+  }
+  $: designPhotoUrl = designOnVideo ? designFrameUrl : designImage ? `/api/storage/${designImage.storageKey}` : "";
   $: showUpload = cover.mode === "upload" || pendingUploadMode;
   $: activeMode = pendingUploadMode && cover.mode !== "upload" ? "upload" : cover.mode;
 
@@ -114,7 +155,13 @@
 
   <div class="cover-picker">
     <div class="cover-picker__frame" aria-hidden={activeMode !== "frame"}>
-      {#if activeMode === "frame" && hasVideo}
+      {#if activeMode === "design" && designStyle}
+        <ScaledPreview ratio="1080 / 1920"><EditorialPreview input={{ design: "ngobrolin", slideType: "cover", headline: cover.title || "", category: cover.badge || "", summary: cover.subtitle || "", imageUrl: designPhotoUrl || undefined, style: designStyle }} /></ScaledPreview>
+        {#if designOnVideo}
+          <video bind:this={designVideo} src={videoSrc} muted playsinline preload="auto" class="cover-picker__capture" aria-hidden="true"
+            on:loadedmetadata={() => { previewDuration = designVideo?.duration || 0; if (designVideo) designVideo.currentTime = designTime; }} on:seeked={captureFrame} on:loadeddata={captureFrame}></video>
+        {/if}
+      {:else if activeMode === "frame" && hasVideo}
         <!-- Live frame preview: the source video seeks with the slider. -->
         <video bind:this={previewEl} src={videoSrc} muted playsinline preload="auto" aria-label="Pratinjau frame cover"
           on:loadedmetadata={() => { previewDuration = previewEl?.duration || 0; if (previewEl) previewEl.currentTime = frameTime; previewTime = frameTime; }}></video>
@@ -128,7 +175,42 @@
     </div>
 
     <div class="cover-picker__controls">
-      {#if activeMode === "auto"}
+      {#if activeMode === "design"}
+        <label class="ins-label">Desain
+          <select class="{ui.select}" value={cover.templateId || ""} on:change={(event) => setDesign({ templateId: event.currentTarget.value })}>
+            {#each coverTemplates as template (template.id)}<option value={template.id}>{template.name}</option>{/each}
+            {#if cover.templateId && !coverTemplates.some((template) => template.id === cover.templateId)}<option value={cover.templateId} disabled>Desain tidak aktif</option>{/if}
+          </select>
+        </label>
+        <label class="ins-label">{designFields?.title || "Judul"}
+          <textarea class="{ui.textarea}" rows="2" maxlength="300" value={cover.title || ""} on:input={(event) => setDesign({ title: event.currentTarget.value })}></textarea>
+          <span class="text-muted-foreground text-xs">Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna.</span>
+        </label>
+        <label class="ins-label">{designFields?.badge || "Label"}
+          <input class="{ui.input}" maxlength="60" value={cover.badge || ""} placeholder={designFields?.badgePlaceholder || ""} on:input={(event) => setDesign({ badge: event.currentTarget.value })} />
+        </label>
+        {#if designFields?.subtitle}
+          <label class="ins-label">{designFields.subtitle}
+            <input class="{ui.input}" maxlength="300" value={cover.subtitle || ""} placeholder={designFields.subtitlePlaceholder || ""} on:input={(event) => setDesign({ subtitle: event.currentTarget.value })} />
+          </label>
+        {/if}
+        <label class="ins-label">Foto
+          <select class="{ui.select}" value={cover.assetId || ""} on:change={(event) => setDesign({ assetId: event.currentTarget.value || undefined, ...(event.currentTarget.value === sourceAsset?.id && sourceAsset?.type === "video" ? { timeSeconds: designTime } : {}) })}>
+            {#if sourceAsset?.type === "video" && videoSrc}<option value={sourceAsset.id}>Frame dari video sumber</option>{/if}
+            {#each imageAssets as asset (asset.id)}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
+            {#if !cover.assetId}<option value="" disabled>Frame video hasil render</option>{/if}
+          </select>
+        </label>
+        {#if designOnVideo}
+          <label class="ins-label">
+            <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{formatTime(designTime)}</span></span>
+            <input type="range" class="{ui.range}" aria-label="Waktu frame foto cover" min="0" max={maxSeconds || 1} step="0.1" value={designTime} disabled={!maxSeconds}
+              on:input={(event) => { if (designVideo) designVideo.currentTime = event.currentTarget.valueAsNumber; }}
+              on:change={(event) => setDesign({ timeSeconds: Number(event.currentTarget.valueAsNumber.toFixed(2)) })} />
+          </label>
+        {/if}
+        <p class="text-muted-foreground text-xs">Cover dibuat saat video dirender (JPEG 1080 × 1920).</p>
+      {:else if activeMode === "auto"}
         <p class="text-muted-foreground text-xs">Frame pertama video hasil render dipakai sebagai cover.</p>
       {:else if activeMode === "frame"}
         <label class="ins-label">
@@ -163,6 +245,8 @@
   .cover-picker { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; align-items: start; }
   .cover-picker__frame { position: relative; overflow: hidden; aspect-ratio: 9 / 16; border: 1px solid var(--border); border-radius: .5rem; background: var(--muted); }
   .cover-picker__frame video, .cover-picker__frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cover-picker:has(.cover-picker__frame :global(iframe)) { grid-template-columns: 9rem minmax(0, 1fr); }
+  .cover-picker__capture { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .cover-picker__empty { display: grid; height: 100%; place-items: center; color: var(--muted-foreground); }
   .cover-picker__controls { display: grid; gap: .6rem; min-width: 0; }
   .cover-picker__upload { gap: .4rem; justify-self: start; cursor: pointer; }

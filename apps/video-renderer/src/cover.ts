@@ -18,6 +18,11 @@ export function coverImageArgs(imagePath: string, outPath: string): string[] {
   return ["-y", "-i", imagePath, "-frames:v", "1", "-vf", COVER_FILTER, "-q:v", "2", "-update", "1", outPath];
 }
 
+/** A photo for a cover design: one frame (video) or the image, at most 1920 wide, never cropped. */
+export function coverPhotoArgs(sourcePath: string, seconds: number | null, outPath: string): string[] {
+  return ["-y", ...(seconds === null ? [] : ["-ss", Math.max(0, seconds).toFixed(3)]), "-i", sourcePath, "-frames:v", "1", "-vf", "scale='min(1920,iw)':-2:flags=lanczos,setsar=1", "-q:v", "2", "-update", "1", outPath];
+}
+
 /** Next to the render, so rendered-file cleanup treats it like the video. */
 export function coverStorageKey(contentId: string, outputId: string, version: number): string {
   return `content/${contentId}/outputs/${outputId}/video/cover-v${version}.jpg`;
@@ -29,6 +34,8 @@ export interface RenderCoverDeps {
   run: (command: string, args: string[]) => Promise<unknown>;
   findAsset: (id: string) => Promise<AssetRow | undefined>;
   insertAsset: (row: Record<string, unknown>) => Promise<unknown>;
+  /** Cover designs: draw the template with the photo (a JPEG on disk) into a 1080 × 1920 PNG. */
+  renderDesign?: (cover: OutputCoverConfig, photoPath: string, outPath: string) => Promise<void>;
 }
 export interface RenderCoverInput {
   output: { id: string; contentId: string; config?: Record<string, any> | null };
@@ -71,7 +78,13 @@ export async function createRenderCover(input: RenderCoverInput, deps: RenderCov
     }
   }
 
-  if (cover.mode !== "upload") {
+  if (cover.mode === "design") {
+    // A design that cannot be drawn (missing photo, browser trouble) falls back to the first frame.
+    const made = await designCover(cover, input, deps, outPath).catch((error) => { console.warn("[cover] design skipped:", error?.message || error); return false; });
+    if (!made) cover = { mode: "auto" };
+  }
+
+  if (cover.mode === "auto" || cover.mode === "frame") {
     const seconds = coverFrameSeconds(cover, input.durationSeconds);
     await deps.run("ffmpeg", coverFrameArgs(input.videoPath, seconds, outPath)).catch((error) => { if (seconds === 0) throw error; });
     if (!(await hasFile(outPath)) && seconds > 0) await deps.run("ffmpeg", coverFrameArgs(input.videoPath, 0, outPath));
@@ -98,6 +111,37 @@ export async function createRenderCover(input: RenderCoverInput, deps: RenderCov
   return { assetId, storageKey, cover };
 }
 
+async function localFile(asset: AssetRow, deps: RenderCoverDeps, tmpDir: string, name: string): Promise<string> {
+  if (deps.storage instanceof LocalStorageProvider) return deps.storage.getAbsoluteFilePath(asset.storageKey);
+  const file = path.join(tmpDir, `${name}${path.extname(asset.originalFilename || asset.storageKey) || ".bin"}`);
+  await copyStoredMediaToFile(deps.storage, asset.storageKey, file);
+  return file;
+}
+
+/**
+ * The design's photo: the chosen image, or a frame of the content's source video (clean, without the
+ * Reel's own titles), else a frame of the render; then the template drawn around it.
+ */
+async function designCover(cover: OutputCoverConfig, input: RenderCoverInput, deps: RenderCoverDeps, outPath: string): Promise<boolean> {
+  if (!deps.renderDesign) return false;
+  const photoPath = path.join(input.tmpDir, "cover-photo.jpg");
+  await fs.rm(photoPath, { force: true });
+  const asset = cover.assetId ? await deps.findAsset(cover.assetId) : undefined;
+  if (asset && asset.contentId === input.output.contentId && (asset.type === "image" || asset.type === "video")) {
+    const source = await localFile(asset, deps, input.tmpDir, "cover-design-source");
+    await deps.run("ffmpeg", coverPhotoArgs(source, asset.type === "video" ? cover.timeSeconds || 0 : null, photoPath));
+  } else {
+    await deps.run("ffmpeg", coverPhotoArgs(input.videoPath, coverFrameSeconds({ mode: "frame", timeSeconds: cover.timeSeconds || 0 }, input.durationSeconds), photoPath));
+  }
+  if (!(await hasFile(photoPath))) return false;
+  const pngPath = path.join(input.tmpDir, "cover-design.png");
+  await fs.rm(pngPath, { force: true });
+  await deps.renderDesign(cover, photoPath, pngPath);
+  if (!(await hasFile(pngPath))) return false;
+  await deps.run("ffmpeg", coverImageArgs(pngPath, outPath));
+  return hasFile(outPath);
+}
+
 /** Production wiring: database lookups and the bounded ffmpeg runner. */
 export async function defaultCoverDeps(storage: RenderCoverDeps["storage"]): Promise<RenderCoverDeps> {
   const [{ db, schema }, { eq }] = await Promise.all([import("@mokusocial/database"), import("drizzle-orm")]);
@@ -106,5 +150,18 @@ export async function defaultCoverDeps(storage: RenderCoverDeps["storage"]): Pro
     run: (command, args) => runRenderProcess(command, args, { timeoutMs: 60_000 }),
     findAsset: async (id) => (await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, id)).limit(1))[0],
     insertAsset: (row) => db.insert(schema.mediaAssets).values(row as any),
+    renderDesign: async (cover, photoPath, outPath) => {
+      const [{ reelsCoverHtml }, { renderBrowserPool, withBrowserContext }] = await Promise.all([
+        import("../../../packages/template-engine/src/index"), import("../../image-renderer/src/browser"),
+      ]);
+      const photo = `data:image/jpeg;base64,${(await fs.readFile(photoPath)).toString("base64")}`;
+      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, imageUrl: photo });
+      await withBrowserContext(renderBrowserPool, { viewport: { width: COVER_WIDTH, height: COVER_HEIGHT }, deviceScaleFactor: 1 }, async (context) => {
+        const page = await context.newPage();
+        await page.setContent(html, { waitUntil: "load" });
+        await page.waitForFunction(() => document.body.dataset.layoutReady === "true", null, { timeout: 5000 }).catch(() => undefined);
+        await page.screenshot({ path: outPath, type: "png", clip: { x: 0, y: 0, width: COVER_WIDTH, height: COVER_HEIGHT } });
+      });
+    },
   };
 }

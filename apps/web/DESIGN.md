@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-22 (Publikasikan in the editor, PostComposer)
+updated: 2026-10-22 (Cover Reels: Desain; Publikasikan in the editor)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -205,6 +205,11 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `.ins-title`, `.ins-label`, `.ins-check` (checkbox + text), `.ins-details` (folded group),
   `.seg` (segmented), `.choice` (option rows, selected in ink), value badges with
   `badgeVariants({ variant: "secondary" })` + `tabular-nums`.
+- **Cover Reels** (CoverPicker, `.seg` Otomatis · Pilih frame · Unggah · Desain): "Desain" shows when
+  the workspace has cover designs (Ngobrolin's Reels covers). Their fields come from the design, the
+  photo is a frame of the source video (the browser-playable copy) or an image, and the 9:16 preview
+  is the same document the worker draws at render time. Cover designs never appear among image or
+  carousel templates; the template pages label them "Cover Reels" under Video & reels.
 - **Click to edit:** selecting an element in the preview opens its task (`requestPartTask` for the
   DOM edit layers, `withPreviewTasks` frame script for sandboxed previews). New preview parts map
   to a task in `taskForPart` / `TASK_SELECTORS`.

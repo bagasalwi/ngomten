@@ -18,7 +18,7 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
  * by ngobrolin-foto.ts.
  */
 export * from "./ngobrolin-templates";
-import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
+import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinLayoutFor, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
 import { renderNgobrolinFotoHtml } from "./ngobrolin-foto";
 
 /** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
@@ -94,6 +94,22 @@ function listRows(summary: string): string[] {
 }
 
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
+
+/** The text a cover design takes (the CoverPicker's fields). */
+export interface ReelsCoverInput { templateId: string; title?: string; badge?: string; subtitle?: string; imageUrl?: string; imageSlots?: boolean }
+
+/** The page style a Reels cover is drawn with: its template's (layout, palette, logo). */
+export function reelsCoverStyle(templateId: string): Record<string, any> {
+  const layout = ngobrolinLayoutFor(templateId);
+  if (!layout || !isReelsCoverTemplate(templateId)) throw new Error("Desain cover tidak dikenal.");
+  return { nkLayout: layout, nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } };
+}
+
+/** A Reels cover design as a 1080 × 1920 document (the worker's cover step; the editor previews the same). */
+export function reelsCoverHtml(input: ReelsCoverInput): string {
+  const style = reelsCoverStyle(input.templateId);
+  return renderNgobrolinHtml({ layout: style.nkLayout, slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
+}
 
 export function renderNgobrolinHtml(input: NgobrolinInput): string {
   if (isNgobrolinFotoLayout(input.layout)) return renderNgobrolinFotoHtml({ ...input, layout: input.layout });

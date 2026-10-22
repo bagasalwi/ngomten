@@ -2,7 +2,7 @@
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
-  import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults } from "@mokusocial/template-engine";
+  import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@mokusocial/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import { LAYER_FORMATS, type LayerDoc } from "@mokusocial/template-engine";
@@ -26,7 +26,9 @@
 
   const FORMATS = [{ value: "all", label: "Semua" }, { value: "carousel", label: "Gambar & carousel" }, { value: "video", label: "Video & reels" }];
   let filter = $state("all");
-  const visible = $derived(mine.filter((template) => filter === "all" || template.type === filter));
+  /** Reels covers are stored as image templates but belong with video (the Reels editor's Cover panel). */
+  const formatOf = (template: { id: string; type: string }) => (isReelsCoverTemplate(template.id) ? "video" : template.type);
+  const visible = $derived(mine.filter((template) => filter === "all" || formatOf(template) === filter));
   let busy = $state("");
 
   async function call(url: string, method: string, body: unknown) {
@@ -95,10 +97,10 @@
 
   let bankOpen = $state(false);
   let bankFilter = $state("all");
-  const bankVisible = $derived(addable.filter((template) => bankFilter === "all" || template.type === bankFilter));
+  const bankVisible = $derived(addable.filter((template) => bankFilter === "all" || formatOf(template) === bankFilter));
   const dims = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return { w: Number(d.width) || 1080, h: Number(d.height) || (template.type === "video" ? 1920 : 1350) }; };
   const size = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return `${d.width || 1080} × ${d.height || (template.type === "video" ? 1920 : 1350)}`; };
-  const formatLabel = (template: Row) => (template.type === "carousel" ? "Gambar & carousel" : "Video & reels");
+  const formatLabel = (template: Row) => (isReelsCoverTemplate(template.id) ? "Cover Reels" : template.type === "carousel" ? "Gambar & carousel" : "Video & reels");
 </script>
 
 <svelte:head><title>Template · Mokusocial</title></svelte:head>
@@ -166,7 +168,11 @@
           </div>
           <!-- One row: the main action, everything else (rename, order, remove) in the menu. -->
           <div class="flex gap-2 border-t p-3">
-            <Button variant="outline" class="flex-1" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}><Icon name="plus" />Buat konten</Button>
+            {#if isReelsCoverTemplate(template.id)}
+              <p class="text-muted-foreground flex-1 self-center text-xs">Dipakai di editor Reels: Cover → Desain.</p>
+            {:else}
+              <Button variant="outline" class="flex-1" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}><Icon name="plus" />Buat konten</Button>
+            {/if}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label={`Opsi ${template.name}`}><Icon name="more" /></DropdownMenu.Trigger>
               <DropdownMenu.Content align="end" side="top">

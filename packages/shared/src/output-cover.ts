@@ -3,15 +3,23 @@
  * - auto: first frame of the rendered video
  * - frame: frame of the rendered video at `timeSeconds`
  * - upload: an image asset of the same content, fitted to 9:16
+ * - design: a cover template (Ngobrolin's Reels covers) with its texts; the photo is an image of the
+ *   content (`assetId`) or a frame of its source video (`assetId` + `timeSeconds`)
  */
-export type OutputCoverMode = "auto" | "frame" | "upload";
+export type OutputCoverMode = "auto" | "frame" | "upload" | "design";
 export interface OutputCoverConfig {
   mode: OutputCoverMode;
   timeSeconds?: number;
   assetId?: string;
+  /** design: the cover template and its texts (title with **word**, label, second line). */
+  templateId?: string;
+  title?: string;
+  badge?: string;
+  subtitle?: string;
 }
 
-export const OUTPUT_COVER_MODES: readonly OutputCoverMode[] = ["auto", "frame", "upload"];
+export const OUTPUT_COVER_MODES: readonly OutputCoverMode[] = ["auto", "frame", "upload", "design"];
+const COVER_TEXT_MAX = 300;
 /** Renders are capped at 180 seconds of media. */
 export const MAX_COVER_SECONDS = 180;
 export const COVER_WIDTH = 1080;
@@ -30,6 +38,16 @@ export function validateCoverConfig(input: unknown): string | null {
   if (cover.mode === "upload") {
     if (typeof cover.assetId !== "string" || !/^[\w-]{1,128}$/.test(cover.assetId)) return "Pilih gambar cover terlebih dahulu.";
   }
+  if (cover.mode === "design") {
+    if (typeof cover.templateId !== "string" || !/^tmpl_[a-z0-9_]{1,60}$/.test(cover.templateId)) return "Pilih desain cover terlebih dahulu.";
+    if (cover.assetId !== undefined && (typeof cover.assetId !== "string" || !/^[\w-]{1,128}$/.test(cover.assetId))) return "Foto cover tidak valid.";
+    const time = cover.timeSeconds;
+    if (time !== undefined && (typeof time !== "number" || !Number.isFinite(time) || time < 0 || time > MAX_COVER_SECONDS)) return `Waktu foto cover harus 0–${MAX_COVER_SECONDS} detik.`;
+    for (const key of ["title", "badge", "subtitle"]) {
+      const text = cover[key];
+      if (text !== undefined && (typeof text !== "string" || text.length > COVER_TEXT_MAX)) return `Teks cover maksimal ${COVER_TEXT_MAX} karakter.`;
+    }
+  }
   return null;
 }
 
@@ -39,6 +57,12 @@ export function resolveCoverConfig(input: unknown): OutputCoverConfig {
   const cover = input as OutputCoverConfig;
   if (cover.mode === "frame") return { mode: "frame", timeSeconds: cover.timeSeconds };
   if (cover.mode === "upload") return { mode: "upload", assetId: cover.assetId };
+  if (cover.mode === "design") {
+    return {
+      mode: "design", templateId: cover.templateId, title: cover.title || "", badge: cover.badge || "", subtitle: cover.subtitle || "",
+      ...(cover.assetId ? { assetId: cover.assetId } : {}), ...(cover.timeSeconds !== undefined ? { timeSeconds: cover.timeSeconds } : {}),
+    };
+  }
   return { mode: "auto" };
 }
 
