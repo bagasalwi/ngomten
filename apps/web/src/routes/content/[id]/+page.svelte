@@ -9,8 +9,8 @@
   import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
   import { writable } from "svelte/store";
-  import CanvaEditor from "$lib/components/CanvaEditor.svelte";
-  import CarouselEditor from "$lib/components/CarouselEditor.svelte";
+  import type CanvaEditorType from "$lib/components/CanvaEditor.svelte";
+  import type CarouselEditorType from "$lib/components/CarouselEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import PublishDialog from "$lib/components/publish/PublishDialog.svelte";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
@@ -220,6 +220,16 @@
   // --- Rendering ---
   let canvaEditor: any = $state();
   let carouselEditor: any = $state();
+  // The editors come as their own chunks (+page.ts loads the kinds this content has); a kind that
+  // appears after the load (an output added, or made by the worker) is fetched here.
+  let lazyCanvaEditor = $state<typeof CanvaEditorType | null>(null);
+  let lazyCarouselEditor = $state<typeof CarouselEditorType | null>(null);
+  const CanvaEditor = $derived(data.CanvaEditor ?? lazyCanvaEditor);
+  const CarouselEditor = $derived(data.CarouselEditor ?? lazyCarouselEditor);
+  $effect(() => {
+    if (currentOutput?.type === "video" && !CanvaEditor) void import("$lib/components/CanvaEditor.svelte").then((module) => { lazyCanvaEditor = module.default; });
+    if (currentOutput?.type === "carousel" && !CarouselEditor) void import("$lib/components/CarouselEditor.svelte").then((module) => { lazyCarouselEditor = module.default; });
+  });
   // One editor for everyone: "Mode mudah" and "Edit lanjutan" were merged (the redesign keeps the
   // simple tasks up front and the technical settings behind "Lanjutan" sections).
   let isRendering = $state(false);
@@ -923,7 +933,11 @@
         </div>
       {:else}
         {#if currentOutput}
-          {#if currentOutput.type === "carousel"}
+          {#if currentOutput.type === "carousel" && !CarouselEditor}
+            <div class="editor-empty" aria-busy="true"><Icon name="loader" size={28} class="animate-spin" /><p>Memuat editor…</p></div>
+          {:else if currentOutput.type === "video" && !CanvaEditor}
+            <div class="editor-empty" aria-busy="true"><Icon name="loader" size={28} class="animate-spin" /><p>Memuat editor…</p></div>
+          {:else if currentOutput.type === "carousel" && CarouselEditor}
             {#key currentOutput.id}
               <CarouselEditor
                 bind:this={carouselEditor}
@@ -947,7 +961,7 @@
                 </svelte:fragment>
               </CarouselEditor>
             {/key}
-          {:else if currentOutput.type === "video"}
+          {:else if currentOutput.type === "video" && CanvaEditor}
             {#key currentOutput.id}
               <CanvaEditor
                 bind:this={canvaEditor}
