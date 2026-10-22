@@ -1,4 +1,4 @@
-import { FONTS_CORS_PATH, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@mokusocial/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -76,9 +76,9 @@ function fontDataUri(url: string): Promise<string> {
   return uri;
 }
 
-/** Editorial pages load Nunito Sans from FONTS_CORS_PATH; the export gets the same rules with the files inlined. */
+/** Documents load their faces by URL (/fonts-cors/google/, /fonts-cors/embedded/); the export gets the same rules with the files inlined. */
 async function inlineFonts(css: string): Promise<string> {
-  const pattern = new RegExp(`url\\(([^)'"]*${FONTS_CORS_PATH.replace(/[/-]/g, "\\$&")}[^)'"]+)\\)`, "g");
+  const pattern = /url\(([^)'"]*\/fonts-cors\/[^)'"]+)\)/g;
   const urls = [...new Set(Array.from(css.matchAll(pattern), (match) => match[1]))];
   const uris = await Promise.all(urls.map(fontDataUri));
   return urls.reduce((text, url, index) => text.split(`url(${url})`).join(`url(${uris[index]})`), css);
