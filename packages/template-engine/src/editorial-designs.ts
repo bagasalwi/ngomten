@@ -3,11 +3,12 @@ import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
 import { defaultRankingContent } from "./ranking-list";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
+import { NGOBROLIN_TEMPLATES } from "./ngobrolin-templates";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ngobrolin" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ranking-list";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ngobrolin" | "ranking-list";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
@@ -25,6 +26,8 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   { id: "tmpl_mokultur_cinema_images", name: "Cinema", design: "cinema", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   { id: "tmpl_carousel_mokultur_v1", name: "Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
+  // Ngobrolin Kultur's 3:4 designs (ngobrolin.ts); the layout is each template's nkLayout.
+  ...NGOBROLIN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "ngobrolin" as const, allowedModes: template.modes, maxSingleSources: 1 })),
 ];
 /** Templates that easy mode can start from: any image design that renders a single image. */
 export const EASY_IMAGE_TEMPLATES = IMAGE_DESIGNS.filter((definition) => definition.allowedModes.includes("single"));
@@ -148,6 +151,8 @@ export interface EditorialInput {
   /** Template builder designs: the page design this slide shows (empty = the first). */
   layerPage?: string;
   slideId?: string;
+  /** 1-based slide position and the slide count (Ngobrolin carousel numbers). */
+  slideNumber?: number; slideCount?: number;
 }
 
 export type MediaLayout = "single" | "split-x" | "split-y" | "circle";

@@ -33,7 +33,7 @@
     images: { primary: input.imageUrl, secondary: input.secondaryImageUrl, tertiary: input.tertiaryImageUrl, quaternary: input.quaternaryImageUrl },
     logoUrl, logoAltUrl, footerUrl, brand: brandInput.brand, style: input.style || {},
     // The slide's image, inset, sources and custom footer: `slides.<slideId>.<key>`.
-    imageSlots: Boolean(slots), slideId: input.slideId,
+    imageSlots: Boolean(slots), slideId: input.slideId, slideNumber: input.slideNumber, slideCount: input.slideCount,
   }))));
   // The frame runs its own layout scripts (opaque origin): liveDocument posts body changes to it and
   // holds changes back while typing. The attribute carries the first document (server render).

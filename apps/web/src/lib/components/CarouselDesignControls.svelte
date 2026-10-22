@@ -3,12 +3,14 @@
   import { ui } from "$lib/ui-classes";
   import HexColorControl from './HexColorControl.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS } from '@mokusocial/template-engine';
+  import { LOGO_CHOICE_LABELS, NGOBROLIN_PALETTES } from '@mokusocial/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
   /** Quote card: photo height, gradient, logo, the quote box and source tag colours (its own palette). */
   export let quoteCard = false;
+  /** Ngobrolin Kultur: its own palettes and the "nk" bubble or the wordmark; nothing else applies. */
+  export let ngobrolin = false;
   const dispatch = createEventDispatcher<{change: Record<string, any>}>();
   function set(key: string, next: unknown) { dispatch('change', { ...value, [key]: next }); }
   function setPart(part: string, key: string, next: unknown) { dispatch('change', { ...value, [part]: { ...(value[part] || {}), [key]: next } }); }
@@ -20,6 +22,20 @@
   ];
 </script>
 
+{#if ngobrolin}
+<section class="ins-section design-controls" aria-label="Palet dan logo Ngobrolin">
+  <div class="ins-heading"><h3>Palet</h3></div>
+  <div class="palettes palettes--3" data-task="warna" role="radiogroup" aria-label="Palet Ngobrolin">
+    {#each Object.entries(NGOBROLIN_PALETTES) as [id, palette] (id)}
+      <button type="button" role="radio" aria-checked={(value.nkPalette || 'sambal') === id} class="palette" class:palette--on={(value.nkPalette || 'sambal') === id} on:click={() => set('nkPalette', id)}>
+        <span class="palette__swatch" style:background={palette.utama} style:color={palette.onUtama}><strong>Aa</strong><i style:background={palette.label}></i></span>{palette.name}
+      </button>
+    {/each}
+  </div>
+  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Ngobrolin" value={value.nkLogo || 'ikon'} on:change={e => set('nkLogo', e.currentTarget.value)}><option value="ikon">Ikon gelembung "nk"</option><option value="teks">Teks "ngobrolin Kultur."</option></select></label>
+  <p class="text-muted-foreground text-xs" data-task="warna">Logo selalu di kiri atas. Tulis satu kata kunci judul di antara **dua bintang** supaya tampil miring dan berwarna.</p>
+</section>
+{:else}
 <section class="ins-section design-controls" aria-label="Referensi media dan gaya">
   <div class="ins-heading"><h3>{quoteCard ? "Warna" : "Referensi warna"}</h3></div>
   {#if quoteCard}
@@ -62,10 +78,13 @@
   <p class="text-muted-foreground text-xs" data-task="warna">Palet mengubah warna halaman ini. Isi dan gambar tetap tersimpan.</p>
   {/if}
 </section>
+{/if}
 
 <style>
   .palettes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
   .palette { display: grid; gap: .4rem; padding: 0; border: 0; background: transparent; color: var(--foreground); font-size: .6875rem; font-weight: 600; text-align: center; cursor: pointer; }
+  .palettes--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .palette--on .palette__swatch { outline: 2px solid var(--foreground); outline-offset: 2px; }
   .palette:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: .4rem; }
   .palette__swatch { display: grid; align-content: center; gap: .3rem; height: 3.5rem; padding: .5rem; border: 1px solid var(--border); border-radius: .4rem; }
   .palette__swatch strong { font-size: 1.2rem; }

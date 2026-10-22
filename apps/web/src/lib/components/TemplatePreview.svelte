@@ -75,7 +75,7 @@
 </script>
 
 {#if design}
-  <ScaledPreview {baseWidth} ratio="4 / 5"><EditorialPreview input={{ design, headline: H || "Cerita di balik layar", category: C || $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: S || "© Pemilik karya", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
+  <ScaledPreview {baseWidth} ratio={Number(defaults.height) === 1440 ? "3 / 4" : "4 / 5"}><EditorialPreview input={{ design, headline: H || "Cerita di balik layar", category: C || $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: S || "© Pemilik karya", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if reel}
   <ScaledPreview {baseWidth} ratio="9 / 16"><EditorialPreview input={{ design: slug as any, headline: H || "Cerita di balik layar", category: C || "Pop culture", summary: "Ringkasan singkat.", source: S || "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if overlay}

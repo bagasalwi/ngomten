@@ -12,6 +12,13 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_mokultur_news_poster_images: "mokultur-news-poster-images",
   tmpl_mokultur_single_image: "mokultur-single-image",
   tmpl_mokultur_quote_card: "mokultur-quote-card",
+  tmpl_nk_kabar: "ngobrolin-kabar",
+  tmpl_nk_kutipan: "ngobrolin-kutipan",
+  tmpl_nk_hottake: "ngobrolin-hottake",
+  tmpl_nk_peringkat: "ngobrolin-peringkat",
+  tmpl_nk_versus: "ngobrolin-versus",
+  tmpl_nk_carousel: "ngobrolin-carousel",
+
   tmpl_mokultur_cinema_images: "mokultur-cinema-images",
   tmpl_mokultur_notes_images: "mokultur-notes-images",
   tmpl_mokultur_reels_card: "mokultur-reels-card",
@@ -38,6 +45,12 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
 
 export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "mokultur-single-image": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", editorialStyle: { headline: { fontSize: 64, fontWeight: 700, color: "#FAF4E3", autoFit: true }, category: { fontSize: 30, backgroundColor: "#F1FF32", color: "#000000" }, byline: { fontSize: 26 }, source: { fontSize: 16 }, backgroundColor: "#13151B", photoHeight: 58, gradientStrength: 60, sourceGap: 16, bylineGap: 56, logoPlacement: "inline", logoVariant: "mokultur" } },
+  "ngobrolin-kabar": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { nkLayout: "kabar", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } } },
+  "ngobrolin-kutipan": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { nkLayout: "kutipan", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } } },
+  "ngobrolin-hottake": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { nkLayout: "hottake", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } } },
+  "ngobrolin-peringkat": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { nkLayout: "peringkat", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } } },
+  "ngobrolin-versus": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { nkLayout: "versus", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } } },
+  "ngobrolin-carousel": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "carousel", editorialStyle: { nkLayout: "carousel", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } } },
   "mokultur-quote-card": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", editorialStyle: { headline: { fontFamily: "space-grotesk", fontSize: 56, fontWeight: 700, color: "#000000", backgroundColor: "#F2FF3A", autoFit: true }, source: { fontFamily: "space-grotesk", fontSize: 34, fontWeight: 600, color: "#000000", backgroundColor: "#FFD45E" }, backgroundColor: "#000000", photoHeight: 62, gradientStrength: 70, logoPlacement: "top", logoPosition: "center", logoVariant: "dual", footerType: "official-socials" } },
   "mokultur-news-poster-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", editorialStyle: { headline: { fontSize: 72 }, summary: { fontSize: 27 }, category: { fontSize: 22 }, source: { fontSize: 15 } } },
   "mokultur-cinema-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", editorialStyle: { headline: { fontSize: 64, fontWeight: 700, color: "#FAF4E3", autoFit: true }, category: { backgroundColor: "#F1FF32" }, backgroundColor: "#13151B", mediaRadius: 20 } },

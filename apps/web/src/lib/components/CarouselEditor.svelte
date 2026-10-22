@@ -63,6 +63,7 @@
   $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
   $: isSingleImage = design === "single-image";
   $: isQuoteCard = design === "quote-card";
+  $: isNgobrolin = design === "ngobrolin";
   // Template builder design: its copy of the document lives in the output config.
   $: isLayers = design === "layers";
   $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
@@ -86,7 +87,8 @@
   $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images" || isRanking;
   $: rankingStyle = isRanking && currentSlide ? mergeSlideStyle(output?.config, currentSlide.styleOverrides) : {};
   $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
-  $: canvasRatio = isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : layerSize ? `${layerSize.width} / ${layerSize.height}` : "4 / 5";
+  $: templateSize = templateRegistry.get(output?.templateId || "")?.dimensions;
+  $: canvasRatio = isRanking ? `${rankingFormat.width} / ${rankingFormat.height}` : layerSize ? `${layerSize.width} / ${layerSize.height}` : templateSize && templateSize.height !== 1350 ? `${templateSize.width} / ${templateSize.height}` : "4 / 5";
   /** What blocks the render (rows, values), then what does not fit in the preview. */
   $: rankingIssue = isRanking && currentSlide ? rankingContentIssue(currentSlide.content, rankingStyle) || layoutIssue : "";
   let layoutIssue = "";
@@ -195,7 +197,9 @@
   }
 
   function editorialInput(slide: any) {
-    return editorialInputFor(design!, slide, output, assets);
+    // Slide position for designs that number their slides (Ngobrolin carousel: "2/5", "01").
+    const index = currentSlides.findIndex((item: any) => item.id === slide.id);
+    return { ...editorialInputFor(design!, slide, output, assets), slideNumber: index + 1, slideCount: currentSlides.length };
   }
 
   // --- Inspector ---
@@ -1117,7 +1121,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} ngobrolin={isNgobrolin} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}

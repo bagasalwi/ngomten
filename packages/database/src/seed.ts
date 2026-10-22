@@ -249,6 +249,12 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
   const newsTemplates = [
     { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
     { id: "tmpl_mokultur_quote_card", name: "Kutipan", slug: "mokultur-quote-card", type: "carousel" as const },
+    { id: "tmpl_nk_kabar", name: "Ngobrolin · Kabar kultur", slug: "ngobrolin-kabar", type: "carousel" as const },
+    { id: "tmpl_nk_kutipan", name: "Ngobrolin · Kutipan", slug: "ngobrolin-kutipan", type: "carousel" as const },
+    { id: "tmpl_nk_hottake", name: "Ngobrolin · Hot take", slug: "ngobrolin-hottake", type: "carousel" as const },
+    { id: "tmpl_nk_peringkat", name: "Ngobrolin · Peringkat", slug: "ngobrolin-peringkat", type: "carousel" as const },
+    { id: "tmpl_nk_versus", name: "Ngobrolin · Versus", slug: "ngobrolin-versus", type: "carousel" as const },
+    { id: "tmpl_nk_carousel", name: "Ngobrolin · Carousel", slug: "ngobrolin-carousel", type: "carousel" as const },
     // Renders every template builder design (layer_templates); hidden from the template lists.
     { id: "tmpl_layers", name: "Template buatan", slug: "layers", type: "carousel" as const },
     { id: "tmpl_layers_reel", name: "Template buatan (Reels)", slug: "layers-reel", type: "video" as const },

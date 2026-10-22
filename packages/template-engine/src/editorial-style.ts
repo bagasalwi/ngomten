@@ -6,6 +6,7 @@ import { nunitoSansFontFaces } from "./fonts/nunito-sans";
 export { FONTS_CORS_PATH } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
 import { validateRankingStyle } from "./ranking-list";
+import { validateNgobrolinStyle } from "./ngobrolin-templates";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
@@ -326,6 +327,10 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.footerAlign !== undefined && !alignments.has(value.footerAlign)) return "footerAlign must be left, center, or right";
   if (value.gradientStrength !== undefined && (!Number.isFinite(Number(value.gradientStrength)) || Number(value.gradientStrength) < 0 || Number(value.gradientStrength) > 100)) return "gradientStrength must be between 0 and 100";
   // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
+  // Ngobrolin keys (nkLayout, nkPalette, nkLogo); other designs never set them.
+  if (value.nkLayout !== undefined && !["kabar", "kutipan", "hottake", "peringkat", "versus", "carousel"].includes(value.nkLayout)) return "Layout Ngobrolin tidak dikenal.";
+  const ngobrolinIssue = validateNgobrolinStyle(value);
+  if (ngobrolinIssue) return ngobrolinIssue;
   const rankingIssue = validateRankingStyle(value);
   if (rankingIssue) return rankingIssue;
   for (const key of ["headline", "category", "source", "summary", "byline"]) {

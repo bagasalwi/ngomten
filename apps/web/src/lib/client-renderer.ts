@@ -9,7 +9,7 @@ function sourceUrl(reference: unknown, sources: ClientRenderSource[]): string | 
   return sources.find((source) => source.id === value)?.url || (value.startsWith("/") || value.startsWith("http") ? value : undefined);
 }
 
-function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): string {
+function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide, index = 0): string {
   const content = slide.content || {};
   // Ranking List: a still and an optional title logo per row (content images or branding uploads).
   const rows: any[] = Array.isArray(content.rows) ? content.rows : [];
@@ -31,6 +31,8 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide): st
     // Handles and texts of the output's workspace brand (the manifest carries its name too).
     brand: normalizeBrand(manifest.brand, manifest.brand?.name),
     style: mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>),
+    slideNumber: index + 1,
+    slideCount: manifest.slides.length,
   });
 }
 
@@ -147,7 +149,7 @@ export async function renderClientCarousel(manifest: ClientRenderManifest, onPro
     if (issue) throw new Error(issue);
     // The ranking canvas (4:5 or 9:16) is the page's own; the manifest carries the same size.
     const size = ranking ? rankingCanvasSize(style) : { width: manifest.width, height: manifest.height };
-    const blob = await htmlToPng(slideHtml(manifest, slide), size.width, size.height);
+    const blob = await htmlToPng(slideHtml(manifest, slide, index), size.width, size.height);
     if (blob.size > manifest.limits.maxArtifactBytes) throw new Error("Rendered slide exceeds the upload limit");
     output.push(blob);
     onProgress({ phase: "rendering", completed: index + 1, total: manifest.slides.length });

@@ -37,7 +37,9 @@ const IG_IMAGE: MediaRule = {
   // IG-REF Image Specifications: "8 MB maximum" (JPEG; renders are converted, see ig.py).
   maxBytes: 8 * MB,
   // IG-REF: "Must be within a 4:5 to 1.91:1 range"; width 320–1440 is rescaled by Instagram.
-  minAspect: 4 / 5,
+  // The app (and so instagrapi, our path) takes 3:4 photos since May 2025 (Mosseri, 30 May 2025);
+  // the Graph API docs still say 4:5. Ngobrolin's templates are 3:4 (1080 × 1440).
+  minAspect: 3 / 4,
   maxAspect: 1.91,
 };
 const IG_VIDEO: MediaRule = {

@@ -1,6 +1,7 @@
 import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
 import { renderQuoteCardHtml } from "./quote-card";
+import { renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { withSpaceGrotesk } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
@@ -11,7 +12,7 @@ import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
 import { normalizeLayerDoc, renderLayersHtml } from "./layers";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ranking-list" | "layers";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ngobrolin" | "ranking-list" | "layers";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -58,6 +59,9 @@ export interface ImageSlideInput {
   imageSlots?: boolean;
   /** The slide the preview shows: its slots are `slides.<slideId>.<key>` (Ranking List keeps `rows.…`). */
   slideId?: string;
+  /** 1-based position of the slide and the output's slide count (carousel numbers, "2/5"). */
+  slideNumber?: number;
+  slideCount?: number;
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -96,6 +100,16 @@ function renderSlideDocument(input: ImageSlideInput): string {
   const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
   const style = useResolvedFooter ? { ...input.style, footerType: "official-socials" } : input.style;
   const { headline, summary } = slideEditorialCopy(input.slideType, c);
+
+  // Ngobrolin Kultur: one renderer, the layout is in the template's page style (nkLayout).
+  if (design === "ngobrolin") {
+    return renderNgobrolinHtml({
+      layout: (["kabar", "kutipan", "hottake", "peringkat", "versus", "carousel"].includes(style?.nkLayout) ? style!.nkLayout : "kabar") as NgobrolinLayout,
+      slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
+      imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
+      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
+    });
+  }
 
   // A builder design: the document travels in the output config (style.layerDoc).
   if (design === "layers") {

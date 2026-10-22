@@ -106,7 +106,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       // Classic's quote, text and closing pages need no photo (the quote's speaker photo is optional).
       const pageType = slide.templateSlideType;
       const pageDesign = Boolean(design) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design!);
-      const photoOptional = pageDesign && (pageType === "textOnly" || (["quote", "closing"].includes(pageType) && (design === "classic" || slideData.pageLayout === true)));
+      const photoOptional = (pageDesign && (pageType === "textOnly" || (["quote", "closing"].includes(pageType) && (design === "classic" || slideData.pageLayout === true))))
+        // Ngobrolin: only Kabar kultur and the carousel's item slides draw a photo.
+        || (design === "ngobrolin" && !(slideStyle.nkLayout === "kabar" || (slideStyle.nkLayout === "carousel" && pageType === "textImage")));
       // Builder designs may have no photo layer at all.
       if (design && !ranking && design !== "layers" && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
@@ -143,6 +145,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             style: slideStyle,
             // Fonts through the render route (routeRenderAssets), like the images.
             fontOrigin: RENDER_ASSET_ORIGIN,
+            slideNumber: i + 1,
+            slideCount: slides.length,
           })
         : output.templateId === "tmpl_mokultur_white_images"
         ? renderClassicWhiteSlideHtml({
