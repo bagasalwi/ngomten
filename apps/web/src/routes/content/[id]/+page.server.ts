@@ -1,4 +1,5 @@
 import { articleSourceFor } from "$lib/server/article-source";
+import { loadContentBrief } from "$lib/server/content-brief";
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq, desc, asc, inArray } from "drizzle-orm";
@@ -81,6 +82,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     socialAccounts,
     // Content from a website article: its site name ("Variety") offered as the slides' Sumber.
     articleSource: await articleSourceFor(content.id),
+    // Bedah: what was taken from the source article, apart from the caption (tab Sumber).
+    brief: await loadContentBrief(content.id),
     // The workspace caption profile's trigger word, shown in the caption form.
     captionTrigger: (await workspaceCaptionProfile(workspace.id)).profile.trigger || "",
     // Easy review or full editor: the user's remembered choice, else creators easy, admins full.

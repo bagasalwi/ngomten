@@ -3,7 +3,7 @@ import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
 import { INTER_FONT_FACE } from "./fonts/inter";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import {
-  NGOBROLIN_PALETTES, ngobrolinItemPhoto, ngobrolinTitlePx, resolveNgobrolinStyle,
+  NGOBROLIN_PALETTES, ngobrolinItemPhoto, ngobrolinTitlePx, resolveNgobrolinStyle, titleFontCss,
   type NgobrolinFotoLayout, type NgobrolinLabel, type NgobrolinPalette,
 } from "./ngobrolin-templates";
 
@@ -30,6 +30,9 @@ export interface NgobrolinFotoInput {
   secondaryCropX?: number;
   secondaryCropY?: number;
   itemPhoto?: unknown;
+  /** The page's own number in place of the automatic "01", and one more paragraph. */
+  numberText?: string;
+  extra?: string;
   slideNumber?: number;
   slideCount?: number;
   style?: Record<string, any>;
@@ -102,6 +105,10 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   const p = NGOBROLIN_PALETTES[s.palette];
   /** The title's size: the page's own (editor "Ukuran judul") or the frame's. */
   const title = (px: number) => ngobrolinTitlePx(input.style, px);
+  // Page options: a photo above the text grows or shrinks (the text follows it), one more paragraph.
+  const tall = (px: number) => Math.round(px * s.photoSize / 100);
+  const extra = (input.extra || "").trim();
+  const extraLine = (color: string) => (extra ? `<p class="isi" style="color:${color}">${esc(extra)}</p>` : "");
   const reels = input.layout.startsWith("reels-");
   const height = reels ? 1920 : 1440;
   const top = reels ? 320 : 80;
@@ -138,22 +145,22 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   } else if (layout === "berita-atas") {
     // 14:14 Berita · Foto atas: photo 820 high, then meta, title, summary and source on cream.
     background = p.krem;
-    parts = `${photo(slots, main, box(0, 0, 1080, 820))}
+    parts = `${photo(slots, main, box(0, 0, 1080, tall(820)))}
       ${label(p, "KABAR KULTUR", "merah", s.label, top)}
-      <div class="col fit" style="left:${u(80)};top:${u(880)};bottom:${u(80)};width:${u(920)};gap:${u(28)};color:${p.arang}">
+      <div class="col fit" style="left:${u(80)};top:${u(tall(820) + 60)};bottom:${u(80)};width:${u(920)};gap:${u(28)};color:${p.arang}">
         ${badge ? `<p class="meta" style="color:${p.utama}">${esc(badge)}</p>` : ""}
         <h1 class="hs" style="font-size:${t(title(80))}">${headline}</h1>
-        ${summary ? `<p class="isi" style="color:${p.muted}">${esc(summary)}</p>` : ""}
+        ${summary ? `<p class="isi" style="color:${p.muted}">${esc(summary)}</p>` : ""}${extraLine(p.muted)}
         ${sourceLine}
       </div>`;
   } else if (layout === "fakta-angka") {
     // 14:27 Fakta · Foto + angka: photo 880 high, a 180 px number, the fact and its source on charcoal.
     accent = p.sorot;
-    parts = `${photo(slots, main, box(0, 0, 1080, 880))}
+    parts = `${photo(slots, main, box(0, 0, 1080, tall(880)))}
       ${label(p, badge || "FAKTA", "kunyit", s.label, top)}
-      <div class="col fit" style="left:${u(80)};top:${u(930)};bottom:${u(80)};width:${u(920)};gap:${u(20)};color:${p.krem}">
+      <div class="col fit" style="left:${u(80)};top:${u(tall(880) + 50)};bottom:${u(80)};width:${u(920)};gap:${u(20)};color:${p.krem}">
         ${summary ? `<p class="angka" style="color:${p.accentOnArang}">${esc(summary)}</p>` : ""}
-        <h1 class="hs" style="font-size:${t(title(56))}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(56))}">${headline}</h1>${extraLine(SOFT_ON_DARK)}
         ${source ? `<p class="src" style="color:${SOFT_ON_DARK}">Sumber: ${esc(source)}</p>` : ""}
       </div>`;
   } else if (layout === "fakta-gelembung" || (layout === "carousel-foto" && slide === "quote")) {
@@ -182,16 +189,16 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
     const ink = full ? p.krem : p.arang;
     accent = full ? p.accentOnArang : p.utama;
     const photos = kind === "dua"
-      ? `${photo(slots, { ...main, label: "Foto kiri" }, box(0, 0, 536, 960))}${photo(slots, { ...second, label: "Foto kanan" }, box(544, 0, 536, 960))}`
-      : photo(slots, main, box(0, 0, 1080, full ? 1440 : 900));
-    const text = `<p class="item-n" style="color:${accent}">${pad((input.slideNumber || 2) - 1)}</p>
+      ? `${photo(slots, { ...main, label: "Foto kiri" }, box(0, 0, 536, tall(960)))}${photo(slots, { ...second, label: "Foto kanan" }, box(544, 0, 536, tall(960)))}`
+      : photo(slots, main, box(0, 0, 1080, full ? 1440 : tall(900)));
+    const text = `<p class="item-n" style="color:${accent}">${esc(input.numberText?.trim() || pad((input.slideNumber || 2) - 1))}</p>
         <h1 class="hserif" style="font-size:${t(title(72))};color:${ink}">${headline}</h1>
-        ${summary ? `<p class="isi" style="color:${full ? SOFT_ON_DARK : p.muted}">${esc(summary)}</p>` : ""}
-        ${source ? `<p class="src" style="color:${full ? SOFT_ON_DARK : SOURCE_ON_LIGHT}">${esc(source)}</p>` : ""}`;
+        ${summary ? `<p class="isi" style="color:${full ? SOFT_ON_DARK : p.muted}">${esc(summary)}</p>` : ""}${extraLine(full ? SOFT_ON_DARK : p.muted)}
+        ${source ? `<p class="src" style="color:${full ? SOFT_ON_DARK : SOURCE_ON_LIGHT}">Sumber: ${esc(source)}</p>` : ""}`;
     parts = `${photos}${number(p, input)}
       ${full
         ? `<div class="panel fit" style="left:0;bottom:0;width:100%;max-height:${u(1208)};padding:${u(80)};gap:${u(16)};background:${p.arang};border-radius:0">${text}</div>`
-        : `<div class="col fit" style="left:${u(80)};top:${u(kind === "dua" ? 1010 : 950)};bottom:${u(80)};width:${u(920)};gap:${u(16)}">${text}</div>`}`;
+        : `<div class="col fit" style="left:${u(80)};top:${u(kind === "dua" ? tall(960) + 50 : tall(900) + 50)};bottom:${u(80)};width:${u(920)};gap:${u(16)}">${text}</div>`}`;
   } else if (layout === "carousel-foto") {
     // 14:113 Carousel 5 · Ajakan: a small bubble photo, the call and a red button on charcoal.
     accent = p.accentOnArang;
@@ -221,7 +228,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   } else {
     // 19:54 Reels · Kenapa sih: photo 1060 high, the question on cream above the caption zone.
     background = p.krem;
-    parts = `${photo(slots, main, box(0, 0, 1080, 1060))}
+    parts = `${photo(slots, main, box(0, 0, 1080, tall(1060)))}
       ${label(p, badge || "KENAPA SIH?", "kunyit", s.label, top)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(420)};width:${u(920)};max-height:${u(400)};color:${p.arang}">
         <h1 class="hs" style="font-size:${t(title(96))}">${headline}</h1>
@@ -263,7 +270,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   .guest{font-family:'EB Garamond',serif;font-style:italic;font-weight:500;line-height:1}
   .guest strong,.guest em{font-weight:700;color:${accent}}
   .topic{font-weight:500;font-size:${t(40)}}
-  </style>${imageSlotHead(slots.on)}</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="nk-bubble" clipPathUnits="objectBoundingBox"><path d="${BUBBLE_CLIP}"></path></clipPath></svg>
+  ${titleFontCss(s.titleFont, "Inter")}</style>${imageSlotHead(slots.on)}</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="nk-bubble" clipPathUnits="objectBoundingBox"><path d="${BUBBLE_CLIP}"></path></clipPath></svg>
   <main class="nk nk-foto nk-${layout}${slide === "single" ? "" : ` nk-${slide}`}" data-design="ngobrolin" style="background:${background}">
     ${parts}
     ${logo(p, s.logo, top)}

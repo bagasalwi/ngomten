@@ -107,7 +107,7 @@ function renderSlideDocument(input: ImageSlideInput): string {
       layout: (NGOBROLIN_LAYOUTS.includes(style?.nkLayout) ? style!.nkLayout : "kabar") as NgobrolinLayout,
       slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
-      secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY), itemPhoto: c.nkPhoto,
+      secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY), itemPhoto: c.nkPhoto, numberText: text(c.nkNumber), extra: text(c.nkExtra),
       slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
     });
   }

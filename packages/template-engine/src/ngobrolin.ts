@@ -18,7 +18,7 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
  * by ngobrolin-foto.ts.
  */
 export * from "./ngobrolin-templates";
-import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinLayoutFor, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
+import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, isReelsCoverTemplate, titleFontCss, ngobrolinLayoutFor, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
 import { renderNgobrolinFotoHtml } from "./ngobrolin-foto";
 
 /** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
@@ -47,6 +47,10 @@ export interface NgobrolinInput {
   secondaryCropY?: number;
   /** Carousel foto items: content.nkPhoto (atas, penuh, dua). */
   itemPhoto?: unknown;
+  /** The page's own number in place of the automatic "01" (content.nkNumber). */
+  numberText?: string;
+  /** One more paragraph under the page's text (content.nkExtra). */
+  extra?: string;
   /** 1-based position and count (carousel numbers and the "2/5" slot). */
   slideNumber?: number;
   slideCount?: number;
@@ -83,8 +87,8 @@ const ground = (layout: NgobrolinLayout, slideType?: string): Ground => {
   return "terang";
 };
 
-function photo(input: NgobrolinInput, slots: SlideSlots, cls: string, label = "[FOTO]"): string {
-  const attrs = slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl);
+function photo(input: NgobrolinInput, slots: SlideSlots, cls: string, label = "[FOTO]", style = ""): string {
+  const attrs = slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl) + (style ? ` style="${style}"` : "");
   if (input.imageUrl) return `<div class="photo ${cls}"${attrs}><img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%"></div>`;
   return `<div class="photo ${cls} empty"${attrs}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span>${label}</span>`}</div>`;
 }
@@ -118,6 +122,10 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
   const layout = input.layout;
   /** The title's size: the page's own (editor "Ukuran judul") or the canvas's. */
   const title = (px: number) => ngobrolinTitlePx(input.style, px);
+  // Page options: photo height (% of the canvas's), one more paragraph, the page's own number.
+  const photoHeight = s.photoSize === 100 ? "" : `height:calc(var(--k, 1) * ${u(472 * s.photoSize / 100)})`;
+  const extra = (input.extra || "").trim();
+  const extraHtml = extra ? `<p class="summary extra" style="color:${p.muted}">${esc(extra)}</p>` : "";
   const type = layout === "carousel" ? (["cover", "quote", "closing"].includes(input.slideType || "cover") ? input.slideType || "cover" : "item") : "single";
   const g = ground(layout, type === "item" ? "textImage" : input.slideType);
   const bg = g === "utama" ? p.utama : g === "arang" ? p.arang : g === "sorot" ? p.sorot : layout === "kabar" ? "#FFFFFF" : p.krem;
@@ -137,9 +145,9 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
     right = `<span class="pill tag" style="background:${p.utama};color:${p.onUtama}">KABAR KULTUR</span>`;
     body = `<div class="col gap-47">
       ${badge ? `<span class="kicker">${esc(badge)}</span>` : ""}
-      ${photo(input, slots, "kabar-photo", "[FOTO BERITA]")}
+      ${photo(input, slots, "kabar-photo", "[FOTO BERITA]", photoHeight)}
       <h1 class="h-sans fit" style="font-size:${t(title(95))};line-height:.95;letter-spacing:-.035em">${headline}</h1>
-      ${summary || source ? `<p class="summary" style="color:${p.muted}">${esc(summary)}${source ? `${summary ? " " : ""}<span class="source">Sumber: ${esc(source)}</span>` : ""}</p>` : ""}
+      ${summary || source ? `<p class="summary" style="color:${p.muted}">${esc(summary)}${source ? `${summary ? " " : ""}<span class="source">Sumber: ${esc(source)}</span>` : ""}</p>` : ""}${extraHtml}
     </div>`;
   } else if (layout === "kutipan") {
     right = pill(badge || "KUTIPAN", p.arang, p.sorot);
@@ -181,11 +189,11 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
   } else if (type === "item") {
     right = number ? `<span class="number">${esc(number)}</span>` : "";
     body = `<div class="col gap-47">
-      <span class="item-n" style="color:${p.utama}">${pad((input.slideNumber || 2) - 1)}</span>
-      ${photo(input, slots, "item-photo", "[POSTER / STILL]")}
+      <span class="item-n" style="color:${p.utama}">${esc(input.numberText?.trim() || pad((input.slideNumber || 2) - 1))}</span>
+      ${photo(input, slots, "item-photo", "[POSTER / STILL]", photoHeight)}
       <h1 class="h-serif fit" style="font-size:${t(title(101))};line-height:1;font-weight:600">${headline}</h1>
-      ${summary ? `<p class="summary" style="color:${p.muted}">${esc(summary)}</p>` : ""}
-      ${source ? `<span class="source" style="color:${p.muted}">${esc(source)}</span>` : ""}
+      ${summary ? `<p class="summary" style="color:${p.muted}">${esc(summary)}</p>` : ""}${extraHtml}
+      ${source ? `<span class="source" style="color:${p.muted}">Sumber: ${esc(source)}</span>` : ""}
     </div>`;
   } else if (type === "quote") {
     right = number ? `<span class="number">${esc(number)}</span>` : "";
@@ -260,6 +268,6 @@ function documentHtml(p: NgobrolinPalette, s: NgobrolinStyle, main: string, inpu
   .vs-team{font-size:${u(37)};font-weight:700;letter-spacing:.08em}
   .vs-b .source{margin-top:${u(27)};font-size:${t(44)};font-weight:500}
   .vs-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:${u(176)};height:${u(176)};border-radius:999px;display:flex;align-items:center;justify-content:center;font-family:'EB Garamond',serif;font-style:italic;font-weight:700;font-size:${u(88)}}
-  </style>${imageSlotHead(slots.on)}</head><body>${main}
+  ${titleFontCss(s.titleFont, "'Inter Tight',Inter")}</style>${imageSlotHead(slots.on)}</head><body>${main}
   <script>(async()=>{try{await document.fonts.ready;if(${s.autoFit}){const boxes=[...document.querySelectorAll('.body,.vs-half')];const over=()=>boxes.some(b=>b.scrollHeight>b.clientHeight+1);let k=1;while(over()&&k>0.55){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }

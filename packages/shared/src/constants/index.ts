@@ -87,6 +87,8 @@ export const JobType = {
   /** One more video for a content from a link (Reels Compare's media B). */
   MEDIA_IMPORT: "media.import",
   SOURCE_MONITOR_POLL: "source-monitor.poll",
+  /** Bedah: read a content's source article, check it on the web, fill its pages and its brief. */
+  CONTENT_BEDAH: "content.bedah",
   PUBLICATION_INSTAGRAM: "publication.instagram",
   PUBLICATION_FACEBOOK: "publication.facebook",
   PUBLICATION_TIKTOK: "publication.tiktok",

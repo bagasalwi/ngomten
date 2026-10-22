@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-22 (Cover Reels: Desain; Publikasikan in the editor)
+updated: 2026-10-22 (Bedah, Bahan dari artikel, Halaman ini; Cover Reels)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -328,6 +328,17 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   "Abaikan" (undo in the toast). Selecting rows shows a sticky bar for bulk actions (max 10).
 - Nothing becomes content (or spends an AI call) until a person picks it; sources that should
   keep making content right away say "Langsung jadikan konten".
+- "Jadikan konten" opens a dialog first: format (`.seg` Carousel · Gambar tunggal), the
+  workspace's templates as preview tiles (radio), and "Bedah artikel dengan AI" (on by default).
+  "Lewati, pilih template nanti" keeps the old path. Bedah reads the article, checks it on the web,
+  fills only empty page fields and the article's pictures, then the caption is written.
+- **Bahan dari artikel** (content page, tab Sumber): the Bedah brief, apart from the caption, in
+  blocks that copy on their own (Judul, Ringkasan, Poin, Fakta, Angka penting, Tahukah kamu,
+  Kutipan, Usulan teks halaman), the article's pictures and the web sources; "Bedah ulang" reads
+  again without replacing what a person wrote.
+- Ngobrolin pages have a "Halaman ini" block in Teks: Desain halaman (a page may take another
+  Ngobrolin layout), Nomor (instead of the automatic 01), Teks tambahan, Font judul; "Ukuran foto"
+  sits in Gambar.
 
 ## 13. Do / Don't
 

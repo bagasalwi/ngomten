@@ -159,3 +159,25 @@ test("Reels covers stay out of image and carousel pickers; their cover document 
   expect(html).toContain("Nama Tamu");
   expect(() => reelsCoverHtml({ templateId: "tmpl_nk_kabar" })).toThrow();
 });
+
+test("page options: own number, extra paragraph, photo size, title face and another layout per page", () => {
+  const page = (slug: string, slideType: string, content: Record<string, any>, extra: Record<string, unknown> = {}) =>
+    renderImageSlideHtml({ design: "ngobrolin", slideType, slideNumber: 2, slideCount: 5, content: { heading: "Judul", body: "Isi", title: "Judul", ...content }, images: { primary: "/a.jpg" }, style: style(slug, extra) } as any);
+  const px = (n: number) => `${+(n / 10.8).toFixed(4)}cqw`;
+  expect(page("ngobrolin-carousel-foto", "textImage", { nkNumber: "#1" })).toContain(">#1<");
+  expect(page("ngobrolin-carousel", "textImage", { nkNumber: "Top 5" })).toContain(">Top 5<");
+  expect(page("ngobrolin-carousel-foto", "textImage", { nkExtra: "Paragraf lain" })).toContain("Paragraf lain");
+  expect(page("ngobrolin-carousel-foto", "textImage", { source: "Dexerto" })).toContain("Sumber: Dexerto");
+  // Foto atas at 120%: the photo is 1080 high and the text starts 50 px under it.
+  const taller = page("ngobrolin-carousel-foto", "textImage", {}, { nkPhotoSize: 120 });
+  expect(taller).toContain(`height:${px(1080)}`);
+  expect(taller).toContain(`top:${px(1130)}`);
+  expect(page("ngobrolin-carousel", "textImage", {}, { nkPhotoSize: 50 })).toContain(`height:calc(var(--k, 1) * ${px(236)})`);
+  expect(page("ngobrolin-berita-atas", "cover", {}, { nkTitleFont: "garamond" })).toContain("h1,h1 strong,h1 em{font-family:'EB Garamond'");
+  // A page of the canvas carousel drawn as Fakta + angka: heading/body become fact and number.
+  const mixed = page("ngobrolin-carousel", "textImage", { heading: "Fakta", body: "87%" }, { nkLayout: "fakta-angka" });
+  expect(mixed).toContain('class="angka"');
+  expect(mixed).toContain(">87%<");
+  expect(validateEditorialStyleOverrides({ nkPhotoSize: 200 })).toContain("Ukuran foto");
+  expect(validateEditorialStyleOverrides({ nkTitleFont: "comic" })).toContain("Font");
+});

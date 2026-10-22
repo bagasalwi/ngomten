@@ -12,6 +12,7 @@
   import CarouselEditor from "$lib/components/CarouselEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import PublishDialog from "$lib/components/publish/PublishDialog.svelte";
+  import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -978,6 +979,9 @@
     {@render captionPanel()}
   {:else if activeTab === "source"}
     <div class="editor-stack">
+      {#if data.brief || data.articleSource}
+        <ContentBriefCard brief={data.brief} contentId={content.id} articleUrl={data.articleSource?.url || ""} onQueued={() => void refreshContentState()} />
+      {/if}
       <section class="editor-card" aria-labelledby="source-heading">
         <div class="editor-card__head"><h2 id="source-heading">Informasi sumber</h2></div>
         <dl class="source-facts">

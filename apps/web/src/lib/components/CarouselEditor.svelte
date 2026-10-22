@@ -33,7 +33,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, type NgobrolinItemPhoto } from "@mokusocial/template-engine";
+  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
   const workspaceBrand = useWorkspaceBrand();
@@ -67,7 +67,20 @@
   $: isQuoteCard = design === "quote-card";
   $: isNgobrolin = design === "ngobrolin";
   // Ngobrolin's Figma photo templates: their own field names, photo frames and item arrangements.
-  $: nkLayout = isNgobrolin ? ngobrolinLayoutFor(output?.templateId) : undefined;
+  // A page may take another Ngobrolin layout than its carousel (styleOverrides.nkLayout).
+  $: nkOutputLayout = isNgobrolin ? ngobrolinLayoutFor(output?.templateId) : undefined;
+  $: nkLayout = isNgobrolin ? ((NGOBROLIN_LAYOUTS as readonly string[]).includes(currentSlide?.styleOverrides?.nkLayout) ? currentSlide.styleOverrides.nkLayout as NgobrolinLayout : nkOutputLayout) : undefined;
+  /** A carousel page drawn as a single post (Kabar, Fakta…): its heading/body are that post's title and second text. */
+  $: nkSinglePage = Boolean(nkLayout && !["carousel", "carousel-foto"].includes(nkLayout) && currentSlide?.templateSlideType === "textImage");
+  $: nkNumbered = Boolean(nkLayout && ["carousel", "carousel-foto"].includes(nkLayout) && currentSlide?.templateSlideType === "textImage");
+  $: nkTakesExtra = nkNumbered || ["kabar", "berita-atas", "fakta-angka"].includes(nkLayout || "");
+  $: nkPhotoSized = Boolean(nkLayout) && ((nkNumbered && nkItemPhoto !== "penuh") || ["kabar", "berita-atas", "fakta-angka", "reels-kenapa"].includes(nkLayout || ""));
+  function setPageStyle(patch: Record<string, unknown>) {
+    if (!currentSlide) return;
+    const next: Record<string, unknown> = { ...(currentSlide.styleOverrides || {}), ...patch };
+    for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key];
+    void handleUpdateSlideStyle(next);
+  }
   $: nkFoto = isNgobrolinFotoLayout(nkLayout) ? nkLayout : null;
   $: nkFields = nkFoto ? NGOBROLIN_FIELD_LABELS[nkFoto] : undefined;
   $: nkItemPhoto = nkFoto === "carousel-foto" && currentSlide?.templateSlideType === "textImage" ? ngobrolinItemPhoto(currentSlide.content?.nkPhoto, slideIndex + 1) : undefined;
@@ -1023,11 +1036,16 @@
               </label>
               {/if}
             {:else if currentSlide.templateSlideType === "textImage"}
-              <TitleField id="slide-field-4" label="Judul halaman" rows={2} maxLength={160}
+              {#if nkSinglePage}
+                <label for="slide-field-4b" class="ins-label" data-task="kategori">{nkFields?.badge || "Label"}
+                  <input id="slide-field-4b" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields?.badgePlaceholder || ""} class="{ui.input}" />
+                </label>
+              {/if}
+              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : "Judul halaman"} rows={2} maxLength={160}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && !isNgobrolin ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
-              <label for="slide-field-5" class="ins-label" data-task="teks">Isi
+              <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : "Isi"}
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "fullImage"}
@@ -1083,6 +1101,37 @@
               {/if}
             {/if}
           </section>
+
+          {#if isNgobrolin}
+            <!-- Ngobrolin: this page's own layout, number, extra paragraph and title face. -->
+            <section class="ins-section" data-task="teks">
+              <div class="ins-heading"><h3>Halaman ini</h3></div>
+              {#if currentImageMode === "carousel"}
+                <label for="nk-page-layout" class="ins-label">Desain halaman
+                  <select id="nk-page-layout" class={ui.select} value={currentSlide.styleOverrides?.nkLayout || ""} on:change={(event) => setPageStyle({ nkLayout: event.currentTarget.value || undefined })}>
+                    <option value="">Ikuti carousel</option>
+                    {#each NGOBROLIN_PAGE_LAYOUTS as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+                  </select>
+                  <span class="text-muted-foreground text-xs">Campur desain dalam satu carousel: halaman ini memakai susunan template lain, teksnya tetap.</span>
+                </label>
+              {/if}
+              {#if nkNumbered}
+                <label for="nk-page-number" class="ins-label">Nomor
+                  <input id="nk-page-number" type="text" maxlength="12" value={currentSlide.content.nkNumber || ""} on:input={(event) => updateSlideField("nkNumber", event.currentTarget.value)} placeholder={String(Math.max(1, slideIndex)).padStart(2, "0")} class={ui.input} />
+                </label>
+              {/if}
+              {#if nkTakesExtra}
+                <label for="nk-page-extra" class="ins-label">Teks tambahan
+                  <textarea id="nk-page-extra" rows="3" maxlength="600" value={currentSlide.content.nkExtra || ""} on:input={(event) => updateSlideField("nkExtra", event.currentTarget.value)} placeholder="Paragraf lain di bawah teks halaman (opsional)" class={ui.textarea}></textarea>
+                </label>
+              {/if}
+              <label for="nk-title-font" class="ins-label">Font judul
+                <select id="nk-title-font" class={ui.select} value={currentSlide.styleOverrides?.nkTitleFont || "auto"} on:change={(event) => setPageStyle({ nkTitleFont: event.currentTarget.value === "auto" ? undefined : event.currentTarget.value })}>
+                  {#each Object.entries(NGOBROLIN_TITLE_FONTS) as [id, name] (id)}<option value={id}>{name}</option>{/each}
+                </select>
+              </label>
+            </section>
+          {/if}
 
           {#if isSingleImage && currentSlide.templateSlideType === "cover"}
             <section class="ins-section" data-task="teks">
@@ -1174,6 +1223,14 @@
                     {/each}
                   </div>
                 </div>
+              {/if}
+              {#if nkPhotoSized}
+                <label class="ins-label">
+                  <span class="ins-label-row"><span>Ukuran foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}%</span></span>
+                  <input type="range" class={ui.range} aria-label="Ukuran foto" min={NGOBROLIN_PHOTO_SIZE.min} max={NGOBROLIN_PHOTO_SIZE.max} step="5" value={Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}
+                    on:change={(event) => setPageStyle({ nkPhotoSize: Number(event.currentTarget.value) === 100 ? undefined : Number(event.currentTarget.value) })} />
+                  <span class="text-muted-foreground text-xs">Foto lebih tinggi atau lebih pendek; teks di bawahnya ikut bergeser.</span>
+                </label>
               {/if}
               <MediaPanel title={isLayers ? "Foto" : `Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={isLayers ? undefined : mediaLayoutValue}
                 layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}

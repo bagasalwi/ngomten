@@ -51,6 +51,11 @@ export function ngobrolinCarouselSlides(layout: NgobrolinLayout | undefined): ("
   return ["cover"];
 }
 
+/** Layouts a page of a Ngobrolin carousel may take instead of the carousel's own (Reels covers excluded). */
+export const NGOBROLIN_PAGE_LAYOUTS: ReadonlyArray<{ id: NgobrolinLayout; name: string }> = NGOBROLIN_TEMPLATES
+  .filter((template) => !template.layout.startsWith("reels-"))
+  .map((template) => ({ id: template.layout, name: template.name.replace(/^Ngobrolin · /, "") }));
+
 /** Carousel foto items: the photo above the text, a full-bleed photo, or two photos side by side. */
 export type NgobrolinItemPhoto = "atas" | "penuh" | "dua";
 export const NGOBROLIN_ITEM_PHOTOS: Record<NgobrolinItemPhoto, string> = { atas: "Foto atas", penuh: "Foto penuh", dua: "Dua foto" };
@@ -143,7 +148,13 @@ export const NGOBROLIN_PALETTES: Record<"sambal" | "semangka" | "senja", Ngobrol
 };
 export type NgobrolinPaletteId = keyof typeof NGOBROLIN_PALETTES;
 
-export interface NgobrolinStyle { palette: NgobrolinPaletteId; logo: "ikon" | "teks"; autoFit: boolean; label: NgobrolinLabel }
+/** The page's title face: the template's own, or one of the brand faces. */
+export type NgobrolinTitleFont = "auto" | "bricolage" | "garamond" | "inter";
+export const NGOBROLIN_TITLE_FONTS: Record<NgobrolinTitleFont, string> = { auto: "Bawaan template", bricolage: "Bricolage Grotesque (tebal)", garamond: "EB Garamond (miring)", inter: "Inter" };
+/** Photo size range (% of the frame's own height) for pages whose photo sits above the text. */
+export const NGOBROLIN_PHOTO_SIZE = { min: 50, max: 140 } as const;
+
+export interface NgobrolinStyle { palette: NgobrolinPaletteId; logo: "ikon" | "teks"; autoFit: boolean; label: NgobrolinLabel; titleFont: NgobrolinTitleFont; photoSize: number }
 
 export function resolveNgobrolinStyle(style: Record<string, any> | undefined): NgobrolinStyle {
   const value = style || {};
@@ -152,6 +163,8 @@ export function resolveNgobrolinStyle(style: Record<string, any> | undefined): N
     logo: value.nkLogo === "teks" ? "teks" : "ikon",
     autoFit: value.headline?.autoFit !== false,
     label: value.nkLabel in NGOBROLIN_LABEL_COLORS ? value.nkLabel : "auto",
+    titleFont: value.nkTitleFont in NGOBROLIN_TITLE_FONTS ? value.nkTitleFont : "auto",
+    photoSize: Number.isFinite(Number(value.nkPhotoSize)) ? Math.max(NGOBROLIN_PHOTO_SIZE.min, Math.min(NGOBROLIN_PHOTO_SIZE.max, Number(value.nkPhotoSize))) : 100,
   };
 }
 
@@ -159,7 +172,17 @@ export function validateNgobrolinStyle(value: Record<string, any>): string | nul
   if (value.nkPalette !== undefined && !(value.nkPalette in NGOBROLIN_PALETTES)) return "Palet Ngobrolin tidak dikenal.";
   if (value.nkLogo !== undefined && !["ikon", "teks"].includes(value.nkLogo)) return "Logo Ngobrolin harus ikon atau teks.";
   if (value.nkLabel !== undefined && !(value.nkLabel in NGOBROLIN_LABEL_COLORS)) return "Warna label Ngobrolin tidak dikenal.";
+  if (value.nkTitleFont !== undefined && !(value.nkTitleFont in NGOBROLIN_TITLE_FONTS)) return "Font judul Ngobrolin tidak dikenal.";
+  if (value.nkPhotoSize !== undefined && (!Number.isFinite(Number(value.nkPhotoSize)) || Number(value.nkPhotoSize) < NGOBROLIN_PHOTO_SIZE.min || Number(value.nkPhotoSize) > NGOBROLIN_PHOTO_SIZE.max)) return `Ukuran foto ${NGOBROLIN_PHOTO_SIZE.min}–${NGOBROLIN_PHOTO_SIZE.max}%.`;
   if (value.nkLayout !== undefined && !NGOBROLIN_LAYOUTS.includes(value.nkLayout)) return "Layout Ngobrolin tidak dikenal.";
   return null;
+}
+
+/** The page's title face (nkTitleFont); "" keeps the template's. Both renderers use it. */
+export function titleFontCss(font: NgobrolinTitleFont, inter: string): string {
+  if (font === "bricolage") return "h1,h1 strong,h1 em{font-family:'Bricolage Grotesque',sans-serif!important;font-style:normal!important;font-weight:800!important}h1 strong,h1 em{font-family:'EB Garamond',serif!important;font-style:italic!important;font-weight:500!important}";
+  if (font === "garamond") return "h1,h1 strong,h1 em{font-family:'EB Garamond',serif!important;font-style:italic!important;font-weight:600!important;letter-spacing:-.01em!important}";
+  if (font === "inter") return `h1,h1 strong,h1 em{font-family:${inter},Arial,sans-serif!important;font-style:normal!important;font-weight:700!important;letter-spacing:-.03em!important}`;
+  return "";
 }
 

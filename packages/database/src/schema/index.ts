@@ -349,6 +349,25 @@ export const jobs = mysqlTable("jobs", {
 ]);
 
 // 14b. transcripts — timed text for auto subtitles (speech) and music lyrics.
+/**
+ * Bedah: what was taken from a content's source article (fetched page, web check, AI), kept apart
+ * from the caption as material to develop the content with. One row per content.
+ */
+export const contentBriefs = mysqlTable("content_briefs", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  status: varchar("status", { length: 32 }).default("pending").notNull(), // 'pending' | 'ready' | 'failed'
+  sourceUrl: text("source_url"),
+  siteName: varchar("site_name", { length: 255 }),
+  /** ContentBrief from @mokusocial/shared (headline, summary, points, facts, quotes, images, web sources). */
+  data: json("data").$type<Record<string, any>>(),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [uniqueIndex("content_briefs_content_idx").on(table.contentId)]);
+
 export const transcripts = mysqlTable("transcripts", {
   id: varchar("id", { length: 128 }).primaryKey(),
   contentId: varchar("content_id", { length: 128 })

@@ -26,6 +26,7 @@ import { runLyricsResolveJob } from "./lyrics";
 import { workerLanes, type WorkerLane } from "./lanes";
 import { ensureVideoFrames } from "./video-frames";
 import { importLinkedMedia } from "./media-import";
+import { defaultBedahDeps, runBedah } from "./bedah";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -196,6 +197,10 @@ export class JobWorker {
     const storage = getStorageProvider();
 
     switch (jobType) {
+      case JobType.CONTENT_BEDAH: {
+        await runBedah(String(payload.contentId), await defaultBedahDeps());
+        return;
+      }
       case JobType.CONTENT_PROCESS: {
         const { contentId, forceRefresh = false } = payload;
         const [content] = await db

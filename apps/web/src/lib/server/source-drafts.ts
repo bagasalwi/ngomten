@@ -1,17 +1,38 @@
-import { contentEngine, markSourceDraftCreated, sourceDraftsInWorkspace } from "@mokusocial/content-engine";
+import { contentEngine, isTemplateEnabledInWorkspace, markSourceDraftCreated, sourceDraftsInWorkspace } from "@mokusocial/content-engine";
 import { itemToContentRequest } from "@mokusocial/source-adapters";
+import { JobType, siteNameFromUrl } from "@mokusocial/shared";
+import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
+import { buildRequestedOutputInputs, withSourceCredit } from "./output-plan";
 
 export const MAX_DRAFTS_PER_REQUEST = 10;
 
 export interface DraftToContentResult { id: string; contentId?: string; created?: boolean; error?: string }
 
 /**
- * Draft sumber items become content as a feed source would make them (a link that imports like
- * "Dari link", or text from the title and summary), created by the person who picked them. The
- * content is processed (and its caption written) like any new content. Per-source outputs are
- * not applied here: the person picks a template in the editor (or with Bedah).
+ * What the person chose in the "Jadikan konten" dialog: the template(s) to start with and whether
+ * to Bedah the article (read it, check it on the web, fill the pages and a brief with AI).
  */
-export async function draftsToContent(ids: string[], workspaceId: string, userId: string): Promise<DraftToContentResult[]> {
+export interface DraftPlan { outputs: OutputRequest[]; bedah: boolean }
+
+/** The dialog's choice, checked: image formats only, templates this workspace has switched on. */
+export async function readDraftPlan(body: any, workspaceId: string): Promise<DraftPlan | { error: string }> {
+  if (body?.outputs === undefined) return { outputs: [], bedah: false };
+  const parsed = parseOutputRequests(body.outputs);
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const outputs = parsed.requests.filter((request) => request.format !== "video");
+  for (const request of outputs) {
+    if (!(await isTemplateEnabledInWorkspace(workspaceId, request.templateId))) return { error: "Template yang dipilih sedang tidak aktif." };
+  }
+  return { outputs, bedah: body.bedah !== false };
+}
+
+/**
+ * Draft sumber items become content as a feed source would make them (a link that imports like
+ * "Dari link", or text from the title and summary), created by the person who picked them.
+ * With a plan, the chosen templates start right away (pages credited to the article's site) and a
+ * feed article is first read by Bedah (CONTENT_BEDAH), which hands over to the usual processing.
+ */
+export async function draftsToContent(ids: string[], workspaceId: string, userId: string, plan: DraftPlan = { outputs: [], bedah: false }, author = ""): Promise<DraftToContentResult[]> {
   const rows = await sourceDraftsInWorkspace(ids.slice(0, MAX_DRAFTS_PER_REQUEST), workspaceId);
   const results: DraftToContentResult[] = [];
   for (const id of ids.slice(0, MAX_DRAFTS_PER_REQUEST)) {
@@ -24,8 +45,17 @@ export async function draftsToContent(ids: string[], workspaceId: string, userId
         key: item.itemKey, url: item.url ?? undefined, title: item.title || item.url || "Tanpa judul",
         summary: item.summary ?? undefined, publishedAt: item.publishedAt ?? undefined,
       }, monitor.options as Record<string, any>);
-      const result = await contentEngine.createFromSource({ ...request, workspaceId, createdBy: userId });
+      const planned = plan.outputs.length > 0;
+      const result = await contentEngine.createFromSource({ ...request, workspaceId, createdBy: userId, ...(planned ? { enqueueProcessing: false } : {}) });
       await markSourceDraftCreated(item.id, result.content.id);
+      if (planned && result.created) {
+        const siteName = monitor.kind === "rss" ? siteNameFromUrl(item.url) : "";
+        const inputs = buildRequestedOutputInputs({ contentId: result.content.id, requests: plan.outputs, title: item.title || "", summary: "", author });
+        for (const input of inputs) await contentEngine.createOutput(withSourceCredit(input, siteName || undefined));
+        // A feed article is read first (Bedah); links and the rest go straight to processing.
+        const bedah = plan.bedah && monitor.kind === "rss" && request.sourceType === "text";
+        await contentEngine.enqueueJob(bedah ? JobType.CONTENT_BEDAH : JobType.CONTENT_PROCESS, { contentId: result.content.id });
+      }
       results.push({ id, contentId: result.content.id, created: result.created });
     } catch (error) {
       results.push({ id, error: (error instanceof Error ? error.message : String(error)).slice(0, 300) || "Konten gagal dibuat." });

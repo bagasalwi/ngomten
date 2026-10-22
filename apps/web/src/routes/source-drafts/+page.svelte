@@ -9,10 +9,16 @@
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { cn } from "$lib/utils.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import ScaledPreview from "$lib/components/ScaledPreview.svelte";
+  import EditorialPreview from "$lib/components/EditorialPreview.svelte";
+  import { templatesForFormat } from "$lib/output-formats";
+  import { imageDesignForTemplate, resolveTemplateConfig } from "@mokusocial/template-engine";
 
   type Draft = { id: string; monitorId: string; url: string | null; title: string | null; summary: string | null; publishedAt: string | null; status: string; contentId: string | null; createdAt: string; source: string; kind: string };
   type Status = "inbox" | "created" | "dismissed";
-  let { data }: { data: { drafts: Draft[]; total: number; monitorId: string; monitors: Array<{ id: string; label: string; inbox: number }>; canManageSources: boolean } } = $props();
+  type TemplateRow = { id: string; name: string; isActive: boolean; defaultConfig: Record<string, any> };
+  let { data }: { data: { drafts: Draft[]; total: number; monitorId: string; monitors: Array<{ id: string; label: string; inbox: number }>; canManageSources: boolean; templates: TemplateRow[] } } = $props();
 
   let status = $state<Status>("inbox");
   let monitorId = $state(untrack(() => data.monitorId));
@@ -54,10 +60,23 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   function search() { clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 300); }
 
-  async function toContent(ids: string[]) {
+  // --- "Jadikan konten": pick the template first, then Bedah (or skip and pick it in the editor) ---
+  let pickIds = $state<string[]>([]);
+  let pickOpen = $state(false);
+  let pickFormat = $state<"carousel" | "single">("carousel");
+  let pickTemplate = $state("");
+  let pickBedah = $state(true);
+  const pickChoices = $derived(templatesForFormat(pickFormat, data.templates).filter((template) => imageDesignForTemplate(template.id)));
+  $effect.pre(() => { if (!pickChoices.some((template) => template.id === pickTemplate)) pickTemplate = pickChoices[0]?.id || ""; });
+  const pickStyle = (id: string) => { const config = resolveTemplateConfig(id, data.templates.find((template) => template.id === id)?.defaultConfig) as Record<string, any>; return { ...config, ...(config.editorialStyle || {}) }; };
+  const pickRatio = (id: string) => `${pickStyle(id).width || 1080} / ${pickStyle(id).height || 1350}`;
+  function startToContent(ids: string[]) { pickIds = ids; pickOpen = true; }
+
+  async function toContent(ids: string[], plan: { outputs: Array<{ format: string; templateId: string }>; bedah: boolean } | null = null) {
     busy = true;
+    pickOpen = false;
     try {
-      const response = await fetch("/api/source-drafts/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      const response = await fetch("/api/source-drafts/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...(plan || {}) }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) { toast.error(body.error || "Konten gagal dibuat."); return; }
       const done = (body.results || []).filter((result: any) => result.contentId);
@@ -65,8 +84,9 @@
       drafts = drafts.filter((draft) => !done.some((result: any) => result.id === draft.id));
       total = Math.max(0, total - done.length);
       selected = selected.filter((id) => !done.some((result: any) => result.id === id));
-      if (done.length === 1) toast.success("Konten dibuat. Caption sedang ditulis.", { action: { label: "Buka", onClick: () => (location.href = `/content/${done[0].contentId}`) } });
-      else if (done.length) toast.success(`${done.length} konten dibuat. Caption sedang ditulis.`, { action: { label: "Lihat Konten", onClick: () => (location.href = "/content") } });
+      const doing = plan?.bedah ? "Artikel sedang dibedah, lalu caption ditulis." : "Caption sedang ditulis.";
+      if (done.length === 1) toast.success(`Konten dibuat. ${doing}`, { action: { label: "Buka", onClick: () => (location.href = `/content/${done[0].contentId}`) } });
+      else if (done.length) toast.success(`${done.length} konten dibuat. ${doing}`, { action: { label: "Lihat Konten", onClick: () => (location.href = "/content") } });
       if (failed.length) toast.error(`${failed.length} draft gagal: ${failed[0].error}`);
     } finally { busy = false; }
   }
@@ -125,7 +145,7 @@
     <div class={cn("bg-background/95 sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2", selected.length && "border-foreground/40 shadow-sm")}>
       <label class="flex items-center gap-2 text-sm"><Checkbox checked={allSelected} onCheckedChange={(on) => toggleAll(on === true)} aria-label="Pilih 10 teratas" />{selected.length ? `${selected.length} dipilih` : "Pilih"}</label>
       {#if selected.length}
-        <Button size="sm" disabled={busy} onclick={() => toContent(selected)}><Icon name="plus" size={15} />Jadikan konten ({selected.length})</Button>
+        <Button size="sm" disabled={busy} onclick={() => startToContent(selected)}><Icon name="plus" size={15} />Jadikan konten ({selected.length})</Button>
         <Button size="sm" variant="ghost" disabled={busy} onclick={() => setStatus(selected, "dismissed")}>Abaikan</Button>
       {/if}
     </div>
@@ -147,7 +167,7 @@
           </div>
           <div class="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-start">
             {#if status === "inbox"}
-              <Button size="sm" disabled={busy} onclick={() => toContent([draft.id])}>Jadikan konten</Button>
+              <Button size="sm" disabled={busy} onclick={() => startToContent([draft.id])}>Jadikan konten</Button>
               <Button size="sm" variant="ghost" disabled={busy} onclick={() => setStatus([draft.id], "dismissed")}>Abaikan</Button>
             {:else if status === "dismissed"}
               <Button size="sm" variant="outline" disabled={busy} onclick={() => setStatus([draft.id], "inbox")}>Kembalikan</Button>
@@ -167,3 +187,42 @@
     </p>
   {/if}
 </div>
+
+<Dialog.Root bind:open={pickOpen}>
+  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+    <Dialog.Header>
+      <Dialog.Title>Jadikan konten{pickIds.length > 1 ? ` (${pickIds.length})` : ""}</Dialog.Title>
+      <Dialog.Description>Pilih template dulu. Bedah membaca artikelnya, mengecek fakta di web, lalu mengisi teks dan gambar halaman.</Dialog.Description>
+    </Dialog.Header>
+    <div class="grid gap-4">
+      <div class="seg w-fit" role="group" aria-label="Format">
+        <button type="button" aria-pressed={pickFormat === "carousel"} onclick={() => (pickFormat = "carousel")}>Carousel</button>
+        <button type="button" aria-pressed={pickFormat === "single"} onclick={() => (pickFormat = "single")}>Gambar tunggal</button>
+      </div>
+      {#if pickChoices.length}
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Template">
+          {#each pickChoices as template (template.id)}
+            {@const design = imageDesignForTemplate(template.id)}
+            <button type="button" role="radio" aria-checked={pickTemplate === template.id} onclick={() => (pickTemplate = template.id)}
+              class={cn("bg-card hover:border-foreground/30 grid min-w-0 content-start gap-2 rounded-lg border p-2 text-left", pickTemplate === template.id && "border-foreground ring-foreground ring-1")}>
+              <span class="pointer-events-none block overflow-hidden rounded-md" aria-hidden="true">
+                <ScaledPreview baseWidth={240} ratio={pickRatio(template.id)}><EditorialPreview input={{ design: design as any, headline: "Judul berita di sini", category: "KULTUR", source: "Sumber", style: pickStyle(template.id) }} /></ScaledPreview>
+              </span>
+              <strong class="block truncate text-xs font-semibold">{template.name}</strong>
+            </button>
+          {/each}
+        </div>
+      {:else}
+        <p class="text-muted-foreground text-sm">Belum ada template {pickFormat === "carousel" ? "carousel" : "gambar tunggal"} yang aktif di workspace ini.</p>
+      {/if}
+      <label class="flex items-start gap-2 text-sm">
+        <Checkbox checked={pickBedah} onCheckedChange={(on) => (pickBedah = on === true)} class="mt-0.5" />
+        <span class="grid gap-0.5"><span class="font-medium">Bedah artikel dengan AI</span><span class="text-muted-foreground text-xs">Isi halaman dan gambar diambil dari artikel, fakta dicek di web. Bahan dari artikel disimpan terpisah dari caption di tab Sumber.</span></span>
+      </label>
+    </div>
+    <Dialog.Footer class="gap-2">
+      <Button variant="ghost" disabled={busy} onclick={() => toContent(pickIds)}>Lewati, pilih template nanti</Button>
+      <Button disabled={busy || !pickTemplate} onclick={() => toContent(pickIds, { outputs: [{ format: pickFormat, templateId: pickTemplate }], bedah: pickBedah })}><Icon name="plus" size={15} />Buat konten</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>

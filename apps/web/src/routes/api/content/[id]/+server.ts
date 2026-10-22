@@ -3,7 +3,8 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { WorkIdentitySchema } from "@mokusocial/shared";
 import { contentEngine } from "@mokusocial/content-engine";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, asc, inArray } from "drizzle-orm";
+import { loadContentBrief } from "$lib/server/content-brief";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
@@ -62,9 +63,14 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     ? { ...asset, originalFilename: `${safeVideoFilename || `video-${asset.outputId || asset.id}`}.${asset.mimeType === "video/webm" ? "webm" : "mp4"}` }
     : asset);
 
+  // Bedah fills pages in the background: the page's poll takes the slides and the brief too.
+  const slides = outputs.length ? await db.select().from(schema.carouselSlides).where(inArray(schema.carouselSlides.outputId, outputs.map((output) => output.id))).orderBy(asc(schema.carouselSlides.position)) : [];
+  const brief = await loadContentBrief(params.id);
   return json({
     content,
     outputs,
+    slides,
+    brief,
     assets: namedAssets,
     captions,
     metadata,
