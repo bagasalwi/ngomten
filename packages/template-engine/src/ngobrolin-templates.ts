@@ -71,6 +71,29 @@ export function ngobrolinPhotoAspect(layout: NgobrolinFotoLayout, slideType?: st
   return frames[layout];
 }
 
+/**
+ * The title's size (px on the 1080 canvas) each frame was drawn with; 0 = the page has no title
+ * (Dulu vs sekarang only has photo labels). The editor's "Ukuran judul" starts here.
+ */
+export function ngobrolinHeadlineSize(layout: NgobrolinLayout, slideType?: string, itemPhoto?: NgobrolinItemPhoto): number {
+  const page = slideType === "quote" || slideType === "closing" || slideType === "cover" || !slideType ? slideType || "cover" : "item";
+  if (layout === "carousel") return page === "cover" ? 148 : page === "item" ? 101 : page === "quote" ? 121 : 135;
+  if (layout === "carousel-foto") return page === "cover" || page === "closing" ? 96 : page === "quote" ? 56 : 72;
+  const sizes: Record<Exclude<NgobrolinLayout, "carousel" | "carousel-foto">, number> = {
+    kabar: 95, kutipan: 115, hottake: 155, peringkat: 101, versus: 115,
+    "berita-penuh": 84, "berita-atas": 80, "fakta-angka": 56, "fakta-gelembung": 56, "dulu-sekarang": 0,
+    "reels-review": 110, "reels-ngobrol": 110, "reels-kenapa": 96,
+  };
+  void itemPhoto;
+  return sizes[layout];
+}
+
+/** The page's own title size (headline.fontSize, set in the editor), else the frame's. */
+export function ngobrolinTitlePx(style: Record<string, any> | undefined, fallback: number): number {
+  const value = Number(style?.headline?.fontSize);
+  return Number.isFinite(value) && value >= 10 && value <= 300 ? value : fallback;
+}
+
 /** Top-right label colour: auto keeps each Figma frame's own; the rest follow the pillar. */
 export type NgobrolinLabel = "auto" | "kunyit" | "jambu" | "merah" | "krem";
 export const NGOBROLIN_LABEL_COLORS: Record<NgobrolinLabel, string> = { auto: "Ikuti template", kunyit: "Kunyit", jambu: "Jambu", merah: "Merah cabai", krem: "Krem" };

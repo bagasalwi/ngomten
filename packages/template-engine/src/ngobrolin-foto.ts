@@ -3,7 +3,7 @@ import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
 import { INTER_FONT_FACE } from "./fonts/inter";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import {
-  NGOBROLIN_PALETTES, ngobrolinItemPhoto, resolveNgobrolinStyle,
+  NGOBROLIN_PALETTES, ngobrolinItemPhoto, ngobrolinTitlePx, resolveNgobrolinStyle,
   type NgobrolinFotoLayout, type NgobrolinLabel, type NgobrolinPalette,
 } from "./ngobrolin-templates";
 
@@ -100,6 +100,8 @@ function photo(slots: Slots, image: Photo, geometry: string, bubble = false): st
 export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   const s = resolveNgobrolinStyle(input.style);
   const p = NGOBROLIN_PALETTES[s.palette];
+  /** The title's size: the page's own (editor "Ukuran judul") or the frame's. */
+  const title = (px: number) => ngobrolinTitlePx(input.style, px);
   const reels = input.layout.startsWith("reels-");
   const height = reels ? 1920 : 1440;
   const top = reels ? 320 : 80;
@@ -130,7 +132,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
       ${cover ? number(p, input) : label(p, "KABAR KULTUR", "merah", s.label, top)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(80)};width:${u(920)};max-height:${u(1128)};padding:${u(48)};gap:${u(cover ? 20 : 24)};background:${p.utama};color:${onRed}">
         ${meta ? `<p class="meta" style="color:${softOnRed}">${esc(meta)}</p>` : ""}
-        <h1 class="hs" style="font-size:${t(cover ? 96 : 84)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(cover ? 96 : 84))}">${headline}</h1>
         ${cover ? `<p class="swipe">${esc(summary || "Geser →")}</p>` : ""}
       </div>`;
   } else if (layout === "berita-atas") {
@@ -140,7 +142,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
       ${label(p, "KABAR KULTUR", "merah", s.label, top)}
       <div class="col fit" style="left:${u(80)};top:${u(880)};bottom:${u(80)};width:${u(920)};gap:${u(28)};color:${p.arang}">
         ${badge ? `<p class="meta" style="color:${p.utama}">${esc(badge)}</p>` : ""}
-        <h1 class="hs" style="font-size:${t(80)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(80))}">${headline}</h1>
         ${summary ? `<p class="isi" style="color:${p.muted}">${esc(summary)}</p>` : ""}
         ${sourceLine}
       </div>`;
@@ -151,7 +153,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
       ${label(p, badge || "FAKTA", "kunyit", s.label, top)}
       <div class="col fit" style="left:${u(80)};top:${u(930)};bottom:${u(80)};width:${u(920)};gap:${u(20)};color:${p.krem}">
         ${summary ? `<p class="angka" style="color:${p.accentOnArang}">${esc(summary)}</p>` : ""}
-        <h1 class="hs" style="font-size:${t(56)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(56))}">${headline}</h1>
         ${source ? `<p class="src" style="color:${SOFT_ON_DARK}">Sumber: ${esc(source)}</p>` : ""}
       </div>`;
   } else if (layout === "fakta-gelembung" || (layout === "carousel-foto" && slide === "quote")) {
@@ -162,7 +164,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
       ${layout === "carousel-foto" ? number(p, input) : label(p, badge || "FAKTA", "krem", s.label, top)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(80)};width:${u(920)};max-height:${u(276)};gap:${u(12)};color:${onRed}">
         <p class="opener" style="color:${softOnRed}">${esc(summary || "Tahukah kamu?")}</p>
-        <h1 class="hs" style="font-size:${t(56)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(56))}">${headline}</h1>
       </div>`;
   } else if (layout === "dulu-sekarang") {
     // 14:51 Fakta · Dulu vs Sekarang: two photos split by 8 px of charcoal, a label on each, "vs" on the seam.
@@ -183,7 +185,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
       ? `${photo(slots, { ...main, label: "Foto kiri" }, box(0, 0, 536, 960))}${photo(slots, { ...second, label: "Foto kanan" }, box(544, 0, 536, 960))}`
       : photo(slots, main, box(0, 0, 1080, full ? 1440 : 900));
     const text = `<p class="item-n" style="color:${accent}">${pad((input.slideNumber || 2) - 1)}</p>
-        <h1 class="hserif" style="font-size:${t(72)};color:${ink}">${headline}</h1>
+        <h1 class="hserif" style="font-size:${t(title(72))};color:${ink}">${headline}</h1>
         ${summary ? `<p class="isi" style="color:${full ? SOFT_ON_DARK : p.muted}">${esc(summary)}</p>` : ""}
         ${source ? `<p class="src" style="color:${full ? SOFT_ON_DARK : SOURCE_ON_LIGHT}">${esc(source)}</p>` : ""}`;
     parts = `${photos}${number(p, input)}
@@ -195,7 +197,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
     accent = p.accentOnArang;
     parts = `${photo(slots, main, box(80, 200, 559.52, 538), true)}${number(p, input)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(80)};width:${u(920)};max-height:${u(560)};gap:${u(40)};color:${p.krem}">
-        <h1 class="hs" style="font-size:${t(96)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(96))}">${headline}</h1>
         <span class="button" style="background:${p.utama};color:${p.onUtama}">${esc(summary || "Simpan & bagikan")}</span>
       </div>`;
   } else if (layout === "reels-review") {
@@ -204,7 +206,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
     parts = `${photo(slots, main, box(0, 0, 1080, 1920))}
       ${label(p, badge || "FILM", "kunyit", s.label, top)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(420)};width:${u(920)};max-height:${u(1068)};padding:${u(48)};gap:${u(16)};background:${p.utama};color:${onRed}">
-        <h1 class="hs" style="font-size:${t(110)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(110))}">${headline}</h1>
         ${summary ? `<p class="hserif" style="font-size:${t(64)};line-height:1.2">${formatEditorialText(summary)}</p>` : ""}
       </div>`;
   } else if (layout === "reels-ngobrol") {
@@ -213,7 +215,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
     parts = `${photo(slots, main, box(140, 480, 799.76, 769), true)}
       ${label(p, badge || "NGOBROL BARENG", "jambu", s.label, top)}
       <div class="panel fit center" style="left:${u(80)};bottom:${u(420)};width:${u(920)};max-height:${u(250)};gap:${u(16)};color:${p.krem}">
-        <h1 class="guest" style="font-size:${t(110)}">${headline}</h1>
+        <h1 class="guest" style="font-size:${t(title(110))}">${headline}</h1>
         ${summary ? `<p class="topic" style="color:${SOFT_ON_DARK}">${esc(summary)}</p>` : ""}
       </div>`;
   } else {
@@ -222,7 +224,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
     parts = `${photo(slots, main, box(0, 0, 1080, 1060))}
       ${label(p, badge || "KENAPA SIH?", "kunyit", s.label, top)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(420)};width:${u(920)};max-height:${u(400)};color:${p.arang}">
-        <h1 class="hs" style="font-size:${t(96)}">${headline}</h1>
+        <h1 class="hs" style="font-size:${t(title(96))}">${headline}</h1>
       </div>`;
   }
 

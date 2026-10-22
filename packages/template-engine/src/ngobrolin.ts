@@ -18,7 +18,7 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
  * by ngobrolin-foto.ts.
  */
 export * from "./ngobrolin-templates";
-import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
+import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
 import { renderNgobrolinFotoHtml } from "./ngobrolin-foto";
 
 /** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
@@ -100,6 +100,8 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
   const s = resolveNgobrolinStyle(input.style);
   const p = NGOBROLIN_PALETTES[s.palette];
   const layout = input.layout;
+  /** The title's size: the page's own (editor "Ukuran judul") or the canvas's. */
+  const title = (px: number) => ngobrolinTitlePx(input.style, px);
   const type = layout === "carousel" ? (["cover", "quote", "closing"].includes(input.slideType || "cover") ? input.slideType || "cover" : "item") : "single";
   const g = ground(layout, type === "item" ? "textImage" : input.slideType);
   const bg = g === "utama" ? p.utama : g === "arang" ? p.arang : g === "sorot" ? p.sorot : layout === "kabar" ? "#FFFFFF" : p.krem;
@@ -120,35 +122,35 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
     body = `<div class="col gap-47">
       ${badge ? `<span class="kicker">${esc(badge)}</span>` : ""}
       ${photo(input, slots, "kabar-photo", "[FOTO BERITA]")}
-      <h1 class="h-sans fit" style="font-size:${t(95)};line-height:.95;letter-spacing:-.035em">${headline}</h1>
+      <h1 class="h-sans fit" style="font-size:${t(title(95))};line-height:.95;letter-spacing:-.035em">${headline}</h1>
       ${summary || source ? `<p class="summary" style="color:${p.muted}">${esc(summary)}${source ? `${summary ? " " : ""}<span class="source">Sumber: ${esc(source)}</span>` : ""}</p>` : ""}
     </div>`;
   } else if (layout === "kutipan") {
     right = pill(badge || "KUTIPAN", p.arang, p.sorot);
     body = `<div class="col center gap-54">
       <span class="mark" aria-hidden="true" style="color:${p.utama}">&#8220;</span>
-      <h1 class="h-serif fit" style="font-size:${t(115)};line-height:1.02">${headline}</h1>
+      <h1 class="h-serif fit" style="font-size:${t(title(115))};line-height:1.02">${headline}</h1>
       ${summary || source || input.imageUrl ? `<div class="who">${input.imageUrl || slots.on ? photo(input, slots, "avatar", "") : ""}<div class="who-text">${summary ? `<strong class="subtitle">${esc(summary)}</strong>` : ""}${source ? `<span class="source">${esc(source)}</span>` : ""}</div></div>` : ""}
     </div>`;
   } else if (layout === "hottake") {
     right = `<span class="pill badge serif-pill" style="background:${p.krem};color:${p.utama}">${esc(badge || "Hot take")}</span>`;
     body = `<div class="col between">
       <span></span>
-      <h1 class="h-sans fit" style="font-size:${t(155)};line-height:.9;letter-spacing:-.045em">${headline}</h1>
+      <h1 class="h-sans fit" style="font-size:${t(title(155))};line-height:.9;letter-spacing:-.045em">${headline}</h1>
       ${summary ? `<span class="summary strong-line">${esc(summary)}</span>` : "<span></span>"}
     </div>`;
   } else if (layout === "peringkat") {
     right = pill(badge, p.sorot, p.arang);
     const rows = listRows(summary);
     body = `<div class="col gap-40">
-      <h1 class="h-sans fit" style="font-size:${t(101)};line-height:.94;letter-spacing:-.04em">${headline}</h1>
+      <h1 class="h-sans fit" style="font-size:${t(title(101))};line-height:.94;letter-spacing:-.04em">${headline}</h1>
       <ol class="rank summary">${rows.map((row, index) => `<li style="${index === 0 ? `background:${p.utama};color:${p.onUtama}` : "background:#FFFFFF"}"><span class="rank-n" style="color:${index === 0 ? p.onUtama : p.utama}">${index + 1}</span><span>${esc(row)}</span></li>`).join("")}</ol>
     </div>`;
   } else if (layout === "versus") {
     right = pill(badge || "VERSUS", p.krem, p.arang);
     return documentHtml(p, s, `<main class="nk vs" data-design="ngobrolin" style="background:${p.arang};color:${p.krem}">
-      <div class="vs-half vs-a" style="background:${p.utama};color:${p.onUtama}"><span class="vs-team">TIM A</span><h1 class="h-sans fit" style="font-size:${t(115)}">${headline}</h1></div>
-      <div class="vs-half vs-b"><span class="vs-team" style="color:${p.sorot}">TIM B</span><p class="h-sans subtitle fit" style="font-size:${t(115)}">${formatEditorialText(summary)}</p>${source ? `<span class="source" style="color:${p.krem};opacity:.8">${esc(source)}</span>` : ""}</div>
+      <div class="vs-half vs-a" style="background:${p.utama};color:${p.onUtama}"><span class="vs-team">TIM A</span><h1 class="h-sans fit" style="font-size:${t(title(115))}">${headline}</h1></div>
+      <div class="vs-half vs-b"><span class="vs-team" style="color:${p.sorot}">TIM B</span><p class="h-sans subtitle fit" style="font-size:${t(title(115))}">${formatEditorialText(summary)}</p>${source ? `<span class="source" style="color:${p.krem};opacity:.8">${esc(source)}</span>` : ""}</div>
       <span class="vs-badge" style="background:${p.label};color:${p.labelText}">vs</span>
       <div class="slot-left logo">${logoHtml(p, "utama", s.logo)}</div>
       <div class="slot-right">${right}</div>
@@ -157,7 +159,7 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
     right = number ? `<span class="number">${esc(number)}</span>` : "";
     body = `<div class="col between">
       ${badge ? `<span class="pill badge inline" style="background:${p.label};color:${p.labelText}">${esc(badge)}</span>` : "<span></span>"}
-      <h1 class="h-sans fit" style="font-size:${t(148)};line-height:.92;letter-spacing:-.045em">${headline}</h1>
+      <h1 class="h-sans fit" style="font-size:${t(title(148))};line-height:.92;letter-spacing:-.045em">${headline}</h1>
       <span class="swipe">${esc(summary || "Geser →")}</span>
     </div>`;
   } else if (type === "item") {
@@ -165,7 +167,7 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
     body = `<div class="col gap-47">
       <span class="item-n" style="color:${p.utama}">${pad((input.slideNumber || 2) - 1)}</span>
       ${photo(input, slots, "item-photo", "[POSTER / STILL]")}
-      <h1 class="h-serif fit" style="font-size:${t(101)};line-height:1;font-weight:600">${headline}</h1>
+      <h1 class="h-serif fit" style="font-size:${t(title(101))};line-height:1;font-weight:600">${headline}</h1>
       ${summary ? `<p class="summary" style="color:${p.muted}">${esc(summary)}</p>` : ""}
       ${source ? `<span class="source" style="color:${p.muted}">${esc(source)}</span>` : ""}
     </div>`;
@@ -173,14 +175,14 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
     right = number ? `<span class="number">${esc(number)}</span>` : "";
     body = `<div class="col between">
       <span class="kicker caps">${esc(badge || "FAKTA SERU")}</span>
-      <h1 class="h-serif fit" style="font-size:${t(121)};line-height:1.02">${headline}</h1>
+      <h1 class="h-serif fit" style="font-size:${t(title(121))};line-height:1.02">${headline}</h1>
       ${source || summary ? `<span class="source strong-line">${esc(source ? `Sumber: ${source}` : summary)}</span>` : "<span></span>"}
     </div>`;
   } else {
     right = number ? `<span class="number">${esc(number)}</span>` : "";
     body = `<div class="col between">
       <span></span>
-      <h1 class="h-sans fit" style="font-size:${t(135)};line-height:.94;letter-spacing:-.04em">${headline}</h1>
+      <h1 class="h-sans fit" style="font-size:${t(title(135))};line-height:.94;letter-spacing:-.04em">${headline}</h1>
       ${summary ? `<span class="pill cta" style="background:${p.utama};color:${p.onUtama}">${esc(summary)}</span>` : "<span></span>"}
     </div>`;
   }

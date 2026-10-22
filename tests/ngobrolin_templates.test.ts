@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, getBuiltInTemplateDefaults, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinItemPhoto,
+  EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, getBuiltInTemplateDefaults, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinHeadlineSize, ngobrolinItemPhoto,
   renderImageSlideHtml, renderNgobrolinHtml, templateRegistry, validateEditorialStyleOverrides,
 } from "../packages/template-engine/src/index";
 import { SOCIAL_LIMITS, validateSocialMedia } from "../packages/shared/src/social-limits";
@@ -128,4 +128,18 @@ test("a new Ngobrolin carousel starts with its five pages and takes the source p
   expect(many[0].content.title).toBe("Judul");
   // Other designs keep one slide per source image.
   expect(plan("tmpl_mokultur_white_images", ["a", "b", "c"]).length).toBe(3);
+});
+
+test("the page's title size (headline.fontSize) replaces the frame's, in both families", () => {
+  const size = (slug: string, slideType: string, fontSize?: number) => renderImageSlideHtml({ design: "ngobrolin", slideType, content: { title: "Judul", heading: "Judul", cta: "Ajak", quote: "Q" }, images: {}, style: style(slug, fontSize ? { headline: { fontSize, autoFit: true } } : {}) } as any);
+  const px = (n: number) => `calc(var(--k, 1) * ${+(n / 10.8).toFixed(4)}cqw)`;
+  expect(ngobrolinHeadlineSize("berita-atas")).toBe(80);
+  expect(ngobrolinHeadlineSize("carousel-foto", "textImage")).toBe(72);
+  expect(ngobrolinHeadlineSize("carousel", "closing")).toBe(135);
+  expect(ngobrolinHeadlineSize("dulu-sekarang")).toBe(0);
+  expect(size("ngobrolin-berita-atas", "cover")).toContain(`font-size:${px(80)}`);
+  expect(size("ngobrolin-berita-atas", "cover", 60)).toContain(`font-size:${px(60)}`);
+  expect(size("ngobrolin-carousel-foto", "textImage", 90)).toContain(`font-size:${px(90)}`);
+  expect(size("ngobrolin-kabar", "cover", 70)).toContain(`font-size:${px(70)}`);
+  expect(size("ngobrolin-kabar", "cover")).toContain(`font-size:${px(95)}`);
 });

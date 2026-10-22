@@ -33,7 +33,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, type NgobrolinItemPhoto } from "@mokusocial/template-engine";
+  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, type NgobrolinItemPhoto } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
   const workspaceBrand = useWorkspaceBrand();
@@ -170,8 +170,19 @@
           ...(currentSlide.styleOverrides?.editorialStyle || {}),
         }, design || "classic"),
         variantId: currentSlide.styleOverrides?.variantId || output.config?.variantId,
+        ...(nkTitleSize ? { headline: { ...resolveEditorialStyles({ ...(output.config?.editorialStyle || {}), ...(currentSlide.styleOverrides || {}) }, design || "classic").headline, fontSize: nkTitleSize.value, autoFit: nkTitleSize.auto } } : {}),
       }
     : {};
+  // Ngobrolin draws its own titles: the size is the page's (headline.fontSize) or the frame's, and
+  // palette or logo changes must not save another design's default size with the page.
+  $: nkTitleDefault = isNgobrolin && nkLayout && currentSlide ? ngobrolinHeadlineSize(nkLayout, currentSlide.templateSlideType, nkItemPhoto) : 0;
+  $: nkTitleStyle = { ...(output?.config?.editorialStyle?.headline || {}), ...(currentSlide?.styleOverrides?.headline || {}) };
+  $: nkTitleSize = nkTitleDefault ? { value: ngobrolinTitlePx({ headline: nkTitleStyle }, nkTitleDefault), min: Math.round(nkTitleDefault * 0.5), max: Math.round(nkTitleDefault * 1.5), auto: nkTitleStyle.autoFit !== false } : undefined;
+  function setNkTitle(patch: Record<string, unknown>) {
+    if (!currentSlide) return;
+    const styleOverrides = currentSlide.styleOverrides || {};
+    void handleUpdateSlideStyle({ ...styleOverrides, headline: { ...(styleOverrides.headline || {}), ...patch } });
+  }
 
   function selectAdjacentSlide(offset: number) {
     const next = currentSlides[slideIndex + offset];
@@ -972,7 +983,8 @@
                 emphasis="huruf tebal berwarna penekanan"
                 hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
-                advanced={design && !isLayers ? titleAdvanced : undefined}
+                advanced={design && !isLayers && !isNgobrolin ? titleAdvanced : undefined}
+                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
               />
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label" data-task="teks">Fakta singkat
@@ -988,7 +1000,8 @@
             {:else if currentSlide.templateSlideType === "textImage"}
               <TitleField id="slide-field-4" label="Judul halaman" rows={2} maxLength={160}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
-                emphasis="huruf tebal" advanced={design ? titleAdvanced : undefined} />
+                emphasis="huruf tebal" advanced={design && !isNgobrolin ? titleAdvanced : undefined}
+                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <label for="slide-field-5" class="ins-label" data-task="teks">Isi
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
@@ -1012,7 +1025,8 @@
               {/if}
             {:else if currentSlide.templateSlideType === "quote"}
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
-                value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design ? titleAdvanced : undefined} />
+                value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && !isNgobrolin ? titleAdvanced : undefined}
+                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               {#if nkFoto !== "carousel-foto"}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
                 <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="{ui.input}" />
@@ -1023,7 +1037,8 @@
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
               <TitleField id="slide-field-10" label="Ajakan" rows={2} maxLength={120}
-                value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design ? titleAdvanced : undefined} />
+                value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && !isNgobrolin ? titleAdvanced : undefined}
+                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <label for="slide-field-11" class="ins-label" data-task="teks">{isNgobrolin ? "Tombol" : "Akun media sosial"}
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
