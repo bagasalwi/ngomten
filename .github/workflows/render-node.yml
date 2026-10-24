@@ -67,7 +67,7 @@ jobs:
           curl -fsSL -o ffmpeg-archive "$url"
           mkdir ffmpeg-dist
           if [[ "${{ matrix.ffmpeg_asset }}" == *.zip ]]; then unzip -q ffmpeg-archive -d ffmpeg-dist; else tar -xf ffmpeg-archive -C ffmpeg-dist; fi
-          bin=$(find ffmpeg-dist -type f -name "ffmpeg${{ matrix.ext }}" | head -1)
+          bin=$(find ffmpeg-dist -type f -name "ffmpeg${{ matrix.ext }}" -print -quit)
           cp "$bin" apps/render-node-desktop/src-tauri/binaries/mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }}
           chmod +x apps/render-node-desktop/src-tauri/binaries/*
 
@@ -75,7 +75,7 @@ jobs:
         run: |
           cd apps/render-node-desktop/src-tauri/binaries
           ./mokusocial-render-node-${{ matrix.triple }}${{ matrix.ext }} --version
-          ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -version | head -1
+          ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -version | sed -n 1p
           ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -filters | grep -E "^ ... ass " 
           ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -encoders | grep libx264
 

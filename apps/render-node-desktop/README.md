@@ -26,3 +26,17 @@ Without the app: `bun apps/render-node/src/main.ts --connect <server> <token>` w
 3. The code: GitHub → bagasalwi/mokusocial → branch `render-node` → Code → Download ZIP, extract.
 4. In the extracted folder: `powershell -ExecutionPolicy Bypass -File apps\render-node-desktop\build-windows.ps1`
 5. The installer: `apps\render-node-desktop\src-tauri\target\release\bundle\nsis\Mokusocial Render_1.0.0_x64-setup.exe`.
+
+## Ubuntu (22.04 or newer)
+
+Without the app (simplest; Ubuntu's ffmpeg has libx264 and libass):
+`sudo apt install ffmpeg`, install Bun (`curl -fsSL https://bun.sh/install | bash`), then
+`bun apps/render-node/src/main.ts --connect <server> <token>` once and `bun apps/render-node/src/main.ts`
+afterwards (it keeps the address and token in ~/.config/mokusocial-render/config.json).
+
+The tray app (.deb):
+1. `sudo apt install build-essential curl libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
+2. Rust: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`; Bun as above; open a new terminal.
+3. `bash apps/render-node-desktop/build-linux.sh`
+4. `sudo apt install ./apps/render-node-desktop/src-tauri/target/release/bundle/deb/*.deb`, then open
+   "Mokusocial Render" from the app menu.
