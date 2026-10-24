@@ -158,9 +158,9 @@
     { tag: "Team", title: "Workspaces and roles", text: "Each client gets a private workspace. Admins and creators only see their own content." },
   ];
   const publishing = [
-    { title: "Instagram and TikTok", text: "Photo, carousel, Reels, video and Story. Add collaborators and schedule up to 90 days ahead." },
+    { title: "Instagram and TikTok", text: "Photo, Reels, video and Story. Add collaborators and schedule up to 90 days ahead." },
     { title: "Your Facebook Pages, saved", text: "Save the Pages you share to once, then pick one per post." },
-    { title: "Music on photos and carousels", text: "Search Instagram's library and choose the 30 seconds that play." },
+    { title: "Music on photos", text: "Search Instagram's library and choose the 30 seconds that play." },
     { title: "Nothing gets lost", text: "If a login expires, posts wait and go out together once you reconnect." },
     { title: "Link in bio", text: "A public page per workspace with your links and latest posts." },
   ];
@@ -335,7 +335,7 @@
           </ul>
           <!-- The composer, drawn: what one post sends where. -->
           <div class="post-mock" aria-label="Publish dialog example" role="img">
-            <div class="post-mock__head"><strong>Publish</strong><span class="mono small muted">Carousel · 6 slides</span></div>
+            <div class="post-mock__head"><strong>Publish</strong><span class="mono small muted">Photo · 4:5</span></div>
             <div class="post-mock__targets">
               <span class="post-mock__target"><span class="tick" aria-hidden="true">✓</span>Instagram<span class="muted">@yourbrand</span></span>
               <span class="post-mock__target"><span class="tick" aria-hidden="true">✓</span>TikTok<span class="muted">@yourbrand</span></span>

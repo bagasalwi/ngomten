@@ -114,6 +114,12 @@ Password login:
   story uploads have no Facebook parameters. Destinations can be saved on the Instagram account
   (`social_accounts.metadata.facebookPages`, `PUT /api/social/accounts/[id]/facebook-pages`, any
   member); the last one used (`facebookLast`) is preselected.
+- **Carousels are paused (24 Oct 2026):** every Instagram carousel sent through instagrapi
+  (`media/configure_sidecar/`) came back `login_required` within ~20 s and Instagram ended the
+  account's session each time (4 of 4, with and without music; photos, Reels and Stories 9 of 9
+  fine). `INSTAGRAM_CAROUSELS_PAUSED` (shared/social-limits.ts) refuses them in the composer and the
+  server, and the worker fails any queued one without sending it. Do not re-enable without a test
+  account.
 - **Music (feed photo, carousel):** the composer searches Instagram's library through
   `POST /ig/music/search` (instagrapi `search_music`, raw `music/search_v2/` as a fallback) with the
   account's session. The chosen track goes in the target's `options.music` (asset and cluster ids,

@@ -3,6 +3,7 @@ import { and, count, eq, gte, inArray, lt, min } from "drizzle-orm";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType } from "@mokusocial/shared";
+import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
 import { renderShareStory } from "@mokusocial/image-renderer";
 import { runRenderProcess } from "../../video-renderer/src/process";
 import {
@@ -58,6 +59,12 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     return "fail:workspace";
   }
   const platform = target.platform as SocialPlatform;
+  // Instagram carousels are paused (INSTAGRAM_CAROUSEL_PAUSED): sending one ends the account's session.
+  if (INSTAGRAM_CAROUSELS_PAUSED && platform === "instagram" && target.options?.kind === "carousel") {
+    await repo.updateTarget(target.id, { status: "failed", error: INSTAGRAM_CAROUSEL_PAUSED });
+    await repo.settlePost(post.id);
+    return "fail:carousel-paused";
+  }
   if (!account.secretData || account.status === "needs_login" || account.status === "disconnected") {
     // Held for the account (nothing was sent): retried together once the account is back.
     await repo.updateTarget(target.id, { status: "needs_action", error: "Akun perlu dihubungkan ulang di halaman Akun publikasi, lalu coba lagi.", responseMetadata: { held: "account" } });

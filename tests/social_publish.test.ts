@@ -65,7 +65,8 @@ describe("media limits", () => {
   test("Instagram photo, carousel, reels and story", () => {
     expect(validateSocialMedia("instagram", "photo", [jpg], "Halo")).toEqual([]);
     expect(validateSocialMedia("instagram", "photo", [{ ...jpg, width: 1080, height: 1920 }], "")).toHaveLength(1); // taller than 4:5
-    expect(validateSocialMedia("instagram", "carousel", [jpg], "")[0]).toContain("2–20");
+    // Paused: sending a carousel ends the account's Instagram session (INSTAGRAM_CAROUSEL_PAUSED).
+    expect(validateSocialMedia("instagram", "carousel", [jpg, jpg], "")[0]).toContain("Carousel Instagram sementara dimatikan");
     expect(validateSocialMedia("instagram", "reels", [mp4], "")).toEqual([]);
     expect(validateSocialMedia("instagram", "story", [{ ...mp4, duration: 75 }], "")[0]).toContain("1 menit");
     expect(validateSocialMedia("instagram", "photo", [jpg], "#a ".repeat(31))[0]).toContain("30 hashtag");
@@ -135,6 +136,14 @@ describe("publishing one target", () => {
     const { log, deps } = harness(bundle({ account: { workspaceId: "ws_b" } }), { outcome: "published" });
     expect(await publishTarget({ publicationId: "pub_1", workspaceId: "ws_a" }, deps)).toBe("fail:workspace");
     expect(log.calls).toHaveLength(0);
+  });
+
+  test("a queued or held Instagram carousel is never sent while carousels are paused", async () => {
+    const { log, deps } = harness(bundle({ target: { options: { kind: "carousel" } } }), { outcome: "published" });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("fail:carousel-paused");
+    expect(log.calls).toHaveLength(0);
+    expect(log.targets[0]).toMatchObject({ status: "failed" });
+    expect(log.targets[0].error).toContain("Carousel Instagram sementara dimatikan");
   });
 
   test("an account that needs a login waits for a person", async () => {

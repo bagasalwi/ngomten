@@ -362,6 +362,8 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   max 10); "Kelola Page tersimpan" (`<details>`) lists them with Hapus and adds one (Nama Page, ID,
   Page/Akun pribadi, "Simpan Page"). The composer starts from the destination the last post used,
   with the checkbox on.
+- **Carousel Instagram is paused** (`INSTAGRAM_CAROUSELS_PAUSED`): choosing Carousel for Instagram
+  shows the reason in "Belum bisa dikirim" (sending one ended the account's session every time).
 - **Musik** (Instagram, Foto or Carousel only): search Instagram's library (`/api/social/music/search`
   with the account's session), results with cover, artist · length, "Dengar" (preview) and "Pilih";
   the chosen track shows as a small card with Dengar/Hapus and a "Mulai dari" slider for the 30

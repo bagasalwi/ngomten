@@ -132,6 +132,14 @@ export function flattenForTiktok(caption: string): string {
 }
 
 /** Problems with this media for this platform and kind (empty = fine). Indonesian, one per issue. */
+/**
+ * Instagram carousels are paused (24 Oct 2026): every carousel sent through the private API
+ * (configure_sidecar) came back login_required and Instagram ended the account's session each time
+ * (4 of 4; photos, Reels and Stories 9 of 9 fine). Retrying would log the account out again.
+ */
+export const INSTAGRAM_CAROUSELS_PAUSED: boolean = true;
+export const INSTAGRAM_CAROUSEL_PAUSED = "Carousel Instagram sementara dimatikan: setiap carousel yang dikirim dari Mokusocial membuat Instagram mengeluarkan sesi akun. Unggah carousel langsung dari aplikasi Instagram; foto, Reels, video dan Story tetap bisa.";
+
 export function validateSocialMedia(platform: "instagram" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string): string[] {
   const problems: string[] = [];
   if (!files.length) return ["Pilih media untuk diunggah."];
@@ -143,6 +151,7 @@ export function validateSocialMedia(platform: "instagram" | "tiktok", kind: Soci
     if (caption.length > limits.caption.maxLength) problems.push(`TikTok: caption maksimal ${limits.caption.maxLength} karakter.`);
     return problems;
   }
+  if (kind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED) return [INSTAGRAM_CAROUSEL_PAUSED];
   const limits = SOCIAL_LIMITS.instagram;
   const rules = limits.kinds[kind];
   if (!rules) return [`Instagram: jenis post ${kind} tidak dikenal.`];
