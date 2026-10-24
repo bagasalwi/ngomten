@@ -55,6 +55,7 @@
     { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
     { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },
     { label: "Waitlist", href: "/waitlist", icon: "inbox", access: "appAdmin" },
+    { label: "Mesin render", href: "/render-nodes", icon: "monitor", access: "appAdmin" },
     { label: "Bank template", href: "/template-bank", icon: "bank", access: "appAdmin" },
     { label: "Pengaturan", href: "/settings", icon: "settings", access: "appAdmin" },
   ];

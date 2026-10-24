@@ -57,3 +57,8 @@ backups/
 .claude/
 .hermes/
 apps/web/scripts/.*.ts
+
+# Mokusocial Render desktop: Rust build output and the binaries CI drops next to the app
+apps/render-node-desktop/src-tauri/target/
+apps/render-node-desktop/src-tauri/gen/
+apps/render-node-desktop/src-tauri/binaries/

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mokusocial Render</title>
+<style>
+  :root{color-scheme:light dark;--ink:#141414;--paper:#fffffa;--muted:#5e5d55;--line:#e4e2d6;--kuning:#eeff33}
+  @media (prefers-color-scheme:dark){:root{--ink:#f6f5ee;--paper:#18181b;--muted:#a1a1aa;--line:#3f3f46}}
+  *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{display:grid;gap:18px;padding:22px}
+  h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+  p{margin:0}.muted{color:var(--muted);font-size:13px}
+  .status{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:12px}
+  .state{display:flex;align-items:center;gap:8px;font-weight:700}
+  .dot{width:10px;height:10px;border-radius:50%;background:#a1a1aa}
+  .dot[data-state=idle]{background:#16a34a}.dot[data-state=rendering]{background:#2563eb}.dot[data-state=paused]{background:#d97706}.dot[data-state=error],.dot[data-state=offline]{background:#dc2626}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar span{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
+  form{display:grid;gap:10px}label{display:grid;gap:4px;font-weight:600;font-size:13px}
+  input{height:38px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:13px ui-monospace,Consolas,monospace}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{height:38px;padding:0 16px;border:1px solid var(--ink);border-radius:8px;background:var(--ink);color:var(--paper);font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+  .error{color:#dc2626;font-size:13px;min-height:1em}
+  ul{margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+<main>
+  <div><h1>Mokusocial Render</h1><p class="muted">Meng-encode video Mokusocial di komputer ini. Tutup jendela ini: aplikasi tetap jalan di tray.</p></div>
+
+  <section class="status" aria-live="polite">
+    <div class="state"><span class="dot" id="dot"></span><span id="state">Menghubungkan…</span></div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <p class="muted" id="message"></p>
+    <div class="row"><button class="ghost" id="pause" type="button">Jeda</button></div>
+  </section>
+
+  <form id="connect">
+    <p class="muted">Buat token di Mokusocial: <b>Mesin render → Tambah mesin</b> (App Admin), lalu tempel di sini.</p>
+    <label>Alamat server<input id="server" placeholder="https://mokusocial.mokultur.com" autocomplete="off" required></label>
+    <label>Token<input id="token" placeholder="mrn_…" autocomplete="off" required></label>
+    <p class="error" id="error" role="alert"></p>
+    <div class="row"><button type="submit">Hubungkan</button></div>
+  </form>
+
+  <section><p class="muted" style="font-weight:700">Terakhir</p><ul class="muted" id="log"><li>Belum ada render.</li></ul></section>
+</main>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+  const LABEL = { idle: "Menunggu render", rendering: "Merender…", paused: "Dijeda", offline: "Server tidak terhubung", unconfigured: "Belum terhubung", error: "Bermasalah", connecting: "Menghubungkan…" };
+  let paused = false;
+  const $ = (id) => document.getElementById(id);
+  function show(status) {
+    if (!status || status.type !== "status") return;
+    paused = Boolean(status.paused);
+    $("dot").dataset.state = status.state;
+    $("state").textContent = status.state === "rendering" && Number.isFinite(status.progress) ? `Merender… ${status.progress}%` : (LABEL[status.state] || status.state);
+    $("bar").style.width = status.state === "rendering" ? `${status.progress || 0}%` : "0";
+    $("message").textContent = status.message || "";
+    $("pause").textContent = paused ? "Lanjutkan" : "Jeda";
+    $("connect").style.display = status.state === "unconfigured" || status.state === "error" ? "grid" : "none";
+  }
+  const log = [];
+  function remember(text) { log.unshift(`${new Date().toLocaleTimeString("id-ID")} · ${text}`); $("log").innerHTML = log.slice(0, 6).map((item) => `<li>${item.replace(/</g, "&lt;")}</li>`).join(""); }
+  listen("node-status", (event) => show(event.payload));
+  listen("node-event", (event) => {
+    const e = event.payload;
+    if (e.type === "done") remember(`Selesai dalam ${e.seconds} detik`);
+    if (e.type === "failed") remember(`Gagal (server mengambil alih): ${e.message}`);
+  });
+  invoke("last_status").then((line) => { try { show(JSON.parse(line)); } catch {} });
+  $("pause").addEventListener("click", () => invoke("set_paused", { paused: !paused }).catch((e) => ($("message").textContent = String(e))));
+  $("connect").addEventListener("submit", (event) => {
+    event.preventDefault();
+    $("error").textContent = "";
+    invoke("connect", { server: $("server").value, token: $("token").value })
+      .then(() => { $("token").value = ""; $("message").textContent = "Menghubungkan…"; })
+      .catch((e) => ($("error").textContent = String(e)));
+  });
+</script>
+</body>
+</html>

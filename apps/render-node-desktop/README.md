@@ -1,0 +1,17 @@
+# Mokusocial Render (desktop)
+
+A tray app for Windows and Linux that lets this computer encode Mokusocial's videos. The server
+prepares every render (overlays, subtitles, cover) and offers only the ffmpeg encode — the same
+command it would run — to an online render node; the node downloads the files it lacks (cached by
+sha256), runs ffmpeg and uploads the MP4. Nobody claims a task in 20 s, or the node stops
+reporting for 60 s: the server encodes it itself. See `apps/video-renderer/src/render-nodes.ts`.
+
+- `../render-node/src/main.ts` — the node (Bun, compiled to one executable, the app's sidecar).
+- `src-tauri/` — the tray app (Tauri 2): starts the node, restarts it, shows its status, passes
+  "connect", "pause" and "resume" to it. Closing the window keeps it in the tray.
+- `ui/index.html` — the window: status, pause, and the server address + token form.
+- Built by `.github/workflows/render-node.yml` (Windows NSIS installer, Linux .deb and AppImage)
+  with ffmpeg 7.1 GPL builds (BtbN) bundled next to the node.
+
+Use: Mokusocial → Mesin render (App Admin) → Tambah mesin → paste the address and token in the app.
+Without the app: `bun apps/render-node/src/main.ts --connect <server> <token>` with ffmpeg on PATH.

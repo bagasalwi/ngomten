@@ -500,3 +500,49 @@ export const layerTemplates = mysqlTable("layer_templates", {
 }, (table) => [
   index("layer_templates_workspace_idx").on(table.workspaceId, table.updatedAt),
 ]);
+
+/**
+ * Render nodes (0035): computers running the Mokusocial render app. A node authenticates with a
+ * token (only its sha256 is kept), reports itself every few seconds and may claim encode tasks.
+ */
+export const renderNodes = mysqlTable("render_nodes", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  tokenHash: varchar("token_hash", { length: 128 }).notNull(),
+  platform: varchar("platform", { length: 64 }),
+  version: varchar("version", { length: 64 }),
+  cores: int("cores"),
+  ffmpeg: varchar("ffmpeg", { length: 255 }),
+  paused: boolean("paused").default(false).notNull(),
+  lastSeenAt: timestamp("last_seen_at"),
+  tasksDone: int("tasks_done").default(0).notNull(),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("render_nodes_token_idx").on(table.tokenHash),
+]);
+
+/**
+ * Encode tasks (0035): the ffmpeg step of a server render offered to a render node. `spec` is what
+ * the node sees (the command with relative paths, the files with their sha256); `server_paths` maps
+ * those files to the server's own paths and never leaves the server.
+ */
+export const encodeTasks = mysqlTable("encode_tasks", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  renderId: varchar("render_id", { length: 128 }).notNull(),
+  outputId: varchar("output_id", { length: 128 }).notNull(),
+  status: varchar("status", { length: 32 }).default("queued").notNull(),
+  nodeId: varchar("node_id", { length: 128 }),
+  spec: json("spec").$type<Record<string, any>>().notNull(),
+  serverPaths: json("server_paths").$type<Record<string, string>>().notNull(),
+  progress: int("progress").default(0).notNull(),
+  error: text("error"),
+  leaseExpiresAt: timestamp("lease_expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  claimedAt: timestamp("claimed_at"),
+  completedAt: timestamp("completed_at"),
+}, (table) => [
+  index("encode_tasks_status_idx").on(table.status, table.createdAt),
+  index("encode_tasks_node_idx").on(table.nodeId),
+]);

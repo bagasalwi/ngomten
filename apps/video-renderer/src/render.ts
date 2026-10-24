@@ -11,6 +11,8 @@ import { isLayersReel } from "@mokusocial/template-engine";
 import { blurBackdropFilter } from "@mokusocial/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
 import { runRenderProcess } from "./process";
+import { encodeOnRenderNode } from "./render-nodes";
+import { getLibassFontsDir } from "./libass-fonts";
 import { copyStoredMediaToFile } from "./source-file";
 import { createRenderCover, defaultCoverDeps } from "./cover";
 import { applySubtitles } from "./subtitles";
@@ -519,8 +521,14 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
       // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
       if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
-      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) ? args : applyFfmpegResourceLimits(args),
-        { onProgress: renderProgressReporter(renderId, encodedSeconds(args, mediaDuration)) });
+      const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
+      const totalSeconds = encodedSeconds(encodeArgs, mediaDuration);
+      // A render node (the Mokusocial render app) may encode it with the very same command; else here.
+      const byNode = await encodeOnRenderNode(encodeArgs, {
+        tmpDir, output: tmpOut, renderId, outputId, duration: totalSeconds, fontsDir: await getLibassFontsDir(),
+        externals: [tmpMediaInput ? { path: tmpMediaInput, as: "media" } : null, reelsSecondaryInput ? { path: reelsSecondaryInput, as: "secondary" } : null].filter((item): item is { path: string; as: string } => Boolean(item)),
+      });
+      if (!byNode) await runRenderProcess("ffmpeg", encodeArgs, { onProgress: renderProgressReporter(renderId, totalSeconds) });
     }
 
     const storageKey = StoragePath.videoOutput(output.contentId, outputId, version, "mp4");

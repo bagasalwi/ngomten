@@ -43,6 +43,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     pathname === "/api/waitlist" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
+    // Render nodes (the Mokusocial render app) sign in with their own token, not a session.
+    pathname.startsWith("/api/render-nodes/node/") ||
     // Public link-in-bio pages of workspaces that switched theirs on.
     pathname.startsWith("/b/") ||
     pathname.startsWith("/logos/") ||

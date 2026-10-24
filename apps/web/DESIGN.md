@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -423,6 +423,15 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   description, account icons, full-width link buttons (`min-h-12`), then a 3-column grid of the
   last 12 published posts (3:4 thumbnails, platform icons, opening the post on Instagram or
   TikTok; Stories left out). Switched off, the address is a 404. Links must be http(s).
+
+## 12e. Mesin render (App Admin)
+
+- `/render-nodes` (sidebar "Mesin render", App Admin): the computers running the Mokusocial Render
+  app. A table (Nama, Status badge Menyala/Jeda/Mati/Dicabut, Komputer, Terakhir melapor, Selesai,
+  Cabut) and "Encode terakhir" (output link, status with %, mesin, lama encode). The page refreshes
+  every 10 s. "Tambah mesin" opens a dialog: name → the server address and the token (shown once,
+  copy buttons) with three numbered steps; "Unduh aplikasi" links to the GitHub releases.
+- The editor shows nothing new: a node's progress arrives as the same "Merender video di server… N%".
 
 ## 12d. Landing page (`/`, guests)
 

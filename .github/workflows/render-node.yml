@@ -1,0 +1,112 @@
+# Mokusocial Render (desktop): the tray app with the render node and ffmpeg, for Windows and Linux.
+# Runs on pushes to the render-node branch, on "render-node-v*" tags (which also publish a release)
+# and by hand. See apps/render-node-desktop/README.md.
+name: Mokusocial Render
+
+on:
+  push:
+    branches: [render-node]
+    tags: ["render-node-v*"]
+    paths: ["apps/render-node/**", "apps/render-node-desktop/**", ".github/workflows/render-node.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FFMPEG_TAG: latest
+  FFMPEG_BRANCH: n8.1
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            triple: x86_64-pc-windows-msvc
+            bun_target: bun-windows-x64
+            ext: .exe
+            ffmpeg_asset: win64-gpl-8.1.zip
+          - os: ubuntu-22.04
+            triple: x86_64-unknown-linux-gnu
+            bun_target: bun-linux-x64
+            ext: ""
+            ffmpeg_asset: linux64-gpl-8.1.tar.xz
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/render-node-desktop/src-tauri
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Render node (one executable)
+        run: |
+          mkdir -p apps/render-node-desktop/src-tauri/binaries
+          bun build --compile --target=${{ matrix.bun_target }} apps/render-node/src/main.ts \
+            --outfile apps/render-node-desktop/src-tauri/binaries/mokusocial-render-node-${{ matrix.triple }}${{ matrix.ext }}
+
+      - name: ffmpeg (BtbN GPL build, libx264 + libass)
+        run: |
+          url="https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_BRANCH}-latest-${{ matrix.ffmpeg_asset }}"
+          curl -fsSL -o ffmpeg-archive "$url"
+          mkdir ffmpeg-dist
+          if [[ "${{ matrix.ffmpeg_asset }}" == *.zip ]]; then unzip -q ffmpeg-archive -d ffmpeg-dist; else tar -xf ffmpeg-archive -C ffmpeg-dist; fi
+          bin=$(find ffmpeg-dist -type f -name "ffmpeg${{ matrix.ext }}" | head -1)
+          cp "$bin" apps/render-node-desktop/src-tauri/binaries/ffmpeg-${{ matrix.triple }}${{ matrix.ext }}
+          chmod +x apps/render-node-desktop/src-tauri/binaries/*
+
+      - name: Check the binaries
+        run: |
+          cd apps/render-node-desktop/src-tauri/binaries
+          ./mokusocial-render-node-${{ matrix.triple }}${{ matrix.ext }} --version
+          ./ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -version | head -1
+          ./ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -filters | grep -E "^ ... ass " 
+          ./ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -encoders | grep libx264
+
+      - name: Build the app
+        working-directory: apps/render-node-desktop
+        run: bunx @tauri-apps/cli@2 build
+
+      - name: Collect installers
+        run: |
+          mkdir -p out
+          find apps/render-node-desktop/src-tauri/target/release/bundle -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" \) -exec cp {} out/ \;
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mokusocial-render-${{ matrix.triple }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/render-node-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" \
+            --title "Mokusocial Render ${GITHUB_REF_NAME#render-node-v}" \
+            --notes "Aplikasi tray Mokusocial Render untuk Windows (installer .exe) dan Linux (.deb, AppImage). Pasang, lalu tempel alamat server dan token dari Mokusocial → Mesin render."
