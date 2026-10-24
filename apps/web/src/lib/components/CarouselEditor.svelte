@@ -21,6 +21,7 @@
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
+  import { titleIdeasFor } from "$lib/title-ideas";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
@@ -1114,6 +1115,7 @@
                 emphasis="huruf tebal berwarna penekanan"
                 hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
+                ideas={slideIndex === 0 ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 advanced={design && !isLayers && !isNgobrolin ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
               />
@@ -1135,6 +1137,7 @@
                 </label>
               {/if}
               <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : "Judul halaman"} rows={2} maxLength={160}
+                ideas={nkSinglePage ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && !isNgobrolin ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />

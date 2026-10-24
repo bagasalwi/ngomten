@@ -351,12 +351,17 @@ def _prepare(client: Client, kind: str, files: list[Path], caption: str, options
             fb["fb_destination_id"] = str(options["fbDestinationId"])
             fb["fb_destination_type"] = options.get("fbDestinationType") or "PAGE"
     co = {"coauthor_user_ids": coauthors} if coauthors else {}
+    music = _track(options.get("music")) if kind in ("photo", "carousel") else None
     fit = (lambda path, i: _pad_to_four_five(path, workdir, i) if _is_tall(path) else path) if four_five else (lambda path, i: path)
     if kind == "photo":
         photo = fit(_as_jpeg(files[0], workdir, 0), 0)
+        if music:
+            return lambda: client.photo_upload_with_music(photo, caption, music["track"], audio_asset_start_time=music["start"], overlap_duration=music["length"], **co, **fb)
         return lambda: client.photo_upload(photo, caption, **co, **fb)
     if kind == "carousel":
         items = [fit(_as_jpeg(f, workdir, i), i) if f.suffix.lower() != ".mp4" else f for i, f in enumerate(files)]
+        if music:
+            return lambda: client.album_upload_with_music(items, caption, music["track"], audio_asset_start_time=music["start"], overlap_duration=music["length"], **co, **fb)
         return lambda: client.album_upload(items, caption, **co, **fb)
     if kind == "video":
         thumb = _thumbnail(files[0], workdir)
@@ -468,6 +473,70 @@ def _safe_settings(client: Client) -> dict | None:
         return client.get_settings()
     except Exception:  # noqa: BLE001
         return None
+
+
+# --- music for feed photos and carousels ("Musik" in the composer) --------------------------------
+MUSIC_SECONDS = 30  # what Instagram plays over a feed photo
+
+
+def _track(music: Any) -> dict | None:
+    """The composer's chosen track as instagrapi's track dict, its start and length (ms)."""
+    if not isinstance(music, dict) or not music.get("audioClusterId") or not (music.get("audioAssetId") or music.get("id")):
+        return None
+    track = {
+        "audio_asset_id": str(music.get("audioAssetId") or music.get("id")),
+        "audio_cluster_id": str(music["audioClusterId"]),
+        "title": str(music.get("title") or "")[:200],
+        "display_artist": str(music.get("artist") or "")[:200],
+    }
+    if music.get("musicCanonicalId"):
+        track["music_canonical_id"] = str(music["musicCanonicalId"])
+    duration = int(music.get("durationMs") or 0)
+    start = max(0, int(music.get("startMs") or 0))
+    if duration:
+        start = min(start, max(0, duration - 5_000))
+    length = MUSIC_SECONDS * 1000 if not duration else max(5_000, min(MUSIC_SECONDS * 1000, duration - start))
+    return {"track": track, "start": start, "length": length}
+
+
+def _track_out(track: Any) -> dict | None:
+    """A search result for the composer (no session data)."""
+    get = (lambda key: track.get(key)) if isinstance(track, dict) else (lambda key: getattr(track, key, None))
+    cluster, asset = get("audio_cluster_id"), get("audio_asset_id") or get("id")
+    if not cluster or not asset:
+        return None
+    highlights = get("highlight_start_times_in_ms") or []
+    preview = get("progressive_download_url") or get("fast_start_progressive_download_url") or get("uri")
+    cover = get("cover_artwork_thumbnail_uri") or get("cover_artwork_uri")
+    return {
+        "id": str(get("id") or asset), "audioAssetId": str(asset), "audioClusterId": str(cluster),
+        "title": str(get("title") or ""), "artist": str(get("display_artist") or ""),
+        "durationMs": int(get("duration_in_ms") or 0), "highlightMs": int(highlights[0]) if highlights else 0,
+        "musicCanonicalId": str(get("music_canonical_id") or "") or None,
+        "coverUrl": str(cover) if cover else None, "previewUrl": str(preview) if preview else None,
+        "explicit": bool(get("is_explicit")),
+    }
+
+
+def search_music(*, settings: dict, proxy: str | None, query: str) -> dict:
+    """Instagram's music search with the account's session (what the app's music picker shows)."""
+    client = make_client(settings, proxy, challenge_flow=False)
+    try:
+        try:
+            tracks = client.search_music(query)
+        except E.ClientError:
+            raise
+        except Exception:  # noqa: BLE001 — a reply instagrapi cannot model: read the raw search
+            raw = client.music_search_v2(query)
+            tracks = [item.get("track") or (item.get("music_asset_info") if isinstance(item, dict) else None) for item in raw.get("items", [])]
+        found = [out for out in (_track_out(track) for track in tracks[:20] if track) if out]
+        return {"ok": True, "tracks": found, "settings": client.get_settings()}
+    except Exception as exc:  # noqa: BLE001
+        if isinstance(exc, E.ClientError) and not isinstance(exc, NEEDS_LOGIN) and _session_ended(exc):
+            exc = E.LoginRequired("user_has_logged_out")
+        log("ig.music.error", error_class=type(exc).__name__, detail=str(exc)[:300])
+        message = _message(exc) if isinstance(exc, E.ClientError) else "Pencarian musik Instagram gagal."
+        return {"ok": False, "tracks": [], "message": message, "needsLogin": isinstance(exc, NEEDS_LOGIN), "settings": _safe_settings(client)}
 
 
 def resolve_users(*, settings: dict, proxy: str | None, usernames: list[str]) -> dict:

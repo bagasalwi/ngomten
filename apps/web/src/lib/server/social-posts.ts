@@ -9,7 +9,7 @@ import type { SocialPlatform, TargetStatus } from "@mokusocial/publishing/src/ru
 import { outputDownload } from "./render-downloads";
 import { encryptSecret, jsonObject, socialService } from "@mokusocial/publishing";
 import { SOCIAL_LIMITS } from "@mokusocial/shared/src/social-limits";
-import { readSecret, type InstagramSecret } from "./social-accounts";
+import { readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
 import { outputInWorkspace } from "./workspace";
 
 /**
@@ -17,6 +17,22 @@ import { outputInWorkspace } from "./workspace";
  * The media is checked here, on the server, before anything is queued.
  */
 export const JOB_FOR: Record<SocialPlatform, string> = { instagram: JobType.PUBLICATION_INSTAGRAM, tiktok: JobType.PUBLICATION_TIKTOK };
+
+/** The chosen Instagram track, checked (ids are Instagram's numbers); null when none. */
+export function readMusic(input: unknown): Record<string, unknown> | null {
+  if (!input || typeof input !== "object") return null;
+  const value = input as Record<string, unknown>;
+  const digits = (key: string) => (typeof value[key] === "string" || typeof value[key] === "number") && /^\d{1,30}$/.test(String(value[key])) ? String(value[key]) : "";
+  const audioAssetId = digits("audioAssetId"), audioClusterId = digits("audioClusterId");
+  if (!audioAssetId || !audioClusterId) throw new PostInputError("Musik yang dipilih tidak valid. Cari dan pilih lagi.");
+  const text = (key: string) => (typeof value[key] === "string" ? (value[key] as string).replace(/\s+/g, " ").trim().slice(0, 200) : "");
+  const ms = (key: string) => Math.max(0, Math.min(30 * 60_000, Math.round(Number(value[key]) || 0)));
+  return {
+    audioAssetId, audioClusterId, title: text("title"), artist: text("artist"),
+    ...(digits("musicCanonicalId") ? { musicCanonicalId: digits("musicCanonicalId") } : {}),
+    durationMs: ms("durationMs"), startMs: ms("startMs"),
+  };
+}
 
 export class PostInputError extends Error {
   constructor(message: string, readonly problems: string[] = []) { super(message); }
@@ -150,6 +166,14 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
         igOptions.fbDestinationId = destination;
         igOptions.fbDestinationType = igInput.fbDestinationType === "USER" ? "USER" : "PAGE";
       }
+      // The composer starts from the destination this account used last.
+      await saveFacebookPages(accounts.find((row) => row.platform === "instagram")!.id, { last: destination }).catch(() => undefined);
+    }
+    // "Musik": an Instagram track over a feed photo or carousel (chosen in the composer's search).
+    const music = readMusic(igInput.music);
+    if (music) {
+      if (kind !== "photo" && kind !== "carousel") throw new PostInputError("Musik Instagram hanya untuk post foto dan carousel.");
+      igOptions.music = music;
     }
   }
 

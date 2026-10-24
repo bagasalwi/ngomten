@@ -32,4 +32,8 @@ export const LIMITS = {
   socialUpload: { windowMs: 60 * 60_000, max: 60 },
   chunkedUpload: { windowMs: 60 * 60_000, max: 60 },
   sourceDrafts: { windowMs: 60 * 60_000, max: 60 },
+  /** "Saran AI" for Judul: 40 per hour per person (each is one AI call). */
+  titleIdeas: { windowMs: 60 * 60_000, max: 40 },
+  /** Instagram music search: 30 per 10 minutes per person (each is an Instagram request). */
+  musicSearch: { windowMs: 10 * 60_000, max: 30 },
 } satisfies Record<string, RateLimit>;

@@ -29,6 +29,7 @@
   import CompareMediaPicker from "./CompareMediaPicker.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
+  import { titleIdeasFor } from "$lib/title-ideas";
   import TemplatePreview from "./TemplatePreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import LayersReelPreview from "./builder/LayersReelPreview.svelte";
@@ -1144,6 +1145,7 @@
             placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
             emphasis="huruf tebal"
             suggestion={isTweetCardStyle ? "" : aiHeadline || ""}
+            ideas={isTweetCardStyle ? undefined : titleIdeasFor(output?.id, { maxLength: 120 })}
             size={layersReel ? undefined : { value: Number(config.headlineSize || 64), min: 36, max: 90, step: 2 }}
             onSize={(next) => { config.headlineSize = next; triggerAutoSave(); }}
             colors={layersReel || isTweetCardStyle ? undefined : headlineColors}

@@ -147,6 +147,17 @@ def ig_resolve(body: IgResolveIn) -> dict:
     return ig.resolve_users(settings=body.settings, proxy=body.proxy, usernames=[u.strip().lstrip("@") for u in body.usernames])
 
 
+class IgMusicIn(BaseModel):
+    settings: dict
+    proxy: Optional[str] = None
+    query: str = Field(min_length=1, max_length=100)
+
+
+@app.post("/ig/music/search", dependencies=[Depends(require_token)])
+def ig_music(body: IgMusicIn) -> dict:
+    return ig.search_music(settings=body.settings, proxy=body.proxy, query=body.query.strip())
+
+
 # --- TikTok ---------------------------------------------------------------------------------------
 class TtLoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)

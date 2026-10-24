@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -217,6 +217,12 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   renders; every button they double has the key in its `title`.
 - The title card's typography folds under the task's one "Opsi lanjutan" (TitleField renders it as
   a sibling `data-task-adv` block titled "Tipografi judul"): never two toggles with the same name.
+- **Saran AI (Judul)**: TitleField's `ideas` adds an outline "Saran AI" button (sparkles) beside
+  "Aa Kapital"; it asks `/api/outputs/[id]/title-ideas` for three titles from the content's material
+  (source, context, caption, Bedah brief) and lists them as dashed "1. … Pakai" buttons (**kata** shown
+  bold) with "Saran lain" and "Tutup". While they show, the caption's single headline offer hides.
+  On the cover's Judul (carousel/single image), Ngobrolin single-page Judul and the Reels headline;
+  not on page headings, tweet text or Highlight lines.
 - **Page strip**: pictures of the pages (`$lib/page-thumbnails`, drawn with the export pipeline at
   270 px, redrawn 600 ms after a page's document changes), not live documents; the "Tambah" tile
   is sticky at the strip's end.
@@ -351,6 +357,15 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   In Publikasi that target reads "Story post baru".
 - Instagram feed photos keep 3:4 (1080×1440). When Instagram refuses one, it goes up once more on
   a 4:5 canvas with side bars in the picture's edge colour, and the row says so.
+- **Tujuan Facebook** (under "Bagikan juga ke Facebook"): a select of "Otomatis: Facebook yang
+  terhubung ke Instagram" and the Pages saved on the Instagram account (`metadata.facebookPages`,
+  max 10); "Kelola Page tersimpan" (`<details>`) lists them with Hapus and adds one (Nama Page, ID,
+  Page/Akun pribadi, "Simpan Page"). The composer starts from the destination the last post used,
+  with the checkbox on.
+- **Musik** (Instagram, Foto or Carousel only): search Instagram's library (`/api/social/music/search`
+  with the account's session), results with cover, artist · length, "Dengar" (preview) and "Pilih";
+  the chosen track shows as a small card with Dengar/Hapus and a "Mulai dari" slider for the 30
+  seconds Instagram plays. TikTok posts only video here, so no music there.
 
 ## 12b. Draft sumber
 
@@ -395,6 +410,14 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   description, account icons, full-width link buttons (`min-h-12`), then a 3-column grid of the
   last 12 published posts (3:4 thumbnails, platform icons, opening the post on Instagram or
   TikTok; Stories left out). Switched off, the address is a 404. Links must be http(s).
+
+## 12d. Landing page (`/`, guests)
+
+- English, black and white, Newsreader headings (see §3). Sections in order: hero with the editor
+  demo, Formats (soft band), Features (9 cards), **Publishing** (soft band: a list of what posting
+  does beside a drawn publish card, one column under 760 px), Templates (dark band), Try (waitlist).
+- When the app gains a feature people would choose it for, add it to Features or Publishing in the
+  same change; keep the template count in the Templates head current.
 
 ## 13. Do / Don't
 

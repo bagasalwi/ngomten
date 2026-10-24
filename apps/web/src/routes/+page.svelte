@@ -142,15 +142,27 @@
     { name: "Highlight", size: "9:16 · video", text: "Short facts over moving footage.", shape: "tall", soon: false },
     { name: "Ranking list", size: "4:5 · 1:1", text: "Top five, top ten, with an image for every entry.", shape: "square", soon: false },
     { name: "Compare", size: "9:16 · 4:5", text: "Two pictures side by side, before and after.", shape: "four", soon: false },
+    { name: "Article carousel", size: "3:4 · 4:5", text: "Paste a news link. AI reads it and fills the slides and pictures.", shape: "stack", soon: false },
+    { name: "Tweet card", size: "4:5 · 9:16", text: "A post from X as an image, or over your video.", shape: "four", soon: false },
     { name: "Music lyrics", size: "9:16 · video", text: "Lyrics synced to the song, line by line.", shape: "dashed", soon: true },
   ];
   const features = [
+    { tag: "Publish", title: "Post without downloading", text: "Send to Instagram and TikTok from the editor, now or on a schedule. Share to your Facebook Page and Story too." },
+    { tag: "Article", title: "From a link to slides", text: "Paste a news link. AI reads the article, checks the facts on the web and fills your slides and pictures." },
+    { tag: "Trends", title: "See what is trending", text: "Your news feeds land in one inbox. Stories that three or more sources cover rise to the top." },
+    { tag: "AI", title: "Captions and titles in your voice", text: "AI drafts the caption from your source and offers three title ideas, in your workspace's tone." },
     { tag: "Render", title: "Rendered on our servers", text: "Press render and keep working. MP4s and images land in your library when they are done." },
-    { tag: "Save", title: "Saved while you edit", text: "Every change is stored as you make it. Close the tab and pick up where you stopped." },
-    { tag: "Caption", title: "Captions in your voice", text: "AI drafts the caption from your source, following the caption profile of your workspace." },
+    { tag: "Save", title: "Saved while you edit", text: "Every change is stored as you make it, with undo. Close the tab and pick up where you stopped." },
     { tag: "Phone", title: "Phone and desktop", text: "The same editor on both. Replace an image or fix a title from your phone." },
     { tag: "Brand", title: "Brand kits", text: "Logos, colors and footers apply to every template in your workspace." },
     { tag: "Team", title: "Workspaces and roles", text: "Each client gets a private workspace. Admins and creators only see their own content." },
+  ];
+  const publishing = [
+    { title: "Instagram and TikTok", text: "Photo, carousel, Reels, video and Story. Add collaborators and schedule up to 90 days ahead." },
+    { title: "Your Facebook Pages, saved", text: "Save the Pages you share to once, then pick one per post." },
+    { title: "Music on photos and carousels", text: "Search Instagram's library and choose the 30 seconds that play." },
+    { title: "Nothing gets lost", text: "If a login expires, posts wait and go out together once you reconnect." },
+    { title: "Link in bio", text: "A public page per workspace with your links and latest posts." },
   ];
   const templates = [
     { name: "Headline card", ratio: "9:16", kind: "headline" },
@@ -164,7 +176,7 @@
 
 <svelte:head>
   <title>MokuSocial · Manage your content in one space</title>
-  <meta name="description" content="MokuSocial turns links, photos and videos into Reels, carousels and posts. Edit, render and save in one space. Coming soon." />
+  <meta name="description" content="MokuSocial turns links, news articles, photos and videos into Reels, carousels and posts. Edit, render and publish to Instagram and TikTok in one space. Coming soon." />
   <meta property="og:title" content="MokuSocial" />
   <meta property="og:description" content="Manage your content in one space. Render and save in a click." />
   <link rel="stylesheet" href="/fonts/google/landing.css" />
@@ -177,6 +189,7 @@
       <nav class="nav__links" aria-label="Sections">
         <a href="#formats">Formats</a>
         <a href="#features">Features</a>
+        <a href="#publish">Publishing</a>
         <a href="#templates">Templates</a>
       </nav>
       <a href="#try" class="btn btn--dark btn--sm">Get early access</a>
@@ -188,7 +201,7 @@
       <div class="hero__copy">
         <span class="eyebrow">Content studio for social teams</span>
         <h1>Manage your content in <em>one space.</em> Render {#key ratio}<em class="hero__word">{WORD[ratio]}</em>{/key} and save in a click.</h1>
-        <p class="lead">Bring a link, a photo or a video. Pick a template, tidy the title and render. Every edit is saved, and finished files wait for you in the library.</p>
+        <p class="lead">Bring a link, a photo or a video. Pick a template, tidy the title and render. Then post it to Instagram and TikTok, now or on a schedule, without leaving the editor.</p>
         <div class="row">
           <a href="#try" class="btn btn--dark">Get early access</a>
           <a href="#formats" class="btn btn--line">See what you can make</a>
@@ -271,7 +284,7 @@
             <p class="muted">Start from a link, an upload or a blank template. The same content can become a Reel, a carousel and a single post.</p>
           </div>
           <div class="row row--tight">
-            <span class="tag">From a link</span><span class="tag">From photos or video</span><span class="tag">From a template</span>
+            <span class="tag">From a link</span><span class="tag">From a news article</span><span class="tag">From photos or video</span><span class="tag">From a template</span>
           </div>
         </div>
         <ul class="formats">
@@ -307,6 +320,39 @@
       </div>
     </section>
 
+    <section id="publish" class="band band--soft">
+      <div class="wrap section">
+        <div class="section__intro">
+          <span class="eyebrow">Publishing</span>
+          <h2>From the editor <em>straight</em> to the feed.</h2>
+          <p class="muted">Render, then publish. No downloads, no re-uploading, no copying the caption across apps.</p>
+        </div>
+        <div class="publish">
+          <ul class="publish__list">
+            {#each publishing as item (item.title)}
+              <li><h3>{item.title}</h3><p class="muted">{item.text}</p></li>
+            {/each}
+          </ul>
+          <!-- The composer, drawn: what one post sends where. -->
+          <div class="post-mock" aria-label="Publish dialog example" role="img">
+            <div class="post-mock__head"><strong>Publish</strong><span class="mono small muted">Carousel · 6 slides</span></div>
+            <div class="post-mock__targets">
+              <span class="post-mock__target"><span class="tick" aria-hidden="true">✓</span>Instagram<span class="muted">@yourbrand</span></span>
+              <span class="post-mock__target"><span class="tick" aria-hidden="true">✓</span>TikTok<span class="muted">@yourbrand</span></span>
+            </div>
+            <dl class="post-mock__rows">
+              <div><dt>Facebook</dt><dd>Your Page</dd></div>
+              <div><dt>Story</dt><dd>After it is live</dd></div>
+              <div><dt>Music</dt><dd>0:42 – 1:12</dd></div>
+              <div><dt>When</dt><dd>Fri, 19:00</dd></div>
+            </dl>
+            <span class="post-mock__caption"><span></span><span></span><span class="short"></span></span>
+            <span class="btn btn--dark post-mock__btn">Schedule</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="templates" class="band band--dark">
       <div class="wrap section">
         <div class="section__head">
@@ -315,7 +361,7 @@
             <h2>Your brand on <em>every</em> template.</h2>
             <p>Logos, colors and footers come from your brand kit. Switch templates and your content stays where it is.</p>
           </div>
-          <span class="mono small">17 editors · 9:16 · 4:5 · 1:1</span>
+          <span class="mono small">49 templates · 9:16 · 4:5 · 3:4 · 1:1</span>
         </div>
         <ul class="gallery">
           {#each templates as t (t.name)}
@@ -488,6 +534,26 @@
   .feature h3 { font-size: 24px; line-height: 1.5rem; letter-spacing: -.01em; }
   .feature p { max-width: 340px; font-size: 15px; line-height: 1.6; }
 
+  .publish { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: start; gap: 48px; }
+  .publish__list { display: grid; border-top: 1px solid var(--ink); }
+  .publish__list li { display: flex; flex-direction: column; gap: 6px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .publish__list h3 { font-size: 22px; line-height: 1.3; letter-spacing: -.01em; }
+  .publish__list p { max-width: 520px; font-size: 15px; line-height: 1.6; }
+  .post-mock { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: 0 24px 48px -32px rgb(0 0 0 / .25); font-size: 14px; }
+  .post-mock__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .post-mock__targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .post-mock__target { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 12px; border: 1px solid var(--ink); border-radius: 10px; font-weight: 500; }
+  .post-mock__target .muted { width: 100%; padding-left: 26px; font-size: 12px; font-weight: 400; }
+  .tick { display: inline-grid; width: 18px; height: 18px; place-items: center; border-radius: 4px; background: var(--ink); color: var(--paper); font-size: 11px; }
+  .post-mock__rows { display: grid; margin: 0; }
+  .post-mock__rows div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .post-mock__rows dt { color: var(--muted); }
+  .post-mock__rows dd { margin: 0; font-weight: 500; }
+  .post-mock__caption { display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 10px; background: var(--soft); }
+  .post-mock__caption span { display: block; width: 100%; height: 7px; border-radius: 2px; background: var(--line-strong); }
+  .post-mock__caption .short { width: 55%; }
+  .post-mock__btn { cursor: default; }
+
   .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
   .gallery figure { display: flex; flex-direction: column; gap: 10px; margin: 0; }
   .gallery figcaption { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
@@ -527,6 +593,7 @@
     .card { zoom: .8; }
     .section { padding-block: 64px; }
     .try { padding: 28px 20px; }
+    .publish { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .card, .card__box, .cursor, .rail-item, .chip, .pill, .mock__bar, .mock__bar span { transition: none; }

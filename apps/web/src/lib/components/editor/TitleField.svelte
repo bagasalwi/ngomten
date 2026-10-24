@@ -16,7 +16,8 @@
    * The headline card every editor shares: text with a character count, "Aa Kapital" and
    * "Tebalkan" (wraps the selection, or the word at the cursor, in **…**; again unwraps it), the
    * AI suggestion, and the title's size and colour when the template has them.
-   * `emphasis` says what **kata** does in this template.
+   * `emphasis` says what **kata** does in this template. With `ideas`, "Saran AI" asks for three
+   * alternative titles (the content's material, read on the server) to pick from.
    */
   let {
     value,
@@ -39,6 +40,7 @@
     boldButton = true,
     advanced = undefined,
     task = "judul",
+    ideas = undefined,
   }: {
     value: string;
     onChange: (value: string) => void;
@@ -62,7 +64,29 @@
     advanced?: Snippet;
     /** The tasks rail entry this field belongs to (data-task); "" for none. */
     task?: string;
+    /** "Saran AI": three alternative titles for the text now in the field. */
+    ideas?: (current: string) => Promise<{ titles: string[]; message?: string }>;
   } = $props();
+
+  let ideaList = $state<string[]>([]);
+  let ideaMessage = $state("");
+  let ideaBusy = $state(false);
+  async function askIdeas() {
+    if (!ideas || ideaBusy) return;
+    ideaBusy = true;
+    ideaMessage = "";
+    try {
+      const result = await ideas(value);
+      ideaList = result.titles;
+      ideaMessage = result.titles.length ? "" : result.message || "Belum ada saran judul.";
+    } catch {
+      ideaMessage = "Saran judul gagal dimuat. Coba lagi.";
+    } finally {
+      ideaBusy = false;
+    }
+  }
+  /** Shown as text: **kata** in bold. */
+  const parts = (title: string) => title.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part) => (part.startsWith("**") ? { bold: true, text: part.slice(2, -2) } : { bold: false, text: part }));
 
   let input: HTMLTextAreaElement | undefined = $state();
   const length = $derived(value.length);
@@ -95,6 +119,9 @@
   <div class="flex flex-wrap items-center justify-between gap-2">
     <label for={id} class="ins-title">{label}</label>
     <span class="flex gap-1.5">
+      {#if ideas}
+        <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={disabled || ideaBusy} title="Tiga alternatif judul dari bahan konten ini" onclick={askIdeas}><Icon name="sparkles" size={14} />{ideaBusy ? "Mencari…" : "Saran AI"}</button>
+      {/if}
       <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} {disabled} title="Besarkan huruf awal setiap kata" onclick={() => { const next = capitalizeWords(value); if (next !== value) onChange(next); }}>Aa Kapital</button>
       {#if boldButton}
         <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} {disabled} title={`Kata yang dipilih jadi ${emphasis}`} onclick={bold}><strong>B</strong> Tebalkan</button>
@@ -117,7 +144,22 @@
     <span class="text-muted-foreground flex-1">{hint || (boldButton ? `Pilih kata lalu Tebalkan, atau tulis **kata**: jadi ${emphasis}.` : "")}</span>
     {#if maxLength}<span class={cn("shrink-0 tabular-nums font-medium", length > maxLength ? "text-destructive" : "text-muted-foreground")}>{length}/{maxLength}</span>{/if}
   </div>
-  {#if offer}
+  {#if ideas && ideaList.length}
+    <div class="grid gap-1.5" role="group" aria-label="Saran judul AI">
+      {#each ideaList as idea, index (idea)}
+        <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between gap-3 border-dashed py-2 text-start font-normal whitespace-normal" })} {disabled} onclick={() => onChange(idea)}>
+          <span class="min-w-0"><span class="text-muted-foreground me-1.5 tabular-nums">{index + 1}.</span>{#each parts(idea) as part, partIndex (partIndex)}{#if part.bold}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}</span><strong class="shrink-0">Pakai</strong>
+        </button>
+      {/each}
+      <span class="flex flex-wrap gap-x-3 text-xs">
+        <button type="button" class="text-foreground underline underline-offset-4" disabled={disabled || ideaBusy} onclick={askIdeas}>{ideaBusy ? "Mencari…" : "Saran lain"}</button>
+        <button type="button" class="text-muted-foreground underline underline-offset-4" onclick={() => { ideaList = []; }}>Tutup</button>
+      </span>
+    </div>
+  {:else if ideas && ideaMessage}
+    <p class="text-muted-foreground text-xs" role="status">{ideaMessage}</p>
+  {/if}
+  {#if offer && !(ideas && ideaList.length)}
     <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between gap-3 border-dashed py-2 text-start whitespace-normal" })} {disabled} onclick={() => onChange(offer)}>
       <span class="min-w-0"><Icon name="sparkles" size={13} class="me-1 inline" />Saran AI: {offer}</span><strong class="shrink-0">Pakai</strong>
     </button>

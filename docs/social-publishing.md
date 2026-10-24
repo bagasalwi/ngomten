@@ -111,7 +111,15 @@ Password login:
 - **Share to Facebook:** `share_to_facebook=True`. instagrapi discovers the linked Facebook
   destination by itself. If that fails, enter `fb_destination_id` (a number) and the type
   (Page / personal account) in the composer. Not available for Stories, because instagrapi's
-  story uploads have no Facebook parameters.
+  story uploads have no Facebook parameters. Destinations can be saved on the Instagram account
+  (`social_accounts.metadata.facebookPages`, `PUT /api/social/accounts/[id]/facebook-pages`, any
+  member); the last one used (`facebookLast`) is preselected.
+- **Music (feed photo, carousel):** the composer searches Instagram's library through
+  `POST /ig/music/search` (instagrapi `search_music`, raw `music/search_v2/` as a fallback) with the
+  account's session. The chosen track goes in the target's `options.music` (asset and cluster ids,
+  title, artist, length, start) and the upload uses `photo_upload_with_music` /
+  `album_upload_with_music` with 30 seconds from the chosen start (shorter when the song ends).
+  Reels and videos keep their own sound; TikTok posts here are video only.
 - **Story:** photo or video, with no caption (the story upload ignores it).
 - **Schedules:** "Ubah jadwal" on Publikasi moves every target still waiting. Each target keeps
   its own `scheduled_at`; a job queued for the old time sees the new time and skips, so nothing is

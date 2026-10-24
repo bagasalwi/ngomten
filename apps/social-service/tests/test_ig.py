@@ -63,6 +63,13 @@ class FakeClient:
     def clip_upload(self, *a, **k): return self._upload("clip_upload", *a, **k)
     def photo_upload_to_story(self, *a, **k): return self._upload("photo_upload_to_story", *a, **k)
     def video_upload_to_story(self, *a, **k): return self._upload("video_upload_to_story", *a, **k)
+    def photo_upload_with_music(self, *a, **k): return self._upload("photo_upload_with_music", *a, **k)
+    def album_upload_with_music(self, *a, **k): return self._upload("album_upload_with_music", *a, **k)
+
+    def search_music(self, query):
+        self.calls.append(("search_music", query))
+        step = FakeClient.script.get("search_music")
+        return step(self, query) if step else []
 
 
 @pytest.fixture(autouse=True)
@@ -366,3 +373,53 @@ def test_story_shares_the_feed_post_as_a_sticker(api, fake):
     assert body["outcome"] == "published"
     media = seen["medias"][0]
     assert media.media_pk == 3141592653 and abs(media.width - 0.79) < 1e-9
+
+
+MUSIC = {"audioAssetId": "777", "audioClusterId": "888", "title": "Lagu", "artist": "Band", "durationMs": 120_000, "startMs": 45_000}
+
+
+def test_photo_with_music_starts_where_chosen(api, fake):
+    body = publish(api, fake, options={"music": MUSIC, "shareToFacebook": True})
+    assert body["outcome"] == "published"
+    name, args, kwargs = FakeClient.instances[0].calls[0]
+    assert name == "photo_upload_with_music"
+    assert args[2] == {"audio_asset_id": "777", "audio_cluster_id": "888", "title": "Lagu", "display_artist": "Band"}
+    assert kwargs["audio_asset_start_time"] == 45_000 and kwargs["overlap_duration"] == 30_000
+    assert kwargs["share_to_facebook"] is True
+
+
+def test_carousel_with_music_and_a_short_song(api, fake):
+    files = [png(fake, "a.png"), png(fake, "b.png")]
+    body = publish(api, fake, kind="carousel", files=files, options={"music": {**MUSIC, "durationMs": 20_000, "startMs": 18_000}})
+    assert body["outcome"] == "published"
+    name, args, kwargs = FakeClient.instances[0].calls[0]
+    assert name == "album_upload_with_music" and len(args[0]) == 2
+    assert kwargs["audio_asset_start_time"] == 15_000 and kwargs["overlap_duration"] == 5_000
+
+
+def test_music_only_on_photos_and_carousels(api, fake):
+    video = fake / "reel.mp4"
+    video.write_bytes(b"\x00" * 10)
+    publish(api, fake, kind="reels", files=[str(video)], options={"music": MUSIC})
+    assert FakeClient.instances[0].calls[0][0] == "clip_upload"
+    publish(api, fake, options={"music": {"title": "no ids"}})
+    assert FakeClient.instances[1].calls[0][0] == "photo_upload"
+
+
+def test_music_search_returns_tracks_without_session_data(api, fake):
+    track = SimpleNamespace(id="t1", audio_asset_id=777, audio_cluster_id=888, title="Lagu", display_artist="Band", duration_in_ms=120_000,
+                            highlight_start_times_in_ms=[42_000], music_canonical_id="c9", cover_artwork_thumbnail_uri="https://cdn/c.jpg",
+                            progressive_download_url="https://cdn/p.m4a", is_explicit=False)
+    FakeClient.script["search_music"] = lambda client, query: [track, SimpleNamespace(id="x")]
+    body = api.post("/ig/music/search", json={"settings": {"s": 1}, "query": "lagu"}, headers=H).json()
+    assert body["ok"] is True and len(body["tracks"]) == 1
+    assert body["tracks"][0] == {"id": "t1", "audioAssetId": "777", "audioClusterId": "888", "title": "Lagu", "artist": "Band", "durationMs": 120_000,
+                                 "highlightMs": 42_000, "musicCanonicalId": "c9", "coverUrl": "https://cdn/c.jpg", "previewUrl": "https://cdn/p.m4a", "explicit": False}
+
+
+def test_music_search_when_the_session_ended(api, fake):
+    def refuse(client, query):
+        raise E.ClientForbiddenError('{"message":"user_has_logged_out","logout_reason":9}')
+    FakeClient.script["search_music"] = refuse
+    body = api.post("/ig/music/search", json={"settings": {"s": 1}, "query": "lagu"}, headers=H).json()
+    assert body["ok"] is False and body["needsLogin"] is True and "Sesi Instagram berakhir" in body["message"]

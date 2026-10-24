@@ -14,7 +14,9 @@
   import { cn } from "$lib/utils.js";
   import { flattenForTiktok, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
 
-  type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string };
+  type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string; metadata?: Record<string, any> | null };
+  type FacebookPage = { id: string; name: string; type: "PAGE" | "USER" };
+  type Track = { id: string; audioAssetId: string; audioClusterId: string; title: string; artist: string; durationMs: number; highlightMs: number; musicCanonicalId?: string | null; coverUrl?: string | null; previewUrl?: string | null; explicit?: boolean };
   type Facts = MediaFacts & { storageKey: string; name?: string };
 
   /**
@@ -72,8 +74,71 @@
   let shareToFacebook = $state(false);
   /** After the feed post is out: a "Post baru" story with the post as a tappable sticker. */
   let shareToStory = $state(false);
-  let fbDestinationId = $state("");
-  let fbDestinationType = $state<"PAGE" | "USER">("PAGE");
+  // Facebook destinations saved on the Instagram account; the composer starts from the last one used.
+  let fbPages = $state<FacebookPage[]>(untrack(() => savedPages(accounts.find((a) => a.platform === "instagram")?.metadata)));
+  let fbChoice = $state(untrack(() => { const last = String(accounts.find((a) => a.platform === "instagram")?.metadata?.facebookLast || ""); return fbPages.some((page) => page.id === last) ? last : ""; }));
+  if (untrack(() => fbChoice)) shareToFacebook = true;
+  let fbNewName = $state("");
+  let fbNewId = $state("");
+  let fbNewType = $state<"PAGE" | "USER">("PAGE");
+  let fbSaving = $state(false);
+  function savedPages(metadata: Record<string, any> | null | undefined): FacebookPage[] {
+    return (Array.isArray(metadata?.facebookPages) ? metadata.facebookPages : []).filter((page: any) => page && /^\d{5,30}$/.test(String(page.id)));
+  }
+  async function storePages(next: FacebookPage[]) {
+    if (!igAccount) return false;
+    fbSaving = true;
+    try {
+      const response = await fetch(`/api/social/accounts/${igAccount.id}/facebook-pages`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pages: next }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) { toast.error(body.error || "Page gagal disimpan."); return false; }
+      fbPages = body.pages || next;
+      return true;
+    } finally { fbSaving = false; }
+  }
+  async function addPage() {
+    const page = { id: fbNewId.trim(), name: fbNewName.trim(), type: fbNewType };
+    if (await storePages([...fbPages.filter((other) => other.id !== page.id), page])) {
+      fbChoice = page.id; fbNewName = ""; fbNewId = ""; fbNewType = "PAGE";
+      toast.success(`Page "${page.name}" disimpan.`);
+    }
+  }
+  async function removePage(id: string) {
+    if (await storePages(fbPages.filter((page) => page.id !== id)) && fbChoice === id) fbChoice = "";
+  }
+  const fbPage = $derived(fbPages.find((page) => page.id === fbChoice) || null);
+
+  // "Musik": an Instagram track over a feed photo or carousel (Instagram plays 30 seconds of it).
+  let music = $state<(Track & { startMs: number }) | null>(null);
+  let musicQuery = $state("");
+  let musicResults = $state<Track[]>([]);
+  let musicBusy = $state(false);
+  let musicMessage = $state("");
+  let playing = $state("");
+  let player: HTMLAudioElement | undefined = $state();
+  const musicAllowed = $derived(igKind === "photo" || igKind === "carousel");
+  async function searchMusic() {
+    if (!musicQuery.trim() || musicBusy) return;
+    musicBusy = true; musicMessage = "";
+    try {
+      const response = await fetch("/api/social/music/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: musicQuery }) });
+      const body = await response.json().catch(() => ({}));
+      musicResults = body.tracks || [];
+      musicMessage = body.error || (musicResults.length ? "" : "Lagu tidak ditemukan. Coba kata lain.");
+    } catch { musicMessage = "Pencarian musik gagal. Coba lagi."; } finally { musicBusy = false; }
+  }
+  function pickTrack(track: Track) {
+    const longest = Math.max(0, track.durationMs - 30_000);
+    music = { ...track, startMs: Math.min(track.highlightMs || 0, longest) };
+    musicResults = []; stopPreview();
+  }
+  function preview(url: string | null | undefined, startMs = 0) {
+    if (!player || !url) return;
+    if (playing === url) { stopPreview(); return; }
+    player.src = url; player.currentTime = startMs / 1000; void player.play().catch(() => (playing = "")); playing = url;
+  }
+  function stopPreview() { player?.pause(); playing = ""; }
+  const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
   const collaborators = $derived(collaboratorsText.split(/[\s,]+/).map((name) => name.trim().replace(/^@/, "")).filter(Boolean));
   const igExtrasProblem = $derived(!toInstagram ? "" : collaborators.length > SOCIAL_LIMITS.instagram.maxCollaborators ? `Maksimal ${SOCIAL_LIMITS.instagram.maxCollaborators} kolaborator.` : "");
 
@@ -120,7 +185,11 @@
     submitting = true; serverProblems = [];
     try {
       const targets = [
-        ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : { collaborators, shareToFacebook, shareToStory, ...(shareToFacebook && fbDestinationId.trim() ? { fbDestinationId: fbDestinationId.trim(), fbDestinationType } : {}) } }] : []),
+        ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : {
+          collaborators, shareToFacebook, shareToStory,
+          ...(shareToFacebook && fbPage ? { fbDestinationId: fbPage.id, fbDestinationType: fbPage.type } : {}),
+          ...(music && musicAllowed ? { music: { audioAssetId: music.audioAssetId, audioClusterId: music.audioClusterId, title: music.title, artist: music.artist, musicCanonicalId: music.musicCanonicalId || undefined, durationMs: music.durationMs, startMs: music.startMs } } : {}),
+        } }] : []),
         ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel, caption: ttCaption } }] : []),
       ];
       const response = await fetch("/api/social/posts", {
@@ -212,14 +281,73 @@
               {#if shareToStory}<p class="text-muted-foreground -mt-1 text-xs">Story "Post baru" dibuat otomatis dari gambar post ini, dengan stiker yang bisa diketuk ke post-nya.</p>{/if}
               <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
               {#if shareToFacebook}
-                <details class="text-sm">
-                  <summary class="text-muted-foreground cursor-pointer text-xs">Tujuan Facebook (kalau deteksi otomatis gagal)</summary>
-                  <div class="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
-                    <Input bind:value={fbDestinationId} placeholder="ID Page/akun Facebook" inputmode="numeric" class="font-mono text-sm" aria-label="ID tujuan Facebook" />
-                    <select bind:value={fbDestinationType} class="border-input h-9 rounded-md border bg-transparent px-2 text-sm" aria-label="Jenis tujuan"><option value="PAGE">Page</option><option value="USER">Akun pribadi</option></select>
-                  </div>
-                  <p class="text-muted-foreground mt-1 text-xs">Kosongkan untuk memakai akun Facebook yang terhubung ke Instagram ini.</p>
-                </details>
+                <div class="grid gap-2 ps-6">
+                  <Label for="fb-target" class="text-xs">Tujuan Facebook</Label>
+                  <select id="fb-target" bind:value={fbChoice} class="border-input h-9 rounded-md border bg-transparent px-2 text-sm">
+                    <option value="">Otomatis: Facebook yang terhubung ke Instagram</option>
+                    {#each fbPages as page (page.id)}<option value={page.id}>{page.name} · {page.type === "USER" ? "Akun pribadi" : "Page"}</option>{/each}
+                  </select>
+                  <details class="text-sm">
+                    <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs">{fbPages.length ? `Kelola Page tersimpan (${fbPages.length})` : "Simpan Page Facebook"}</summary>
+                    <div class="mt-2 grid gap-2">
+                      {#if fbPages.length}
+                        <ul class="grid gap-1">
+                          {#each fbPages as page (page.id)}
+                            <li class="flex items-center gap-2 text-sm"><span class="min-w-0 flex-1 truncate">{page.name} <span class="text-muted-foreground font-mono text-xs">{page.id}</span></span><Button size="sm" variant="ghost" disabled={fbSaving} onclick={() => removePage(page.id)} aria-label={`Hapus ${page.name}`}>Hapus</Button></li>
+                          {/each}
+                        </ul>
+                      {/if}
+                      <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
+                        <Input bind:value={fbNewName} placeholder="Nama Page" maxlength={60} aria-label="Nama Page" />
+                        <Input bind:value={fbNewId} placeholder="ID Page" inputmode="numeric" class="font-mono text-sm" aria-label="ID Page Facebook" />
+                        <select bind:value={fbNewType} class="border-input h-9 rounded-md border bg-transparent px-2 text-sm" aria-label="Jenis tujuan"><option value="PAGE">Page</option><option value="USER">Akun pribadi</option></select>
+                      </div>
+                      <Button size="sm" variant="outline" class="justify-self-start" disabled={fbSaving || !fbNewName.trim() || !/^\d{5,30}$/.test(fbNewId.trim())} onclick={addPage}>{fbSaving ? "Menyimpan…" : "Simpan Page"}</Button>
+                      <p class="text-muted-foreground text-xs">ID ada di Facebook: Page → Tentang → Transparansi Page. Tersimpan di akun Instagram ini untuk post berikutnya.</p>
+                    </div>
+                  </details>
+                </div>
+              {/if}
+              {#if musicAllowed}
+                <div class="grid gap-2">
+                  <Label for="music-q" class="flex items-center gap-2">Musik <span class="text-muted-foreground font-normal">(opsional, dari Instagram)</span></Label>
+                  {#if music}
+                    <div class="bg-muted/40 grid gap-2 rounded-lg border p-2.5">
+                      <div class="flex items-center gap-2.5">
+                        {#if music.coverUrl}<img src={music.coverUrl} alt="" class="size-10 shrink-0 rounded object-cover" referrerpolicy="no-referrer" />{:else}<span class="bg-muted grid size-10 shrink-0 place-items-center rounded"><Icon name="music" size={16} /></span>{/if}
+                        <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{music.title}</span><span class="text-muted-foreground truncate text-xs">{music.artist}</span></span>
+                        {#if music.previewUrl}<Button size="sm" variant="ghost" onclick={() => preview(music?.previewUrl, music?.startMs)}>{playing === music.previewUrl ? "Stop" : "Dengar"}</Button>{/if}
+                        <Button size="sm" variant="ghost" onclick={() => { music = null; stopPreview(); }}>Hapus</Button>
+                      </div>
+                      {#if music.durationMs > 30_000}
+                        <label class="grid gap-1 text-xs">
+                          <span class="text-muted-foreground flex justify-between"><span>Mulai dari</span><span class="text-foreground tabular-nums">{clock(music.startMs)} – {clock(Math.min(music.durationMs, music.startMs + 30_000))}</span></span>
+                          <input type="range" min="0" max={music.durationMs - 30_000} step="1000" bind:value={music.startMs} onchange={() => { if (playing) { stopPreview(); preview(music?.previewUrl, music?.startMs); } }} class="accent-primary" aria-label="Detik mulai musik" />
+                        </label>
+                      {/if}
+                      <p class="text-muted-foreground text-xs">Instagram memutar 30 detik lagu ini di atas {igKind === "carousel" ? "carousel" : "foto"}.</p>
+                    </div>
+                  {:else}
+                    <form class="flex gap-2" onsubmit={(event) => { event.preventDefault(); void searchMusic(); }}>
+                      <Input id="music-q" bind:value={musicQuery} placeholder="Judul lagu atau artis" autocomplete="off" />
+                      <Button type="submit" variant="outline" disabled={musicBusy || !musicQuery.trim()}>{musicBusy ? "Mencari…" : "Cari"}</Button>
+                    </form>
+                    {#if musicResults.length}
+                      <ul class="grid max-h-72 gap-1 overflow-y-auto rounded-lg border p-1" aria-label="Hasil musik">
+                        {#each musicResults as track (track.id)}
+                          <li class="hover:bg-muted/60 flex items-center gap-2.5 rounded-md p-1.5">
+                            {#if track.coverUrl}<img src={track.coverUrl} alt="" class="size-9 shrink-0 rounded object-cover" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="bg-muted size-9 shrink-0 rounded"></span>{/if}
+                            <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{track.title}{#if track.explicit} <span class="text-muted-foreground border px-1 text-[10px]">E</span>{/if}</span><span class="text-muted-foreground truncate text-xs">{track.artist} · {clock(track.durationMs)}</span></span>
+                            {#if track.previewUrl}<Button size="sm" variant="ghost" onclick={() => preview(track.previewUrl, track.highlightMs)}>{playing === track.previewUrl ? "Stop" : "Dengar"}</Button>{/if}
+                            <Button size="sm" variant="outline" onclick={() => pickTrack(track)}>Pilih</Button>
+                          </li>
+                        {/each}
+                      </ul>
+                    {/if}
+                    {#if musicMessage}<p class="text-muted-foreground text-xs" role="status">{musicMessage}</p>{/if}
+                  {/if}
+                  <audio bind:this={player} onended={() => (playing = "")} preload="none" class="hidden"></audio>
+                </div>
               {/if}
             {/if}
           </Card.Content>
