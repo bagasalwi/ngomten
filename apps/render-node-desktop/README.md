@@ -16,3 +16,13 @@ reporting for 60 s: the server encodes it itself. See `apps/video-renderer/src/r
 
 Use: Mokusocial → Mesin render (App Admin) → Tambah mesin → paste the address and token in the app.
 Without the app: `bun apps/render-node/src/main.ts --connect <server> <token>` with ffmpeg on PATH.
+
+## Build on a Windows PC (without CI)
+
+1. Visual Studio Build Tools with C++ (PowerShell as admin):
+   `winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`
+2. Rust and Bun: `winget install Rustlang.Rustup` and `winget install Oven-sh.Bun`, then open a new
+   PowerShell. WebView2 is already part of Windows 10/11.
+3. The code: GitHub → bagasalwi/mokusocial → branch `render-node` → Code → Download ZIP, extract.
+4. In the extracted folder: `powershell -ExecutionPolicy Bypass -File apps\render-node-desktop\build-windows.ps1`
+5. The installer: `apps\render-node-desktop\src-tauri\target\release\bundle\nsis\Mokusocial Render_1.0.0_x64-setup.exe`.
