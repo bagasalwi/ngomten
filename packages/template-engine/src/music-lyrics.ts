@@ -5,6 +5,7 @@
  */
 // Direct module import: the shared index pulls in Node-only helpers that must stay out of the browser bundle.
 import { needsSpaceBetween, shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
+import { blurBackdropFilter } from "./blur-backdrop";
 import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, estimateTextWidth, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
 import { LYRICS_CJK_FALLBACK, LYRICS_FONT_DEFAULT, isLyricsFontFamily, lyricsCssFamily, lyricsFont } from "./lyrics-fonts";
 import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
@@ -449,7 +450,7 @@ export function musicLyricsVideoFilter(config: MusicLyricsConfig, duration: numb
   const fit = c.mediaFit === "cover" ? "increase" : "decrease";
   const sizeW = Math.round(1080 * c.mediaScale / 2) * 2, sizeH = Math.round(1920 * c.mediaScale / 2) * 2;
   const bg = c.mediaFit === "blur-backdrop"
-    ? `[base]split[foreground][back];[back]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=${Math.max(1, c.blurIntensity)}:2[bg]`
+    ? `[base]split[foreground][back];[back]${blurBackdropFilter(c.blurIntensity)}[bg]`
     : `[base]null[foreground];color=c=${c.mediaBg.replace("#", "0x")}:s=1080x1920:r=30:d=${duration}[bg]`;
   return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];[branded]${lyricsFilter && c.lyricsVisible ? lyricsFilter : "null"}[out]`;
 }

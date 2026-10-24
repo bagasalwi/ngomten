@@ -280,7 +280,7 @@ describe("reels designs: ffmpeg graph", () => {
     expect(reelsDesignInputs(c, 9)).toEqual(["mask-a", ...Array.from({ length: 9 }, (_, i) => `unit-${i}`)]);
     const { graph, audio } = reelsDesignVideoFilter(c, { duration: 6, a: video }, units);
     expect(audio).toBe("main");
-    expect(graph).toContain("[forbg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:2[bg]");
+    expect(graph).toContain("[forbg]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920:flags=bilinear[bg]");
     expect(graph).toContain(reelsCoverCrop(900, 980, 50, 50, 1));
     expect(graph).toContain("[3:v]format=gray,scale=900:980[mask-a]");
     expect(graph).toContain("[under][clip-a]overlay=x=90:y=220:shortest=1[s0]");

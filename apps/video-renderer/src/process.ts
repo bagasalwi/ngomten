@@ -1,11 +1,17 @@
 import { spawn } from "node:child_process";
 
-/** Keep diagnostics bounded and wait for exit after killing, before temp files are removed. */
-export function runRenderProcess(command: string, args: string[], options: { timeoutMs?: number; maxStdoutBytes?: number } = {}): Promise<string> {
+/**
+ * Keep diagnostics bounded and wait for exit after killing, before temp files are removed.
+ * With `onProgress`, ffmpeg reports its position (`-progress pipe:1`, every 2 s) and the callback gets
+ * the seconds of output written so far; stdout is then read for that only, never kept.
+ */
+export function runRenderProcess(command: string, args: string[], options: { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void } = {}): Promise<string> {
   const configuredTimeout = Number(process.env.RENDER_PROCESS_TIMEOUT_MS ?? 30 * 60_000);
   const timeoutMs = options.timeoutMs ?? (Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 30 * 60_000);
   return new Promise((resolve, reject) => {
-    const proc = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const onProgress = options.onProgress;
+    const proc = spawn(command, onProgress ? ["-progress", "pipe:1", "-stats_period", "2", ...args] : args, { stdio: ["ignore", "pipe", "pipe"] });
+    let progressTail = "";
     let stdout = "";
     let stdoutBytes = 0;
     let stderr = "";
@@ -17,6 +23,16 @@ export function runRenderProcess(command: string, args: string[], options: { tim
     const timeout = setTimeout(() => stop("timed out"), timeoutMs);
     timeout.unref?.();
     proc.stdout.on("data", chunk => {
+      if (onProgress) {
+        // key=value lines; out_time_us is the output position in microseconds.
+        const lines = (progressTail + chunk.toString()).split("\n");
+        progressTail = lines.pop() || "";
+        for (const line of lines) {
+          const match = /^out_time_(?:us|ms)=(\d+)/.exec(line.trim());
+          if (match) { try { onProgress(Number(match[1]) / 1_000_000); } catch { /* progress is best-effort */ } }
+        }
+        return;
+      }
       stdoutBytes += chunk.length;
       if (stdoutBytes > (options.maxStdoutBytes ?? 1024 * 1024)) stop("exceeded output limit");
       else stdout += chunk.toString();

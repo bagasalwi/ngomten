@@ -5,7 +5,7 @@ describe("video quality policy", () => {
   test("clamps export settings to supported values", () => {
     expect(resolveVideoExportQuality({ exportQuality: { crf: 2, preset: "ultrafast" } })).toEqual({
       crf: 16,
-      preset: "medium",
+      preset: "veryfast",
     });
     expect(resolveVideoExportQuality({ exportQuality: { crf: 21.6, preset: "slow" } })).toEqual({
       crf: 22,

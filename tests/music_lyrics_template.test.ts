@@ -127,7 +127,7 @@ test("preview lyric block matches the ASS options: karaoke fill, romaji and tran
 test("renderer filter burns the ASS file after the branding overlay", () => {
   const filter = musicLyricsVideoFilter(config, 8, assFilter("/tmp/render 1/lyrics.ass", "/opt/fonts"));
   expect(filter).toContain("[media][1:v]overlay=0:0:eof_action=repeat[branded];[branded]ass='/tmp/render 1/lyrics.ass':fontsdir='/opt/fonts'[out]");
-  expect(filter).toContain("boxblur=22:2");
+  expect(filter).toContain("crop=270:480,boxblur=6:2,scale=1080:1920:flags=bilinear");
   expect(filter).toContain("y=(H-h)/2+-260");
   expect(musicLyricsVideoFilter({ ...config, lyricsVisible: false }, 8, "ass='x'")).toEndWith("[branded]null[out]");
   expect(musicLyricsVideoFilter(config, 8)).toEndWith("[branded]null[out]");

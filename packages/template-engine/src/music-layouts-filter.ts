@@ -10,6 +10,7 @@
  * The graph ends in [out] after the lyrics filter (libass), as the Music template's does.
  */
 import { CREDITS_FADE_START, musicLayoutKind, musicLayoutMediaBox, nowPlayingPlayer, resolveMusicLayout, validateMusicLayout, vinylLabelBox, type MusicLayoutConfig } from "./music-layouts";
+import { blurBackdropFilter } from "./blur-backdrop";
 
 export type MusicLayoutInput = "mask" | "knob" | "record" | "labelMask" | "credits";
 /** Extra image inputs after the clip, the under layer and the over layer, in input order. */
@@ -51,7 +52,7 @@ export function musicLayoutVideoFilter(config: MusicLayoutConfig, duration: numb
   };
 
   if (kind === "now-playing" || kind === "big-lyrics") {
-    steps.push(`${pre},split[forbg][forclip]`, `[forbg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=${Math.max(1, c.blurIntensity)}:2[bg]`);
+    steps.push(`${pre},split[forbg][forclip]`, `[forbg]${blurBackdropFilter(c.blurIntensity)}[bg]`);
     clip("[forclip]");
     steps.push("[bg][1:v]overlay=0:0:eof_action=repeat[under]", `[under][clip]overlay=x=${media.left}:y=${media.top}:shortest=1[placed]`);
     if (kind === "now-playing" && c.showProgress) {

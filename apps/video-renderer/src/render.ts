@@ -8,6 +8,7 @@ import { captureHighlight, highlightDuration, highlightFfmpegArgs } from "./high
 import { isReelsDesign, reelsDesignDuration, reelsDesignKind, resolveReelsDesign, validateReelsDesign, type ReelsDesignPlan } from "@mokusocial/template-engine";
 import { captureReelsDesign, probeReelsMedia, reelsDesignFfmpegArgs, type ReelsDesignCapture } from "./reels-designs";
 import { isLayersReel } from "@mokusocial/template-engine";
+import { blurBackdropFilter } from "@mokusocial/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
@@ -71,6 +72,30 @@ async function resolveImageAsDataUri(imageUrlOrKey: string, storage: any): Promi
     console.warn("Could not resolve image as data URI:", imageUrlOrKey, e);
   }
   return imageUrlOrKey;
+}
+
+/** The length the encode writes: its "-t" when it has one, else the media's. */
+export function encodedSeconds(args: string[], mediaDuration?: number | null): number {
+  const index = args.lastIndexOf("-t");
+  const t = index >= 0 ? Number(args[index + 1]) : NaN;
+  return Number.isFinite(t) && t > 0 ? t : Number(mediaDuration) > 0 ? Number(mediaDuration) : 0;
+}
+
+/**
+ * The encode's position as the render's progress (renders.progress, which the editor shows as
+ * "Merender video… 62%"): 5–95% over the encode, written at most every 3 s and only when it moved.
+ */
+export function renderProgressReporter(renderId: string, totalSeconds: number, write = (progress: number) => db.update(schema.renders).set({ progress }).where(eq(schema.renders.id, renderId)), now = () => Date.now()) {
+  let last = 0;
+  let lastAt = -Infinity;
+  return (seconds: number) => {
+    if (!(totalSeconds > 0)) return;
+    const progress = Math.max(5, Math.min(95, Math.round(5 + 90 * seconds / totalSeconds)));
+    if (progress <= last || now() - lastAt < 3000) return;
+    last = progress;
+    lastAt = now();
+    void Promise.resolve(write(progress)).catch(() => undefined);
+  };
 }
 
 export async function renderVideo(outputId: string): Promise<RenderVideoResult> {
@@ -351,7 +376,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           } else if (mediaFit === "blur-backdrop") {
             const blurRadius = Math.max(5, Math.min(blurIntensity, 40));
             filterComplex = [
-              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},boxblur=${blurRadius}:5[bg]`,
+              `[0:v]${blurBackdropFilter(blurRadius, 5, width, height, "lanczos")}[bg]`,
               `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2:flags=lanczos[fg]`,
               `[bg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
@@ -419,7 +444,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             filterComplex = classicWhiteFilter(news, mediaDuration);
           } else if (mediaFit === "blur-backdrop") {
             filterComplex = [
-              `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},boxblur=${Math.max(5, Math.min(blurIntensity, 40))}:5[bg]`,
+              `[0:v]${blurBackdropFilter(Math.max(5, Math.min(blurIntensity, 40)), 5, width, height, "lanczos")}[bg]`,
               `[0:v]scale=w='min(iw*${mediaScale},${width})':h=-2:flags=lanczos[fg]`,
               `[bg][fg]overlay=(W-w)/2:(H-h)/2+(${mediaOffsetY})[comp]`,
               `[comp][1:v]overlay=0:0[out]`,
@@ -494,7 +519,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
       // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
       if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
-      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) ? args : applyFfmpegResourceLimits(args));
+      await runRenderProcess("ffmpeg", isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) ? args : applyFfmpegResourceLimits(args),
+        { onProgress: renderProgressReporter(renderId, encodedSeconds(args, mediaDuration)) });
     }
 
     const storageKey = StoragePath.videoOutput(output.contentId, outputId, version, "mp4");
@@ -527,6 +553,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       .update(schema.renders)
       .set({
         status: "completed",
+        progress: 100,
         completedAt: new Date(),
       })
       .where(eq(schema.renders.id, renderId));

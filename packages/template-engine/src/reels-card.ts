@@ -7,6 +7,7 @@ export const REELS_CAPTION_ZONE = 420;
 /** The card's distance from the bottom that keeps it just above the caption zone. */
 export const REELS_SAFE_CARD_BOTTOM = REELS_CAPTION_ZONE + 16;
 import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
+import { blurBackdropFilter } from "./blur-backdrop";
 import { BADGE_PATH, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export const REELS_CARD_ID = "tmpl_mokultur_reels_card";
 export const REELS_CARD_SLUG = "mokultur-reels-card";
@@ -205,7 +206,7 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
   const fit = c.mediaFit === "cover" ? "increase" : "decrease";
   const sizeW = Math.round(1080 * c.mediaScale / 2) * 2, sizeH = Math.round(1920 * c.mediaScale / 2) * 2;
   const bg = c.mediaFit === "blur-backdrop"
-    ? `[base]split[foreground][back];[back]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=${Math.max(1, c.blurIntensity)}:2[bg]`
+    ? `[base]split[foreground][back];[back]${blurBackdropFilter(c.blurIntensity)}[bg]`
     : `[base]null[foreground];color=c=${c.mediaBg.replace("#", "0x")}:s=1080x1920:r=30:d=${duration}[bg]`;
   const end = c.cardDurationSeconds === null ? duration : Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds);
   return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];[branded][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible ? `gte(t,${c.cardStartSeconds})*lt(t,${end})` : "0"}'[out]`;

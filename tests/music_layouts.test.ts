@@ -131,7 +131,8 @@ describe("music layouts: ffmpeg graph", () => {
     expect(npGraph).toContain("crop=w='min(iw,ih*1.000000)'");
     expect(npGraph).toContain("scale=860:860:flags=lanczos");
     expect(npGraph).toContain("[3:v]format=gray,scale=860:860[clipmask]");
-    expect(npGraph).toContain("boxblur=40:2");
+    // A strong blur is drawn at a quarter of the size (blurBackdropFilter): 40 → 10 at 270 × 480.
+    expect(npGraph).toContain("scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920:flags=bilinear");
     expect(npGraph).toContain("overlay=x='860*min(1,t/90)-860'");
     expect(npGraph).toContain("[4:v]overlay=x='110+860*min(1,t/90)-13':y=1328");
     expect(npGraph.endsWith(`[branded]${ass}[out]`)).toBe(true);

@@ -57,6 +57,11 @@
       data = { ...data, ...payload };
       if (serverRenderOutputId) {
         const renderedOutput = payload.outputs?.find((output: any) => output.id === serverRenderOutputId);
+        // The worker reports the encode's position: a long video shows how far it is.
+        const progress = Number(payload.renderProgress?.[serverRenderOutputId] || 0);
+        if (renderedOutput?.status === "rendering" && progress > 0) {
+          renderStatusMessage = `${renderedOutput.type === "video" ? "Merender video" : "Merender carousel"} di server… ${progress}%`;
+        }
         if (renderedOutput?.status === "rendered" || renderedOutput?.status === "failed") {
           renderStatusMessage = renderedOutput.status === "rendered"
             ? ""

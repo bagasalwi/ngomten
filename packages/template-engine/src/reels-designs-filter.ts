@@ -12,6 +12,7 @@
  * The video graph ends in [out] (audio chains come first), so auto subtitles can append.
  */
 import { comparePlayback, reelsClips, reelsDesignKind, reelsUnitAnimations, resolveReelsDesign, validateReelsDesign, type ReelsBox, type ReelsClip, type ReelsDesignConfig, type ReelsMediaInfo } from "./reels-designs";
+import { blurBackdropFilter } from "./blur-backdrop";
 
 export type ReelsDesignInput = "secondary" | "mask-a" | "mask-b" | `unit-${number}`;
 export interface ReelsDesignPlan {
@@ -70,8 +71,8 @@ export function reelsDesignVideoFilter(config: ReelsDesignConfig, plan: ReelsDes
   if (kind === "quote") {
     const [a] = clips;
     // A colour background is opaque in the under layer: the copy below needs no blur then.
-    const blur = c.bgMode !== "color" && c.blurIntensity > 0 ? `,boxblur=${c.blurIntensity}:2` : "";
-    steps.push(`${pre("[0:v]")},split[forbg][forclip]`, `[forbg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920${blur}[bg]`);
+    const back = c.bgMode !== "color" && c.blurIntensity > 0 ? blurBackdropFilter(c.blurIntensity) : "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920";
+    steps.push(`${pre("[0:v]")},split[forbg][forclip]`, `[forbg]${back}[bg]`);
     clip(a, "[forclip]");
     steps.push("[bg][1:v]overlay=0:0:eof_action=repeat[under]", `[under][clip-a]overlay=x=${a.box.left}:y=${a.box.top}:shortest=1[s0]`);
   } else if (kind === "facts") {

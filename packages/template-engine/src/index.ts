@@ -5,6 +5,7 @@ import { MOKULTUR_SINGLE_IMAGE } from "./single-image";
 export * from "./quote-card";
 export * from "./tweet-card";
 export * from "./share-story";
+export * from "./blur-backdrop";
 export * from "./ngobrolin";
 import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
 export * from "./mokultur-kit";

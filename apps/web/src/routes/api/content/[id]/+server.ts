@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { WorkIdentitySchema } from "@mokusocial/shared";
 import { contentEngine } from "@mokusocial/content-engine";
-import { eq, desc, asc, inArray } from "drizzle-orm";
+import { and, eq, desc, asc, inArray } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 
@@ -66,9 +66,17 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   // Bedah fills pages in the background: the page's poll takes the slides and the brief too.
   const slides = outputs.length ? await db.select().from(schema.carouselSlides).where(inArray(schema.carouselSlides.outputId, outputs.map((output) => output.id))).orderBy(asc(schema.carouselSlides.position)) : [];
   const brief = await loadContentBrief(params.id);
+  // Server renders still running: their progress (0–100), for "Merender video… 62%".
+  const rendering = outputs.filter((output) => output.status === "rendering").map((output) => output.id);
+  const renderProgress = rendering.length
+    ? Object.fromEntries((await db.select({ outputId: schema.renders.outputId, progress: schema.renders.progress, createdAt: schema.renders.createdAt })
+      .from(schema.renders).where(and(inArray(schema.renders.outputId, rendering), eq(schema.renders.status, "rendering"))).orderBy(asc(schema.renders.createdAt)))
+      .map((row) => [row.outputId, row.progress]))
+    : {};
   return json({
     content,
     outputs,
+    renderProgress,
     slides,
     brief,
     assets: namedAssets,
