@@ -1,4 +1,4 @@
-import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, cleanLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { VIDEO_OUTPUT_TEMPLATES, isLayerChoice, type OutputRequest } from "../output-formats";
 
 /** A template builder design an output request names ("layer:<id>"), loaded by the caller. */
@@ -58,7 +58,7 @@ export function buildImageOutputInput(input: {
     cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
   };
   // The Mokultur kit's badge is a score, an episode number or a tag label: it starts empty.
-  const kitBadge = mokulturKitLayoutFor(imageTemplateId) ? "" : "KULTUR";
+  const kitBadge = mokulturKitLayoutFor(imageTemplateId) || cleanLayoutFor(imageTemplateId) ? "" : "KULTUR";
   const slideImages = sourceAssetIds.length > 0 ? sourceAssetIds : imageMode === "carousel" ? ["", ""] : [""];
   // Ngobrolin carousels start as their five pages; more source images add items before the last page.
   const nkLayout = imageMode === "carousel" ? ngobrolinLayoutFor(imageTemplateId) : undefined;

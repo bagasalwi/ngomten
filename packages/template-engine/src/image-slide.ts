@@ -4,6 +4,7 @@ import { renderQuoteCardHtml } from "./quote-card";
 import { renderTweetCardHtml } from "./tweet-card";
 import { NGOBROLIN_LAYOUTS, renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { renderMokulturKitHtml } from "./mokultur-kit";
+import { renderCleanHtml } from "./clean";
 import { withSpaceGrotesk } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
@@ -14,7 +15,7 @@ import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
 import { normalizeLayerDoc, renderLayersHtml } from "./layers";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "mokultur-kit" | "ranking-list" | "layers";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "mokultur-kit" | "clean" | "ranking-list" | "layers";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -121,6 +122,15 @@ function renderSlideDocument(input: ImageSlideInput): string {
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), numberText: text(c.nkNumber),
       slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
       logoUrl, logoAltUrl: input.logoAltUrl, brand,
+    });
+  }
+
+  // Kutipan + Gambar and Judul Foto: one renderer, the layout in the template's page style (cleanLayout).
+  if (design === "clean") {
+    return renderCleanHtml({
+      headline, summary, source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
+      secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
+      style, imageSlots, slideId, logoUrl, logoAltUrl: input.logoAltUrl, brand,
     });
   }
 

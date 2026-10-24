@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -408,6 +408,10 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   swatches, the tag's colour), Tema (Kertas/Tinta, KYC and Ulasan only), Logo (Otomatis, Utama, Putih
   di foto, Logo workspace) and Penekanan judul (Blok kuning or Miring, never both). No "Tipografi
   judul": the kit fixes its type (Archivo).
+- **Kutipan + Gambar / Judul Foto** (design `clean`, Plus Jakarta Sans): no category field; the cover's
+  fields are Kutipan or Judul, Kalimat pembuka / Keterangan and Kredit foto / Sumber gambar. Kutipan
+  takes a second picture ("Gambar 2", an add button in the preview until chosen). Media & Gaya shows
+  only the Logo select.
 
 ## 12c. Link in bio
 

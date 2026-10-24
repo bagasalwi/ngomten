@@ -250,6 +250,9 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
     { id: "tmpl_mokultur_quote_card", name: "Kutipan", slug: "mokultur-quote-card", type: "carousel" as const },
     { id: "tmpl_mokultur_tweet_card", name: "Tweet", slug: "mokultur-tweet-card", type: "carousel" as const },
+    // 0034: Kutipan + Gambar and Judul Foto (clean.ts).
+    { id: "tmpl_mokultur_kutipan_gambar", name: "Kutipan + Gambar", slug: "mokultur-kutipan-gambar", type: "carousel" as const },
+    { id: "tmpl_mokultur_judul_foto", name: "Judul Foto", slug: "mokultur-judul-foto", type: "carousel" as const },
     // 0033: the Mokultur brand kit (bank only).
     { id: "tmpl_mk_berita", name: "Mokultur · Berita", slug: "mokultur-kit-berita", type: "carousel" as const },
     { id: "tmpl_mk_kyc", name: "Mokultur · Know Your Culture", slug: "mokultur-kit-kyc", type: "carousel" as const },

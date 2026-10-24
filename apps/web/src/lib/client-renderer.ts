@@ -51,7 +51,7 @@ async function waitForFrame(frame: HTMLIFrameElement): Promise<void> {
   await Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => undefined)));
   const layoutStarted = performance.now();
   // Documents that fit their texts with a script (adaptive frames, Ngobrolin) say when they are done.
-  while ((document.querySelector('[data-adaptive-frame], [data-design="ngobrolin"], [data-design="mokultur-kit"]') && document.body.dataset.layoutReady !== "true") || document.body.dataset.highlightReady === "false") {
+  while ((document.querySelector('[data-adaptive-frame], [data-design="ngobrolin"], [data-design="mokultur-kit"], [data-design="clean"]') && document.body.dataset.layoutReady !== "true") || document.body.dataset.highlightReady === "false") {
     if (performance.now() - layoutStarted > 15000) throw new Error("Preview layout timed out");
     await new Promise((resolve) => window.setTimeout(resolve, 16));
   }

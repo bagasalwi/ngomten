@@ -18,6 +18,8 @@
   /** The Mokultur brand kit: its rubrik tag, page theme, logo file and title emphasis (mkLayout says which apply). */
   export let mokulturKit = false;
   export let mokulturLayout = '';
+  /** Kutipan + Gambar and Judul Foto: only the workspace logo to choose (their type and colours are fixed). */
+  export let clean = false;
   const dispatch = createEventDispatcher<{change: Record<string, any>}>();
   function set(key: string, next: unknown) { dispatch('change', { ...value, [key]: next }); }
   function setPart(part: string, key: string, next: unknown) { dispatch('change', { ...value, [part]: { ...(value[part] || {}), [key]: next } }); }
@@ -29,7 +31,12 @@
   ];
 </script>
 
-{#if mokulturKit}
+{#if clean}
+<section class="ins-section design-controls" aria-label="Logo">
+  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVariant || 'mokultur'} on:change={e => set('logoVariant', e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option><option value="none">Tanpa logo</option></select></label>
+  <p class="text-muted-foreground text-xs" data-task="judul">Huruf Plus Jakarta Sans. Tulis frasa di antara **dua bintang** supaya tebal{value.cleanLayout === 'judul-foto' ? ' dan berwarna sorot brand' : ''}.</p>
+</section>
+{:else if mokulturKit}
 <section class="ins-section design-controls" aria-label="Rubrik dan gaya Mokultur">
   <div class="ins-heading"><h3>Rubrik</h3></div>
   <div class="palettes palettes--3" data-task="kategori" role="radiogroup" aria-label="Rubrik Mokultur">

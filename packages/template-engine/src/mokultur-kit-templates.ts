@@ -1,5 +1,6 @@
+import { CLEAN_SAMPLES, CLEAN_TEMPLATES } from "./clean-templates";
 /**
- * Mokultur's brand kit templates (mokultur-kit.ts draws them). No imports: editorial-designs.ts and
+ * Mokultur's brand kit templates (mokultur-kit.ts draws them). Imports only the import-free clean list: editorial-designs.ts and
  * ngobrolin-templates.ts list them.
  *
  * Source: "Mokultur Brand Kit" (claude.ai artifact HQsHR4oorAQgio4ARFNdDQ, exported 24 Oct 2026):
@@ -99,6 +100,8 @@ export const MOKULTUR_KIT_SAMPLES: Record<MokulturKitLayout, { headline: string;
 
 /** A template picture's words: the kit's own samples for its templates, else the given ones. */
 export function templatePreviewSample<T extends { headline?: string; category?: string; summary?: string; source?: string }>(templateId: string, sample: T): T {
+  const clean = CLEAN_TEMPLATES.find((template) => template.id === templateId)?.layout;
+  if (clean) return { ...sample, ...CLEAN_SAMPLES[clean], category: "" };
   const layout = mokulturKitLayoutFor(templateId);
   if (!layout) return sample;
   const kit = MOKULTUR_KIT_SAMPLES[layout];

@@ -11,6 +11,8 @@ import { validateRankingStyle } from "./ranking-list";
 import { validateNgobrolinStyle } from "./ngobrolin-templates";
 import { validateMokulturKitStyle } from "./mokultur-kit-templates";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
+import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
+import { validateCleanStyle } from "./clean-templates";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
@@ -57,7 +59,7 @@ export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
 export { EMBEDDED_FONTS_CORS_PATH } from "./fonts/embedded-font-files";
 /** Every face a document may embed; the route serves them by the names linkDataFonts gives. */
-const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + NGOBROLIN_FONT_FACES + ARCHIVO_FONT_FACES;
+const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + NGOBROLIN_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE;
 let embeddedFiles: Map<string, { type: string; base64: string }> | null = null;
 function embedded() {
   if (embeddedFiles) return embeddedFiles;
@@ -321,6 +323,8 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.tweetStats !== undefined && typeof value.tweetStats !== "boolean") return "tweetStats must be boolean";
   // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
   // Ngobrolin keys (nkLayout, nkPalette, nkLogo, nkLabel); other designs never set them.
+  const cleanIssue = validateCleanStyle(value);
+  if (cleanIssue) return cleanIssue;
   const mokulturKitIssue = validateMokulturKitStyle(value);
   if (mokulturKitIssue) return mokulturKitIssue;
   const ngobrolinIssue = validateNgobrolinStyle(value);

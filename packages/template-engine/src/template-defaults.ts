@@ -13,6 +13,8 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_mokultur_single_image: "mokultur-single-image",
   tmpl_mokultur_quote_card: "mokultur-quote-card",
   tmpl_mokultur_tweet_card: "mokultur-tweet-card",
+  tmpl_mokultur_kutipan_gambar: "mokultur-kutipan-gambar",
+  tmpl_mokultur_judul_foto: "mokultur-judul-foto",
   tmpl_mk_berita: "mokultur-kit-berita",
   tmpl_mk_kyc: "mokultur-kit-kyc",
   tmpl_mk_ulasan: "mokultur-kit-ulasan",
@@ -75,6 +77,9 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "ngobrolin-reels-review": { width: 1080, height: 1920, aspectRatio: "9:16", imageMode: "single", editorialStyle: { nkLayout: "reels-review", nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } } },
   "ngobrolin-reels-ngobrol": { width: 1080, height: 1920, aspectRatio: "9:16", imageMode: "single", editorialStyle: { nkLayout: "reels-ngobrol", nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } } },
   "ngobrolin-reels-kenapa": { width: 1080, height: 1920, aspectRatio: "9:16", imageMode: "single", editorialStyle: { nkLayout: "reels-kenapa", nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } } },
+  // Kutipan + Gambar and Judul Foto (clean.ts): the layout and the workspace logo choice.
+  "mokultur-kutipan-gambar": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", editorialStyle: { cleanLayout: "kutipan", logoVariant: "mokultur", headline: { autoFit: true } } },
+  "mokultur-judul-foto": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", editorialStyle: { cleanLayout: "judul-foto", logoVariant: "mokultur", headline: { autoFit: true } } },
   // The Mokultur brand kit (mokultur-kit.ts): layout, rubrik tag, theme, logo and emphasis in mk* keys.
   "mokultur-kit-berita": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { mkLayout: "berita", mkRubrik: "berita", mkTheme: "kertas", mkLogo: "auto", mkEmphasis: "auto", headline: { autoFit: true } } },
   "mokultur-kit-kyc": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "carousel", editorialStyle: { mkLayout: "kyc", mkRubrik: "kyc", mkTheme: "kertas", mkLogo: "auto", mkEmphasis: "auto", headline: { autoFit: true } } },

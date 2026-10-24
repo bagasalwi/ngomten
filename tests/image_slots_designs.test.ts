@@ -118,7 +118,7 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*) and the Mokultur kit (tmpl_mk_*) likewise.
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*), the Mokultur kit (tmpl_mk_*) and Kutipan + Gambar / Judul Foto likewise.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {
@@ -400,6 +400,34 @@ const RECORDED: Record<string, string> = {
   "tmpl_mk_reels_cover/cover/custom-footer": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
   "tmpl_mk_reels_cover/cover/custom-footer-empty": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
   "tmpl_mk_reels_cover/cover/resolved-footer": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
+  "tmpl_mokultur_kutipan_gambar/cover/full": "01aa8707a711b2acc961dd3684df915c03d4a5f73185a83c737fd51c0acd8f02",
+  "tmpl_mokultur_kutipan_gambar/cover/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_kutipan_gambar/textImage/full": "05f32470006a214b7670ff343225e84f9c35bfe16fc363f01713faba6370edf9",
+  "tmpl_mokultur_kutipan_gambar/textImage/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_kutipan_gambar/quote/full": "a063705d8205612077854d26e53852c38041ce76ea41d2995c8aec07e9668a4c",
+  "tmpl_mokultur_kutipan_gambar/quote/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_kutipan_gambar/closing/full": "711a3392bcbec25a9746ec8e0045705472ca0d36f323ea9b4e89b19faa21ad6b",
+  "tmpl_mokultur_kutipan_gambar/closing/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_kutipan_gambar/fullImage/full": "8daef9badf57b41a8740985429dd773ba235f369841c83715127ae67af89432e",
+  "tmpl_mokultur_kutipan_gambar/fullImage/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_kutipan_gambar/cover/primary-only": "30caf739723bfcae9d42320393bd5d57ac7e18690e9587c34a6777f34ec79ddf",
+  "tmpl_mokultur_kutipan_gambar/cover/custom-footer": "01aa8707a711b2acc961dd3684df915c03d4a5f73185a83c737fd51c0acd8f02",
+  "tmpl_mokultur_kutipan_gambar/cover/custom-footer-empty": "01aa8707a711b2acc961dd3684df915c03d4a5f73185a83c737fd51c0acd8f02",
+  "tmpl_mokultur_kutipan_gambar/cover/resolved-footer": "01aa8707a711b2acc961dd3684df915c03d4a5f73185a83c737fd51c0acd8f02",
+  "tmpl_mokultur_judul_foto/cover/full": "334222a5759da07ac4c54551367142d646bb2b4ec525fd2405f8201232c2d677",
+  "tmpl_mokultur_judul_foto/cover/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_judul_foto/textImage/full": "86386c1d4620ee6cdb2e3168c5f9a13ab512181b465b3d8310af43299065f6c9",
+  "tmpl_mokultur_judul_foto/textImage/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_judul_foto/quote/full": "28a64f0ec7ca533012c62cb1ac3f0bba1a6d6240c90c29ffa5a4a69d32e0a22a",
+  "tmpl_mokultur_judul_foto/quote/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_judul_foto/closing/full": "23ff305f189792e1d027db578bba410b011339eb84bb67019f2ffc339413bb19",
+  "tmpl_mokultur_judul_foto/closing/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_judul_foto/fullImage/full": "c398b5cb7947b786cc2028172489070c198c1e4ffe64cb5da891f05617ee34aa",
+  "tmpl_mokultur_judul_foto/fullImage/empty": "b8f6dc84150d21996fe3db7e5f63b3737f914e2eef968275f2165a4727cf078a",
+  "tmpl_mokultur_judul_foto/cover/primary-only": "334222a5759da07ac4c54551367142d646bb2b4ec525fd2405f8201232c2d677",
+  "tmpl_mokultur_judul_foto/cover/custom-footer": "334222a5759da07ac4c54551367142d646bb2b4ec525fd2405f8201232c2d677",
+  "tmpl_mokultur_judul_foto/cover/custom-footer-empty": "334222a5759da07ac4c54551367142d646bb2b4ec525fd2405f8201232c2d677",
+  "tmpl_mokultur_judul_foto/cover/resolved-footer": "334222a5759da07ac4c54551367142d646bb2b4ec525fd2405f8201232c2d677",
   "single-image/top-logos": "3815188cf89770859e82ed9cca7dcd3797ccefd3e8dae800cd53427c8308f70f"
 };
 

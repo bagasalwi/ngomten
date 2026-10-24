@@ -11,7 +11,7 @@ import { searchWebForCaption, type WebGrounding } from "@mokusocial/caption-engi
 import { chatJson, extractJson, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { contentEngine } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "../../../packages/template-engine/src/index";
+import { cleanLayoutFor, imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "../../../packages/template-engine/src/index";
 import { runRenderProcess } from "../../video-renderer/src/process";
 
 /**
@@ -151,6 +151,7 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
   const { brief, imageIds, siteName } = input;
   const layout = ngobrolinLayoutFor(input.templateId);
   const mkLayout = mokulturKitLayoutFor(input.templateId);
+  const cleanLayout = cleanLayoutFor(input.templateId);
   const ordered = [...slides].sort((a, b) => a.position - b.position);
   const credit = { source: siteName };
   if (input.imageMode === "single" || ordered.length <= 1) {
@@ -165,6 +166,9 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       : layout === "dulu-sekarang" ? { badge: brief.category }
       // Mokultur kit: the badge is a tag label, an episode number or a score, never the brief's category.
       : mkLayout ? { title: brief.cover.title || brief.headline, subtitle: mkLayout === "ulasan" || mkLayout === "hottake" ? brief.summary : brief.cover.subtitle || brief.summary }
+      // Kutipan + Gambar draws the article's quote; Judul Foto a lead line over its headline.
+      : cleanLayout === "kutipan" ? { title: quote?.text || brief.cover.title || brief.headline }
+      : cleanLayout ? { title: brief.cover.title || brief.headline, subtitle: brief.cover.subtitle || brief.summary }
       : { badge: brief.cover.label || brief.category, title: brief.cover.title || brief.headline, subtitle: brief.cover.subtitle || brief.summary };
     // The kit's Ulasan and Hot Take use the bottom line for the platform and the call, not the site.
     const keepsSource = mkLayout === "ulasan" || mkLayout === "hottake";
