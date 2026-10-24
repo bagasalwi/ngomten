@@ -24,15 +24,20 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis", "deb", "appimage"],
     "category": "Video",
     "shortDescription": "Encode video Mokusocial di komputer ini",
     "longDescription": "Mokusocial Render mengambil encode video dari server Mokusocial, menjalankannya dengan ffmpeg di komputer ini, lalu mengunggah hasilnya. Kalau aplikasi ini mati, server yang mengerjakan.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
-    "externalBin": ["binaries/mokusocial-render-node", "binaries/ffmpeg"],
+    "externalBin": ["binaries/mokusocial-render-node", "binaries/mokusocial-ffmpeg"],
     "windows": {
       "nsis": {
         "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libayatana-appindicator3-1"]
       }
     }
   }

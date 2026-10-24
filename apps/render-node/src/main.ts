@@ -8,7 +8,7 @@
  *
  * Config: ~/.config/mokusocial-render/config.json (Windows: %APPDATA%\Mokusocial Render\config.json)
  * { "server": "https://…", "token": "mrn_…" }, or MOKUSOCIAL_SERVER / MOKUSOCIAL_TOKEN.
- * ffmpeg: MOKUSOCIAL_FFMPEG, else ffmpeg next to this program, else ffmpeg on PATH.
+ * ffmpeg: MOKUSOCIAL_FFMPEG, else mokusocial-ffmpeg (or ffmpeg) next to this program, else PATH.
  * The desktop app talks to it through stdin ("pause", "resume", "reload", "quit") and stdout
  * (one JSON status object per line).
  */
@@ -50,11 +50,15 @@ export function readConfig(): Config | null {
   return null;
 }
 
-/** ffmpeg next to this program (the desktop app ships it), else the configured one, else PATH. */
+/**
+ * The configured ffmpeg, else the one next to this program (the desktop app ships it as
+ * mokusocial-ffmpeg: its .deb puts both in /usr/bin, where "ffmpeg" belongs to the system), else PATH.
+ */
 export function ffmpegPath(): string {
   if (process.env.MOKUSOCIAL_FFMPEG) return process.env.MOKUSOCIAL_FFMPEG;
-  const beside = path.join(path.dirname(process.execPath), isWindows ? "ffmpeg.exe" : "ffmpeg");
-  return fs.existsSync(beside) ? beside : "ffmpeg";
+  const exe = isWindows ? ".exe" : "";
+  const beside = ["mokusocial-ffmpeg", "ffmpeg"].map((name) => path.join(path.dirname(process.execPath), name + exe));
+  return beside.find((file) => fs.existsSync(file)) || "ffmpeg";
 }
 
 function ffmpegVersion(binary: string): string {

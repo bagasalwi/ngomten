@@ -11,7 +11,8 @@ reporting for 60 s: the server encodes it itself. See `apps/video-renderer/src/r
   "connect", "pause" and "resume" to it. Closing the window keeps it in the tray.
 - `ui/index.html` — the window: status, pause, and the server address + token form.
 - Built by `.github/workflows/render-node.yml` (Windows NSIS installer, Linux .deb and AppImage)
-  with ffmpeg 7.1 GPL builds (BtbN) bundled next to the node.
+  with ffmpeg 8.1 GPL builds (BtbN) bundled next to the node as `mokusocial-ffmpeg` (the .deb
+  installs sidecars in /usr/bin, where `ffmpeg` is the system's).
 
 Use: Mokusocial → Mesin render (App Admin) → Tambah mesin → paste the address and token in the app.
 Without the app: `bun apps/render-node/src/main.ts --connect <server> <token>` with ffmpeg on PATH.

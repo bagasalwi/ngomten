@@ -124,13 +124,11 @@ fn spawn_node(app: AppHandle) {
                     if paused {
                         let _ = send(&app, "pause");
                     }
-                    let mut buffer = String::new();
                     while let Some(event) = rx.recv().await {
                         match event {
+                            // One event per stdout line (the plugin splits them).
                             CommandEvent::Stdout(bytes) => {
-                                buffer.push_str(&String::from_utf8_lossy(&bytes));
-                                while let Some(index) = buffer.find('\n') {
-                                    let line: String = buffer.drain(..=index).collect();
+                                for line in String::from_utf8_lossy(&bytes).lines() {
                                     on_status(&app, line.trim());
                                 }
                             }
