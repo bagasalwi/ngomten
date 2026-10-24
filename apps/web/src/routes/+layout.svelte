@@ -26,8 +26,8 @@
   $effect.pre(() => { brandStore.set(data?.brand ?? EMPTY_BRAND); });
 
   const activePathname = $derived($page.url.pathname);
-  // The login page and, for visitors who are not signed in, the landing page draw their own layout.
-  const isAuthPage = $derived(activePathname === "/login" || (activePathname === "/" && !data?.user));
+  // The login page, public link-in-bio pages and, for visitors who are not signed in, the landing page draw their own layout.
+  const isAuthPage = $derived(activePathname === "/login" || activePathname.startsWith("/b/") || (activePathname === "/" && !data?.user));
   const isContentWorkspace = $derived(/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new");
   // The content editor is a page of its own: no sidebar, no app bar, its own header.
   const isFullEditor = $derived(isContentWorkspace);
@@ -50,6 +50,7 @@
     { label: "Anggota", href: "/members", icon: "users", access: "workspaceAdmin" },
     { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
     { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
+    { label: "Link in bio", href: "/link-bio", icon: "link", access: "workspaceAdmin" },
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
     { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
     { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },

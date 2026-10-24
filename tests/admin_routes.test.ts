@@ -106,6 +106,7 @@ const cases: Case[] = [
   { level: "workspaceAdmin", name: "POST /api/social/tiktok/import", load: () => import("../apps/web/src/routes/api/social/tiktok/import/+server"), method: "POST", path: "/api/social/tiktok/import", body: { username: "" } },
   { level: "workspaceAdmin", name: "POST /api/social/accounts/[id]/retry-held", load: () => import("../apps/web/src/routes/api/social/accounts/[id]/retry-held/+server"), method: "POST", path: "/api/social/accounts/sa_x/retry-held", params: { id: "sa_x" } },
   { level: "workspaceAdmin", name: "DELETE /api/social/accounts/[id]", load: () => import("../apps/web/src/routes/api/social/accounts/[id]/+server"), method: "DELETE", path: "/api/social/accounts/sa_x", params: { id: "sa_x" } },
+  { level: "workspaceAdmin", name: "PUT /api/link-bio", load: () => import("../apps/web/src/routes/api/link-bio/+server"), method: "PUT", path: "/api/link-bio", body: { linkBio: { links: [] } } },
   { level: "workspaceAdmin", name: "POST /api/brand-kits", load: () => import("../apps/web/src/routes/api/brand-kits/+server"), method: "POST", path: "/api/brand-kits", body: { name: "" } },
   { level: "workspaceAdmin", name: "PATCH /api/brand-kits/[id]", load: () => import("../apps/web/src/routes/api/brand-kits/[id]/+server"), method: "PATCH", path: "/api/brand-kits/bk_x", params: { id: "bk_x" }, body: { name: "X" } },
   { level: "workspaceAdmin", name: "DELETE /api/brand-kits/[id]", load: () => import("../apps/web/src/routes/api/brand-kits/[id]/+server"), method: "DELETE", path: "/api/brand-kits/bk_x", params: { id: "bk_x" } },

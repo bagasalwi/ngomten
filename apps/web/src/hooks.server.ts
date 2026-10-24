@@ -43,6 +43,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     pathname === "/api/waitlist" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
+    // Public link-in-bio pages of workspaces that switched theirs on.
+    pathname.startsWith("/b/") ||
     pathname.startsWith("/logos/") ||
     // Font files for sandboxed previews: requested without cookies (opaque origin).
     pathname.startsWith("/fonts-cors/") ||

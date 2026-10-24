@@ -35,6 +35,8 @@ export const workspaces = mysqlTable("workspaces", {
   slug: varchar("slug", { length: 128 }).notNull().unique(),
   /** Brand identity (WorkspaceBrand in @mokusocial/template-engine without `name`); null = empty brand. */
   brand: json("brand").$type<Record<string, any>>(),
+  /** Public link-in-bio page (/b/<slug>): { enabled, description, links, showPosts }. */
+  linkBio: json("link_bio").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-23 (editor: undo/redo, keys, page pictures, server image renders)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, link in bio)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -332,6 +332,14 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - "Perlu dicek" means the post may already be online: retrying an Instagram target asks the person
   to check the profile first (never a silent double post).
 - Secrets (sessions, passwords, proxies) never reach the browser; show `proxyHint` only.
+- **Held for an account:** posts that waited while an account's session had ended keep "Perlu
+  dihubungkan ulang". The account card shows an amber box with the count and **Coba lagi semua**,
+  and a reconnect offers the same in its toast; those targets retry without the "cek profil" step.
+- **Bagikan juga ke Story** (Buat post, Instagram feed): after the feed post is online a second
+  target posts a Story with the post as a tappable sticker (brand colours and logo around it).
+  In Publikasi that target reads "Story post baru".
+- Instagram feed photos keep 3:4 (1080×1440). When Instagram refuses one, it goes up once more on
+  a 4:5 canvas with side bars in the picture's edge colour, and the row says so.
 
 ## 12b. Draft sumber
 
@@ -352,9 +360,23 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   blocks that copy on their own (Judul, Ringkasan, Poin, Fakta, Angka penting, Tahukah kamu,
   Kutipan, Usulan teks halaman), the article's pictures and the web sources; "Bedah ulang" reads
   again without replacing what a person wrote.
+- The same story from several sources is one row (the oldest leads) with "+N sumber lain" in a
+  `<details>`; its content gets "Juga diberitakan" lines in the source text. New drafts older
+  than 3 days are set aside as Diabaikan after each poll.
 - Ngobrolin pages have a "Halaman ini" block in Teks: Desain halaman (a page may take another
   Ngobrolin layout), Nomor (instead of the automatic 01), Teks tambahan, Font judul; "Ukuran foto"
   sits in Gambar.
+
+## 12c. Link in bio
+
+- `/link-bio` (workspace admin): one card (Halaman tayang switch, the address with Salin,
+  Deskripsi, Tautan rows label + https address with up/down/delete, max 12, "Tampilkan post
+  terbaru") and a sticky Pratinjau aside on `lg`. Name, logo and accounts come from Brand; say so
+  instead of repeating those fields.
+- `/b/<slug>` is public (no sign-in, no app shell), one `max-w-md` column: round logo, name,
+  description, account icons, full-width link buttons (`min-h-12`), then a 3-column grid of the
+  last 12 published posts (3:4 thumbnails, platform icons, opening the post on Instagram or
+  TikTok; Stories left out). Switched off, the address is a 404. Links must be http(s).
 
 ## 13. Do / Don't
 
