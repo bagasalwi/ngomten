@@ -3,7 +3,7 @@
   import { ui } from "$lib/ui-classes";
   import HexColorControl from './HexColorControl.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES, TWEET_THEMES } from '@mokusocial/template-engine';
+  import { LOGO_CHOICE_LABELS, MOKULTUR_RUBRIKS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES, TWEET_THEMES } from '@mokusocial/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
@@ -15,6 +15,9 @@
   export let ngobrolin = false;
   /** Ngobrolin foto layouts: the top-right label's colour (per pillar). */
   export let ngobrolinLabel = false;
+  /** The Mokultur brand kit: its rubrik tag, page theme, logo file and title emphasis (mkLayout says which apply). */
+  export let mokulturKit = false;
+  export let mokulturLayout = '';
   const dispatch = createEventDispatcher<{change: Record<string, any>}>();
   function set(key: string, next: unknown) { dispatch('change', { ...value, [key]: next }); }
   function setPart(part: string, key: string, next: unknown) { dispatch('change', { ...value, [part]: { ...(value[part] || {}), [key]: next } }); }
@@ -26,7 +29,24 @@
   ];
 </script>
 
-{#if ngobrolin}
+{#if mokulturKit}
+<section class="ins-section design-controls" aria-label="Rubrik dan gaya Mokultur">
+  <div class="ins-heading"><h3>Rubrik</h3></div>
+  <div class="palettes palettes--3" data-task="kategori" role="radiogroup" aria-label="Rubrik Mokultur">
+    {#each Object.entries(MOKULTUR_RUBRIKS) as [id, rubrik] (id)}
+      <button type="button" role="radio" aria-checked={(value.mkRubrik || 'berita') === id} class="palette" class:palette--on={(value.mkRubrik || 'berita') === id} on:click={() => set('mkRubrik', id)}>
+        <span class="palette__swatch" style:background={rubrik.color} style:color={id === 'kolab' ? '#EEFF33' : '#141414'}><strong>Aa</strong></span>{rubrik.name}
+      </button>
+    {/each}
+  </div>
+  {#if mokulturLayout === 'kyc' || mokulturLayout === 'ulasan'}
+    <label class="ins-label" data-task="warna">Tema<select class="{ui.select}" aria-label="Tema Mokultur" value={value.mkTheme || 'kertas'} on:change={e => set('mkTheme', e.currentTarget.value)}><option value="kertas">Kertas (terang)</option><option value="tinta">Tinta (gelap)</option></select></label>
+  {/if}
+  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Mokultur" value={value.mkLogo || 'auto'} on:change={e => set('mkLogo', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="utama">Utama (kuning)</option><option value="putih">Putih di foto</option><option value="brand">Logo workspace</option></select></label>
+  <label class="ins-label" data-task="judul">Penekanan judul<select class="{ui.select}" aria-label="Penekanan judul Mokultur" value={value.mkEmphasis || 'auto'} on:change={e => set('mkEmphasis', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="sorot">Blok kuning</option><option value="italic">Miring</option></select></label>
+  <p class="text-muted-foreground text-xs" data-task="warna">Logo dan tag rubrik selalu di tempat yang sama. Tulis satu kata kunci judul di antara **dua bintang**: blok kuning atau miring, bukan keduanya.</p>
+</section>
+{:else if ngobrolin}
 <section class="ins-section design-controls" aria-label="Palet dan logo Ngobrolin">
   <div class="ins-heading"><h3>Palet</h3></div>
   <div class="palettes palettes--3" data-task="warna" role="radiogroup" aria-label="Palet Ngobrolin">

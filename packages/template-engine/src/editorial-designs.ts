@@ -4,11 +4,12 @@ import { renderCategoryBadges } from "./category-badges";
 import { getBuiltInTemplateDefaults } from "./template-defaults";
 import { defaultRankingContent } from "./ranking-list";
 import { NGOBROLIN_TEMPLATES, isReelsCoverTemplate } from "./ngobrolin-templates";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
+import { MOKULTUR_KIT_TEMPLATES } from "./mokultur-kit-templates";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "mokultur-kit" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "ranking-list";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "mokultur-kit" | "ranking-list";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
@@ -30,6 +31,8 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   { id: "tmpl_carousel_mokultur_v1", name: "Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
   // Ngobrolin Kultur's 3:4 designs (ngobrolin.ts); the layout is each template's nkLayout.
   ...NGOBROLIN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "ngobrolin" as const, allowedModes: template.modes, maxSingleSources: 1 })),
+  // The Mokultur brand kit's 3:4 designs (mokultur-kit.ts); the layout is each template's mkLayout.
+  ...MOKULTUR_KIT_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "mokultur-kit" as const, allowedModes: template.modes, maxSingleSources: 1 })),
 ];
 /** Templates that easy mode can start from: any image design that renders a single image. */
 // Reels covers (9:16) are made in the Reels editor's cover picker, not as image posts.
@@ -43,7 +46,7 @@ export function easyCoverContent(design: ImageDesignDefinition["design"] | "laye
   if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
     // Ngobrolin's labels default per layout (Kabar kultur, Fakta, Nostalgia…) while the badge is empty.
-    badge: design === "ngobrolin" ? "" : "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
+    badge: design === "ngobrolin" || design === "mokultur-kit" ? "" : "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
     ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
   };
 }

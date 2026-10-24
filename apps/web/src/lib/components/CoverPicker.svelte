@@ -7,7 +7,7 @@
   import Icon from "./Icon.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
-  import { NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverStyle, type NgobrolinFotoLayout } from "@mokusocial/template-engine";
+  import { MOKULTUR_KIT_FIELD_LABELS, MOKULTUR_RUBRIKS, NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverDesign, reelsCoverStyle, type NgobrolinFotoLayout } from "@mokusocial/template-engine";
 
   /** `output.config.cover`; missing means automatic. */
   export let value: unknown = undefined;
@@ -84,8 +84,10 @@
     dispatch("change", { ...cover, ...patch, mode: "design" });
   }
   $: designLayout = cover.mode === "design" ? (ngobrolinLayoutFor(cover.templateId) as NgobrolinFotoLayout | undefined) : undefined;
-  $: designFields = designLayout ? NGOBROLIN_FIELD_LABELS[designLayout] : undefined;
-  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId) : null; } catch { return null; } })();
+  /** Ngobrolin's covers or the Mokultur kit's (its rubrik tag is chosen per cover). */
+  $: designKind = cover.mode === "design" && cover.templateId ? reelsCoverDesign(cover.templateId) : "ngobrolin";
+  $: designFields = designKind === "mokultur-kit" ? MOKULTUR_KIT_FIELD_LABELS.reels : designLayout ? NGOBROLIN_FIELD_LABELS[designLayout] : undefined;
+  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik) : null; } catch { return null; } })();
   $: designOnVideo = cover.mode === "design" && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
   $: designImage = cover.mode === "design" && !designOnVideo ? imageAssets.find((asset) => asset.id === cover.assetId) : undefined;
   $: designTime = cover.mode === "design" ? Math.min(cover.timeSeconds || 0, maxSeconds || MAX_COVER_SECONDS) : 0;
@@ -156,7 +158,7 @@
   <div class="cover-picker">
     <div class="cover-picker__frame" aria-hidden={activeMode !== "frame"}>
       {#if activeMode === "design" && designStyle}
-        <ScaledPreview ratio="1080 / 1920"><EditorialPreview input={{ design: "ngobrolin", slideType: "cover", headline: cover.title || "", category: cover.badge || "", summary: cover.subtitle || "", imageUrl: designPhotoUrl || undefined, style: designStyle }} /></ScaledPreview>
+        <ScaledPreview ratio="1080 / 1920"><EditorialPreview input={{ design: designKind, slideType: "cover", headline: cover.title || "", category: cover.badge || "", summary: cover.subtitle || "", imageUrl: designPhotoUrl || undefined, style: designStyle }} /></ScaledPreview>
         {#if designOnVideo}
           <video bind:this={designVideo} src={videoSrc} muted playsinline preload="auto" class="cover-picker__capture" aria-hidden="true"
             on:loadedmetadata={() => { previewDuration = designVideo?.duration || 0; if (designVideo) designVideo.currentTime = designTime; }} on:seeked={captureFrame} on:loadeddata={captureFrame}></video>
@@ -184,7 +186,7 @@
         </label>
         <label class="ins-label">{designFields?.title || "Judul"}
           <textarea class="{ui.textarea}" rows="2" maxlength="300" value={cover.title || ""} on:input={(event) => setDesign({ title: event.currentTarget.value })}></textarea>
-          <span class="text-muted-foreground text-xs">Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna.</span>
+          <span class="text-muted-foreground text-xs">{designKind === "mokultur-kit" ? "Stiker kuning paling atas. Satu kata di antara **dua bintang** jadi blok kuning." : "Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna."}</span>
         </label>
         <label class="ins-label">{designFields?.badge || "Label"}
           <input class="{ui.input}" maxlength="60" value={cover.badge || ""} placeholder={designFields?.badgePlaceholder || ""} on:input={(event) => setDesign({ badge: event.currentTarget.value })} />
@@ -192,6 +194,13 @@
         {#if designFields?.subtitle}
           <label class="ins-label">{designFields.subtitle}
             <input class="{ui.input}" maxlength="300" value={cover.subtitle || ""} placeholder={designFields.subtitlePlaceholder || ""} on:input={(event) => setDesign({ subtitle: event.currentTarget.value })} />
+          </label>
+        {/if}
+        {#if designKind === "mokultur-kit"}
+          <label class="ins-label">Rubrik
+            <select class="{ui.select}" value={cover.rubrik || "berita"} on:change={(event) => setDesign({ rubrik: event.currentTarget.value })}>
+              {#each Object.entries(MOKULTUR_RUBRIKS) as [id, rubrik] (id)}<option value={id}>{rubrik.name}</option>{/each}
+            </select>
           </label>
         {/if}
         <label class="ins-label">Foto

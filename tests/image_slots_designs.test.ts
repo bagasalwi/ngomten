@@ -35,6 +35,8 @@ describe("image slots in every single-image and carousel design (preview only)",
         .filter((type) => !(definition.id === "tmpl_mokultur_white_images" && type === "closing"))
         // Ngobrolin draws a photo only in Kabar kultur, Kutipan (the speaker) and the carousel's items.
         .filter((type) => !(["tmpl_nk_hottake", "tmpl_nk_peringkat", "tmpl_nk_versus"].includes(definition.id) || (definition.id === "tmpl_nk_carousel" && ["cover", "quote", "closing"].includes(type))))
+        // The Mokultur kit: Hot Take, quote and CTA pages draw no photo.
+        .filter((type) => !(definition.id === "tmpl_mk_hottake" || (definition.id.startsWith("tmpl_mk_") && ["quote", "closing"].includes(type))))
         // Tweet: the photo is optional (a "+ Tambah foto" button, see "the slots per design").
         .filter(() => definition.id !== "tmpl_mokultur_tweet_card");
       for (const type of types) {
@@ -116,7 +118,7 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*) likewise.
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*) and the Mokultur kit (tmpl_mk_*) likewise.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {
@@ -360,6 +362,44 @@ const RECORDED: Record<string, string> = {
   "news-new/mask-6": "0fd18769523d0c40b18ae5016e1e5e74e835efa474ef80b6b099439ca78dbda8",
   "news-new/mask-7": "84fa6e35f4803196f0d73554ddaaccf68fb59fb1b96f9131519979a56331daa1",
   "spotlight/no-inset": "483fff293b375bc604d61ea9aa4fd14b2a61b739079e0daa1bc90cd95a85a135",
+  "tmpl_mk_berita/cover/full": "34fd553d0c1a6bdfad05a0d439bd22006cda2288aa06c5bc629df9cb7ce59c07",
+  "tmpl_mk_berita/cover/empty": "e24aa0b5177121298dce9ad06283815e466dddb1fe2b997320064b943a2133c4",
+  "tmpl_mk_berita/cover/primary-only": "34fd553d0c1a6bdfad05a0d439bd22006cda2288aa06c5bc629df9cb7ce59c07",
+  "tmpl_mk_berita/cover/custom-footer": "34fd553d0c1a6bdfad05a0d439bd22006cda2288aa06c5bc629df9cb7ce59c07",
+  "tmpl_mk_berita/cover/custom-footer-empty": "34fd553d0c1a6bdfad05a0d439bd22006cda2288aa06c5bc629df9cb7ce59c07",
+  "tmpl_mk_berita/cover/resolved-footer": "34fd553d0c1a6bdfad05a0d439bd22006cda2288aa06c5bc629df9cb7ce59c07",
+  "tmpl_mk_kyc/cover/full": "ccc3fd3e8163d5e08d1e61853f767bf3d8f569aa277e067ec8f8233ac5495a6e",
+  "tmpl_mk_kyc/cover/empty": "e24aa0b5177121298dce9ad06283815e466dddb1fe2b997320064b943a2133c4",
+  "tmpl_mk_kyc/textImage/full": "578dedf663d9a924f90368679999250d9ee0b02b6810523d8a1fd7bbda9d9250",
+  "tmpl_mk_kyc/textImage/empty": "5b187f512ba698473345b21dfa1ba95ecb073b2f107b0a0bf8c9e7bffc012317",
+  "tmpl_mk_kyc/quote/full": "f2a170c0b51e8cf1146bc683d25a08cc299a04412a2cb45f61980035e7c29c9e",
+  "tmpl_mk_kyc/quote/empty": "da9f8927b3cd7f3e474765e33b3b564839902e96b1776c8b599e5aa9890e5e2e",
+  "tmpl_mk_kyc/closing/full": "d324607909ba2136aeff8ceb1ea187581c63f9fec1f0eee1e60ee21c6f089714",
+  "tmpl_mk_kyc/closing/empty": "7add121693e95b728acafe88baa473f414e3f7eb1537aba5c309945990ef583d",
+  "tmpl_mk_kyc/fullImage/full": "93f3fd44f2e794370ce3082eeab6d5e20219c74f44d7392011030cf76f466eeb",
+  "tmpl_mk_kyc/fullImage/empty": "e24aa0b5177121298dce9ad06283815e466dddb1fe2b997320064b943a2133c4",
+  "tmpl_mk_kyc/cover/primary-only": "ccc3fd3e8163d5e08d1e61853f767bf3d8f569aa277e067ec8f8233ac5495a6e",
+  "tmpl_mk_kyc/cover/custom-footer": "ccc3fd3e8163d5e08d1e61853f767bf3d8f569aa277e067ec8f8233ac5495a6e",
+  "tmpl_mk_kyc/cover/custom-footer-empty": "ccc3fd3e8163d5e08d1e61853f767bf3d8f569aa277e067ec8f8233ac5495a6e",
+  "tmpl_mk_kyc/cover/resolved-footer": "ccc3fd3e8163d5e08d1e61853f767bf3d8f569aa277e067ec8f8233ac5495a6e",
+  "tmpl_mk_ulasan/cover/full": "86c3675923ac321ce5bf6377cdf23d8a692bf728228cb923ac4d5a879a5a8a15",
+  "tmpl_mk_ulasan/cover/empty": "e24aa0b5177121298dce9ad06283815e466dddb1fe2b997320064b943a2133c4",
+  "tmpl_mk_ulasan/cover/primary-only": "86c3675923ac321ce5bf6377cdf23d8a692bf728228cb923ac4d5a879a5a8a15",
+  "tmpl_mk_ulasan/cover/custom-footer": "86c3675923ac321ce5bf6377cdf23d8a692bf728228cb923ac4d5a879a5a8a15",
+  "tmpl_mk_ulasan/cover/custom-footer-empty": "86c3675923ac321ce5bf6377cdf23d8a692bf728228cb923ac4d5a879a5a8a15",
+  "tmpl_mk_ulasan/cover/resolved-footer": "86c3675923ac321ce5bf6377cdf23d8a692bf728228cb923ac4d5a879a5a8a15",
+  "tmpl_mk_hottake/cover/full": "2815ae3465adc8dda5bab12ac2ae55a407a9e9cbd5b63d8b55e36fbf34d91644",
+  "tmpl_mk_hottake/cover/empty": "e24aa0b5177121298dce9ad06283815e466dddb1fe2b997320064b943a2133c4",
+  "tmpl_mk_hottake/cover/primary-only": "2815ae3465adc8dda5bab12ac2ae55a407a9e9cbd5b63d8b55e36fbf34d91644",
+  "tmpl_mk_hottake/cover/custom-footer": "2815ae3465adc8dda5bab12ac2ae55a407a9e9cbd5b63d8b55e36fbf34d91644",
+  "tmpl_mk_hottake/cover/custom-footer-empty": "2815ae3465adc8dda5bab12ac2ae55a407a9e9cbd5b63d8b55e36fbf34d91644",
+  "tmpl_mk_hottake/cover/resolved-footer": "2815ae3465adc8dda5bab12ac2ae55a407a9e9cbd5b63d8b55e36fbf34d91644",
+  "tmpl_mk_reels_cover/cover/full": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
+  "tmpl_mk_reels_cover/cover/empty": "e24aa0b5177121298dce9ad06283815e466dddb1fe2b997320064b943a2133c4",
+  "tmpl_mk_reels_cover/cover/primary-only": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
+  "tmpl_mk_reels_cover/cover/custom-footer": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
+  "tmpl_mk_reels_cover/cover/custom-footer-empty": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
+  "tmpl_mk_reels_cover/cover/resolved-footer": "34486ca908fbfa3f6f09441674a1f89a98e2fa6b9cb502704635115f7c86182b",
   "single-image/top-logos": "3815188cf89770859e82ed9cca7dcd3797ccefd3e8dae800cd53427c8308f70f"
 };
 

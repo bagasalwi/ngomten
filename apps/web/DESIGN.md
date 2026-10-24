@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -206,7 +206,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `.seg` (segmented), `.choice` (option rows, selected in ink), value badges with
   `badgeVariants({ variant: "secondary" })` + `tabular-nums`.
 - **Cover Reels** (CoverPicker, `.seg` Otomatis · Pilih frame · Unggah · Desain): "Desain" shows when
-  the workspace has cover designs (Ngobrolin's Reels covers). Their fields come from the design, the
+  the workspace has cover designs (Ngobrolin's Reels covers, the Mokultur kit's cover with its own
+  "Rubrik" select). Their fields come from the design, the
   photo is a frame of the source video (the browser-playable copy) or an image, and the 9:16 preview
   is the same document the worker draws at render time. Cover designs never appear among image or
   carousel templates; the template pages label them "Cover Reels" under Video & reels.
@@ -401,6 +402,12 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - Ngobrolin pages have a "Halaman ini" block in Teks: Desain halaman (a page may take another
   Ngobrolin layout), Nomor (instead of the automatic 01), Teks tambahan, Font judul; "Ukuran foto"
   sits in Gambar.
+- **Mokultur kit** templates (`mokultur-kit.ts`, from the brand kit artifact): the cover's fields take
+  the layout's names (`MOKULTUR_KIT_FIELD_LABELS`: Nomor episode, Skor, Vonis with "+"/"–" lines,
+  Ajakan…), and Media & Gaya shows one block instead of the generic style controls: Rubrik (six
+  swatches, the tag's colour), Tema (Kertas/Tinta, KYC and Ulasan only), Logo (Otomatis, Utama, Putih
+  di foto, Logo workspace) and Penekanan judul (Blok kuning or Miring, never both). No "Tipografi
+  judul": the kit fixes its type (Archivo).
 
 ## 12c. Link in bio
 

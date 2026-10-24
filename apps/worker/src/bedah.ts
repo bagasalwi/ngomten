@@ -11,7 +11,7 @@ import { searchWebForCaption, type WebGrounding } from "@mokusocial/caption-engi
 import { chatJson, extractJson, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { contentEngine } from "@mokusocial/content-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { imageDesignForTemplate, ngobrolinLayoutFor } from "../../../packages/template-engine/src/index";
+import { imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "../../../packages/template-engine/src/index";
 import { runRenderProcess } from "../../video-renderer/src/process";
 
 /**
@@ -150,6 +150,7 @@ function fill(content: Record<string, any>, patch: Record<string, unknown>): Rec
 export function planSlides(slides: SlideRow[], input: { templateId: string; imageMode: string; brief: Omit<ContentBrief, "images" | "webSources" | "article">; imageIds: string[]; siteName: string }): PlannedSlide[] {
   const { brief, imageIds, siteName } = input;
   const layout = ngobrolinLayoutFor(input.templateId);
+  const mkLayout = mokulturKitLayoutFor(input.templateId);
   const ordered = [...slides].sort((a, b) => a.position - b.position);
   const credit = { source: siteName };
   if (input.imageMode === "single" || ordered.length <= 1) {
@@ -162,8 +163,12 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       : layout === "kutipan" ? { title: quote?.text || brief.cover.title, subtitle: quote?.by }
       : layout === "peringkat" ? { badge: brief.cover.label || brief.category, title: brief.cover.title || brief.headline, subtitle: brief.points.slice(0, 5).join("\n") }
       : layout === "dulu-sekarang" ? { badge: brief.category }
+      // Mokultur kit: the badge is a tag label, an episode number or a score, never the brief's category.
+      : mkLayout ? { title: brief.cover.title || brief.headline, subtitle: mkLayout === "ulasan" || mkLayout === "hottake" ? brief.summary : brief.cover.subtitle || brief.summary }
       : { badge: brief.cover.label || brief.category, title: brief.cover.title || brief.headline, subtitle: brief.cover.subtitle || brief.summary };
-    return [{ id: first.id, templateSlideType: first.templateSlideType, content: fill(first.content, { ...patch, ...credit, image: imageIds[0] }) }];
+    // The kit's Ulasan and Hot Take use the bottom line for the platform and the call, not the site.
+    const keepsSource = mkLayout === "ulasan" || mkLayout === "hottake";
+    return [{ id: first.id, templateSlideType: first.templateSlideType, content: fill(first.content, { ...patch, ...(keepsSource ? {} : credit), image: imageIds[0] }) }];
   }
 
   const ngobrolinCarousel = layout === "carousel" || layout === "carousel-foto";
@@ -187,7 +192,7 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       if (row === items[items.length - 1]) while (page < Math.min(pages.length, 8)) planned.push(nextItem()!);
       continue;
     }
-    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { badge: brief.cover.label || brief.category, title: brief.cover.title || brief.headline, ...(ngobrolinCarousel ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
+    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(ngobrolinCarousel || mkLayout ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
     else if (type === "quote") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { quote: brief.funFact?.text || brief.quotes[0]?.text, note: brief.funFact ? brief.funFact.opener : brief.quotes[0]?.by }) });
     else if (type === "closing") {
       // No content page at all yet: the brief's pages go before the closing page.

@@ -20,6 +20,7 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
 export * from "./ngobrolin-templates";
 import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, isReelsCoverTemplate, titleFontCss, ngobrolinLayoutFor, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
 import { renderNgobrolinFotoHtml } from "./ngobrolin-foto";
+import { mokulturKitLayoutFor, mokulturReelsCoverStyle, renderMokulturKitHtml } from "./mokultur-kit";
 
 /** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
 export const NGOBROLIN_TEMPLATE_DEFINITIONS = NGOBROLIN_TEMPLATES.map((template) => ({
@@ -99,11 +100,17 @@ function listRows(summary: string): string[] {
 
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
 
-/** The text a cover design takes (the CoverPicker's fields). */
-export interface ReelsCoverInput { templateId: string; title?: string; badge?: string; subtitle?: string; imageUrl?: string; imageSlots?: boolean }
+/** The text a cover design takes (the CoverPicker's fields; rubrik = the Mokultur kit cover's tag). */
+export interface ReelsCoverInput { templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; imageUrl?: string; imageSlots?: boolean }
+
+/** The design that draws a Reels cover template: Ngobrolin's covers or the Mokultur kit's. */
+export function reelsCoverDesign(templateId: string): "ngobrolin" | "mokultur-kit" {
+  return mokulturKitLayoutFor(templateId) === "reels" ? "mokultur-kit" : "ngobrolin";
+}
 
 /** The page style a Reels cover is drawn with: its template's (layout, palette, logo). */
-export function reelsCoverStyle(templateId: string): Record<string, any> {
+export function reelsCoverStyle(templateId: string, rubrik?: string): Record<string, any> {
+  if (reelsCoverDesign(templateId) === "mokultur-kit") return mokulturReelsCoverStyle(templateId, rubrik);
   const layout = ngobrolinLayoutFor(templateId);
   if (!layout || !isReelsCoverTemplate(templateId)) throw new Error("Desain cover tidak dikenal.");
   return { nkLayout: layout, nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } };
@@ -111,7 +118,10 @@ export function reelsCoverStyle(templateId: string): Record<string, any> {
 
 /** A Reels cover design as a 1080 × 1920 document (the worker's cover step; the editor previews the same). */
 export function reelsCoverHtml(input: ReelsCoverInput): string {
-  const style = reelsCoverStyle(input.templateId);
+  const style = reelsCoverStyle(input.templateId, input.rubrik);
+  if (reelsCoverDesign(input.templateId) === "mokultur-kit") {
+    return renderMokulturKitHtml({ layout: "reels", slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
+  }
   return renderNgobrolinHtml({ layout: style.nkLayout, slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
 }
 

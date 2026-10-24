@@ -16,10 +16,13 @@ export interface OutputCoverConfig {
   title?: string;
   badge?: string;
   subtitle?: string;
+  /** design, Mokultur kit cover: its rubrik tag (berita, kyc, ulasan, hottake, mokuzine, kolab). */
+  rubrik?: string;
 }
 
 export const OUTPUT_COVER_MODES: readonly OutputCoverMode[] = ["auto", "frame", "upload", "design"];
 const COVER_TEXT_MAX = 300;
+const COVER_RUBRIKS = ["berita", "kyc", "ulasan", "hottake", "mokuzine", "kolab"];
 /** Renders are capped at 180 seconds of media. */
 export const MAX_COVER_SECONDS = 180;
 export const COVER_WIDTH = 1080;
@@ -43,6 +46,7 @@ export function validateCoverConfig(input: unknown): string | null {
     if (cover.assetId !== undefined && (typeof cover.assetId !== "string" || !/^[\w-]{1,128}$/.test(cover.assetId))) return "Foto cover tidak valid.";
     const time = cover.timeSeconds;
     if (time !== undefined && (typeof time !== "number" || !Number.isFinite(time) || time < 0 || time > MAX_COVER_SECONDS)) return `Waktu foto cover harus 0–${MAX_COVER_SECONDS} detik.`;
+    if (cover.rubrik !== undefined && (typeof cover.rubrik !== "string" || !COVER_RUBRIKS.includes(cover.rubrik))) return "Rubrik cover tidak dikenal.";
     for (const key of ["title", "badge", "subtitle"]) {
       const text = cover[key];
       if (text !== undefined && (typeof text !== "string" || text.length > COVER_TEXT_MAX)) return `Teks cover maksimal ${COVER_TEXT_MAX} karakter.`;
@@ -60,6 +64,7 @@ export function resolveCoverConfig(input: unknown): OutputCoverConfig {
   if (cover.mode === "design") {
     return {
       mode: "design", templateId: cover.templateId, title: cover.title || "", badge: cover.badge || "", subtitle: cover.subtitle || "",
+      ...(cover.rubrik ? { rubrik: cover.rubrik } : {}),
       ...(cover.assetId ? { assetId: cover.assetId } : {}), ...(cover.timeSeconds !== undefined ? { timeSeconds: cover.timeSeconds } : {}),
     };
   }

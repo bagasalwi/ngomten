@@ -7,6 +7,8 @@ export * from "./tweet-card";
 export * from "./share-story";
 export * from "./ngobrolin";
 import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
+export * from "./mokultur-kit";
+import { MOKULTUR_KIT_TEMPLATE_DEFINITIONS } from "./mokultur-kit";
 import { MOKULTUR_QUOTE_CARD } from "./quote-card";
 import { MOKULTUR_TWEET_CARD } from "./tweet-card";
 export * from "./cinema-images";
@@ -263,6 +265,7 @@ export class TemplateRegistry {
     ["mokultur-quote-card", MOKULTUR_QUOTE_CARD],
     ["mokultur-tweet-card", MOKULTUR_TWEET_CARD],
     ...NGOBROLIN_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
+    ...MOKULTUR_KIT_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
     ["mokultur-cinema-images", MOKULTUR_CINEMA_IMAGES],
     ["mokultur-notes-images", MOKULTUR_NOTES_IMAGES],
     ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],

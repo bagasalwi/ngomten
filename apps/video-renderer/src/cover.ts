@@ -155,7 +155,7 @@ export async function defaultCoverDeps(storage: RenderCoverDeps["storage"]): Pro
         import("../../../packages/template-engine/src/index"), import("../../image-renderer/src/browser"),
       ]);
       const photo = `data:image/jpeg;base64,${(await fs.readFile(photoPath)).toString("base64")}`;
-      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, imageUrl: photo });
+      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, rubrik: cover.rubrik, imageUrl: photo });
       await withBrowserContext(renderBrowserPool, { viewport: { width: COVER_WIDTH, height: COVER_HEIGHT }, deviceScaleFactor: 1 }, async (context) => {
         const page = await context.newPage();
         await page.setContent(html, { waitUntil: "load" });

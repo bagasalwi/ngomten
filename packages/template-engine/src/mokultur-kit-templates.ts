@@ -1,0 +1,86 @@
+/**
+ * Mokultur's brand kit templates (mokultur-kit.ts draws them). No imports: editorial-designs.ts and
+ * ngobrolin-templates.ts list them.
+ *
+ * Source: "Mokultur Brand Kit" (claude.ai artifact HQsHR4oorAQgio4ARFNdDQ, exported 24 Oct 2026):
+ * neo-brutalist and friendly — kuning neon #EEFF33, tinta #141414, thick lines, hard shadows
+ * without blur, stickers a little tilted; Archivo only. Feed posts are 3:4 (1080 × 1440) with the
+ * logo slot at x 80, y 80, 96 high and one rubrik tag top right; the Reels cover is 9:16 with the
+ * logo centred (170 wide at y 232) and every text between y 230 and y 1550.
+ */
+export type MokulturKitLayout = "berita" | "kyc" | "ulasan" | "hottake" | "reels";
+export const MOKULTUR_KIT_LAYOUTS: readonly MokulturKitLayout[] = ["berita", "kyc", "ulasan", "hottake", "reels"];
+
+export const MOKULTUR_KIT_DIMENSIONS = { width: 1080, height: 1440 } as const;
+export const MOKULTUR_KIT_REELS_DIMENSIONS = { width: 1080, height: 1920 } as const;
+
+type KitTemplate = { id: string; slug: string; name: string; layout: MokulturKitLayout; modes: readonly ("single" | "carousel")[]; dimensions: { width: number; height: number }; rubrik: MokulturRubrik };
+
+/** One template per rubrik format of the kit (Konten.md); the KYC carousel takes isi pages and the CTA page. */
+export const MOKULTUR_KIT_TEMPLATES: ReadonlyArray<KitTemplate> = [
+  { id: "tmpl_mk_berita", slug: "mokultur-kit-berita", name: "Mokultur · Berita", layout: "berita", modes: ["single"], dimensions: MOKULTUR_KIT_DIMENSIONS, rubrik: "berita" },
+  { id: "tmpl_mk_kyc", slug: "mokultur-kit-kyc", name: "Mokultur · Know Your Culture", layout: "kyc", modes: ["carousel"], dimensions: MOKULTUR_KIT_DIMENSIONS, rubrik: "kyc" },
+  { id: "tmpl_mk_ulasan", slug: "mokultur-kit-ulasan", name: "Mokultur · Ulasan", layout: "ulasan", modes: ["single"], dimensions: MOKULTUR_KIT_DIMENSIONS, rubrik: "ulasan" },
+  { id: "tmpl_mk_hottake", slug: "mokultur-kit-hottake", name: "Mokultur · Hot Take", layout: "hottake", modes: ["single"], dimensions: MOKULTUR_KIT_DIMENSIONS, rubrik: "hottake" },
+  { id: "tmpl_mk_reels_cover", slug: "mokultur-kit-reels-cover", name: "Mokultur · Cover Reels", layout: "reels", modes: ["single"], dimensions: MOKULTUR_KIT_REELS_DIMENSIONS, rubrik: "berita" },
+];
+
+/** The kit's Reels cover: a design for a video's cover (CoverPicker "Desain"), never an image post. */
+export const MOKULTUR_KIT_REELS_COVER_IDS: readonly string[] = ["tmpl_mk_reels_cover"];
+
+export const mokulturKitLayoutFor = (templateId?: string | null): MokulturKitLayout | undefined =>
+  MOKULTUR_KIT_TEMPLATES.find((template) => template.id === templateId)?.layout;
+
+/** A new KYC carousel: the cover, four isi pages and the CTA page (Konten.md: carousel of six). */
+export function mokulturKitCarouselSlides(layout: MokulturKitLayout | undefined): ("cover" | "textImage" | "closing")[] {
+  return layout === "kyc" ? ["cover", "textImage", "textImage", "textImage", "textImage", "closing"] : ["cover"];
+}
+
+// --- Rubrik (tag), theme, logo, emphasis --------------------------------------------------------
+export type MokulturRubrik = "berita" | "kyc" | "ulasan" | "hottake" | "mokuzine" | "kolab";
+export const MOKULTUR_RUBRIKS: Record<MokulturRubrik, { name: string; tag: string; color: string }> = {
+  berita: { name: "Berita", tag: "Berita", color: "#EEFF33" },
+  kyc: { name: "Know Your Culture", tag: "Know Your Culture", color: "#9EC5FF" },
+  ulasan: { name: "Ulasan", tag: "Ulasan", color: "#FF9ECF" },
+  hottake: { name: "Hot Take", tag: "Hot Take", color: "#FF8A3D" },
+  mokuzine: { name: "Mokuzine", tag: "Mokuzine", color: "#C9B6FF" },
+  kolab: { name: "Kolab", tag: "Kolab", color: "#141414" },
+};
+
+/** Kertas: krem pages, tinta lines and shadows. Tinta: dark pages, krem lines, kuning shadows. */
+export type MokulturTheme = "kertas" | "tinta";
+/** Utama: the default wordmark; Putih: kertas wordmark for busy photos; brand: the workspace's own logo. */
+export type MokulturLogo = "auto" | "utama" | "putih" | "brand";
+/** The headline's one key word: a kuning block (sorot) or Archivo Black Italic, never both. */
+export type MokulturEmphasis = "auto" | "sorot" | "italic";
+
+export interface MokulturKitStyle { layout: MokulturKitLayout; rubrik: MokulturRubrik; theme: MokulturTheme; logo: Exclude<MokulturLogo, "auto">; emphasis: Exclude<MokulturEmphasis, "auto">; autoFit: boolean }
+
+export function resolveMokulturKitStyle(style: Record<string, any> | undefined, layoutFallback: MokulturKitLayout = "berita"): MokulturKitStyle {
+  const s = style || {};
+  const layout = (MOKULTUR_KIT_LAYOUTS as readonly string[]).includes(s.mkLayout) ? s.mkLayout as MokulturKitLayout : layoutFallback;
+  const rubrik = s.mkRubrik in MOKULTUR_RUBRIKS ? s.mkRubrik as MokulturRubrik : MOKULTUR_KIT_TEMPLATES.find((template) => template.layout === layout)?.rubrik || "berita";
+  const theme: MokulturTheme = layout === "hottake" ? "tinta" : s.mkTheme === "tinta" ? "tinta" : "kertas";
+  const logo = ["utama", "putih", "brand"].includes(s.mkLogo) ? s.mkLogo : layout === "ulasan" ? "putih" : "utama";
+  const emphasis = s.mkEmphasis === "sorot" || s.mkEmphasis === "italic" ? s.mkEmphasis : layout === "kyc" ? "italic" : "sorot";
+  return { layout, rubrik, theme, logo, emphasis, autoFit: s.headline?.autoFit !== false };
+}
+
+/** An Indonesian message for a page style the kit cannot draw, else null. */
+export function validateMokulturKitStyle(value: Record<string, any>): string | null {
+  if (value.mkLayout !== undefined && !(MOKULTUR_KIT_LAYOUTS as readonly string[]).includes(value.mkLayout)) return "Tata letak Mokultur tidak dikenal.";
+  if (value.mkRubrik !== undefined && !(value.mkRubrik in MOKULTUR_RUBRIKS)) return "Rubrik Mokultur tidak dikenal.";
+  if (value.mkTheme !== undefined && !["kertas", "tinta"].includes(value.mkTheme)) return "Tema Mokultur tidak dikenal.";
+  if (value.mkLogo !== undefined && !["auto", "utama", "putih", "brand"].includes(value.mkLogo)) return "Logo Mokultur tidak dikenal.";
+  if (value.mkEmphasis !== undefined && !["auto", "sorot", "italic"].includes(value.mkEmphasis)) return "Penekanan judul Mokultur tidak dikenal.";
+  return null;
+}
+
+/** Editor labels per layout (cover fields); "" hides a field. Source = the line at the bottom. */
+export const MOKULTUR_KIT_FIELD_LABELS: Record<MokulturKitLayout, { badge: string; title: string; subtitle: string; source: string; badgePlaceholder?: string; subtitlePlaceholder?: string; sourcePlaceholder?: string }> = {
+  berita: { badge: "Label di tag (opsional)", title: "Judul (maks. 10 kata)", subtitle: "Konteks, satu kalimat", source: "Sumber · tanggal", badgePlaceholder: "Contoh: Rumor", sourcePlaceholder: "Contoh: Crunchyroll · 24 Okt 2026" },
+  kyc: { badge: "Nomor episode", title: "Judul pertanyaan", subtitle: "Catatan bawah", source: "", badgePlaceholder: "Contoh: 12", subtitlePlaceholder: "Seri edukasi kultur pop" },
+  ulasan: { badge: "Skor", title: "Judul karya", subtitle: "Vonis, lalu kelebihan (+) dan kekurangan (–)", source: "Tempat nonton · durasi", badgePlaceholder: "Contoh: 8,5/10", subtitlePlaceholder: "Wajib tonton kalau kamu suka Frieren.\n+ Animasi\n+ Musik\n– Tempo lambat", sourcePlaceholder: "Contoh: Netflix · 12 episode" },
+  hottake: { badge: "Label di tag (opsional)", title: "Opini (maks. 12 kata)", subtitle: "Alasan singkat", source: "Ajakan", sourcePlaceholder: "Setuju? Tulis di komentar" },
+  reels: { badge: "Info (diskon atau tanggal)", title: "Nama event atau topik", subtitle: "Hook", source: "", badgePlaceholder: "Contoh: 25–26 Okt", subtitlePlaceholder: "side quest hari ini" },
+};

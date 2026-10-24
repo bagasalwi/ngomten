@@ -38,6 +38,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
+  import { MOKULTUR_KIT_FIELD_LABELS, mokulturKitLayoutFor } from "@mokusocial/template-engine";
   import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
@@ -72,6 +73,14 @@
   $: isQuoteCard = design === "quote-card";
   $: isTweetCard = design === "tweet-card";
   $: isNgobrolin = design === "ngobrolin";
+  // The Mokultur brand kit: its own field names per layout (mkLayout) and design controls.
+  $: isMokulturKit = design === "mokultur-kit";
+  $: mkLayout = isMokulturKit ? mokulturKitLayoutFor(output?.templateId) : undefined;
+  $: mkFields = mkLayout ? MOKULTUR_KIT_FIELD_LABELS[mkLayout] : undefined;
+  /** The cover's field names: Ngobrolin foto layouts or the Mokultur kit, else the generic ones. */
+  $: coverFields = nkFields || mkFields;
+  /** Designs that draw their own title type (no "Tipografi judul"). */
+  $: ownTitleType = isNgobrolin || isMokulturKit;
   // Ngobrolin's Figma photo templates: their own field names, photo frames and item arrangements.
   // A page may take another Ngobrolin layout than its carousel (styleOverrides.nkLayout).
   $: nkOutputLayout = isNgobrolin ? ngobrolinLayoutFor(output?.templateId) : undefined;
@@ -1112,13 +1121,13 @@
                 maxLength={1000} rows={5} emphasis="huruf tebal" hint="Enter untuk baris baru. @akun, #tagar, dan link otomatis biru seperti di X."
                 advanced={titleAdvanced} />
             {:else if currentSlide.templateSlideType === "cover"}
-              <label for="slide-field-1" class="ins-label" data-task="kategori">{nkFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}
-                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields ? nkFields.badgePlaceholder || "" : isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
-                {#if !isNgobrolin}<span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>{/if}
+              <label for="slide-field-1" class="ins-label" data-task="kategori">{coverFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}
+                <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={coverFields ? coverFields.badgePlaceholder || "" : isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
+                {#if !ownTitleType}<span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>{/if}
               </label>
               <TitleField
                 id="slide-field-2"
-                label={nkFields?.title || "Judul"}
+                label={coverFields?.title || "Judul"}
                 value={currentSlide.content.title || ""}
                 onChange={(next) => updateSlideField("title", next)}
                 maxLength={200}
@@ -1126,7 +1135,7 @@
                 hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
                 ideas={slideIndex === 0 ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
-                advanced={design && !isLayers && !isNgobrolin ? titleAdvanced : undefined}
+                advanced={design && !isLayers && !ownTitleType ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
               />
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
@@ -1135,9 +1144,9 @@
                   <span class="text-muted-foreground text-xs">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
                 </label>
               {/if}
-              {#if !nkFields || nkFields.subtitle}
-              <label for="slide-field-3" class="ins-label" data-task="teks">{nkFields?.subtitle || (isComposition ? "Ringkasan" : "Subjudul")}
-                <textarea id="slide-field-3" rows="2" value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} placeholder={nkFields?.subtitlePlaceholder || ""} class="{ui.textarea}"></textarea>
+              {#if !coverFields || coverFields.subtitle}
+              <label for="slide-field-3" class="ins-label" data-task="teks">{coverFields?.subtitle || (isComposition ? "Ringkasan" : "Subjudul")}
+                <textarea id="slide-field-3" rows={mkLayout === "ulasan" ? 4 : 2} value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} placeholder={coverFields?.subtitlePlaceholder || ""} class="{ui.textarea}"></textarea>
               </label>
               {/if}
             {:else if currentSlide.templateSlideType === "textImage"}
@@ -1146,12 +1155,12 @@
                   <input id="slide-field-4b" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields?.badgePlaceholder || ""} class="{ui.input}" />
                 </label>
               {/if}
-              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : "Judul halaman"} rows={2} maxLength={160}
+              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : isMokulturKit ? "Nama item atau poin" : "Judul halaman"} rows={2} maxLength={160}
                 ideas={nkSinglePage ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
-                emphasis="huruf tebal" advanced={design && !isNgobrolin ? titleAdvanced : undefined}
+                emphasis="huruf tebal" advanced={design && !ownTitleType ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
-              <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : "Isi"}
+              <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : isMokulturKit ? "Isi (maks. 3 baris)" : "Isi"}
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "fullImage"}
@@ -1174,7 +1183,7 @@
               {/if}
             {:else if currentSlide.templateSlideType === "quote"}
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
-                value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && !isNgobrolin ? titleAdvanced : undefined}
+                value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && !ownTitleType ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               {#if nkFoto !== "carousel-foto"}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
@@ -1185,11 +1194,11 @@
                 <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} placeholder={nkFoto === "carousel-foto" ? "Tahukah kamu?" : ""} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
-              <TitleField id="slide-field-10" label="Ajakan" rows={2} maxLength={120}
-                value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && !isNgobrolin ? titleAdvanced : undefined}
+              <TitleField id="slide-field-10" label={isMokulturKit ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
+                value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && !ownTitleType ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
-              <label for="slide-field-11" class="ins-label" data-task="teks">{isNgobrolin ? "Tombol" : "Akun media sosial"}
-                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
+              <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
+                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isMokulturKit ? "Follow @mokultur" : isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
             {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
               {#if currentSlide.templateSlideType !== "imageCaption"}
@@ -1262,10 +1271,10 @@
           {/if}
 
           <!-- Tweet: the card credits the account itself (no source line). -->
-          {#if !isTweetCard && currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
+          {#if !isTweetCard && !(mkFields && currentSlide.templateSlideType === "cover" && !mkFields.source) && currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section" data-task="sumber">
-              <label for="slide-field-6" class="ins-label">Sumber / hak cipta
-                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="Nama situs atau © pemilik karya, mis. Dexerto" class="{ui.input}" />
+              <label for="slide-field-6" class="ins-label">{mkFields && currentSlide.templateSlideType === "cover" ? mkFields.source : "Sumber / hak cipta"}
+                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder={mkFields && currentSlide.templateSlideType === "cover" ? mkFields.sourcePlaceholder || "" : "Nama situs atau © pemilik karya, mis. Dexerto"} class="{ui.input}" />
               </label>
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && captions[0].structuredContent.copyright[0] !== currentSlide.content.source}
                 <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => updateSlideField("source", captions[0].structuredContent.copyright[0])}>
@@ -1349,14 +1358,14 @@
                 onFocus={focusSlot}
                 onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
                 onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
-                onFit={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (fit) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaFit: fit })}
-                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (radius) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaRadius: radius })} />
+                onFit={currentSlide.templateSlideType === "fullImage" || isLayers || isMokulturKit ? undefined : (fit) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaFit: fit })}
+                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || isMokulturKit ? undefined : (radius) => handleUpdateSlideStyle({ ...currentEditorialControls, mediaRadius: radius })} />
             {/if}
           </section>
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}
@@ -1369,7 +1378,7 @@
             {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layerSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
           </section>
-        {:else}
+        {:else if !isMokulturKit}
         <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls
             showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}

@@ -12,7 +12,7 @@ import {
   isVideoPlatformDisabled,
   DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@mokusocial/shared";
-import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
+import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -470,7 +470,9 @@ export class ContentEngine {
   async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
     const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
     // Ngobrolin: a carousel starts as its five slides (ngobrolinCarouselSlides), a post as one page.
-    const ngobrolin = imageDesign === "ngobrolin" ? ngobrolinCarouselSlides(ngobrolinLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
+    const ngobrolin = imageDesign === "ngobrolin" ? ngobrolinCarouselSlides(ngobrolinLayoutFor(templateRegistry.get(templateSlug)?.id))
+      // The Mokultur kit's KYC carousel: cover, four isi pages, the CTA page.
+      : imageDesign === "mokultur-kit" ? mokulturKitCarouselSlides(mokulturKitLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
     const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = ngobrolin ? [...ngobrolin] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "tweet-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",

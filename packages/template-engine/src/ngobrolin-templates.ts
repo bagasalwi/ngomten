@@ -1,4 +1,5 @@
-/** Ngobrolin Kultur's templates (ngobrolin.ts draws them). No imports: editorial-designs.ts lists them. */
+/** Ngobrolin Kultur's templates (ngobrolin.ts draws them). Imports only the import-free kit list: editorial-designs.ts lists them. */
+import { MOKULTUR_KIT_REELS_COVER_IDS } from "./mokultur-kit-templates";
 /**
  * The first six come from the "Redesign Ngobrolin Kultur" canvas; the rest ("foto" family, drawn by
  * ngobrolin-foto.ts) from the Figma page "Template Foto Instagram" (file Fi5Fsh20gmc0W4bEe02APG, 14:2).
@@ -39,7 +40,7 @@ export const NGOBROLIN_TEMPLATES: ReadonlyArray<NgobrolinTemplate> = [
 
 /** Ngobrolin's Reels covers: designs for a video's cover (CoverPicker "Desain"), never an image or carousel post. */
 export const NGOBROLIN_REELS_COVER_IDS: readonly string[] = ["tmpl_nk_reels_review", "tmpl_nk_reels_ngobrol", "tmpl_nk_reels_kenapa"];
-export const isReelsCoverTemplate = (templateId: unknown): boolean => NGOBROLIN_REELS_COVER_IDS.includes(String(templateId));
+export const isReelsCoverTemplate = (templateId: unknown): boolean => NGOBROLIN_REELS_COVER_IDS.includes(String(templateId)) || MOKULTUR_KIT_REELS_COVER_IDS.includes(String(templateId));
 
 export const ngobrolinLayoutFor = (templateId?: string | null): NgobrolinLayout | undefined =>
   NGOBROLIN_TEMPLATES.find((template) => template.id === templateId)?.layout;

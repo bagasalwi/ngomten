@@ -361,7 +361,7 @@
             <h2>Your brand on <em>every</em> template.</h2>
             <p>Logos, colors and footers come from your brand kit. Switch templates and your content stays where it is.</p>
           </div>
-          <span class="mono small">49 templates · 9:16 · 4:5 · 3:4 · 1:1</span>
+          <span class="mono small">54 templates · 9:16 · 4:5 · 3:4 · 1:1</span>
         </div>
         <ul class="gallery">
           {#each templates as t (t.name)}

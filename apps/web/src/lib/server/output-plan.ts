@@ -1,4 +1,4 @@
-import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { VIDEO_OUTPUT_TEMPLATES, isLayerChoice, type OutputRequest } from "../output-formats";
 
 /** A template builder design an output request names ("layer:<id>"), loaded by the caller. */
@@ -20,7 +20,9 @@ const NEWS_NEW_ID = "tmpl_mokultur_news_new_images";
 
 /** Pages that start without a credit take the article's site name ("Variety") as their "Sumber". */
 export function withSourceCredit(input: CreateOutputInput, source: string | undefined): CreateOutputInput {
-  if (!source) return input;
+  // The Mokultur kit's Ulasan and Hot Take use that line for the platform and the call.
+  const ownLine = ["ulasan", "hottake"].includes(mokulturKitLayoutFor(input.templateId) || "");
+  if (!source || ownLine) return input;
   return { ...input, initialSlides: input.initialSlides?.map((slide) => (slide.content.source ? slide : { ...slide, content: { ...slide.content, source } })) };
 }
 
@@ -55,10 +57,14 @@ export function buildImageOutputInput(input: {
     tertiaryImage: sourceAssetIds[2] || "",
     cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
   };
+  // The Mokultur kit's badge is a score, an episode number or a tag label: it starts empty.
+  const kitBadge = mokulturKitLayoutFor(imageTemplateId) ? "" : "KULTUR";
   const slideImages = sourceAssetIds.length > 0 ? sourceAssetIds : imageMode === "carousel" ? ["", ""] : [""];
   // Ngobrolin carousels start as their five pages; more source images add items before the last page.
   const nkLayout = imageMode === "carousel" ? ngobrolinLayoutFor(imageTemplateId) : undefined;
-  const nkTypes = nkLayout ? ngobrolinCarouselSlides(nkLayout) : [];
+  const mkLayout = imageMode === "carousel" ? mokulturKitLayoutFor(imageTemplateId) : undefined;
+  // The Mokultur kit's KYC carousel starts the same way: cover, isi pages, the CTA page.
+  const nkTypes: ("cover" | "textImage" | "quote" | "closing")[] = nkLayout ? ngobrolinCarouselSlides(nkLayout) : mkLayout ? mokulturKitCarouselSlides(mkLayout) : [];
   while (nkTypes.length > 1 && nkTypes.length < sourceAssetIds.length) nkTypes.splice(nkTypes.length - 1, 0, "textImage");
   // Ranking List: one cover whose rows take the source images in order (four sample rows at least).
   const isRanking = imageTemplateId === RANKING_LIST_ID;
@@ -75,8 +81,8 @@ export function buildImageOutputInput(input: {
     : slideImages.map((assetId, index) => ({
         templateSlideType: index === 0 ? "cover" as const : "textImage" as const,
         content: index === 0
-          ? { badge: "KULTUR", title, image: assetId, source: "", ...(imageTemplateId === "tmpl_mokultur_single_image" ? { author: input.author || "", bylinePrefix: "Oleh" } : {}) }
-          : { badge: "KULTUR", heading: title, body: summary, image: assetId, source: "" },
+          ? { badge: kitBadge, title, image: assetId, source: "", ...(imageTemplateId === "tmpl_mokultur_single_image" ? { author: input.author || "", bylinePrefix: "Oleh" } : {}) }
+          : { badge: kitBadge, heading: title, body: summary, image: assetId, source: "" },
         styleOverrides: { variantId },
       }));
   return {

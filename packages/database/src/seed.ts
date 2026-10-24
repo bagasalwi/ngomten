@@ -250,6 +250,12 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
     { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
     { id: "tmpl_mokultur_quote_card", name: "Kutipan", slug: "mokultur-quote-card", type: "carousel" as const },
     { id: "tmpl_mokultur_tweet_card", name: "Tweet", slug: "mokultur-tweet-card", type: "carousel" as const },
+    // 0033: the Mokultur brand kit (bank only).
+    { id: "tmpl_mk_berita", name: "Mokultur · Berita", slug: "mokultur-kit-berita", type: "carousel" as const },
+    { id: "tmpl_mk_kyc", name: "Mokultur · Know Your Culture", slug: "mokultur-kit-kyc", type: "carousel" as const },
+    { id: "tmpl_mk_ulasan", name: "Mokultur · Ulasan", slug: "mokultur-kit-ulasan", type: "carousel" as const },
+    { id: "tmpl_mk_hottake", name: "Mokultur · Hot Take", slug: "mokultur-kit-hottake", type: "carousel" as const },
+    { id: "tmpl_mk_reels_cover", name: "Mokultur · Cover Reels", slug: "mokultur-kit-reels-cover", type: "carousel" as const },
     { id: "tmpl_nk_kabar", name: "Ngobrolin · Kabar kultur", slug: "ngobrolin-kabar", type: "carousel" as const },
     { id: "tmpl_nk_kutipan", name: "Ngobrolin · Kutipan", slug: "ngobrolin-kutipan", type: "carousel" as const },
     { id: "tmpl_nk_hottake", name: "Ngobrolin · Hot take", slug: "ngobrolin-hottake", type: "carousel" as const },
