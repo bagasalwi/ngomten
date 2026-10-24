@@ -14,7 +14,7 @@ const DEFAULT_WORKSPACE = { id: "ws_mokultur", name: "Mokultur", slug: "mokultur
 /** Mokultur's display names for bank templates whose bank name is neutral (0017). */
 const MOKULTUR_TEMPLATE_NAMES: Record<string, string> = {
   tmpl_carousel_mokultur_v1: "Mokultur Editorial V1", tmpl_video_mokultur_v1: "Mokultur Reel V1",
-  tmpl_mokultur_single_image: "Mokultur Single Image", tmpl_mokultur_quote_card: "Mokultur Kutipan", tmpl_mokultur_news_poster_images: "Mokultur News Poster",
+  tmpl_mokultur_single_image: "Mokultur Single Image", tmpl_mokultur_quote_card: "Mokultur Kutipan", tmpl_mokultur_tweet_card: "Mokultur Tweet", tmpl_mokultur_news_poster_images: "Mokultur News Poster",
   tmpl_mokultur_cinema_images: "Mokultur Cinema", tmpl_mokultur_notes_images: "Mokultur Editorial Notes",
   tmpl_mokultur_reels_card: "Mokultur Reels Card", tmpl_mokultur_white_reels: "Mokultur Classic White Reels (1080x1920)",
   tmpl_mokultur_white_images: "Mokultur Classic White Images (1080x1350)", tmpl_mokultur_news_new_images: "Mokultur News New",
@@ -249,6 +249,7 @@ Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau stud
   const newsTemplates = [
     { id: "tmpl_mokultur_single_image", name: "Single Image", slug: "mokultur-single-image", type: "carousel" as const },
     { id: "tmpl_mokultur_quote_card", name: "Kutipan", slug: "mokultur-quote-card", type: "carousel" as const },
+    { id: "tmpl_mokultur_tweet_card", name: "Tweet", slug: "mokultur-tweet-card", type: "carousel" as const },
     { id: "tmpl_nk_kabar", name: "Ngobrolin · Kabar kultur", slug: "ngobrolin-kabar", type: "carousel" as const },
     { id: "tmpl_nk_kutipan", name: "Ngobrolin · Kutipan", slug: "ngobrolin-kutipan", type: "carousel" as const },
     { id: "tmpl_nk_hottake", name: "Ngobrolin · Hot take", slug: "ngobrolin-hottake", type: "carousel" as const },

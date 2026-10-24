@@ -13,7 +13,7 @@ import { validateNgobrolinStyle } from "./ngobrolin-templates";
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
 /** Designs whose layout has always carried the social footer; the rest default to none. */
-const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster", "ranking-list", "quote-card"];
+const FOOTER_BY_DEFAULT = ["classic", "news-new", "fact-card", "news-poster", "ranking-list", "quote-card", "tweet-card"];
 export type EditorialTextAlign = "left" | "center" | "right";
 
 
@@ -257,20 +257,22 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
   const single = design === "single-image";
   // Quote card: black text on a bright box over a dark page (quote-card.ts).
   const quote = design === "quote-card";
+  // Tweet card: the tweet's text in regular Inter; its colour comes from the card theme (tweet-card.ts).
+  const tweet = design === "tweet-card";
   const foreground = isWhite ? "#000000" : "#faf4e3";
   const sourceColor = isWhite ? "#334155" : "#faf4e3";
   return {
-    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}), ...(single ? { lineHeight: 1.08, letterSpacing: -1.2 } : {}), ...(quote ? { color: "#000000", fontFamily: "space-grotesk", fontWeight: 700, lineHeight: 1.22, letterSpacing: -0.5, backgroundColor: "#F2FF3A" } : {}) }, root, "headline"),
+    headline: textStyle(root.headline, { ...defaults.headline, color: foreground, ...(poster ? { fontFamily: "lilita-one", fontWeight: 400, textAlign: "center", lineHeight: 1.02, letterSpacing: 0 } : {}), ...(single ? { lineHeight: 1.08, letterSpacing: -1.2 } : {}), ...(quote ? { color: "#000000", fontFamily: "space-grotesk", fontWeight: 700, lineHeight: 1.22, letterSpacing: -0.5, backgroundColor: "#F2FF3A" } : {}), ...(tweet ? { fontSize: 46, fontWeight: 400, lineHeight: 1.32, letterSpacing: 0 } : {}) }, root, "headline"),
     category: textStyle(root.category, { ...defaults.category, backgroundRadius: ["classic", "spotlight", "fact-card", "pop-culture-spotlight", "culture-collage", "single-image"].includes(design) ? 6 : 0, ...(design === "news-new" ? { textAlign: "center" } : {}), ...(poster ? { backgroundColor: "#FFFFFF", textAlign: "center" } : {}) }, root, "category"),
     source: textStyle(root.source, { ...defaults.source, color: single ? "#D5D0C3" : sourceColor, ...(poster ? { textAlign: "center" } : {}), ...(quote ? { color: "#000000", fontFamily: "space-grotesk", fontWeight: 600, backgroundColor: "#FFD45E" } : {}) }, root, "source"),
     byline: textStyle(root.byline, { ...defaults.source, fontWeight: 400, color: single ? "#D5D0C3" : sourceColor }, root, "byline"),
     summary: textStyle(root.summary, { ...defaults.headline, fontSize: 24, fontWeight: 500, lineHeight: 1.4, color: isWhite ? "#475569" : "#D5D0C3", ...(poster ? { textAlign: "center", color: "#222222", lineHeight: 1.25 } : {}) }, root, "summary"),
-    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : single ? "#13151B" : quote ? "#000000" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
+    backgroundColor: root.backgroundColor === undefined ? (design === "notes" ? "#F2EDE3" : single ? "#13151B" : quote ? "#000000" : tweet ? "#0F1419" : isWhite ? "#FFFFFF" : "#111318") : color(root.backgroundColor, isWhite ? "#FFFFFF" : "#111318"),
     mediaFit: root.mediaFit === "contain" ? "contain" : "cover",
     mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 24 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
     logoScale: clamp(root.logoScale, 0.4, 1.8, 1),
     logoVisible: root.logoVisible !== false,
-    logoPosition: align(root.logoPosition, quote ? "center" : "left"),
+    logoPosition: align(root.logoPosition, quote || tweet ? "center" : "left"),
     photoHeight: clamp(root.photoHeight, 35, 75, quote ? 62 : 58),
     gradientStrength: clamp(root.gradientStrength, 0, 100, 60),
     sourceGap: clamp(root.sourceGap, 0, 120, 16),
@@ -312,6 +314,9 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.footerScale !== undefined && (!Number.isFinite(Number(value.footerScale)) || Number(value.footerScale) < 0.4 || Number(value.footerScale) > 1.8)) return "footerScale must be between 0.4 and 1.8";
   if (value.footerAlign !== undefined && !alignments.has(value.footerAlign)) return "footerAlign must be left, center, or right";
   if (value.gradientStrength !== undefined && (!Number.isFinite(Number(value.gradientStrength)) || Number(value.gradientStrength) < 0 || Number(value.gradientStrength) > 100)) return "gradientStrength must be between 0 and 100";
+  // Tweet card keys (tweet-card.ts); other designs never set them.
+  if (value.tweetTheme !== undefined && !["light", "dim", "dark"].includes(value.tweetTheme)) return "tweetTheme must be light, dim, or dark";
+  if (value.tweetStats !== undefined && typeof value.tweetStats !== "boolean") return "tweetStats must be boolean";
   // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
   // Ngobrolin keys (nkLayout, nkPalette, nkLogo, nkLabel); other designs never set them.
   const ngobrolinIssue = validateNgobrolinStyle(value);

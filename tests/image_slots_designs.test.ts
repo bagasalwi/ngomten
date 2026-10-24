@@ -34,7 +34,9 @@ describe("image slots in every single-image and carousel design (preview only)",
       const types = (definition.allowedModes.includes("carousel") ? ["cover", "textImage", "quote", "closing", "fullImage"] : ["cover"])
         .filter((type) => !(definition.id === "tmpl_mokultur_white_images" && type === "closing"))
         // Ngobrolin draws a photo only in Kabar kultur, Kutipan (the speaker) and the carousel's items.
-        .filter((type) => !(["tmpl_nk_hottake", "tmpl_nk_peringkat", "tmpl_nk_versus"].includes(definition.id) || (definition.id === "tmpl_nk_carousel" && ["cover", "quote", "closing"].includes(type))));
+        .filter((type) => !(["tmpl_nk_hottake", "tmpl_nk_peringkat", "tmpl_nk_versus"].includes(definition.id) || (definition.id === "tmpl_nk_carousel" && ["cover", "quote", "closing"].includes(type))))
+        // Tweet: the photo is optional (a "+ Tambah foto" button, see "the slots per design").
+        .filter(() => definition.id !== "tmpl_mokultur_tweet_card");
       for (const type of types) {
         const full = preview(at(`${definition.id}/${type}/full`));
         const empty = preview(at(`${definition.id}/${type}/empty`));
@@ -62,6 +64,10 @@ describe("image slots in every single-image and carousel design (preview only)",
       "tmpl_mokultur_single_image/cover/full": [S("image")],
           "tmpl_mokultur_quote_card/cover/full": [S("image")],
       "tmpl_mokultur_quote_card/cover/custom-footer": [S("image"), S("footer")],
+      // Tweet: a tweet without a photo offers "+ Tambah foto" instead of a placeholder.
+      "tmpl_mokultur_tweet_card/cover/full": [S("image")],
+      "tmpl_mokultur_tweet_card/cover/empty": [`${S("image")}:empty:optional`],
+      "tmpl_mokultur_tweet_card/cover/custom-footer": [S("image"), S("footer")],
   "tmpl_mokultur_news_poster_images/cover/full": [S("image")],
       "tmpl_mokultur_white_images/cover/full": [S("image")],
       // Spotlight and Editorial V1: the inset, or a "+ Foto inset" button without one.
@@ -110,10 +116,16 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) recorded when it was added; the Ngobrolin designs (tmpl_nk_*) likewise.
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*) likewise.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {
+  "tmpl_mokultur_tweet_card/cover/full": "7c6f963da4eea1df0766625ef579137767342b57baecf70b23cf09aa27c65f87",
+  "tmpl_mokultur_tweet_card/cover/empty": "180b904032720889e5756b729cb0e625c4bd15bd35f7638b60ddb494d06e713e",
+  "tmpl_mokultur_tweet_card/cover/primary-only": "7c6f963da4eea1df0766625ef579137767342b57baecf70b23cf09aa27c65f87",
+  "tmpl_mokultur_tweet_card/cover/custom-footer": "a8988bc63a8a16a9a6eddc78aa4a6ddfc9de60e8e725f6755c731c584cc53e3c",
+  "tmpl_mokultur_tweet_card/cover/custom-footer-empty": "b98e69c53daebcb7efb8df2edfdcff11e568210eba5fafd05ea0cad9c5af9828",
+  "tmpl_mokultur_tweet_card/cover/resolved-footer": "f049a0f83bdd04d18f39822d35eb2d7178b8c828812887284d12fbcdad900cb1",
   "tmpl_mokultur_single_image/cover/full": "3affb5548b31aa051e489ad0be7fa2c6ff40719ccb6def3780432b9185ca5e84",
   "tmpl_mokultur_single_image/cover/empty": "5f99a62b2ec847fe444296f07270139a272805212b8d44c4f17a95c65d0e0c15",
   "tmpl_mokultur_single_image/cover/primary-only": "3affb5548b31aa051e489ad0be7fa2c6ff40719ccb6def3780432b9185ca5e84",

@@ -85,7 +85,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     const brand = await loadWorkspaceBrand(await workspaceIdForContentId(output.contentId));
     const brandFiles = design ? await resolveBrandAssets(brand, storage) : undefined;
     const logoUrl = brandFiles?.primaryLogo || "";
-    const logoAltUrl = design === "single-image" || design === "quote-card" || design === "ranking-list" || design === "classic" ? brandFiles?.secondaryLogo || "" : "";
+    const logoAltUrl = design === "single-image" || design === "quote-card" || design === "tweet-card" || design === "ranking-list" || design === "classic" ? brandFiles?.secondaryLogo || "" : "";
     const footerUrl = brandFiles?.socialFooter || "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);
@@ -108,6 +108,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       const pageType = slide.templateSlideType;
       const pageDesign = Boolean(design) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design!);
       const photoOptional = (pageDesign && (pageType === "textOnly" || (["quote", "closing"].includes(pageType) && (design === "classic" || slideData.pageLayout === true))))
+        // Tweet: a tweet may have no photo.
+        || design === "tweet-card"
         // Ngobrolin: only Kabar kultur and the carousel's item slides draw a photo.
         || (design === "ngobrolin" && !(slideStyle.nkLayout === "kabar" || (slideStyle.nkLayout === "carousel" && pageType === "textImage")));
       // Builder designs may have no photo layer at all.

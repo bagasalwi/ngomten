@@ -30,6 +30,7 @@
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
   import { parseSlideSlot, slideSlotId, type SlideSlotKey } from "@mokusocial/template-engine";
+  import TweetCardFields from "./TweetCardFields.svelte";
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import Icon from "./Icon.svelte";
@@ -68,6 +69,7 @@
   $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
   $: isSingleImage = design === "single-image";
   $: isQuoteCard = design === "quote-card";
+  $: isTweetCard = design === "tweet-card";
   $: isNgobrolin = design === "ngobrolin";
   // Ngobrolin's Figma photo templates: their own field names, photo frames and item arrangements.
   // A page may take another Ngobrolin layout than its carousel (styleOverrides.nkLayout).
@@ -670,6 +672,11 @@
     Object.assign(currentSlide.content, patch);
     void handleUpdateSlideContent();
   }
+  /** "Ambil tweet": the tweet's photos join the content images, its fields go on the page. */
+  function applyTweet(patch: Record<string, unknown>, added: any[]) {
+    if (added.length) data = { ...data, assets: [...added, ...(data.assets || []).filter((asset: any) => !added.some((item) => item.id === asset.id))] };
+    setSlideContent(patch);
+  }
   // Logo and footer: the open page's choice copied to every page of this output.
   const BRANDING_KEYS = ["logoVisible", "logoVariant", "logoPosition", "logoScale", "carouselIcon", "footerType", "footerText", "footerScale", "footerAlign", "customFooterUrl"];
   let applyingBranding = false;
@@ -1087,7 +1094,13 @@
                 showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
                 value={currentEditorialControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             {/snippet}
-            {#if currentSlide.templateSlideType === "cover"}
+            {#if currentSlide.templateSlideType === "cover" && isTweetCard}
+              <TweetCardFields content={currentSlide.content} contentId={output.contentId} sourceUrl={data.content?.sourceUrl || ""}
+                onField={(key, value) => updateSlideField(key, value)} onApply={applyTweet} />
+              <TitleField id="slide-field-2" label="Teks tweet" value={currentSlide.content.title || ""} onChange={(next) => updateSlideField("title", next)}
+                maxLength={1000} rows={5} emphasis="huruf tebal" hint="Enter untuk baris baru. @akun, #tagar, dan link otomatis biru seperti di X."
+                advanced={titleAdvanced} />
+            {:else if currentSlide.templateSlideType === "cover"}
               <label for="slide-field-1" class="ins-label" data-task="kategori">{nkFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}
                 <input id="slide-field-1" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields ? nkFields.badgePlaceholder || "" : isComposition ? "Contoh: Anime News" : "Contoh: Film, Anime"} class="{ui.input}" />
                 {#if !isNgobrolin}<span class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori menjadi badge sendiri.</span>{/if}
@@ -1235,7 +1248,8 @@
             </section>
           {/if}
 
-          {#if currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
+          <!-- Tweet: the card credits the account itself (no source line). -->
+          {#if !isTweetCard && currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section" data-task="sumber">
               <label for="slide-field-6" class="ins-label">Sumber / hak cipta
                 <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder="Nama situs atau © pemilik karya, mis. Dexerto" class="{ui.input}" />
@@ -1329,7 +1343,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={currentEditorialControls} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}
@@ -1351,8 +1365,8 @@
             value={currentEditorialControls}
             source={currentSlide.content.source || ""}
             showSourceInput={false}
-            showCategory={currentSlide.templateSlideType !== "fullImage" && !isQuoteCard}
-            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images" && !isQuoteCard}
+            showCategory={currentSlide.templateSlideType !== "fullImage" && !isQuoteCard && !isTweetCard}
+            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images" && !isQuoteCard && !isTweetCard}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
             classicHeader={design === "classic" && currentSlide.templateSlideType !== "fullImage"}
             showByline={isSingleImage}

@@ -1,6 +1,7 @@
 import { renderNewsPosterHtml } from "./news-poster";
 import { renderSingleImageHtml } from "./single-image";
 import { renderQuoteCardHtml } from "./quote-card";
+import { renderTweetCardHtml } from "./tweet-card";
 import { NGOBROLIN_LAYOUTS, renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { withSpaceGrotesk } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
@@ -12,7 +13,7 @@ import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
 import { normalizeLayerDoc, renderLayersHtml } from "./layers";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "ngobrolin" | "ranking-list" | "layers";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "ranking-list" | "layers";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -139,6 +140,9 @@ function renderSlideDocument(input: ImageSlideInput): string {
   }
 
   if (design === "single-image") return renderSingleImageHtml({ design, headline, summary, category: text(c.badge), source: text(c.source), author: c.showByline === false ? "" : text(c.author), bylinePrefix: c.bylinePrefix === undefined ? undefined : text(c.bylinePrefix), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
+
+  // Tweet: the slide carries the tweet (title = its text, tweet* fields); the photo is optional.
+  if (design === "tweet-card") return renderTweetCardHtml({ text: text(c.title ?? c.headline), content: c, imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 
   if (design === "quote-card") return renderQuoteCardHtml({ design, headline, source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, brand, style, fontOrigin, imageSlots, slideId });
 

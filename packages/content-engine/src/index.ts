@@ -470,7 +470,7 @@ export class ContentEngine {
     const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
     // Ngobrolin: a carousel starts as its five slides (ngobrolinCarouselSlides), a post as one page.
     const ngobrolin = imageDesign === "ngobrolin" ? ngobrolinCarouselSlides(ngobrolinLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = ngobrolin ? [...ngobrolin] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = ngobrolin ? [...ngobrolin] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "tweet-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",

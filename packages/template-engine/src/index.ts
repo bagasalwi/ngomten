@@ -3,10 +3,12 @@ import { MOKULTUR_NEWS_POSTER_IMAGES } from "./news-poster";
 export * from "./single-image";
 import { MOKULTUR_SINGLE_IMAGE } from "./single-image";
 export * from "./quote-card";
+export * from "./tweet-card";
 export * from "./share-story";
 export * from "./ngobrolin";
 import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
 import { MOKULTUR_QUOTE_CARD } from "./quote-card";
+import { MOKULTUR_TWEET_CARD } from "./tweet-card";
 export * from "./cinema-images";
 import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
@@ -259,6 +261,7 @@ export class TemplateRegistry {
     ["mokultur-news-poster-images", MOKULTUR_NEWS_POSTER_IMAGES],
     ["mokultur-single-image", MOKULTUR_SINGLE_IMAGE],
     ["mokultur-quote-card", MOKULTUR_QUOTE_CARD],
+    ["mokultur-tweet-card", MOKULTUR_TWEET_CARD],
     ...NGOBROLIN_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
     ["mokultur-cinema-images", MOKULTUR_CINEMA_IMAGES],
     ["mokultur-notes-images", MOKULTUR_NOTES_IMAGES],

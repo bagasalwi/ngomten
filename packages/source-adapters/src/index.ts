@@ -166,3 +166,4 @@ export class SourceAdapterRegistry {
 export const sourceAdapters = new SourceAdapterRegistry();
 export * from "./monitors";
 export * from "./article";
+export * from "./tweet";

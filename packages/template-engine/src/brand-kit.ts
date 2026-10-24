@@ -185,7 +185,7 @@ export const DEFAULT_BRAND_KIT: BrandKit = {
 };
 
 /** Editorial designs that draw the shared footer (editorialFooterHtml). */
-const FOOTER_DESIGNS = ["classic", "news-new", "fact-card", "cinema", "notes", "news-poster", "single-image", "quote-card"];
+const FOOTER_DESIGNS = ["classic", "news-new", "fact-card", "cinema", "notes", "news-poster", "single-image", "quote-card", "tweet-card"];
 
 /** Which family an output belongs to, or null when no kit mapping exists. */
 export function brandKitFamilyFor(output: { type?: string; templateId?: string | null; config?: Record<string, any> | null }): BrandKitFamily | null {
@@ -220,10 +220,15 @@ function applyEditorial(style: Record<string, any>, kit: BrandKit, design?: stri
     part("source", { color: kit.ink, fontFamily: kit.bodyFont });
     next.backgroundColor = isObject(style) && typeof style.backgroundColor === "string" ? style.backgroundColor : "#000000";
   }
+  // Tweet card: the card keeps X's look (its theme and Inter); the page takes the brand's category colour.
+  if (design === "tweet-card") {
+    part("headline", {});
+    next.backgroundColor = kit.categoryBackground;
+  }
   if (kit.logo.scale !== undefined) next.logoScale = kit.logo.scale;
   if (kit.logo.position !== undefined) next.logoPosition = kit.logo.position;
   // Only the single image draws the second/both brand logos; no image design takes an uploaded logo.
-  if ((!design || design === "single-image" || design === "quote-card") && kit.logo.variant !== "custom") next.logoVariant = kit.logo.variant;
+  if ((!design || design === "single-image" || design === "quote-card" || design === "tweet-card") && kit.logo.variant !== "custom") next.logoVariant = kit.logo.variant;
   if (!design || FOOTER_DESIGNS.includes(design)) {
     next.footerType = kit.footer.type;
     if (kit.footer.customUrl) next.customFooterUrl = kit.footer.customUrl;

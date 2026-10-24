@@ -3,12 +3,14 @@
   import { ui } from "$lib/ui-classes";
   import HexColorControl from './HexColorControl.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES } from '@mokusocial/template-engine';
+  import { LOGO_CHOICE_LABELS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES, TWEET_THEMES } from '@mokusocial/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
   /** Quote card: photo height, gradient, logo, the quote box and source tag colours (its own palette). */
   export let quoteCard = false;
+  /** Tweet: the card theme (X's Terang/Redup/Gelap), the counts row and the logo; no palettes. */
+  export let tweetCard = false;
   /** Ngobrolin Kultur: its own palettes and the "nk" bubble or the wordmark; nothing else applies. */
   export let ngobrolin = false;
   /** Ngobrolin foto layouts: the top-right label's colour (per pillar). */
@@ -42,12 +44,15 @@
 </section>
 {:else}
 <section class="ins-section design-controls" aria-label="Referensi media dan gaya">
-  <div class="ins-heading"><h3>{quoteCard ? "Warna" : "Referensi warna"}</h3></div>
+  <div class="ins-heading"><h3>{quoteCard || tweetCard ? "Warna" : "Referensi warna"}</h3></div>
   {#if quoteCard}
     <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="warna">
       <div class="col-span-6"><HexColorControl label="Kotak kutipan dan footer" value={value.headline?.backgroundColor || '#F2FF3A'} on:change={e => setPart('headline','backgroundColor',e.detail)} /></div>
       <div class="col-span-6"><HexColorControl label="Label sumber" value={value.source?.backgroundColor || '#FFD45E'} on:change={e => setPart('source','backgroundColor',e.detail)} /></div>
     </div>
+  {:else if tweetCard}
+    <label class="ins-label" data-task="warna">Tema kartu<select class="{ui.select}" aria-label="Tema kartu tweet" value={value.tweetTheme || 'light'} on:change={e => set('tweetTheme', e.currentTarget.value)}>{#each Object.entries(TWEET_THEMES) as [id, theme] (id)}<option value={id}>{theme.label}</option>{/each}</select></label>
+    <label class="ins-check" data-task="teks"><input type="checkbox" checked={value.tweetStats !== false} on:change={e => set('tweetStats', e.currentTarget.checked)} />Tampilkan balasan, repost, dan suka</label>
   {:else}
   <div class="palettes" data-task="warna">
     {#each palettes as palette}
@@ -57,8 +62,14 @@
     {/each}
   </div>
   {/if}
-  <div data-task="warna"><HexColorControl label="Warna kanvas" value={value.backgroundColor || '#FFFFFF'} on:change={e => set('backgroundColor',e.detail)} /></div>
+  <div data-task="warna"><HexColorControl label={tweetCard ? "Warna latar halaman" : "Warna kanvas"} value={value.backgroundColor || (tweetCard ? '#0F1419' : '#FFFFFF')} on:change={e => set('backgroundColor',e.detail)} /></div>
   <label class="ins-label" data-task="media" data-task-adv>Framing gambar<select class="{ui.select}" aria-label="Framing gambar" value={value.mediaFit || 'cover'} on:change={e => set('mediaFit',e.currentTarget.value)}><option value="cover">Isi bingkai (crop)</option><option value="contain">Tampilkan seluruh gambar</option></select></label>
+  {#if tweetCard}
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="logo">
+      <div class="col-span-6"><label class="ins-label">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVariant || 'mokultur'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option></select></label></div>
+      <div class="col-span-6"><label class="ins-label">Posisi logo<select class="{ui.select}" aria-label="Posisi logo" value={value.logoPosition || 'center'} on:change={e => set('logoPosition',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
+    </div>
+  {/if}
   {#if quoteCard}
     <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Tinggi foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.photoHeight ?? 62}%</span></span><input type="range" class="{ui.range}" aria-label="Tinggi foto" min="35" max="75" step="1" value={value.photoHeight ?? 62} on:input={e => set('photoHeight',Number(e.currentTarget.value))} /></label>
     <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Gradasi foto ke latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.gradientStrength ?? 70}%</span></span><input type="range" class="{ui.range}" aria-label="Gradasi foto ke latar" min="0" max="100" step="5" value={value.gradientStrength ?? 70} on:input={e => set('gradientStrength',Number(e.currentTarget.value))} /></label>
@@ -78,7 +89,7 @@
       <div class="col-span-6"><label class="ins-label">Letak logo<select class="{ui.select}" aria-label="Letak logo" value={value.logoPlacement || 'inline'} on:change={e => set('logoPlacement',e.currentTarget.value)}><option value="inline">Di samping kategori</option><option value="top">Di atas foto</option></select></label></div>
     </div>
   {/if}
-  {#if !quoteCard}
+  {#if !quoteCard && !tweetCard}
   <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? 24}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" value={value.mediaRadius ?? 24} on:input={e => set('mediaRadius',Number(e.currentTarget.value))} /></label>
   <p class="text-muted-foreground text-xs" data-task="warna">Palet mengubah warna halaman ini. Isi dan gambar tetap tersimpan.</p>
   {/if}

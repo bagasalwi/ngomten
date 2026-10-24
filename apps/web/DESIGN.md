@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, link in bio)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, link in bio, Tweet template)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -226,6 +226,12 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **Click to edit:** selecting an element in the preview opens its task (`requestPartTask` for the
   DOM edit layers, `withPreviewTasks` frame script for sandboxed previews). New preview parts map
   to a task in `taskForPart` / `TASK_SELECTORS`.
+- **Tweet** (template `tmpl_mokultur_tweet_card`): Teks lain starts with **Link tweet** + "Ambil
+  tweet" (outline button, spinner while fetching, the reason inline in red when X refuses), then
+  the account fields (Nama akun, Username, Centang, Foto profil, Waktu, Tayangan, Balasan/Repost/
+  Suka); the title field is "Teks tweet". The card keeps X's look: theme (Terang · Redup · Gelap)
+  and the counts row live in Warna; there is no category, summary or source line. Content made
+  from an X link with the Tweet template is filled by the worker; the avatar travels as a data URI.
 
 ### Downloads
 - A rendered output downloads from `/api/outputs/<id>/download` (one file, or a ZIP of slides);

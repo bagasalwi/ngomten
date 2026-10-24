@@ -1,7 +1,7 @@
 import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
-import { sourceAdapters } from "@mokusocial/source-adapters";
+import { parseTweetUrl, sourceAdapters } from "@mokusocial/source-adapters";
 import { mediaProcessingService, VideoImportRejection } from "@mokusocial/media-processing";
 import { sweepBrowserPreviews } from "./browser-preview";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
@@ -27,6 +27,7 @@ import { workerLanes, type WorkerLane } from "./lanes";
 import { ensureVideoFrames } from "./video-frames";
 import { importLinkedMedia } from "./media-import";
 import { defaultBedahDeps, runBedah } from "./bedah";
+import { fillTweetOutputs } from "./tweet-fill";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -522,7 +523,13 @@ export class JobWorker {
           }
         }
 
-        const seededImageOutputs = existingOutputs.filter((output) => output.templateId === "tmpl_mokultur_news_new_images" || (output.type === "carousel" && (output.config as any)?.requestedAtCreate && (output.config as any)?.autoSeed));
+        // Tweet outputs of an X link take the tweet itself (author, text, counts), not the AI headline.
+        const isTweetOutput = (output: { templateId: string | null }) => imageDesignForTemplate(output.templateId || undefined) === "tweet-card";
+        const tweetOutputs = existingOutputs.filter((output) => isTweetOutput(output) && !(output.config as any)?.tweetFilled);
+        if (tweetOutputs.length && content.sourceUrl && parseTweetUrl(content.sourceUrl)) {
+          await fillTweetOutputs(contentId, content.sourceUrl, tweetOutputs).catch((error) => console.warn("[JobWorker] Tweet card fill skipped:", error?.message || error));
+        }
+        const seededImageOutputs = existingOutputs.filter((output) => !isTweetOutput(output) && (output.templateId === "tmpl_mokultur_news_new_images" || (output.type === "carousel" && (output.config as any)?.requestedAtCreate && (output.config as any)?.autoSeed)));
         for (const newsNewOutput of generatedCaption ? seededImageOutputs : []) {
           const isNewsNew = newsNewOutput.templateId === "tmpl_mokultur_news_new_images";
           const config = (newsNewOutput.config || {}) as Record<string, any>;
