@@ -13,6 +13,7 @@ import { validateMokulturKitStyle } from "./mokultur-kit-templates";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
 import { validateCleanStyle } from "./clean-templates";
+import { validateDesignOverrides } from "./design-overrides-rules";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
@@ -30,6 +31,8 @@ export const EDITORIAL_FONT_OPTIONS = [
   { id: "trebuchet", label: "Trebuchet MS", value: "'Trebuchet MS', Arial, sans-serif" },
   { id: "georgia", label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
   { id: "space-grotesk", label: "Space Grotesk", value: "'Space Grotesk', Inter, Arial, sans-serif" },
+  { id: "plus-jakarta-sans", label: "Plus Jakarta Sans", value: "'Plus Jakarta Sans', Inter, Arial, sans-serif" },
+  { id: "archivo", label: "Archivo", value: "Archivo, 'Arial Black', Arial, sans-serif" },
 ] as const;
 
 /**
@@ -44,13 +47,22 @@ export function editorialFontCss(fontOrigin = ""): string {
   return nunitoSansFontFaces(fontOrigin) + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
 }
 /**
- * Space Grotesk (the quote card's face) is embedded only in documents that use it, so every other
- * render stays byte for byte what it was: a document whose CSS names it gets its @font-face added.
+ * Space Grotesk (the quote card's face), Plus Jakarta Sans and Archivo (the Mokultur templates'
+ * faces) are embedded only in documents that use them, so every other render stays byte for byte
+ * what it was: a document whose CSS names one gets its @font-face added (once).
  */
-export function withSpaceGrotesk(html: string): string {
-  if (!html.includes("font-family:'Space Grotesk'") || html.includes(SPACE_GROTESK_FONT_FACE)) return html;
-  return html.replace("<style>", `<style>${SPACE_GROTESK_FONT_FACE}`);
+const OPTIONAL_FACES: ReadonlyArray<[RegExp, string]> = [
+  [/font-family:'Space Grotesk'/, SPACE_GROTESK_FONT_FACE],
+  [/font-family:'Plus Jakarta Sans'/, PLUS_JAKARTA_SANS_FONT_FACE],
+  [/font-family:Archivo\b/, ARCHIVO_FONT_FACES],
+];
+export function withOptionalFonts(html: string): string {
+  let faces = "";
+  for (const [used, face] of OPTIONAL_FACES) if (used.test(html) && !html.includes(face)) faces += face;
+  return faces ? html.replace("<style>", `<style>${faces}`) : html;
 }
+/** Kept for callers from before Plus Jakarta Sans and Archivo were choices. */
+export const withSpaceGrotesk = withOptionalFonts;
 /** editorialFontCss() for the page's own origin. */
 export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
@@ -323,6 +335,8 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.tweetStats !== undefined && typeof value.tweetStats !== "boolean") return "tweetStats must be boolean";
   // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
   // Ngobrolin keys (nkLayout, nkPalette, nkLogo, nkLabel); other designs never set them.
+  const designIssue = validateDesignOverrides(value);
+  if (designIssue) return designIssue;
   const cleanIssue = validateCleanStyle(value);
   if (cleanIssue) return cleanIssue;
   const mokulturKitIssue = validateMokulturKitStyle(value);

@@ -38,9 +38,9 @@ describe("Kutipan + Gambar and Judul Foto", () => {
 
   it("Judul Foto: the photo on top, the credit, a lead line and the headline with its highlight word", () => {
     const html = render("tmpl_mokultur_judul_foto", { title: "Punya Karier **Bagus**", subtitle: "Belajar dari Gye Su-Jeong…", source: "Foto: Instagram/sbsdrama.official" }, { primary: "/a.jpg" });
-    expect(html).toContain('class="pic pic--top"');
+    expect(html).toContain('class="pic photo pic--top"');
     expect(html).toContain('<p class="credit">Foto: Instagram/sbsdrama.official</p>');
-    expect(html).toContain('<p class="lead">Belajar dari Gye Su-Jeong…</p>');
+    expect(html).toContain('<p class="lead summary">Belajar dari Gye Su-Jeong…</p>');
     expect(html).toContain(".judul strong,.judul b{font-weight:800;color:#F1FF32}");
     expect(html).toContain('<img src="/logo.png"');
   });
@@ -50,5 +50,51 @@ describe("Kutipan + Gambar and Judul Foto", () => {
     expect(validateEditorialStyleOverrides({ cleanLayout: "lain" } as any)).toBe("Tata letak tidak dikenal.");
     expect(templatePreviewSample("tmpl_mokultur_kutipan_gambar", { headline: "x", category: "KULTUR" }).category).toBe("");
     expect(templatePreviewSample("tmpl_mokultur_judul_foto", { headline: "x" }).headline).toContain("Karier");
+  });
+
+  it("draws a page nobody changed without override rules, and no category until one is typed", () => {
+    const html = render("tmpl_mokultur_judul_foto", { title: "Judul", badge: "" }, { primary: "/a.jpg" });
+    expect(html).not.toContain("!important");
+    expect(html).not.toContain('class="tag');
+    const tagged = render("tmpl_mokultur_kutipan_gambar", { title: "Kutipan", badge: "Kata Mereka" });
+    expect(tagged).toContain('<span class="tag category">Kata Mereka</span>');
+    // categoryVisible: false hides it without losing the text.
+    expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x", badge: "Karier" }, images: {}, style: { ...style("tmpl_mokultur_kutipan_gambar"), categoryVisible: false } } as any)).not.toContain('class="tag');
+  });
+
+  it("lets every text, the category, the logo, the picture and each element's place be changed", () => {
+    const changed = renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "Punya **Karier**", subtitle: "Lead", source: "Foto: X", badge: "Karier" }, images: { primary: "/a.jpg" }, logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any,
+      style: { ...style("tmpl_mokultur_judul_foto"),
+        headline: { fontFamily: "georgia", fontSize: 90, fontWeight: 700, color: "#FF0000", textAlign: "center", emphasisColor: "#00FF00", letterSpacing: 0, lineHeight: 1.2 },
+        summary: { fontFamily: "space-grotesk", fontSize: 40, color: "#EEEEEE" },
+        source: { fontSize: 30, color: "#AAAAAA", textAlign: "left" },
+        category: { backgroundColor: "#123456", color: "#FFFFFF", fontFamily: "archivo", backgroundRadius: 100 },
+        backgroundColor: "#112233", logoScale: 1.5, logoPosition: "center", mediaSize: 80, gradientStrength: 30,
+        elementOffsets: { logo: { x: 0, y: 54 }, text: { x: -108, y: 0 }, category: { x: 10, y: 0 }, source: { x: 0, y: -20 }, media: { x: 0, y: 27 } } } } as any);
+    expect(changed).toContain(".quote,.judul{font-family:Georgia, 'Times New Roman', serif!important;font-size:calc(var(--k, 1) * 8.3333cqw)!important;font-weight:700!important;color:#FF0000!important;line-height:1.2!important;letter-spacing:0cqw!important;text-align:center!important}");
+    expect(changed).toContain(".quote strong,.judul strong,.quote b,.judul b{color:#00FF00!important}");
+    // Space Grotesk and Archivo travel with the document once they are used.
+    expect(changed).toContain("font-family:'Space Grotesk'");
+    expect(changed).toContain("@font-face{font-family:'Space Grotesk'");
+    expect(changed).toContain("font-family:'Archivo'");
+    expect(changed).toContain(".tag{font-family:Archivo, 'Arial Black', Arial, sans-serif!important;color:#FFFFFF!important;background:#123456!important;border-radius:999px!important}");
+    expect(changed).toContain(".clean-kutipan,.clean-judul{background:#112233}");
+    expect(changed).toContain(".logos{left:10cqw!important;right:10cqw;justify-content:center}");
+    expect(changed).toContain(".pic--top{height:66.6667cqw}");
+    expect(changed).toContain(".logos{translate:0cqw 5cqw!important}");
+    expect(changed).toContain(".fitbox{translate:-10cqw 0cqw!important}");
+    expect(changed).toContain(".pics,.pic--top,.fade{translate:0cqw 2.5cqw!important}");
+    // The text follows the smaller photo up.
+    expect(changed).toContain(`top:${+((720 - 240) / 10.8).toFixed(4)}cqw`);
+    // "Tanpa logo" is logoVisible: false.
+    expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x" }, images: {}, logoUrl: "/logo.png", style: { ...style("tmpl_mokultur_kutipan_gambar"), logoVisible: false } } as any)).not.toContain('class="logos');
+  });
+
+  it("checks the new keys", () => {
+    expect(validateEditorialStyleOverrides({ elementOffsets: { logo: { x: 10, y: -20 } }, mediaSize: 120, mediaBorder: 0, categoryVisible: false } as any)).toBeNull();
+    expect(validateEditorialStyleOverrides({ elementOffsets: { kepala: { x: 1 } } } as any)).toBe("Elemen tidak dikenal.");
+    expect(validateEditorialStyleOverrides({ elementOffsets: { logo: { x: 5000 } } } as any)).toContain("maksimal");
+    expect(validateEditorialStyleOverrides({ mediaSize: 10 } as any)).toContain("Ukuran gambar");
+    expect(validateEditorialStyleOverrides({ headline: { fontFamily: "plus-jakarta-sans" } } as any)).toBeNull();
   });
 });

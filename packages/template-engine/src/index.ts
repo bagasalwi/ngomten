@@ -11,6 +11,7 @@ import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
 export * from "./mokultur-kit";
 import { MOKULTUR_KIT_TEMPLATE_DEFINITIONS } from "./mokultur-kit";
 export * from "./clean";
+export * from "./design-overrides";
 import { CLEAN_TEMPLATE_DEFINITIONS } from "./clean";
 import { MOKULTUR_QUOTE_CARD } from "./quote-card";
 import { MOKULTUR_TWEET_CARD } from "./tweet-card";

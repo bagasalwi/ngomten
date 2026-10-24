@@ -1,6 +1,6 @@
 import { categoryLabels } from "./category-badges";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
-import { editorialFontCss, EDITORIAL_FONT_OPTIONS } from "./editorial-style";
+import { editorialFontCss, EDITORIAL_FONT_OPTIONS, withOptionalFonts } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos, brandSocialFooterHtml, type WorkspaceBrand } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import type { TemplateDefinition } from "./index";
@@ -301,7 +301,7 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   if (part === "over") shown = videoAt >= 0 ? shown.slice(videoAt + 1) : shown;
   const background = part === "over" ? "transparent" : page.background;
   const body = shown.map((l) => layerHtml(l, input, brand, slots)).join("");
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+  return withOptionalFonts(`<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
 ${editorialFontCss(input.fontOrigin)}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
 main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};overflow:hidden}
@@ -315,7 +315,7 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 .logos img{height:100%;max-width:100%;object-fit:contain;flex:none}
 .foot{display:flex;align-items:center;width:100%;height:100%;overflow:hidden}
 .foot img{height:100%;max-width:100%;object-fit:contain}
-</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`;
+</style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`);
 }
 
 function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {

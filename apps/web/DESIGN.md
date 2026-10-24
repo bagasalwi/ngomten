@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-25 (Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -404,14 +404,25 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   sits in Gambar.
 - **Mokultur kit** templates (`mokultur-kit.ts`, from the brand kit artifact): the cover's fields take
   the layout's names (`MOKULTUR_KIT_FIELD_LABELS`: Nomor episode, Skor, Vonis with "+"/"–" lines,
-  Ajakan…), and Media & Gaya shows one block instead of the generic style controls: Rubrik (six
-  swatches, the tag's colour), Tema (Kertas/Tinta, KYC and Ulasan only), Logo (Otomatis, Utama, Putih
-  di foto, Logo workspace) and Penekanan judul (Blok kuning or Miring, never both). No "Tipografi
-  judul": the kit fixes its type (Archivo).
-- **Kutipan + Gambar / Judul Foto** (design `clean`, Plus Jakarta Sans): no category field; the cover's
-  fields are Kutipan or Judul, Kalimat pembuka / Keterangan and Kredit foto / Sumber gambar. Kutipan
-  takes a second picture ("Gambar 2", an add button in the preview until chosen). Media & Gaya shows
-  only the Logo select.
+  Ajakan…). The design block shows Rubrik (six swatches), Nama di tag rubrik (empty = the rubrik's
+  name), Tampilkan tag rubrik, Tema (Kertas/Tinta), Warna halaman, Logo (Otomatis, Utama, Putih di
+  foto, Logo workspace), Penekanan judul (Blok kuning or Miring), Ukuran gambar and the Geser rows.
+- **Kutipan + Gambar / Judul Foto** (design `clean`, Plus Jakarta Sans): an optional Kategori field (a
+  tag above the text, never filled by Bedah); the cover's other fields are Kutipan or Judul, Kalimat
+  pembuka / Keterangan and Kredit foto / Sumber gambar. Kutipan takes a second picture ("Gambar 2",
+  an add button in the preview until chosen). The design block shows Logo (incl. Tanpa logo),
+  Tampilkan kategori, Warna halaman, Ukuran gambar, Gradasi (Judul Foto) or Garis bingkai (Kutipan,
+  in the quote's colour) and the Geser rows.
+- **Own-look designs stay editable** (kit and clean): they get the full Tipografi block (judul in the
+  title card's Opsi lanjutan; Isi with font and weight, Kategori, Sumber, logo size/side/visible),
+  started from the design's own values (`cleanTextDefaults`, `mokulturKitTextDefaults` →
+  `baseStyles`), and the controls edit the stored page style, never `resolveEditorialStyles`' generic
+  defaults. Only keys a person set are drawn (`design-overrides.ts`, `!important` CSS after the
+  design's own), so an untouched page renders pixel for pixel as before. Position: one "Geser …"
+  row per element (Blok teks, Kategori/Tag rubrik, Sumber, Gambar/Foto, Logo) under that element's
+  rail task, left–right and up–down sliders in export px (`elementOffsets`, CSS `translate`) with
+  Reset. Carousels get "Terapkan gaya ini ke semua halaman" (pages of another kind keep their title
+  size and positions).
 
 ## 12c. Link in bio
 

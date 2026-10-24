@@ -196,7 +196,7 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       if (row === items[items.length - 1]) while (page < Math.min(pages.length, 8)) planned.push(nextItem()!);
       continue;
     }
-    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(ngobrolinCarousel || mkLayout ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
+    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout || cleanLayout ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(ngobrolinCarousel || mkLayout ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
     else if (type === "quote") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { quote: brief.funFact?.text || brief.quotes[0]?.text, note: brief.funFact ? brief.funFact.opener : brief.quotes[0]?.by }) });
     else if (type === "closing") {
       // No content page at all yet: the brief's pages go before the closing page.

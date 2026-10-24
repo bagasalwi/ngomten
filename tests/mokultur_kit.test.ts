@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, MOKULTUR_KIT_TEMPLATES, getBuiltInTemplateDefaults, imageDesignForTemplate, isReelsCoverTemplate,
   mokulturKitCarouselSlides, mokulturScore, mokulturVerdict, reelsCoverDesign, reelsCoverHtml, reelsCoverStyle, renderImageSlideHtml,
-  resolveMokulturKitStyle, templateRegistry, validateEditorialStyleOverrides,
+  resolveMokulturKitStyle, templateRegistry, validateEditorialStyleOverrides, mokulturKitTextDefaults,
 } from "../packages/template-engine/src";
 import { validateCoverConfig, resolveCoverConfig } from "../packages/shared/src/output-cover";
 
@@ -84,9 +84,35 @@ describe("Mokultur brand kit templates", () => {
     const html = reelsCoverHtml({ templateId: "tmpl_mk_reels_cover", title: "COMIFURO", subtitle: "side quest hari ini", badge: "Diskon 20%", rubrik: "kolab", imageUrl: "/f.jpg" });
     expect(html).toContain("aspect-ratio:1080/1920");
     expect(html).toContain('class="logo logo--reels"');
-    expect(html).toContain('class="tag tag--kolab"');
+    expect(html).toContain('class="tag category tag--kolab"');
     expect(validateCoverConfig({ mode: "design", templateId: "tmpl_mk_reels_cover", rubrik: "kolab" })).toBeNull();
     expect(validateCoverConfig({ mode: "design", templateId: "tmpl_mk_reels_cover", rubrik: "gosip" })).toBe("Rubrik cover tidak dikenal.");
     expect(resolveCoverConfig({ mode: "design", templateId: "tmpl_mk_reels_cover", rubrik: "ulasan" }).rubrik).toBe("ulasan");
+  });
+
+  it("renames, recolours or hides the rubrik tag and restyles the page without touching untouched pages", () => {
+    const plain = render("tmpl_mk_berita", "cover", { title: "Judul", badge: "" });
+    expect(plain).not.toMatch(/\.hl\{|\.tag:not|translate:|main\{background:#/);
+    const html = render("tmpl_mk_berita", "cover", { title: "Judul **ini**", subtitle: "Isi", source: "Sumber X", badge: "" }, {
+      mkRubrikName: "Rilis", category: { backgroundColor: "#FF0000", color: "#FFFFFF", fontSize: 30 },
+      headline: { fontFamily: "plus-jakarta-sans", fontSize: 80, emphasisBackgroundColor: "#00FFFF" }, summary: { color: "#000000" }, source: { fontSize: 30 },
+      backgroundColor: "#222222", logoScale: 1.2, logoPosition: "right", mediaSize: 90, elementOffsets: { category: { x: 0, y: 1080 }, text: { x: 0, y: -54 } },
+    });
+    expect(html).toContain('class="tag category" style="background:#EEFF33">Rilis</span>');
+    expect(html).toContain(".tag:not(.tag--posisi){color:#FFFFFF!important;background:#FF0000!important}".replace("color:#FFFFFF!important;", "font-size:2.7778cqw!important;color:#FFFFFF!important;"));
+    expect(html).toContain(".hl{font-family:'Plus Jakarta Sans', Inter, Arial, sans-serif!important;font-size:calc(var(--k, 1) * 7.4074cqw)!important}");
+    expect(html).toContain(".hl strong,.hl b{background:#00FFFF!important}");
+    expect(html).toContain("@font-face{font-family:'Plus Jakarta Sans'");
+    expect(html).toContain("main{background:#222222}");
+    expect(html).toContain(".logo{left:auto!important;right:7.4074cqw}");
+    expect(html).toContain(".kartu,main>.photo{scale:0.9}");
+    expect(html).toContain(".tag:not(.tag--posisi){translate:0cqw 100cqw!important}");
+    expect(html).toContain(".fitbox,.cta-slot{translate:0cqw -5cqw!important}");
+    const hidden = render("tmpl_mk_berita", "cover", { title: "Judul" }, { categoryVisible: false, logoVisible: false });
+    expect(hidden).not.toContain('class="tag');
+    expect(hidden).not.toContain('class="logo"');
+    // The editor's starting values are the kit's own type and colours.
+    expect(mokulturKitTextDefaults(style("tmpl_mk_kyc"), "kyc", "textImage").headline).toMatchObject({ fontFamily: "archivo", fontSize: 56, fontWeight: 800 });
+    expect(mokulturKitTextDefaults(style("tmpl_mk_hottake"), "hottake").headline.color).toBe("#141414");
   });
 });

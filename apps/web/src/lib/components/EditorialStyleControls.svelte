@@ -30,6 +30,10 @@
   export let headlineOnly = false;
   /** False where the title card carries the title's fields already (carousel "Opsi lanjutan"). */
   export let showHeadline = true;
+  /** The second text's font and weight too (designs that draw them from the style: clean, Mokultur kit). */
+  export let summaryFont = false;
+  /** A design's own starting values per text (clean, Mokultur kit), shown until a person changes one. */
+  export let baseStyles: Partial<Record<"headline" | "category" | "source" | "summary" | "byline", Record<string, any>>> = {};
 
   const dispatch = createEventDispatcher<{ change: EditorialStyleOverrides; sourceChange: string; applySource: string }>();
   const defaults = {
@@ -40,16 +44,16 @@
     byline: { fontFamily: "inter", fontSize: 26, fontWeight: 400, color: "#D5D0C3", letterSpacing: 0, textAlign: "left" },
   };
 
-  function section(name: "headline" | "category" | "source" | "summary" | "byline", styles: typeof value): Record<string, any> {
+  function section(name: "headline" | "category" | "source" | "summary" | "byline", styles: typeof value, _base: typeof baseStyles = baseStyles): Record<string, any> {
     const overrides = (styles as any)?.[name] || {};
-    return { ...defaults[name], ...Object.fromEntries(Object.entries(overrides).filter(([, item]) => item !== undefined)) };
+    return { ...defaults[name], ...(_base[name] || {}), ...Object.fromEntries(Object.entries(overrides).filter(([, item]) => item !== undefined)) };
   }
 
-  $: headline = section("headline", value);
-  $: category = section("category", value);
-  $: summaryStyle = section("summary", value);
-  $: sourceStyle = section("source", value);
-  $: bylineStyle = section("byline", value);
+  $: headline = section("headline", value, baseStyles);
+  $: category = section("category", value, baseStyles);
+  $: summaryStyle = section("summary", value, baseStyles);
+  $: sourceStyle = section("source", value, baseStyles);
+  $: bylineStyle = section("byline", value, baseStyles);
 
   const categoryThemes = [
     { id: 'classic', name: 'Classic', color: '#151515', backgroundColor: '#F1FF32', backgroundEnabled: true, backgroundRadius: 8 },
@@ -209,6 +213,10 @@
     <details class="ins-details" data-task="teks" data-task-adv>
       <summary><span>Isi / Ringkasan</span></summary>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+        {#if summaryFont}
+          <div class="col-span-6"><label class="ins-label">Font isi<select aria-label="Font isi" class="{ui.select}" value={summaryStyle.fontFamily} on:change={e => setStyle('summary','fontFamily',e.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select></label></div>
+          <div class="col-span-6"><label class="ins-label">Ketebalan isi<select aria-label="Ketebalan isi" class="{ui.select}" value={summaryStyle.fontWeight} on:change={e => setStyle('summary','fontWeight',Number(e.currentTarget.value))}><option value={300}>Light</option><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select></label></div>
+        {/if}
         <div class="col-span-6"><label class="ins-label">Ukuran isi<input aria-label="Ukuran isi" type="number" class="{ui.input}" min="10" max="140" value={summaryStyle.fontSize} on:input={e => setStyle('summary','fontSize',Number(e.currentTarget.value))} /></label></div>
         <div class="col-span-6"><HexColorControl label="Warna isi" value={summaryStyle.color} on:change={e => setStyle('summary','color',e.detail)} /></div>
         <div class="col-span-6"><label class="ins-label">Perataan isi<select aria-label="Perataan isi" class="{ui.select}" value={summaryStyle.textAlign} on:change={e => setStyle('summary','textAlign',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>

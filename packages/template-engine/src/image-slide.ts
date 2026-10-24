@@ -5,7 +5,7 @@ import { renderTweetCardHtml } from "./tweet-card";
 import { NGOBROLIN_LAYOUTS, renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { renderMokulturKitHtml } from "./mokultur-kit";
 import { renderCleanHtml } from "./clean";
-import { withSpaceGrotesk } from "./editorial-style";
+import { withOptionalFonts } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
 import { isClassicPageType, PAGE_LAYOUT_DESIGNS, renderClassicPageHtml } from "./classic-layouts";
@@ -91,9 +91,9 @@ function pagePhotos(c: Record<string, any>, images: ImageSlideInput["images"]) {
   };
 }
 
-/** One image slide as a document (a design that picks Space Grotesk gets that face embedded). */
+/** One image slide as a document (a design that picks Space Grotesk, Plus Jakarta Sans or Archivo gets that face embedded). */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
-  return withSpaceGrotesk(renderSlideDocument(input));
+  return withOptionalFonts(renderSlideDocument(input));
 }
 
 function renderSlideDocument(input: ImageSlideInput): string {
@@ -121,16 +121,16 @@ function renderSlideDocument(input: ImageSlideInput): string {
       layout: style?.mkLayout, slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY), numberText: text(c.nkNumber),
       slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
-      logoUrl, logoAltUrl: input.logoAltUrl, brand,
+      logoUrl, logoAltUrl: input.logoAltUrl, brand, fontOrigin,
     });
   }
 
   // Kutipan + Gambar and Judul Foto: one renderer, the layout in the template's page style (cleanLayout).
   if (design === "clean") {
     return renderCleanHtml({
-      headline, summary, source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
+      headline, summary, badge: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
       secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
-      style, imageSlots, slideId, logoUrl, logoAltUrl: input.logoAltUrl, brand,
+      style, imageSlots, slideId, logoUrl, logoAltUrl: input.logoAltUrl, brand, fontOrigin,
     });
   }
 

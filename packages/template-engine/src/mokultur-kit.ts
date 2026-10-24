@@ -4,6 +4,8 @@ import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { MOKULTUR_LOGO_PUTIH, MOKULTUR_LOGO_UTAMA } from "./mokultur-kit-logos";
+import { RUBRIK_NAME_MAX, designOverrideCss, mediaSizeOf } from "./design-overrides";
+import { editorialFontCss } from "./editorial-style";
 
 /**
  * The Mokultur brand kit's templates (see mokultur-kit-templates.ts for the source and rules):
@@ -16,6 +18,10 @@ import { MOKULTUR_LOGO_PUTIH, MOKULTUR_LOGO_UTAMA } from "./mokultur-kit-logos";
  * Fields: headline = the slide's title (slideEditorialCopy), summary = its second text, badge = the
  * layout's small field (tag label, episode number, score or the Reels info pill), source = the line
  * at the bottom (sumber, platform, or the Hot Take call), image = the photo.
+ *
+ * The kit's look is the default, not a lock: the editor can rename and recolour the rubrik tag or
+ * hide it, change every text's font, size, weight, colour and alignment, the page colour, the logo
+ * (size, side, hidden), the photo's size and fit, and move each element (design-overrides.ts).
  */
 export * from "./mokultur-kit-templates";
 import { MOKULTUR_KIT_TEMPLATES, MOKULTUR_RUBRIKS, mokulturKitLayoutFor, resolveMokulturKitStyle, type MokulturKitLayout, type MokulturKitStyle, type MokulturRubrik } from "./mokultur-kit-templates";
@@ -53,6 +59,7 @@ export interface MokulturKitInput {
   logoUrl?: string;
   logoAltUrl?: string;
   brand?: WorkspaceBrand;
+  fontOrigin?: string;
 }
 
 // Sizes are px on the 1080-wide canvas; the document scales with its width (cqw).
@@ -94,6 +101,10 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
   const badge = (input.badge || "").trim();
   const source = (input.source || "").trim();
   const rubrik = MOKULTUR_RUBRIKS[s.rubrik];
+  const style = input.style || {};
+  // A rubrik of the page's own name (the tag keeps the chosen rubrik's colour unless recoloured).
+  const rubrikName = typeof style.mkRubrikName === "string" ? style.mkRubrikName.trim().slice(0, RUBRIK_NAME_MAX) : "";
+  const tagShown = style.categoryVisible !== false;
   const last = Boolean(input.slideCount && (input.slideNumber || 1) >= input.slideCount);
   const geser = last ? "" : `<span class="geser">Geser ${ARROW}</span>`;
   const reels = layout === "reels" && type === "cover";
@@ -103,9 +114,9 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
     if (input.imageUrl) return `<div class="photo ${cls}"${attrs}><img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%"></div>`;
     return `<div class="photo ${cls} empty"${attrs}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span class="empty-label">${label}</span>`}</div>`;
   };
-  const tag = (name: MokulturRubrik, label: string, extra = "") =>
-    `<span class="tag${name === "kolab" ? " tag--kolab" : ""}" style="background:${MOKULTUR_RUBRIKS[name].color}${extra}">${esc(MOKULTUR_RUBRIKS[name].tag)}${label ? ` <span class="no">${esc(label)}</span>` : ""}</span>`;
-  const tagSlot = (html: string) => `<div class="tag-slot">${html}</div>`;
+  const tag = (name: MokulturRubrik, label: string, extra = "") => !tagShown ? "" :
+    `<span class="tag category${name === "kolab" ? " tag--kolab" : ""}" style="background:${MOKULTUR_RUBRIKS[name].color}${extra}">${esc(rubrikName || MOKULTUR_RUBRIKS[name].tag)}${label ? ` <span class="no">${esc(label)}</span>` : ""}</span>`;
+  const tagSlot = (html: string) => (html ? `<div class="tag-slot">${html}</div>` : "");
   const logo = logoHtml(s, input, layout === "ulasan" && type === "cover", reels);
   const fit = (box: string, inner: string) => `<div class="fitbox" style="${box}"><div class="fit-inner">${inner}</div></div>`;
 
@@ -115,50 +126,50 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
     const position = input.slideCount ? `${input.slideNumber || 1}/${input.slideCount}` : "";
     body = `${logo}${position ? tagSlot(`<span class="tag tag--posisi">${esc(position)}</span>`) : ""}
       <div class="kartu" style="left:${u(80)};top:${u(240)};width:${u(920)};height:${u(620)}">${photo("", "Foto item")}</div>
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(910)};bottom:${u(last ? 80 : 160)};justify-content:flex-start`, `<div class="item-row"><span class="nomor">${esc(number)}</span><h2 class="subjudul">${headline}</h2></div>${summary ? `<p class="isi" style="margin-top:${u(28)}">${esc(summary)}</p>` : ""}${source ? `<p class="sumber" style="margin-top:${u(20)}">${esc(sourceLine(source))}</p>` : ""}`)}
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(910)};bottom:${u(last ? 80 : 160)};justify-content:flex-start`, `<div class="item-row"><span class="nomor">${esc(number)}</span><h2 class="subjudul hl heading">${headline}</h2></div>${summary ? `<p class="isi sm summary" style="margin-top:${u(28)}">${esc(summary)}</p>` : ""}${source ? `<p class="sumber src source" style="margin-top:${u(20)}">${esc(sourceLine(source))}</p>` : ""}`)}
       ${geser}`;
   } else if (type === "closing") {
     body = `${logo}${tagSlot(tag(s.rubrik, ""))}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(200)};justify-content:center`, `<h1 class="judul" style="font-size:${t(104)}">${headline || "Suka seri ini?"}</h1><div class="cta-row"><span class="cta">${esc(summary || "Follow @mokultur")}</span></div>`)}
-      ${source ? `<p class="sumber" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(72)}">${esc(source)}</p>` : ""}`;
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(200)};justify-content:center`, `<h1 class="judul hl" style="font-size:${t(104)}">${headline || "Suka seri ini?"}</h1><div class="cta-row"><span class="cta">${esc(summary || "Follow @mokultur")}</span></div>`)}
+      ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(72)}">${esc(source)}</p>` : ""}`;
   } else if (type === "quote") {
     body = `${logo}${tagSlot(tag(s.rubrik, ""))}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(160)};justify-content:center`, claimCard(headline, rubrik.color === "#EEFF33" ? "#141414" : rubrik.color, theme.raised === "#FFFFFA" ? "#141414" : "#FFFFFA") + (summary ? `<p class="isi" style="margin-top:${u(64)}">${esc(summary)}</p>` : ""))}
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(160)};justify-content:center`, claimCard(headline, rubrik.color === "#EEFF33" ? "#141414" : rubrik.color, theme.raised === "#FFFFFA" ? "#141414" : "#FFFFFA") + (summary ? `<p class="isi sm summary" style="margin-top:${u(64)}">${esc(summary)}</p>` : ""))}
       ${geser}`;
   } else if (layout === "kyc") {
     body = `${logo}${tagSlot(tag(s.rubrik, badge ? `#${badge.replace(/^#/, "")}` : ""))}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(250)};bottom:${u(820)};justify-content:flex-start`, `<h1 class="judul" style="font-size:${t(104)}">${headline}</h1>`)}
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(250)};bottom:${u(820)};justify-content:flex-start`, `<h1 class="judul hl" style="font-size:${t(104)}">${headline}</h1>`)}
       <div class="kartu" style="left:${u(110)};top:${u(640)};width:${u(860)};height:${u(560)};transform:rotate(-3deg)">${photo("", "Foto / key art")}</div>
-      ${summary ? `<p class="sumber" style="position:absolute;left:${u(80)};right:${u(330)};bottom:${u(84)}">${esc(summary)}</p>` : ""}
+      ${summary ? `<p class="sumber sm summary" style="position:absolute;left:${u(80)};right:${u(330)};bottom:${u(84)}">${esc(summary)}</p>` : ""}
       ${geser}`;
   } else if (layout === "ulasan") {
     const { verdict, pros, cons } = mokulturVerdict(summary);
     const chips = [...pros.map((text) => `<span class="chip">+ ${esc(text)}</span>`), ...cons.map((text) => `<span class="chip chip--minus">– ${esc(text)}</span>`)].join("");
     body = `${photo("", "Poster / still", `left:0;top:0;width:100%;height:${u(820)}`)}${logo}${tagSlot(tag(s.rubrik, ""))}
       ${badge ? `<span class="stiker stiker--skor" style="background:${rubrik.color === "#141414" ? "#EEFF33" : rubrik.color}">${esc(mokulturScore(badge))}</span>` : ""}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(880)};bottom:${u(source ? 130 : 80)};justify-content:flex-start`, `<h1 class="subjudul">${headline}</h1>${verdict ? `<p class="isi" style="margin-top:${u(24)}">${esc(verdict)}</p>` : ""}${chips ? `<div class="chips">${chips}</div>` : ""}`)}
-      ${source ? `<p class="sumber" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(64)}">${esc(source)}</p>` : ""}`;
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(880)};bottom:${u(source ? 130 : 80)};justify-content:flex-start`, `<h1 class="subjudul hl">${headline}</h1>${verdict ? `<p class="isi sm summary" style="margin-top:${u(24)}">${esc(verdict)}</p>` : ""}${chips ? `<div class="chips">${chips}</div>` : ""}`)}
+      ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(64)}">${esc(source)}</p>` : ""}`;
   } else if (layout === "hottake") {
     body = `${logo}${tagSlot(tag(s.rubrik, badge))}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(300)};bottom:${u(230)};justify-content:flex-start`, claimCard(headline, rubrik.color === "#141414" ? "#EEFF33" : rubrik.color, "#FFFFFA") + (summary ? `<p class="isi" style="margin-top:${u(70)};color:#E9E7DC">${esc(summary)}</p>` : ""))}
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(300)};bottom:${u(230)};justify-content:flex-start`, claimCard(headline, rubrik.color === "#141414" ? "#EEFF33" : rubrik.color, "#FFFFFA") + (summary ? `<p class="isi sm summary" style="margin-top:${u(70)};color:#E9E7DC">${esc(summary)}</p>` : ""))}
       <div class="cta-slot"><span class="cta">${esc(source || "Setuju? Tulis di komentar")}</span></div>`;
   } else if (reels) {
     const stack = [
-      headline ? `<span class="stiker">${headline}</span>` : "",
-      summary ? `<span class="stiker stiker--putih">${esc(summary)}</span>` : "",
+      headline ? `<span class="stiker hl headline">${headline}</span>` : "",
+      summary ? `<span class="stiker stiker--putih sm summary">${esc(summary)}</span>` : "",
       badge ? `<span class="stiker stiker--pill">${esc(badge)}</span>` : "",
     ].join("");
     body = `${photo("", "Frame video", "inset:0")}<div class="gelap" style="height:${u(700)}"></div>${logo}
       ${fit(`left:${u(80)};right:${u(80)};top:${u(700)};bottom:${u(520)};justify-content:center`, `<div class="stack">${stack}</div>`)}
-      <div style="position:absolute;left:${u(80)};top:${u(1440)}">${tag(s.rubrik, "")}</div>`;
+      ${tagShown ? `<div class="tag-slot tag-slot--reels" style="position:absolute;left:${u(80)};top:${u(1440)}">${tag(s.rubrik, "")}</div>` : ""}`;
   } else {
     // Berita: the photo full bleed, the headline over a tinta fade, the source bottom left.
     body = `${photo("", "Foto utama · full bleed", "inset:0")}<div class="gelap" style="height:${u(900)}"></div>${logo}${tagSlot(tag(s.rubrik, badge))}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(150)};justify-content:flex-end;color:#FFFFFA`, `<h1 class="judul" style="color:#FFFFFA">${headline}</h1>${summary ? `<p class="isi" style="margin-top:${u(28)};color:#E9E7DC">${esc(summary)}</p>` : ""}`)}
-      ${source ? `<p class="sumber" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(64)};color:#CFCDBF">${esc(sourceLine(source))}</p>` : ""}`;
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(150)};justify-content:flex-end;color:#FFFFFA`, `<h1 class="judul hl" style="color:#FFFFFA">${headline}</h1>${summary ? `<p class="isi sm summary" style="margin-top:${u(28)};color:#E9E7DC">${esc(summary)}</p>` : ""}`)}
+      ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(64)};color:#CFCDBF">${esc(sourceLine(source))}</p>` : ""}`;
   }
 
-  return documentHtml(s, theme, `<main class="mk mk-${layout} mk-${type}${reels ? " mk-reels" : ""}" data-design="mokultur-kit" style="aspect-ratio:1080/${reels ? 1920 : 1440}">${body}</main>`, slots);
+  return documentHtml(s, theme, `<main class="mk mk-${layout} mk-${type}${reels ? " mk-reels" : ""}" data-design="mokultur-kit" style="aspect-ratio:1080/${reels ? 1920 : 1440}">${body}</main>`, slots, style, input.fontOrigin, reels);
 }
 
 const sourceLine = (source: string) => (/^(sumber|via|foto|kredit)\b/i.test(source) ? source : `Sumber: ${source}`);
@@ -167,10 +178,11 @@ const sourceLine = (source: string) => (/^(sumber|via|foto|kredit)\b/i.test(sour
 function claimCard(headline: string, shadow: string, line: string): string {
   const text = headline.trim();
   const quoted = !text || /^[“"«]/.test(text) ? text : `“${text}”`;
-  return `<div class="klaim" style="border-color:${line};box-shadow:${u(14)} ${u(14)} 0 ${shadow}"><h1 class="judul" style="font-size:${t(92)};color:#141414">${quoted}</h1></div>`;
+  return `<div class="klaim" style="border-color:${line};box-shadow:${u(14)} ${u(14)} 0 ${shadow}"><h1 class="judul hl" style="font-size:${t(92)};color:#141414">${quoted}</h1></div>`;
 }
 
 function logoHtml(s: MokulturKitStyle, input: MokulturKitInput, onPhoto: boolean, reels: boolean): string {
+  if (input.style?.logoVisible === false) return "";
   const cls = reels ? "logo logo--reels" : "logo";
   if (s.logo === "brand") {
     const logos = brandLogos({ brand: input.brand || EMPTY_BRAND, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, "mokultur");
@@ -180,12 +192,32 @@ function logoHtml(s: MokulturKitStyle, input: MokulturKitInput, onPhoto: boolean
   return `<img class="${cls}" src="${putih ? MOKULTUR_LOGO_PUTIH : MOKULTUR_LOGO_UTAMA}" alt="Mokultur">`;
 }
 
-function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof THEMES], main: string, slots: SlideSlots): string {
+/** What the editor's controls change here (and the text parts, through designOverrideCss). */
+const SELECTORS = {
+  headline: ".hl", summary: ".sm", source: ".src", category: ".tag:not(.tag--posisi)",
+  logo: ".logo", text: ".fitbox,.cta-slot", media: ".kartu,main>.photo",
+} as const;
+
+function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof THEMES], main: string, slots: SlideSlots, style: Record<string, any> = {}, fontOrigin = "", reels = false): string {
+  const overrides = designOverrideCss(style, SELECTORS, { emphasisBlock: s.emphasis === "sorot" });
+  const background = typeof style.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(style.backgroundColor) ? style.backgroundColor : "";
+  const logoScale = Number.isFinite(Number(style.logoScale)) ? Math.max(0.4, Math.min(1.8, Number(style.logoScale))) : 1;
+  const logoPosition = ["center", "right"].includes(style.logoPosition) ? style.logoPosition : "left";
+  const mediaScale = mediaSizeOf(style) / 100;
+  // The page's own choices, only where they differ from the kit (so an untouched page is unchanged).
+  const custom = [
+    background ? `main{background:${background}}` : "",
+    logoScale !== 1 ? (reels ? `.logo{width:${u(170 * logoScale)}!important}` : `.logo{height:${u(96 * logoScale)}!important}`) : "",
+    !reels && logoPosition === "center" ? `.logo{left:50%!important;transform:translateX(-50%)}` : "",
+    !reels && logoPosition === "right" ? `.logo{left:auto!important;right:${u(80)}}` : "",
+    mediaScale !== 1 ? `.kartu,main>.photo{scale:${mediaScale}}` : "",
+    style.mediaFit === "contain" ? `.photo img{object-fit:contain}` : "",
+  ].filter(Boolean).join("\n");
   const emphasis = s.emphasis === "italic"
     ? `font-style:italic;font-weight:900;background:none;color:inherit`
     : `font-style:normal;font-weight:900;background:#EEFF33;color:#141414;padding:0 .14em;margin:0 -.04em;-webkit-box-decoration-break:clone;box-decoration-break:clone`;
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${ARCHIVO_FONT_FACES}
+  ${ARCHIVO_FONT_FACES}${overrides.editorialFonts ? editorialFontCss(fontOrigin) : ""}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Archivo,'Arial Black',system-ui,sans-serif}
   main{position:relative;width:100%;overflow:hidden;background:${theme.surface};color:${theme.ink}}
   h1,h2,p{margin:0}
@@ -224,6 +256,8 @@ function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof T
   .cta-slot{position:absolute;left:${u(80)};right:${u(80)};bottom:${u(90)};z-index:2}
   .cta{display:inline-flex;align-items:center;gap:${u(16)};padding:${u(22)} ${u(40)};background:#EEFF33;color:#141414;border:${u(6)} solid #141414;border-radius:999px;box-shadow:${u(12)} ${u(12)} 0 ${theme.bayangan};font-weight:900;font-size:${t(40)};line-height:1.1}
   .mk-hottake.mk-cover .cta{box-shadow:none}
+  ${custom}
+  ${overrides.css}
   </style>${imageSlotHead(slots.on)}</head><body>${main}
   <script>(async()=>{try{await document.fonts.ready;if(${s.autoFit}){const boxes=[...document.querySelectorAll('.fitbox')];const over=()=>boxes.some(b=>{const i=b.firstElementChild;return i&&i.offsetHeight>b.clientHeight+1});let k=1;document.documentElement.style.removeProperty('--k');while(over()&&k>0.5){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }
@@ -233,4 +267,34 @@ function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof T
 export function mokulturReelsCoverStyle(templateId: string, rubrik?: string): Record<string, any> {
   if (mokulturKitLayoutFor(templateId) !== "reels") throw new Error("Desain cover tidak dikenal.");
   return { mkLayout: "reels", mkRubrik: rubrik && rubrik in MOKULTUR_RUBRIKS ? rubrik : "berita", headline: { autoFit: true } };
+}
+
+// --- Editor defaults -----------------------------------------------------------------------------
+/**
+ * The type and colours a kit page draws with, as editorial text styles: the editor shows these until
+ * a person changes one (only what the page style sets is applied). Sizes and letter spacing are export
+ * px. The title's size depends on the page: a cover headline, an isi item, a claim card or a sticker.
+ */
+export function mokulturKitTextDefaults(style: Record<string, any> | undefined, layoutFallback: MokulturKitLayout, slideType = "cover") {
+  const s = resolveMokulturKitStyle(style, layoutFallback);
+  const type = ["textImage", "closing", "quote"].includes(slideType) ? slideType : "cover";
+  const theme = THEMES[s.layout === "hottake" && type === "cover" ? "tinta" : s.theme];
+  const onPhoto = s.layout === "berita" && type === "cover";
+  const claim = type === "quote" || (s.layout === "hottake" && type === "cover");
+  const sticker = s.layout === "reels" && type === "cover";
+  const item = type === "textImage" || (s.layout === "ulasan" && type === "cover");
+  const size = sticker ? 48 : item ? 56 : claim ? 92 : type === "closing" || s.layout === "kyc" ? 104 : 96;
+  const font = "archivo" as const;
+  const rubrik = MOKULTUR_RUBRIKS[s.rubrik];
+  return {
+    headline: {
+      fontFamily: font, fontSize: size, fontWeight: item ? 800 : 900, color: onPhoto ? "#FFFFFA" : claim || sticker ? "#141414" : theme.ink,
+      lineHeight: item ? 1.1 : sticker ? 1.05 : 1, letterSpacing: +(size * (item ? -0.01 : sticker ? -0.02 : -0.03)).toFixed(1),
+      textAlign: sticker ? "center" as const : "left" as const, emphasisBackgroundColor: "#EEFF33", emphasisWeight: 900, autoFit: true,
+    },
+    summary: { fontFamily: font, fontSize: 36, fontWeight: 500, color: onPhoto || (s.layout === "hottake" && type === "cover") ? "#E9E7DC" : theme.ink, lineHeight: 1.4, letterSpacing: 0, textAlign: "left" as const },
+    source: { fontFamily: font, fontSize: 24, fontWeight: 500, color: onPhoto ? "#CFCDBF" : theme.muted, letterSpacing: 0, textAlign: "left" as const },
+    category: { fontFamily: font, fontSize: 26, fontWeight: 800, color: s.rubrik === "kolab" ? "#EEFF33" : "#141414", backgroundColor: rubrik.color, backgroundEnabled: true, backgroundRadius: 100, letterSpacing: 3.1, textAlign: "left" as const },
+    backgroundColor: theme.surface,
+  };
 }
