@@ -5,8 +5,9 @@
  * tests can run against an in-memory store.
  */
 import { db, schema } from "@mokusocial/database";
-import { and, asc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { groupDrafts } from "./source-drafts-group";
+import { findDraftTopics } from "./source-drafts-topics";
 import { JobStatus, JobType } from "@mokusocial/shared";
 
 export type SourceMonitor = typeof schema.sourceMonitors.$inferSelect;
@@ -309,6 +310,22 @@ export async function tidySourceDrafts(workspaceId: string, now = new Date(), da
     if (lead !== row.duplicateOf) await database.update(schema.sourceMonitorItems).set({ duplicateOf: lead }).where(eq(schema.sourceMonitorItems.id, row.id));
   }
   return { dismissed: old.length };
+}
+
+/**
+ * "Topik ramai": subjects three or more of the workspace's sources wrote about in the last 48 hours
+ * (findDraftTopics), from its drafts of the last two weeks (any status; older ones are the baseline).
+ */
+export async function sourceDraftTopics(workspaceId: string, now = new Date(), database = db) {
+  const since = new Date(now.getTime() - 14 * 24 * 3_600_000);
+  const rows = await database.select({
+    id: schema.sourceMonitorItems.id, monitorId: schema.sourceMonitorItems.monitorId, source: schema.sourceMonitors.label,
+    title: schema.sourceMonitorItems.title, url: schema.sourceMonitorItems.url, status: schema.sourceMonitorItems.status,
+    duplicateOf: schema.sourceMonitorItems.duplicateOf, publishedAt: schema.sourceMonitorItems.publishedAt, createdAt: schema.sourceMonitorItems.createdAt,
+  }).from(schema.sourceMonitorItems)
+    .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
+    .where(and(eq(schema.sourceMonitors.workspaceId, workspaceId), or(gte(schema.sourceMonitorItems.publishedAt, since), gte(schema.sourceMonitorItems.createdAt, since))));
+  return findDraftTopics(rows.map(({ publishedAt, createdAt, ...row }) => ({ ...row, at: publishedAt ?? createdAt })).filter((row) => row.at >= since), { now });
 }
 
 /** Draft sumber items by id, only those of `workspaceId`, with their source monitor. */

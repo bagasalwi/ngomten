@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, link in bio, Tweet template)
+updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -374,6 +374,13 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - The same story from several sources is one row (the oldest leads) with "+N sumber lain" in a
   `<details>`; its content gets "Juga diberitakan" lines in the source text. New drafts older
   than 3 days are set aside as Diabaikan after each poll.
+- **Topik ramai** (tab Baru, no source filter or search): subjects 3+ sources wrote about in 48 h
+  (`source-drafts-topics.ts`: different headlines on one subject, named by the words most sources
+  share, e.g. "Mass Effect · BioWare"). Cards in a 1/2/3-column grid, three shown then "Tampilkan
+  semua": "N media · N artikel · time", the name, the lead headline, "Lihat N artikel" in
+  `<details>`, "Bedah" (the "Jadikan konten" dialog titled "Bedah: name", the other headlines go
+  along as "Berita terkait" material) and "Abaikan topik". Rows of a topic start with
+  "🔥 Ramai · N media" in their meta line.
 - Ngobrolin pages have a "Halaman ini" block in Teks: Desain halaman (a page may take another
   Ngobrolin layout), Nomor (instead of the automatic 01), Teks tambahan, Font judul; "Ukuran foto"
   sits in Gambar.

@@ -19,6 +19,7 @@ import path from "node:path";
 export * from "./image-content";
 export * from "./source-monitors";
 export * from "./source-drafts-group";
+export * from "./source-drafts-topics";
 export * from "./image-slots";
 export * from "./workspaces";
 export * from "./render-leases";

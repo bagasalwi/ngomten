@@ -5,6 +5,7 @@ import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { buildRequestedOutputInputs, withSourceCredit } from "./output-plan";
 
 export const MAX_DRAFTS_PER_REQUEST = 10;
+const MAX_RELATED = 8;
 
 export interface DraftToContentResult { id: string; contentId?: string; created?: boolean; error?: string }
 
@@ -12,18 +13,20 @@ export interface DraftToContentResult { id: string; contentId?: string; created?
  * What the person chose in the "Jadikan konten" dialog: the template(s) to start with and whether
  * to Bedah the article (read it, check it on the web, fill the pages and a brief with AI).
  */
-export interface DraftPlan { outputs: OutputRequest[]; bedah: boolean }
+export interface DraftPlan { outputs: OutputRequest[]; bedah: boolean; related?: string[] }
 
 /** The dialog's choice, checked: image formats only, templates this workspace has switched on. */
 export async function readDraftPlan(body: any, workspaceId: string): Promise<DraftPlan | { error: string }> {
-  if (body?.outputs === undefined) return { outputs: [], bedah: false };
+  // "Topik ramai": other drafts on the subject, more for Bedah and the caption to go on.
+  const related = Array.isArray(body?.related) ? body.related.filter((id: unknown): id is string => typeof id === "string" && /^smi_[\w-]{8,64}$/.test(id)).slice(0, MAX_RELATED) : [];
+  if (body?.outputs === undefined) return { outputs: [], bedah: false, related };
   const parsed = parseOutputRequests(body.outputs);
   if (parsed.error !== undefined) return { error: parsed.error };
   const outputs = parsed.requests.filter((request) => request.format !== "video");
   for (const request of outputs) {
     if (!(await isTemplateEnabledInWorkspace(workspaceId, request.templateId))) return { error: "Template yang dipilih sedang tidak aktif." };
   }
-  return { outputs, bedah: body.bedah !== false };
+  return { outputs, bedah: body.bedah !== false, related };
 }
 
 /**
@@ -49,6 +52,12 @@ export async function draftsToContent(ids: string[], workspaceId: string, userId
       const others = (await sourceDraftDuplicates([item.id])).filter((other) => other.url);
       if (others.length && request.sourceType === "text") {
         request.sourceText = `${request.sourceText}\n\n${others.map((other) => `Juga diberitakan: ${other.source} — ${other.url}`).join("\n")}`;
+      }
+      // Other headlines on the subject ("Topik ramai"), from this workspace's drafts.
+      const related = (await sourceDraftsInWorkspace((plan.related || []).filter((other) => other !== item.id && !others.some((same) => same.id === other)), workspaceId))
+        .filter(({ item: other }) => other.title);
+      if (related.length && request.sourceType === "text") {
+        request.sourceText = `${request.sourceText}\n\n${related.map(({ item: other, monitor: site }) => `Berita terkait: ${site.label} — ${other.title}${other.url ? ` (${other.url})` : ""}`).join("\n")}`;
       }
       const planned = plan.outputs.length > 0;
       const result = await contentEngine.createFromSource({ ...request, workspaceId, createdBy: userId, ...(planned ? { enqueueProcessing: false } : {}) });
