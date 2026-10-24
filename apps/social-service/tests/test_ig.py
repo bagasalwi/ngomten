@@ -273,3 +273,50 @@ def test_refused_request_is_logged_without_values(api, caplog):
     with caplog.at_level(logging.INFO):
         response = api.post("/ig/publish", json={"settings": {}, "username": "u", "kind": "reels", "files": ["/x.mp4"], "caption": "secret caption", "options": "{\"kind\":\"reels\"}"}, headers=H)
     assert response.status_code == 422
+
+
+def tall_png(root, name="tall.png"):
+    path = root / name
+    Image.new("RGB", (1080, 1440), "red").save(path)
+    return str(path)
+
+
+def test_feed_photos_keep_three_four():
+    import instagrapi.mixins.photo as photo_mixin
+    from PIL import Image as PILImage
+    import io, tempfile, os
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "t.jpg")
+        PILImage.new("RGB", (1080, 1440), "blue").save(path)
+        data, size = photo_mixin.prepare_image(path, max_side=1080)
+        assert size == (1080, 1440)
+        assert PILImage.open(io.BytesIO(data)).size == (1080, 1440)
+        # Stories pass their own ratios and are left alone.
+        _, story = photo_mixin.prepare_image(path, max_side=1080, aspect_ratios=(9 / 16, 90 / 47), max_size=(1080, 1920))
+        assert story == (1080, 1440)
+
+
+def test_refused_three_four_goes_up_once_more_on_a_four_five_canvas(api, fake, monkeypatch):
+    monkeypatch.setattr(ig.time, "sleep", lambda s: None)
+    sizes = []
+
+    def photo_upload(self, path, caption, **kwargs):
+        with Image.open(path) as image:
+            sizes.append(image.size)
+        if len(sizes) == 1:
+            raise E.PhotoNotUpload("Photo Upload failed")
+        return SimpleNamespace(pk=7, code="XYZ")
+    FakeClient.script = {"photo_upload": photo_upload}
+    body = api.post("/ig/publish", json={"settings": {"s": 1}, "username": "m", "kind": "photo", "files": [tall_png(fake)], "caption": "hai"}, headers=H).json()
+    assert body["outcome"] == "published"
+    assert sizes[0] == (1080, 1440) and sizes[1] == (1152, 1440)
+    assert "4:5" in body["result"]["note"]
+
+
+def test_refused_twice_is_a_plain_failure(api, fake, monkeypatch):
+    monkeypatch.setattr(ig.time, "sleep", lambda s: None)
+    def photo_upload(self, path, caption, **kwargs):
+        raise E.PhotoNotUpload("Photo Upload failed")
+    FakeClient.script = {"photo_upload": photo_upload}
+    body = api.post("/ig/publish", json={"settings": {"s": 1}, "username": "m", "kind": "photo", "files": [png(fake)], "caption": "hai"}, headers=H).json()
+    assert body["outcome"] == "failed"

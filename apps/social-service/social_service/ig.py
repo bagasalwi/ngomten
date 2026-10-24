@@ -23,6 +23,7 @@ from typing import Any
 
 from instagrapi import Client
 from instagrapi import exceptions as E
+import instagrapi.mixins.photo as photo_mixin
 from instagrapi.mixins.challenge import ChallengeChoice
 
 from . import logins
@@ -291,7 +292,49 @@ def _url(media: Any, kind: str) -> str:
     return f"https://www.instagram.com/{'reel' if kind == 'reels' else 'p'}/{code}/"
 
 
-def _prepare(client: Client, kind: str, files: list[Path], caption: str, options: dict, workdir: Path):
+# --- feed photo shape ----------------------------------------------------------------------------
+# instagrapi 3.1.0 prepares every feed photo with prepare_image's defaults: it crops to 4:5 and at most
+# 1080 × 1350, then tells Instagram the original size. Instagram takes 3:4 feed photos since May
+# 2025 (1080 × 1440), so a 3:4 design (Ngobrolin) lost about 45 px top and bottom. Feed calls (no
+# aspect given) now allow 3:4 at 1080 × 1440; stories (which pass their own ratios) are unchanged.
+FEED_MIN_ASPECT = 3 / 4
+_original_prepare_image = photo_mixin.prepare_image
+
+
+def _feed_prepare_image(img, *args, **kwargs):
+    if args or "aspect_ratios" in kwargs or "max_size" in kwargs:
+        return _original_prepare_image(img, *args, **kwargs)
+    return _original_prepare_image(img, max_size=(1080, 1440), aspect_ratios=(FEED_MIN_ASPECT, 90.0 / 47.0), **kwargs)
+
+
+photo_mixin.prepare_image = _feed_prepare_image
+
+
+def _is_tall(path: Path) -> bool:
+    """Taller than 4:5 (a 3:4 design): Instagram's API documents 4:5 as the limit."""
+    if path.suffix.lower() == ".mp4":
+        return False
+    from PIL import Image
+    with Image.open(path) as image:
+        return image.width / image.height < 4 / 5 - 0.005
+
+
+def _pad_to_four_five(path: Path, workdir: Path, index: int) -> Path:
+    """The whole design on a 4:5 canvas: side bars in the colour of the image's own edges."""
+    from PIL import Image
+    out = workdir / f"photo-{index:02d}-4x5.jpg"
+    with Image.open(path) as image:
+        rgb = image.convert("RGB")
+        width = round(rgb.height * 4 / 5)
+        edges = [rgb.crop((0, 0, 8, rgb.height)), rgb.crop((rgb.width - 8, 0, rgb.width, rgb.height))]
+        colour = tuple(sum(edge.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))[c] for edge in edges) // 2 for c in range(3))
+        canvas = Image.new("RGB", (width, rgb.height), colour)
+        canvas.paste(rgb, ((width - rgb.width) // 2, 0))
+        canvas.save(out, "JPEG", quality=95)
+    return out
+
+
+def _prepare(client: Client, kind: str, files: list[Path], caption: str, options: dict, workdir: Path, four_five: bool = False):
     """Converts and checks the media (nothing sent yet) and returns the upload call."""
     coauthors = [str(x) for x in options.get("coauthorUserIds") or []][:3]
     fb: dict[str, Any] = {}
@@ -301,11 +344,12 @@ def _prepare(client: Client, kind: str, files: list[Path], caption: str, options
             fb["fb_destination_id"] = str(options["fbDestinationId"])
             fb["fb_destination_type"] = options.get("fbDestinationType") or "PAGE"
     co = {"coauthor_user_ids": coauthors} if coauthors else {}
+    fit = (lambda path, i: _pad_to_four_five(path, workdir, i) if _is_tall(path) else path) if four_five else (lambda path, i: path)
     if kind == "photo":
-        photo = _as_jpeg(files[0], workdir, 0)
+        photo = fit(_as_jpeg(files[0], workdir, 0), 0)
         return lambda: client.photo_upload(photo, caption, **co, **fb)
     if kind == "carousel":
-        items = [_as_jpeg(f, workdir, i) if f.suffix.lower() != ".mp4" else f for i, f in enumerate(files)]
+        items = [fit(_as_jpeg(f, workdir, i), i) if f.suffix.lower() != ".mp4" else f for i, f in enumerate(files)]
         return lambda: client.album_upload(items, caption, **co, **fb)
     if kind == "video":
         thumb = _thumbnail(files[0], workdir)
@@ -336,13 +380,28 @@ def publish(*, settings: dict, username: str, password: str | None, proxy: str |
     client = make_client(settings, proxy, challenge_flow=False)
     client.change_password_handler = _no_password_change
     relogged = False
+    fallback_used = False
     try:
-        upload = _prepare(client, kind, [media_path(f) for f in files], caption, options, workdir)
+        paths = [media_path(f) for f in files]
+        upload = _prepare(client, kind, paths, caption, options, workdir)
+        tall = kind in ("photo", "carousel") and any(_is_tall(path) for path in paths)
+        retried_upload = False
         while True:
             try:
                 started = True
                 media = upload()
                 break
+            except (E.PhotoNotUpload, E.PhotoConfigureError, E.AlbumConfigureError) as exc:
+                # Refused before anything was posted (upload or configure step): once more, a 3:4
+                # design on a 4:5 canvas (nothing cropped), any other photo as it is.
+                log("ig.publish.refused", kind=kind, error_class=type(exc).__name__, detail=str(exc)[:300], tall=tall)
+                if retried_upload:
+                    raise
+                retried_upload, started = True, False
+                if tall:
+                    fallback_used = True
+                    upload = _prepare(client, kind, paths, caption, options, workdir, four_five=True)
+                time.sleep(5)
             except (E.LoginRequired, E.ClientLoginRequired) as exc:
                 # The session was refused (nothing configured yet): one relogin, then try again.
                 if relogged or not password:
@@ -350,8 +409,9 @@ def publish(*, settings: dict, username: str, password: str | None, proxy: str |
                 relogged, started = True, False
                 log("ig.publish.relogin", error_class=type(exc).__name__)
                 client.login(username, password, relogin=True)
-        result = {"id": str(getattr(media, "pk", "") or ""), "code": getattr(media, "code", "") or "", "url": _url(media, kind)}
-        log("ig.publish.published", kind=kind)
+        result = {"id": str(getattr(media, "pk", "") or ""), "code": getattr(media, "code", "") or "", "url": _url(media, kind),
+                  **({"note": "Instagram menolak versi 3:4; diunggah sebagai 4:5 dengan bingkai."} if fallback_used else {})}
+        log("ig.publish.published", kind=kind, four_five_fallback=fallback_used)
         return {"outcome": "published", "result": result, "settings": client.get_settings()}
     except Exception as exc:  # noqa: BLE001
         name = type(exc).__name__
@@ -371,7 +431,7 @@ def publish(*, settings: dict, username: str, password: str | None, proxy: str |
             message = str(exc)[:200]
         else:
             message = "Media gagal disiapkan untuk Instagram."
-        log("ig.publish.error", kind=kind, outcome=outcome, error_class=name)
+        log("ig.publish.error", kind=kind, outcome=outcome, error_class=name, detail=str(exc)[:300])
         return {"outcome": outcome, "accountStatus": account, "errorClass": name, "message": message, "settings": _safe_settings(client)}
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
