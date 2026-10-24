@@ -15,7 +15,7 @@
   import { templatesForFormat } from "$lib/output-formats";
   import { imageDesignForTemplate, resolveTemplateConfig } from "@mokusocial/template-engine";
 
-  type Draft = { id: string; monitorId: string; url: string | null; title: string | null; summary: string | null; publishedAt: string | null; status: string; contentId: string | null; createdAt: string; source: string; kind: string };
+  type Draft = { id: string; monitorId: string; url: string | null; title: string | null; summary: string | null; publishedAt: string | null; status: string; contentId: string | null; createdAt: string; source: string; kind: string; others?: Array<{ id: string; url: string | null; title: string | null; source: string }> };
   type Status = "inbox" | "created" | "dismissed";
   type TemplateRow = { id: string; name: string; isActive: boolean; defaultConfig: Record<string, any> };
   let { data }: { data: { drafts: Draft[]; total: number; monitorId: string; monitors: Array<{ id: string; label: string; inbox: number }>; canManageSources: boolean; templates: TemplateRow[] } } = $props();
@@ -119,7 +119,7 @@
 <svelte:head><title>Draft sumber · Mokusocial</title></svelte:head>
 
 <div data-slot="page" class="grid gap-4">
-  <PageHeader title="Draft sumber" description="Artikel terbaru dari sumber otomatis. Pilih yang menarik untuk dijadikan konten; yang lain abaikan saja. Caption AI baru dibuat setelah dijadikan konten.">
+  <PageHeader title="Draft sumber" description="Artikel terbaru dari sumber otomatis. Pilih yang menarik untuk dijadikan konten; yang lain abaikan saja. Berita yang sama dari beberapa media digabung; draft lebih dari 3 hari otomatis diabaikan.">
     {#snippet actions()}{#if data.canManageSources}<Button variant="outline" href="/sources"><Icon name="sources" />Kelola sumber</Button>{/if}{/snippet}
   </PageHeader>
 
@@ -164,6 +164,16 @@
               <span class="font-medium leading-snug">{decode(draft.title)}</span>
             {/if}
             {#if draft.summary}<p class="text-muted-foreground line-clamp-2 text-sm">{decode(draft.summary)}</p>{/if}
+            {#if draft.others?.length}
+              <details class="text-xs">
+                <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer">+{draft.others.length} sumber lain: {[...new Set(draft.others.map((other) => other.source))].slice(0, 3).join(", ")}{new Set(draft.others.map((other) => other.source)).size > 3 ? "…" : ""}</summary>
+                <ul class="mt-1.5 grid gap-1 ps-3">
+                  {#each draft.others as other (other.id)}
+                    <li class="text-muted-foreground"><span class="text-foreground font-medium">{other.source}</span> · {#if other.url}<a href={other.url} target="_blank" rel="noopener noreferrer" class="hover:underline">{decode(other.title) || other.url}</a>{:else}{decode(other.title)}{/if}</li>
+                  {/each}
+                </ul>
+              </details>
+            {/if}
           </div>
           <div class="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-start">
             {#if status === "inbox"}

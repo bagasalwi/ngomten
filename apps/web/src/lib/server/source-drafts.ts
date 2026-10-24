@@ -1,4 +1,4 @@
-import { contentEngine, isTemplateEnabledInWorkspace, markSourceDraftCreated, sourceDraftsInWorkspace } from "@mokusocial/content-engine";
+import { contentEngine, isTemplateEnabledInWorkspace, markSourceDraftCreated, sourceDraftDuplicates, sourceDraftsInWorkspace } from "@mokusocial/content-engine";
 import { itemToContentRequest } from "@mokusocial/source-adapters";
 import { JobType, siteNameFromUrl } from "@mokusocial/shared";
 import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
@@ -45,6 +45,11 @@ export async function draftsToContent(ids: string[], workspaceId: string, userId
         key: item.itemKey, url: item.url ?? undefined, title: item.title || item.url || "Tanpa judul",
         summary: item.summary ?? undefined, publishedAt: item.publishedAt ?? undefined,
       }, monitor.options as Record<string, any>);
+      // The same story from other sites (grouped drafts): credited too, a wider base for the caption and Bedah.
+      const others = (await sourceDraftDuplicates([item.id])).filter((other) => other.url);
+      if (others.length && request.sourceType === "text") {
+        request.sourceText = `${request.sourceText}\n\n${others.map((other) => `Juga diberitakan: ${other.source} — ${other.url}`).join("\n")}`;
+      }
       const planned = plan.outputs.length > 0;
       const result = await contentEngine.createFromSource({ ...request, workspaceId, createdBy: userId, ...(planned ? { enqueueProcessing: false } : {}) });
       await markSourceDraftCreated(item.id, result.content.id);

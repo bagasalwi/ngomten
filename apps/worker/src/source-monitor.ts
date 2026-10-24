@@ -135,6 +135,8 @@ export async function runSourceMonitorPoll(deps: SourceMonitorPollDeps): Promise
     next = nextPollAt(await deps.store.listActiveMonitors(), deps.now());
     if (next) await ensureSourceMonitorPoll(deps.store, next);
     await deps.store.pruneCompletedPollJobs(new Date(startedAt.getTime() - COMPLETED_POLL_RETENTION_MS));
+    // Draft sumber housekeeping: old drafts set aside, the same story from several sites grouped.
+    await deps.store.tidyDrafts?.(deps.now()).catch((error) => console.warn("[SourceMonitor] Draft sumber tidy failed:", message(error)));
   }
   return { results, nextPollAt: next };
 }

@@ -5,7 +5,8 @@
  * tests can run against an in-memory store.
  */
 import { db, schema } from "@mokusocial/database";
-import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { groupDrafts } from "./source-drafts-group";
 import { JobStatus, JobType } from "@mokusocial/shared";
 
 export type SourceMonitor = typeof schema.sourceMonitors.$inferSelect;
@@ -40,6 +41,8 @@ export interface SourceMonitorStore {
   removePollJobs(ids: string[]): Promise<void>;
   /** Housekeeping: completed poll jobs carry no information once they are old. */
   pruneCompletedPollJobs(before: Date): Promise<void>;
+  /** Draft sumber housekeeping after a poll: old drafts set aside, same stories grouped. */
+  tidyDrafts?(now: Date): Promise<void>;
 }
 
 /** Seconds between poll runs when nothing is due sooner. */
@@ -172,6 +175,10 @@ export function createSourceMonitorStore(database = db): SourceMonitorStore {
         lt(schema.jobs.createdAt, before),
       ));
     },
+    async tidyDrafts(now) {
+      const workspaces = await database.selectDistinct({ id: schema.sourceMonitors.workspaceId }).from(schema.sourceMonitors);
+      for (const { id } of workspaces) await tidySourceDrafts(id, now, database);
+    },
   };
 }
 
@@ -240,6 +247,8 @@ export async function listSourceDrafts(workspaceId: string, query: SourceDraftQu
   const status = query.status ?? "inbox";
   const filters = [
     eq(schema.sourceMonitors.workspaceId, workspaceId),
+    // A story from several sites shows once, under its first draft (duplicate_of).
+    isNull(schema.sourceMonitorItems.duplicateOf),
     status === "created" ? inArray(schema.sourceMonitorItems.status, ["created", "existing"]) : eq(schema.sourceMonitorItems.status, status),
     ...(query.monitorId ? [eq(schema.sourceMonitorItems.monitorId, query.monitorId)] : []),
     ...(query.q?.trim() ? [sql`lower(${schema.sourceMonitorItems.title}) like ${`%${query.q.trim().toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`}`] : []),
@@ -258,7 +267,48 @@ export async function listSourceDrafts(workspaceId: string, query: SourceDraftQu
     .limit(limit).offset(Math.max(query.offset ?? 0, 0));
   const [{ total }] = await database.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(schema.sourceMonitorItems)
     .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId)).where(where);
-  return { items: rows, total };
+  const others = await sourceDraftDuplicates(rows.map((row) => row.id), database);
+  return { items: rows.map((row) => ({ ...row, others: others.filter((other) => other.duplicateOf === row.id) })), total };
+}
+
+/** The other sites' drafts of these stories (shown under the first draft, and credited as sources). */
+export async function sourceDraftDuplicates(ids: string[], database = db) {
+  if (!ids.length) return [];
+  return database.select({
+    id: schema.sourceMonitorItems.id, duplicateOf: schema.sourceMonitorItems.duplicateOf, url: schema.sourceMonitorItems.url,
+    title: schema.sourceMonitorItems.title, publishedAt: schema.sourceMonitorItems.publishedAt, source: schema.sourceMonitors.label,
+  }).from(schema.sourceMonitorItems)
+    .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
+    .where(inArray(schema.sourceMonitorItems.duplicateOf, ids))
+    .orderBy(asc(schema.sourceMonitorItems.publishedAt));
+}
+
+export const DRAFT_MAX_AGE_MS = 3 * 24 * 3_600_000;
+
+/**
+ * Draft sumber housekeeping for one workspace: drafts older than three days are set aside (the news
+ * has passed), and the remaining ones are grouped by story (groupDrafts). Only changed rows are written.
+ */
+export async function tidySourceDrafts(workspaceId: string, now = new Date(), database = db) {
+  const rows = await database.select({
+    id: schema.sourceMonitorItems.id, title: schema.sourceMonitorItems.title, publishedAt: schema.sourceMonitorItems.publishedAt,
+    createdAt: schema.sourceMonitorItems.createdAt, duplicateOf: schema.sourceMonitorItems.duplicateOf,
+  }).from(schema.sourceMonitorItems)
+    .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
+    .where(and(eq(schema.sourceMonitors.workspaceId, workspaceId), eq(schema.sourceMonitorItems.status, "inbox")));
+  const at = (row: (typeof rows)[number]) => row.publishedAt ?? row.createdAt;
+  const old = rows.filter((row) => now.getTime() - at(row).getTime() > DRAFT_MAX_AGE_MS);
+  if (old.length) {
+    await database.update(schema.sourceMonitorItems).set({ status: "dismissed", error: "Otomatis diabaikan: lebih dari 3 hari di Draft sumber." })
+      .where(inArray(schema.sourceMonitorItems.id, old.map((row) => row.id)));
+  }
+  const fresh = rows.filter((row) => !old.includes(row));
+  const groups = groupDrafts(fresh.map((row) => ({ id: row.id, title: row.title, at: at(row), duplicateOf: row.duplicateOf })));
+  for (const row of fresh) {
+    const lead = groups.get(row.id) ?? null;
+    if (lead !== row.duplicateOf) await database.update(schema.sourceMonitorItems).set({ duplicateOf: lead }).where(eq(schema.sourceMonitorItems.id, row.id));
+  }
+  return { dismissed: old.length };
 }
 
 /** Draft sumber items by id, only those of `workspaceId`, with their source monitor. */
@@ -273,11 +323,17 @@ export async function sourceDraftsInWorkspace(ids: string[], workspaceId: string
 export async function setSourceDraftStatus(ids: string[], workspaceId: string, status: "inbox" | "dismissed", database = db) {
   const owned = (await sourceDraftsInWorkspace(ids, workspaceId, database)).filter(({ item }) => item.status === "inbox" || item.status === "dismissed");
   if (!owned.length) return 0;
-  await database.update(schema.sourceMonitorItems).set({ status }).where(inArray(schema.sourceMonitorItems.id, owned.map(({ item }) => item.id)));
+  const ids2 = owned.map(({ item }) => item.id);
+  await database.update(schema.sourceMonitorItems).set({ status }).where(inArray(schema.sourceMonitorItems.id, ids2));
+  // The other sites' drafts of the same stories follow.
+  await database.update(schema.sourceMonitorItems).set({ status })
+    .where(and(inArray(schema.sourceMonitorItems.duplicateOf, ids2), inArray(schema.sourceMonitorItems.status, ["inbox", "dismissed"])));
   return owned.length;
 }
 
 /** A Draft sumber item became content. */
 export async function markSourceDraftCreated(id: string, contentId: string, database = db) {
   await database.update(schema.sourceMonitorItems).set({ status: "created", contentId, error: null }).where(eq(schema.sourceMonitorItems.id, id));
+  await database.update(schema.sourceMonitorItems).set({ status: "created", contentId, error: null })
+    .where(and(eq(schema.sourceMonitorItems.duplicateOf, id), inArray(schema.sourceMonitorItems.status, ["inbox", "dismissed"])));
 }

@@ -461,12 +461,15 @@ export const sourceMonitorItems = mysqlTable("source_monitor_items", {
   status: varchar("status", { length: 32 }).notNull(), // 'seen' | 'inbox' | 'dismissed' | 'created' | 'existing' | 'skipped' | 'failed'
   /** Feed summary, kept for Draft sumber (inbox) items so they can become content later. */
   summary: text("summary"),
+  /** Draft sumber: the same story from another site; this item shows under that first one. */
+  duplicateOf: varchar("duplicate_of", { length: 128 }),
   contentId: varchar("content_id", { length: 128 }).references(() => contents.id, { onDelete: "set null" }),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("source_monitor_items_monitor_key_idx").on(table.monitorId, table.itemKey),
   index("source_monitor_items_monitor_status_idx").on(table.monitorId, table.status),
+  index("source_monitor_items_duplicate_idx").on(table.duplicateOf),
 ]);
 
 // 20. waitlist_signups — emails left on the public landing page ("Want to try it?").
