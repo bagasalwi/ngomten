@@ -9,7 +9,7 @@
   import {
     brandAssets, brandCategory, brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
     renderHighlightHtml, renderMusicLyricsHtml, renderReelsCardHtml, resolveHighlight, resolveMusicLyrics, resolveReelsCard, templateSlug,
-    isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout, isReelsDesign, renderReelsDesignHtml, resolveReelsDesign,
+    isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout, isReelsDesign, renderReelsDesignHtml, resolveReelsDesign, templatePreviewSample,
   } from "@mokusocial/template-engine";
   import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@mokusocial/video-renderer/src/news-overlay";
   import EditorialPreview from "./EditorialPreview.svelte";
@@ -75,7 +75,7 @@
 </script>
 
 {#if design}
-  <ScaledPreview {baseWidth} ratio={[1440, 1920].includes(Number(defaults.height)) ? `1080 / ${defaults.height}` : "4 / 5"}><EditorialPreview input={{ design, headline: H || "Cerita di balik layar", category: C || $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", facts: "Judul: Pilihan Anda\nFormat: Film / anime", source: S || "© Pemilik karya", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
+  <ScaledPreview {baseWidth} ratio={[1440, 1920].includes(Number(defaults.height)) ? `1080 / ${defaults.height}` : "4 / 5"}><EditorialPreview input={{ design, ...templatePreviewSample(template.id, { headline: H || "Cerita di balik layar", category: C || $workspaceBrand.category || "Kategori", summary: "Ruang untuk perspektif, detail, dan cerita pilihan Anda.", source: S || "© Pemilik karya" }), facts: "Judul: Pilihan Anda\nFormat: Film / anime", imageUrl: SAMPLE, ...(design === "ranking-list" ? { rowImageUrls: [SAMPLE, SAMPLE, SAMPLE, SAMPLE] } : {}), style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if reel}
   <ScaledPreview {baseWidth} ratio="9 / 16"><EditorialPreview input={{ design: slug as any, headline: H || "Cerita di balik layar", category: C || "Pop culture", summary: "Ringkasan singkat.", source: S || "© Pemilik karya", imageUrl: SAMPLE, style: { ...defaults, ...(defaults.editorialStyle || {}) } }} /></ScaledPreview>
 {:else if overlay}

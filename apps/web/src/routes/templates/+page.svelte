@@ -208,7 +208,8 @@
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {#each bankVisible as template (template.id)}
             <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Bank ${template.name}`}>
-              <div class="bg-muted pointer-events-none grid h-72 place-items-center border-b p-4"><TemplatePreview {template} baseWidth={200} /></div>
+              <!-- The template's own shape (9:16 covers too), fitted in the card like the workspace list. -->
+              <div class="bg-muted pointer-events-none grid h-72 place-items-center border-b p-4"><div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${dims(template).w} / ${dims(template).h}`}><TemplatePreview {template} baseWidth={200} /></div></div>
               <div class="grid gap-1 p-4">
                 <h3 class="font-semibold">{template.bankName}</h3>
                 <p class="text-muted-foreground text-xs">{formatLabel(template)} · {size(template)}</p>

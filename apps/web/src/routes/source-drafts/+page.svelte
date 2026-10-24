@@ -13,7 +13,7 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
   import { templatesForFormat } from "$lib/output-formats";
-  import { imageDesignForTemplate, resolveTemplateConfig } from "@mokusocial/template-engine";
+  import { imageDesignForTemplate, resolveTemplateConfig, templatePreviewSample } from "@mokusocial/template-engine";
 
   type Draft = { id: string; monitorId: string; url: string | null; title: string | null; summary: string | null; publishedAt: string | null; status: string; contentId: string | null; createdAt: string; source: string; kind: string; others?: Array<{ id: string; url: string | null; title: string | null; source: string }> };
   type Status = "inbox" | "created" | "dismissed";
@@ -273,7 +273,7 @@
             <button type="button" role="radio" aria-checked={pickTemplate === template.id} onclick={() => (pickTemplate = template.id)}
               class={cn("bg-card hover:border-foreground/30 grid min-w-0 content-start gap-2 rounded-lg border p-2 text-left", pickTemplate === template.id && "border-foreground ring-foreground ring-1")}>
               <span class="pointer-events-none block overflow-hidden rounded-md" aria-hidden="true">
-                <ScaledPreview baseWidth={240} ratio={pickRatio(template.id)}><EditorialPreview input={{ design: design as any, headline: "Judul berita di sini", category: "KULTUR", source: "Sumber", style: pickStyle(template.id) }} /></ScaledPreview>
+                <ScaledPreview baseWidth={240} ratio={pickRatio(template.id)}><EditorialPreview input={{ design: design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "KULTUR", source: "Sumber" }), style: pickStyle(template.id) }} /></ScaledPreview>
               </span>
               <strong class="block truncate text-xs font-semibold">{template.name}</strong>
             </button>

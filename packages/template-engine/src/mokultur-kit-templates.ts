@@ -84,3 +84,23 @@ export const MOKULTUR_KIT_FIELD_LABELS: Record<MokulturKitLayout, { badge: strin
   hottake: { badge: "Label di tag (opsional)", title: "Opini (maks. 12 kata)", subtitle: "Alasan singkat", source: "Ajakan", sourcePlaceholder: "Setuju? Tulis di komentar" },
   reels: { badge: "Info (diskon atau tanggal)", title: "Nama event atau topik", subtitle: "Hook", source: "", badgePlaceholder: "Contoh: 25–26 Okt", subtitlePlaceholder: "side quest hari ini" },
 };
+
+/**
+ * Sample words for template pictures (bank, pickers): the badge means a tag label, an episode
+ * number, a score or the Reels info here, so the generic sample category ("KULTUR") would read wrong.
+ */
+export const MOKULTUR_KIT_SAMPLES: Record<MokulturKitLayout, { headline: string; badge: string; summary: string; source: string }> = {
+  berita: { headline: "Cerita di **balik** layar", badge: "", summary: "Satu kalimat konteks: kapan, di mana, kenapa penting.", source: "Rilis resmi · 24 Okt" },
+  kyc: { headline: "Kenapa cosplay bisa **sepopuler ini**?", badge: "12", summary: "Seri edukasi kultur pop", source: "" },
+  ulasan: { headline: "Judul karya", badge: "8,5/10", summary: "Wajib tonton kalau kamu suka cerita yang pelan.\n+ Animasi\n+ Musik\n– Tempo lambat", source: "Netflix · 12 episode" },
+  hottake: { headline: "Opini panas dalam **satu** kalimat", badge: "", summary: "Satu alasan singkat. Tantang idenya, bukan orangnya.", source: "" },
+  reels: { headline: "NAMA EVENT", badge: "25–26 Okt", summary: "side quest hari ini", source: "" },
+};
+
+/** A template picture's words: the kit's own samples for its templates, else the given ones. */
+export function templatePreviewSample<T extends { headline?: string; category?: string; summary?: string; source?: string }>(templateId: string, sample: T): T {
+  const layout = mokulturKitLayoutFor(templateId);
+  if (!layout) return sample;
+  const kit = MOKULTUR_KIT_SAMPLES[layout];
+  return { ...sample, headline: kit.headline, category: kit.badge, summary: kit.summary, source: kit.source };
+}

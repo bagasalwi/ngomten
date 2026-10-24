@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { onMount, untrack } from "svelte";
   import { page } from "$app/stores";
-  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, imageDesignForTemplate, resolveTemplateConfig, type LayerDoc } from "@mokusocial/template-engine";
+  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, imageDesignForTemplate, resolveTemplateConfig, templatePreviewSample, type LayerDoc } from "@mokusocial/template-engine";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -311,7 +311,7 @@
                   {#if "doc" in template && template.doc}
                     <LayerTemplatePreview doc={template.doc} />
                   {:else}
-                    <ScaledPreview baseWidth={240} ratio={template.design === "ngobrolin" || template.design === "mokultur-kit" ? `1080 / ${easyStyle(template.id).height || 1440}` : "4 / 5"}><EditorialPreview input={{ design: template.design as any, headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya", style: easyStyle(template.id) }} /></ScaledPreview>
+                    <ScaledPreview baseWidth={240} ratio={template.design === "ngobrolin" || template.design === "mokultur-kit" ? `1080 / ${easyStyle(template.id).height || 1440}` : "4 / 5"}><EditorialPreview input={{ design: template.design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya" }), style: easyStyle(template.id) }} /></ScaledPreview>
                   {/if}
                 </span>
                 <strong class="block truncate text-xs font-semibold">{template.name}</strong>
