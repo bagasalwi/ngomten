@@ -55,7 +55,8 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   }
   const platform = target.platform as SocialPlatform;
   if (!account.secretData || account.status === "needs_login" || account.status === "disconnected") {
-    await repo.updateTarget(target.id, { status: "needs_action", error: "Akun perlu dihubungkan ulang di halaman Akun publikasi, lalu coba lagi." });
+    // Held for the account (nothing was sent): retried together once the account is back.
+    await repo.updateTarget(target.id, { status: "needs_action", error: "Akun perlu dihubungkan ulang di halaman Akun publikasi, lalu coba lagi.", responseMetadata: { held: "account" } });
     await repo.settlePost(post.id);
     return "wait:account";
   }
@@ -118,14 +119,15 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   if (decision.target === "published") {
     await repo.updateTarget(target.id, {
       status: "published", error: null, publishedAt: deps.now(), postUrl: result.result?.url || null, externalPostId: result.result?.id || null,
-      responseMetadata: { code: result.result?.code || null },
+      responseMetadata: { code: result.result?.code || null, ...((result.result as any)?.note ? { note: (result.result as any).note } : {}) },
     });
     await repo.updateAccount(account.id, { lastPublishedAt: deps.now(), ...(account.status !== "active" ? { status: "active", statusMessage: null } : {}) });
   } else if (decision.retryAt) {
     await repo.updateTarget(target.id, { status: "queued", error: decision.message || null });
     await repo.enqueue(platform, target.id, target.workspaceId, decision.retryAt);
   } else {
-    await repo.updateTarget(target.id, { status: decision.target, error: decision.message || "Gagal dipublikasikan." });
+    // An account problem (session ended, restricted) is raised before anything is posted.
+    await repo.updateTarget(target.id, { status: decision.target, error: decision.message || "Gagal dipublikasikan.", ...(decision.account ? { responseMetadata: { held: "account" } } : {}) });
   }
   await repo.settlePost(post.id);
   return `${decision.target}${decision.retryAt ? ":retry" : ""}`;

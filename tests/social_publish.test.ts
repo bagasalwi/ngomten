@@ -192,6 +192,18 @@ describe("publishing one target", () => {
     expect(main.log.calls[0].body.caption).toBe("Halo");
   });
 
+  test("posts held for the account are marked, so they can be retried together", async () => {
+    const waiting = harness(bundle({ account: { status: "needs_login" } as any }), { outcome: "published", result: { id: "1", url: "u" } });
+    expect(await publishTarget({ publicationId: "pub_1" }, waiting.deps)).toBe("wait:account");
+    expect(waiting.log.targets.at(-1)).toMatchObject({ status: "needs_action", responseMetadata: { held: "account" } });
+    const ended = harness(bundle(), { outcome: "account", accountStatus: "needs_login", message: "Sesi Instagram berakhir." });
+    expect(await publishTarget({ publicationId: "pub_1" }, ended.deps)).toBe("needs_action");
+    expect(ended.log.targets.at(-1)).toMatchObject({ status: "needs_action", responseMetadata: { held: "account" } });
+    const unsure = harness(bundle(), { outcome: "uncertain", message: "mungkin tayang" });
+    await publishTarget({ publicationId: "pub_1" }, unsure.deps);
+    expect(unsure.log.targets.at(-1).responseMetadata).toBeUndefined();
+  });
+
   test("a caption as TikTok shows it: lines joined by one space", () => {
     expect(flattenForTiktok("Jujur, merinding.\n\nDi episode ini…\r\n  #aot  #anime \n")).toBe("Jujur, merinding. Di episode ini… #aot #anime");
     expect(flattenForTiktok("Anime/Film: AoT\nStudio: MAPPA\n\nSuka?\n© 2023 Studio\nUntuk hiburan.\n#aot\n#anime")).toBe("Anime/Film: AoT · Studio: MAPPA · Suka? © 2023 Studio · Untuk hiburan. #aot #anime");

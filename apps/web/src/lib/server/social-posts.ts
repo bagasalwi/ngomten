@@ -207,6 +207,39 @@ export async function requeueTarget(target: { id: string; platform: string; work
   await contentEngine.enqueueJob(JOB_FOR[target.platform as SocialPlatform] as any, { publicationId: target.id, workspaceId: target.workspaceId }, new Date());
 }
 
+const LEGACY_HELD = "Akun perlu dihubungkan ulang";
+
+/** Held for its account: the account's session ended or was restricted before anything was posted. */
+export function isHeldForAccount(target: { status: string; error?: string | null; responseMetadata?: unknown }) {
+  return target.status === "needs_action" && (jsonObject(target.responseMetadata).held === "account" || (target.error || "").startsWith(LEGACY_HELD));
+}
+
+/** Targets of one account that wait for it to be connected again. */
+export async function heldTargets(accountId: string, workspaceId: string) {
+  const rows = await db.select().from(schema.publications)
+    .where(and(eq(schema.publications.socialAccountId, accountId), eq(schema.publications.workspaceId, workspaceId), eq(schema.publications.status, "needs_action")));
+  return rows.filter(isHeldForAccount);
+}
+
+/** Held targets per account of a workspace (Akun publikasi cards). */
+export async function heldCounts(workspaceId: string) {
+  const rows = await db.select().from(schema.publications)
+    .where(and(eq(schema.publications.workspaceId, workspaceId), eq(schema.publications.status, "needs_action")));
+  const counts: Record<string, number> = {};
+  for (const row of rows.filter(isHeldForAccount)) counts[row.socialAccountId || ""] = (counts[row.socialAccountId || ""] || 0) + 1;
+  return counts;
+}
+
+/** Queue every held target of an account again (it is active again; nothing of them was posted). */
+export async function retryHeldTargets(accountId: string, workspaceId: string) {
+  const targets = await heldTargets(accountId, workspaceId);
+  for (const target of targets) {
+    await db.update(schema.publications).set({ responseMetadata: null }).where(eq(schema.publications.id, target.id));
+    await requeueTarget(target);
+  }
+  return targets.length;
+}
+
 /** Moves the queued targets of a post to a new time (the old jobs see the new time and skip). */
 export async function reschedulePost(postId: string, workspaceId: string, scheduledAt: Date) {
   if (scheduledAt.getTime() < Date.now() + 60_000) throw new PostInputError("Jadwal minimal 1 menit dari sekarang.");

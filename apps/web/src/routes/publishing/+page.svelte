@@ -15,7 +15,7 @@
   import LoginWindow from "$lib/components/LoginWindow.svelte";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null };
-  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean } } = $props();
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number> } } = $props();
 
   let accounts = $state<Account[]>(untrack(() => data.accounts));
   const byPlatform = (platform: string) => accounts.find((account) => account.platform === platform && account.status !== "disconnected") || null;
@@ -63,6 +63,23 @@
     return { ok: response.ok, body };
   }
 
+  // Posts held while an account's session had ended (nothing of them was sent).
+  let held = $state<Record<string, number>>(untrack(() => data.held || {}));
+  let retrying = $state("");
+  async function retryHeld(accountId: string) {
+    retrying = accountId;
+    try {
+      const { ok, body } = await call(`/api/social/accounts/${accountId}/retry-held`, { method: "POST" });
+      if (!ok) { toast.error(body.error || "Gagal mencoba ulang."); return; }
+      held = { ...held, [accountId]: 0 };
+      toast.success(`${body.retried} post masuk antrean lagi.`, { action: { label: "Lihat", onClick: () => (location.href = "/posts") } });
+    } finally { retrying = ""; }
+  }
+  function offerHeld(account: Account) {
+    const count = held[account.id] || 0;
+    if (count) toast.info(`${count} post tertahan saat sesi akun ini berakhir.`, { duration: 15000, action: { label: "Coba lagi semua", onClick: () => void retryHeld(account.id) } });
+  }
+
   /** Follows a login answer: connected, a code to ask for, still working (poll), or failed. */
   async function follow(body: any) {
     if (body.state === "connected") {
@@ -70,6 +87,7 @@
       igOpen = false;
       password = "";
       toast.success(`Instagram @${body.account.username} terhubung ke ${workspaceName}.`);
+      offerHeld(body.account);
       return;
     }
     if (body.state === "needs_code") {
@@ -173,6 +191,7 @@
     accounts = [...accounts.filter((a) => a.platform !== "tiktok"), account];
     ttState = "done"; ttOpen = false;
     toast.success(`TikTok @${account.username} terhubung ke ${workspaceName}.`);
+    offerHeld(account);
   }
   async function startTiktokLogin(event: SubmitEvent) {
     event.preventDefault();
@@ -256,6 +275,12 @@
               <dt>Terakhir tayang</dt><dd class="text-foreground">{when(account.lastPublishedAt)}</dd>
               <dt>Proxy</dt><dd class="text-foreground font-mono text-xs">{account.proxyHint || "Tidak dipakai"}</dd>
             </dl>
+            {#if held[account.id]}
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/50 px-3 py-2">
+                <span>{held[account.id]} post tertahan saat sesi akun berakhir{account.status === "active" ? "" : ". Hubungkan ulang dulu"}.</span>
+                {#if account.status === "active"}<Button size="sm" variant="outline" disabled={retrying === account.id} onclick={() => retryHeld(account.id)}>{retrying === account.id ? "Memproses…" : "Coba lagi semua"}</Button>{/if}
+              </div>
+            {/if}
           {:else if !available}
             <p class="text-muted-foreground">Segera hadir.</p>
           {:else}
