@@ -90,6 +90,14 @@ describe("Kutipan + Gambar and Judul Foto", () => {
     expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x" }, images: {}, logoUrl: "/logo.png", style: { ...style("tmpl_mokultur_kutipan_gambar"), logoVisible: false } } as any)).not.toContain('class="logos');
   });
 
+  it("rounds the pictures of both layouts", () => {
+    for (const id of ["tmpl_mokultur_kutipan_gambar", "tmpl_mokultur_judul_foto"]) {
+      const html = renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x" }, images: { primary: "/a.jpg" }, style: { ...style(id), mediaRadius: 54 } } as any);
+      expect(html).toContain(".pic{border-radius:5cqw}");
+    }
+    expect(render("tmpl_mokultur_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" })).not.toContain("border-radius:5cqw");
+  });
+
   it("checks the new keys", () => {
     expect(validateEditorialStyleOverrides({ elementOffsets: { logo: { x: 10, y: -20 } }, mediaSize: 120, mediaBorder: 0, categoryVisible: false } as any)).toBeNull();
     expect(validateEditorialStyleOverrides({ elementOffsets: { kepala: { x: 1 } } } as any)).toBe("Elemen tidak dikenal.");

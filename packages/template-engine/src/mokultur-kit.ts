@@ -211,6 +211,8 @@ function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof T
     !reels && logoPosition === "center" ? `.logo{left:50%!important;transform:translateX(-50%)}` : "",
     !reels && logoPosition === "right" ? `.logo{left:auto!important;right:${u(80)}}` : "",
     mediaScale !== 1 ? `.kartu,main>.photo{scale:${mediaScale}}` : "",
+    // Rounded photos: the kit's cards are 20 px round, full-bleed photos square, until a page picks a radius.
+    Number.isFinite(Number(style.mediaRadius)) && style.mediaRadius !== null && style.mediaRadius !== "" ? `.kartu,main>.photo{border-radius:${u(Math.max(0, Math.min(100, Number(style.mediaRadius))))}}` : "",
     style.mediaFit === "contain" ? `.photo img{object-fit:contain}` : "",
   ].filter(Boolean).join("\n");
   const emphasis = s.emphasis === "italic"

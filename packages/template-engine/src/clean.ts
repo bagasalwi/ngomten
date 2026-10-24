@@ -152,7 +152,7 @@ export function renderCleanHtml(input: CleanInput): string {
     size !== 1 ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
     fadeHeight !== 410 && fadeHeight > 0 ? `.fade{top:${u(photoHeight + 10 - fadeHeight)};height:${u(fadeHeight)}}` : size !== 1 ? `.fade{top:${u(photoHeight - 400)}}` : "",
     frame !== 4 || hex(style.headline?.color) ? `.clean-kutipan .pic{border:${u(frame)} solid ${frameColor}}` : "",
-    radius ? `.clean-kutipan .pic{border-radius:${u(radius)}}` : "",
+    radius ? `.pic{border-radius:${u(radius)}}` : "",
     fit === "contain" ? `.pic img{object-fit:contain}` : "",
     // Moving the category, the credit or the pictures out of the text box must not clip them.
     (["category", "source", "media"] as const).some((part) => { const at = elementOffset(style, part); return at.x || at.y; }) ? `.fitbox{overflow:visible}` : "",

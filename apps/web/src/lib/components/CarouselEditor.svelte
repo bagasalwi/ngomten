@@ -1415,7 +1415,7 @@
                 onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
                 onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
                 onFit={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
-                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || isMokulturKit || cleanLayout === "judul-foto" ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
+                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
             {/if}
           </section>
 

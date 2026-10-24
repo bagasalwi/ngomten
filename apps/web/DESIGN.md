@@ -406,12 +406,13 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   the layout's names (`MOKULTUR_KIT_FIELD_LABELS`: Nomor episode, Skor, Vonis with "+"/"–" lines,
   Ajakan…). The design block shows Rubrik (six swatches), Nama di tag rubrik (empty = the rubrik's
   name), Tampilkan tag rubrik, Tema (Kertas/Tinta), Warna halaman, Logo (Otomatis, Utama, Putih di
-  foto, Logo workspace), Penekanan judul (Blok kuning or Miring), Ukuran gambar and the Geser rows.
+  foto, Logo workspace), Penekanan judul (Blok kuning or Miring), Sudut gambar (cards 20 px, full-bleed
+  photos square until set), Ukuran gambar and the Geser rows.
 - **Kutipan + Gambar / Judul Foto** (design `clean`, Plus Jakarta Sans): an optional Kategori field (a
   tag above the text, never filled by Bedah); the cover's other fields are Kutipan or Judul, Kalimat
   pembuka / Keterangan and Kredit foto / Sumber gambar. Kutipan takes a second picture ("Gambar 2",
   an add button in the preview until chosen). The design block shows Logo (incl. Tanpa logo),
-  Tampilkan kategori, Warna halaman, Ukuran gambar, Gradasi (Judul Foto) or Garis bingkai (Kutipan,
+  Tampilkan kategori, Warna halaman, Sudut gambar, Ukuran gambar, Gradasi (Judul Foto) or Garis bingkai (Kutipan,
   in the quote's colour) and the Geser rows.
 - **Own-look designs stay editable** (kit and clean): they get the full Tipografi block (judul in the
   title card's Opsi lanjutan; Isi with font and weight, Kategori, Sumber, logo size/side/visible),
@@ -420,7 +421,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   defaults. Only keys a person set are drawn (`design-overrides.ts`, `!important` CSS after the
   design's own), so an untouched page renders pixel for pixel as before. Position: one "Geser …"
   row per element (Blok teks, Kategori/Tag rubrik, Sumber, Gambar/Foto, Logo) under that element's
-  rail task, left–right and up–down sliders in export px (`elementOffsets`, CSS `translate`) with
+  rail task (Sudut/Ukuran gambar sit there too, not in the media card), left–right and up–down sliders in export px (`elementOffsets`, CSS `translate`) with
   Reset. Carousels get "Terapkan gaya ini ke semua halaman" (pages of another kind keep their title
   size and positions).
 

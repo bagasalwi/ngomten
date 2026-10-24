@@ -108,6 +108,9 @@ describe("Mokultur brand kit templates", () => {
     expect(html).toContain(".kartu,main>.photo{scale:0.9}");
     expect(html).toContain(".tag:not(.tag--posisi){translate:0cqw 100cqw!important}");
     expect(html).toContain(".fitbox,.cta-slot{translate:0cqw -5cqw!important}");
+    expect(render("tmpl_mk_kyc", "cover", { title: "x" }, { mediaRadius: 0 })).toContain(".kartu,main>.photo{border-radius:0cqw}");
+    expect(render("tmpl_mk_berita", "cover", { title: "x" }, { mediaRadius: 108 })).toContain(".kartu,main>.photo{border-radius:9.2593cqw}");
+    expect(render("tmpl_mk_kyc", "cover", { title: "x" })).not.toContain(".kartu,main>.photo{border-radius");
     const hidden = render("tmpl_mk_berita", "cover", { title: "Judul" }, { categoryVisible: false, logoVisible: false });
     expect(hidden).not.toContain('class="tag');
     expect(hidden).not.toContain('class="logo"');
