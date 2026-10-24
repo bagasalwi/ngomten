@@ -198,6 +198,7 @@ def test_session_refused_without_password_needs_login(api, fake):
     (E.PleaseWaitFewMinutes("wait"), "account", "restricted"),
     (E.ChallengeRequired("challenge"), "account", "needs_login"),
     (E.PhotoNotUpload("nope"), "failed", None),
+    (E.ClipNotUpload('{"message":"user_has_logged_out","logout_reason":9}'), "account", "needs_login"),
     (E.ClientConnectionError("reset"), "uncertain", None),
     (ConnectionResetError("reset"), "uncertain", None),
 ])
@@ -320,6 +321,37 @@ def test_refused_twice_is_a_plain_failure(api, fake, monkeypatch):
     FakeClient.script = {"photo_upload": photo_upload}
     body = api.post("/ig/publish", json={"settings": {"s": 1}, "username": "m", "kind": "photo", "files": [png(fake)], "caption": "hai"}, headers=H).json()
     assert body["outcome"] == "failed"
+
+
+LOGGED_OUT = '{"message":"user_has_logged_out","status":"fail","logout_reason":9}'
+
+
+def test_logged_out_upload_is_a_login_not_the_media(api, fake, monkeypatch):
+    # instagrapi reports Instagram's logout as a refused photo: the account needs a login, the post is held.
+    monkeypatch.setattr(ig.time, "sleep", lambda s: None)
+    calls = []
+    def photo_upload(self, path, caption, **kwargs):
+        calls.append(path)
+        raise E.PhotoNotUpload(LOGGED_OUT)
+    FakeClient.script = {"photo_upload": photo_upload}
+    body = api.post("/ig/publish", json={"settings": {"s": 1}, "username": "m", "kind": "photo", "files": [tall_png(fake)], "caption": "hai"}, headers=H).json()
+    assert body["outcome"] == "account" and body["accountStatus"] == "needs_login"
+    assert "Sesi Instagram berakhir" in body["message"]
+    assert len(calls) == 1  # no 4:5 retry: the picture was never the problem
+
+
+def test_logged_out_upload_relogs_once_with_the_password(api, fake, monkeypatch):
+    monkeypatch.setattr(ig.time, "sleep", lambda s: None)
+    attempts = {"n": 0}
+    def upload(client, *a, **k):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise E.PhotoNotUpload(LOGGED_OUT)
+        return SimpleNamespace(pk=1, code="X")
+    FakeClient.script["photo_upload"] = upload
+    body = publish(api, fake)
+    assert body["outcome"] == "published"
+    assert ("login", "m", True, "") in FakeClient.instances[0].calls
 
 
 def test_story_shares_the_feed_post_as_a_sticker(api, fake):

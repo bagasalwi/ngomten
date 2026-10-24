@@ -92,6 +92,10 @@ Password login:
    saved password; if that needs a code, the account becomes **Perlu login ulang**.
 4. Error → account status:
    - challenge, two-factor, bad password → `needs_login`
+   - Instagram logged the session out (`user_has_logged_out`, `logout_reason`): instagrapi reports
+     it as a refused upload (`PhotoNotUpload` around a 403), so the service reads the error text.
+     One relogin with the saved password, else `needs_login`, and the post is held for "Coba lagi
+     semua" instead of failing as "media ditolak" (no 4:5 retry either)
    - `feedback_required`, "please wait a few minutes", rate limits, IP blocks → `restricted`, and
      the account rests an hour before the next try
 

@@ -41,6 +41,13 @@ RESTRICTED = (E.FeedbackRequired, E.PleaseWaitFewMinutes, E.RateLimitError, E.Cl
 NOT_POSTED = (E.PhotoNotUpload, E.VideoNotUpload, E.ClipNotUpload, E.AlbumConfigureError,
               E.VideoTooLongException, E.ClientBadRequestError, E.ClientForbiddenError, E.ClientNotFoundError)
 SUSPENDED = (E.AccountSuspended,)
+# Instagram ended the session (logged out on its side), yet instagrapi reports a refused upload:
+# PhotoNotUpload wrapping a 403 {"message":"user_has_logged_out","logout_reason":9}.
+SESSION_ENDED = ("user_has_logged_out", "logout_reason", "login_required")
+
+
+def _session_ended(exc: Exception) -> bool:
+    return any(marker in str(exc).lower() for marker in SESSION_ENDED)
 
 
 def make_client(settings: dict | None, proxy: str | None, *, challenge_flow: bool) -> Client:
@@ -400,9 +407,18 @@ def publish(*, settings: dict, username: str, password: str | None, proxy: str |
                 media = upload()
                 break
             except (E.PhotoNotUpload, E.PhotoConfigureError, E.AlbumConfigureError) as exc:
+                log("ig.publish.refused", kind=kind, error_class=type(exc).__name__, detail=str(exc)[:300], tall=tall)
+                if _session_ended(exc):
+                    # Not the media: the session ended. Like LoginRequired, one relogin with the
+                    # saved password, else the account needs a new login (the post is held).
+                    if relogged or not password:
+                        raise E.LoginRequired("user_has_logged_out") from exc
+                    relogged, started = True, False
+                    log("ig.publish.relogin", error_class=type(exc).__name__)
+                    client.login(username, password, relogin=True)
+                    continue
                 # Refused before anything was posted (upload or configure step): once more, a 3:4
                 # design on a 4:5 canvas (nothing cropped), any other photo as it is.
-                log("ig.publish.refused", kind=kind, error_class=type(exc).__name__, detail=str(exc)[:300], tall=tall)
                 if retried_upload:
                     raise
                 retried_upload, started = True, False
@@ -423,6 +439,8 @@ def publish(*, settings: dict, username: str, password: str | None, proxy: str |
         return {"outcome": "published", "result": result, "settings": client.get_settings()}
     except Exception as exc:  # noqa: BLE001
         name = type(exc).__name__
+        if isinstance(exc, E.ClientError) and not isinstance(exc, NEEDS_LOGIN) and _session_ended(exc):
+            exc = E.LoginRequired("user_has_logged_out")  # a video/reel refused for the same reason
         if isinstance(exc, SUSPENDED + NEEDS_LOGIN):
             outcome, account = "account", "needs_login"
         elif isinstance(exc, RESTRICTED):
