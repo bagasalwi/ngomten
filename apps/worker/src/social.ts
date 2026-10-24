@@ -3,6 +3,8 @@ import { and, count, eq, gte, inArray, lt, min } from "drizzle-orm";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType } from "@mokusocial/shared";
+import { renderShareStory } from "@mokusocial/image-renderer";
+import { runRenderProcess } from "../../video-renderer/src/process";
 import {
   decide, decryptSecret, encryptSecret, jsonObject, socialService, SocialServiceError, throttleConfig, throttleWait,
   type ServicePublishResult, type SocialPlatform, type TargetStatus,
@@ -31,6 +33,8 @@ export interface SocialRepo {
   /** After every target of the post is done: the post's status, and uploaded files removed. */
   settlePost(postId: string): Promise<void>;
   absolutePath(storageKey: string): string;
+  /** After an Instagram feed post is out: a "Post baru" story with its tappable post sticker, queued. */
+  queueStoryShare?(bundle: TargetBundle, mediaPk: string): Promise<void>;
 }
 
 export interface SocialDeps { repo: SocialRepo; service: ReturnType<typeof socialService>; now: () => Date; env: Record<string, string | undefined> }
@@ -83,12 +87,15 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   let result: ServicePublishResult;
   try {
     const secret = decryptSecret<any>(account.secretData, deps.env);
-    const files = (post.media?.files || []).map((file: { storageKey: string }) => repo.absolutePath(file.storageKey));
     const options = target.options || {};
+    // A shared-post story carries its own picture (rendered when the feed post went out).
+    const files = options.kind === "story" && typeof options.storyFile === "string"
+      ? [repo.absolutePath(options.storyFile)]
+      : (post.media?.files || []).map((file: { storageKey: string }) => repo.absolutePath(file.storageKey));
     result = platform === "instagram"
       ? await deps.service.post<ServicePublishResult>("/ig/publish", {
         settings: secret.settings, username: account.username || "", password: secret.password || null, proxy: secret.proxy || null,
-        kind: options.kind || "photo", files, caption: post.caption, options,
+        kind: options.kind || "photo", files, caption: options.kind === "story" ? "" : post.caption, options,
       }, PUBLISH_TIMEOUT_MS)
       : await deps.service.post<ServicePublishResult>("/tt/publish", {
         account: secret.account, username: account.username || "", proxy: secret.proxy || null,
@@ -122,6 +129,10 @@ export async function publishTarget(payload: { publicationId?: string; workspace
       responseMetadata: { code: result.result?.code || null, ...((result.result as any)?.note ? { note: (result.result as any).note } : {}) },
     });
     await repo.updateAccount(account.id, { lastPublishedAt: deps.now(), ...(account.status !== "active" ? { status: "active", statusMessage: null } : {}) });
+    // "Bagikan juga ke Story": never holds up the feed post's own result.
+    if (platform === "instagram" && target.options?.shareToStory === true && target.options?.kind !== "story" && result.result?.id && repo.queueStoryShare) {
+      await repo.queueStoryShare(bundle, String(result.result.id)).catch((error) => console.warn(`[Social] Story for ${target.id} not queued:`, error instanceof Error ? error.message : error));
+    }
   } else if (decision.retryAt) {
     await repo.updateTarget(target.id, { status: "queued", error: decision.message || null });
     await repo.enqueue(platform, target.id, target.workspaceId, decision.retryAt);
@@ -188,6 +199,33 @@ export const databaseSocialRepo: SocialRepo = {
     const storage = getStorageProvider();
     if (!(storage instanceof LocalStorageProvider)) throw new Error("Social publishing needs local storage");
     return storage.getAbsoluteFilePath(storageKey);
+  },
+  async queueStoryShare({ target, post }, mediaPk) {
+    const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number }>)[0];
+    if (!file?.storageKey || !target.workspaceId) return;
+    const storage = getStorageProvider();
+    if (!(storage instanceof LocalStorageProvider)) return;
+    let imageKey = file.storageKey;
+    // Reels and videos: a frame at one second stands for the post.
+    if (String(file.mimeType || "").startsWith("video/")) {
+      imageKey = `social/${target.workspaceId}/story_src_${target.id}.jpg`;
+      const out = storage.getAbsoluteFilePath(imageKey);
+      const { mkdir } = await import("node:fs/promises");
+      await mkdir((await import("node:path")).dirname(out), { recursive: true });
+      await runRenderProcess("ffmpeg", ["-y", "-ss", "1", "-i", storage.getAbsoluteFilePath(file.storageKey), "-frames:v", "1", "-q:v", "2", out], { timeoutMs: 60_000 });
+    }
+    const aspect = file.width && file.height ? file.width / file.height : 0.8;
+    const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png` });
+    const [row] = await db.select().from(schema.publications).where(eq(schema.publications.id, target.id)).limit(1);
+    const id = `pub_in_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const now = new Date();
+    await db.insert(schema.publications).values({
+      id, workspaceId: target.workspaceId, postId: post.id, contentId: row?.contentId ?? null, outputId: row?.outputId ?? null,
+      socialAccountId: target.socialAccountId, platform: "instagram", status: "queued", attempts: 0,
+      options: { kind: "story", storyOf: target.id, shareMediaPk: mediaPk, sticker, storyFile: storageKey },
+      createdAt: now, updatedAt: now,
+    } as any);
+    await contentEngine.enqueueJob(JOB_FOR.instagram, { publicationId: id, workspaceId: target.workspaceId }, now);
   },
 };
 

@@ -192,6 +192,21 @@ describe("publishing one target", () => {
     expect(main.log.calls[0].body.caption).toBe("Halo");
   });
 
+  test("Bagikan juga ke Story: a published feed post queues its story; the story sends its own picture", async () => {
+    const feed = harness(bundle({ target: { options: { kind: "photo", shareToStory: true } } }), { outcome: "published", result: { id: "3141", code: "C", url: "u" } });
+    const shared: string[] = [];
+    (feed.deps.repo as any).queueStoryShare = async (_bundle: unknown, mediaPk: string) => { shared.push(mediaPk); };
+    expect(await publishTarget({ publicationId: "pub_1" }, feed.deps)).toBe("published");
+    expect(shared).toEqual(["3141"]);
+    const story = harness(bundle({ target: { options: { kind: "story", storyFile: "social/ws_a/story_pub_1.png", shareMediaPk: "3141" } } }), { outcome: "published", result: { id: "9", url: "" } });
+    await publishTarget({ publicationId: "pub_1" }, story.deps);
+    expect(story.log.calls[0].body).toMatchObject({ kind: "story", files: ["/data/social/ws_a/story_pub_1.png"], caption: "" });
+    // A failing story never changes the feed post's result.
+    const broken = harness(bundle({ target: { options: { kind: "photo", shareToStory: true } } }), { outcome: "published", result: { id: "1", url: "u" } });
+    (broken.deps.repo as any).queueStoryShare = async () => { throw new Error("render failed"); };
+    expect(await publishTarget({ publicationId: "pub_1" }, broken.deps)).toBe("published");
+  });
+
   test("posts held for the account are marked, so they can be retried together", async () => {
     const waiting = harness(bundle({ account: { status: "needs_login" } as any }), { outcome: "published", result: { id: "1", url: "u" } });
     expect(await publishTarget({ publicationId: "pub_1" }, waiting.deps)).toBe("wait:account");

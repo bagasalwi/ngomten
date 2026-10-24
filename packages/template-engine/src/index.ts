@@ -3,6 +3,7 @@ import { MOKULTUR_NEWS_POSTER_IMAGES } from "./news-poster";
 export * from "./single-image";
 import { MOKULTUR_SINGLE_IMAGE } from "./single-image";
 export * from "./quote-card";
+export * from "./share-story";
 export * from "./ngobrolin";
 import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
 import { MOKULTUR_QUOTE_CARD } from "./quote-card";

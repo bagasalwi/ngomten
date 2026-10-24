@@ -139,6 +139,8 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
       igOptions.collaborators = collaborators;
       igOptions.coauthorUserIds = collaborators.map((name: string) => resolved.ids[name]);
     }
+    // "Bagikan juga ke Story": the worker makes the story once the feed post is out.
+    if (igInput.shareToStory === true && kind !== "story") igOptions.shareToStory = true;
     if (igInput.shareToFacebook === true) {
       if (kind === "story") throw new PostInputError("Story tidak bisa dibagikan ke Facebook dari sini.");
       igOptions.shareToFacebook = true;

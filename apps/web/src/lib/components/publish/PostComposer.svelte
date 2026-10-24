@@ -70,6 +70,8 @@
 
   let collaboratorsText = $state("");
   let shareToFacebook = $state(false);
+  /** After the feed post is out: a "Post baru" story with the post as a tappable sticker. */
+  let shareToStory = $state(false);
   let fbDestinationId = $state("");
   let fbDestinationType = $state<"PAGE" | "USER">("PAGE");
   const collaborators = $derived(collaboratorsText.split(/[\s,]+/).map((name) => name.trim().replace(/^@/, "")).filter(Boolean));
@@ -118,7 +120,7 @@
     submitting = true; serverProblems = [];
     try {
       const targets = [
-        ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : { collaborators, shareToFacebook, ...(shareToFacebook && fbDestinationId.trim() ? { fbDestinationId: fbDestinationId.trim(), fbDestinationType } : {}) } }] : []),
+        ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : { collaborators, shareToFacebook, shareToStory, ...(shareToFacebook && fbDestinationId.trim() ? { fbDestinationId: fbDestinationId.trim(), fbDestinationType } : {}) } }] : []),
         ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel, caption: ttCaption } }] : []),
       ];
       const response = await fetch("/api/social/posts", {
@@ -206,6 +208,8 @@
                 <Input id="ig-collab" bind:value={collaboratorsText} placeholder="@akun1 @akun2" autocomplete="off" />
                 <p class="text-muted-foreground text-xs">Post tampil di profil mereka setelah undangan diterima.{igKind === "reels" ? " Reels: lewat jalur tidak resmi." : ""}</p>
               </div>
+              <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToStory} />Bagikan juga ke Story setelah tayang</label>
+              {#if shareToStory}<p class="text-muted-foreground -mt-1 text-xs">Story "Post baru" dibuat otomatis dari gambar post ini, dengan stiker yang bisa diketuk ke post-nya.</p>{/if}
               <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
               {#if shareToFacebook}
                 <details class="text-sm">

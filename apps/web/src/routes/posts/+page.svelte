@@ -112,7 +112,7 @@
               <li class="grid gap-1 rounded-md border p-2.5">
                 <div class="flex flex-wrap items-center gap-2">
                   <Icon name={target.platform} size={16} />
-                  <span class="text-sm font-medium">{NAME[target.platform] || target.platform}</span>
+                  <span class="text-sm font-medium">{NAME[target.platform] || target.platform}{target.options?.storyOf ? " · Story post baru" : ""}</span>
                   <StatusBadge tone={status.tone} label={status.label} />
                   <span class="ms-auto flex gap-1">
                     {#if target.postUrl}<Button variant="ghost" size="sm" href={target.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
@@ -122,6 +122,7 @@
                 </div>
                 {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
                 {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
+                {#if target.options?.shareToStory}<p class="text-muted-foreground text-xs">Dibagikan juga ke Story setelah tayang</p>{/if}
                 {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
               </li>
             {/each}

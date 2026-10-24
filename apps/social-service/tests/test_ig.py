@@ -320,3 +320,17 @@ def test_refused_twice_is_a_plain_failure(api, fake, monkeypatch):
     FakeClient.script = {"photo_upload": photo_upload}
     body = api.post("/ig/publish", json={"settings": {"s": 1}, "username": "m", "kind": "photo", "files": [png(fake)], "caption": "hai"}, headers=H).json()
     assert body["outcome"] == "failed"
+
+
+def test_story_shares_the_feed_post_as_a_sticker(api, fake):
+    seen = {}
+
+    def story(self, path, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(pk=99, code="")
+    FakeClient.script = {"photo_upload_to_story": story}
+    body = api.post("/ig/publish", json={"settings": {"s": 1}, "username": "m", "kind": "story", "files": [png(fake)], "caption": "",
+                                         "options": {"kind": "story", "shareMediaPk": "3141592653", "sticker": {"x": 0.5, "y": 0.52, "width": 0.79, "height": 0.55}}}, headers=H).json()
+    assert body["outcome"] == "published"
+    media = seen["medias"][0]
+    assert media.media_pk == 3141592653 and abs(media.width - 0.79) < 1e-9

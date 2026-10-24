@@ -365,6 +365,14 @@ def _prepare(client: Client, kind: str, files: list[Path], caption: str, options
             thumb = _thumbnail(files[0], workdir)
             return lambda: client.video_upload_to_story(files[0], thumbnail=thumb)
         photo = _as_jpeg(files[0], workdir, 0)
+        # "Bagikan juga ke Story": the feed post as a tappable sticker over its drawn card.
+        share = options.get("shareMediaPk")
+        if share:
+            from instagrapi.types import StoryMedia
+            box = options.get("sticker") or {}
+            sticker = StoryMedia(media_pk=int(share), x=float(box.get("x", 0.5)), y=float(box.get("y", 0.52)),
+                                 width=float(box.get("width", 0.8)), height=float(box.get("height", 0.6)))
+            return lambda: client.photo_upload_to_story(photo, medias=[sticker])
         return lambda: client.photo_upload_to_story(photo)
     raise ValueError(f"Jenis post tidak dikenal: {kind}")
 
