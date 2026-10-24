@@ -67,7 +67,7 @@
   $: currentSlides = (data.slides || []).filter((s: any) => s.outputId === output.id).sort((a: any, b: any) => a.position - b.position);
   $: imageAssets = assets.filter((asset: any) => asset.type === "image" && !isRenderedRole(asset.role));
   $: design = imageDesignForTemplate(output?.templateId);
-  $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster"].includes(design || "");
+  $: supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster", "single-image"].includes(design || "");
   $: isSingleImage = design === "single-image";
   $: isQuoteCard = design === "quote-card";
   $: isTweetCard = design === "tweet-card";
@@ -409,7 +409,7 @@
   // --- "Tambah halaman": a gallery of the layouts this template offers ---
   let addSlideOpen = false;
   let addingSlide = false;
-  // Only the layouts the template knows (Editorial V1 and Single Image keep the original three).
+  // Only the layouts the template knows (Editorial V1 keeps the original three; Single Image takes them all).
   $: templateSlideTypes = templateRegistry.get(output?.templateId || "")?.slideTypes || {};
   $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (layout.type === "textImage" || layout.type === "fullImage" || layout.type in templateSlideTypes));
   // Previews only while the gallery is open: each is a live document.
@@ -419,8 +419,18 @@
     input: currentSlide ? editorialInput({ id: `preview-${page.id || "main"}`, templateSlideType: "cover", content: { ...currentSlide.content, layerPage: page.id }, styleOverrides: {} }) : null,
   })) : addSlideOpen ? addSlideLayouts.map((layout) => ({
     type: layout.type, label: layout.label, description: layout.description,
-    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: layout.seed(currentSlide.content || {}), styleOverrides: currentSlide.styleOverrides || {} }) : null,
+    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: previewSeed(layout.seed(currentSlide.content || {})), styleOverrides: currentSlide.styleOverrides || {} }) : null,
   })) : [];
+
+  /** Gallery pictures only: sample words where the new page starts empty, so each layout reads as itself. */
+  function previewSeed(content: Record<string, any>) {
+    return {
+      ...content,
+      ...("heading" in content && !content.heading ? { heading: "Judul halaman" } : {}),
+      ...("body" in content && !content.body ? { body: "Isi singkat halaman ini, satu atau dua kalimat." } : {}),
+      ...("quote" in content && !content.quote ? { quote: "Kutipan singkat tampil di sini", author: "Nama" } : {}),
+    };
+  }
 
   async function handleAddSlide(slideType: string) {
     const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);

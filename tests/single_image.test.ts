@@ -103,3 +103,21 @@ test('template defaults keep page styles under editorialStyle, validated like sl
   expect(validateTemplateDefaultConfig({ editorialStyle: { headline: { color: 'red;x' } } })).not.toBeNull();
   expect(validateTemplateDefaultConfig({ editorialStyle: { backgroundColor: '#FFFFFF' } })).toBeNull();
 });
+
+test('single image takes more pages from the gallery, in its own dark palette', () => {
+  const types = Object.keys(templateRegistry.get(ID)?.slideTypes || {});
+  expect(types).toEqual(expect.arrayContaining(['cover', 'textImage', 'fullImage', 'twoImage', 'grid4', 'imageCaption', 'quote', 'textOnly', 'closing']));
+  const page = (slideType: string, content: Record<string, any>) => renderImageSlideHtml({
+    design: 'single-image', slideType, content, images: { primary: '/image.png', secondary: '/two.png' }, ...mokulturImageInput(),
+    style: { ...(getBuiltInTemplateDefaults(ID).editorialStyle as any), imageMode: 'single' },
+  });
+  const two = page('twoImage', { heading: 'Dua **foto**', image: 'a', secondaryImage: 'b' });
+  expect(two).toContain('data-design="single-image" data-page="twoImage"');
+  expect(two).toContain('background:#13151B');
+  expect(two).not.toContain('<svg class="carousel-icon"');
+  const full = page('fullImage', { image: 'a', overlay: 'none' });
+  expect(full).toContain('/image.png');
+  expect(full).not.toContain('data-page="twoImage"');
+  // The cover and "Teks + foto" keep the Single Image layout.
+  expect(page('textImage', { heading: 'Judul', image: 'a' })).not.toContain('data-page=');
+});

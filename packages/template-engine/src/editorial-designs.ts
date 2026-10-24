@@ -159,6 +159,8 @@ export interface EditorialInput {
   slideNumber?: number; slideCount?: number;
   /** Ngobrolin carousel foto items: the page's photo arrangement (atas, penuh, dua). */
   nkPhoto?: string;
+  /** A quote or closing page made from the layout gallery (drawn as a page layout, see image-slide.ts). */
+  pageLayout?: boolean;
 }
 
 export type MediaLayout = "single" | "split-x" | "split-y" | "circle";

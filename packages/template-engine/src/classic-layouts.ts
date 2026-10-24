@@ -15,7 +15,7 @@ export type ClassicPageType = (typeof CLASSIC_PAGE_TYPES)[number];
 export const isClassicPageType = (value: unknown): value is ClassicPageType => CLASSIC_PAGE_TYPES.includes(value as ClassicPageType);
 
 /** Designs whose carousels offer these pages; each draws them in its own palette and type. */
-export const PAGE_LAYOUT_DESIGNS = ["classic", "spotlight", "cinema", "notes", "news-poster"] as const;
+export const PAGE_LAYOUT_DESIGNS = ["classic", "spotlight", "cinema", "notes", "news-poster", "single-image"] as const;
 
 export interface ClassicPageInput {
   /** The carousel's design (palette and type defaults); Classic when left out. */

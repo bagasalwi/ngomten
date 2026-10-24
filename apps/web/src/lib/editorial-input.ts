@@ -39,7 +39,7 @@ export function editorialInputFor(design: EditorialInput["design"], slide: any, 
     quaternaryCropX: c.quaternaryCropX, quaternaryCropY: c.quaternaryCropY,
     style: { ...output?.config, ...output?.config?.editorialStyle, ...slide.styleOverrides, ...slide.styleOverrides?.editorialStyle },
     overlay: c.overlay, layerPage: c.layerPage,
-    mediaLayout: c.mediaLayout, circlePosition: c.circlePosition, nkPhoto: c.nkPhoto,
+    mediaLayout: c.mediaLayout, circlePosition: c.circlePosition, nkPhoto: c.nkPhoto, pageLayout: c.pageLayout === true,
     // Ranking List reads the whole content (rows, value options) and one still and logo per row.
     ...(design === "ranking-list" ? rankingPreviewInput(c, assets) : {}),
     // Tweet reads the account and counts (tweet* fields) from the content.
