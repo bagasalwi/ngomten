@@ -50,3 +50,10 @@ apps/social-service/.venv/
 .autotok/
 **/autotok-home/
 **/*.session.json
+
+# Local only: database dumps (production data), env backups, agent workspaces and scratch scripts
+backups/
+.env.bak*
+.claude/
+.hermes/
+apps/web/scripts/.*.ts
