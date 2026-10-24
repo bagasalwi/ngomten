@@ -11,7 +11,7 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 
 /**
- * POST { url } — "Ambil tweet" in the Tweet template: the tweet's fields for the page (author, text,
+ * POST { url, photos? } — "Ambil tweet" in the Tweet template and the Reels Card's tweet style: the tweet's fields for the page (author, text,
  * avatar, counts) and its photos as content images (role "source"; the same photo twice is reused).
  * Nothing on the page changes here: the editor applies the fields and saves the page itself.
  */
@@ -30,7 +30,8 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
   const existing = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, params.id));
   const storage = getStorageProvider();
   const assets: Array<Record<string, unknown> & { id: string }> = [];
-  for (const [index, photoUrl] of card.photos.slice(0, 4).entries()) {
+  // A reel keeps its video: no photos for it ({ photos: false }).
+  for (const [index, photoUrl] of (body?.photos === false ? [] : card.photos.slice(0, 4)).entries()) {
     const reused = existing.find((asset) => (asset.metadata as any)?.sourceUrl === photoUrl);
     if (reused) { assets.push(reused); continue; }
     try {

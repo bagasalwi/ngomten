@@ -1,5 +1,13 @@
 /** Shared, browser-safe composition contract. All geometry uses export pixels. */
+/**
+ * The bottom of a 1080 × 1920 Reel that Instagram and TikTok cover with the caption, account name
+ * and buttons (y 1500–1920). A card whose bottom edge sits in it is partly hidden in the apps.
+ */
+export const REELS_CAPTION_ZONE = 420;
+/** The card's distance from the bottom that keeps it just above the caption zone. */
+export const REELS_SAFE_CARD_BOTTOM = REELS_CAPTION_ZONE + 16;
 import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
+import { BADGE_PATH, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export const REELS_CARD_ID = "tmpl_mokultur_reels_card";
 export const REELS_CARD_SLUG = "mokultur-reels-card";
 export const isReelsCard = (id: unknown) => id === REELS_CARD_ID || id === REELS_CARD_SLUG;
@@ -52,7 +60,11 @@ export const REELS_CARD_DEFAULTS = {
   subtitleColor: "#475569", showSubtitle: false, mediaFit: "cover", mediaScale: 1, mediaOffsetY: 0, blurIntensity: 20,
   logoType: "dual", logoPosition: "center", logoScale: 1, badgeScale: 1, watermarkScale: 1, footerType: "official-socials",
   cardVisible: true, cardStartSeconds: 0, cardDurationSeconds: 5 as number | null,
+  // "tweet": the card is a post from X (its account, text and counts; headline = the tweet's text).
+  cardStyle: "editorial", tweetTheme: "light", tweetStats: true,
 };
+/** The X post a tweet-style card shows (filled by "Ambil tweet"); the text is the headline. */
+export const REELS_TWEET_KEYS = ["tweetName", "tweetHandle", "tweetVerified", "tweetAvatar", "tweetDate", "tweetViews", "tweetReplies", "tweetReposts", "tweetLikes", "tweetUrl"] as const;
 export type ReelsCardConfig = Record<string, any>;
 /** Defaults under the config; with a brand, the default category is "<brand category>, Music". */
 export const resolveReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig =>
@@ -86,6 +98,11 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
   for (const key of ["categoryBg", "categoryColor", "headlineColor", "subtitleColor"]) if (!/^#[\da-f]{6}$/i.test(c[key])) return `${key}: warna tidak valid.`;
   for (const [key, values] of Object.entries({ mediaFit: ["cover", "contain", "blur-backdrop"], logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"], logoPosition: align, footerType: ["official-socials", "logo-single", "text", "custom", "none"] })) if (!values.includes(c[key])) return `${key}: pilihan tidak valid.`;
   for (const key of ["customLogoUrl", "customFooterUrl"]) if (!validReelsBrandUrl(c[key])) return "Gunakan gambar branding yang diunggah ke Mokusocial.";
+  if (!["editorial", "tweet"].includes(c.cardStyle)) return "Gaya kartu tidak valid.";
+  if (!["light", "dim", "dark"].includes(c.tweetTheme) || typeof c.tweetStats !== "boolean") return "Tema tweet tidak valid.";
+  if (c.tweetAvatar && !safeTweetAvatar(c.tweetAvatar)) return "Foto profil tweet tidak valid. Ambil ulang tweet-nya.";
+  if (c.tweetVerified && !tweetVerifiedOf(c.tweetVerified)) return "Centang tweet tidak valid.";
+  for (const key of REELS_TWEET_KEYS) if (key !== "tweetAvatar" && c[key] !== undefined && (typeof c[key] !== "string" || c[key].length > 200)) return `${key}: teks tidak valid.`;
   if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== REELS_CARD_SLUG) return "Reels Card menggunakan ukuran tetap 1080 × 1920 (9:16).";
   if (cardLeft(c) < 0 || cardLeft(c) + c.cardWidth > 1080 || c.cardPadding * 2 + 100 > c.cardWidth) return "Kartu keluar dari kanvas. Kurangi lebar, padding, atau geseran horizontal.";
   if (duration !== undefined && c.cardVisible && c.cardStartSeconds >= duration) return "Mulai kartu harus sebelum akhir video.";
@@ -127,12 +144,42 @@ export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "log
     : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: `${c.footerSize}px`, justify: justify(c.footerAlign) }) : "";
   const credit = c.showSource && c.source ? `<div style="flex:1 1 240px;font:${c.sourceWeight} ${c.sourceSize}px '${c.sourceFont}';color:${c.sourceColor};text-align:${c.sourceAlign}">${esc(c.source)}</div>` : "";
   const footerHtml = footer ? `<div style="width:${c.footerWidth * c.watermarkScale}px;max-width:100%;opacity:${c.footerOpacity};font:${c.footerSize}px '${c.footerFont}';color:${c.footerColor};text-align:${c.footerAlign};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
-  const card = `<section id="reels-card" style="position:absolute;left:${cardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">
+  const card = c.cardStyle === "tweet" ? tweetCardSection(c) : `<section id="reels-card" style="position:absolute;left:${cardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">
     ${badges}<div style="font:${c.headlineWeight} ${c.headlineSize}px/${c.headlineLineHeight} '${c.headlineFont}';letter-spacing:${c.headlineLetterSpacing}px;color:${c.headlineColor};text-align:${c.headlineAlign}">${headline}</div>
     ${c.showSubtitle && c.subtitle ? `<div style="font:${c.subtitleWeight} ${c.subtitleSize}px/${c.subtitleLineHeight} '${c.subtitleFont}';text-align:${c.subtitleAlign};color:${c.subtitleColor}">${esc(c.subtitle)}</div>` : ""}
     ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px">${credit}${footerHtml}</div>` : ""}
   </section>`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${layer !== "card" ? logo : ""}${layer !== "logo" ? card : ""}</body></html>`;
+}
+
+/**
+ * The card as a post from X at the card's place and width: avatar, name with the account's badge,
+ * @handle and the X mark, the text (the headline, X's blue for @mentions, #tags and links), time
+ * and views, and the reply/repost/like counts. Badges, credit and footer belong to the editorial
+ * style only; the brand logo stays above the video.
+ */
+function tweetCardSection(c: ReelsCardConfig): string {
+  const t = TWEET_THEMES[tweetThemeOf(c.tweetTheme)];
+  const pad = Math.max(c.cardPadding, 44);
+  const name = String(c.tweetName || "").trim() || "Nama akun";
+  const handle = String(c.tweetHandle || "").trim().replace(/^@/, "") || "username";
+  const verified = tweetVerifiedOf(c.tweetVerified);
+  const avatar = safeTweetAvatar(c.tweetAvatar);
+  const shape = verified === "gold" ? "border-radius:18%" : "border-radius:50%";
+  const avatarHtml = avatar
+    ? `<img src="${avatar}" alt="" style="flex:none;width:112px;height:112px;object-fit:cover;${shape}">`
+    : `<span style="flex:none;width:112px;height:112px;${shape};display:grid;place-items:center;background:#1D9BF0;color:#fff;font:700 50px Inter,Arial,sans-serif">${esc(name.slice(0, 1).toUpperCase())}</span>`;
+  const badge = verified ? `<svg viewBox="0 0 24 24" style="flex:none;width:42px;height:42px" aria-hidden="true"><path fill="${TWEET_BADGE_COLORS[verified]}" d="${BADGE_PATH}"/></svg>` : "";
+  const meta = [String(c.tweetDate || "").trim() ? esc(String(c.tweetDate).trim()) : "", String(c.tweetViews || "").trim() ? `<b style="color:${t.text};font-weight:700">${esc(String(c.tweetViews).trim())}</b> Tayangan` : ""].filter(Boolean).join(" · ");
+  const stat = (icon: "reply" | "repost" | "like" | "bookmark" | "share", value = "") => `<span style="display:inline-flex;align-items:center;gap:12px"><span style="display:block;width:42px;height:42px">${tweetIcon(icon).replace("<svg ", '<svg style="display:block;width:100%;height:100%" ')}</span>${esc(String(value || "").trim())}</span>`;
+  const stats = c.tweetStats ? `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:26px;border-top:2px solid ${t.line};color:${t.muted};font:400 32px Inter,Arial,sans-serif">${stat("reply", c.tweetReplies)}${stat("repost", c.tweetReposts)}${stat("like", c.tweetLikes)}${stat("bookmark")}${stat("share")}</div>` : "";
+  const border = c.cardBorderWidth > 0 ? `${c.cardBorderWidth}px solid ${c.cardBorderColor}` : `2px solid ${t.line}`;
+  return `<section id="reels-card" data-card-style="tweet" style="position:absolute;left:${cardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${pad}px ${pad}px ${Math.round(pad * .7)}px;border-radius:${c.cardRadius}px;background:${rgba(t.card, c.cardOpacity)};border:${border};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:30px;color:${t.text};font-family:Inter,Arial,sans-serif;overflow-wrap:anywhere">
+    <div style="display:flex;align-items:center;gap:26px">${avatarHtml}<div style="flex:1;min-width:0;display:grid;gap:6px"><div style="display:flex;align-items:center;gap:10px;min-width:0;font:700 42px/1.15 Inter,Arial,sans-serif"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span>${badge}</div><div style="color:${t.muted};font:400 36px/1.15 Inter,Arial,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@${esc(handle)}</div></div><svg viewBox="0 0 24 24" style="flex:none;align-self:flex-start;width:48px;height:48px;fill:${t.text}" aria-label="X"><path d="${X_LOGO_PATH}"/></svg></div>
+    <div style="font:${c.headlineWeight} ${c.headlineSize}px/${c.headlineLineHeight} '${c.headlineFont}',Arial,sans-serif;text-align:left">${formatTweetText(c.headline).replace(/<span class="link">/g, '<span style="color:#1D9BF0">')}</div>
+    ${meta ? `<div style="color:${t.muted};font:400 32px/1.3 Inter,Arial,sans-serif">${meta}</div>` : ""}
+    ${stats}
+  </section>`;
 }
 
 /** DOM measurement used in both preview and capture after fonts and images load. */

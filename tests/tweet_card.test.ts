@@ -104,3 +104,33 @@ describe("tweet from an X link", () => {
     expect(tweetSlideContent({ image: "ast_mine" }, card, "ast_photo").image).toBe("ast_mine");
   });
 });
+
+describe("Reels Card in the tweet style", () => {
+  const { renderReelsCardHtml, validateReelsCard } = require("../packages/template-engine/src") as typeof import("../packages/template-engine/src");
+  const tweet = { cardStyle: "tweet", headline: "Halo @ado #24", tweetName: "Ado", tweetHandle: "ado1024imokenp", tweetVerified: "blue", tweetAvatar: AVATAR, tweetDate: "22.01 · 23 Okt 2026", tweetViews: "1,7 jt", tweetReplies: "8,3 rb", tweetReposts: "22,9 rb", tweetLikes: "157 rb" };
+
+  test("the card is the post from X, with the video's card place and no editorial parts", () => {
+    const html = renderReelsCardHtml({ ...tweet, category: "Music", source: "Sumber: X", cardBottom: 600 });
+    expect(html).toContain('data-card-style="tweet"');
+    expect(html).toContain("bottom:600px");
+    expect(html).toContain(">Ado</span>");
+    expect(html).toContain("@ado1024imokenp");
+    expect(html).toContain('fill="#1D9BF0"');
+    expect(html).toContain(`src="${AVATAR}"`);
+    expect(html).toContain('<span style="color:#1D9BF0">@ado</span>');
+    expect(html).toContain("1,7 jt</b> Tayangan");
+    expect(html).toContain("157 rb");
+    expect(html).not.toContain("Sumber: X");
+    expect(html).not.toContain(">Music<");
+    expect(renderReelsCardHtml({ ...tweet, tweetStats: false })).not.toContain("22,9 rb");
+    expect(renderReelsCardHtml({ ...tweet, tweetTheme: "dark" })).toContain("background:rgba(0,0,0,1)");
+  });
+
+  test("the editorial card is unchanged and bad tweet values are refused", () => {
+    expect(renderReelsCardHtml({ headline: "Judul" })).not.toContain("data-card-style");
+    expect(validateReelsCard({ ...tweet, tweetAvatar: "https://pbs.twimg.com/a.jpg" })).toBe("Foto profil tweet tidak valid. Ambil ulang tweet-nya.");
+    expect(validateReelsCard({ ...tweet, cardStyle: "poster" })).toBe("Gaya kartu tidak valid.");
+    expect(validateReelsCard({ ...tweet, tweetTheme: "neon" })).toBe("Tema tweet tidak valid.");
+    expect(validateReelsCard(tweet)).toBeNull();
+  });
+});

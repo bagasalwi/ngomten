@@ -2,7 +2,7 @@
   import { ui } from "$lib/ui-classes";
   import HexColorControl from "./HexColorControl.svelte";
   import { createEventDispatcher } from "svelte";
-  import { REELS_CARD_FIELDS, resolveReelsCard } from "@mokusocial/template-engine";
+  import { REELS_CAPTION_ZONE, REELS_CARD_FIELDS, REELS_SAFE_CARD_BOTTOM, resolveReelsCard } from "@mokusocial/template-engine";
   import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   export let value: Record<string, any>;
@@ -26,6 +26,13 @@
     </div>
     <label class="ins-check"><input type="checkbox" checked={config.cardDurationSeconds === null} on:change={e => update('cardDurationSeconds', e.currentTarget.checked ? null : 5)} />Sampai akhir video</label>
     <p class="text-muted-foreground text-xs">Logo tetap terlihat setelah kartu selesai. Badge, judul, kredit, dan footer mengikuti waktu kartu.</p>
+    {#if config.cardVisible && config.cardBottom < REELS_CAPTION_ZONE}
+      <!-- The apps cover the bottom 420 px with the caption, account and buttons. -->
+      <div class="grid gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-xs" role="note">
+        <p><strong>Bagian bawah kartu tertutup di Instagram/TikTok.</strong> Kartu turun {REELS_CAPTION_ZONE - config.cardBottom} px ke area caption (420 px terbawah layar), jadi baris bawah kartu tidak terlihat di aplikasi. Nyalakan "Ruler caption" untuk melihatnya.</p>
+        <button type="button" class="justify-self-start rounded-md border bg-background px-3 py-1.5 font-medium" on:click={() => update("cardBottom", REELS_SAFE_CARD_BOTTOM)}>Naikkan ke area aman</button>
+      </div>
+    {/if}
   {:else}
     {#each groups as group}
       <details class="ins-details" open={group === 'Kartu' || group === 'Media'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => reelsCardSelection.set(reelsCardPartForGroup(group))}>

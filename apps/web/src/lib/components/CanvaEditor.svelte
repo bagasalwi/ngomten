@@ -6,8 +6,9 @@
   import { onMount, onDestroy } from "svelte";
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
   import { workspaceHeight } from "$lib/workspace-height";
-  import { REELS_CARD_DEFAULTS, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
+  import { REELS_CARD_DEFAULTS, TWEET_THEMES, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
+  import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@mokusocial/template-engine";
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
@@ -820,6 +821,20 @@
     if (change) { event.preventDefault(); applyConfigHistory(change); }
   }
 
+  $: isTweetCardStyle = isReelsCard(config.layoutStyle) && config.cardStyle === "tweet";
+  /**
+   * Reels Card's style. Tweet keeps the card's place but lowers it when it sits high (a tweet card
+   * is taller) and starts the text at an X-like size; the editorial fields stay for switching back.
+   */
+  function setCardStyle(style: "editorial" | "tweet") {
+    if (style === "tweet" && config.cardStyle !== "tweet") {
+      config = { ...config, cardStyle: "tweet", cardBottom: Math.min(Number(config.cardBottom ?? 245), 860), headlineSize: Math.min(Number(config.headlineSize || 64), 46) };
+    } else {
+      config = { ...config, cardStyle: style };
+    }
+    triggerAutoSave();
+  }
+
   function triggerAutoSave() {
     clearTimeout(saveTimeout);
     trackConfig();
@@ -1090,19 +1105,48 @@
         {:else if isReelsDesign(config.layoutStyle)}
           <ReelsDesignPanel value={config} outputId={output?.id} contentId={content?.id} assetId={currentAsset?.id ?? null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
+        {#if isReelsCard(config.layoutStyle)}
+          <!-- Reels Card: the editorial card, or a post from X as the card (the video stays behind it). -->
+          <section class="ins-section" data-task="judul kartu" on:focusin={() => reelsCardSelection.set("card")}>
+            <div class="ins-heading"><h3>Gaya kartu</h3></div>
+            <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Gaya kartu">
+              {#each [{ id: "editorial", label: "Editorial", hint: "Badge, judul, sumber, footer" }, { id: "tweet", label: "Tweet", hint: "Post asli dari X" }] as option (option.id)}
+                <button type="button" role="radio" aria-checked={(config.cardStyle || "editorial") === option.id}
+                  class={buttonVariants({ variant: (config.cardStyle || "editorial") === option.id ? "default" : "outline", class: "h-auto flex-col items-start gap-0.5 py-2 text-start" })}
+                  on:click={() => setCardStyle(option.id === "tweet" ? "tweet" : "editorial")}>
+                  <strong>{option.label}</strong><span class="text-xs font-normal opacity-80">{option.hint}</span>
+                </button>
+              {/each}
+            </div>
+            {#if isTweetCardStyle}
+              <TweetCardFields content={config} contentId={content?.id || ""} sourceUrl={content?.sourceUrl || ""} photos={false}
+                onField={(key, value) => { config = { ...config, [key]: value }; triggerAutoSave(); }}
+                onApply={(patch) => { const { title, image, ...fields } = patch; config = { ...config, ...fields, headline: String(title ?? config.headline ?? "") }; triggerAutoSave(); }} />
+              <div class="grid grid-cols-2 gap-2">
+                <label class="ins-label">Tema kartu
+                  <select class={ui.select} value={config.tweetTheme || "light"} on:change={(e) => { config = { ...config, tweetTheme: e.currentTarget.value }; triggerAutoSave(); }}>
+                    {#each Object.entries(TWEET_THEMES) as [id, theme] (id)}<option value={id}>{theme.label}</option>{/each}
+                  </select>
+                </label>
+                <label class="ins-check self-end pb-2"><input type="checkbox" checked={config.tweetStats !== false} on:change={(e) => { config = { ...config, tweetStats: e.currentTarget.checked }; triggerAutoSave(); }} />Balasan, repost, suka</label>
+              </div>
+            {/if}
+          </section>
+        {/if}
         <section class="ins-section" aria-labelledby="reels-headline-heading" on:focusin={() => selectClassic("headline")}>
           <h3 id="reels-headline-heading" class="sr-only">Judul</h3>
           <TitleField
             id="reels-headline"
+            label={isTweetCardStyle ? "Teks tweet" : undefined}
             value={config.headline || ""}
             onChange={(next) => { config.headline = next; triggerAutoSave(); }}
-            maxLength={REELS_TEXT_LIMITS.headline}
+            maxLength={isTweetCardStyle ? 1000 : REELS_TEXT_LIMITS.headline}
             placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
             emphasis="huruf tebal"
-            suggestion={aiHeadline || ""}
+            suggestion={isTweetCardStyle ? "" : aiHeadline || ""}
             size={layersReel ? undefined : { value: Number(config.headlineSize || 64), min: 36, max: 90, step: 2 }}
             onSize={(next) => { config.headlineSize = next; triggerAutoSave(); }}
-            colors={layersReel ? undefined : headlineColors}
+            colors={layersReel || isTweetCardStyle ? undefined : headlineColors}
             color={config.headlineColor || ""}
             onColor={(hex) => { config.headlineColor = hex; triggerAutoSave(); }}
           />
@@ -1122,6 +1166,7 @@
           </details>
         </section>
 
+        {#if !isTweetCardStyle}
         <section class="ins-section" data-task="kategori" on:focusin={() => selectClassic("badge")}>
           <div class="ins-heading">
             <h3>Kategori</h3>
@@ -1159,6 +1204,7 @@
             <span class="text-muted-foreground text-xs">Teks kecil pada bar berita, bila template memakainya.</span>
           </label>
         </section>
+        {/if}
         {/if}
       </div>
 

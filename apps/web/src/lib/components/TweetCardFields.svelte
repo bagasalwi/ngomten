@@ -9,11 +9,13 @@
    * The Tweet template's page fields: "Ambil tweet" fills the account (name, username, avatar,
    * badge), the text, the photo and the counts from the real post; each stays editable.
    */
-  let { content, contentId, sourceUrl = "", onField, onApply }: {
+  let { content, contentId, sourceUrl = "", photos = true, onField, onApply }: {
     content: Record<string, any>;
     contentId: string;
     /** The content's own link: an X link is offered when the page has none yet. */
     sourceUrl?: string;
+    /** Import the tweet's photos into the content's images (image template); a reel keeps its video. */
+    photos?: boolean;
     onField: (key: string, value: string) => void;
     onApply: (patch: Record<string, unknown>, assets: any[]) => void;
   } = $props();
@@ -28,7 +30,7 @@
     if (!parseTweetUrl(link)) { fetchError = "Tempel link tweet, misalnya https://x.com/akun/status/123…"; return; }
     fetching = true;
     try {
-      const response = await fetch(`/api/content/${contentId}/tweet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link }) });
+      const response = await fetch(`/api/content/${contentId}/tweet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link, photos }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || payload.message || "Tweet belum bisa diambil.");
       onApply({ ...payload.fields, ...(payload.imageAssetId ? { image: payload.imageAssetId } : {}) }, payload.assets || []);

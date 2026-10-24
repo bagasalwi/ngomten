@@ -232,6 +232,11 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Suka); the title field is "Teks tweet". The card keeps X's look: theme (Terang · Redup · Gelap)
   and the counts row live in Warna; there is no category, summary or source line. Content made
   from an X link with the Tweet template is filled by the worker; the avatar travels as a data URI.
+- **Reels Card → Gaya kartu** (Judul and Kartu tasks): two radio cards, Editorial (badge, judul,
+  sumber, footer) and Tweet (post asli dari X). Tweet shows the same Link tweet + "Ambil tweet" and
+  account fields (no photos imported: the reel keeps its video), Tema kartu and the counts toggle;
+  the title becomes "Teks tweet" and Kategori, Rangkuman and Sumber hide. The card keeps its place
+  (lowered to 860 px from the bottom at most) and the video plays behind it.
 
 ### Downloads
 - A rendered output downloads from `/api/outputs/<id>/download` (one file, or a ZIP of slides);
