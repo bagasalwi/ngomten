@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-24 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates)
+updated: 2026-10-28 (held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Rilis minggu ini)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -427,6 +427,28 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   does beside a drawn publish card, one column under 760 px), Templates (dark band), Try (waitlist).
 - When the app gains a feature people would choose it for, add it to Features or Publishing in the
   same change; keep the template count in the Templates head current.
+
+## 12e. Rilis minggu ini
+
+- A card on `/sources` (workspace admin), under "Sumber yang dipantau": `WeeklyReleasesCard`. Header
+  with the title, one sentence (what the draft holds, "Tidak ada yang dipublikasikan otomatis") and a
+  StatusBadge Aktif/Mati. Fields: the "Buat otomatis setiap minggu" switch row (as in Link in bio),
+  then Template carousel (only the workspace's enabled carousels with a photo on every page), Jumlah
+  anime (3–15, default 8), Judul anime (Romaji/Inggris), Hari dibuat, Jam (WIB) and "Lewati sekuel",
+  with one hint line saying where the data comes from (AniList, TV and ONA, most popular, adult
+  content always left out).
+- A muted status box (`bg-muted/40 rounded-lg border`, `aria-live`): "Berikutnya: Senin, 3 Nov 07.00
+  WIB" (or how to make one now), then the latest weeks: range, StatusBadge (N anime · Sedang dibuat ·
+  Tidak ada anime · Gagal · Draft dihapus), "Buka draft", the error in red.
+- Footer: outline **Buat sekarang** (left; spinner "Membuat…" while the worker runs, the page watches
+  the week until it ends and toasts "Draft dibuat" with "Buka"), and Batalkan + Simpan (sm) with the
+  amber "Belum disimpan" dot while the form differs. A week whose draft still exists answers with a
+  toast "Draft minggu ini sudah ada di Konten" + "Buka", never a second draft.
+- The draft: content "Tayang minggu ini · 26 Okt–1 Nov 2026" (Konten meta "Otomatis"), one carousel:
+  cover, a page per anime in airing order (title, "Senin, 27 Okt · 22.00 WIB", episode, studio and
+  genres, the AniList cover as a content image; classic designs put day + time in the badge) and a
+  closing page ("Mau nonton yang **mana** dulu?", "Follow @handle"). It stays Draft; the caption is
+  written in the editor from the list in the source text.
 
 ## 13. Do / Don't
 

@@ -89,6 +89,10 @@ export const JobType = {
   SOURCE_MONITOR_POLL: "source-monitor.poll",
   /** Bedah: read a content's source article, check it on the web, fill its pages and its brief. */
   CONTENT_BEDAH: "content.bedah",
+  /** Rilis minggu ini: a self-rescheduling job that runs the workspaces whose weekly time has come. */
+  WEEKLY_RELEASES_POLL: "weekly-releases.poll",
+  /** Rilis minggu ini for one workspace and week ("Buat sekarang", payload { workspaceId, weekKey }). */
+  WEEKLY_RELEASES_CREATE: "weekly-releases.create",
   PUBLICATION_INSTAGRAM: "publication.instagram",
   PUBLICATION_FACEBOOK: "publication.facebook",
   PUBLICATION_TIKTOK: "publication.tiktok",

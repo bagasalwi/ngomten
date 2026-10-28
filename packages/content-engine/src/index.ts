@@ -23,6 +23,7 @@ export * from "./source-drafts-topics";
 export * from "./image-slots";
 export * from "./workspaces";
 export * from "./render-leases";
+export * from "./weekly-releases";
 import { fillEmptyImageSlots } from "./image-slots";
 import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 

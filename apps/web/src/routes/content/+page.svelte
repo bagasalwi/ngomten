@@ -464,7 +464,7 @@
                   <span class="grid min-w-0 gap-0.5">
                     <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{content.title}</strong>
                     <span class="text-muted-foreground truncate text-[13px] max-sm:hidden">
-                      <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:")}{" · "}<span title="Dibuat otomatis dari Sumber otomatis">Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
+                      <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
                     </span>
                     <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:hidden">
                       <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />

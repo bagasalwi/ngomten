@@ -5,6 +5,7 @@
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
+  import WeeklyReleasesCard from "$lib/components/WeeklyReleasesCard.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
@@ -311,6 +312,8 @@
       </ul>
     {/if}
   </Card.Root>
+
+  <WeeklyReleasesCard overview={data.weeklyReleases} setupError={data.weeklySetupError} />
 
   <Card.Root role="region" aria-labelledby="sources-help-heading">
     <Card.Header><Card.Title id="sources-help-heading" class="text-base">Cara kerja</Card.Title></Card.Header>
