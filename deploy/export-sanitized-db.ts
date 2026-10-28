@@ -76,6 +76,11 @@ export function sanitizeRow(table: string, row: Record<string, any>, secrets: st
   if (table === 'social_accounts') {
     clean.credential_data = '{}'; clean.credential_expires_at = null; clean.is_active = 0;
   }
+  // Push subscriptions reach real phones: a restored copy (preview) must never notify them. Blank
+  // keys make the sender delete each row the first time it would be used.
+  if (table === 'push_subscriptions') {
+    clean.endpoint = 'https://push.invalid/sanitized'; clean.p256dh = ''; clean.auth = '';
+  }
   if (table === 'app_settings' && secretKey.test(row.key)) clean.value = '""';
   if (['jobs', 'renders', 'publications'].includes(table) && ['pending', 'queued', 'running', 'processing', 'rendering', 'scheduled', 'publishing', 'retrying'].includes(row.status)) {
     clean.status = 'failed'; clean.error = 'Disabled in sanitized snapshot; recreate explicitly after restore.';

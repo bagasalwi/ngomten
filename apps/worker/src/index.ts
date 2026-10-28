@@ -30,6 +30,7 @@ import { defaultBedahDeps, runBedah } from "./bedah";
 import { fillTweetOutputs } from "./tweet-fill";
 import { createWeeklyReleaseDeps, runWeeklyRelease, runWeeklyReleasesPoll } from "./weekly-releases";
 import { bootstrapWeeklyReleasesPoll } from "@mokusocial/content-engine";
+import { notifyAfterJob } from "./push-events";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -154,6 +155,8 @@ export class JobWorker {
         .where(eq(schema.jobs.id, job.id));
 
       console.log(`[JobWorker] Job ${job.id} completed successfully.`);
+      // Push notifications (Konten siap, Render selesai): in the background, never fails the job.
+      notifyAfterJob(job.type, job.payload, true);
       return true;
     } catch (err: any) {
       console.error(`[JobWorker] Job ${job.id} failed:`, err);
@@ -193,6 +196,8 @@ export class JobWorker {
             : new Date(Date.now() + job.attempt * 5000),
         })
         .where(eq(schema.jobs.id, job.id));
+      // Only once it gave up (Konten gagal diproses, Render gagal); a retry that works says "selesai".
+      if (isExhausted) notifyAfterJob(job.type, job.payload, false);
 
       return true;
     }

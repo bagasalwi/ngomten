@@ -7,6 +7,7 @@ import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspace } from "$lib/server/workspace";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
 import { accountRow, readSecret, type InstagramSecret } from "$lib/server/social-accounts";
+import { accountNeedsLoginEvent, notifyPush } from "@mokusocial/content-engine/src/push";
 
 /**
  * POST { q } — Instagram's music search with the workspace's Instagram session (the composer's
@@ -31,6 +32,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   if (result.settings) await db.update(schema.socialAccounts).set({ secretData: encryptSecret({ ...secret, settings: result.settings }) }).where(eq(schema.socialAccounts.id, account.id));
   if (result.needsLogin) {
     await db.update(schema.socialAccounts).set({ status: "needs_login", statusMessage: result.message || null, updatedAt: new Date() }).where(eq(schema.socialAccounts.id, account.id));
+    // The account was working until now (needs_login answers 409 above): tell the admins once.
+    void notifyPush(accountNeedsLoginEvent({ id: account.id, workspaceId: workspace.id, platform: "instagram", username: account.username }));
   }
   return json(result.ok ? { tracks: result.tracks } : { tracks: [], error: result.message || "Pencarian musik gagal." }, { status: result.ok ? 200 : 502 });
 };

@@ -4,6 +4,15 @@
 		<meta charset="utf-8" />
 		<link rel="icon" href="/favicon.png" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Installable app (share target, push): static/manifest.webmanifest, icons in static/icons. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Mokusocial" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- The app bar's colour (--background); the theme script below switches it for dark mode. -->
+    <meta name="theme-color" content="#ffffff" />
     <title>Mokusocial — Content Production & Publishing</title>
     <!-- Inter and JetBrains Mono, self-hosted with Google's own files and rules (scripts/mirror-google-fonts.ts). -->
     <link href="/fonts/google/app.css" rel="stylesheet">
@@ -21,6 +30,8 @@
           var dark = mode === 'dark' || ((!mode || mode === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
           root.classList.toggle('dark', dark);
           root.style.colorScheme = dark ? 'dark' : 'light';
+          var themeColor = document.querySelector('meta[name="theme-color"]');
+          if (themeColor) themeColor.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
         } catch (_) {}
       })();
     </script>

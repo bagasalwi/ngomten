@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -158,6 +158,7 @@ App-level building blocks:
 | Save / share a render (phones) | `ShareRenderDialog` (`publish/`, `start()` from a tap) + `$lib/share-render` |
 | Record a post made by hand | `MarkPostedDialog` (`publish/`) |
 | Publication state of one output | `PublicationBadge` (`publish/`), text from `$lib/publication-summary` |
+| Paste a link from the clipboard | `PasteLinkButton` (outline "Tempel", first link of the clipboard; see §12g) |
 
 ### Buttons
 - `Button` default (ink) for the one main action of a view; `variant="outline"` for ordinary
@@ -598,6 +599,49 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   genres, the AniList cover as a content image; classic designs put day + time in the badge) and a
   closing page ("Mau nonton yang **mana** dulu?", "Follow @handle"). It stays Draft; the caption is
   written in the editor from the list in the source text.
+
+## 12g. App di HP: Pasang, Bagikan, Notifikasi
+
+- **Installable app**: `static/manifest.webmanifest` (name/short_name "Mokusocial", `display:
+  standalone`, `start_url` /dashboard, white background/theme, the serif italic "M" monogram on ink
+  in `static/icons/`: 192/512, maskable 192/512 with the letter inside the safe circle,
+  `apple-touch-icon` 180, `badge-96` white on transparent for Android's status bar). `app.html`
+  links it with `theme-color` (white, `#0a0a0a` in dark; the theme script and ModeWatcher keep it
+  in step). New icons: same monogram, PNG, a few KB each.
+- **Service worker** (`src/service-worker.ts`, registered once by the root layout via `$lib/pwa`):
+  push and notification taps only. **No fetch handler, no caches**: pages, scripts and API answers
+  always come from the network, so a deploy is never hidden behind an old build. Do not add
+  offline caching to it.
+- **Bagikan → Mokusocial** (`share_target`, GET `/share?title=&text=&url=`): the first http(s) link
+  in url, text, then title (`firstLink` in `$lib/share-link`; a bare x.com/tiktok.com address gets
+  https). Signed out: login, then back to the same share. One centered `max-w-xl` card: "Buat
+  konten dari link ini?" with the workspace in the description; the link as a muted row (platform
+  icon tile, "Post X" / "Video TikTok" / "Artikel · Site", the URL in mono, truncated); "Tentang
+  apa?" (Opsional); **Jadi** — a native select grouped Reels / Carousel / Gambar tunggal, starting
+  at the workspace's usual reel template (its first "Sering dipakai" video template, else the
+  plain default; templates in Sering dipakai order like every picker; articles start as Carousel); Batal (ghost) and **Mulai** (sparkles, "Menyimpan sumber…" while it works). It posts
+  to `/api/content` exactly like Buat konten → Link (the plain default sends no plan) and opens the
+  new content (`?output=`, `?existing=1`). No link, or a link that cannot be used (YouTube,
+  Instagram, a profile): `Empty` with the reason, **Tempel link** (outline) and **Buat konten**.
+- **Tempel** (`PasteLinkButton`): outline button with `clipboard-paste` that reads the clipboard
+  after a tap and takes its first link (next to the link field on Buat konten, on the empty share
+  page). It is the iPhone path: iOS gives web apps no share target (copy the post's link, Tempel),
+  or a Shortcut that opens `/share?url=…`. Hidden where the browser cannot read the clipboard.
+- **Notifikasi** (`/notifications`, account menu item "Notifikasi" with `bell`, only when the
+  server has VAPID keys): "Perangkat ini" card with a StatusBadge (Aktif · Mati · Diblokir ·
+  Belum bisa) → **Aktifkan notifikasi** (the browser asks for permission only after this tap) →
+  one Switch row per type (Konten siap · Render selesai atau gagal · Post tayang atau gagal ·
+  Akun perlu login ulang, the last for workspace admins), ghost "Matikan di perangkat ini" and
+  outline **Kirim tes**. iPhone Safari outside the home screen gets an Alert: notifications work
+  after "Tambahkan ke Layar Utama" (iOS 16.4+). "Perangkat lain" lists the account's other browsers
+  (label like "Chrome · Android", "Aktif sejak …", Hapus). A card "Bagikan link ke Mokusocial"
+  explains installing (Chrome's install prompt as "Instal aplikasi" when offered).
+- **Notification copy**: title = the content's title (or "Akun perlu login ulang"); the body starts
+  with the event: "Konten siap. Cek desain dan caption-nya.", "Render selesai · <output>. Siap
+  diunduh atau dipublikasikan.", "Render gagal · <output>. Buka editor untuk mencoba lagi.",
+  "Post tayang di Instagram @akun.", "Post gagal di TikTok @akun. <alasan>", "Post perlu dicek …".
+  A tap switches to the event's workspace and opens the content (`?output=` for renders), Publikasi
+  or Akun publikasi. Same tag = the newer notification replaces the older one.
 
 ## 13. Do / Don't
 

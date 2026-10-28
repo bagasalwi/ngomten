@@ -10,6 +10,8 @@ const config = {
     alias: {
       $lib: "src/lib",
     },
+    // src/service-worker.ts (push only, no caching) is registered by the root layout ($lib/pwa).
+    serviceWorker: { register: false },
   },
 };
 

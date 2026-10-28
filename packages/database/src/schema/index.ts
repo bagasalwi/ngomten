@@ -603,3 +603,28 @@ export const weeklyReleaseRuns = mysqlTable("weekly_release_runs", {
   uniqueIndex("weekly_release_runs_week_idx").on(table.workspaceId, table.kind, table.weekKey),
   index("weekly_release_runs_workspace_idx").on(table.workspaceId, table.createdAt),
 ]);
+
+/**
+ * Push notifications (0040): one row per browser a person turned notifications on in. The
+ * endpoint (push service address) and keys come from the browser's PushSubscription; endpoint_hash
+ * (sha256 hex) keeps one row per browser. preferences: { content, render, publication, account }.
+ */
+export const pushSubscriptions = mysqlTable("push_subscriptions", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  userId: varchar("user_id", { length: 128 }).references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }).notNull(),
+  /** The workspace that was open when it was turned on (shown in the device list only). */
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "set null" }),
+  endpoint: text("endpoint").notNull(),
+  endpointHash: varchar("endpoint_hash", { length: 64 }).notNull(),
+  p256dh: varchar("p256dh", { length: 255 }).notNull(),
+  auth: varchar("auth", { length: 64 }).notNull(),
+  /** A short label from the user agent: "Chrome · Android". */
+  userAgent: varchar("user_agent", { length: 120 }),
+  preferences: json("preferences").$type<Record<string, boolean>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  lastSuccessAt: timestamp("last_success_at"),
+}, (table) => [
+  uniqueIndex("push_subscriptions_endpoint_idx").on(table.endpointHash),
+  index("push_subscriptions_user_idx").on(table.userId),
+]);
