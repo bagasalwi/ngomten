@@ -1,5 +1,6 @@
 import { db, schema } from "@mokusocial/database";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { fileStem, renderFileStem } from "../file-names";
 
 /**
  * The finished files of an output: its active render batch (legacy renders without an active id
@@ -28,12 +29,8 @@ export interface OutputDownload {
 type OutputRow = { id: string; contentId: string; contentTitle: string | null; name: string | null; type: string; status: string | null; activeRenderId: string | null; config: unknown; createdAt: Date | null };
 type AssetRow = { outputId: string | null; renderId: string | null; position: number | null; storageKey: string; mimeType: string; type: string; originalFilename: string | null; createdAt: Date | null };
 
-/** Safe base filename from an output name. */
-export function fileStem(name: string, fallback: string): string {
-  const stem = name.replace(/\.(mp4|webm|png|jpe?g|zip)$/i, "").normalize("NFKC")
-    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/g, "").slice(0, 120).trim();
-  return stem || fallback;
-}
+/** Safe base filename from an output name (shared with the editor's Simpan / Bagikan). */
+export { fileStem };
 
 function downloadsFor(output: OutputRow, assets: AssetRow[]): OutputDownload | null {
   const renders = assets.filter((asset) => asset.outputId === output.id);
@@ -46,8 +43,7 @@ function downloadsFor(output: OutputRow, assets: AssetRow[]): OutputDownload | n
   const config = (output.config || {}) as Record<string, unknown>;
   const kind = isVideo ? "video" : config.imageMode === "single" || active.length === 1 ? "image" : "carousel";
   // "<content title> - <output name>": downloads from the list stay apart in a folder.
-  const title = fileStem(output.contentTitle || "", "").slice(0, 80).trim();
-  const stem = fileStem([title, output.name || ""].filter(Boolean).join(" - "), `${isVideo ? "video" : "slide"}-${output.id}`);
+  const stem = renderFileStem(output.contentTitle, output.name, `${isVideo ? "video" : "slide"}-${output.id}`);
   const chosen = isVideo ? active.slice(0, 1) : active;
   const short = fileStem(output.name || "", isVideo ? "Video" : "Slide");
   const files = chosen.map((asset, index) => {

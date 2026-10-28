@@ -304,7 +304,7 @@
       <a href={chrome.backHref} class="{buttonVariants({ size: "icon" })} studio-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
       <div class="studio-header__title">
         <h1 title={chrome.title}>{chrome.title}</h1>
-        <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}</p>
+        <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}{#if chrome.badge}<span class="studio-header__badge-line"><RenderSnippet snippet={chrome.badge} /></span>{/if}</p>
       </div>
       <div class="studio-header__actions">
         {#if chrome.onCaption && !captionTask}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
@@ -315,6 +315,7 @@
           {/each}
         </MoreMenu>
         <slot name="menu" />
+        {#if chrome.badge}<div class="studio-header__badge"><RenderSnippet snippet={chrome.badge} /></div>{/if}
         <div class="studio-header__primary"><slot name="action" /></div>
       </div>
     </header>
@@ -550,6 +551,15 @@
   .studio-header__actions :global(:is(button, a[data-slot="button"])) { padding-inline: .875rem; font-size: .875rem; }
   .studio-header__actions :global(.more-menu__trigger) { min-width: var(--header-button); padding-inline: .75rem; }
   .studio-header__actions :global(:is(button, a)[data-size="icon"]) { width: var(--header-button); min-width: var(--header-button); padding: 0; }
+  /* Publication badge: beside the primary action where the header has room, else in the title line. */
+  .studio-header__badge { display: none; }
+  .studio-header__badge-line { display: inline-flex; flex-shrink: 0; margin-left: .15rem; }
+  .studio-header .studio-header__badge-line :global(button) { height: auto; min-height: 0; padding: 0; border-radius: 999px; }
+  .studio-header .studio-header__badge :global(button) { padding-inline: .125rem; }
+  @media (min-width: 1440px) {
+    .studio-header__badge { display: flex; }
+    .studio-header__badge-line { display: none; }
+  }
   .studio-template-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
   .studio-template-tools:empty { display: none; }
   @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }

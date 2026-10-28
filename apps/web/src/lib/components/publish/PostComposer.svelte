@@ -12,7 +12,7 @@
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
-  import { flattenForTiktok, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
+  import { flattenForTiktok, INSTAGRAM_CAROUSEL_PAUSED, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string; metadata?: Record<string, any> | null };
   type FacebookPage = { id: string; name: string; type: "PAGE" | "USER" };
@@ -35,6 +35,7 @@
     busy = false,
     notify = true,
     onCreated,
+    onShare = undefined,
   }: {
     accounts: Account[];
     files: Facts[];
@@ -49,6 +50,8 @@
     /** Show the "queued / scheduled" toast (the editor dialog shows its own, with a link). */
     notify?: boolean;
     onCreated: (post: { id: string }, scheduled: boolean) => void | Promise<void>;
+    /** The editor's Simpan / Bagikan, offered where Instagram carousels are paused (post it by hand instead). */
+    onShare?: () => void;
   } = $props();
 
   const igAccount = $derived(accounts.find((a) => a.platform === "instagram" && a.status !== "disconnected") || null);
@@ -435,7 +438,13 @@
         <Alert.Root variant="destructive">
           <Icon name="alert-triangle" />
           <Alert.Title>Belum bisa dikirim</Alert.Title>
-          <Alert.Description><ul class="list-disc ps-4">{#each [...serverProblems, ...igProblems, ...ttProblems, ...(igExtrasProblem ? [igExtrasProblem] : []), ...(scheduleProblem ? [scheduleProblem] : [])] as problem}<li>{problem}</li>{/each}</ul></Alert.Description>
+          <Alert.Description>
+            <ul class="list-disc ps-4">{#each [...serverProblems, ...igProblems, ...ttProblems, ...(igExtrasProblem ? [igExtrasProblem] : []), ...(scheduleProblem ? [scheduleProblem] : [])] as problem}<li>{problem}</li>{/each}</ul>
+            {#if onShare && igProblems.includes(INSTAGRAM_CAROUSEL_PAUSED)}
+              <!-- Paused carousel: save the pages to the phone or share them to Instagram, then mark it as posted. -->
+              <Button size="sm" variant="outline" class="text-foreground mt-2" onclick={() => onShare?.()}><Icon name="share" />Simpan / Bagikan</Button>
+            {/if}
+          </Alert.Description>
         </Alert.Root>
       {:else if warnings.length}
         <Alert.Root class="border-amber-500/50"><Icon name="info" /><Alert.Description>{warnings.join(" ")}</Alert.Description></Alert.Root>

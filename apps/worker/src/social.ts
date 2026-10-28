@@ -158,7 +158,8 @@ const TERMINAL: TargetStatus[] = ["published", "failed", "needs_action", "cancel
 export const databaseSocialRepo: SocialRepo = {
   async load(publicationId) {
     const [target] = await db.select().from(schema.publications).where(eq(schema.publications.id, publicationId)).limit(1);
-    if (!target?.postId) return null;
+    // A manual mark (posted by hand) has no account and is never sent.
+    if (!target?.postId || !target.socialAccountId) return null;
     const [post] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.id, target.postId)).limit(1);
     const [account] = await db.select().from(schema.socialAccounts).where(eq(schema.socialAccounts.id, target.socialAccountId)).limit(1);
     if (!post || !account) return null;

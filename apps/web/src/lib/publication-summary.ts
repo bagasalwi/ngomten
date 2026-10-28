@@ -1,0 +1,138 @@
+/**
+ * Where a content (or one output) stands on social media, in the words the UI uses: Konten's
+ * Publikasi column ("Tayang · Instagram (manual)") and the editor's badge ("Sudah diposting ·
+ * IG 19.40", "Terjadwal 19.00 · Instagram"). Client-safe: the server summary
+ * (`$lib/server/content-publications`) and the pages share it.
+ */
+/** StatusBadge tones (kept here so the server can use this module without Svelte files). */
+export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+export interface PublicationSummary {
+  /** Posts that went live, and the latest time one did. */
+  published: number;
+  lastPublishedAt: string | null;
+  /** Posts waiting for their time, the next one and its platform. */
+  scheduled: number;
+  nextScheduledAt: string | null;
+  nextScheduledPlatform: string | null;
+  failed: number;
+  /** Platforms with a live post, in the order they appear. */
+  platforms: string[];
+  /** Of those, the ones only marked by hand ("Tandai sudah diposting"). */
+  manual: string[];
+}
+
+export interface PublicationRowLike {
+  contentId?: string | null;
+  platform: string;
+  status: string;
+  scheduledAt: Date | string | null;
+  publishedAt: Date | string | null;
+  /** publications.settings: `{ manual: true }` for a mark made by hand (JSON text from MariaDB). */
+  settings?: unknown;
+}
+
+const PUBLISHED = new Set(["published", "success", "posted"]);
+const WAITING = new Set(["pending", "scheduled", "queued", "publishing", "processing"]);
+const FAILED = new Set(["failed", "error", "needs_action"]);
+const iso = (value: Date | string | null | undefined) => (value ? new Date(value).toISOString() : null);
+
+function settingsOf(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return {}; }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** A publication recorded with "Tandai sudah diposting" (no account, posted by hand). */
+export function isManualPublication(row: { settings?: unknown }): boolean {
+  return settingsOf(row.settings).manual === true;
+}
+
+const emptySummary = (): PublicationSummary => ({ published: 0, lastPublishedAt: null, scheduled: 0, nextScheduledAt: null, nextScheduledPlatform: null, failed: 0, platforms: [], manual: [] });
+
+function add(summary: PublicationSummary, row: PublicationRowLike, manualOnly: Map<string, boolean>) {
+  const status = row.status.toLowerCase();
+  if (PUBLISHED.has(status)) {
+    summary.published++;
+    const at = iso(row.publishedAt);
+    if (at && (!summary.lastPublishedAt || at > summary.lastPublishedAt)) summary.lastPublishedAt = at;
+    if (!summary.platforms.includes(row.platform)) summary.platforms.push(row.platform);
+    manualOnly.set(row.platform, (manualOnly.get(row.platform) ?? true) && isManualPublication(row));
+  } else if (WAITING.has(status)) {
+    summary.scheduled++;
+    const at = iso(row.scheduledAt);
+    if (at && (!summary.nextScheduledAt || at < summary.nextScheduledAt)) { summary.nextScheduledAt = at; summary.nextScheduledPlatform = row.platform; }
+    if (!summary.nextScheduledPlatform) summary.nextScheduledPlatform = row.platform;
+  } else if (FAILED.has(status)) summary.failed++;
+}
+
+/** One summary per key (the content by default); rows without a key are left out. */
+export function summarizePublications(rows: PublicationRowLike[], keyOf: (row: PublicationRowLike) => string | null | undefined = (row) => row.contentId): Map<string, PublicationSummary> {
+  const result = new Map<string, PublicationSummary>();
+  const manual = new Map<string, Map<string, boolean>>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (!key) continue;
+    const summary = result.get(key) ?? emptySummary();
+    const manualOnly = manual.get(key) ?? new Map<string, boolean>();
+    add(summary, row, manualOnly);
+    result.set(key, summary);
+    manual.set(key, manualOnly);
+  }
+  for (const [key, summary] of result) summary.manual = summary.platforms.filter((platform) => manual.get(key)?.get(platform));
+  return result;
+}
+
+/** The summary of one group of rows (an output's), or null without any. */
+export function summarizeRows(rows: PublicationRowLike[]): PublicationSummary | null {
+  return summarizePublications(rows, () => "all").get("all") ?? null;
+}
+
+export const PLATFORM_NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
+/** Short names for the editor's badge. */
+const PLATFORM_SHORT: Record<string, string> = { instagram: "IG", facebook: "FB", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
+const ZONE = "Asia/Jakarta";
+const dayOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: ZONE });
+
+/**
+ * "19.40" today (with `today`), "28 Okt 19.40" this year, "28 Okt 2025 19.40" before (WIB, as
+ * DESIGN.md §9 writes times).
+ */
+export function formatPublicationTime(value: string | Date, now = new Date(), { today = false } = {}): string {
+  const date = new Date(value);
+  const time = date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: ZONE });
+  if (today && dayOf(date) === dayOf(now)) return time;
+  const sameYear = date.toLocaleDateString("en-CA", { year: "numeric", timeZone: ZONE }) === now.toLocaleDateString("en-CA", { year: "numeric", timeZone: ZONE });
+  const day = date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: ZONE });
+  return `${day} ${time}`;
+}
+
+const platformList = (summary: PublicationSummary) => summary.platforms
+  .map((platform) => `${PLATFORM_NAME[platform] || platform}${summary.manual.includes(platform) ? " (manual)" : ""}`).join(", ");
+
+/** Konten's Publikasi column: live wins over scheduled over failed. */
+export function publicationState(summary: PublicationSummary | null | undefined, now = new Date()): { tone: StatusTone; label: string; detail: string } | null {
+  if (!summary) return null;
+  if (summary.published) return { tone: "success", label: "Tayang", detail: [platformList(summary), summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now) : ""].filter(Boolean).join(" · ") };
+  if (summary.scheduled) return { tone: "info", label: "Terjadwal", detail: summary.nextScheduledAt ? formatPublicationTime(summary.nextScheduledAt, now) : `${summary.scheduled} antre` };
+  if (summary.failed) return { tone: "danger", label: "Gagal", detail: `${summary.failed} posting gagal` };
+  return null;
+}
+
+/** The editor's badge near the primary action: "Sudah diposting · IG 19.40", "Terjadwal 19.00 · Instagram". */
+export function publicationBadge(summary: PublicationSummary | null | undefined, now = new Date()): { tone: StatusTone; label: string; title: string } | null {
+  if (!summary) return null;
+  if (summary.published) {
+    const where = summary.platforms.map((platform) => PLATFORM_SHORT[platform] || platform).join(", ");
+    const at = summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now, { today: true }) : "";
+    return { tone: "success", label: ["Sudah diposting", [where, at].filter(Boolean).join(" ")].filter(Boolean).join(" · "), title: `Tayang di ${platformList(summary)}` };
+  }
+  if (summary.scheduled) {
+    const at = summary.nextScheduledAt ? ` ${formatPublicationTime(summary.nextScheduledAt, now, { today: true })}` : "";
+    const where = summary.nextScheduledPlatform ? ` · ${PLATFORM_NAME[summary.nextScheduledPlatform] || summary.nextScheduledPlatform}` : "";
+    return { tone: "info", label: `Terjadwal${at}${where}`, title: `${summary.scheduled} post menunggu jadwal` };
+  }
+  if (summary.failed) return { tone: "danger", label: "Gagal diposting", title: `${summary.failed} posting gagal. Lihat di Publikasi.` };
+  return null;
+}

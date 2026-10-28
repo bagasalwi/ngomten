@@ -302,6 +302,7 @@ export const socialPosts = mysqlTable("social_posts", {
 
 // 12. publications — one target of a social post (a platform account), with its own status:
 // queued | processing | published | failed | needs_action | cancelled.
+// A manual mark ("Tandai sudah diposting", 0041) is published with settings.manual and no account.
 export const publications = mysqlTable("publications", {
   id: varchar("id", { length: 128 }).primaryKey(),
   workspaceId: varchar("workspace_id", { length: 128 }),
@@ -309,9 +310,9 @@ export const publications = mysqlTable("publications", {
   contentId: varchar("content_id", { length: 128 }).references(() => contents.id, { onDelete: "cascade" }),
   outputId: varchar("output_id", { length: 128 }).references(() => contentOutputs.id, { onDelete: "cascade" }),
   captionId: varchar("caption_id", { length: 128 }).references(() => captions.id),
+  /** Null for a manual mark (posted by hand, 0041). */
   socialAccountId: varchar("social_account_id", { length: 128 })
-    .references(() => socialAccounts.id, { onDelete: "cascade" })
-    .notNull(),
+    .references(() => socialAccounts.id, { onDelete: "cascade" }),
   platform: varchar("platform", { length: 64 }).notNull(),
   status: varchar("status", { length: 64 }).default("pending").notNull(),
   attempts: int("attempts").default(0).notNull(),

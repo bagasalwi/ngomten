@@ -14,6 +14,11 @@
   import type CarouselEditorType from "$lib/components/CarouselEditor.svelte";
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import PublishDialog from "$lib/components/publish/PublishDialog.svelte";
+  import ShareRenderDialog from "$lib/components/publish/ShareRenderDialog.svelte";
+  import MarkPostedDialog from "$lib/components/publish/MarkPostedDialog.svelte";
+  import PublicationBadge from "$lib/components/publish/PublicationBadge.svelte";
+  import { shareStem } from "$lib/share-render";
+  import { INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
   import ContentHeader from "$lib/components/ContentHeader.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -425,6 +430,12 @@
   let copyFeedback = $state(false);
   // Publikasikan: the composer in a dialog, for the selected output's render.
   let publishOpen = $state(false);
+  // Posting by hand: Simpan / Bagikan (share sheet or files) and Tandai sudah diposting.
+  let shareDialog = $state<ReturnType<typeof ShareRenderDialog>>();
+  let markOpen = $state(false);
+  const setPublications = (publications: any[]) => { data = { ...data, publications }; };
+  /** A download is when a post goes out by hand: offer to record it. */
+  const offerMark = () => toast("Download dimulai", { description: "Sudah diposting? Tandai supaya tercatat di Konten.", duration: 20_000, action: { label: "Tandai sudah diposting", onClick: () => (markOpen = true) } });
 
   async function copyCaption() {
     if (!currentCaption) return;
@@ -519,6 +530,8 @@
     "content.processing_failed": { label: "Pemrosesan gagal", icon: "x-circle" },
     "content.recycled": { label: "Dibuat dari daur ulang", icon: "recycle" },
     "content.approved": { label: "Disetujui", icon: "check-circle" },
+    "content.posted_manually": { label: "Ditandai sudah diposting", icon: "check-circle" },
+    "content.manual_post_removed": { label: "Tanda posting dihapus", icon: "x-circle" },
   };
   const activityOf = (eventType: string) => ACTIVITY[eventType] || { label: eventType, icon: "activity" };
 
@@ -604,6 +617,11 @@
   let currentFormatLabel = $derived(currentOutput?.type === "video"
     ? (currentRenderAssets[0]?.mimeType === "video/webm" ? "WebM" : "MP4")
     : currentRenderFiles.length > 1 ? `${currentRenderFiles.length} PNG` : "PNG");
+  let currentShareKind = $derived<"video" | "carousel" | "image">(currentOutput?.type === "video" ? "video"
+    : currentOutput?.config?.imageMode === "single" || currentRenderAssets.length <= 1 ? "image" : "carousel");
+  // Instagram carousels are paused: a carousel's main action is saving / sharing it (Publikasikan stays in the menu).
+  let shareFirst = $derived(currentShareKind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED);
+  let currentPublications = $derived((data.publications || []).filter((row: any) => row.outputId === currentOutput?.id));
   let currentRenderLabel = $derived(currentOutput?.type === "video"
     ? "Render video"
     : currentOutput?.config?.imageMode === "single" ? "Render gambar" : "Render carousel");
@@ -676,7 +694,11 @@
         // Publish the rendered output in a dialog (the composer opens with it and the caption filled in).
         ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", onSelect: () => { publishOpen = true; } }] : []),
         // On phones Publikasikan is the only header button; the download stays one tap away here.
-        ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; } }] : []),
+        ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; offerMark(); } }] : []),
+        ...(currentRenderFiles.length && currentOutput ? [
+          { label: "Simpan / bagikan", icon: "share", onSelect: () => shareDialog?.start() },
+          { label: "Tandai sudah diposting", icon: "check-circle", onSelect: () => { markOpen = true; } },
+        ] : []),
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
@@ -690,6 +712,7 @@
       backHref: "/content",
       onCaption: openCaption,
       captionPanel: currentOutput ? captionPanel : null,
+      badge: currentOutput && currentPublications.length ? postedBadge : null,
       items: contentMenuItems,
     });
   });
@@ -702,6 +725,8 @@
 </svelte:head>
 
 <svelte:window onkeydown={onWindowKeydown} />
+
+{#snippet postedBadge()}<PublicationBadge publications={currentPublications} onclick={() => (markOpen = true)} />{/snippet}
 
 {#snippet captionPanel()}
     <div class="editor-stack">
@@ -914,7 +939,7 @@
           onSaveTemplateDefault={handleSaveTemplateDefault}
         >
           <svelte:fragment slot="action">
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} onPublish={() => (publishOpen = true)} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
           </svelte:fragment>
         </CarouselEditor>
       {/key}
@@ -940,7 +965,7 @@
           onDownloadPendingRender={downloadPendingRender}
         >
           <svelte:fragment slot="action" let:render>
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} onPublish={() => (publishOpen = true)} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
           </svelte:fragment>
         </CanvaEditor>
       {/key}
@@ -961,7 +986,12 @@
   {/if}
 </div>
 
-{#if currentOutput}<PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} />{/if}
+{#if currentOutput}
+  <PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} onShare={() => shareDialog?.start()} />
+  <ShareRenderDialog bind:this={shareDialog} kind={currentShareKind} stem={shareStem(content.title, currentOutput.name, currentShareKind)} files={currentRenderAssets}
+    cover={currentCoverAsset || null} caption={currentCaption?.renderedContent || ""} onMarkPosted={() => (markOpen = true)} />
+  <MarkPostedDialog bind:open={markOpen} outputId={currentOutput.id} publications={currentPublications} caption={currentCaption?.renderedContent || ""} onChange={setPublications} />
+{/if}
 
 <!-- Ringkasan konten, Sumber and Riwayat aktivitas: dialogs from the Konten menu, over the design. -->
 <Dialog.Root open={infoDialog === "overview"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>

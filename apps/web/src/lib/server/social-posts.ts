@@ -213,11 +213,14 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     id: schema.publications.id, postId: schema.publications.postId, platform: schema.publications.platform, status: schema.publications.status,
     attempts: schema.publications.attempts, postUrl: schema.publications.postUrl, error: schema.publications.error, options: schema.publications.options,
     publishedAt: schema.publications.publishedAt, scheduledAt: schema.publications.scheduledAt, updatedAt: schema.publications.updatedAt,
+    outputId: schema.publications.outputId, settings: schema.publications.settings,
   }).from(schema.publications).where(inArray(schema.publications.postId, posts.map((post) => post.id)));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
     kind: jsonObject(post.media).kind, files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType })),
-    targets: targets.filter((target) => target.postId === post.id).map((target) => ({ ...target, options: jsonObject(target.options) })),
+    // "Tandai sudah diposting": posted by hand, recorded here (no account; Hapus tanda instead of Coba lagi).
+    manual: jsonObject(post.media).manual === true,
+    targets: targets.filter((target) => target.postId === post.id).map(({ settings, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
   }));
 }
 
