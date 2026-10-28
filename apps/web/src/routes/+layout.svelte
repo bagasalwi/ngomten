@@ -19,8 +19,13 @@
   import type { LayoutData } from "./$types";
   import { EMPTY_BRAND } from "@mokusocial/template-engine";
   import { provideWorkspaceBrand } from "$lib/workspace-brand";
+  import { onMount } from "svelte";
+  import { startPwa } from "$lib/pwa";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+  // Installable app: the service worker (push and share target only, no caching) and the install prompt.
+  onMount(startPwa);
 
   // Previews and editors read the workspace brand from context (useWorkspaceBrand).
   const brandStore = provideWorkspaceBrand(untrack(() => data?.brand));
@@ -135,7 +140,7 @@
 
 <svelte:window onkeydown={handleShortcut} />
 <!-- "theme" (light/dark) was the storage key before mode-watcher; app.html carries it over once. -->
-<ModeWatcher defaultMode="system" />
+<ModeWatcher defaultMode="system" themeColors={{ light: "#ffffff", dark: "#0a0a0a" }} />
 <Toaster richColors closeButton position="top-center" />
 <ConfirmHost />
 <UploadTray />

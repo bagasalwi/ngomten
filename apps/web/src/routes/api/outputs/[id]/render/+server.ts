@@ -10,7 +10,7 @@ import { getStorageProvider } from "@mokusocial/storage";
 import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, templateRegistry, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
-  const { workspace } = requireWorkspace(locals);
+  const { user, workspace } = requireWorkspace(locals);
   await outputInWorkspace(params.id, workspace.id);
   const [output] = await db
     .select()
@@ -26,7 +26,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
       .set({ status: "rendering", updatedAt: new Date() })
       .where(eq(schema.contentOutputs.id, output.id));
     try {
-      const job = await contentEngine.enqueueJob(JobType.VIDEO_RENDER, { outputId: output.id });
+      // requestedBy: who gets "Render selesai" (push notifications), with the content's creator.
+      const job = await contentEngine.enqueueJob(JobType.VIDEO_RENDER, { outputId: output.id, requestedBy: user.id });
       return json({ mode: "server", jobId: job.id, outputId: output.id });
     } catch (cause) {
       await db.update(schema.contentOutputs)
@@ -47,7 +48,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     if (output.status === "rendering") throw error(409, "Render carousel sedang berjalan");
     await db.update(schema.contentOutputs).set({ status: "rendering", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
     try {
-      const job = await contentEngine.enqueueJob(JobType.CAROUSEL_RENDER, { outputId: output.id });
+      const job = await contentEngine.enqueueJob(JobType.CAROUSEL_RENDER, { outputId: output.id, requestedBy: user.id });
       return json({ mode: "server", jobId: job.id, outputId: output.id });
     } catch (cause) {
       await db.update(schema.contentOutputs).set({ status: output.status, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));

@@ -2,6 +2,7 @@ import type { LayoutServerLoad } from "./$types";
 import { workspaceBrand } from "@mokusocial/content-engine";
 import { EMPTY_BRAND } from "@mokusocial/template-engine";
 import { waitlistNewCount } from "$lib/server/waitlist";
+import { pushEnabled } from "@mokusocial/content-engine/src/push";
 
 export const load: LayoutServerLoad = async ({ locals }) => {
   const user = locals.user;
@@ -24,5 +25,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
     brand: locals.workspace ? await workspaceBrand(locals.workspace.id) : EMPTY_BRAND,
     /** App Admins: waitlist sign-ups since they last opened the Waitlist page (sidebar badge). */
     waitlistNew: user?.role === "admin" ? await waitlistNewCount(user.id).catch(() => 0) : 0,
+    /** Push notifications are set up on this server (VAPID keys): the account menu shows "Notifikasi". */
+    pushNotifications: pushEnabled(),
   };
 };

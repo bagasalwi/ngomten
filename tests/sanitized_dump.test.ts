@@ -38,6 +38,8 @@ test('accounts cannot authenticate and pending work cannot replay after restore'
   const social = sanitizeRow('social_accounts', { id: 'account', credential_data: 'secret', is_active: 1 }, [], 1);
   expect(social.credential_data).toBe('{}');
   expect(social.is_active).toBe(0);
+  const push = sanitizeRow('push_subscriptions', { id: 'push', endpoint: 'https://fcm.googleapis.com/fcm/send/real', p256dh: 'BKey', auth: 'secret' }, [], 1);
+  expect([push.endpoint, push.p256dh, push.auth]).toEqual(['https://push.invalid/sanitized', '', '']);
   expect(sanitizeRow('jobs', { status: 'pending', payload: '{"contentId":"retained"}' }, [], 1).status).toBe('failed');
   expect(sanitizeRow('jobs', { status: 'completed' }, [], 1).status).toBe('completed');
 });

@@ -13,6 +13,7 @@
   import ThemeRadio from "./ThemeRadio.svelte";
   import WorkspaceSwitcher from "./WorkspaceSwitcher.svelte";
   import { untrack } from "svelte";
+  import { page } from "$app/state";
 
   let {
     groups,
@@ -131,6 +132,13 @@
                 <DropdownMenu.SubTrigger><ThemeIcon />Tema</DropdownMenu.SubTrigger>
                 <DropdownMenu.SubContent class="min-w-36"><ThemeRadio /></DropdownMenu.SubContent>
               </DropdownMenu.Sub>
+              {#if page.data?.pushNotifications}
+                <DropdownMenu.Item>
+                  {#snippet child({ props })}
+                    <a href="/notifications" {...props}><Icon name="bell" />Notifikasi</a>
+                  {/snippet}
+                </DropdownMenu.Item>
+              {/if}
               <DropdownMenu.Item onSelect={() => { sidebar.setOpenMobile(false); onShortcutHelp(); }}><Icon name="zap" />Pintasan keyboard</DropdownMenu.Item>
               <DropdownMenu.Separator />
               <DropdownMenu.Item>

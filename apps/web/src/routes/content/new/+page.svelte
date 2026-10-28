@@ -11,6 +11,7 @@
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
+  import PasteLinkButton from "$lib/components/PasteLinkButton.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -341,7 +342,11 @@
       {:else if mode === "url"}
         <div class="grid gap-2">
           <Label for="sourceUrl">Link post, video, atau artikel</Label>
-          <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://x.com/akun/status/... atau link artikel" aria-invalid={youtubeLink || undefined} aria-describedby="sourceUrl-hint" />
+          <div class="flex gap-2">
+            <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://x.com/akun/status/... atau link artikel" aria-invalid={youtubeLink || undefined} aria-describedby="sourceUrl-hint" />
+            <!-- iPhone has no share target for web apps: copy the post's link, then paste it here. -->
+            <PasteLinkButton onlink={(link) => (sourceUrl = link)} />
+          </div>
           {#if youtubeLink}
             <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
           {:else if articleUrl}

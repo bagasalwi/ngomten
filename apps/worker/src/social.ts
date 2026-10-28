@@ -10,6 +10,7 @@ import {
   decide, decryptSecret, encryptSecret, jsonObject, socialService, SocialServiceError, throttleConfig, throttleWait,
   type ServicePublishResult, type SocialPlatform, type TargetStatus,
 } from "@mokusocial/publishing";
+import { notifySocialEvent, type SocialPushEvent } from "./push-events";
 
 /**
  * Publishing one target (a publication) of a social post, in the worker's social lane.
@@ -38,7 +39,11 @@ export interface SocialRepo {
   queueStoryShare?(bundle: TargetBundle, mediaPk: string): Promise<void>;
 }
 
-export interface SocialDeps { repo: SocialRepo; service: ReturnType<typeof socialService>; now: () => Date; env: Record<string, string | undefined> }
+export interface SocialDeps {
+  repo: SocialRepo; service: ReturnType<typeof socialService>; now: () => Date; env: Record<string, string | undefined>;
+  /** Outcomes for push notifications (push-events.ts); it can never hold up or break a publish. */
+  events?: (event: SocialPushEvent) => void;
+}
 
 const RESTRICTED_PAUSE_MS = 60 * 60_000;
 const PUBLISH_TIMEOUT_MS = 20 * 60_000;
@@ -49,6 +54,10 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   const bundle = await repo.load(payload.publicationId);
   if (!bundle) return "skip:missing";
   const { target, post, account } = bundle;
+  const emit = (event: SocialPushEvent) => { try { deps.events?.(event); } catch { /* notifications never break a publish */ } };
+  const outcome = (kind: "published" | "failed", message?: string, needsCheck = false) => emit({
+    kind, publicationId: target.id, postId: post.id, workspaceId: post.workspaceId, platform: target.platform, username: account.username, options: target.options, message, needsCheck,
+  });
   // Only queued targets run (cancelled, done, or already running ones are left alone).
   if (target.status !== "queued") return `skip:${target.status}`;
   // Rescheduled later: this job was queued for the old time; the new job runs at the new time.
@@ -63,6 +72,7 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   if (INSTAGRAM_CAROUSELS_PAUSED && platform === "instagram" && target.options?.kind === "carousel") {
     await repo.updateTarget(target.id, { status: "failed", error: INSTAGRAM_CAROUSEL_PAUSED });
     await repo.settlePost(post.id);
+    outcome("failed", INSTAGRAM_CAROUSEL_PAUSED);
     return "fail:carousel-paused";
   }
   if (!account.secretData || account.status === "needs_login" || account.status === "disconnected") {
@@ -130,6 +140,10 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   const decision = decide(platform, result, attempt, deps.now());
   await repo.updateAccount(account.id, { lastUsedAt: deps.now() });
   if (decision.account) await repo.updateAccount(account.id, { status: decision.account, statusMessage: decision.message || null });
+  // "Akun perlu login ulang": once, when a working account's session ends (held targets stop earlier).
+  if (decision.account === "needs_login" && account.status !== "needs_login") {
+    emit({ kind: "account_needs_login", account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username } });
+  }
   if (decision.target === "published") {
     await repo.updateTarget(target.id, {
       status: "published", error: null, publishedAt: deps.now(), postUrl: result.result?.url || null, externalPostId: result.result?.id || null,
@@ -148,6 +162,8 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     await repo.updateTarget(target.id, { status: decision.target, error: decision.message || "Gagal dipublikasikan.", ...(decision.account ? { responseMetadata: { held: "account" } } : {}) });
   }
   await repo.settlePost(post.id);
+  if (decision.target === "published") outcome("published");
+  else if (!decision.retryAt) outcome("failed", decision.message || "Gagal dipublikasikan.", decision.target === "needs_action" && !decision.account);
   return `${decision.target}${decision.retryAt ? ":retry" : ""}`;
 }
 
@@ -238,7 +254,7 @@ export const databaseSocialRepo: SocialRepo = {
 };
 
 export function createSocialDeps(): SocialDeps {
-  return { repo: databaseSocialRepo, service: socialService(), now: () => new Date(), env: process.env };
+  return { repo: databaseSocialRepo, service: socialService(), now: () => new Date(), env: process.env, events: notifySocialEvent };
 }
 
 /**
