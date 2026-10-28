@@ -8,7 +8,7 @@ type FileLike = { name: string; type: string; size: number };
 export const EASY_UPLOAD_LIMITS = { files: 10, imageBytes: 20 * 1024 * 1024, videoBytes: 95 * 1024 * 1024, totalBytes: 95 * 1024 * 1024 } as const;
 
 /**
- * /content/new sends big files in pieces (lib/chunked-upload.ts), so a video may be larger there.
+ * Files sent in pieces first (lib/upload, POST/PUT /api/uploads) may be larger: /content/new takes videos up to 300 MB that way.
  * The server still reads a source video into memory once, hence 300 MB rather than more.
  */
 export const PIECED_UPLOAD_LIMITS = { ...EASY_UPLOAD_LIMITS, videoBytes: 300 * 1024 * 1024, totalBytes: 300 * 1024 * 1024 } as const;

@@ -30,7 +30,8 @@ export const LIMITS = {
   socialPost: { windowMs: 60 * 60_000, max: 20 },
   /** Media uploads: 60 per hour per person. */
   socialUpload: { windowMs: 60 * 60_000, max: 60 },
-  chunkedUpload: { windowMs: 60 * 60_000, max: 60 },
+  /** Uploads in pieces started (every file over 5 MB, one per file): 300 per hour per person; resuming one does not count. */
+  chunkedUpload: { windowMs: 60 * 60_000, max: 300 },
   sourceDrafts: { windowMs: 60 * 60_000, max: 60 },
   /** "Saran AI" for Judul: 40 per hour per person (each is one AI call). */
   titleIdeas: { windowMs: 60 * 60_000, max: 40 },

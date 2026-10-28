@@ -9,6 +9,7 @@
   import { createEventDispatcher } from "svelte";
   import { FOOTER_CHOICE_LABELS } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
+  import { uploadBrandingImage } from "$lib/upload";
   // A text footer without its own text shows the workspace brand's Instagram handle.
   const workspaceBrand = useWorkspaceBrand();
 
@@ -26,12 +27,7 @@
     footerUploading = true;
     footerUploadError = "";
     try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("category", "footer");
-      const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || "Gagal mengunggah gambar footer.");
+      const body = await uploadBrandingImage(file, "footer", { failure: "Gagal mengunggah gambar footer." });
       dispatch("change", { footerType: "custom", customFooterUrl: `/api/storage/${body.storageKey}` });
     } catch (error) {
       footerUploadError = error instanceof Error ? error.message : "Gagal mengunggah gambar footer.";

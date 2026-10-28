@@ -1,3 +1,4 @@
+import { uploadBrandingImage as uploadBranding } from "./upload";
 import { EDITORIAL_FONT_OPTIONS, FOOTER_CHOICE_LABELS, LOGO_CHOICE_LABELS, validateBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
 
 export const fontLabel = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.label || id;
@@ -15,13 +16,7 @@ export async function loadBrandKits(fetcher: typeof fetch = fetch): Promise<Bran
   return Array.isArray(body.kits) ? body.kits.filter((kit: any) => kit && typeof kit.id === "string" && !validateBrandKit(kit.config)) : [];
 }
 
-/** Uploads a logo or footer through the existing branding endpoint; returns the storage URL kits accept. */
+/** Uploads a logo or footer through the branding endpoint (lib/upload); returns the storage URL kits accept. */
 export async function uploadBrandingImage(file: File, category: "logo" | "logo-second" | "footer" | string): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("category", category);
-  const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || body.error || "Gagal mengunggah gambar.");
-  return `/api/storage/${body.storageKey}`;
+  return `/api/storage/${(await uploadBranding(file, category)).storageKey}`;
 }

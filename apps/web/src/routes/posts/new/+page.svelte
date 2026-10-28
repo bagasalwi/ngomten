@@ -6,7 +6,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PostComposer from "$lib/components/publish/PostComposer.svelte";
-  import { CHUNKED_FROM_BYTES, uploadInPieces } from "$lib/chunked-upload";
+  import { uploadSocialMedia } from "$lib/upload";
   import type { MediaFacts } from "@mokusocial/shared/src/social-limits";
 
   type Facts = MediaFacts & { storageKey: string; name?: string };
@@ -16,33 +16,26 @@
   let source = $state<"content" | "upload">(untrack(() => (data.selected ? "content" : data.outputs.length ? "content" : "upload")));
   let uploads = $state<Facts[]>([]);
   let uploading = $state(0);
-  /** Percent of the large file being sent in pieces (null when none). */
+  /** Percent of the file being sent (null when none). */
   let uploadPercent = $state<number | null>(null);
   let pickerOpen = $state(false);
   const files = $derived<Facts[]>(source === "content" ? (data.selected?.files || []) : uploads);
 
   async function addFiles(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
-    for (const file of Array.from(input.files || []).slice(0, 20 - uploads.length)) {
+    const picked = Array.from(input.files || []).slice(0, 20 - uploads.length);
+    input.value = "";
+    for (const file of picked) {
       uploading++;
       try {
-        // Big files go up in pieces first (Cloudflare refuses one request over 100 MB).
-        let response: Response;
-        if (file.size > CHUNKED_FROM_BYTES) {
-          uploadPercent = 0;
-          const uploadId = await uploadInPieces(file, (sent, total) => { uploadPercent = Math.floor((sent / total) * 100); });
-          response = await fetch("/api/social/uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uploadId }) });
-        } else {
-          response = await fetch("/api/social/uploads", { method: "POST", body: file });
-        }
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.error || "File gagal diunggah.");
+        // lib/upload: photos shrunk to JPEG, big files in pieces that resume, progress and "Coba lagi" in the tray.
+        uploadPercent = 0;
+        const body = await uploadSocialMedia(file, { onProgress: (value) => { uploadPercent = value; } });
         uploads = [...uploads, { ...body.upload, name: file.name }];
       } catch (error) {
         toast.error(`${file.name}: ${error instanceof Error ? error.message : "gagal diunggah"}`);
       } finally { uploading--; uploadPercent = null; }
     }
-    input.value = "";
   }
 
   const payload = () => (source === "content" ? { outputId: data.selected?.outputId } : { uploads: uploads.map((u) => ({ storageKey: u.storageKey, mimeType: u.mimeType })) });

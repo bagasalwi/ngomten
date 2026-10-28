@@ -3,6 +3,7 @@
   import { ui } from "$lib/ui-classes";
   import { highlightSelection, partForGroup } from "$lib/highlight-selection";
   import { taskForGroup } from "$lib/editor-tasks";
+  import { uploadBrandingImage } from "$lib/upload";
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@mokusocial/template-engine";
   import HexColorControl from "./HexColorControl.svelte";
@@ -28,12 +29,7 @@
     uploading = true;
     uploadError = "";
     try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("category", "logo");
-      const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.storageKey) throw new Error(body.message || "Logo partner gagal diunggah.");
+      const body = await uploadBrandingImage(file, "logo", { failure: "Logo partner gagal diunggah." });
       update("partnerLogoUrl", `/api/storage/${body.storageKey}`);
     } catch (error) {
       uploadError = error instanceof Error ? error.message : "Logo partner gagal diunggah.";
