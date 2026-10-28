@@ -79,13 +79,14 @@ describe("Classic page layouts", () => {
     design: "classic", slideType, content, images, style, imageSlots: true, slideId: "p", logoUrl: "https://e.com/logo.png", brand,
   });
 
-  test("carousel image designs offer them; Single Image and Editorial V1 do not", async () => {
+  test("carousel image designs and Single Image offer them; Editorial V1 does not", async () => {
     const { templateRegistry } = await import("../packages/template-engine/src");
     const types = (id: string) => Object.keys(templateRegistry.get(id)?.slideTypes || {});
     for (const id of ["tmpl_mokultur_white_images", "tmpl_mokultur_spotlight_images", "tmpl_mokultur_cinema_images", "tmpl_mokultur_notes_images", "tmpl_mokultur_news_poster_images"]) {
       expect(types(id)).toEqual(expect.arrayContaining(["twoImage", "grid4", "imageCaption", "quote", "textOnly", "closing"]));
     }
-    expect(types("tmpl_mokultur_single_image")).toEqual(["cover", "textImage", "fullImage"]);
+    // Single Image got every page layout on 24 Oct 2026 (Tambah halaman with Full image).
+    expect(types("tmpl_mokultur_single_image")).toEqual(expect.arrayContaining(["cover", "textImage", "fullImage", "twoImage", "grid4", "imageCaption", "quote", "textOnly", "closing"]));
     expect(types("tmpl_carousel_mokultur_v1")).not.toContain("grid4");
   });
 
