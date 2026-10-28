@@ -868,7 +868,7 @@ export class JobWorker {
 }
 
 const pollMs = parseInt(process.env.WORKER_POLL_INTERVAL_MS || "2000", 10);
-const lanes = workerLanes(process.env.WORKER_MEDIA_LANE !== "0");
+const lanes = workerLanes(process.env.WORKER_MEDIA_LANE !== "0", process.env.WORKER_RENDER_LANE !== "0");
 export const jobWorkers = lanes.map((lane) => new JobWorker(pollMs, lane));
 /** Main-lane worker (kept for callers that expect a single worker). */
 export const jobWorker = jobWorkers[0];

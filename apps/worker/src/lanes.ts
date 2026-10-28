@@ -18,11 +18,23 @@ export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE, JobType.MED
 /** Social publishing: uploads can take minutes and must never wait behind (or hold up) a render. */
 export const SOCIAL_LANE_TYPES: string[] = [JobType.PUBLICATION_INSTAGRAM, JobType.PUBLICATION_TIKTOK];
 
-export function workerLanes(separateMediaLane: boolean): WorkerLane[] {
-  if (!separateMediaLane) return [{ name: "main", exclude: SOCIAL_LANE_TYPES, bootstrap: true }, { name: "social", include: SOCIAL_LANE_TYPES }];
+/**
+ * Video renders (2 minutes on average, up to 8): their own lane, so a link import, a carousel
+ * render or a Bedah never waits behind one. Still one video at a time.
+ */
+export const RENDER_LANE_TYPES: string[] = [JobType.VIDEO_RENDER];
+
+/**
+ * main: everything not claimed by another lane (and the source monitor bootstrap). media: transcription,
+ * linked-media imports and slimming (WORKER_MEDIA_LANE=0 folds it into main). render: video renders
+ * (WORKER_RENDER_LANE=0 folds it into main). social: publishing.
+ */
+export function workerLanes(separateMediaLane: boolean, separateRenderLane = true): WorkerLane[] {
+  const own = [...SOCIAL_LANE_TYPES, ...(separateMediaLane ? MEDIA_LANE_TYPES : []), ...(separateRenderLane ? RENDER_LANE_TYPES : [])];
   return [
-    { name: "main", exclude: [...MEDIA_LANE_TYPES, ...SOCIAL_LANE_TYPES], bootstrap: true },
-    { name: "media", include: MEDIA_LANE_TYPES },
+    { name: "main", exclude: own, bootstrap: true },
+    ...(separateMediaLane ? [{ name: "media", include: MEDIA_LANE_TYPES }] : []),
+    ...(separateRenderLane ? [{ name: "render", include: RENDER_LANE_TYPES }] : []),
     { name: "social", include: SOCIAL_LANE_TYPES },
   ];
 }

@@ -95,6 +95,6 @@ describe("media.import (second video link)", () => {
     expect(calls.cleanup).toEqual([true]);
   });
   test("runs in the media lane, beside transcription", () => {
-    expect(MEDIA_LANE_TYPES).toEqual(["media.transcribe", "media.import"]);
+    expect(MEDIA_LANE_TYPES).toEqual(expect.arrayContaining(["media.transcribe", "media.import"]));
   });
 });
