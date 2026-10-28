@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -223,6 +223,13 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - Use `confirmAction` for permanent, single, high-cost actions (delete a brand kit, a workspace).
 
 ### Studio (content editor)
+- **One content page, no tabs.** With an output, the page is the editor (StudioShell); Ringkasan
+  konten, Sumber and Riwayat aktivitas open as dialogs from the Konten menu (`Dialog`, Tailwind
+  utilities: muted `dl` tiles, a stage row of pills, an activity list with an icon per event and
+  its words, e.g. "Sumber selesai diproses"). Without an output, `ContentHeader` (the same solid
+  back button, title line and Konten menu) sits over an `Empty` "Belum ada output" with Tambah output
+  and the caption panel beside it (stacked on phones). Page notices use `Alert` (destructive for
+  failures). There is no "Kembali ke desain" and no Desain/Caption/Sumber tab strip.
 - **Back** (`.studio-header__back`): a solid icon button (`buttonVariants({ size: "icon" })`, ink
   with a white arrow), no "Konten" text; its `aria-label`/`title` is "Kembali ke daftar konten".
 - **Caption is a task** (Konten group, last row; phones: a bottom-bar task): the content page passes

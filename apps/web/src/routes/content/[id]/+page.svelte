@@ -15,6 +15,10 @@
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import PublishDialog from "$lib/components/publish/PublishDialog.svelte";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
+  import ContentHeader from "$lib/components/ContentHeader.svelte";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import { cn } from "$lib/utils.js";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -37,7 +41,8 @@
   // The full-page editor's header: title, output, and this content's menu.
   const editorChrome = writable<EditorChrome>({ title: "", subtitle: "", backHref: "/content", onCaption: null, items: [] });
   setContext(EDITOR_CHROME_CONTEXT, editorChrome);
-  let activeTab: "outputs" | "caption" | "source" | "overview" | "activity" = $state("outputs");
+  /** Ringkasan, Sumber and Riwayat aktivitas open as dialogs over the editor (the Konten menu). */
+  let infoDialog: "overview" | "source" | "activity" | null = $state(null);
 
   const NEW_OUTPUT_NAMES = { video: "Instagram Reel", carousel: "Instagram Carousel", single: "Gambar Tunggal" } as const;
   let existingSourceNotice = $state(false);
@@ -186,7 +191,7 @@
       newOutputName = "";
       await invalidateAll();
       selectedOutputId = output.id;
-      activeTab = "outputs";
+      infoDialog = null;
     } catch (error) {
       createOutputError = error instanceof Error ? error.message : "Output gagal dibuat. Coba lagi.";
     } finally {
@@ -506,19 +511,16 @@
     try { await navigator.clipboard.writeText(content.id); idCopied = true; setTimeout(() => (idCopied = false), 2000); } catch { /* ignore */ }
   }
 
-  const mainTabs = [
-    { id: "outputs", label: "Desain" },
-    { id: "caption", label: "Caption" },
-    { id: "source", label: "Sumber" },
-  ] as const;
-  async function onMainTabKeydown(event: KeyboardEvent, index: number) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    event.preventDefault();
-    const next = mainTabs[(index + (event.key === "ArrowRight" ? 1 : -1) + mainTabs.length) % mainTabs.length];
-    activeTab = next.id;
-    await tick();
-    document.getElementById(`content-tab-${next.id}`)?.focus();
-  }
+  /** Riwayat aktivitas: what each recorded event means, in words. */
+  const ACTIVITY: Record<string, { label: string; icon: string }> = {
+    "content.created": { label: "Konten dibuat", icon: "plus" },
+    "content.prepared": { label: "Sumber selesai diproses", icon: "check" },
+    "content.import_failed": { label: "Impor sumber gagal", icon: "x-circle" },
+    "content.processing_failed": { label: "Pemrosesan gagal", icon: "x-circle" },
+    "content.recycled": { label: "Dibuat dari daur ulang", icon: "recycle" },
+    "content.approved": { label: "Disetujui", icon: "check-circle" },
+  };
+  const activityOf = (eventType: string) => ACTIVITY[eventType] || { label: eventType, icon: "activity" };
 
   function onWindowKeydown(event: KeyboardEvent) {
     // Ctrl/Cmd+Enter renders the open output (the editors handle their own keys).
@@ -554,7 +556,7 @@
   /** The full-page editor shows the caption as a task in its rail, so the design stays in view. */
   function openCaption() {
     if (fullEditor) document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: "caption" }));
-    else activeTab = "caption";
+    else document.getElementById("content-caption")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   let content = $derived(data.content);
   let outputs = $derived(data.outputs || []);
@@ -665,16 +667,10 @@
       })
     : []);
   let stageIndex = $derived(stages.indexOf(workflow.stage));
-  $effect.pre(() => {
-    editorChrome.set({
-      title: content.title,
-      subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
-      backHref: "/content",
-      onCaption: openCaption,
-      captionPanel: currentOutput ? captionPanel : null,
-      items: [
+  /** The Konten menu: the editor's header and, before there is an output, the page's own header. */
+  let contentMenuItems = $derived([
         { label: "Caption", icon: "captions", onSelect: openCaption },
-        { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
+        { label: "Sumber", icon: "sources", onSelect: () => (infoDialog = "source") },
         ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
         { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
         // Publish the rendered output in a dialog (the composer opens with it and the caption filled in).
@@ -684,13 +680,21 @@
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
-        { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
-        { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (activeTab = "activity") },
-      ],
+        { label: "Ringkasan konten", icon: "info", onSelect: () => (infoDialog = "overview") },
+        { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (infoDialog = "activity") },
+  ]);
+  $effect.pre(() => {
+    editorChrome.set({
+      title: content.title,
+      subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
+      backHref: "/content",
+      onCaption: openCaption,
+      captionPanel: currentOutput ? captionPanel : null,
+      items: contentMenuItems,
     });
   });
   /** The full-page editor draws its own header; the page's header, tabs and caption card step aside. */
-  let fullEditor = $derived(activeTab === "outputs" && !!currentOutput);
+  let fullEditor = $derived(!!currentOutput);
 </script>
 
 <svelte:head>
@@ -749,7 +753,7 @@
           </div>
         </details>
 
-        {#if captionError}<p class="editor-notice editor-notice--error" role="alert">{captionError}</p>{/if}
+        {#if captionError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{captionError}</Alert.Description></Alert.Root>{/if}
         <div class="editor-card__foot">
           <Button class="max-sm:w-full" onclick={handleGenerateCaption} disabled={isGeneratingCaption}>
             {#if isGeneratingCaption}<Icon name="loader" class="animate-spin" /><span>Membuat caption…</span>{:else}<Icon name="sparkles" /><span>{captions.length ? "Buat caption baru" : "Buat caption"}</span>{/if}
@@ -838,315 +842,241 @@
 {/snippet}
 
 <div class="editor-page">
-  <!-- Header: back · title · stage · more -->
   {#if !fullEditor}
-  <header class="editor-header">
-    <a href="/content" class="editor-back"><Icon name="arrow-left" size={16} /><span>Konten</span></a>
-    <h1 class="editor-title" title={content.title}>{content.title}</h1>
-    <ol class="stage-stepper" aria-label={`Tahap: ${workflowStageLabel[workflow.stage]}`}>
-      {#each stages as stage, index}
-        <li class="stage-step" data-stage={stage} class:is-done={index < stageIndex} class:is-current={index === stageIndex} aria-current={index === stageIndex ? "step" : undefined}>
-          <span class="stage-step__dot" aria-hidden="true">
-            {#if stage === "rendered" && index === stageIndex}<Icon name="flag" size={12} />{:else if index < stageIndex}<Icon name="check" size={12} />{/if}
-          </span>
-          <span>{workflowStageLabel[stage]}</span>
-        </li>
-      {/each}
-    </ol>
-    <div class="editor-header__menu">
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label="Opsi content"><Icon name="more" /></DropdownMenu.Trigger>
-        <DropdownMenu.Content align="end" class="min-w-56">
-          <DropdownMenu.Item onSelect={copyContentId}><Icon name="copy" />{idCopied ? "ID tersalin" : "Salin ID content"}</DropdownMenu.Item>
-          {#if content.sourceUrl}
-            <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
-          {/if}
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item onSelect={openCreateOutput}><Icon name="plus" />Tambah output</DropdownMenu.Item>
-          {#if currentCaption}
-            <DropdownMenu.Item onSelect={copyCaption}><Icon name="copy" />{copyFeedback ? "Caption tersalin" : "Salin caption"}</DropdownMenu.Item>
-          {/if}
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item onSelect={() => (activeTab = "overview")}><Icon name="info" />Ringkasan content</DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => (activeTab = "activity")}><Icon name="clock" />Riwayat aktivitas<DropdownMenu.Shortcut>{auditLogs.length}</DropdownMenu.Shortcut></DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
-    </div>
-  </header>
+    <ContentHeader title={content.title} subtitle={isAutoProcessing ? "Menyiapkan konten…" : "Belum ada output"} items={contentMenuItems}>
+      {#snippet status()}{workflowStageLabel[workflow.stage]}{/snippet}
+    </ContentHeader>
   {/if}
 
   <!-- Notices: only real states -->
   {#if existingSourceNotice}
-    <div class="editor-notice" role="status">
-      <span>Sumber ini sudah punya content. Workspace yang ada dibuka tanpa membuat duplikat.</span>
-      <Button variant="ghost" size="icon-sm" onclick={() => (existingSourceNotice = false)} aria-label="Tutup pemberitahuan"><Icon name="close" /></Button>
-    </div>
+    <Alert.Root>
+      <Icon name="info" />
+      <Alert.Title>Sumber ini sudah punya konten</Alert.Title>
+      <Alert.Description>Konten yang ada dibuka tanpa membuat duplikat.</Alert.Description>
+      <Alert.Action><Button variant="ghost" size="icon-sm" onclick={() => (existingSourceNotice = false)} aria-label="Tutup pemberitahuan"><Icon name="close" /></Button></Alert.Action>
+    </Alert.Root>
   {/if}
 
   {#if isAutoProcessing}
-    <div class="editor-notice editor-notice--processing" role="status" aria-live="polite">
-      <span class="editor-spinner" aria-hidden="true"></span>
-      <div>
-        <p class="editor-notice__title">Menyiapkan content…</p>
-        <p class="editor-notice__body">Sumber sedang diproses dan caption AI sedang dibuat. Studio muncul otomatis begitu media siap.</p>
-      </div>
-    </div>
+    <Alert.Root role="status" aria-live="polite">
+      <Icon name="loader" class="animate-spin" />
+      <Alert.Title>Menyiapkan konten…</Alert.Title>
+      <Alert.Description>Sumber sedang diproses dan caption AI sedang dibuat. Studio muncul otomatis begitu media siap.</Alert.Description>
+    </Alert.Root>
   {:else if ["ingest_failed", "processing_failed"].includes(content.contentStatus)}
-    <div class="editor-notice editor-notice--error" role="alert">
-      <div>
-        <p class="editor-notice__title">{content.contentStatus === "ingest_failed" ? "Sumber belum berhasil diimpor." : "Content belum berhasil diproses."}</p>
-        <p class="editor-notice__body">{auditLogs.find((entry: any) => entry.eventType === (content.contentStatus === "ingest_failed" ? "content.import_failed" : "content.processing_failed"))?.details?.message || "Pastikan link mengarah ke video publik yang masih tersedia, lalu coba lagi."}</p>
-      </div>
-      <Button variant="outline" size="sm" onclick={retryPreparation} disabled={isRetryingPreparation}>{isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}</Button>
-    </div>
+    <Alert.Root variant="destructive">
+      <Icon name="x-circle" />
+      <Alert.Title>{content.contentStatus === "ingest_failed" ? "Sumber belum berhasil diimpor" : "Konten belum berhasil diproses"}</Alert.Title>
+      <Alert.Description>
+        <p>{auditLogs.find((entry: any) => entry.eventType === (content.contentStatus === "ingest_failed" ? "content.import_failed" : "content.processing_failed"))?.details?.message || "Pastikan link mengarah ke video publik yang masih tersedia, lalu coba lagi."}</p>
+        <Button variant="outline" size="sm" class="mt-2" onclick={retryPreparation} disabled={isRetryingPreparation}>{isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}</Button>
+      </Alert.Description>
+    </Alert.Root>
   {:else if content.contentStatus === "caption_failed"}
-    <div class="editor-notice editor-notice--error" role="alert">
-      <div>
-        <p class="editor-notice__title">Caption AI belum berhasil dibuat.</p>
-        <p class="editor-notice__body">{["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context ? "Deskripsi video tidak tersedia. Tambahkan konteks di tab Caption untuk membuat caption." : "Studio tetap bisa dipakai. Coba lagi untuk mengisi judul dan hak cipta dari AI."}</p>
-      </div>
-      {#if ["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context}
-        <Button variant="outline" size="sm" onclick={() => (activeTab = "caption")}>Tambah konteks</Button>
-      {:else}
-        <Button variant="outline" size="sm" onclick={retryPreparation} disabled={isRetryingPreparation}>{isRetryingPreparation ? "Menjadwalkan…" : "Buat caption lagi"}</Button>
-      {/if}
-    </div>
-  {/if}
-
-  {#if !fullEditor}
-  <div class="editor-nav">
-    {#if activeTab === "overview" || activeTab === "activity"}
-      <button type="button" class="editor-subpage-back" onclick={() => (activeTab = "outputs")}><Icon name="arrow-left" size={15} />Kembali ke desain</button>
-    {:else}
-      <div class="editor-tabs" role="tablist" aria-label="Bagian content">
-        {#each mainTabs as tab, index}
-          <button
-            type="button"
-            role="tab"
-            id={`content-tab-${tab.id}`}
-            aria-selected={activeTab === tab.id}
-            aria-controls="content-panel"
-            tabindex={activeTab === tab.id ? 0 : -1}
-            class="editor-tab"
-            onclick={() => (activeTab = tab.id)}
-            onkeydown={(event) => onMainTabKeydown(event, index)}
-          >
-            <span>{tab.label}</span>
-            {#if tab.id === "outputs" && outputs.length > 1}<span class="editor-tab__count">{outputs.length}</span>{/if}
-            {#if tab.id === "caption" && captions.length}<span class="editor-tab__count">{captions.length}</span>{/if}
-          </button>
-        {/each}
-      </div>
-    {/if}
-    {#if activeTab === "outputs" && outputs.length > 1 && currentOutput}
-      <!-- Output switcher: only when there is more than one output to choose from. -->
-      {@const state = currentRenderState}
-      <button type="button" class="output-chip" aria-haspopup="dialog" onclick={() => (showOutputSheet = true)}>
-        <Icon name={currentOutput.type === "carousel" ? "assets" : "film"} size={15} class="output-chip__icon" />
-        <span class="output-pill__text"><strong>{outputLabels.get(currentOutput.id)}</strong><small>{outputMetas.get(currentOutput.id)} · {outputStatusLabel[state]}</small></span>
-        <span class="output-dot" data-state={state} aria-hidden="true"></span>
-        <Icon name="chevron-down" size={15} />
-        <span class="sr-only">Ganti output ({outputs.length})</span>
-      </button>
-    {/if}
-  </div>
-  {/if}
-
-  <div id="content-panel" role={activeTab === "outputs" || activeTab === "caption" || activeTab === "source" ? "tabpanel" : undefined} aria-labelledby={activeTab === "outputs" || activeTab === "caption" || activeTab === "source" ? `content-tab-${activeTab}` : undefined} class="editor-panel">
-  {#if activeTab === "outputs"}
-    <div class="outputs-workspace">
-      {#if outputs.length === 0}
-        <div class="editor-empty">
-          <Icon name="templates" size={28} />
-          <h2>Belum ada output</h2>
-          <p>{isAutoProcessing ? "Output dibuat otomatis setelah sumber selesai diproses." : "Buat reel atau carousel untuk mulai mendesain."}</p>
-          {#if !isAutoProcessing}<Button variant="outline" size="sm" onclick={openCreateOutput}><Icon name="plus" />Tambah output</Button>{/if}
-        </div>
-      {:else}
-        {#if currentOutput}
-          {#if currentOutput.type === "carousel" && !CarouselEditor}
-            <div class="editor-empty" aria-busy="true"><Icon name="loader" size={28} class="animate-spin" /><p>Memuat editor…</p></div>
-          {:else if currentOutput.type === "video" && !CanvaEditor}
-            <div class="editor-empty" aria-busy="true"><Icon name="loader" size={28} class="animate-spin" /><p>Memuat editor…</p></div>
-          {:else if currentOutput.type === "carousel" && CarouselEditor}
-            {#key currentOutput.id}
-              <CarouselEditor
-                bind:this={carouselEditor}
-                bind:data
-                output={currentOutput}
-                articleSource={data.articleSource?.name || ""}
-                {templates}
-                layerTemplates={data.layerTemplates || []}
-                {captions}
-                userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
-                renderState={currentRenderState}
-                renderMessage={renderStatusMessage}
-                pendingRender={!!pendingClientRender}
-                {isRendering}
-                onDownloadPendingRender={downloadPendingRender}
-                onSaveOutputConfig={handleSaveOutputConfig}
-                onSaveTemplateDefault={handleSaveTemplateDefault}
-              >
-                <svelte:fragment slot="action">
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} onPublish={() => (publishOpen = true)} />
-                </svelte:fragment>
-              </CarouselEditor>
-            {/key}
-          {:else if currentOutput.type === "video" && CanvaEditor}
-            {#key currentOutput.id}
-              <CanvaEditor
-                bind:this={canvaEditor}
-                {templates}
-                layerTemplates={data.layerTemplates || []}
-                {content}
-                output={currentOutput}
-                {assets}
-                {captions}
-                caption={currentCaption}
-                onSave={handleSaveOutputConfig}
-                onSaveDefault={handleSaveTemplateDefault}
-                userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
-                onRender={handleRenderOutput}
-                {isRendering}
-                renderState={currentRenderState}
-                renderMessage={renderStatusMessage}
-                pendingRender={pendingClientRender ? { type: pendingClientRender.manifest.type } : null}
-                onDownloadPendingRender={downloadPendingRender}
-              >
-                <svelte:fragment slot="action" let:render>
-                  <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} onPublish={() => (publishOpen = true)} />
-                </svelte:fragment>
-              </CanvaEditor>
-            {/key}
-          {/if}
-
-          {#if currentCaption && !fullEditor}
-            <section class="output-caption-preview" aria-labelledby="caption-preview-heading">
-              <div class="output-caption-preview__head">
-                <h2 id="caption-preview-heading">Caption</h2>
-                <div class="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onclick={copyCaption}><Icon name="copy" />{copyFeedback ? "Tersalin" : "Salin caption"}</Button>
-                  <Button variant="outline" size="sm" onclick={() => (activeTab = "caption")}>Ubah caption</Button>
-                </div>
-              </div>
-              <p class="caption-text">{currentCaption.renderedContent}</p>
-            </section>
-          {/if}
-        {/if}
-      {/if}
-    </div>
-
-  {:else if activeTab === "caption"}
-    {@render captionPanel()}
-  {:else if activeTab === "source"}
-    <div class="editor-stack">
-      {#if data.brief || data.articleSource}
-        <ContentBriefCard brief={data.brief} contentId={content.id} articleUrl={data.articleSource?.url || ""} onQueued={() => void refreshContentState()} />
-      {/if}
-      <section class="editor-card" aria-labelledby="source-heading">
-        <div class="editor-card__head"><h2 id="source-heading">Informasi sumber</h2></div>
-        <dl class="source-facts">
-          <div><dt>Platform</dt><dd>{sourceLabel[content.sourceType] || content.sourceType}</dd></div>
-          <div><dt>ID postingan</dt><dd class="tabular-nums">{content.sourceExternalId || "—"}</dd></div>
-          {#if content.sourceUrl}
-            <div class="sm:col-span-2"><dt>Link</dt><dd><a href={content.sourceUrl} target="_blank" rel="noreferrer" class="source-link">{content.sourceUrl}<Icon name="external-link" size={13} /></a></dd></div>
-          {/if}
-        </dl>
-        {#if content.sourceText}
-          <div class="grid gap-2">
-            <span class="text-sm font-medium">Teks dari sumber</span>
-            <p class="caption-text caption-text--full">{content.sourceText}</p>
-          </div>
-        {/if}
-      </section>
-
-      <section class="editor-card" aria-labelledby="assets-heading">
-        <div class="editor-card__head"><h2 id="assets-heading">Media ({assets.length})</h2></div>
-        {#if assets.length === 0}
-          <p class="text-muted-foreground text-sm">Belum ada media yang diunduh.</p>
+    {@const needsContext = ["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context}
+    <Alert.Root variant="destructive">
+      <Icon name="x-circle" />
+      <Alert.Title>Caption AI belum berhasil dibuat</Alert.Title>
+      <Alert.Description>
+        <p>{needsContext ? "Deskripsi video tidak tersedia. Tambahkan konteks di Caption untuk membuat caption." : "Studio tetap bisa dipakai. Coba lagi untuk mengisi judul dan hak cipta dari AI."}</p>
+        {#if needsContext}
+          <Button variant="outline" size="sm" class="mt-2" onclick={openCaption}>Tambah konteks</Button>
         {:else}
-          <div class="asset-grid">
-            {#each assets as asset}
-              <figure class="asset-card">
-                <div class="asset-card__media">
-                  {#if asset.type === "image"}
-                    <img src="/api/storage/{asset.storageKey}" alt={asset.originalFilename || "Media"} loading="lazy" />
-                  {:else}
-                    <Icon name="film" size={28} />
-                  {/if}
-                </div>
-                <figcaption>
-                  <strong>{asset.originalFilename || asset.id}</strong>
-                  <span>{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "frame" ? "Frame video" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
-                </figcaption>
-              </figure>
-            {/each}
-          </div>
+          <Button variant="outline" size="sm" class="mt-2" onclick={retryPreparation} disabled={isRetryingPreparation}>{isRetryingPreparation ? "Menjadwalkan…" : "Buat caption lagi"}</Button>
         {/if}
-      </section>
-    </div>
-
-  {:else if activeTab === "overview"}
-    <div class="editor-stack">
-      <section class="editor-card" aria-labelledby="overview-heading">
-        <div class="editor-card__head"><h2 id="overview-heading">Ringkasan content</h2></div>
-        <div class="overview-grid">
-          <div>
-            <h3 class="text-sm font-semibold">Konteks editorial</h3>
-            <p class="caption-text">{content.context || "Belum ada konteks editorial."}</p>
-          </div>
-          <div>
-            <h3 class="text-sm font-semibold">Output</h3>
-            {#if outputs.length === 0}
-              <p class="text-muted-foreground text-sm">Belum ada output.</p>
-            {:else}
-              <ul class="overview-outputs">
-                {#each outputs as out}
-                  {@const state = outputStates.get(out.id) || "idle"}
-                  <li>
-                    <button type="button" onclick={() => { selectOutput(out.id); activeTab = "outputs"; }}>
-                      <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
-                      <StatusBadge tone={RENDER_TONE[state] || "neutral"} label={outputStatusLabel[state]} />
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-          <div>
-            <h3 class="text-sm font-semibold">Progres render</h3>
-            <p class="overview-progress"><strong>{workflow.renderedCount}</strong> dari {workflow.outputCount} output siap diunduh</p>
-            <p class="text-muted-foreground text-xs">Tahap "Dirender" tercapai saat semua output sudah dirender.</p>
-          </div>
-        </div>
-      </section>
-    </div>
-
-  {:else if activeTab === "activity"}
-    <section class="editor-card" aria-labelledby="activity-heading">
-      <div class="editor-card__head"><h2 id="activity-heading">Riwayat aktivitas</h2></div>
-      {#if auditLogs.length === 0}
-        <p class="text-muted-foreground text-sm">Belum ada aktivitas yang dicatat.</p>
-      {:else}
-        <ol class="activity-list">
-          {#each auditLogs as log}
-            <li>
-              <code>{log.eventType}</code>
-              <span class="text-muted-foreground text-xs">{log.entityType}</span>
-              <time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID")}</time>
-            </li>
-          {/each}
-        </ol>
-      {/if}
-    </section>
+      </Alert.Description>
+    </Alert.Root>
   {/if}
-  </div>
 
+  {#if currentOutput}
+    {#if (currentOutput.type === "carousel" && !CarouselEditor) || (currentOutput.type === "video" && !CanvaEditor)}
+      <Empty.Root class="border" aria-busy="true">
+        <Empty.Header><Empty.Media variant="icon"><Icon name="loader" class="animate-spin" /></Empty.Media><Empty.Title>Memuat editor…</Empty.Title></Empty.Header>
+      </Empty.Root>
+    {:else if currentOutput.type === "carousel" && CarouselEditor}
+      {#key currentOutput.id}
+        <CarouselEditor
+          bind:this={carouselEditor}
+          bind:data
+          output={currentOutput}
+          articleSource={data.articleSource?.name || ""}
+          {templates}
+          layerTemplates={data.layerTemplates || []}
+          {captions}
+          userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
+          renderState={currentRenderState}
+          renderMessage={renderStatusMessage}
+          pendingRender={!!pendingClientRender}
+          {isRendering}
+          onDownloadPendingRender={downloadPendingRender}
+          onSaveOutputConfig={handleSaveOutputConfig}
+          onSaveTemplateDefault={handleSaveTemplateDefault}
+        >
+          <svelte:fragment slot="action">
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} onPublish={() => (publishOpen = true)} />
+          </svelte:fragment>
+        </CarouselEditor>
+      {/key}
+    {:else if currentOutput.type === "video" && CanvaEditor}
+      {#key currentOutput.id}
+        <CanvaEditor
+          bind:this={canvaEditor}
+          {templates}
+          layerTemplates={data.layerTemplates || []}
+          {content}
+          output={currentOutput}
+          {assets}
+          {captions}
+          caption={currentCaption}
+          onSave={handleSaveOutputConfig}
+          onSaveDefault={handleSaveTemplateDefault}
+          userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
+          onRender={handleRenderOutput}
+          {isRendering}
+          renderState={currentRenderState}
+          renderMessage={renderStatusMessage}
+          pendingRender={pendingClientRender ? { type: pendingClientRender.manifest.type } : null}
+          onDownloadPendingRender={downloadPendingRender}
+        >
+          <svelte:fragment slot="action" let:render>
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} onPublish={() => (publishOpen = true)} />
+          </svelte:fragment>
+        </CanvaEditor>
+      {/key}
+    {/if}
+  {:else}
+    <!-- No output yet: what to make next, and the caption (it can be written before the design). -->
+    <div class="no-output">
+      <Empty.Root class="no-output__empty border">
+        <Empty.Header>
+          <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
+          <Empty.Title>Belum ada output</Empty.Title>
+          <Empty.Description>{isAutoProcessing ? "Output dibuat otomatis setelah sumber selesai diproses." : "Buat reel, carousel, atau gambar tunggal untuk mulai mendesain."}</Empty.Description>
+        </Empty.Header>
+        {#if !isAutoProcessing}<Empty.Content><Button onclick={openCreateOutput}><Icon name="plus" />Tambah output</Button></Empty.Content>{/if}
+      </Empty.Root>
+      <section id="content-caption" class="no-output__caption" aria-label="Caption">{@render captionPanel()}</section>
+    </div>
+  {/if}
 </div>
 
-<!-- Output switcher -->
-<!-- Full-page editor: the caption opens beside the design instead of replacing it. -->
 {#if currentOutput}<PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} />{/if}
+
+<!-- Ringkasan konten, Sumber and Riwayat aktivitas: dialogs from the Konten menu, over the design. -->
+<Dialog.Root open={infoDialog === "overview"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>
+  <Dialog.Content class="max-h-[90dvh] gap-5 overflow-y-auto sm:max-w-xl">
+    <Dialog.Header>
+      <Dialog.Title>Ringkasan konten</Dialog.Title>
+      <Dialog.Description class="line-clamp-2">{content.title}</Dialog.Description>
+    </Dialog.Header>
+    <ol class="flex flex-wrap items-center gap-1.5" aria-label={`Tahap: ${workflowStageLabel[workflow.stage]}`}>
+      {#each stages as stage, index (stage)}
+        {#if index > 0}<li class="bg-border h-px w-3" aria-hidden="true"></li>{/if}
+        <li aria-current={index === stageIndex ? "step" : undefined}
+          class={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium", index === stageIndex ? (stage === "rendered" ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-foreground text-foreground") : index < stageIndex ? "text-foreground" : "text-muted-foreground border-dashed")}>
+          <Icon name={index < stageIndex ? "check" : stage === "rendered" ? "flag" : "clock"} size={13} />{workflowStageLabel[stage]}
+        </li>
+      {/each}
+    </ol>
+    <section class="grid gap-1.5" aria-labelledby="overview-context">
+      <h3 id="overview-context" class="text-sm font-medium">Konteks editorial</h3>
+      <p class="text-muted-foreground text-sm whitespace-pre-wrap">{content.context || "Belum ada konteks editorial."}</p>
+    </section>
+    <section class="grid gap-2" aria-labelledby="overview-outputs">
+      <h3 id="overview-outputs" class="text-sm font-medium">Output <span class="text-muted-foreground font-normal tabular-nums">· {workflow.renderedCount} dari {workflow.outputCount} dirender</span></h3>
+      {#if outputs.length === 0}
+        <p class="text-muted-foreground text-sm">Belum ada output.</p>
+      {:else}
+        <ul class="grid gap-1.5">
+          {#each outputs as out (out.id)}
+            {@const state = outputStates.get(out.id) || "idle"}
+            <li>
+              <button type="button" class="hover:bg-muted flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 text-left text-sm" onclick={() => { selectOutput(out.id); infoDialog = null; }}>
+                <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
+                <StatusBadge tone={RENDER_TONE[state] || "neutral"} label={outputStatusLabel[state]} />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+    <Dialog.Footer>
+      <Button variant="outline" onclick={copyContentId}><Icon name="copy" />{idCopied ? "ID tersalin" : "Salin ID konten"}</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root open={infoDialog === "source"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>
+  <Dialog.Content class="max-h-[90dvh] gap-5 overflow-y-auto sm:max-w-2xl">
+    <Dialog.Header>
+      <Dialog.Title>Sumber</Dialog.Title>
+      <Dialog.Description>Asal konten ini dan media yang tersimpan.</Dialog.Description>
+    </Dialog.Header>
+    {#if data.brief || data.articleSource}
+      <ContentBriefCard brief={data.brief} contentId={content.id} articleUrl={data.articleSource?.url || ""} onQueued={() => void refreshContentState()} />
+    {/if}
+    <dl class="grid gap-2 sm:grid-cols-2">
+      <div class="bg-muted/60 grid gap-0.5 rounded-lg px-3 py-2.5"><dt class="text-muted-foreground text-xs">Platform</dt><dd class="text-sm font-medium">{sourceLabel[content.sourceType] || content.sourceType}</dd></div>
+      <div class="bg-muted/60 grid gap-0.5 rounded-lg px-3 py-2.5"><dt class="text-muted-foreground text-xs">ID postingan</dt><dd class="text-sm font-medium tabular-nums">{content.sourceExternalId || "—"}</dd></div>
+      {#if content.sourceUrl}
+        <div class="bg-muted/60 grid min-w-0 gap-0.5 rounded-lg px-3 py-2.5 sm:col-span-2">
+          <dt class="text-muted-foreground text-xs">Link</dt>
+          <dd class="min-w-0"><a href={content.sourceUrl} target="_blank" rel="noreferrer" class="inline-flex max-w-full items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"><span class="truncate">{content.sourceUrl}</span><Icon name="external-link" size={13} class="shrink-0" /></a></dd>
+        </div>
+      {/if}
+    </dl>
+    {#if content.sourceText}
+      <section class="grid gap-1.5" aria-labelledby="source-text">
+        <h3 id="source-text" class="text-sm font-medium">Teks dari sumber</h3>
+        <p class="bg-muted/40 max-h-60 overflow-y-auto rounded-lg border px-3 py-2.5 text-sm whitespace-pre-wrap">{content.sourceText}</p>
+      </section>
+    {/if}
+    <section class="grid gap-2" aria-labelledby="source-media">
+      <h3 id="source-media" class="text-sm font-medium">Media <span class="text-muted-foreground font-normal tabular-nums">· {assets.length}</span></h3>
+      {#if assets.length === 0}
+        <p class="text-muted-foreground text-sm">Belum ada media yang diunduh.</p>
+      {:else}
+        <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {#each assets as asset (asset.id)}
+            <li class="min-w-0 overflow-hidden rounded-lg border">
+              <div class="bg-muted text-muted-foreground grid aspect-video place-items-center overflow-hidden">
+                {#if asset.type === "image"}<img src="/api/storage/{asset.storageKey}" alt={asset.originalFilename || "Media"} loading="lazy" class="size-full object-cover" />{:else}<Icon name="film" size={24} />{/if}
+              </div>
+              <div class="grid gap-0.5 px-2.5 py-2">
+                <strong class="truncate text-xs font-medium" title={asset.originalFilename || asset.id}>{asset.originalFilename || asset.id}</strong>
+                <span class="text-muted-foreground text-xs">{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "frame" ? "Frame video" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root open={infoDialog === "activity"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>
+  <Dialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-lg">
+    <Dialog.Header>
+      <Dialog.Title>Riwayat aktivitas</Dialog.Title>
+      <Dialog.Description>{auditLogs.length ? `${auditLogs.length} catatan, terbaru di atas.` : "Belum ada aktivitas yang dicatat."}</Dialog.Description>
+    </Dialog.Header>
+    {#if auditLogs.length}
+      <ol class="grid">
+        {#each auditLogs as log (log.id)}
+          {@const activity = activityOf(log.eventType)}
+          <li class="flex items-start gap-3 border-b py-2.5 last:border-b-0">
+            <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full"><Icon name={activity.icon} size={15} /></span>
+            <div class="grid min-w-0 flex-1 gap-0.5">
+              <span class="text-sm font-medium">{activity.label}</span>
+              <span class="text-muted-foreground text-xs"><time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time> · <code class="font-mono">{log.eventType}</code></span>
+            </div>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
 
 
 <Dialog.Root bind:open={showOutputSheet}>
@@ -1215,89 +1145,23 @@
 </Dialog.Root>
 
 <style>
-  /* Workbench layout for one content: header, tabs, the editors and the cards around them (shadcn tokens). */
+  /* One content: the editor (StudioShell draws its own header) or, before any output, ContentHeader,
+     the empty state and the caption. Dialogs (Ringkasan, Sumber, Riwayat) use Tailwind utilities. */
   .editor-page { display: flex; min-width: 0; flex-direction: column; gap: .875rem; color: var(--foreground); }
-
   .editor-page :global(:where(a, button, input, textarea, select):focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
   .editor-page :global(input), .editor-page :global(textarea), .editor-page :global(select) { caret-color: var(--foreground); }
   .editor-page :global(::selection) { background: color-mix(in oklab, var(--primary) 18%, transparent); color: var(--foreground); }
   .editor-page :global(button:disabled) { cursor: not-allowed; }
 
-  /* Header */
-  .editor-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back . menu" "title title title" "stage stage stage"; align-items: center; gap: .35rem .75rem; }
-  .editor-back { grid-area: back; display: inline-flex; min-height: 2.75rem; align-items: center; gap: .35rem; padding-inline: .25rem; color: var(--muted-foreground); font-size: .8125rem; font-weight: 650; text-decoration: none; }
-  .editor-back:hover { color: var(--foreground); }
-  .editor-title { grid-area: title; display: -webkit-box; overflow: hidden; color: var(--foreground); font-size: clamp(1.35rem, 2.4vw, 1.85rem); font-weight: 850; letter-spacing: -.025em; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: balance; overflow-wrap: anywhere; }
-  .editor-header__menu { grid-area: menu; justify-self: end; }
-  .stage-stepper { grid-area: stage; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-  .stage-step { display: inline-flex; min-height: 1.85rem; align-items: center; gap: .35rem; padding: .2rem .65rem .2rem .3rem; border-radius: 999px; color: var(--muted-foreground); font-size: .75rem; font-weight: 700; }
-  .stage-step + .stage-step::before { content: ""; width: .85rem; height: 1px; margin-right: .3rem; margin-left: -.3rem; background: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
-  .stage-step__dot { display: inline-grid; width: 1.25rem; height: 1.25rem; place-items: center; border: 1.5px solid color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: 999px; }
-  .stage-step.is-done { color: var(--foreground); }
-  .stage-step.is-done .stage-step__dot { border-color: var(--foreground); background: var(--foreground); color: var(--card); }
-  .stage-step.is-current { background: var(--card); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
-  .stage-step.is-current .stage-step__dot { border-color: var(--foreground); }
-  .stage-step.is-current[data-stage="generated"] .stage-step__dot { border-color: light-dark(#2563eb, #60a5fa); background: light-dark(#2563eb, #60a5fa); }
-  .stage-step.is-current[data-stage="rendered"] { background: color-mix(in srgb, light-dark(#047857, #34d399) 12%, var(--card)); color: light-dark(#047857, #34d399); box-shadow: inset 0 0 0 1px color-mix(in srgb, light-dark(#047857, #34d399) 35%, transparent); }
-  .stage-step.is-current[data-stage="rendered"] .stage-step__dot { border-color: light-dark(#047857, #34d399); background: light-dark(#047857, #34d399); color: #fff; }
-  @media (min-width: 900px) {
-    .editor-header { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "back title stage menu"; gap: .75rem; }
-    .editor-title { -webkit-line-clamp: 1; line-clamp: 1; font-size: clamp(1.15rem, 1.6vw, 1.5rem); }
-  }
+  /* No output yet: the empty state beside the caption on wide screens, above it on phones. */
+  .no-output { display: grid; min-width: 0; gap: 1rem; align-items: start; }
+  @media (min-width: 1024px) { .no-output { grid-template-columns: minmax(0, 1fr) minmax(0, 36rem); } .no-output :global(.no-output__empty) { position: sticky; top: 1rem; } }
+  .no-output__caption { min-width: 0; scroll-margin-top: 1rem; }
 
-  /* Notices */
-  .editor-notice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--card); color: var(--foreground); font-size: .875rem; }
-  .editor-notice--processing { justify-content: flex-start; }
-  .editor-notice--error { border-color: color-mix(in oklab, var(--destructive) 50%, var(--border)); }
-  .editor-notice__title { color: var(--foreground); font-weight: 700; }
-  .editor-notice__body { margin-top: .15rem; color: var(--muted-foreground); font-size: .8125rem; }
-  .editor-spinner { width: 1rem; height: 1rem; flex-shrink: 0; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: editor-spin .8s linear infinite; }
-  @keyframes editor-spin { to { transform: rotate(360deg); } }
-  @media (max-width: 640px) { .editor-notice { flex-direction: column; align-items: stretch; } .editor-notice--processing { flex-direction: row; } }
-
-  /* Main tabs */
-  .editor-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
-  .editor-tab { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .4rem; color: var(--muted-foreground); font-size: .875rem; font-weight: 700; box-shadow: inset 0 -2px transparent; transition: color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease); }
-  .editor-tab:hover { color: var(--foreground); }
-  .editor-tab[aria-selected="true"] { color: var(--foreground); box-shadow: inset 0 -2px var(--foreground); }
-  .editor-tab__count { min-width: 1.35rem; padding: .05rem .35rem; border-radius: 999px; background: var(--muted); color: var(--foreground); font-size: .75rem; font-variant-numeric: tabular-nums; }
-  @media (min-width: 768px) { .editor-tabs { display: flex; gap: .25rem; } .editor-tab { padding-inline: 1rem; } }
-  .editor-subpage-back { display: inline-flex; min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .4rem; color: var(--foreground); font-size: .875rem; font-weight: 650; }
-  .editor-subpage-back:hover { color: var(--foreground); }
-  .editor-panel { min-width: 0; }
-  .editor-panel:focus { outline: none; }
-
-  .editor-nav { display: grid; min-width: 0; gap: .75rem; }
-  .editor-nav .output-chip { justify-self: start; }
-  @media (min-width: 1200px) {
-    .editor-page { gap: .625rem; }
-    .editor-nav { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); }
-    .editor-nav .editor-tabs { flex-shrink: 0; border-bottom: 0; }
-    .editor-nav .output-chip { align-self: center; }
-  }
-
-  /* Layout switch: Klasik / Baru (beta). */
-
-  /* Output switcher (only with 2+ outputs): sized to its content. */
-  .outputs-workspace { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
-
-  /* Phones: less chrome above the preview. The stage shows as one pill next to the back link,
-     the tabs and the output switcher share a row. */
-  @media (max-width: 575.98px) {
-    .editor-header { grid-template-areas: "back stage menu" "title title title"; }
-    .stage-stepper { justify-self: center; }
-    .stage-step:not(.is-current) { display: none; }
-    .stage-step.is-current::before { display: none; }
-    .editor-title { font-size: 1.25rem; }
-    .editor-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-    .editor-nav .editor-tabs { flex: 1 0 100%; }
-    .editor-nav .output-chip { flex: 1 1 0; max-width: none; }
-    .editor-nav .output-chip small { display: none; }
-    .editor-nav .output-chip { gap: .4rem; padding-inline: .6rem; }
-    .editor-nav .output-chip :global(.output-chip__icon) { display: none; }
-  }
-  .output-chip { display: inline-flex; min-width: 0; max-width: min(24rem, 100%); min-height: 2.75rem; align-self: flex-start; align-items: center; gap: .55rem; padding: .3rem .7rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); text-align: left; }
-  .output-chip:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
+  /* Output list in "Pilih output". */
+  .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); text-align: left; }
+  .output-choice:hover { background: var(--muted); }
+  .output-choice[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
   .output-pill__text { display: grid; min-width: 0; line-height: 1.2; }
   .output-pill__text strong { overflow: hidden; font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .output-pill__text small { overflow: hidden; color: var(--muted-foreground); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -1308,22 +1172,14 @@
   .output-dot[data-state="failed"] { background: var(--destructive); }
   @keyframes dot-pulse { 50% { opacity: .35; } }
 
-  /* Caption preview (hidden on the one-screen desktop workspace) */
-  .output-caption-preview { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
-  .output-caption-preview__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-  .output-caption-preview h2 { font-size: .9375rem; font-weight: 700; }
-  .output-caption-preview .caption-text { max-height: 12rem; overflow-y: auto; }
-  @media (min-width: 1200px) and (min-height: 680px) { .output-caption-preview { display: none; } }
+  /* Caption panel (the editor's Caption task, or beside the empty state). */
   .caption-text { color: var(--foreground); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); }
-
-  /* Cards for caption / source / overview */
   .editor-stack { display: grid; gap: 1rem; }
   .editor-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-  .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
+  .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
   .editor-card__foot { display: flex; justify-content: flex-end; }
-  .editor-subcard { display: grid; gap: .75rem; padding: 1rem; border-radius: .85rem; background: var(--muted); }
   @media (max-width: 640px) { .editor-card { padding: 1rem; } }
 
   .fact-list { display: grid; gap: .35rem; }
@@ -1338,34 +1194,6 @@
   .web-sources { display: grid; gap: .3rem; }
   .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--foreground); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
-  .source-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
-  .source-facts > div { padding: .75rem; border-radius: .75rem; background: var(--muted); }
-  .source-facts dt { color: var(--muted-foreground); font-size: .75rem; font-weight: 650; }
-  .source-facts dd { margin-top: .2rem; color: var(--foreground); font-size: .9375rem; font-weight: 700; overflow-wrap: anywhere; }
-  .source-link { display: inline-flex; align-items: center; gap: .3rem; color: var(--foreground); font-size: .8125rem; text-decoration: underline; text-underline-offset: 3px; }
-  .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .75rem; }
-  .asset-card { overflow: hidden; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); }
-  .asset-card__media { display: grid; height: 7.5rem; place-items: center; overflow: hidden; color: var(--muted-foreground); background: var(--border); }
-  .asset-card__media img { width: 100%; height: 100%; object-fit: cover; }
-  .asset-card figcaption { display: grid; gap: .15rem; padding: .55rem .65rem; }
-  .asset-card figcaption strong { overflow: hidden; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
-  .asset-card figcaption span { color: var(--muted-foreground); font-size: .75rem; }
-
-  .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem; }
-  .overview-grid > div { display: grid; align-content: start; gap: .5rem; }
-  .overview-outputs { display: grid; gap: .35rem; }
-  .overview-outputs button { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .65rem; border-radius: .65rem; background: var(--muted); font-size: .8125rem; font-weight: 650; text-align: left; }
-  .overview-progress { color: var(--foreground); font-size: .875rem; }
-  .overview-progress strong { color: var(--foreground); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-  .activity-list { display: grid; gap: .4rem; }
-  .activity-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; padding: .6rem .75rem; border-radius: .65rem; background: var(--muted); font-size: .8125rem; }
-  .activity-list code { color: var(--foreground); font-size: .75rem; font-weight: 700; overflow-wrap: anywhere; }
-  .activity-list time { margin-left: auto; color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; }
-
-  .editor-empty { display: grid; justify-items: center; gap: .6rem; padding: 3rem 1rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: 1rem; color: var(--muted-foreground); text-align: center; }
-  .editor-empty h2 { color: var(--foreground); font-size: 1.05rem; font-weight: 800; }
-  .editor-empty p { max-width: 28rem; font-size: .875rem; }
-
 
   .details-card { border: 1px solid var(--border); border-radius: .75rem; }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
@@ -1375,9 +1203,6 @@
   .identity-card__summary { flex-basis: 100%; min-width: 0; padding-left: 1.4rem; overflow: hidden; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .identity-card__summary.is-empty { font-style: italic; }
   .identity-card[open] .identity-card__summary { display: none; }
-  .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); text-align: left; }
-  .output-choice:hover { background: var(--muted); }
-  .output-choice[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
-  @media (prefers-reduced-motion: reduce) { .editor-spinner, .output-dot { animation: none !important; } }
 
+  @media (prefers-reduced-motion: reduce) { .output-dot { animation: none !important; } }
 </style>
