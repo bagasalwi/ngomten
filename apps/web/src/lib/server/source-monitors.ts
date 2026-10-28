@@ -1,4 +1,5 @@
 import { parseOutputRequests } from "$lib/output-formats";
+import { publicFetch } from "@mokusocial/shared/src/public-fetch";
 import { createSourceMonitorStore, enabledTemplateIds, ensureSourceMonitorPoll, type SourceMonitor } from "@mokusocial/content-engine";
 import {
   MONITOR_KINDS,
@@ -82,7 +83,7 @@ export async function assertMonitorOutputsEnabled(workspaceId: string, input: Mo
 /** One quick read so the editor learns about a wrong handle or a non-feed URL right away. */
 export async function previewMonitor(input: MonitorInput) {
   if (input.kind === "tiktok") return null; // yt-dlp is too slow for a request; the first poll reports errors.
-  const result = await fetchMonitorItems({ kind: input.kind, target: input.target, options: input.options }, { fetch });
+  const result = await fetchMonitorItems({ kind: input.kind, target: input.target, options: input.options }, { fetch: publicFetch as unknown as typeof fetch });
   return {
     feedTitle: result.feedTitle,
     optionsPatch: result.optionsPatch,

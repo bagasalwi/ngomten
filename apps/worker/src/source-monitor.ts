@@ -1,4 +1,5 @@
 import { JobType } from "@mokusocial/shared";
+import { publicFetch } from "@mokusocial/shared/src/public-fetch";
 import { buildRequestedOutputInputs, createRequestedOutputs } from "../../web/src/lib/server/output-plan";
 import type { MonitorOutputRequest } from "@mokusocial/source-adapters";
 /**
@@ -176,7 +177,7 @@ export function createSourceMonitorPollDeps(): SourceMonitorPollDeps {
   const tiktok = isTiktokMonitoringEnabled();
   return {
     store: createSourceMonitorStore(),
-    fetchItems: (monitor) => fetchMonitorItems(monitor, { fetch, runYtDlp: tiktok ? (args) => runYtDlp(args) : undefined }),
+    fetchItems: (monitor) => fetchMonitorItems(monitor, { fetch: publicFetch as unknown as typeof fetch, runYtDlp: tiktok ? (args) => runYtDlp(args) : undefined }),
     createContent: (request) => createMonitorContent(request),
     now: () => new Date(),
   };

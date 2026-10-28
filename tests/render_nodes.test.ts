@@ -79,3 +79,51 @@ describe("render node: what it refuses from a server", () => {
     expect(safeFileName("other/x")).toBe(false);
   });
 });
+
+describe("render node: an allowlist for paths, options and filters", () => {
+  /** The server's real encode commands, made relative by buildEncodeSpec, must pass. */
+  async function relativeSpec(make: (dir: string, media: string, fonts: string) => string[], withFonts = false) {
+    const { tmpDir, media, fonts } = fixture();
+    const args = make(tmpDir, media, fonts);
+    const built = await buildEncodeSpec(args, { tmpDir, output: path.join(tmpDir, "final.mp4"), externals: [{ path: media, as: "media" }], fontsDir: withFonts ? fonts : undefined, duration: 10 });
+    expect(built).not.toBeNull();
+    return built!.spec.args;
+  }
+
+  it("accepts the server's own commands (video and photo, karaoke ASS, blur backdrop, Classic White)", async () => {
+    const { highlightFfmpegArgs } = await import("../apps/video-renderer/src/highlight");
+    const { reelsCardFfmpegArgs } = await import("../apps/video-renderer/src/reels-card");
+    const { musicLyricsFfmpegArgs } = await import("../apps/video-renderer/src/music-lyrics");
+    const { classicWhiteFilter } = await import("../apps/video-renderer/src/news-overlay");
+    const engine = await import("../packages/template-engine/src/index");
+    for (const isVideo of [true, false]) {
+      expect(safeArgs(await relativeSpec((dir, media) => highlightFfmpegArgs(media, isVideo, path.join(dir, "overlay.png"), path.join(dir, "final.mp4"), engine.resolveHighlight({}), 12, 20, "veryfast")))).toBe(true);
+      expect(safeArgs(await relativeSpec((dir, media) => reelsCardFfmpegArgs(media, isVideo, path.join(dir, "overlay.png"), path.join(dir, "card.png"), path.join(dir, "final.mp4"), engine.resolveReelsCard({}), 12, 20, "veryfast")))).toBe(true);
+    }
+    const lyrics = await relativeSpec((dir, media, fonts) => musicLyricsFfmpegArgs(media, true, path.join(dir, "overlay.png"), path.join(dir, "final.mp4"), engine.resolveMusicLyrics({}), 12, 20, "veryfast", engine.assFilter(path.join(dir, "subtitles.ass"), fonts)), true);
+    expect(lyrics.join(" ")).toContain("ass='work/subtitles.ass':fontsdir='fonts'");
+    expect(safeArgs(lyrics)).toBe(true);
+    const news = { width: 1080, height: 1920, targetW: 1008, targetH: 570, videoTop: 360, mediaOffsetX: 0 };
+    const blur = `[0:v]${engine.blurBackdropFilter(25, 5, 1080, 1920, "lanczos")}[bg];[0:v]scale=w='min(iw*1,1080)':h=-2:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2+(0)[comp];[comp][1:v]overlay=0:0[out]`;
+    for (const graph of [classicWhiteFilter(news, 5), blur, engine.editorialVideoFilter("pop-culture-spotlight", false)]) {
+      const args = ["-y", "-loop", "1", "-t", "5", "-i", "in/media.jpg", "-i", "work/overlay.png", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+        "-filter_complex", graph, "-map", "[out]", "-map", "2:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", "work/final.mp4"];
+      expect([graph, safeArgs(args)]).toEqual([graph, true]);
+    }
+  });
+
+  it("refuses unknown options, formats and filters, and outputs outside work/", () => {
+    const ok = ["-i", "in/media.mp4", "work/final.mp4"];
+    expect(safeArgs(ok)).toBe(true);
+    for (const bad of [
+      ["-filter_complex_script", "work/graph.txt", ...ok], ["-attach", "in/media.mp4", ...ok], ["-progress", "work/p.txt", ...ok], ["-report", ...ok],
+      ["-f", "concat", "-i", "in/list.txt", "work/final.mp4"], ["-f", "tee", ...ok], ["-f", "lavfi", "-i", "movie=in/media.mp4", "work/final.mp4"],
+      ["-i", "in/media.mp4", "-vf", "sendcmd=f=work/cmds.txt", "work/final.mp4"], ["-i", "in/media.mp4", "-af", "azmq", "work/final.mp4"],
+      ["-i", "in/media.mp4", "-vf", "frei0r=filter_name=x", "work/final.mp4"], ["-i", "in/media.mp4", "-vf", "subtitles=filename='in/x\\:y'", "work/final.mp4"],
+      ["-i", "in/media.mp4", "-vf", "ass='work/x.ass':fontsdir='/usr/share/fonts'", "work/final.mp4"], ["-i", "in/media.mp4", "-vf", "ass=work/x.ass:fontsdir=etc", "work/final.mp4"],
+      ["-i", "in/media.mp4", "in/overwrite.mp4"], ["-i", "in/media.mp4", "final.mp4"], ["-i", "in/media.mp4"],
+      ["-i", "in/media.mp4", "-metadata", "title=x", "work/final.mp4"], ["-i", "in/media.mp4", "-c:v", "libx264 -x", "work/final.mp4"],
+      ["-i", "rtmp://evil/live", "work/final.mp4"], ["-i", "in/media.mp4", "-map", "[out] x", "work/final.mp4"],
+    ]) expect([bad, safeArgs(bad)]).toEqual([bad, false]);
+  });
+});

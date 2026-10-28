@@ -22,6 +22,8 @@ export const users = mysqlTable("users", {
   passwordHash: varchar("password_hash", { length: 255 }),
   name: varchar("name", { length: 255 }).notNull(),
   role: varchar("role", { length: 64 }).default("editor").notNull(),
+  /** The workspace whose admin created this account (0036); only its admins may reset the password. */
+  createdInWorkspaceId: varchar("created_in_workspace_id", { length: 128 }),
   sessionVersion: int("session_version").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -51,6 +53,19 @@ export const workspaceMembers = mysqlTable("workspace_members", {
 }, (table) => [
   primaryKey({ columns: [table.workspaceId, table.userId] }),
   index("workspace_members_user_idx").on(table.userId),
+]);
+
+// 1d. workspace_invites (0036) — an existing account a workspace admin added: it joins only once
+// its owner accepts (then the row becomes a workspace_members row) or is gone when declined.
+export const workspaceInvites = mysqlTable("workspace_invites", {
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id", { length: 128 }).references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }).notNull(),
+  role: varchar("role", { length: 32 }).default("creator").notNull(),
+  invitedBy: varchar("invited_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.workspaceId, table.userId] }),
+  index("workspace_invites_user_idx").on(table.userId),
 ]);
 
 // 2. contents — one row per canonical source, per workspace

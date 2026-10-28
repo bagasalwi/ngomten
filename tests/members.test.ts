@@ -7,11 +7,19 @@ import * as directory from "../apps/web/src/lib/server/user-directory";
 describe("who may manage which member", () => {
   const wsAdmin = { userId: "u_admin", appAdmin: false };
   const appAdmin = { userId: "u_root", appAdmin: true };
-  const creator = { userId: "u_creator", appAdmin: false, otherWorkspaces: 0 };
-  const shared = { userId: "u_shared", appAdmin: false, otherWorkspaces: 2 };
-  const root = { userId: "u_root2", appAdmin: true, otherWorkspaces: 0 };
+  const creator = { userId: "u_creator", appAdmin: false, otherWorkspaces: 0, createdHere: true };
+  const shared = { userId: "u_shared", appAdmin: false, otherWorkspaces: 2, createdHere: true };
+  const root = { userId: "u_root2", appAdmin: true, otherWorkspaces: 0, createdHere: false };
   test("a workspace admin manages creators and admins of this workspace", () => {
     for (const action of ["role", "remove", "password"] as const) expect(memberActionError(wsAdmin, creator, action)).toBeNull();
+  });
+  test("a password is reset only for an account this workspace created and shares with no one", () => {
+    // An account that existed before (it joined by invite) belongs to its owner, even if it is in no other workspace.
+    const joined = { ...creator, userId: "u_joined", createdHere: false };
+    expect(memberActionError(wsAdmin, joined, "password")).toContain("tidak dibuat dari workspace ini");
+    expect(memberActionError(wsAdmin, joined, "role")).toBeNull();
+    expect(memberActionError(wsAdmin, { ...creator, otherWorkspaces: 1 }, "password")).toContain("workspace lain");
+    expect(memberActionError(appAdmin, joined, "password")).toBeNull();
   });
   test("never themselves (no lock-out)", () => {
     for (const action of ["role", "remove", "password"] as const) expect(memberActionError(wsAdmin, { ...creator, userId: "u_admin" }, action)).not.toBeNull();

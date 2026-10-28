@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parseVideoLink } from "@mokusocial/shared";
+import { isInternalHostname, isPrivateAddress } from "@mokusocial/shared/src/public-fetch";
 
 export type MonitorKind = "youtube" | "rss" | "x" | "tiktok";
 export const MONITOR_KINDS: MonitorKind[] = ["youtube", "rss", "x", "tiktok"];
@@ -471,23 +472,16 @@ const USER_AGENT = "Mozilla/5.0 (compatible; Mokusocial source monitor; +https:/
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 20_000;
 
-function isPrivateAddress(address: string): boolean {
-  const v4 = address.startsWith("::ffff:") ? address.slice(7) : address;
-  if (isIP(v4) === 4) {
-    const [a, b] = v4.split(".").map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v6 = address.toLowerCase();
-  return v6 === "::1" || v6 === "::" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe80");
-}
-
-/** Feed URLs come from editors; refuse loopback/private targets so the worker cannot be pointed inward. */
+/**
+ * Feed URLs come from editors; refuse loopback/private targets so the worker cannot be pointed
+ * inward (the ranges, IPv4-in-IPv6 forms included, are in @mokusocial/shared/src/public-fetch).
+ * Production passes publicFetch as `deps.fetch`, which checks again and pins the address it checked.
+ */
 export async function assertPublicUrl(rawUrl: string, resolveHost?: (host: string) => Promise<string[]>): Promise<URL> {
   const url = parseUrl(rawUrl);
   if (!url || url.username || url.password) throw new MonitorInputError("URL feed tidak valid.");
   const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+  if (isInternalHostname(host)) {
     throw new MonitorInputError("URL feed harus alamat publik.");
   }
   const addresses = isIP(host)

@@ -15,6 +15,7 @@
 import { MUSIC_LYRICS_FIELDS, isMusicLyrics, resolveMusicLyrics, validateLines, validateMusicLyrics, type MusicLyricsField, type MusicLyricsState } from "./music-lyrics";
 import { isLyricsFontFamily, LYRICS_FONT_DEFAULT } from "./lyrics-fonts";
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
+import { dropUnsafeColors } from "./css-safety";
 
 export type MusicLayoutKind = "now-playing" | "big-lyrics" | "vinyl" | "anime-credit" | "lyric-meaning";
 export interface MusicLayoutInfo {
@@ -191,6 +192,10 @@ export function musicLayoutKind(config: MusicLayoutConfig): MusicLayoutKind {
 }
 /** Defaults under the config: `idOrSlug` (or the config's layoutStyle) picks the layout. */
 export function resolveMusicLayout(config: MusicLayoutConfig = {}, idOrSlug?: string, brand?: WorkspaceBrand): MusicLayoutConfig {
+  return mergeMusicLayout(dropUnsafeColors(config), idOrSlug, brand);
+}
+/** resolveMusicLayout with the config's colours as given (validateMusicLayout reports bad ones). */
+function mergeMusicLayout(config: MusicLayoutConfig = {}, idOrSlug?: string, brand?: WorkspaceBrand): MusicLayoutConfig {
   const layout = musicLayoutOf(idOrSlug) ?? musicLayoutOf(config.layoutStyle) ?? MUSIC_LAYOUTS[0];
   // With a brand: its highlight colour is the accent (brandTemplateDefaults; Mokultur: #F1FF32).
   return { ...MUSIC_LAYOUT_DEFAULTS[layout.kind], ...(brand ? brandTemplateDefaults(layout.slug, brand) : {}), ...config };
@@ -204,7 +209,7 @@ export function validateMusicLayout(input: unknown, options: { duration?: number
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Konfigurasi template musik tidak valid.";
   const layout = musicLayoutOf((input as MusicLayoutConfig).layoutStyle);
   if (!layout) return "Layout musik tidak dikenal.";
-  const c = resolveMusicLayout(input as MusicLayoutConfig);
+  const c = mergeMusicLayout(input as MusicLayoutConfig);
   for (const f of MUSIC_LAYOUT_FIELDS[layout.kind]) {
     const v = c[f.key];
     if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;

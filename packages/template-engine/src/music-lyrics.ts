@@ -6,6 +6,7 @@
 // Direct module import: the shared index pulls in Node-only helpers that must stay out of the browser bundle.
 import { needsSpaceBetween, shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
 import { blurBackdropFilter } from "./blur-backdrop";
+import { dropUnsafeColors } from "./css-safety";
 import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, estimateTextWidth, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
 import { LYRICS_CJK_FALLBACK, LYRICS_FONT_DEFAULT, isLyricsFontFamily, lyricsCssFamily, lyricsFont } from "./lyrics-fonts";
 import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
@@ -112,8 +113,10 @@ export const MUSIC_LYRICS_DEFAULTS = {
 };
 export type MusicLyricsConfig = Record<string, any>;
 /** Defaults under the config; with a brand, the default badge is "<workspace> Music". */
-export const resolveMusicLyrics = (config: MusicLyricsConfig = {}, brand?: WorkspaceBrand): MusicLyricsConfig =>
+const mergeMusicLyrics = (config: MusicLyricsConfig = {}, brand?: WorkspaceBrand): MusicLyricsConfig =>
   ({ ...MUSIC_LYRICS_DEFAULTS, ...(brand ? { badge: brandMusicBadge(brand) } : {}), ...config });
+/** As mergeMusicLyrics, without colours the HTML could not take (validateMusicLyrics reports those). */
+export const resolveMusicLyrics = (config: MusicLyricsConfig = {}, brand?: WorkspaceBrand): MusicLyricsConfig => mergeMusicLyrics(dropUnsafeColors(config), brand);
 
 export function musicCardLeft(c: MusicLyricsConfig): number {
   return (c.cardAlign === "left" ? 0 : c.cardAlign === "right" ? 1080 - c.cardWidth : (1080 - c.cardWidth) / 2) + c.cardX;
@@ -141,7 +144,7 @@ export function validateLines(lines: unknown): string | null {
  */
 export function validateMusicLyrics(input: unknown, options: { duration?: number; forRender?: boolean } = {}): string | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Konfigurasi template musik tidak valid.";
-  const c = resolveMusicLyrics(input as MusicLyricsConfig);
+  const c = mergeMusicLyrics(input as MusicLyricsConfig);
   for (const f of MUSIC_LYRICS_FIELDS) {
     const v = c[f.key];
     if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;

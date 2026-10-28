@@ -1,5 +1,5 @@
-import { redirect, json, type Handle } from "@sveltejs/kit";
-import { verifySessionToken, rehydrateUser, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
+import { redirect, json, type Handle, type ServerInit } from "@sveltejs/kit";
+import { verifySessionToken, rehydrateUser, isHttpsRequest, sessionSecret, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
 import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } from "$lib/server/workspace";
 
 // adapter-node stops taking requests on SIGTERM and emits "sveltekit:shutdown" once the last one
@@ -11,9 +11,14 @@ if (!(globalThis as any)[shutdownFlag]) {
   process.on("sveltekit:shutdown" as any, () => process.exit(0));
 }
 
-/** Paths a signed-in user without any workspace may still open. */
+/** Startup: without SESSION_SECRET nobody could sign in (and a built-in key would be forgeable). */
+export const init: ServerInit = () => {
+  sessionSecret();
+};
+
+/** Paths a signed-in user without any workspace may still open (their invites included). */
 function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
-  if (pathname === NO_WORKSPACE_PATH || pathname.startsWith("/api/auth/")) return true;
+  if (pathname === NO_WORKSPACE_PATH || pathname.startsWith("/api/auth/") || pathname === "/api/invites" || pathname.startsWith("/api/invites/")) return true;
   // The App Admin creates the first workspace and its members.
   return appAdmin && ["/workspaces", "/users", "/settings", "/jobs", "/template-bank", "/api/workspaces", "/api/users", "/api/settings", "/api/jobs", "/api/template-bank"]
     .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -78,7 +83,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     event.locals.workspaces = resolved.workspaces;
     if (resolved.workspace && requested !== resolved.workspace.id) {
       event.cookies.set(WORKSPACE_COOKIE, resolved.workspace.id, {
-        path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365,
+        path: "/", httpOnly: true, sameSite: "lax", secure: isHttpsRequest(event.request, event.url), maxAge: 60 * 60 * 24 * 365,
       });
     } else if (!resolved.workspace && requested) {
       event.cookies.delete(WORKSPACE_COOKIE, { path: "/" });

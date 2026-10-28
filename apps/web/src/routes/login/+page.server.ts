@@ -1,6 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
-import { validateCredentials, createSessionToken, SESSION_COOKIE_NAME } from "$lib/server/auth";
+import { validateCredentials, createSessionToken, isHttpsRequest, SESSION_COOKIE_NAME } from "$lib/server/auth";
+import { clientAddress, loginSucceeded, loginThrottled } from "$lib/server/rate-limit";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   if ((locals as any).user) {
@@ -12,7 +13,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-  default: async ({ request, cookies, url }) => {
+  default: async ({ request, cookies, url, getClientAddress }) => {
     const formData = await request.formData();
     const username = formData.get("username")?.toString() || "";
     const password = formData.get("password")?.toString() || "";
@@ -25,6 +26,9 @@ export const actions: Actions = {
       });
     }
 
+    const throttled = loginThrottled(username, clientAddress(request, getClientAddress));
+    if (throttled) return fail(429, { username, error: throttled });
+
     const user = await validateCredentials(username, password);
     if (!user) {
       return fail(401, {
@@ -33,12 +37,14 @@ export const actions: Actions = {
       });
     }
 
+    loginSucceeded(username);
+
     const token = createSessionToken(user, 7);
     cookies.set(SESSION_COOKIE_NAME, token, {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsRequest(request, url),
       maxAge: 60 * 60 * 24 * 7,
     });
 

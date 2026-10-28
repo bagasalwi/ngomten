@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { aiAssistLimited } from "$lib/server/rate-limit";
 import { db, schema, getAiConfig } from "@mokusocial/database";
 import { identifySong, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { searchWebForCaption, formatSearchResultsForPrompt } from "@mokusocial/caption-engine";
@@ -13,7 +14,10 @@ import { suggestHighlightLabel, type KnownSong } from "$lib/server/label-suggest
  * "Pakai" and never overwrites what the editor typed.
  */
 export const POST: RequestHandler = async ({ params, locals }) => {
-  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace, user } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
+  const limited = aiAssistLimited("label", user.id);
+  if (limited) return json({ error: limited }, { status: 429 });
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");
   const config = (output.config || {}) as Record<string, any>;

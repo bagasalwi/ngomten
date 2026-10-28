@@ -1,11 +1,12 @@
 /**
  * Workspace members, managed by the workspace's admins (and the App Admin inside the workspace):
- * list, add by email (an existing account joins; a new address gets an account with a one-time
- * password), change the role, remove, and reset the password of an account that belongs to this
- * workspace only. The App Admin's own pages (/users, /workspaces) keep the global view.
+ * list, add by email (an existing account gets an invite it accepts or declines; a new address
+ * gets an account with a one-time password), change the role, remove, and reset the password of
+ * an account this workspace created that belongs to no other workspace. The App Admin's own pages
+ * (/users, /workspaces) keep the global view.
  */
 import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { normalizeEmail } from "./users";
 
 export interface MemberRow {
@@ -18,7 +19,27 @@ export interface MemberRow {
   appAdmin: boolean;
   /** Other workspaces the account belongs to (a shared account's password is not ours to reset). */
   otherWorkspaces: number;
+  /** The account was created from this workspace (only then may its admins reset the password). */
+  createdHere: boolean;
   joinedAt: Date;
+}
+
+/** An existing account invited to the workspace, waiting for its owner to accept ("Menunggu diterima"). */
+export interface InviteRow {
+  userId: string;
+  name: string;
+  email: string;
+  role: WorkspaceRole;
+  invitedAt: Date;
+}
+
+/** An invite as the invited account sees it (dashboard, the no-workspace page). */
+export interface MyInvite {
+  workspaceId: string;
+  workspaceName: string;
+  role: WorkspaceRole;
+  invitedBy: string | null;
+  invitedAt: Date;
 }
 
 import type { MemberTarget } from "$lib/member-rules";
@@ -41,7 +62,7 @@ export function usernameFromEmail(email: string): string {
 export async function listMembers(workspaceId: string): Promise<MemberRow[]> {
   const rows = await db.select({
     userId: schema.users.id, name: schema.users.name, username: schema.users.username, email: schema.users.email,
-    appRole: schema.users.role, role: schema.workspaceMembers.role, joinedAt: schema.workspaceMembers.createdAt,
+    appRole: schema.users.role, createdIn: schema.users.createdInWorkspaceId, role: schema.workspaceMembers.role, joinedAt: schema.workspaceMembers.createdAt,
   }).from(schema.workspaceMembers)
     .innerJoin(schema.users, eq(schema.users.id, schema.workspaceMembers.userId))
     .where(eq(schema.workspaceMembers.workspaceId, workspaceId))
@@ -54,13 +75,14 @@ export async function listMembers(workspaceId: string): Promise<MemberRow[]> {
     role: isWorkspaceRole(row.role) ? row.role : "creator",
     appAdmin: row.appRole === "admin",
     otherWorkspaces: Math.max(0, Number(others.find((other) => other.userId === row.userId)?.total ?? 1) - 1),
+    createdHere: Boolean(row.createdIn) && row.createdIn === workspaceId,
     joinedAt: row.joinedAt,
   }));
 }
 
 export async function memberTarget(workspaceId: string, userId: string): Promise<(MemberTarget & { name: string; role: WorkspaceRole }) | null> {
   const member = (await listMembers(workspaceId)).find((row) => row.userId === userId);
-  return member ? { userId, appAdmin: member.appAdmin, otherWorkspaces: member.otherWorkspaces, name: member.name, role: member.role } : null;
+  return member ? { userId, appAdmin: member.appAdmin, otherWorkspaces: member.otherWorkspaces, createdHere: member.createdHere, name: member.name, role: member.role } : null;
 }
 
 export async function audit(eventType: string, workspaceId: string, actorId: string, details: Record<string, unknown>) {
@@ -70,12 +92,78 @@ export async function audit(eventType: string, workspaceId: string, actorId: str
   }).catch((error) => console.error("Audit log failed", error));
 }
 
+/** The workspace's open invites, newest first. */
+export async function listInvites(workspaceId: string): Promise<InviteRow[]> {
+  const rows = await db.select({
+    userId: schema.users.id, name: schema.users.name, email: schema.users.email,
+    role: schema.workspaceInvites.role, invitedAt: schema.workspaceInvites.createdAt,
+  }).from(schema.workspaceInvites)
+    .innerJoin(schema.users, eq(schema.users.id, schema.workspaceInvites.userId))
+    .where(eq(schema.workspaceInvites.workspaceId, workspaceId))
+    .orderBy(desc(schema.workspaceInvites.createdAt));
+  return rows.map((row) => ({ ...row, role: isWorkspaceRole(row.role) ? row.role : "creator" }));
+}
+
+/** Withdraws an invite; false when there was none. */
+export async function cancelInvite(workspaceId: string, userId: string): Promise<boolean> {
+  const where = and(eq(schema.workspaceInvites.workspaceId, workspaceId), eq(schema.workspaceInvites.userId, userId));
+  const [invite] = await db.select({ userId: schema.workspaceInvites.userId }).from(schema.workspaceInvites).where(where).limit(1);
+  if (!invite) return false;
+  await db.delete(schema.workspaceInvites).where(where);
+  return true;
+}
+
+/** The invites waiting for this account, with the workspace's name and who sent them. */
+export async function invitesForUser(userId: string): Promise<MyInvite[]> {
+  const rows = await db.select({
+    workspaceId: schema.workspaceInvites.workspaceId, workspaceName: schema.workspaces.name, role: schema.workspaceInvites.role,
+    invitedById: schema.workspaceInvites.invitedBy, invitedAt: schema.workspaceInvites.createdAt,
+  }).from(schema.workspaceInvites)
+    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.workspaceInvites.workspaceId))
+    .where(eq(schema.workspaceInvites.userId, userId))
+    .orderBy(desc(schema.workspaceInvites.createdAt));
+  const inviterIds = [...new Set(rows.map((row) => row.invitedById).filter((id): id is string => Boolean(id)))];
+  const inviters = inviterIds.length ? await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, inviterIds)) : [];
+  return rows.map((row) => ({
+    workspaceId: row.workspaceId,
+    workspaceName: row.workspaceName,
+    role: isWorkspaceRole(row.role) ? row.role : "creator",
+    invitedBy: inviters.find((inviter) => inviter.id === row.invitedById)?.name ?? null,
+    invitedAt: row.invitedAt,
+  }));
+}
+
 /**
- * Adds `email` to the workspace. An existing account joins as it is (its name and password stay
- * its own); a new address becomes an account with a one-time password, returned once.
+ * The invited account answers its own invite: accepting makes it a member with the invited role,
+ * declining drops the invite. Only the invite of `userId` is ever touched.
  */
-export async function addMemberByEmail(workspaceId: string, input: { email: string; name: string; role: WorkspaceRole }):
-  Promise<{ status: 201; userId: string; name: string; created: boolean; temporaryPassword?: string } | { status: 400 | 409; error: string }> {
+export async function respondToInvite(userId: string, workspaceId: string, accept: boolean):
+  Promise<{ status: 200; joined: boolean; workspaceName: string } | { status: 404; error: string }> {
+  const where = and(eq(schema.workspaceInvites.workspaceId, workspaceId), eq(schema.workspaceInvites.userId, userId));
+  const [invite] = await db.select({ role: schema.workspaceInvites.role, workspaceName: schema.workspaces.name }).from(schema.workspaceInvites)
+    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.workspaceInvites.workspaceId))
+    .where(where).limit(1);
+  if (!invite) return { status: 404, error: "Undangan ini sudah tidak berlaku." };
+  const role: WorkspaceRole = isWorkspaceRole(invite.role) ? invite.role : "creator";
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.workspaceInvites).where(where);
+    if (accept) {
+      await tx.insert(schema.workspaceMembers).values({ workspaceId, userId, role, createdAt: now, updatedAt: now })
+        .onDuplicateKeyUpdate({ set: { updatedAt: now } });
+    }
+  });
+  return { status: 200, joined: accept, workspaceName: invite.workspaceName };
+}
+
+/**
+ * Adds `email` to the workspace. An existing account is invited: it joins only once its owner
+ * accepts (its name and password stay its own). The App Admin, who manages every account anyway,
+ * adds it straight away. A new address becomes an account of this workspace with a one-time
+ * password, returned once.
+ */
+export async function addMemberByEmail(workspaceId: string, input: { email: string; name: string; role: WorkspaceRole }, actor: { userId: string; appAdmin: boolean }):
+  Promise<{ status: 201; userId: string; name: string; created: boolean; invited: boolean; temporaryPassword?: string } | { status: 400 | 409; error: string }> {
   const email = normalizeEmail(input.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return { status: 400, error: "Masukkan alamat email yang valid." };
   const [existing] = await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.email, email)).limit(1);
@@ -84,8 +172,16 @@ export async function addMemberByEmail(workspaceId: string, input: { email: stri
     const [member] = await db.select({ userId: schema.workspaceMembers.userId }).from(schema.workspaceMembers)
       .where(and(eq(schema.workspaceMembers.workspaceId, workspaceId), eq(schema.workspaceMembers.userId, existing.id))).limit(1);
     if (member) return { status: 409, error: `${existing.name} sudah menjadi anggota workspace ini.` };
-    await db.insert(schema.workspaceMembers).values({ workspaceId, userId: existing.id, role: input.role, createdAt: now, updatedAt: now });
-    return { status: 201, userId: existing.id, name: existing.name, created: false };
+    if (actor.appAdmin) {
+      await db.insert(schema.workspaceMembers).values({ workspaceId, userId: existing.id, role: input.role, createdAt: now, updatedAt: now });
+      await cancelInvite(workspaceId, existing.id);
+      return { status: 201, userId: existing.id, name: existing.name, created: false, invited: false };
+    }
+    const [invite] = await db.select({ userId: schema.workspaceInvites.userId }).from(schema.workspaceInvites)
+      .where(and(eq(schema.workspaceInvites.workspaceId, workspaceId), eq(schema.workspaceInvites.userId, existing.id))).limit(1);
+    if (invite) return { status: 409, error: `${existing.name} sudah diundang dan belum menerima undangannya.` };
+    await db.insert(schema.workspaceInvites).values({ workspaceId, userId: existing.id, role: input.role, invitedBy: actor.userId, createdAt: now });
+    return { status: 201, userId: existing.id, name: existing.name, created: false, invited: true };
   }
   const name = input.name.trim().slice(0, 255) || email.split("@")[0];
   let username = usernameFromEmail(email);
@@ -96,10 +192,11 @@ export async function addMemberByEmail(workspaceId: string, input: { email: stri
   const id = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
   await db.transaction(async (tx) => {
-    await tx.insert(schema.users).values({ id, name, username, email, passwordHash, role: "editor", createdAt: now });
+    // createdInWorkspaceId: this workspace's admins may later reset the password (member-rules).
+    await tx.insert(schema.users).values({ id, name, username, email, passwordHash, role: "editor", createdInWorkspaceId: workspaceId, createdAt: now });
     await tx.insert(schema.workspaceMembers).values({ workspaceId, userId: id, role: input.role, createdAt: now, updatedAt: now });
   });
-  return { status: 201, userId: id, name, created: true, temporaryPassword: password };
+  return { status: 201, userId: id, name, created: true, invited: false, temporaryPassword: password };
 }
 
 /** A new one-time password for the account; every session of it ends. */

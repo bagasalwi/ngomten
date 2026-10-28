@@ -4,7 +4,7 @@ import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 import { isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
 
@@ -68,6 +68,10 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   for (const key of EDITABLE_OUTPUT_FIELDS) if (raw[key] !== undefined) body[key] = raw[key];
   if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) return json({ error: "Nama output tidak valid." }, { status: 400 });
   if (body.config !== undefined && (!body.config || typeof body.config !== "object" || Array.isArray(body.config))) return json({ error: "config harus berupa objek." }, { status: 400 });
+  // A template switch names a template (a non-empty string), checked against the workspace below.
+  if (body.templateId !== undefined && (typeof body.templateId !== "string" || !body.templateId.trim())) return json({ error: "Template tidak valid." }, { status: 400 });
+  // Colours reach the renderers' HTML: anything but a hex colour is dropped (the template's own colour stays).
+  if (body.config) body.config = sanitizeConfigColors(body.config).config;
   const styleError = validateEditorialStyleOverrides(body.config?.editorialStyle);
   if (styleError) return json({ error: styleError }, { status: 400 });
   const coverError = validateCoverConfig(body.config?.cover);

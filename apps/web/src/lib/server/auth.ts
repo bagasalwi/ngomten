@@ -3,8 +3,30 @@ import { db, schema } from "@mokusocial/database";
 import { eq, or } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "mokusocial_auth_secret_key_2026_secure");
 export const SESSION_COOKIE_NAME = "mokusocial_session";
+
+/**
+ * The key that signs sessions: SESSION_SECRET only. There is no built-in fallback (a key in the
+ * source would let anyone forge a session); without it sessions are neither signed nor accepted,
+ * and the web server refuses to start (hooks.server.ts init).
+ */
+export function sessionSecret(): string {
+  const secret = process.env.SESSION_SECRET || "";
+  if (!secret.trim()) throw new Error("SESSION_SECRET is not set: sessions cannot be signed or verified. Set it in the environment (a random string of 32+ characters).");
+  return secret;
+}
+
+/**
+ * Whether the visitor reached us over HTTPS: the request URL, or the proxy's X-Forwarded-Proto
+ * (nginx/Caddy) or Cloudflare's CF-Visitor. Session and workspace cookies are Secure then.
+ */
+export function isHttpsRequest(request: Request | undefined, url: URL | undefined): boolean {
+  if (url?.protocol === "https:") return true;
+  const headers = request?.headers;
+  if (!headers) return false;
+  if (headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() === "https") return true;
+  return /"scheme"\s*:\s*"https"/i.test(headers.get("cf-visitor") || "");
+}
 
 export interface AuthUser {
   id: string;
@@ -37,13 +59,15 @@ function base64UrlDecode(str: string): string {
 }
 
 function signString(data: string): string {
-  if (!SESSION_SECRET) throw new Error("SESSION_SECRET is required in production");
-  return createHmac("sha256", SESSION_SECRET).update(data).digest("base64url");
+  return createHmac("sha256", sessionSecret()).update(data).digest("base64url");
 }
 
 export async function rehydrateUser(user: AuthUser | null): Promise<AuthUser | null> {
   if (!user?.id) return null;
-  const [record] = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
+  const [record] = await db.select({
+    id: schema.users.id, username: schema.users.username, name: schema.users.name, email: schema.users.email,
+    role: schema.users.role, sessionVersion: schema.users.sessionVersion,
+  }).from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
   if (!record) return null;
   if (record.sessionVersion !== (user.sessionVersion ?? 1)) return null;
   return {
@@ -124,7 +148,10 @@ export async function validateCredentials(
 
   try {
     const [user] = await db
-      .select()
+      .select({
+        id: schema.users.id, username: schema.users.username, name: schema.users.name, email: schema.users.email,
+        role: schema.users.role, sessionVersion: schema.users.sessionVersion, passwordHash: schema.users.passwordHash,
+      })
       .from(schema.users)
       .where(
         or(

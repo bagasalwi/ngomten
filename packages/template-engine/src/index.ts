@@ -55,6 +55,7 @@ export * from "./editorial-style";
 export * from "./template-defaults";
 export * from "./brand-kit";
 export * from "./brand";
+export * from "./css-safety";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {

@@ -1,6 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { aiAssistLimited } from "$lib/server/rate-limit";
 import { db, schema } from "@mokusocial/database";
 import { isJapaneseLine, romanizeJapaneseParts, type RomajiPart } from "@mokusocial/lyrics";
 import { eq } from "drizzle-orm";
@@ -12,7 +13,10 @@ import { eq } from "drizzle-orm";
  * is saved here: the editor merges the result into its lines and autosaves as usual.
  */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
-  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace, user } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
+  const limited = aiAssistLimited("romaji", user.id);
+  if (limited) return json({ error: limited }, { status: 429 });
   const body = await request.json().catch(() => null);
   const lines = Array.isArray(body?.lines) ? body.lines : null;
   if (!lines || lines.length > 300 || lines.some((line: unknown) => typeof line !== "string" || line.length > 300)) {

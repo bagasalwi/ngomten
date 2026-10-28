@@ -20,13 +20,18 @@
   import { cn } from "$lib/utils.js";
 
   type Role = "admin" | "creator";
-  type Member = { userId: string; name: string; username: string | null; email: string; role: Role; appAdmin: boolean; otherWorkspaces: number; joinedAt: string | Date };
-  let { data }: { data: { members: Member[]; actor: { userId: string; appAdmin: boolean } } } = $props();
+  type Member = { userId: string; name: string; username: string | null; email: string; role: Role; appAdmin: boolean; otherWorkspaces: number; createdHere: boolean; joinedAt: string | Date };
+  /** An existing account that was invited and has not answered yet. */
+  type Invite = { userId: string; name: string; email: string; role: Role; invitedAt: string | Date };
+  let { data }: { data: { members: Member[]; invites: Invite[]; actor: { userId: string; appAdmin: boolean } } } = $props();
 
   let members = $state<Member[]>(untrack(() => data.members));
+  let invites = $state<Invite[]>(untrack(() => data.invites));
   let search = $state("");
   const workspaceName = $derived($page.data?.workspace?.name || "workspace ini");
-  const visible = $derived(members.filter((member) => !search.trim() || `${member.name} ${member.email} ${member.username || ""}`.toLowerCase().includes(search.trim().toLowerCase())));
+  const matches = (text: string) => !search.trim() || text.toLowerCase().includes(search.trim().toLowerCase());
+  const visible = $derived(members.filter((member) => matches(`${member.name} ${member.email} ${member.username || ""}`)));
+  const visibleInvites = $derived(invites.filter((invite) => matches(`${invite.name} ${invite.email}`)));
   const adminCount = $derived(members.filter((member) => member.role === "admin").length);
 
   const ROLES: Array<{ id: Role; label: string; body: string; icon: string }> = [
@@ -55,7 +60,9 @@
     return payload;
   }
   async function reload() {
-    members = (await request("/api/members", "GET")).members;
+    const result = await request("/api/members", "GET");
+    members = result.members;
+    invites = result.invites || [];
   }
 
   async function add(event: SubmitEvent) {
@@ -70,6 +77,8 @@
         oneTime = { email: email.trim().toLowerCase(), password: result.temporaryPassword, name: result.name };
         oneTimeOpen = true;
         toast.success(`Akun ${result.name} dibuat dan masuk ke ${workspaceName}.`);
+      } else if (result.invited) {
+        toast.success(`Undangan terkirim. ${result.name} masuk ke ${workspaceName} setelah menerimanya.`);
       } else {
         toast.success(`${result.name} sudah punya akun dan sekarang masuk ke ${workspaceName}.`);
       }
@@ -107,6 +116,16 @@
     }
   }
 
+  async function cancelInvite(invite: Invite) {
+    try {
+      await request(`/api/members/invites/${invite.userId}`, "DELETE");
+      invites = invites.filter((item) => item.userId !== invite.userId);
+      toast.success(`Undangan untuk ${invite.name} dibatalkan.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Undangan gagal dibatalkan.");
+    }
+  }
+
   async function resetPassword(member: Member) {
     const ok = await confirmAction({
       title: `Atur ulang password ${member.name}?`,
@@ -123,7 +142,7 @@
     }
   }
 
-  const initials = (member: Member) => (member.name || member.email).split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  const initials = (member: { name: string; email: string }) => (member.name || member.email).split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const joined = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 </script>
 
@@ -153,11 +172,11 @@
       <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
       <Input id="member-search" type="search" bind:value={search} placeholder="Cari nama atau email…" autocomplete="off" class="bg-background h-9 pl-8" />
     </div>
-    <span class="text-muted-foreground text-sm tabular-nums md:ms-auto">{members.length} anggota</span>
+    <span class="text-muted-foreground text-sm tabular-nums md:ms-auto">{members.length} anggota{invites.length ? ` · ${invites.length} diundang` : ""}</span>
   </section>
 
   <div class="bg-card overflow-hidden rounded-lg border" role="region" aria-label="Daftar anggota">
-    {#if visible.length === 0}
+    {#if visible.length === 0 && visibleInvites.length === 0}
       <Empty.Root class="border-0">
         <Empty.Header>
           <Empty.Media variant="icon"><Icon name="users" /></Empty.Media>
@@ -221,6 +240,36 @@
               </Table.Cell>
             </Table.Row>
           {/each}
+          <!-- Invited accounts: they join only after accepting the invite on their dashboard. -->
+          {#each visibleInvites as invite (invite.userId)}
+            <Table.Row>
+              <Table.Cell class="ps-4 py-2.5 whitespace-normal">
+                <div class="flex min-w-0 items-center gap-3">
+                  <Avatar.Root class="size-8 opacity-60"><Avatar.Fallback class="text-xs">{initials(invite)}</Avatar.Fallback></Avatar.Root>
+                  <span class="grid min-w-0 gap-0.5">
+                    <span class="truncate font-medium">{invite.name}</span>
+                    <span class="text-muted-foreground truncate text-xs">{invite.email}</span>
+                    <span class="flex gap-1 sm:hidden"><Badge variant="outline">Menunggu diterima</Badge></span>
+                  </span>
+                </div>
+              </Table.Cell>
+              <Table.Cell class="max-sm:hidden">
+                <span class="flex flex-wrap items-center gap-1">
+                  <Badge variant="secondary">{invite.role === "admin" ? "Admin" : "Creator"}</Badge>
+                  <Badge variant="outline" title="Akun ini sudah ada; orangnya masuk setelah menerima undangan">Menunggu diterima</Badge>
+                </span>
+              </Table.Cell>
+              <Table.Cell class="text-muted-foreground max-lg:hidden">Diundang {joined(invite.invitedAt)}</Table.Cell>
+              <Table.Cell class="pe-3 text-end">
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: "text-muted-foreground size-9" })} aria-label={`Opsi undangan ${invite.name}`}><Icon name="more" size={16} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" class="w-56">
+                    <DropdownMenu.Item variant="destructive" onSelect={() => cancelInvite(invite)}><Icon name="x-circle" />Batalkan undangan</DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </Table.Cell>
+            </Table.Row>
+          {/each}
         </Table.Body>
       </Table.Root>
     {/if}
@@ -232,7 +281,7 @@
     <form class="grid gap-5" onsubmit={add} novalidate>
       <Dialog.Header>
         <Dialog.Title>Tambah anggota</Dialog.Title>
-        <Dialog.Description>Kalau email ini sudah punya akun, orangnya langsung masuk ke {workspaceName}. Kalau belum, akun baru dibuat dengan password sementara.</Dialog.Description>
+        <Dialog.Description>Kalau email ini sudah punya akun, orangnya mendapat undangan dan masuk ke {workspaceName} setelah menerimanya. Kalau belum, akun baru dibuat dengan password sementara.</Dialog.Description>
       </Dialog.Header>
       {#if addError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{addError}</Alert.Description></Alert.Root>{/if}
       <div class="grid gap-2">

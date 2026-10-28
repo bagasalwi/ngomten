@@ -7,6 +7,7 @@ import { db, schema, getAiConfig } from "@mokusocial/database";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { ContentStatus, EMPTY_CONTENT_BRIEF, JobType, siteNameFromUrl, type ContentBrief } from "@mokusocial/shared";
 import { fetchArticle, fetchImage, type ArticlePage, type MonitorFetchDeps } from "@mokusocial/source-adapters";
+import { publicFetch } from "@mokusocial/shared/src/public-fetch";
 import { searchWebForCaption, type WebGrounding } from "@mokusocial/caption-engine";
 import { chatJson, extractJson, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { contentEngine } from "@mokusocial/content-engine";
@@ -220,7 +221,8 @@ export async function defaultBedahDeps(): Promise<BedahDeps> {
   const settings = await getAiConfig();
   const ai: LyricsAiConfig | null = settings.apiKey ? { apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, maxTokens: settings.maxTokens } : null;
   return {
-    fetchDeps: { fetch: globalThis.fetch, resolveHost: async (host) => (await lookup(host, { all: true })).map((entry) => entry.address) },
+    // publicFetch: each request goes to the public address it checked (no DNS rebinding inward).
+    fetchDeps: { fetch: publicFetch as unknown as typeof fetch, resolveHost: async (host) => (await lookup(host, { all: true })).map((entry) => entry.address) },
     ai: (messages) => chatJson(ai, messages, { timeoutMs: 120_000, maxTokens: 4096 }),
     search: (query) => (settings.apiKey ? searchWebForCaption(settings.apiBaseUrl, settings.apiKey, query, 15_000, settings.searchApiKey || undefined) : Promise.resolve(undefined)),
   };

@@ -174,6 +174,7 @@ export async function deleteWorkspace(workspaceId: string, actorId: string): Pro
   await db.delete(schema.brandKits).where(eq(schema.brandKits.workspaceId, workspaceId));
   await db.delete(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.workspaceId, workspaceId));
   await db.delete(schema.workspaceMembers).where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+  await db.delete(schema.workspaceInvites).where(eq(schema.workspaceInvites.workspaceId, workspaceId));
   await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
   return { contents };
 }

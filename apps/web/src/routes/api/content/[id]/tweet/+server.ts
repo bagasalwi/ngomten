@@ -3,6 +3,7 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { isSupportedImageBytes } from "@mokusocial/content-engine";
 import { fetchTweetCard, TweetFetchError } from "@mokusocial/source-adapters";
+import { publicFetch } from "@mokusocial/shared/src/public-fetch";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { eq } from "drizzle-orm";
 import { isSameOrigin } from "$lib/server/users";
@@ -22,7 +23,7 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
   const body = await request.json().catch(() => null);
   let card;
   try {
-    card = await fetchTweetCard(String(body?.url || ""));
+    card = await fetchTweetCard(String(body?.url || ""), publicFetch as unknown as typeof fetch);
   } catch (error) {
     return json({ error: error instanceof TweetFetchError ? error.message : "Tweet belum bisa diambil." }, { status: error instanceof TweetFetchError ? 400 : 502 });
   }
@@ -35,7 +36,8 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
     const reused = existing.find((asset) => (asset.metadata as any)?.sourceUrl === photoUrl);
     if (reused) { assets.push(reused); continue; }
     try {
-      const response = await fetch(photoUrl, { headers: { "User-Agent": "Mokusocial/1.0" }, signal: AbortSignal.timeout(30_000) });
+      // Photo URLs come from fxtwitter's answer: public addresses only, redirects re-checked.
+      const response = await publicFetch(photoUrl, { headers: { "User-Agent": "Mokusocial/1.0" }, signal: AbortSignal.timeout(30_000) });
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (!response.ok || bytes.length > PHOTO_MAX_BYTES || !isSupportedImageBytes(bytes)) continue;
       const mimeType = (response.headers.get("content-type") || "image/jpeg").split(";")[0].trim();

@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { getStorageProvider } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { and, eq } from "drizzle-orm";
-import { storageResponse } from "$lib/server/storage-response";
+import { normalizeStorageKey, storageResponse } from "$lib/server/storage-response";
 import path from "node:path";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -18,16 +18,18 @@ const CONTENT_TYPES: Record<string, string> = {
 
 export const GET: RequestHandler = async ({ params, request, locals }) => {
   const storage = getStorageProvider();
-  const filePath = params.path;
-
-  if (!filePath) throw error(400, "File path missing");
+  if (!params.path) throw error(400, "File path missing");
+  // Normalised first (decoded, "./" dropped, ".." refused): the privacy check below must look at
+  // the very key the storage provider reads, not a path that only resolves to it.
+  const filePath = normalizeStorageKey(params.path);
+  if (!filePath) throw error(404, "File not found");
   // Media uploaded for a social post (social/<workspace>/…) is private to that workspace's members;
   // everything else under /api/storage stays public for crawlers and renderers.
-  if (/^social\//.test(filePath)) {
+  if (/^social\//i.test(filePath)) {
     // /api/storage is a public route, so the hook resolves no workspace here: check membership.
     const user = (locals as any)?.user as { id: string; role: string } | null;
     const workspaceId = filePath.split("/")[1] || "";
-    const member = user && !filePath.includes("..") && (user.role === "admin" || (await db.select({ userId: schema.workspaceMembers.userId }).from(schema.workspaceMembers)
+    const member = user && (user.role === "admin" || (await db.select({ userId: schema.workspaceMembers.userId }).from(schema.workspaceMembers)
       .where(and(eq(schema.workspaceMembers.workspaceId, workspaceId), eq(schema.workspaceMembers.userId, user.id))).limit(1)).length > 0);
     if (!member) throw error(404, "File not found");
   }

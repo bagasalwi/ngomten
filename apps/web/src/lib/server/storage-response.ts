@@ -1,6 +1,21 @@
 import { LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
 import { parseByteRange } from "../http-range";
 
+/**
+ * The storage key a /api/storage path names, as the storage provider will read it. SvelteKit hands
+ * the route its path already decoded once (decoding again would change keys that contain "%"), so
+ * here "." and empty segments are dropped and anything that climbs is refused: "..", a segment
+ * that is still an encoded dot ("%2e%2e"), a backslash or a NUL. A privacy check on the result
+ * then sees exactly the file that would be served ("uploads/../social/…" and "./social/…" would
+ * otherwise reach "social/…" through the provider's own path.normalize).
+ */
+export function normalizeStorageKey(raw: string | undefined | null): string | null {
+  if (!raw || /[\\\u0000]/.test(raw)) return null;
+  const segments = raw.split("/").filter((segment) => segment !== "" && segment !== ".");
+  if (!segments.length || segments.some((segment) => segment === ".." || /^(?:\.|%2e)+$/i.test(segment))) return null;
+  return segments.join("/");
+}
+
 /** Preserve lazy local reads and forward remote ranges to the storage provider. */
 export async function storageResponse(
   storage: Pick<StorageProvider, "getSize" | "getStream">,

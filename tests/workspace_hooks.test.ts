@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { useFakeDb } from "./helpers/fake-db";
 import { createSessionToken } from "../apps/web/src/lib/server/auth";
 
+// Sessions are signed with SESSION_SECRET only (no built-in fallback).
+process.env.SESSION_SECRET ||= "test-session-secret-hooks";
+
 /** hooks.server.ts with a fake database: who gets which workspace, and what a user without one sees. */
 let users: any[] = [];
 let memberships: any[] = [];

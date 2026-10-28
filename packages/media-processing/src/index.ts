@@ -7,6 +7,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import ffprobeInstaller from "@ffprobe-installer/ffprobe";
 import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled, parseVideoLink } from "@mokusocial/shared";
+import { publicFetch } from "@mokusocial/shared/src/public-fetch";
 export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
 export * from "./video-frames";
 export * from "./browser-preview";
@@ -408,7 +409,8 @@ export class MediaProcessingService {
 
   async downloadRemoteMediaFile(url: string): Promise<DownloadedRemoteMediaFile> {
     const signal = AbortSignal.timeout(15 * 60_000);
-    const res = await fetch(url, {
+    // Media URLs come from third-party answers (fxtwitter): public addresses only, redirects re-checked.
+    const res = await publicFetch(url, {
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
       signal,
     });

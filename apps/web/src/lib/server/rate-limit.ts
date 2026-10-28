@@ -16,12 +16,40 @@ export function rateLimited(key: string, limit: RateLimit, now = Date.now()): bo
   return false;
 }
 
-/** The client address behind the reverse proxy. */
-export function clientAddress(request: Request, fallback: () => string): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || fallback();
+/** Forgets every hit of `key` (a successful login clears that account's failed tries). */
+export function clearRateLimit(key: string): void {
+  buckets.delete(key);
+}
+
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const IPV6 = /^[0-9a-f:.]+$/i;
+const isIp = (value: string) => (IPV4.test(value) || (value.includes(":") && IPV6.test(value))) && value.length <= 45;
+const isLoopback = (value: string) => /^127\./.test(value) || value === "::1" || /^::ffff:127\./i.test(value);
+
+/**
+ * The client address. Production runs behind Cloudflare and nginx/Caddy on 127.0.0.1: when the
+ * direct peer is loopback, Cloudflare's CF-Connecting-IP names the visitor, else the last
+ * X-Forwarded-For hop (the one our proxy appended). The first X-Forwarded-For value is whatever
+ * the client sent, so it is never used. A peer that is not loopback is the client itself.
+ */
+export function clientAddress(request: Request, peer?: () => string): string {
+  let direct = "";
+  try { direct = peer?.() || ""; } catch { direct = ""; }
+  if (!direct || isLoopback(direct)) {
+    const cloudflare = request.headers.get("cf-connecting-ip")?.trim() || "";
+    if (isIp(cloudflare)) return cloudflare;
+    const hops = (request.headers.get("x-forwarded-for") || "").split(",").map((hop) => hop.trim()).filter(Boolean);
+    const last = hops.at(-1) || "";
+    if (isIp(last)) return last;
+    const real = request.headers.get("x-real-ip")?.trim() || "";
+    if (isIp(real)) return real;
+  }
+  return direct || "unknown";
 }
 
 export const LIMITS = {
+  /** Sign-in: 10 tries per 15 minutes per account name and per address. */
+  login: { windowMs: 15 * 60_000, max: 10 },
   /** Social account logins: 5 per 10 minutes per person and address. */
   socialLogin: { windowMs: 10 * 60_000, max: 5 },
   /** Login codes: 10 per 10 minutes. */
@@ -35,6 +63,29 @@ export const LIMITS = {
   sourceDrafts: { windowMs: 60 * 60_000, max: 60 },
   /** "Saran AI" for Judul: 40 per hour per person (each is one AI call). */
   titleIdeas: { windowMs: 60 * 60_000, max: 40 },
+  /** The editor's other AI helpers (facts, labels, quote translation, lyrics, romaji): 40 per hour per person and helper. */
+  aiAssist: { windowMs: 60 * 60_000, max: 40 },
   /** Instagram music search: 30 per 10 minutes per person (each is an Instagram request). */
   musicSearch: { windowMs: 10 * 60_000, max: 30 },
 } satisfies Record<string, RateLimit>;
+
+/** The editor's AI helpers, per person and helper: an Indonesian message once the hour is used up, else null. */
+export function aiAssistLimited(helper: string, userId: string): string | null {
+  return rateLimited(`ai-${helper}:${userId}`, LIMITS.aiAssist) ? "Terlalu banyak permintaan AI dalam satu jam. Coba lagi nanti." : null;
+}
+
+const loginUserKey =(username: string) => `login-user:${username.trim().toLowerCase().slice(0, 255)}`;
+
+/** Sign-in throttle, keyed on the account name and on the address. Indonesian message, or null. */
+export function loginThrottled(username: string, address: string): string | null {
+  // Both keys count every try, so neither guessing one account from many addresses nor many
+  // accounts from one address gets past 10 tries in 15 minutes.
+  const byName = rateLimited(loginUserKey(username), LIMITS.login);
+  const byAddress = rateLimited(`login-ip:${address}`, LIMITS.login);
+  return byName || byAddress ? "Terlalu banyak percobaan masuk. Tunggu 15 menit lalu coba lagi." : null;
+}
+
+/** A correct password: that account's earlier tries no longer count (the address's still do). */
+export function loginSucceeded(username: string): void {
+  clearRateLimit(loginUserKey(username));
+}

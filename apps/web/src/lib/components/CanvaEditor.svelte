@@ -621,7 +621,9 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
-    const clr = color || (config.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
+    // The colour goes into a style attribute of {@html}: hex only, else the layout's colour.
+    const fallback = config.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF";
+    const clr = typeof color === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : fallback;
     return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-bold" style="color: ${clr}; font-family: 'Inter', sans-serif; font-weight: 700;">$1</strong>`);
   }
 

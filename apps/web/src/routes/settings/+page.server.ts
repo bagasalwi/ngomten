@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       metaGraphApiVersion: process.env.META_GRAPH_API_VERSION || "v26.0",
       databaseUrl: "postgresql://affine:affine@localhost:5433/mokusocial",
       minioEndpoint: process.env.MINIO_ENDPOINT || "http://localhost:9002",
-      publicAppUrl: process.env.PUBLIC_APP_URL || process.env.APP_URL || "http://192.168.1.8:3000",
+      publicAppUrl: process.env.PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000",
     },
   };
 };

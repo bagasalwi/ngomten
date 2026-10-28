@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { aiAssistLimited } from "$lib/server/rate-limit";
 import { db, schema, getAiConfig } from "@mokusocial/database";
 import { chatJson, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { factsFromMetadataRows, usableFact } from "@mokusocial/caption-engine";
@@ -14,7 +15,10 @@ import { suggestFacts } from "$lib/server/reels-ai";
  * Read-only: drafts come back marked `draft` with an empty source for the editor to review.
  */
 export const POST: RequestHandler = async ({ params, locals }) => {
-  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace, user } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
+  const limited = aiAssistLimited("facts", user.id);
+  if (limited) return json({ error: limited }, { status: 429 });
   if (!(locals as any).user?.id) throw error(401, "Unauthorized");
   const [output] = await db.select({ contentId: schema.contentOutputs.contentId, templateId: schema.contentOutputs.templateId, config: schema.contentOutputs.config }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");

@@ -6,6 +6,7 @@
  * All geometry is export pixels (1080 × 1920). The overlay is shown for the whole clip.
  */
 import { validReelsBrandUrl } from "./reels-card";
+import { dropUnsafeColors } from "./css-safety";
 import { brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
 
 export const HIGHLIGHT_ID = "tmpl_mokultur_highlight";
@@ -68,7 +69,9 @@ export const HIGHLIGHT_DEFAULTS = {
   partnerLogoUrl: "",
 };
 export type HighlightConfig = Record<string, any>;
-export const resolveHighlight = (config: HighlightConfig = {}): HighlightConfig => ({ ...HIGHLIGHT_DEFAULTS, ...config });
+const mergeHighlight = (config: HighlightConfig = {}): HighlightConfig => ({ ...HIGHLIGHT_DEFAULTS, ...config });
+/** As mergeHighlight, without colours the HTML could not take (validateHighlight reports those). */
+export const resolveHighlight = (config: HighlightConfig = {}): HighlightConfig => mergeHighlight(dropUnsafeColors(config));
 
 /** Frame height used by both ffmpeg and the overlay (even, for yuv420p). */
 export const highlightFrameHeight = (c: HighlightConfig) => Math.round(Number(c.frameHeight) / 2) * 2;
@@ -78,7 +81,7 @@ export function highlightHeadlineLeft(c: HighlightConfig): number {
 
 export function validateHighlight(input: unknown, duration?: number): string | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Konfigurasi template highlight tidak valid.";
-  const c = resolveHighlight(input as HighlightConfig);
+  const c = mergeHighlight(input as HighlightConfig);
   for (const f of HIGHLIGHT_FIELDS) {
     const v = c[f.key];
     if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;

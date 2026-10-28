@@ -16,6 +16,7 @@
  */
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 import { CJK_CHAR } from "./timed-text";
+import { dropUnsafeColors } from "./css-safety";
 import { boldRuns } from "./music-layouts";
 
 export type ReelsDesignKind = "quote" | "compare" | "facts";
@@ -217,6 +218,10 @@ export function reelsDesignKind(config: ReelsDesignConfig): ReelsDesignKind {
 }
 /** Defaults under the config: `idOrSlug` (or the config's layoutStyle) picks the design. */
 export function resolveReelsDesign(config: ReelsDesignConfig = {}, idOrSlug?: string, brand?: WorkspaceBrand): ReelsDesignConfig {
+  return mergeReelsDesign(dropUnsafeColors(config), idOrSlug, brand);
+}
+/** resolveReelsDesign with the config's colours as given (validateReelsDesign reports bad ones). */
+function mergeReelsDesign(config: ReelsDesignConfig = {}, idOrSlug?: string, brand?: WorkspaceBrand): ReelsDesignConfig {
   const design = reelsDesignOf(idOrSlug) ?? reelsDesignOf(config?.layoutStyle) ?? REELS_DESIGNS[0];
   // With a brand: its highlight colour is the yellow of Quote and Compare (Mokultur: #F1FF32).
   const resolved = { ...REELS_DESIGN_DEFAULTS[design.kind], ...(brand ? brandTemplateDefaults(design.slug, brand) : {}), ...config };
@@ -291,7 +296,7 @@ export function validateReelsDesign(input: unknown, options: { duration?: number
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Konfigurasi template reels tidak valid.";
   const design = reelsDesignOf((input as ReelsDesignConfig).layoutStyle);
   if (!design) return "Template reels tidak dikenal.";
-  const c = resolveReelsDesign(input as ReelsDesignConfig);
+  const c = mergeReelsDesign(input as ReelsDesignConfig);
   for (const f of REELS_DESIGN_FIELDS[design.kind]) {
     const v = c[f.key];
     if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;

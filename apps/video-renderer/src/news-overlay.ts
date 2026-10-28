@@ -7,14 +7,16 @@
  */
 import {
   classicWhiteMediaOffsetX, classicWhiteOffset, classicWhiteShiftCss, classicWhiteSourceType, isPopCultureReel, getBuiltInTemplateDefaults,
-  EMPTY_BRAND, brandAssets, brandLabel, brandLogos, brandSocialFooterHtml, type BrandAssets, type WorkspaceBrand,
+  EMPTY_BRAND, brandAssets, brandLabel, brandLogos, brandSocialFooterHtml, dropUnsafeColors, safeCssColor, type BrandAssets, type WorkspaceBrand,
 } from "../../../packages/template-engine/src/index";
 
 /**
  * Render inputs for the flat news layouts, with the same fallbacks renderVideo() always used.
  * Classic White also gets its element offsets and source size (0 / 1 when unset).
  */
-export function resolveNewsRender(config: Record<string, any>, outputName?: string | null, templateId?: string | null, brand: WorkspaceBrand = EMPTY_BRAND) {
+export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: string | null, templateId?: string | null, brand: WorkspaceBrand = EMPTY_BRAND) {
+  // Colours that are not hex fall back to the layout's own (they end up in the overlay HTML).
+  const config = dropUnsafeColors(rawConfig);
   const builtInDefaults = getBuiltInTemplateDefaults(config.layoutStyle || templateId || undefined);
   const layoutStyle = config.layoutStyle || "headline-top";
   const headline = config.headline || outputName || [brand.name, "Reel"].filter(Boolean).join(" ");
@@ -54,8 +56,10 @@ export function resolveNewsRender(config: Record<string, any>, outputName?: stri
   // 360px = 120px * 3 (matching CanvaEditor 360x640 preview at 1080x1920)
   const videoTop = 360 + Math.round(mediaOffsetY || 0);
 
-  const width = isPopCultureReel(layoutStyle) ? 1080 : config.width || 1080;
-  const height = isPopCultureReel(layoutStyle) ? 1920 : config.height || 1920;
+  // Numbers only: the size also goes into the ffmpeg graph (color=…:s=WxH).
+  const size = (value: unknown, fallback: number) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : fallback);
+  const width = isPopCultureReel(layoutStyle) ? 1080 : size(config.width, 1080);
+  const height = isPopCultureReel(layoutStyle) ? 1920 : size(config.height, 1920);
 
   // Classic White: elements moved or resized in the editor (all 0 / 1 for older outputs).
   const classic = layoutStyle === "mokultur-white";
@@ -146,7 +150,37 @@ export function hexToRgba(value: string, alpha: number): string {
   return `rgba(${number >> 16}, ${(number >> 8) & 255}, ${number & 255}, ${alpha})`;
 }
 
-export function generateNewsOverlayHtml(opts: {
+const OVERLAY_NUMBER_KEYS = [
+  "headlineLineHeight", "headlineLetterSpacing", "logoScale", "cardOffsetY", "badgeScale", "watermarkScale", "videoTop", "videoWidth", "videoHeight",
+  "mediaOffsetX", "logoOffsetX", "logoOffsetY", "badgeOffsetX", "badgeOffsetY", "headlineOffsetX", "headlineOffsetY", "sourceOffsetX", "sourceOffsetY",
+  "footerOffsetX", "footerOffsetY", "sourceScale",
+] as const;
+
+/**
+ * The overlay options as the HTML may take them: colours hex (else the layout's colour), sizes and
+ * offsets numbers (else the default). Empty and missing values keep their meaning ("not set").
+ */
+export function safeNewsOverlayOptions<T extends Record<string, any>>(opts: T): T {
+  const white = opts.layoutStyle === "mokultur-white";
+  const color = (value: unknown, fallback: string) => (value === undefined || value === "" ? value : safeCssColor(value, fallback));
+  const number = (value: unknown) => (value === undefined || value === null || value === "" || !Number.isFinite(Number(value)) ? undefined : Number(value));
+  const safe: Record<string, any> = {
+    ...opts,
+    categoryBg: color(opts.categoryBg, white ? "#F1FF32" : "#E53E3E"),
+    categoryColor: color(opts.categoryColor, white ? "#000000" : "#FFFFFF"),
+    headlineBg: color(opts.headlineBg, "transparent"),
+    headlineColor: color(opts.headlineColor, white ? "#000000" : "#FFFFFF"),
+    subtitleColor: color(opts.subtitleColor, white ? "#475569" : "#E2E8F0"),
+    cardBg: color(opts.cardBg, "#0F172A"),
+    width: number(opts.width) ?? 1080,
+    height: number(opts.height) ?? 1920,
+    headlineSize: number(opts.headlineSize) ?? (white ? 64 : 48),
+  };
+  for (const key of OVERLAY_NUMBER_KEYS) if (key in opts) safe[key] = number(opts[key]);
+  return safe as T;
+}
+
+export function generateNewsOverlayHtml(input: {
   /** The workspace brand's logos and social footer (data URIs in the renderer) and its texts. */
   brandAssets?: BrandAssets;
   width: number;
@@ -194,6 +228,8 @@ export function generateNewsOverlayHtml(opts: {
    */
   fontOrigin?: string;
 }): string {
+  // Defense in depth: resolveNewsRender already checked the config, but previews call this directly.
+  const opts = safeNewsOverlayOptions(input);
   const fontOrigin = opts.fontOrigin ?? "";
   const {
     width,

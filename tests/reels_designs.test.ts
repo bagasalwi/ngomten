@@ -64,7 +64,8 @@ describe("reels designs: validation", () => {
     expect(validateReelsDesign(null)).toBe("Konfigurasi template reels tidak valid.");
     expect(validateReelsDesign({ layoutStyle: "nope" })).toBe("Template reels tidak dikenal.");
     expect(validateReelsDesign(quote({ quoteSize: 500 }))).toBe("Ukuran kutipan (px): nilai harus 24–120.");
-    expect(validateReelsDesign(quote({ accentColor: "yellow" }))).toBe("Warna aksen: gunakan warna hex enam digit.");
+    // resolveReelsDesign drops colours that are not hex (they reach the overlay HTML), so the bad value goes in after it.
+    expect(validateReelsDesign({ ...quote(), accentColor: "yellow" })).toBe("Warna aksen: gunakan warna hex enam digit.");
     expect(validateReelsDesign(quote({ quoteFont: "Comic Sans" }))).toBe("Font kutipan: pilihan tidak valid.");
     expect(validateReelsDesign(quote({ width: 1080, height: 1350, aspectRatio: "4:5" }))).toBe("Template ini menggunakan ukuran tetap 1080 × 1920 (9:16).");
     expect(validateReelsDesign(quote({ textX: 600, textWidth: 600 }))).toBe("Teks kutipan keluar dari kanvas. Kurangi lebar atau jarak kiri.");
