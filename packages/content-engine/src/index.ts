@@ -184,7 +184,9 @@ export class ContentEngine {
   async enqueueJob(
     type: string,
     payload: Record<string, unknown>,
-    scheduledAt: Date = new Date()
+    scheduledAt: Date = new Date(),
+    /** maxAttempt 1: a job a person retries themselves (no automatic second AI call). */
+    options: { maxAttempt?: number } = {},
   ) {
     const id = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     // Jobs act on content: record its workspace so the dashboard and jobs page can scope them.
@@ -196,7 +198,7 @@ export class ContentEngine {
       status: JobStatus.PENDING,
       payload,
       attempt: 0,
-      maxAttempt: 3,
+      maxAttempt: Math.max(1, Math.round(options.maxAttempt ?? 3)),
       scheduledAt,
       createdAt: new Date(),
     };

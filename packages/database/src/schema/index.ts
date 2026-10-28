@@ -239,6 +239,46 @@ export const captions = mysqlTable("captions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// 9b. caption_generations (0042) — "Buat 3 pilihan": one run of the worker's caption.generate job.
+// Holds what the person asked for (input), the stage while it runs, and the options once ready;
+// only the option a person picks becomes a captions row (status "chosen", chosen_caption_id).
+export const captionGenerations = mysqlTable("caption_generations", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  contentId: varchar("content_id", { length: 128 })
+    .references(() => contents.id, { onDelete: "cascade" })
+    .notNull(),
+  workspaceId: varchar("workspace_id", { length: 128 }).notNull(),
+  jobId: varchar("job_id", { length: 128 }),
+  /** queued | running | ready | failed | chosen | discarded */
+  status: varchar("status", { length: 32 }).default("queued").notNull(),
+  /** queued | facts | writing | checking (while running) */
+  stage: varchar("stage", { length: 32 }),
+  /** CaptionGenerationRequest: context, trigger, editorialPrimary, style. */
+  input: json("input").$type<Record<string, any>>().notNull(),
+  /** StoredCaptionVariant[] */
+  variants: json("variants").$type<Record<string, any>[]>(),
+  /** Shared generation facts (facts used, research, web sources, tags, model). */
+  report: json("report").$type<Record<string, any>>(),
+  error: text("error"),
+  chosenIndex: int("chosen_index"),
+  chosenCaptionId: varchar("chosen_caption_id", { length: 128 }),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [index("caption_generations_content_idx").on(table.contentId, table.createdAt)]);
+
+// 9c. caption_style_defaults (0042) — "Ingat gaya ini": the caption panel's starting tones,
+// length and notes for a workspace. Apart from caption_profiles (admin prompt documents), so any
+// member can save it and generation never depends on it.
+export const captionStyleDefaults = mysqlTable("caption_style_defaults", {
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).primaryKey(),
+  /** CaptionStyle: { tones, length, notes } */
+  style: json("style").$type<Record<string, any>>().notNull(),
+  updatedBy: varchar("updated_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // 10. content_metadata
 export const contentMetadata = mysqlTable("content_metadata", {
   id: varchar("id", { length: 128 }).primaryKey(),

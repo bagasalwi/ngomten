@@ -1,0 +1,69 @@
+/**
+ * "Tulis ulang bagian ini": one short chat call for one part of a caption (no web search, well
+ * inside Cloudflare's request limit). The workspace's caption profile is sent as a guide to its
+ * voice; the rest of the caption is the context. Nothing is saved: the editor shows the new text
+ * in the part's field with "Kembalikan", and the person saves.
+ */
+import type { StoredAiConfig } from "@mokusocial/database";
+import {
+  assembleCaptionSystemPrompt,
+  rewriteCaptionPart,
+  rewriteInstruction,
+  type CaptionChatFn,
+  type CaptionProfileInput,
+  type RewritablePart,
+} from "@mokusocial/caption-engine";
+import type { StructuredCaption } from "@mokusocial/shared";
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+/** The provider's chat for a rewrite, or null when no AI is set up. A little warmth so "Versi lain" differs. */
+export function captionChatFor(settings: Pick<StoredAiConfig, "apiBaseUrl" | "apiKey" | "model" | "temperature" | "maxTokens">, fetchImpl: FetchLike = globalThis.fetch as FetchLike): CaptionChatFn | null {
+  if (!settings.apiKey || !settings.apiBaseUrl || !settings.model) return null;
+  return async (messages) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45_000);
+    try {
+      const response = await fetchImpl(`${settings.apiBaseUrl.replace(/\/+$/, "")}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.apiKey}` },
+        body: JSON.stringify({
+          model: settings.model,
+          messages,
+          temperature: Math.min(Math.max(typeof settings.temperature === "number" ? settings.temperature : 0.7, 0.3), 1),
+          // Thinking models spend part of the budget on reasoning; one part needs little more.
+          max_tokens: Math.min(Math.max(settings.maxTokens || 0, 1024), 4096),
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        console.warn(`[caption-rewrite] AI provider response ${response.status}`);
+        return null;
+      }
+      const data = (await response.json()) as any;
+      const content = data?.choices?.[0]?.message?.content;
+      return typeof content === "string" ? content : null;
+    } catch (error) {
+      console.warn("[caption-rewrite] AI request failed:", error instanceof Error ? error.message : error);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+export async function rewritePartWithProfile(input: {
+  caption: StructuredCaption;
+  part: RewritablePart;
+  preset?: unknown;
+  instruction?: unknown;
+  profile: CaptionProfileInput;
+}, chat: CaptionChatFn | null): Promise<string> {
+  return rewriteCaptionPart({
+    caption: input.caption,
+    part: input.part,
+    instruction: rewriteInstruction(input.preset, input.instruction),
+    styleGuide: assembleCaptionSystemPrompt(input.profile),
+    language: input.profile.language,
+  }, chat);
+}
