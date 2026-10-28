@@ -23,6 +23,7 @@ export * from "./source-drafts-topics";
 export * from "./image-slots";
 export * from "./workspaces";
 export * from "./render-leases";
+export * from "./caption-sync";
 import { fillEmptyImageSlots } from "./image-slots";
 import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 
@@ -142,6 +143,11 @@ export class ContentEngine {
     if (isReelsDesign(output.templateId) || isReelsDesign(output.config?.layoutStyle)) return output.config;
     const family = brandKitFamilyFor(output);
     if (!family || !workspaceId) return output.config;
+    // Image outputs keep their template's look: a carousel's style lives in config.editorialStyle
+    // and slide overrides, and the kit used to land on config.headline/summary/source instead,
+    // where it changed nothing and broke code reading config.headline as text. The editor's
+    // "Brand kit" action still applies a kit to a carousel on purpose.
+    if (family === "editorial" || family === "easy-image") return output.config;
     let kit: BrandKit | null = null;
     try {
       // The default kit of the content's own workspace; another media's kit never applies.

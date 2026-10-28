@@ -2,7 +2,7 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@mokusocial/database";
-import { workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { captionSyncedConfig, workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import {
   captionEngine,
   validateStructuredCaption,
@@ -160,46 +160,38 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     createdAt: new Date(),
   };
 
-  await db.insert(schema.captions).values(newCaption);
-  const outputs = await db
-    .select()
-    .from(schema.contentOutputs)
-    .where(eq(schema.contentOutputs.contentId, params.id));
+  // One transaction: a failure after the caption is written must not leave it behind, or every
+  // retry adds another copy of the same caption.
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.captions).values(newCaption);
+    const outputs = await tx
+      .select()
+      .from(schema.contentOutputs)
+      .where(eq(schema.contentOutputs.contentId, params.id));
 
-  // Auto-sync AI headline and copyright to any draft outputs
-  if (captionResult.headline) {
-    for (const out of outputs) {
-      const cfg = (out.config || {}) as Record<string, any>;
-      const isRawTweet =
-        !cfg.headline ||
-        cfg.headline.includes("🗣") ||
-        cfg.headline.includes("he said the word") ||
-        cfg.headline === "JUDUL BERITA UTAMA" ||
-        cfg.headline === content.title;
-
-      await db
-        .update(schema.contentOutputs)
-        .set({
-          config: {
-            ...cfg,
-            headline: isRawTweet ? captionResult.headline : cfg.headline,
-            source: captionResult.copyright?.[0] || cfg.source,
-          },
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.contentOutputs.id, out.id));
+    // Auto-sync the AI headline and copyright to outputs that still show a placeholder.
+    if (captionResult.headline) {
+      for (const out of outputs) {
+        await tx
+          .update(schema.contentOutputs)
+          .set({
+            config: captionSyncedConfig(out.config as Record<string, any>, { headline: captionResult.headline, copyright: captionResult.copyright?.[0] }, content.title),
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.contentOutputs.id, out.id));
+      }
     }
-  }
 
-  const hasVideo = outputs.some((output) => output.type === "video");
-  await db
-    .update(schema.contents)
-    .set({
-      title: captionResult.headline || content.title,
-      contentStatus: hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY,
-      updatedAt: new Date(),
-    })
-    .where(eq(schema.contents.id, params.id));
+    const hasVideo = outputs.some((output) => output.type === "video");
+    await tx
+      .update(schema.contents)
+      .set({
+        title: captionResult.headline || content.title,
+        contentStatus: hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.contents.id, params.id));
+  });
 
   return json({ caption: newCaption }, { status: 201 });
 };
