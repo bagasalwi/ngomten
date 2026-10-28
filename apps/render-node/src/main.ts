@@ -74,18 +74,130 @@ function ffmpegVersion(binary: string): string {
 const SAFE_NAME = /^(work|in|fonts)\/[A-Za-z0-9][A-Za-z0-9._-]{0,160}$/;
 export const safeFileName = (name: string) => SAFE_NAME.test(name) && !name.includes("..");
 
+/** A folder ffmpeg may be pointed at (libass fontsdir): the task folder's own. */
+const SAFE_DIR = /^(work|in|fonts)(\/[A-Za-z0-9][A-Za-z0-9._-]{0,160})?$/;
+
 /**
- * No absolute path, no parent folder, no protocol: ffmpeg reads and writes only the task folder.
- * An absolute path starts an argument or follows a quote, "=", ":", ",", ";", "[" or a space
- * ("ass='/tmp/x.ass'", "-i /var/x"); a division in an expression ("(W-w)/2") does not.
+ * The ffmpeg options the server's encode commands use (apps/video-renderer). Anything else is
+ * refused, so an option that reads or writes a file or URL by itself (-filter_complex_script,
+ * -attach, -progress, -report, presets…) never reaches ffmpeg. A ":stream" suffix is allowed
+ * ("-c:v", "-b:a", "-frames:v").
+ */
+const VALUE_FLAGS = new Set([
+  "-i", "-f", "-map", "-t", "-to", "-ss", "-c", "-codec", "-preset", "-tune", "-crf", "-pix_fmt", "-movflags", "-b", "-r",
+  "-framerate", "-loop", "-update", "-frames", "-vframes", "-q", "-qscale", "-ar", "-ac", "-profile", "-level", "-g",
+  "-maxrate", "-bufsize", "-threads", "-filter_threads", "-filter_complex_threads", "-loglevel", "-v", "-fps_mode",
+  "-vsync", "-stream_loop", "-itsoffset", "-aspect", "-s", "-max_muxing_queue_size",
+  "-filter_complex", "-lavfi", "-vf", "-af", "-filter",
+]);
+const BOOLEAN_FLAGS = new Set(["-y", "-n", "-shortest", "-an", "-vn", "-sn", "-dn", "-nostdin", "-hide_banner"]);
+const FILTER_FLAGS = new Set(["-filter_complex", "-lavfi", "-vf", "-af", "-filter"]);
+/** Containers and sources: "-f lavfi" makes the next -i a filter graph (anullsrc, color). */
+const FORMATS = new Set(["lavfi", "mp4", "mov", "webm", "matroska", "image2", "null", "ipod"]);
+/** Plain option values: codecs, numbers, presets, stream maps ("0:a?", "[out]"), "+faststart". */
+const PLAIN_VALUE = /^[A-Za-z0-9_.:+?\[\]=,-]{0,200}$/;
+
+/**
+ * The filters the server's graphs use (overlays, scaling, blur backdrop, fades, karaoke ASS,
+ * Compare's audio concat…) plus a few harmless relatives. None of them opens a file or URL except
+ * ass/subtitles, whose file and fonts folder must be inside the task folder. movie, amovie,
+ * sendcmd, zmq, frei0r, ladspa, lv2 and every other filter are refused.
+ */
+const FILTERS = new Set([
+  "overlay", "scale", "crop", "pad", "color", "format", "setsar", "setdar", "setpts", "asetpts", "settb", "fps", "select", "aselect",
+  "null", "anull", "copy", "acopy", "nullsrc", "anullsrc", "fade", "afade", "alphamerge", "alphaextract", "tpad", "apad", "boxblur",
+  "gblur", "avgblur", "aformat", "aresample", "rotate", "colorchannelmixer", "trim", "atrim", "concat", "split", "asplit", "eq",
+  "hflip", "vflip", "transpose", "loop", "aloop", "volume", "amix", "adelay", "premultiply", "unpremultiply", "geq", "hue",
+  "drawbox", "ass", "subtitles",
+]);
+const FILE_FILTERS = new Set(["ass", "subtitles"]);
+
+/** Splits `text` on `separator` outside quotes, brackets and backslash escapes (ffmpeg's graph syntax). */
+function splitTopLevel(text: string, separators: string): string[] | null {
+  const parts: string[] = [];
+  let current = "", quoted = false, bracket = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === "\\" && i + 1 < text.length) { current += char + text[++i]; continue; }
+    if (char === "'") quoted = !quoted;
+    else if (!quoted && char === "[") bracket++;
+    else if (!quoted && char === "]") bracket--;
+    if (!quoted && bracket === 0 && separators.includes(char)) { parts.push(current); current = ""; continue; }
+    if (bracket < 0) return null;
+    current += char;
+  }
+  if (quoted || bracket !== 0) return null;
+  parts.push(current);
+  return parts;
+}
+
+/** An option value as ffmpeg reads it: quotes removed, backslash escapes resolved. */
+const unquote = (value: string) => value.replace(/\\(.)|'/g, (_match, escaped) => escaped ?? "");
+
+/** Every filter in an allowed list; ass/subtitles read only files inside the task folder. */
+export function safeFilterGraph(graph: string): boolean {
+  if (graph.length > 20_000) return false;
+  const chains = splitTopLevel(graph, ";");
+  if (!chains) return false;
+  for (const chain of chains) {
+    const filters = splitTopLevel(chain, ",");
+    if (!filters) return false;
+    for (const raw of filters) {
+      const filter = raw.trim().replace(/^(\s*\[[A-Za-z0-9_:.?-]*\]\s*)+/, "").replace(/(\s*\[[A-Za-z0-9_:.?-]*\]\s*)+$/, "");
+      const match = /^([a-z0-9_]+)(@[A-Za-z0-9_]+)?(?:=(.*))?$/s.exec(filter);
+      if (!match || !FILTERS.has(match[1])) return false;
+      const options = match[3] === undefined ? [] : splitTopLevel(match[3], ":");
+      if (!options) return false;
+      if (FILE_FILTERS.has(match[1])) {
+        for (const [index, option] of options.entries()) {
+          const eq = /^([a-z_]+)=(.*)$/s.exec(option);
+          const key = eq ? eq[1] : index === 0 ? "filename" : "";
+          const value = unquote(eq ? eq[2] : option);
+          if ((key === "filename" || key === "f") && !safeFileName(value)) return false;
+          if (key === "fontsdir" && !SAFE_DIR.test(value)) return false;
+          if (!["filename", "f", "fontsdir", "original_size", "alpha", "shaping", "charenc", "stream_index", "si", "force_style", "wrap_unicode"].includes(key)) return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * An allowlist, not a blocklist: known options only; inputs and the output are files inside the
+ * task folder (work/, in/, fonts/), an input after "-f lavfi" and every filter option is a graph
+ * of known filters, and any other value is plain (no path, quote, space or URL). On top of that,
+ * no argument may climb ("..") or name an absolute path or a drive.
  */
 export function safeArgs(args: unknown): args is string[] {
   if (!Array.isArray(args) || !args.length || args.length > 400) return false;
-  return args.every((arg) => typeof arg === "string" && arg.length <= 20_000
-    && !arg.includes("..")
-    && !/(^|['"=:,;\[\s])[\/\\]/.test(arg)
-    && !/(^|[^A-Za-z])[A-Za-z]:[\/\\]/.test(arg)
-    && !/\b(https?|ftp|file|concat|pipe|tcp|udp|rtmp|subfile|crypto|async|cache):/i.test(arg));
+  if (!args.every((arg) => typeof arg === "string" && arg.length <= 20_000 && !arg.includes("..")
+    && !/(^|['"=:,;\[\s])[\/\\]/.test(arg) && !/(^|[^A-Za-z])[A-Za-z]:[\/\\]/.test(arg))) return false;
+  let format = "";
+  let outputs = 0;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] as string;
+    if (arg.startsWith("-") && !/^-\d/.test(arg)) {
+      const [flag, ...stream] = arg.split(":");
+      if (stream.length && !stream.every((part) => /^[a-z0-9?]{1,8}$/.test(part))) return false;
+      if (BOOLEAN_FLAGS.has(arg)) continue;
+      if (!VALUE_FLAGS.has(flag) || i + 1 >= args.length) return false;
+      const value = args[++i] as string;
+      if (flag === "-f") { if (!FORMATS.has(value)) return false; format = value; continue; }
+      if (flag === "-i") {
+        if (format === "lavfi" ? !safeFilterGraph(value) : !safeFileName(value)) return false;
+        format = "";
+        continue;
+      }
+      if (FILTER_FLAGS.has(flag)) { if (!safeFilterGraph(value)) return false; continue; }
+      if (!PLAIN_VALUE.test(value)) return false;
+      continue;
+    }
+    // A bare argument is an output: written inside work/ only.
+    if (!/^work\//.test(arg) || !safeFileName(arg)) return false;
+    outputs++;
+  }
+  return outputs > 0;
 }
 
 // ------------------------------------------------------------------------------------------------
