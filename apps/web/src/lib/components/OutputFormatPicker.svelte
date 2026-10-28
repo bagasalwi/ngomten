@@ -10,6 +10,7 @@
     value = $bindable([]),
     minSelected = 1,
     workspaceTemplates = null,
+    frequentIds = [],
     layerTemplates = [],
     disabled = false,
     notes = {},
@@ -22,6 +23,8 @@
     minSelected?: number;
     /** The workspace's templates (listWorkspaceTemplates): only the enabled ones are offered, under their names. */
     workspaceTemplates?: WorkspaceTemplateChoice[] | null;
+    /** "Sering dipakai" templates (they also come first in workspaceTemplates). */
+    frequentIds?: string[];
     /** The workspace's template builder designs, offered first for image outputs. */
     layerTemplates?: LayerTemplateChoice[];
     disabled?: boolean;
@@ -75,7 +78,7 @@
         {#if selected}
           <Label class="sr-only" for={`output-template-${option.id}`}>Template {option.label}</Label>
           <NativeSelect.Root id={`output-template-${option.id}`} class="w-full" value={selected.templateId} {disabled} onchange={(event) => setTemplate(option.id, event.currentTarget.value)}>
-            {#each option.templates as template (template.id)}<NativeSelect.Option value={template.id}>{template.name}</NativeSelect.Option>{/each}
+            {#each option.templates as template (template.id)}<NativeSelect.Option value={template.id}>{template.name}{frequentIds.includes(template.id) ? " · Sering dipakai" : ""}</NativeSelect.Option>{/each}
           </NativeSelect.Root>
           {#if notes[option.id]}<p class="text-muted-foreground text-xs">{notes[option.id]}</p>{/if}
         {/if}

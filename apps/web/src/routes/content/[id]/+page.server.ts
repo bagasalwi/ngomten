@@ -1,4 +1,6 @@
 import { articleSourceFor } from "$lib/server/article-source";
+import { templateUsageCounts } from "$lib/server/template-usage";
+import { orderByUsage } from "$lib/template-usage";
 import { loadContentBrief } from "$lib/server/content-brief";
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
@@ -62,7 +64,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     .orderBy(desc(schema.auditLogs.createdAt));
 
   // The catalogue with this workspace's defaults (editors read template.defaultConfig).
-  const templates = await listWorkspaceTemplates(workspace.id);
+  // "Sering dipakai" first in every picker, the rest in the workspace's order.
+  const templateUsage = await templateUsageCounts(workspace.id);
+  const templates = orderByUsage(await listWorkspaceTemplates(workspace.id), (template) => template.id, templateUsage);
   // Template builder designs: single images can switch to one in the editor.
   const layerTemplates = await listLayerTemplates(workspace.id);
   const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
@@ -78,6 +82,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     publications,
     auditLogs,
     templates,
+    templateUsage,
     layerTemplates,
     socialAccounts,
     // Content from a website article: its site name ("Variety") offered as the slides' Sumber.

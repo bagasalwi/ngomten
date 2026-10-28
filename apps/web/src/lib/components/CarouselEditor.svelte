@@ -28,6 +28,7 @@
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
   import { sourceRequest } from "$lib/source-suggestion";
+  import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages, cropKeys } from "$lib/picker-images";
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
@@ -52,6 +53,8 @@
   export let templates: any[] = [];
   /** The workspace's template builder designs (single images can switch to them). */
   export let layerTemplates: Array<{ id: string; name: string; doc: LayerDoc; updatedAt?: string | Date }> = [];
+  /** Outputs per template in this workspace lately: "Sering dipakai" come first in the Template panel. */
+  export let templateUsage: TemplateUsage = {};
   export let captions: any[] = [];
   /** The website the content came from (Draft sumber), e.g. "Variety": offered as every page's Sumber. */
   export let articleSource = "";
@@ -193,7 +196,8 @@
     return () => { stop(); releaseSlideSlots(); };
   });
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
-  $: carouselTemplateOptions = IMAGE_DESIGNS
+  $: frequentIds = frequentTemplateIds(templateUsage);
+  $: carouselTemplateOptions = orderByUsage(IMAGE_DESIGNS
     .filter((definition) => definition.allowedModes.includes(currentImageMode as any) && (!isReelsCoverTemplate(definition.id) || definition.id === output?.templateId))
     .flatMap((definition) => {
       const template = templates.find((item) => item.id === definition.id && item.isActive && item.type === "carousel");
@@ -201,7 +205,7 @@
     })
     // Builder designs, as "layer:<id>" (one bank id renders them all).
     .concat(layerTemplates.filter((item) => currentImageMode === "single" || (item.doc.pages?.length ?? 0) > 0)
-      .map((item) => ({ id: `layer:${item.id}`, label: item.name, doc: item.doc, defaultConfig: {} })));
+      .map((item) => ({ id: `layer:${item.id}`, label: item.name, doc: item.doc, defaultConfig: {} }))), (template) => template.id, templateUsage);
   $: selectedTemplateValue = isLayers ? `layer:${output?.config?.layerTemplateId || ""}` : output?.templateId || "";
   $: activeTemplateLabel = carouselTemplateOptions.find((t) => t.id === selectedTemplateValue)?.label || (isLayers ? output?.config?.layerTemplateName || "Template buatan" : "Template");
 
@@ -1160,7 +1164,7 @@
         {/if}
         <label for="carousel-template-select" class="ins-label">Pilih template
           <select id="carousel-template-select" value={selectedTemplateValue} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="{ui.select}">
-            {#each carouselTemplateOptions as template}<option value={template.id}>{template.label}</option>{/each}
+            {#each carouselTemplateOptions as template}<option value={template.id}>{template.label}{frequentIds.includes(template.id) ? " · Sering dipakai" : ""}</option>{/each}
           </select>
         </label>
         {#if isChangingCarouselTemplate}<p class="text-muted-foreground text-xs" role="status"><Icon name="refresh" size={12} class="is-spinning" /> Menerapkan template…</p>{/if}
@@ -1172,6 +1176,7 @@
                 {#if "doc" in template && template.doc}<LayerTemplatePreview doc={template.doc} baseWidth={120} />{:else}<ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(template.id)!, style:{...getBuiltInTemplateDefaults(template.id), ...getBuiltInTemplateDefaults(template.id).editorialStyle as object}}} /></ScaledPreview>{/if}
               </div>
               <strong>{template.label}</strong>
+              {#if frequentIds.includes(template.id)}<span class="text-muted-foreground text-[11px]">Sering dipakai</span>{/if}
             </button>
           {/each}
         </div>

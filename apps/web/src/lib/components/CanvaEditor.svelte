@@ -36,6 +36,7 @@
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { sourceRequest } from "$lib/source-suggestion";
+  import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/upload-limits";
   import { uploadBrandingImage, uploadContentAsset } from "$lib/upload";
@@ -75,6 +76,8 @@
   };
 
   export let templates: any[] = [];
+  /** Outputs per template in this workspace lately: "Sering dipakai" come first among the reels templates. */
+  export let templateUsage: TemplateUsage = {};
   /** The workspace's template builder designs; the 9:16 ones can dress a reel. */
   export let layerTemplates: Array<{ id: string; name: string; doc: LayerDoc }> = [];
   export let content: any;
@@ -489,7 +492,8 @@
   // The gallery draws each template with this content's own words and picture.
   $: presetImage = currentAsset?.type === "image" ? currentAsset : allAssets.find((a) => a.type === "image" && !isRenderedRole(a.role));
   $: presetSample = { headline: config.headline || "", category: config.category || "", source: config.source || "", imageUrl: presetImage ? `/api/storage/${presetImage.storageKey}` : undefined };
-  $: visiblePresets = presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || ""));
+  $: frequentIds = frequentTemplateIds(templateUsage);
+  $: visiblePresets = orderByUsage(presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || "")), (p) => presetTemplateId(p), templateUsage);
   $: activePresetName = isLayersReel(config.layoutStyle) ? config.layerTemplateName || "Template buatan"
     : presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
   // Template builder designs for reels: 9:16 ones; the video goes in their video layer (or fills the canvas).
@@ -1097,7 +1101,7 @@
                     <span class="preset-icon"><Icon name={p.icon} size={20} /></span>
                   {/if}
                 </span>
-                <span class="preset-card__name"><strong>{p.name}</strong>{#if isActivePreset(p)}<span class="text-xs font-semibold">Dipakai</span>{/if}</span>
+                <span class="preset-card__name"><strong>{p.name}</strong>{#if isActivePreset(p)}<span class="text-xs font-semibold">Dipakai</span>{:else if frequentIds.includes(presetTemplateId(p) || "")}<span class="text-muted-foreground text-xs">Sering dipakai</span>{/if}</span>
                 <small class="preset-card__desc">{p.desc}</small>
               </button>
             {/each}

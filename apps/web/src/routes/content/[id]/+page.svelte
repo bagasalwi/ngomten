@@ -9,6 +9,7 @@
   import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
   import { requestSource } from "$lib/source-suggestion";
+  import { frequentTemplateIds } from "$lib/template-usage";
   import { writable } from "svelte/store";
   import type CanvaEditorType from "$lib/components/CanvaEditor.svelte";
   import type CarouselEditorType from "$lib/components/CarouselEditor.svelte";
@@ -566,6 +567,8 @@
   let templates = $derived(data.templates || []);
   // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
   // Reels covers are chosen in the Reels editor's Cover panel, never as an output.
+  /** "Sering dipakai" in this workspace: first in Tambah output (the server already ordered them). */
+  let frequentIds = $derived(frequentTemplateIds(data.templateUsage));
   let availableTemplates = $derived(templates.filter((template) => template.isActive && !isReelsCoverTemplate(template.id) && (newOutputType === "video"
     ? template.type === "video"
     : template.type === "carousel" && ((IMAGE_DESIGNS.find((design) => design.id === template.id)?.allowedModes as readonly string[] | undefined) ?? ["carousel"]).includes(newOutputType))));
@@ -702,6 +705,13 @@
 </svelte:head>
 
 <svelte:window onkeydown={onWindowKeydown} />
+
+{#snippet templateChoice(template: any)}
+  <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
+    <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>
+    <span class="px-1 pb-0.5 text-xs font-semibold">{template.name}{#if frequentIds.includes(template.id)}<span class="text-muted-foreground block text-[11px] font-normal">Sering dipakai</span>{/if}</span>
+  </button>
+{/snippet}
 
 {#snippet captionPanel()}
     <div class="editor-stack">
@@ -897,6 +907,7 @@
     {:else if currentOutput.type === "carousel" && CarouselEditor}
       {#key currentOutput.id}
         <CarouselEditor
+          templateUsage={data.templateUsage || {}}
           bind:this={carouselEditor}
           bind:data
           output={currentOutput}
@@ -921,6 +932,7 @@
     {:else if currentOutput.type === "video" && CanvaEditor}
       {#key currentOutput.id}
         <CanvaEditor
+          templateUsage={data.templateUsage || {}}
           bind:this={canvaEditor}
           {templates}
           layerTemplates={data.layerTemplates || []}
@@ -1113,18 +1125,14 @@
         <span class="text-sm font-medium" id="new-output-template">Template</span>
         {#if availableTemplates.length > 0 || availableLayerChoices.length > 0}
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-labelledby="new-output-template">
+            {#each availableTemplates.filter((template) => frequentIds.includes(template.id)) as template (template.id)}{@render templateChoice(template)}{/each}
             {#each availableLayerChoices as choice (choice.id)}
               <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === choice.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === choice.id} aria-label={`Template ${choice.name}`} onclick={() => (newOutputTemplate = choice.id)}>
                 <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><LayerTemplatePreview doc={choice.doc} baseWidth={170} /></span>
                 <span class="px-1 pb-0.5 text-xs font-semibold">{choice.name}<span class="text-muted-foreground block text-[11px] font-normal">Template buatan</span></span>
               </button>
             {/each}
-            {#each availableTemplates as template (template.id)}
-              <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
-                <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>
-                <span class="px-1 pb-0.5 text-xs font-semibold">{template.name}</span>
-              </button>
-            {/each}
+            {#each availableTemplates.filter((template) => !frequentIds.includes(template.id)) as template (template.id)}{@render templateChoice(template)}{/each}
           </div>
           <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambar konten ini.</p>
         {:else}

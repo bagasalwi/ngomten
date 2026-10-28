@@ -10,6 +10,7 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
+  import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -29,7 +30,7 @@
   /** "Mulai dari": a link, files from the device, or a template; text sources sit behind a small link. */
   let { data = {} }: {
     data?: {
-      templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[];
+      templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[]; templateUsage?: TemplateUsage;
       layerTemplates?: Array<{ id: string; name: string; doc: LayerDoc }>;
 
     };
@@ -60,10 +61,13 @@
     .filter((entry) => Boolean(entry.design) && imageDesignForTemplate(entry.row.id))
     .map(({ row, design }) => ({ id: row.id, design: imageDesignForTemplate(row.id)!, name: row.name || design!.name })));
   // Builder designs with more than one page are carousels too.
-  const shownTemplates = $derived(templateFormat === "carousel"
+  // "Sering dipakai" first (and selected first), then the workspace's own designs and the rest.
+  const frequentIds = $derived(frequentTemplateIds(data.templateUsage));
+  type TemplateChoice = { id: string; design: string; name: string; doc?: LayerDoc };
+  const shownTemplates = $derived(orderByUsage<TemplateChoice>(templateFormat === "carousel"
     ? [...layerChoices.filter((choice) => (choice.doc.pages?.length ?? 0) > 0), ...carouselTemplates]
-    : [...layerChoices, ...easyTemplates]);
-  let easyTemplateId = $state(untrack(() => layerChoices[0]?.id || easyTemplates[0]?.id || ""));
+    : [...layerChoices, ...easyTemplates], (template) => template.id, data.templateUsage));
+  let easyTemplateId = $state(untrack(() => shownTemplates[0]?.id || ""));
   $effect.pre(() => {
     if (!shownTemplates.some((template) => template.id === easyTemplateId)) easyTemplateId = shownTemplates[0]?.id || "";
   });
@@ -328,7 +332,8 @@
                   {/if}
                 </span>
                 <strong class="block truncate text-xs font-semibold">{template.name}</strong>
-                {#if template.design === "layers"}<span class="text-muted-foreground -mt-1 block text-[11px]">Template buatan</span>{/if}
+                {#if template.design === "layers"}<span class="text-muted-foreground -mt-1 block text-[11px]">Template buatan</span>
+                {:else if frequentIds.includes(template.id)}<span class="text-muted-foreground -mt-1 block text-[11px]">Sering dipakai</span>{/if}
               </button>
             {/each}
           </div>
@@ -384,7 +389,7 @@
         </div>
 
         {#if showOutputPlan}
-          <OutputFormatPicker value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
+          <OutputFormatPicker frequentIds={frequentIds} value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
         {/if}
 
         <details class="group rounded-lg border px-4">

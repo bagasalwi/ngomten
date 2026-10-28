@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -289,6 +289,13 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   account fields (no photos imported: the reel keeps its video), Tema kartu and the counts toggle;
   the title becomes "Teks tweet" and Kategori, Rangkuman and Sumber hide. The card keeps its place
   (lowered to 860 px from the bottom at most) and the video plays behind it.
+
+### Sering dipakai (template pickers)
+- Every template choice (Buat konten grid and "Buat juga" selects, Tambah output, the editor's Template
+  panel, the Reels template list) puts the workspace's most used templates first: at most 4, used at
+  least twice in the last 60 days (`$lib/template-usage`, counts from `lib/server/template-usage.ts`);
+  the rest keep the workspace's order. Cards carry a muted "Sering dipakai" line (11 px, under the
+  name); selects add " · Sering dipakai". The first choice, and so the default, is the most used.
 
 ### Daur ulang (Konten)
 - Row menu "Daur ulang" and the editor's Konten menu "Daur ulang jadi draft baru" copy a content into
