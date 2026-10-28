@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { useFakeDb } from "./helpers/fake-db";
 import { storageResponse } from "../apps/web/src/lib/server/storage-response";
 
+// The login test signs a session: SESSION_SECRET only (no built-in fallback).
+process.env.SESSION_SECRET ||= "test-session-secret-hardening";
+
 let rows: Record<string, any[]> = {};
 const fake = useFakeDb((table) => {
   if (table === fake.schema.contentOutputs) return rows.outputs || [];

@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { createSessionToken, verifySessionToken } from "../apps/web/src/lib/server/auth";
 import { hasUnsupportedUserFields, normalizeEmail, validateUserInput } from "../apps/web/src/lib/server/users";
 
+// Sessions are signed with SESSION_SECRET only (no built-in fallback).
+process.env.SESSION_SECRET ||= "test-session-secret-users";
+
 describe("user administration validation", () => {
   test("normalizes email and accepts a valid editor account", () => {
     const result = validateUserInput({

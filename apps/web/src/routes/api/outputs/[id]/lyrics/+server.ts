@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { aiAssistLimited } from "$lib/server/rate-limit";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine } from "@mokusocial/content-engine";
 import { JobType, type LyricsResolvePayload } from "@mokusocial/shared";
@@ -27,7 +28,10 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 
 /** Queues `lyrics.resolve`; optional manual song (title/artist) and manual clip offset. */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
-  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace, user } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
+  const limited = aiAssistLimited("lyrics", user.id);
+  if (limited) return json({ error: limited }, { status: 429 });
   const { output, config } = await loadMusicOutput(params.id);
   const body = await request.json().catch(() => ({}));
   const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 200) : "");

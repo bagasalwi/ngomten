@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { aiAssistLimited } from "$lib/server/rate-limit";
 import { db, schema, getAiConfig } from "@mokusocial/database";
 import { chatJson, type LyricsAiConfig } from "@mokusocial/lyrics";
 import { isReelsQuote } from "@mokusocial/template-engine";
@@ -12,7 +13,10 @@ import { QUOTE_TRANSLATE_MAX, translateQuote } from "$lib/server/reels-ai";
  * Indonesian with the global AI config. Read-only: the editor shows the result with "Pakai".
  */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
-  await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace, user } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
+  const limited = aiAssistLimited("quote-translate", user.id);
+  if (limited) return json({ error: limited }, { status: 429 });
   if (!(locals as any).user?.id) throw error(401, "Unauthorized");
   const [output] = await db.select({ templateId: schema.contentOutputs.templateId, config: schema.contentOutputs.config }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");
