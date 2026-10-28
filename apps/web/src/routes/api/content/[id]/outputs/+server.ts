@@ -5,7 +5,7 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine, isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
 import { eq, desc } from "drizzle-orm";
-import { imageDesignForTemplate, isReelsCoverTemplate } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, isReelsCoverTemplate, sanitizeConfigColors } from "@mokusocial/template-engine";
 import { buildImageOutputInput, buildLayerOutputInput, buildLayerReelOutputInput, withSourceCredit } from "$lib/server/output-plan";
 import { articleSourceFor } from "$lib/server/article-source";
 import { isLayerChoice } from "$lib/output-formats";
@@ -26,11 +26,21 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   const { workspace } = requireWorkspace(locals);
   await contentInWorkspace(params.id, workspace.id);
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Body harus berupa objek." }, { status: 400 });
 
   if (!body.type || !body.name) {
     throw error(400, "Type and name are required");
   }
+  // templateId: a template id (string) or none (the type's default template), nothing else.
+  if (body.templateId !== undefined && body.templateId !== null && typeof body.templateId !== "string") {
+    return json({ error: "Template tidak valid." }, { status: 400 });
+  }
+  if (body.config !== undefined && body.config !== null && (typeof body.config !== "object" || Array.isArray(body.config))) {
+    return json({ error: "config harus berupa objek." }, { status: 400 });
+  }
+  // Colours reach the renderers' HTML: anything but a hex colour is dropped (the template's own colour stays).
+  if (body.config) body.config = sanitizeConfigColors(body.config).config;
   // A 9:16 builder design around the content's video.
   if (body.type === "video" && isLayerChoice(body.templateId)) {
     const template = await getLayerTemplate(workspace.id, body.templateId.slice(6));
@@ -59,7 +69,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     return json({ output }, { status: 201 });
   }
   if (isReelsCoverTemplate(body.templateId)) return json({ error: "Desain cover Reels dipilih di panel Cover pada editor Reels." }, { status: 400 });
-  if (typeof body.templateId === "string" && body.templateId && !(await isTemplateEnabledInWorkspace(workspace.id, body.templateId))) {
+  if (body.templateId && !(await isTemplateEnabledInWorkspace(workspace.id, body.templateId))) {
     return json({ error: "Template ini tidak aktif di workspace ini." }, { status: 400 });
   }
 
@@ -108,7 +118,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     contentId: params.id,
     type: body.type,
     name: body.name,
-    templateId: body.templateId,
+    templateId: body.templateId || undefined,
     config: body.config,
   });
 

@@ -176,6 +176,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             totalSlides: slides.length,
             data: { ...slideData, image: sourceAssetMap.get(slideData.image) || slideData.image },
             brand,
+            imageSources: { renderOrigin: RENDER_ASSET_ORIGIN, publicBase: process.env.STORAGE_PUBLIC_URL_BASE },
           });
 
       await page.setContent(html, { waitUntil: "networkidle" });

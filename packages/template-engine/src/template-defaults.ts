@@ -6,6 +6,7 @@ import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_LAYOUT_FIELDS, MUSIC_OUTPUT
 import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_DESIGN_FIELDS, REELS_OUTPUT_KEYS, isReelsDesign, validateReelsDesign } from "./reels-designs";
 import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
+import { dropUnsafeColors } from "./css-safety";
 export type TemplateDesignConfig = Record<string, unknown>;
 
 const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
@@ -191,7 +192,8 @@ export function getBuiltInTemplateDefaults(templateIdOrSlug?: string): TemplateD
  * category, watermark, tagline, music badge), then the stored (workspace) default, then explicit values.
  */
 export function resolveTemplateConfig(templateIdOrSlug: string | undefined, stored?: TemplateDesignConfig, explicit?: TemplateDesignConfig, brand?: WorkspaceBrand): TemplateDesignConfig {
-  return { ...getBuiltInTemplateDefaults(templateIdOrSlug), ...(brand ? brandTemplateDefaults(templateSlug(templateIdOrSlug), brand) : {}), ...(stored || {}), ...(explicit || {}) };
+  // Stored and explicit configs go into renderer HTML: colours that are not hex fall back to the template's.
+  return { ...getBuiltInTemplateDefaults(templateIdOrSlug), ...(brand ? brandTemplateDefaults(templateSlug(templateIdOrSlug), brand) : {}), ...dropUnsafeColors(stored), ...dropUnsafeColors(explicit) };
 }
 
 /** Colour keys left empty ("") mean "not set": they keep the template's own colour. */

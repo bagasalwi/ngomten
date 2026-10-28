@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { contentEngine } from "@mokusocial/content-engine";
 import { db, schema } from "@mokusocial/database";
-import { LAYERS_TEMPLATE_ID, RANKING_LIST_ID } from "@mokusocial/template-engine";
+import { LAYERS_TEMPLATE_ID, RANKING_LIST_ID, validateSlideImageReferences } from "@mokusocial/template-engine";
 import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
@@ -23,6 +23,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   // Which of these a template offers is checked by contentEngine.addSlide (its slideTypes).
   const allowedTypes = ["cover", "textImage", "fullImage", "quote", "closing", "twoImage", "grid4", "imageCaption", "textOnly"];
   if (!allowedTypes.includes(slideType)) throw error(400, "Tipe slide tidak valid.");
+  const imageError = validateSlideImageReferences(body.content);
+  if (imageError) throw error(400, imageError);
 
   const slide = await contentEngine.addSlide(
     params.id,

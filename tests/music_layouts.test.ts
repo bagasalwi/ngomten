@@ -118,7 +118,11 @@ describe("music layouts: overlay HTML", () => {
     expect(meaning).toContain("Arti Lirik");
     expect(meaning).toContain("Catatan tim");
     expect(meaning).toContain("/logos/footer-mokultur.png");
-    expect(() => renderMusicLayoutHtml({ ...config("music-vinyl"), accentColor: "x" }, "all", assets)).toThrow();
+    // A colour that is not hex never reaches the HTML: the layout's own accent is drawn instead.
+    const unsafe = renderMusicLayoutHtml({ ...config("music-vinyl"), accentColor: "x;}</style><script>x()</script>" }, "all", assets);
+    expect(unsafe).not.toContain("<script>");
+    expect(unsafe).toContain(resolveMusicLayout(config("music-vinyl")).accentColor);
+    expect(() => renderMusicLayoutHtml({ ...config("music-vinyl"), lyricsVisible: "x" }, "all", assets)).toThrow();
   });
 });
 

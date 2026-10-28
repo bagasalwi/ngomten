@@ -8,6 +8,7 @@ export const REELS_CAPTION_ZONE = 420;
 export const REELS_SAFE_CARD_BOTTOM = REELS_CAPTION_ZONE + 16;
 import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 import { blurBackdropFilter } from "./blur-backdrop";
+import { dropUnsafeColors } from "./css-safety";
 import { BADGE_PATH, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export const REELS_CARD_ID = "tmpl_mokultur_reels_card";
 export const REELS_CARD_SLUG = "mokultur-reels-card";
@@ -68,8 +69,10 @@ export const REELS_CARD_DEFAULTS = {
 export const REELS_TWEET_KEYS = ["tweetName", "tweetHandle", "tweetVerified", "tweetAvatar", "tweetDate", "tweetViews", "tweetReplies", "tweetReposts", "tweetLikes", "tweetUrl"] as const;
 export type ReelsCardConfig = Record<string, any>;
 /** Defaults under the config; with a brand, the default category is "<brand category>, Music". */
-export const resolveReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig =>
+const mergeReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig =>
   ({ ...REELS_CARD_DEFAULTS, ...(brand ? { category: brandCategory(brand, "Music") } : {}), ...config });
+/** As mergeReelsCard, without colours the HTML could not take (validateReelsCard reports those). */
+export const resolveReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig => mergeReelsCard(dropUnsafeColors(config), brand);
 
 export function cardLeft(c: ReelsCardConfig): number {
   return (c.cardAlign === "left" ? 0 : c.cardAlign === "right" ? 1080 - c.cardWidth : (1080 - c.cardWidth) / 2) + c.cardX;
@@ -83,7 +86,7 @@ export function validReelsBrandUrl(value: unknown): boolean {
 
 export function validateReelsCard(input: unknown, duration?: number): string | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Konfigurasi kartu tidak valid.";
-  const c = resolveReelsCard(input);
+  const c = mergeReelsCard(input);
   for (const f of REELS_CARD_FIELDS) {
     const v = c[f.key];
     if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;

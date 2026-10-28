@@ -1,4 +1,4 @@
-import { EMPTY_BRAND, brandLabel, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { EMPTY_BRAND, brandLabel, safeCssColor, safeRenderImageSrc, type WorkspaceBrand } from "@mokusocial/template-engine";
 
 /** The first carousel template ("Editorial V1"), drawn without the editorial composition. */
 export interface SlideRenderContext {
@@ -12,14 +12,18 @@ export interface SlideRenderContext {
     bgColor?: string;
     textColor?: string;
   };
+  /** Where an image may come from besides /api/storage/ paths and inline images. */
+  imageSources?: { renderOrigin?: string; publicBase?: string };
 }
 
 export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): string {
   const { slideNumber, totalSlides, data } = ctx;
   const brand = ctx.brand || EMPTY_BRAND;
-  const primaryColor = ctx.theme?.primaryColor || "#E53E3E";
-  const bgColor = ctx.theme?.bgColor || "#0C0E12";
-  const textColor = ctx.theme?.textColor || "#F8FAFC";
+  // Colours and the image go into CSS and attributes: hex colours and known image sources only.
+  const primaryColor = safeCssColor(ctx.theme?.primaryColor, "#E53E3E");
+  const bgColor = safeCssColor(ctx.theme?.bgColor, "#0C0E12");
+  const textColor = safeCssColor(ctx.theme?.textColor, "#F8FAFC");
+  const image = safeRenderImageSrc(data.image, ctx.imageSources);
 
   let contentHtml = "";
 
@@ -27,7 +31,7 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
     const badge = data.badge || brandLabel(brand, "KULTUR");
     const title = data.title || "Judul Eksplorasi";
     const subtitle = data.subtitle || "Sebuah kajian naratif dan kultural";
-    const bgImage = data.image ? `background-image: linear-gradient(180deg, rgba(12,14,18,0.3) 0%, rgba(12,14,18,0.85) 60%, rgba(12,14,18,0.98) 100%), url('${data.image}');` : "";
+    const bgImage = image ? `background-image: linear-gradient(180deg, rgba(12,14,18,0.3) 0%, rgba(12,14,18,0.85) 60%, rgba(12,14,18,0.98) 100%), url(&quot;${escapeHtml(image)}&quot;);` : "";
 
     contentHtml = `
       <div class="cover-container" style="${bgImage}">
@@ -50,8 +54,8 @@ export function renderSlideHtml(slideType: string, ctx: SlideRenderContext): str
     const heading = data.heading || "Dinamika Narasi";
     const body = data.body || "";
     const source = data.source || [brand.name, "Arsip"].filter(Boolean).join(" ");
-    const imageHtml = data.image
-      ? `<div class="image-box"><img src="${data.image}" alt="visual" /></div>`
+    const imageHtml = image
+      ? `<div class="image-box"><img src="${escapeHtml(image)}" alt="visual" /></div>`
       : "";
 
     contentHtml = `
