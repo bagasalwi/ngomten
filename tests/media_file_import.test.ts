@@ -1,9 +1,15 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { MediaProcessingService, VideoImportRejection } from "../packages/media-processing/src";
+import { publicFetchConfig } from "../packages/shared/src/public-fetch";
+
+// Remote downloads go through publicFetch: every test host "resolves" to a public address, no DNS.
+const originalResolve = publicFetchConfig.resolveHost;
+beforeAll(() => { publicFetchConfig.resolveHost = async () => ["93.184.215.14"]; });
+afterAll(() => { publicFetchConfig.resolveHost = originalResolve; });
 
 const dirs: string[] = [];
 const originalBinary = process.env.YT_DLP_PATH;
