@@ -29,6 +29,27 @@
     while (value >= 1024 && index < units.length - 1) { value /= 1024; index += 1; }
     return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
   };
+  // Video sumber besar: old source videos that can be made lighter (the worker's media.slim job).
+  const heavyVideos = $derived(data.heavy?.videos || []);
+  const heavyWaiting = $derived(heavyVideos.filter((video: any) => !video.queued));
+  let slimming = $state<string | null>(null);
+  async function slim(ids: string[]) {
+    if (ids.length > 1 && !(await confirmAction({ title: `Perkecil ${ids.length} video?`, description: "Setiap video diganti versi 720p yang lebih ringan. Desain tetap memakai videonya dan bisa dirender ulang, dengan kualitas 720p.", confirmLabel: "Perkecil" }))) return;
+    slimming = ids.length > 1 ? "all" : ids[0];
+    try {
+      const response = await fetch("/api/assets/slim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assetIds: ids }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Video belum bisa diperkecil. Coba lagi.");
+      toast.success(result.queued ? `${result.queued} video masuk antrean. Selesai dalam beberapa menit.` : "Video ini sudah ada di antrean.");
+      await invalidateAll();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Video belum bisa diperkecil. Coba lagi.");
+    } finally {
+      slimming = null;
+    }
+  }
+  const formatSeconds = (seconds?: number | null) => seconds ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}` : "";
+
   const roleLabel = (role: string) => role === "render" ? "Hasil render" : role === "cover" ? "Cover" : role === "source" ? "Sumber" : role;
 
   const summary = $derived([
@@ -99,6 +120,41 @@
       <div class="bg-card border-destructive/50 rounded-xl border px-4 py-3"><div class="text-destructive text-xl font-semibold tabular-nums">{data.missingCount}</div><div class="text-muted-foreground text-xs">data tanpa file</div></div>
     {/if}
   </div>
+
+  {#if heavyVideos.length}
+    <Card.Root class="gap-0 py-0" role="region" aria-labelledby="heavy-videos-title">
+      <Card.Header class="flex flex-wrap items-center gap-3 border-b py-4">
+        <div class="grid gap-1">
+          <Card.Title id="heavy-videos-title" class="text-base">Video sumber besar</Card.Title>
+          <Card.Description>Video dari konten lebih dari 30 hari lalu, total {formatBytes(data.heavy.totalBytes)}. Perkecil ke 720p untuk menghemat ruang; desain tetap memakai videonya dan masih bisa dirender ulang.</Card.Description>
+        </div>
+        {#if heavyWaiting.length > 1}
+          <Button variant="outline" size="sm" class="ml-auto" onclick={() => slim(heavyWaiting.map((video: any) => video.id))} disabled={slimming !== null}>
+            <Icon name={slimming === "all" ? "loader" : "minus"} class={slimming === "all" ? "animate-spin" : ""} />Perkecil semua ({heavyWaiting.length})
+          </Button>
+        {/if}
+      </Card.Header>
+      <ul class="divide-y">
+        {#each heavyVideos.slice(0, 12) as video (video.id)}
+          <li class="flex flex-wrap items-center gap-3 px-6 py-3">
+            <Icon name="film" size={18} class="text-muted-foreground shrink-0" />
+            <div class="grid min-w-0 flex-1 gap-0.5">
+              <a href="/content/{video.contentId}" class="truncate text-sm font-medium hover:underline">{video.contentTitle}</a>
+              <span class="text-muted-foreground text-xs tabular-nums">{formatBytes(video.size)}{video.width && video.height ? ` · ${video.width}×${video.height}` : ""}{video.duration ? ` · ${formatSeconds(video.duration)}` : ""}{video.note ? ` · ${video.note}` : ""}</span>
+            </div>
+            {#if video.queued}
+              <Badge variant="secondary">Dalam antrean</Badge>
+            {:else}
+              <Button variant="outline" size="sm" onclick={() => slim([video.id])} disabled={slimming !== null}>
+                <Icon name={slimming === video.id ? "loader" : "minus"} class={slimming === video.id ? "animate-spin" : ""} />Perkecil ke 720p
+              </Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if heavyVideos.length > 12}<p class="text-muted-foreground border-t px-6 py-3 text-xs">{heavyVideos.length - 12} video lain ikut diperkecil dengan "Perkecil semua".</p>{/if}
+    </Card.Root>
+  {/if}
 
   <Card.Root class="gap-0 py-0" role="region" aria-labelledby="assets-results-title">
     <Card.Header class="flex flex-wrap items-center gap-3 border-b py-4">

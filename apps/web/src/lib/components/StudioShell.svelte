@@ -6,6 +6,7 @@
   import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
+  import RenderSnippet from "./RenderSnippet.svelte";
   import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
   import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
 
@@ -107,17 +108,22 @@
   /** Task ids marked in the inspector, kept while the template view replaces the sections. */
   let present: string[] = [];
   $: knownTasks = EDITOR_TASKS.filter((task) => present.includes(task.id)).map((task) => (task.id === "media" ? { ...task, label: mediaLabel } : task));
+  /** The post's caption, a task of its own when the content page gives its panel (chrome.captionPanel). */
+  $: hasCaption = !!chrome?.captionPanel;
+  $: captionTask = hasCaption ? { id: "caption", label: "Caption", hint: "Teks unggahan & identitas karya", icon: "captions", on: !inTemplateView && taskView === "caption" } : null;
   $: designTasks = [
     // Editors that mark nothing yet keep the old pair: Gambar (the picker) and Judul (the text tab).
     ...(knownTasks.length ? knownTasks.map((task) => ({ ...task, on: !inTemplateView && taskView === task.id }))
       : [...(imageTask ? [{ id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false }] : []), { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" }]),
     ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
-    { id: "lainnya", label: "Lainnya", hint: hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" },
+    ...(captionTask ? [captionTask] : []),
+    { id: "lainnya", label: "Lainnya", hint: captionTask ? "Pengaturan sisanya" : hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" },
   ].filter((task) => task.id);
   /** The desktop rail as shadcn sidebar groups: the editor's tasks by group, then Pengaturan. */
   $: railGroups = [
     ...(knownTasks.length
-      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group, tasks: designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group) }))
+      // Caption closes the Konten group: the design's words first, then the post's.
+      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group, tasks: [...designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group), ...(group === "Konten" && captionTask ? [captionTask] : [])] }))
       : [{ label: "Edit", tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya") }]),
     { label: "Pengaturan", tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
   ].filter((group) => group.tasks.length);
@@ -139,14 +145,14 @@
   }
   /** What the panel shows in the tasks layout: one task's blocks, or "lainnya" (everything unmarked). */
   let taskView = "judul";
-  $: if (knownTasks.length && taskView !== "lainnya" && !present.includes(taskView)) taskView = present.includes("judul") ? "judul" : knownTasks[0].id;
-  $: sheetTitle = inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
+  $: if (knownTasks.length && taskView !== "lainnya" && !(taskView === "caption" && hasCaption) && !present.includes(taskView)) taskView = present.includes("judul") ? "judul" : knownTasks[0].id;
+  $: sheetTitle = inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : taskView === "caption" ? "Caption" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
   /** "Opsi lanjutan" per task, open or closed for this visit. */
   let advOpen: Record<string, boolean> = {};
   /** What the current task shows: plain blocks, "Opsi lanjutan" blocks, and whether Lainnya has anything. */
   let shown = { basic: 0, adv: 0 };
   let hasOther = false;
-  $: filterKey = !inTemplateView && knownTasks.length ? taskView : "";
+  $: filterKey = !inTemplateView && (knownTasks.length || (taskView === "caption" && hasCaption)) ? taskView : "";
   $: showAdv = !!advOpen[filterKey] || shown.basic === 0;
 
   const MARKS = ["data-task-hide", "data-task-flat", "data-task-match"];
@@ -262,6 +268,8 @@
     const requested = (event as CustomEvent<string | undefined>).detail;
     const marked = requested ? null : (target?.closest("[data-task]") ?? target?.querySelector("[data-task]")) as HTMLElement | null | undefined;
     const id = requested || marked?.dataset.task?.split(/\s+/)[0];
+    // The content page asks for the caption (its Konten menu): open it like a click on the rail.
+    if (id === "caption" && captionTask) { await runDesignTask("caption"); return; }
     if (!id || !present.includes(id)) return;
     const changed = inTemplateView || taskView !== id;
     taskView = id;
@@ -293,13 +301,13 @@
 <section class="studio is-tasks" data-task-view={!inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-sheet={sheetOpen} class:is-typing={typing} data-stage={stageWidth} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={`${cols[0]}fr`} style:--col-stage={`${cols[1]}fr`} style:--col-inspector={`${cols[2]}fr`}>
   {#if chrome}
     <header class="studio-header">
-      <a href={chrome.backHref} class="studio-header__back" aria-label="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /><span class="studio-header__back-label">Konten</span></a>
+      <a href={chrome.backHref} class="{buttonVariants({ size: "icon" })} studio-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
       <div class="studio-header__title">
         <h1 title={chrome.title}>{chrome.title}</h1>
         <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}</p>
       </div>
       <div class="studio-header__actions">
-        {#if chrome.onCaption}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
+        {#if chrome.onCaption && !captionTask}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
         <MoreMenu label="Opsi konten">
           <svelte:fragment slot="trigger"><Icon name="folder" size={18} /><span class="studio-header__menu-label">Konten</span></svelte:fragment>
           {#each chrome.items as item (item.label)}
@@ -356,12 +364,13 @@
       {#if inTemplateView}
         <div class="studio-template-tools"><slot name="format" /></div>
       {/if}
-      {#if filterKey === "lainnya" && chrome?.onCaption}
+      {#if filterKey === "lainnya" && chrome?.onCaption && !captionTask}
         <div class="studio-other">
           <button type="button" class="studio-other__row" on:click={chrome.onCaption}><span><strong>Caption</strong><small>Teks unggahan, dibuat atau diubah di sini</small></span><Icon name="chevron-right" size={18} /></button>
         </div>
       {/if}
       <div class="studio-inspector__body" bind:this={inspectorBody} id={`studio-panel-${uid}`}  tabindex="-1">
+        {#if filterKey === "caption" && chrome?.captionPanel}<div class="studio-caption" data-task-ui><RenderSnippet snippet={chrome.captionPanel} /></div>{/if}
         <slot name="inspector" />
         {#if filterKey && filterKey !== "lainnya" && shown.basic && shown.adv}
           <button type="button" class="studio-adv-toggle" data-task-ui aria-expanded={showAdv} on:click={toggleAdv}>Opsi lanjutan</button>
@@ -396,6 +405,10 @@
   /* Extra room at the end so the last control never sits against the panel edge. */
   .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
   .studio-inspector__body:focus { outline: none; }
+  /* Caption task: the content page's caption cards sit flat in the panel (one frame, not two). */
+  .studio-caption :global(.editor-stack) { gap: 1.25rem; }
+  .studio-caption :global(.editor-stack > .editor-card) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .studio-caption :global(.editor-stack > .editor-card + .editor-card) { padding-top: 1.25rem; border-top: 1px solid var(--border); }
 
   /* Phones: the preview stays in view while editing, below the app bar. */
   @media (max-width: 767px) {
@@ -523,8 +536,8 @@
   }
   /* Full-page editor header (tasks layout with the page's chrome). */
   .studio-header { display: flex; min-width: 0; align-items: center; gap: .75rem; padding: .25rem 0 .75rem; border-bottom: 1px solid var(--border); }
-  .studio-header__back { display: inline-flex; min-height: 2.75rem; flex-shrink: 0; align-items: center; gap: .35rem; padding: 0 .5rem; border-radius: .6rem; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; text-decoration: none; }
-  .studio-header__back:hover { background: var(--muted); color: var(--foreground); }
+  /* Back: a solid icon button (primary), the only way out of the full-page editor. */
+  .studio-header__back { flex-shrink: 0; width: var(--header-button); }
   .studio-header__title { display: grid; min-width: 0; flex: 1; }
   .studio-header__title h1 { margin: 0; overflow: hidden; font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
   .studio-header__title p { display: flex; min-width: 0; align-items: center; gap: .35rem; margin: 0; color: var(--muted-foreground); font-size: .75rem; }
@@ -545,7 +558,7 @@
     /* Above the task sheet (44) and bar (45), so its menus open over them. */
     .studio-header { --header-button: 2.75rem; position: sticky; top: 0; z-index: 46; gap: .35rem; margin-inline: calc(var(--page-gutter-x) * -.5); padding: .25rem calc(var(--page-gutter-x) * .5) .35rem; background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(12px); }
     .studio-header__back { padding: 0; min-width: 2.75rem; justify-content: center; }
-    .studio-header__back-label, .studio-header__caption, .studio-header__menu-label { display: none; }
+    .studio-header__caption, .studio-header__menu-label { display: none; }
     .studio-header__title h1 { font-size: 1rem; }
     /* Phones: buttons on the first row, the title gets the whole second row. */
     .studio-header { flex-wrap: wrap; row-gap: .15rem; }

@@ -86,6 +86,8 @@ export const JobType = {
   LYRICS_RESOLVE: "lyrics.resolve",
   /** One more video for a content from a link (Reels Compare's media B). */
   MEDIA_IMPORT: "media.import",
+  /** "Perkecil ke 720p": an old source video replaced by a lighter copy (Aset → Video sumber besar). */
+  MEDIA_SLIM: "media.slim",
   SOURCE_MONITOR_POLL: "source-monitor.poll",
   /** Bedah: read a content's source article, check it on the web, fill its pages and its brief. */
   CONTENT_BEDAH: "content.bedah",

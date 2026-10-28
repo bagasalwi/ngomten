@@ -26,11 +26,29 @@
     { key: "generated", label: "Siap render", short: "Siap" },
     { key: "rendered", label: "Dirender", short: "Selesai" },
   ] as const;
+  /** Daur ulang: a new draft from this content (designs, media, identity), then straight to its editor. */
+  let recyclingId = $state("");
+  async function recycle(content: any) {
+    recyclingId = content.id;
+    try {
+      const response = await fetch(`/api/content/${content.id}/recycle`, { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Konten belum bisa didaur ulang. Coba lagi.");
+      toast.success("Draft daur ulang dibuat. Buat caption baru di Caption.");
+      await goto(`/content/${result.contentId}${result.outputId ? `?output=${result.outputId}` : ""}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Konten belum bisa didaur ulang. Coba lagi.");
+    } finally {
+      recyclingId = "";
+    }
+  }
+
   const kindOptions = [
     { key: "all", label: "Semua jenis", icon: "content" },
     { key: "reel", label: "Reel", icon: "video" },
     { key: "carousel", label: "Carousel", icon: "carousel" },
     { key: "image", label: "Gambar", icon: "image" },
+    { key: "recycle", label: "Siap daur ulang", icon: "recycle" },
   ] as const;
   const sortOptions = [
     { key: "newest", label: "Terbaru dibuat" },
@@ -272,6 +290,7 @@
       {#if content.sourceUrl}
         <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
       {/if}
+      <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
       <DropdownMenu.Separator />
       <DropdownMenu.Item variant="destructive" onSelect={() => scheduleDelete([content.id])}><Icon name="trash" />Hapus</DropdownMenu.Item>
     </DropdownMenu.Content>

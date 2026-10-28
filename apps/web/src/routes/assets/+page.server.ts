@@ -5,6 +5,7 @@ import { and, count, desc, eq, getTableColumns, inArray, notInArray } from "driz
 import { RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 import { getAssetInventory, getRenderedInventory, inspectAssets } from "$lib/server/asset-inventory";
 import { isAppAdmin, requireWorkspace } from "$lib/server/workspace";
+import { listHeavyVideos } from "$lib/server/heavy-videos";
 
 const PAGE_SIZE = 48;
 
@@ -45,5 +46,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   // Totals/missing membership can lag external file changes by up to 60 seconds.
   // Deletes through this app invalidate both inventory caches immediately.
   const { missingIds, ...totals } = inventory;
-  return { assets, ...totals, ...rendered, missingCount: missingIds.length, filter, page, pages, total };
+  const heavy = await listHeavyVideos(workspace.id).catch((error) => { console.error("Unable to list heavy source videos", error); return { videos: [], totalBytes: 0 }; });
+  return { assets, ...totals, ...rendered, missingCount: missingIds.length, filter, page, pages, total, heavy };
 };

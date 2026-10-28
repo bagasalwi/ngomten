@@ -91,6 +91,19 @@ export class LocalStorageProvider implements StorageProvider {
     return { storageKey, size: (await fs.stat(filePath)).size };
   }
 
+  /** A second key for the same file: a hard link (no extra space; removing one key keeps the other), else a copy. */
+  async link(fromKey: string, toKey: string): Promise<void> {
+    const from = this.getFilePath(fromKey);
+    const to = this.getFilePath(toKey);
+    await fs.mkdir(path.dirname(to), { recursive: true });
+    try {
+      await fs.link(from, to);
+    } catch (error: any) {
+      if (error?.code === "EEXIST") return;
+      await fs.copyFile(from, to);
+    }
+  }
+
   async getStream(storageKey: string, range?: StorageByteRange): Promise<StoredFileStream> {
     const filePath = this.getFilePath(storageKey);
     const stats = await fs.stat(filePath);
@@ -310,6 +323,15 @@ export const StoragePath = {
 
 // Singleton factory
 let defaultStorageProvider: StorageProvider | null = null;
+
+/**
+ * Stores an existing file under another key (Daur ulang gives a copied content its own keys, so
+ * deleting either content never removes the other's media): a hard link on local storage.
+ */
+export async function copyStoredFile(storage: StorageProvider, fromKey: string, toKey: string): Promise<void> {
+  if (storage instanceof LocalStorageProvider) return storage.link(fromKey, toKey);
+  await storage.put(toKey, await storage.get(fromKey));
+}
 
 export function getStorageProvider(): StorageProvider {
   if (defaultStorageProvider) return defaultStorageProvider;

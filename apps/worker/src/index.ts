@@ -15,7 +15,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -750,24 +750,13 @@ export class JobWorker {
           .from(schema.contentOutputs)
           .where(eq(schema.contentOutputs.contentId, contentId));
 
-        // Auto-sync AI headline and copyright to any draft outputs
+        // Auto-sync the AI headline and copyright to outputs that still show a placeholder.
         if (captionResult.headline) {
           for (const out of outputs) {
-            const cfg = (out.config || {}) as Record<string, any>;
-            const isRawTweet =
-              !cfg.headline ||
-              cfg.headline.includes("🗣") ||
-              cfg.headline.includes("he said the word") ||
-              cfg.headline === "JUDUL BERITA UTAMA";
-
             await db
               .update(schema.contentOutputs)
               .set({
-                config: {
-                  ...cfg,
-                  headline: isRawTweet ? captionResult.headline : cfg.headline,
-                  source: syncableCopyright || cfg.source,
-                },
+                config: captionSyncedConfig(out.config as Record<string, any>, { headline: captionResult.headline, copyright: syncableCopyright }),
                 updatedAt: new Date(),
               })
               .where(eq(schema.contentOutputs.id, out.id))
@@ -814,6 +803,14 @@ export class JobWorker {
           insertAsset: async (asset) => { await db.insert(schema.mediaAssets).values(asset as any); },
         });
         console.log(`[JobWorker] Linked media ${assetId} ${created ? "imported" : "already present"}.`);
+        break;
+      }
+      case JobType.MEDIA_SLIM: {
+        const { slimSourceVideo } = await import("./slim-video");
+        const result = await slimSourceVideo(String(payload.assetId || ""));
+        // A render of the content is running: try again in ten minutes.
+        if (result === "retry") await contentEngine.enqueueJob(JobType.MEDIA_SLIM, payload, new Date(Date.now() + 10 * 60_000));
+        else console.log(`[JobWorker] Slim ${payload.assetId}: ${result ? result.status : "not a source video"}.`);
         break;
       }
       case JobType.LYRICS_RESOLVE: {

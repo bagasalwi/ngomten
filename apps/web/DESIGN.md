@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-25 (Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -120,7 +120,7 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 - **Full-window tools** have no sidebar: the content editor (`/content/[id]`, `StudioShell`) and
   the template builder (`/templates/builder/[id]`, desktop only, shows a "not optimized on
   mobile" warning on phones).
-- **Studio** (`StudioShell.svelte`): header (back, title, Caption, Konten menu, editor menu,
+- **Studio** (`StudioShell.svelte`): header (back, title, Konten menu, editor menu,
   primary action) · task rail · preview stage · inspector panel. One screen at ≥1200×680 (each
   column scrolls itself); sticky stage with a bounded preview on 768–1199px or short screens;
   phones get the preview on top and a bottom sheet per task.
@@ -198,6 +198,19 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - Use `confirmAction` for permanent, single, high-cost actions (delete a brand kit, a workspace).
 
 ### Studio (content editor)
+- **Back** (`.studio-header__back`): a solid icon button (`buttonVariants({ size: "icon" })`, ink
+  with a white arrow), no "Konten" text; its `aria-label`/`title` is "Kembali ke daftar konten".
+- **Caption is a task** (Konten group, last row; phones: a bottom-bar task): the content page passes
+  its caption panel as `chrome.captionPanel` and the inspector shows it in place of the design's
+  blocks, cards flat (no card-in-card). There is no Caption button in the header. The content's
+  Konten menu "Caption" opens the same task (`studio-task` event with `detail: "caption"`).
+- **Identitas Anime / Film** in the caption panel is a folding `details-card`: folded when a title is
+  known, with a one-line summary ("Frieren · Anime · Season 2", else "Belum diisi").
+- **Source suggestions**: "Saran AI: … Pakai" in Sumber, a caption's copyright suggestion and a new
+  caption's copyright line all go through one apply that writes the design's Sumber (every page of a
+  carousel) and shows a toast "Sumber diperbarui: …" with **Urungkan**. A Reels design follows a
+  new caption at once ("Sumber ikut diperbarui dari caption"); a carousel only offers it in a toast
+  ("Pakai di semua halaman"), because its pages are written by hand.
 - The rail is the only editor layout. Every inspector block declares its task with
   `data-task="<id>"` (and `data-task-adv` for "Opsi lanjutan"); tasks and groups are in
   `src/lib/editor-tasks.ts`. A new control without a marker lands in "Lainnya".
@@ -244,6 +257,21 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   account fields (no photos imported: the reel keeps its video), Tema kartu and the counts toggle;
   the title becomes "Teks tweet" and Kategori, Rangkuman and Sumber hide. The card keeps its place
   (lowered to 860 px from the bottom at most) and the video plays behind it.
+
+### Daur ulang (Konten)
+- Row menu "Daur ulang" and the editor's Konten menu "Daur ulang jadi draft baru" copy a content into
+  a new draft (outputs with their pages, media with subtitles, identity and facts; no renders,
+  captions or publications) and open its editor with a toast to make a new caption. The kind filter
+  "Siap daur ulang" lists contents rendered at least once and older than 30 days.
+- The copy's media get its own storage keys (hard links on local storage), so deleting either
+  content never removes the other's files.
+
+### Aset → Video sumber besar
+- A card above "Isi storage" when the workspace has source videos older than 30 days, over 20 MB
+  and above 720p: one row per video (content title as link, size · W×H · duration) with "Perkecil ke
+  720p", or "Dalam antrean"; "Perkecil semua (N)" asks first. The worker's `media.slim` job replaces
+  the file with a 720p H.264 copy (the asset row and the designs stay; a running render postpones
+  it; a copy that is not 15% lighter is not used and the row says why).
 
 ### Downloads
 - A rendered output downloads from `/api/outputs/<id>/download` (one file, or a ZIP of slides);

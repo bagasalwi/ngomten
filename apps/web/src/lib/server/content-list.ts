@@ -1,5 +1,5 @@
 import { db, schema } from "@mokusocial/database";
-import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, lt, sql } from "drizzle-orm";
 import type { WorkflowStage } from "$lib/workflow";
 import { thumbnailAssetIds } from "./content-thumbnails";
 import { contentDownloads } from "./render-downloads";
@@ -12,9 +12,13 @@ export function parseStage(value: string | null | undefined): StageFilter {
   return STAGE_FILTERS.includes(value as StageFilter) ? (value as StageFilter) : "all";
 }
 
-/** Contents with at least one output of this kind: a reel, a carousel, or a single image. */
-export type KindFilter = "all" | "reel" | "carousel" | "image";
-export const KIND_FILTERS: KindFilter[] = ["all", "reel", "carousel", "image"];
+/**
+ * Contents with at least one output of this kind: a reel, a carousel, or a single image.
+ * "recycle": rendered at least once and older than RECYCLE_AFTER_DAYS (Daur ulang candidates).
+ */
+export type KindFilter = "all" | "reel" | "carousel" | "image" | "recycle";
+export const KIND_FILTERS: KindFilter[] = ["all", "reel", "carousel", "image", "recycle"];
+export const RECYCLE_AFTER_DAYS = 30;
 export const parseKind = (value: string | null | undefined): KindFilter => KIND_FILTERS.includes(value as KindFilter) ? (value as KindFilter) : "all";
 
 export type SortOrder = "newest" | "oldest" | "updated";
@@ -42,8 +46,11 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
   // imageMode is "single" for a single image; json_extract quotes it in MariaDB, not in SQLite: like.
   const single = sql`coalesce(json_extract(o.config, '$.imageMode'), '') like '%single%'`;
   const kindCondition = kind === "reel" ? sql`o.type = 'video'` : kind === "carousel" ? sql`o.type = 'carousel' and not ${single}` : sql`o.type = 'carousel' and ${single}`;
+  const recycleCutoff = new Date(Date.now() - RECYCLE_AFTER_DAYS * 86_400_000);
   const ofKind = kind === "all" ? undefined
-    : sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and ${kindCondition})`;
+    : kind === "recycle"
+      ? and(lt(schema.contents.createdAt, recycleCutoff), sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'rendered')`)
+      : sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and ${kindCondition})`;
   const outputTotals = db.select({
     contentId: schema.contentOutputs.contentId,
     outputCount: sql<number>`count(*)`.as("output_count"),

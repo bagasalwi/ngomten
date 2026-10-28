@@ -8,6 +8,7 @@
   import { toast } from "svelte-sonner";
   import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
+  import { requestSource } from "$lib/source-suggestion";
   import { writable } from "svelte/store";
   import type CanvaEditorType from "$lib/components/CanvaEditor.svelte";
   import type CarouselEditorType from "$lib/components/CarouselEditor.svelte";
@@ -17,7 +18,6 @@
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Sheet from "$lib/components/ui/sheet/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -382,6 +382,12 @@
   let captionCustomNotes = $state("");
   let captionEditorialPrimary = $state(false);
   let workIdentity: WorkIdentity = $state(workIdentityFromMetadata(data.metadata || []));
+  /** "Identitas Anime / Film" starts folded once a title is known; its summary line says what is set. */
+  let identityOpen = $state(!workIdentityFromMetadata(data.metadata || []).title);
+  const identityTypeLabel: Record<string, string> = { anime: "Anime", film: "Film", general: "Berita / topik umum" };
+  let identitySummary = $derived(workIdentity.title?.trim()
+    ? [workIdentity.title.trim(), identityTypeLabel[workIdentity.entityType] || "", workIdentity.season || ""].filter(Boolean).join(" · ")
+    : "Belum diisi");
   let identityContentId = $state(data.content.id);
   let identitySaving = $state(false);
   let identityMessage = $state("");
@@ -488,6 +494,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ renderedContent: next }),
     });
+    // The open design takes the same line as its source credit (the editor shows a toast with Urungkan).
+    if (fullEditor) requestSource(line);
     await invalidateAll();
   }
 
@@ -530,21 +538,24 @@
     { label: "Ulasan sinema", text: "Bahas detail visual, atmosfer melankolis, dan refleksi filosofis terhadap karya." },
     { label: "Diskusi komunitas", text: "Tulis dengan gaya santai tapi kritis, soroti pro-kontra di komunitas." },
   ];
-  /** The full-page editor opens the caption in a side panel, so the design stays in view. */
-  let captionOpen = $state(false);
+  /** Daur ulang: a new draft from this content (designs, media, identity), then its editor. */
+  async function recycleContent() {
+    try {
+      const response = await fetch(`/api/content/${content.id}/recycle`, { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Konten belum bisa didaur ulang. Coba lagi.");
+      toast.success("Draft daur ulang dibuat. Buat caption baru di Caption.");
+      await goto(`/content/${result.contentId}${result.outputId ? `?output=${result.outputId}` : ""}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Konten belum bisa didaur ulang. Coba lagi.");
+    }
+  }
+
+  /** The full-page editor shows the caption as a task in its rail, so the design stays in view. */
   function openCaption() {
-    if (currentOutput) captionOpen = true;
+    if (fullEditor) document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: "caption" }));
     else activeTab = "caption";
   }
-  /** Phones get the panel from the bottom. */
-  let captionSide: "right" | "bottom" = $state("right");
-  onMount(() => {
-    const narrow = window.matchMedia("(max-width: 767px)");
-    const sync = () => (captionSide = narrow.matches ? "bottom" : "right");
-    sync();
-    narrow.addEventListener("change", sync);
-    return () => narrow.removeEventListener("change", sync);
-  });
   let content = $derived(data.content);
   let outputs = $derived(data.outputs || []);
   let assets = $derived(data.assets || []);
@@ -660,6 +671,7 @@
       subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
       backHref: "/content",
       onCaption: openCaption,
+      captionPanel: currentOutput ? captionPanel : null,
       items: [
         { label: "Caption", icon: "captions", onSelect: openCaption },
         { label: "Sumber", icon: "sources", onSelect: () => (activeTab = "source") },
@@ -671,6 +683,7 @@
         ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; } }] : []),
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
+        { label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
         { label: "Ringkasan content", icon: "info", onSelect: () => (activeTab = "overview") },
         { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (activeTab = "activity") },
       ],
@@ -696,13 +709,20 @@
           </div>
         </div>
 
-        <div class="editor-subcard">
-          <WorkIdentityFields bind:value={workIdentity} disabled={identitySaving || isGeneratingCaption} />
-          <div class="flex flex-wrap items-center gap-4">
-            <Button variant="outline" size="sm" onclick={saveIdentity} disabled={identitySaving || isGeneratingCaption}>{identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
-            {#if identityMessage}<p class={identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{identityMessage}</p>{/if}
+        <details class="details-card identity-card group" bind:open={identityOpen}>
+          <summary>
+            <Icon name="chevron-right" size={15} class="shrink-0 transition-transform group-open:rotate-90" />
+            <span class="identity-card__label">Identitas Anime / Film</span>
+            <span class="identity-card__summary" class:is-empty={!workIdentity.title?.trim()}>{identitySummary}</span>
+          </summary>
+          <div class="grid gap-4 px-3 pb-3">
+            <WorkIdentityFields bind:value={workIdentity} legend={false} disabled={identitySaving || isGeneratingCaption} />
+            <div class="flex flex-wrap items-center gap-4">
+              <Button variant="outline" size="sm" onclick={saveIdentity} disabled={identitySaving || isGeneratingCaption}>{identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
+              {#if identityMessage}<p class={identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{identityMessage}</p>{/if}
+            </div>
           </div>
-        </div>
+        </details>
 
         <div class="grid gap-2">
           <Label for="caption-context">Konteks &amp; sudut pandang editorial</Label>
@@ -1128,15 +1148,6 @@
 <!-- Full-page editor: the caption opens beside the design instead of replacing it. -->
 {#if currentOutput}<PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} />{/if}
 
-<Sheet.Root bind:open={captionOpen}>
-  <Sheet.Content side={captionSide} overlayClass="bg-black/5 supports-backdrop-filter:backdrop-blur-none" class="caption-sheet gap-0 data-[side=bottom]:max-h-[90dvh] data-[side=right]:w-[min(40vw,40rem)] data-[side=right]:min-w-[26rem] data-[side=right]:sm:max-w-none">
-    <Sheet.Header class="border-b pr-12">
-      <Sheet.Title>Caption</Sheet.Title>
-      <Sheet.Description>{content?.title || ""}</Sheet.Description>
-    </Sheet.Header>
-    <div class="caption-sheet__body">{@render captionPanel()}</div>
-  </Sheet.Content>
-</Sheet.Root>
 
 <Dialog.Root bind:open={showOutputSheet}>
   <Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-lg">
@@ -1308,7 +1319,6 @@
 
   /* Cards for caption / source / overview */
   .editor-stack { display: grid; gap: 1rem; }
-  .caption-sheet__body { flex: 1; min-height: 0; padding: 1rem; overflow-y: auto; overscroll-behavior: contain; }
   .editor-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
   .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
@@ -1360,6 +1370,11 @@
   .details-card { border: 1px solid var(--border); border-radius: .75rem; }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
   .details-card > summary::-webkit-details-marker { display: none; }
+  /* Identitas Anime / Film: the summary line names the work, so a folded card still says what is set. */
+  .identity-card > summary { flex-wrap: wrap; row-gap: 0; padding-block: .5rem; }
+  .identity-card__summary { flex-basis: 100%; min-width: 0; padding-left: 1.4rem; overflow: hidden; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  .identity-card__summary.is-empty { font-style: italic; }
+  .identity-card[open] .identity-card__summary { display: none; }
   .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); text-align: left; }
   .output-choice:hover { background: var(--muted); }
   .output-choice[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }

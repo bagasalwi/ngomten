@@ -234,10 +234,13 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.screenshot({path:'docs/validation/editor-workspace/create-mobile.png',fullPage:true});
     // Existing metadata hydrates and can be saved independently of AI generation.
     await page.goto(`http://localhost:3138/${prefix}.html`);
-    // The editor opens the caption beside the design (header button Caption, desktop).
+    // The editor opens the caption as a task beside the design (rail row Caption, desktop).
     await page.setViewportSize({width:1440,height:1000});
     await page.getByRole('button',{name:'Caption',exact:true}).first().click();
     expect(await page.getByLabel('Judul anime / film / topik').inputValue()).toBe('Another');
+    // A known identity starts folded, its summary naming the work.
+    await page.getByText('Another · Anime').waitFor();
+    await page.getByText('Identitas Anime / Film',{exact:true}).click();
     await page.getByLabel('Judul anime / film / topik').fill('Arrival');
     await page.getByLabel('Tipe').selectOption('film');
     await page.getByRole('button',{name:'Simpan identitas',exact:true}).click();

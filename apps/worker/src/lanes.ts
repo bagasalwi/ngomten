@@ -13,7 +13,7 @@ export interface WorkerLane {
 }
 
 /** Job types that run in their own lane (CPU-heavy, long, and not needed for a render to start). */
-export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_IMPORT];
+export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_IMPORT, JobType.MEDIA_SLIM];
 
 /** Social publishing: uploads can take minutes and must never wait behind (or hold up) a render. */
 export const SOCIAL_LANE_TYPES: string[] = [JobType.PUBLICATION_INSTAGRAM, JobType.PUBLICATION_TIKTOK];

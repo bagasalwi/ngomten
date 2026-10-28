@@ -35,6 +35,7 @@
   import LayersReelPreview from "./builder/LayersReelPreview.svelte";
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
+  import { sourceRequest } from "$lib/source-suggestion";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/upload-limits";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
@@ -290,6 +291,10 @@
   // Code defaults plus the brand's texts, as new outputs get them (resolveTemplateConfig).
   const initialDefaults = resolveTemplateConfig(output?.templateId || output?.config?.layoutStyle || "mokultur-white", undefined, undefined, brand);
 
+  // The saved headline and source are text; anything else (an old style object) reads as unset.
+  const savedHeadline = typeof output?.config?.headline === "string" ? output.config.headline : "";
+  const savedSource = typeof output?.config?.source === "string" ? output.config.source : "";
+
   // Editor State
   let config: Record<string, any> = {
     aspectRatio: output?.config?.aspectRatio || "9:16",
@@ -298,14 +303,14 @@
     categoryBg: output?.config?.categoryBg || (output?.config?.layoutStyle === "mokultur-white" ? "#F1FF32" : "#F1FF32"),
     categoryColor: output?.config?.categoryColor || "#000000",
     headline:
-      output?.config?.headline &&
-      !output?.config?.headline.includes("he said the word") &&
-      !output?.config?.headline.includes("🗣") &&
-      output?.config?.headline !== "JUDUL BERITA UTAMA"
-        ? output.config.headline
+      savedHeadline &&
+      !savedHeadline.includes("he said the word") &&
+      !savedHeadline.includes("🗣") &&
+      savedHeadline !== "JUDUL BERITA UTAMA"
+        ? savedHeadline
         : (caption?.structuredContent?.headline ||
            captions?.[0]?.structuredContent?.headline ||
-           output?.config?.headline ||
+           savedHeadline ||
            output?.name ||
            content?.title ||
            "JUDUL BERITA UTAMA"),
@@ -317,11 +322,11 @@
     subtitle: output?.config?.subtitle || content?.context || content?.sourceText || "",
     subtitleColor: output?.config?.subtitleColor || (output?.config?.layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0"),
     source:
-      output?.config?.source && !output?.config?.source.includes("Sumber: @")
-        ? output.config.source
+      savedSource && !savedSource.includes("Sumber: @")
+        ? savedSource
         : (caption?.structuredContent?.copyright?.[0] ||
            captions?.[0]?.structuredContent?.copyright?.[0] ||
-           output?.config?.source ||
+           savedSource ||
            `Sumber: ${sourceLabelByType[content?.sourceType] || "Materi pengguna"}`),
     watermark: output?.config?.watermark || brand.instagram,
     mediaAssetId: output?.config?.mediaAssetId || "",
@@ -777,6 +782,29 @@
     }
   });
 
+  /** Puts a source line in the design and says so, with Urungkan (a suggestion, a new caption). */
+  function useSource(text: string, message = "Sumber diperbarui") {
+    if (!text || text === config.source) return;
+    const previous = config.source;
+    config.source = text;
+    triggerAutoSave();
+    toast.success(`${message}: ${text}`, { action: { label: "Urungkan", onClick: () => { config.source = previous; triggerAutoSave(); } } });
+  }
+  // A new caption: the server already wrote its copyright line into this output's source
+  // (captionSyncedConfig), so the open editor follows, or its next save would put the old one back.
+  let lastCaptionId: string = captions?.[0]?.id || "";
+  $: if (captions?.[0]?.id && captions[0].id !== lastCaptionId) {
+    lastCaptionId = captions[0].id;
+    const line = captions[0].structuredContent?.copyright?.[0];
+    if (line && !isReelsDesign(config.layoutStyle)) useSource(line, "Sumber ikut diperbarui dari caption");
+  }
+  // A copyright suggestion picked in the caption panel.
+  onMount(() => sourceRequest.subscribe((request) => {
+    if (!request) return;
+    sourceRequest.set(null);
+    useSource(request.text);
+  }));
+
   async function togglePlayVideo() {
     if (!videoEl) return;
     if (videoEl.paused) {
@@ -1197,7 +1225,7 @@
             </label>
           {/if}
           {#if aiCopyright && aiCopyright !== config.source}
-            <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => { config.source = aiCopyright; triggerAutoSave(); }}>
+            <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => useSource(aiCopyright)}>
               <span>Saran AI: {aiCopyright}</span><strong>Pakai</strong>
             </button>
           {/if}
