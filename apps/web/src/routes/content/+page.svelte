@@ -5,7 +5,9 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
-  import StatusBadge, { TONE_FROM_COLOR, type StatusTone } from "$lib/components/StatusBadge.svelte";
+  import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
+  // Publikasi column ("Tayang · Instagram (manual)"); the editor's badge uses the same summary.
+  import { publicationState } from "$lib/publication-summary";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
@@ -126,7 +128,6 @@
     const sameYear = date.toLocaleDateString("id-ID", { year: "numeric", timeZone: "Asia/Jakarta" }) === thisYear;
     return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "Asia/Jakarta" });
   }
-  const formatDateTime = (value: string) => new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
   // --- Delete with undo: rows hide at once, the DELETE goes out when the toast ends. ---
   const UNDO_MS = 6000;
@@ -218,16 +219,6 @@
   }
   const downloadIcon = (download: Download) => (download.kind === "video" ? "video" : download.kind === "carousel" ? "carousel" : "image");
 
-  type Publication = { published: number; lastPublishedAt: string | null; scheduled: number; nextScheduledAt: string | null; failed: number; platforms: string[] };
-  const PLATFORM: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
-  /** Publikasi column: live wins over scheduled over failed. */
-  function publicationState(publication: Publication | null): { tone: StatusTone; label: string; detail: string } | null {
-    if (!publication) return null;
-    if (publication.published) return { tone: "success", label: "Tayang", detail: [publication.platforms.map((platform) => PLATFORM[platform] || platform).join(", "), publication.lastPublishedAt ? formatDateTime(publication.lastPublishedAt) : ""].filter(Boolean).join(" · ") };
-    if (publication.scheduled) return { tone: "info", label: "Terjadwal", detail: publication.nextScheduledAt ? formatDateTime(publication.nextScheduledAt) : `${publication.scheduled} antre` };
-    if (publication.failed) return { tone: "danger", label: "Gagal", detail: `${publication.failed} posting gagal` };
-    return null;
-  }
 
   onMount(() => {
     if ($page.url.searchParams.get("focus") === "search") searchInput?.focus();

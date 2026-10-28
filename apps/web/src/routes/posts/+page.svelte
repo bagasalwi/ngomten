@@ -12,8 +12,8 @@
   import { cn } from "$lib/utils.js";
 
   let { data } = $props();
-  type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; options: Record<string, any> | null };
-  type Post = { id: string; caption: string; kind: string; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string }>; targets: Target[] };
+  type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; options: Record<string, any> | null; outputId: string | null; manual: boolean };
+  type Post = { id: string; caption: string; kind: string; manual: boolean; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string }>; targets: Target[] };
   const posts = $derived(data.posts as Post[]);
   const createdId = $derived($page.url.searchParams.get("created"));
 
@@ -66,6 +66,23 @@
     toast.success(action === "retry" ? "Dicoba lagi." : "Dibatalkan.");
     await invalidateAll();
   }
+
+  /** A mark made with "Tandai sudah diposting" (posted by hand): remove it, with Urungkan. */
+  async function unmark(post: Post, target: Target) {
+    if (!target.outputId) return;
+    const response = await fetch(`/api/outputs/${target.outputId}/manual-posts?publication=${encodeURIComponent(target.id)}`, { method: "DELETE" });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) { toast.error(result.error || result.message || "Tanda belum bisa dihapus. Coba lagi."); return; }
+    const restore = { platforms: [target.platform], caption: post.caption, links: { [target.platform]: target.postUrl || "" }, publishedAt: target.publishedAt ? new Date(target.publishedAt).toISOString() : null };
+    toast.success(`Tanda ${NAME[target.platform] || target.platform} dihapus.`, {
+      action: { label: "Urungkan", onClick: async () => {
+        const back = await fetch(`/api/outputs/${target.outputId}/manual-posts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(restore) });
+        if (!back.ok) toast.error("Tanda belum bisa dikembalikan. Coba lagi.");
+        await invalidateAll();
+      } },
+    });
+    await invalidateAll();
+  }
 </script>
 
 <svelte:head><title>Publikasi · Mokusocial</title></svelte:head>
@@ -92,7 +109,7 @@
       {#each posts as post (post.id)}
         <li class={cn("bg-card grid gap-3 rounded-lg border p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]", post.id === createdId && "ring-ring ring-2")}>
           <div class="grid min-w-0 content-start gap-1">
-            <span class="text-muted-foreground text-xs">{KIND[post.kind] || "Post"} · {post.files.length} file · {post.scheduledAt ? `dijadwalkan ${time(post.scheduledAt)}` : `dibuat ${time(post.createdAt)}`}</span>
+            <span class="text-muted-foreground text-xs">{KIND[post.kind] || "Post"} · {post.files.length} file · {post.manual ? `diposting manual, dicatat ${time(post.createdAt)}` : post.scheduledAt ? `dijadwalkan ${time(post.scheduledAt)}` : `dibuat ${time(post.createdAt)}`}</span>
             <p class="line-clamp-3 text-sm whitespace-pre-line">{post.caption || "Tanpa caption"}</p>
             {#if post.scheduledAt && post.targets.some((target) => target.status === "queued")}
               {#if editing === post.id}
@@ -118,12 +135,13 @@
                     {#if target.postUrl}<Button variant="ghost" size="sm" href={target.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
                     {#if target.status === "failed" || target.status === "needs_action"}<Button variant="outline" size="sm" onclick={() => act(post, target, "retry")}>Coba lagi</Button>{/if}
                     {#if target.status === "queued"}<Button variant="ghost" size="sm" onclick={() => act(post, target, "cancel")}>Batalkan</Button>{/if}
+                    {#if target.manual && target.outputId}<Button variant="ghost" size="sm" onclick={() => unmark(post, target)}>Hapus tanda</Button>{/if}
                   </span>
                 </div>
                 {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
                 {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
                 {#if target.options?.shareToStory}<p class="text-muted-foreground text-xs">Dibagikan juga ke Story setelah tayang</p>{/if}
-                {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
+                {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.manual ? " · ditandai manual (diunggah sendiri)" : target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
               </li>
             {/each}
           </ul>

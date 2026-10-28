@@ -17,6 +17,9 @@
     blockedReason = "",
     onRender = () => {},
     onPublish = undefined,
+    onShare = undefined,
+    shareFirst = false,
+    onDownload = undefined,
   }: {
     /** Current render state of the selected output (see getOutputRenderState). */
     state?: OutputRenderState;
@@ -38,9 +41,16 @@
     onRender?: () => void | Promise<void>;
     /** Publikasikan (the editor's dialog): with it, a ready render's main action is publishing and download turns outline. */
     onPublish?: () => void;
+    /** Simpan / Bagikan (ShareRenderDialog): the phone's share sheet, else the files one by one. */
+    onShare?: () => void;
+    /** Sharing is the main action (carousels while Instagram carousels are paused); Publikasikan turns outline. */
+    shareFirst?: boolean;
+    /** After the ready render's download starts (the editor offers "Tandai sudah diposting"). */
+    onDownload?: () => void;
   } = $props();
 
   const hasFiles = $derived(files.length > 0);
+  const shareLeads = $derived(Boolean(onShare && shareFirst));
   const downloadText = $derived(formatLabel ? `Download ${formatLabel}` : "Download");
 
   function downloadAll() {
@@ -68,13 +78,20 @@
       <span id="primary-action-progress" class="text-muted-foreground max-w-64 truncate text-xs" aria-live="polite">{progress}</span>
     {/if}
   {:else if state === "rendered" && hasFiles}
+    <!-- Phones show only the first button here: sharing when it leads, else Publikasikan. -->
+    {#if shareLeads}
+      <Button onclick={() => onShare?.()} title="Simpan ke galeri, atau bagikan ke Instagram, WhatsApp, dan aplikasi lain"><Icon name="share" size={17} /><span class="max-sm:hidden">Simpan /</span> Bagikan</Button>
+    {/if}
     {#if onPublish}
-      <Button onclick={() => onPublish?.()}><Icon name="send" size={17} />Publikasikan</Button>
+      <Button variant={shareLeads ? "outline" : "default"} onclick={() => onPublish?.()}><Icon name="send" size={17} />Publikasikan</Button>
     {/if}
     {#if files.length === 1}
-      <Button variant={onPublish ? "outline" : "default"} href={files[0].href} download={files[0].filename}><Icon name="download" size={17} />{downloadText}</Button>
+      <Button variant={onPublish || shareLeads ? "outline" : "default"} href={files[0].href} download={files[0].filename} onclick={() => onDownload?.()}><Icon name="download" size={17} />{downloadText}</Button>
     {:else}
-      <Button variant={onPublish ? "outline" : "default"} onclick={downloadAll}><Icon name="download" size={17} />{downloadText}</Button>
+      <Button variant={onPublish || shareLeads ? "outline" : "default"} onclick={() => { downloadAll(); onDownload?.(); }}><Icon name="download" size={17} />{downloadText}</Button>
+    {/if}
+    {#if onShare && !shareLeads}
+      <Button variant="outline" size="icon" onclick={() => onShare?.()} title="Simpan / Bagikan: simpan ke galeri, atau bagikan ke Instagram, WhatsApp, dan aplikasi lain" aria-label="Simpan / Bagikan"><Icon name="share" size={17} /></Button>
     {/if}
     {#if coverFile && coverLabel}
       <Button variant="outline" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)"><Icon name="image" size={17} />{coverLabel}</Button>

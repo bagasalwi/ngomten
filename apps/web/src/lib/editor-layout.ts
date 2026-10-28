@@ -14,5 +14,7 @@ export interface EditorChrome {
   onCaption: (() => void) | null;
   /** The caption panel: given, the editor's rail shows Caption as a task beside the design's. */
   captionPanel?: Snippet | null;
+  /** Publication state ("Sudah diposting · IG 19.40"): beside the primary action, in the title line on smaller screens. */
+  badge?: Snippet | null;
   items: EditorChromeItem[];
 }

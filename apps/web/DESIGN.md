@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -155,6 +155,9 @@ App-level building blocks:
 | Native form controls in editors | classes from `$lib/ui-classes.ts` (`ui.input`, `ui.select`, `ui.range`, …) |
 | Post previews | `EditorialPreview` inside `ScaledPreview` (sandboxed iframe) |
 | Workspace invites (for the invited account) | `PendingInvites` (cards with Tolak / Terima) |
+| Save / share a render (phones) | `ShareRenderDialog` (`publish/`, `start()` from a tap) + `$lib/share-render` |
+| Record a post made by hand | `MarkPostedDialog` (`publish/`) |
+| Publication state of one output | `PublicationBadge` (`publish/`), text from `$lib/publication-summary` |
 
 ### Buttons
 - `Button` default (ink) for the one main action of a view; `variant="outline"` for ordinary
@@ -315,8 +318,11 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 ### Downloads
 - A rendered output downloads from `/api/outputs/<id>/download` (one file, or a ZIP of slides);
   several contents from `/api/content/download?ids=` (streamed ZIP, folder per content). Files are
-  named "<judul konten> - <nama output>". A render older than the design shows an amber dot and
-  "render lama".
+  named "<judul konten> - <nama output>" (`$lib/file-names`). A render older than the design shows
+  an amber dot and "render lama".
+- **Simpan / Bagikan** (the editor; see §12 "Posting by hand") hands the same files, named the same
+  way, to the phone's share sheet, or downloads them one by one (never a ZIP) where the browser
+  cannot share files.
 
 ## 7. Motion
 
@@ -418,8 +424,11 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   media card (Dari konten / Unggah) and redirects to `/posts`; the editor's **Publikasikan** dialog
   (`PublishDialog`, `sm:max-w-[min(72rem,calc(100vw-2rem))]`, `max-h-[92vh]` scrolling) passes the
   open output, its caption, and shows one toast with "Lihat status". In the editor a ready render's
-  primary action is **Publikasikan** (default) with Download beside it in outline; on phones only
-  Publikasikan stays in the header and "Unduh hasil render" is in the Konten menu.
+  primary action is **Publikasikan** (default) with Download and an icon-only "Simpan / Bagikan"
+  (`share`) beside it in outline; on phones only Publikasikan stays in the header and "Unduh hasil
+  render", "Simpan / bagikan" and "Tandai sudah diposting" are in the Konten menu. A **carousel while
+  `INSTAGRAM_CAROUSELS_PAUSED`** leads with **Simpan / Bagikan** (default; "Bagikan" on phones) and
+  Publikasikan turns outline (on phones it is in the Konten menu).
 - **Caption TikTok** card (shown when TikTok is a target): TikTok drops line breaks, so it follows
   the main caption flattened (`flattenForTiktok`: sentences joined by a space, list lines by " · ")
   until edited, with "Samakan lagi dengan caption utama"; stored in the TikTok target's options.
@@ -440,7 +449,39 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   Page/Akun pribadi, "Simpan Page"). The composer starts from the destination the last post used,
   with the checkbox on.
 - **Carousel Instagram is paused** (`INSTAGRAM_CAROUSELS_PAUSED`): choosing Carousel for Instagram
-  shows the reason in "Belum bisa dikirim" (sending one ended the account's session every time).
+  shows the reason in "Belum bisa dikirim" (sending one ended the account's session every time). In
+  the editor's dialog the message carries an outline **Simpan / Bagikan** (`PostComposer`'s
+  `onShare`): the dialog closes and the share starts, so the carousel never ends in a dead end.
+- **Posting by hand** (most posts go out from the phone's gallery):
+  - **Simpan / Bagikan** (`ShareRenderDialog`): the tap copies the caption first (toast "Caption
+    disalin"), then fetches the render files (video, or every page in order) and calls
+    `navigator.share({ files, text })` when `navigator.canShare({ files })` says yes: Simpan ke Foto,
+    Instagram, WhatsApp appear in the sheet. On Safari and every iPhone browser the caption goes by
+    clipboard only (text beside files hides "Simpan Gambar"). Without file sharing (most desktop
+    browsers) the files download one by one, never as a ZIP.
+  - The dialog appears only after 0.4 s (quick images never flash): "Menyiapkan file…", a `Progress`
+    with percent and "12 MB dari 84 MB" (`tabular-nums`), and **Batal** that aborts. When the fetch
+    outlived the tap (over 3 s, or Safari refused) it turns into "Siap dibagikan" with the default
+    **Bagikan** for a fresh tap; a video with a cover offers "Sertakan cover (JPG)" there, off by
+    default (two files to Instagram or TikTok become a carousel). A device that still refuses gets
+    the fetched files downloaded instead, with the reason in the toast.
+  - Every finished share or download (also the plain Download buttons and "Unduh hasil render")
+    toasts with the action **Tandai sudah diposting** (long duration: the person comes back from
+    Instagram).
+  - **Tandai sudah diposting** (`MarkPostedDialog`): "Sudah tercatat" lists this output's posts
+    (platform, StatusBadge, time, "manual" or "dari Mokusocial", Lihat, **Hapus tanda** for manual
+    ones, with Urungkan in the toast); then Tayang di (Instagram / TikTok cards with checkboxes,
+    stacked on phones), "Link post … (opsional)" per platform (must be that platform's address),
+    Waktu tayang (`datetime-local`, default now, **Sekarang**), and the default button. Marking a
+    platform again updates its mark. The toast after a new mark has **Urungkan**.
+  - Stored as a published social post with a target per platform, `settings.manual`, no account
+    (migration 0041); the worker never sees it. Konten's Publikasi column says "Tayang · Instagram
+    (manual)"; Publikasi lists it like any post ("diposting manual", "ditandai manual (diunggah
+    sendiri)") with **Hapus tanda** instead of Coba lagi; link in bio shows it once it has a link.
+  - **Publication badge** (`PublicationBadge`, `chrome.badge`): a StatusBadge as a button,
+    "Sudah diposting · IG 19.40" (time alone today, else "27 Okt 10.05"), "Terjadwal 19.00 ·
+    Instagram", "Gagal diposting". Beside the primary action at ≥1440 px, in the title line below
+    that (the phone header has no room); a tap opens Tandai sudah diposting.
 - **Musik** (Instagram, Foto or Carousel only): search Instagram's library (`/api/social/music/search`
   with the account's session), results with cover, artist · length, "Dengar" (preview) and "Pilih";
   the chosen track shows as a small card with Dengar/Hapus and a "Mulai dari" slider for the 30
@@ -516,7 +557,8 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - `/b/<slug>` is public (no sign-in, no app shell), one `max-w-md` column: round logo, name,
   description, account icons, full-width link buttons (`min-h-12`), then a 3-column grid of the
   last 12 published posts (3:4 thumbnails, platform icons, opening the post on Instagram or
-  TikTok; Stories left out). Switched off, the address is a 404. Links must be http(s).
+  TikTok; Stories left out; posts marked by hand count once they have a link). Switched off, the
+  address is a 404. Links must be http(s).
 
 ## 12e. Mesin render (App Admin)
 
@@ -566,3 +608,5 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   when its effect is not obvious.
 - **Do** keep publishing in Publikasi (and the editor's Konten menu "Publikasikan"); the Konten list
   shows publication *status* only (Publikasi column).
+- **Do** offer a way out where sending is not possible (Simpan / Bagikan, then Tandai sudah
+  diposting). **Don't** leave a primary action that ends in "Belum bisa dikirim".

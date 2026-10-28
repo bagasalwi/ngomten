@@ -15,7 +15,13 @@
    * Publikasikan from the editor: the composer for this output's render, without leaving the page.
    * The caption starts from the one the editor shows (else the content's newest).
    */
-  let { open = $bindable(false), outputId, caption = "" }: { open?: boolean; outputId: string; caption?: string } = $props();
+  let { open = $bindable(false), outputId, caption = "", onShare = undefined }: {
+    open?: boolean;
+    outputId: string;
+    caption?: string;
+    /** Simpan / Bagikan, offered in the paused-carousel message (the dialog closes first). */
+    onShare?: () => void;
+  } = $props();
 
   let selected = $state<Selection | null>(null);
   let accounts = $state<any[]>([]);
@@ -83,7 +89,8 @@
       <Button variant="outline" class="w-fit" onclick={() => void load(outputId)}><Icon name="refresh" />Coba lagi</Button>
     {:else if selected}
       <PostComposer {accounts} files={selected.files} {media} payload={() => ({ outputId: selected?.outputId })}
-        caption={caption.trim() || selected.caption} captionKey={selected.outputId} notify={false} onCreated={created} />
+        caption={caption.trim() || selected.caption} captionKey={selected.outputId} notify={false} onCreated={created}
+        onShare={onShare ? () => { open = false; onShare?.(); } : undefined} />
     {/if}
   </Dialog.Content>
 </Dialog.Root>
