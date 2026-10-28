@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-25 (Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -154,6 +154,7 @@ App-level building blocks:
 | Empty state | `Empty.Root` → Header (Media icon, Title, Description) → Content (one action) |
 | Native form controls in editors | classes from `$lib/ui-classes.ts` (`ui.input`, `ui.select`, `ui.range`, …) |
 | Post previews | `EditorialPreview` inside `ScaledPreview` (sandboxed iframe) |
+| Workspace invites (for the invited account) | `PendingInvites` (cards with Tolak / Terima) |
 
 ### Buttons
 - `Button` default (ink) for the one main action of a view; `variant="outline"` for ordinary
@@ -304,11 +305,19 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   page loads use `requireWorkspaceAdminPage` / `requireAppAdminPage` (redirect to /dashboard);
   APIs use `requireWorkspaceAdmin` / `requireAppAdmin`. Links to a page a role cannot open are
   hidden (e.g. dashboard "Antrian" links, `g j`).
-- **Anggota** (`/members`): a workspace admin adds people by email (existing account joins; new
-  address gets an account and a one-time password), changes Admin/Creator, removes, resets the
-  password of accounts that belong to this workspace only. Rules in `$lib/member-rules.ts`
-  (no self-demotion/removal, App Admins untouchable here); menu items are disabled with the
-  reason. Changes are written to `audit_logs`.
+- **Anggota** (`/members`): a workspace admin adds people by email. A new address gets an
+  account of this workspace and a one-time password; an **existing account is invited** instead:
+  its row stays in the table with an outline badge "Menunggu diterima" (menu: "Batalkan
+  undangan") until its owner answers. Only the App Admin adds an existing account directly.
+  Admins change Admin/Creator, remove, and reset the password only of accounts **created from
+  this workspace** that belong to no other workspace. Rules in `$lib/member-rules.ts` (no
+  self-demotion/removal, App Admins untouchable here); menu items are disabled with the reason.
+  Changes are written to `audit_logs`.
+- **Undangan** (`PendingInvites`): the invited account sees each invite as a card (workspace
+  icon tile, "Undangan ke <workspace>", who invited and the role, "Anda baru masuk setelah
+  menerimanya") with ghost "Tolak" and default "Terima" (`size="sm"`). It sits under the dashboard
+  greeting, and replaces the empty state on `/tanpa-workspace` ("Ada undangan untuk Anda").
+  Accepting switches to that workspace and reloads the dashboard.
 - **Pengguna** (`/users`, App Admin): every account, filtered by tier, with Jadikan/Cabut App
   Admin (never yourself, always ≥1 App Admin; the account signs in again).
 - One-time passwords use `OneTimePassword` (shown once, copy button, "kirim lewat jalur

@@ -3,6 +3,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
   import QuickActions from "$lib/components/QuickActions.svelte";
+  import PendingInvites from "$lib/components/PendingInvites.svelte";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
@@ -69,6 +70,8 @@
       </a>
     {/if}
   </header>
+
+  <PendingInvites invites={data.invites} />
 
   <section aria-labelledby="shortcuts-title" class="grid gap-3">
     <div class="flex items-baseline justify-between gap-4">
