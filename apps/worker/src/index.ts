@@ -686,6 +686,12 @@ export class JobWorker {
       }
 
       case JobType.CAPTION_GENERATE: {
+        // The editor's "Buat 3 pilihan": options into caption_generations, polled by the editor.
+        if (typeof payload.generationId === "string" && payload.generationId) {
+          const { runCaptionGeneration, defaultCaptionGenerationDeps } = await import("./caption-generation");
+          await runCaptionGeneration(payload.generationId, defaultCaptionGenerationDeps());
+          break;
+        }
         const { contentId, context, trigger, customNotes, additionalInstruction, verifiedFacts } = payload;
         const aiConfig = await getAiConfig();
         const [captionContent] = await db.select({ workspaceId: schema.contents.workspaceId, slug: schema.workspaces.slug }).from(schema.contents)

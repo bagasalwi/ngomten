@@ -3,6 +3,8 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { assembleCaptionSystemPrompt } from "@mokusocial/caption-engine";
+  import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
+  import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -90,6 +92,40 @@
     }
   }
 
+  // Gaya awal di editor (caption_style_defaults): the same store as the editor's "Ingat gaya ini".
+  let savedStyle = $state<CaptionStyle | null>(untrack(() => data.captionStyle ?? null));
+  let styleDraft = $state<CaptionStyle>(normalizeCaptionStyle(untrack(() => data.captionStyle ?? EMPTY_CAPTION_STYLE)));
+  let styleBusy = $state(false);
+  const styleChanged = $derived(!sameCaptionStyle(styleDraft, savedStyle ?? EMPTY_CAPTION_STYLE));
+
+  async function saveStyle() {
+    styleBusy = true;
+    try {
+      const result = await request("/api/caption-style", "PUT", styleDraft);
+      savedStyle = result.style;
+      styleDraft = normalizeCaptionStyle(result.style ?? EMPTY_CAPTION_STYLE);
+      toast.success(result.style ? "Gaya awal disimpan. Editor memakainya untuk caption berikutnya." : "Gaya awal dikosongkan.");
+    } catch (err: any) {
+      toast.error(err.message || "Gaya caption gagal disimpan.");
+    } finally {
+      styleBusy = false;
+    }
+  }
+
+  async function forgetStyle() {
+    styleBusy = true;
+    try {
+      await request("/api/caption-style", "DELETE");
+      savedStyle = null;
+      styleDraft = normalizeCaptionStyle(EMPTY_CAPTION_STYLE);
+      toast.success("Gaya awal dihapus. Editor mulai dari profil caption.");
+    } catch (err: any) {
+      toast.error(err.message || "Gaya caption gagal dihapus.");
+    } finally {
+      styleBusy = false;
+    }
+  }
+
   async function createStarter() {
     busy = "new";
     try {
@@ -122,6 +158,24 @@
       <Button variant="outline" onclick={createStarter} disabled={busy === "new"}><Icon name="plus" />Profil baru</Button>
     {/snippet}
   </PageHeader>
+
+  <Card.Root>
+    <Card.Header>
+      <Card.Title>Gaya awal di editor</Card.Title>
+      <Card.Description>Nada, panjang, dan catatan yang sudah terisi saat anggota membuat caption. Anggota bisa menggantinya dari editor dengan “Ingat gaya ini”. Prompt profil tidak berubah.</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <CaptionStyleFields bind:style={styleDraft} idPrefix="profile-style" disabled={styleBusy}>
+        {#snippet footer()}
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            {#if styleChanged}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/if}
+            {#if savedStyle}<Button variant="ghost" size="sm" onclick={forgetStyle} disabled={styleBusy}>Hapus gaya</Button>{/if}
+            <Button size="sm" onclick={saveStyle} disabled={styleBusy || !styleChanged}>{styleBusy ? "Menyimpan…" : "Simpan gaya"}</Button>
+          </div>
+        {/snippet}
+      </CaptionStyleFields>
+    </Card.Content>
+  </Card.Root>
 
   {#if profiles.length}
     <div class="grid gap-4">

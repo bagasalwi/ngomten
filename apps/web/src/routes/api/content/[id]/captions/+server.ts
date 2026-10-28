@@ -2,7 +2,8 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@mokusocial/database";
-import { captionSyncedConfig, workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { newCaptionId, persistManualFacts, saveCurrentCaption } from "$lib/server/caption-save";
 import {
   captionEngine,
   validateStructuredCaption,
@@ -11,10 +12,8 @@ import {
   factsFromMetadataRows,
   parseManualFacts,
   mergeFacts,
-  usableFact,
   type VerifiedFacts,
 } from "@mokusocial/caption-engine";
-import { ContentStatus } from "@mokusocial/shared";
 import { eq, desc } from "drizzle-orm";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
@@ -28,6 +27,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   return json({ captions });
 };
 
+/**
+ * One caption, written inside this request (kept for API callers). The editor uses
+ * POST ./generations instead: three options from the worker, so web research plus the AI call
+ * never run into Cloudflare's 100 s request limit.
+ */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   const { workspace } = requireWorkspace(locals);
   await contentInWorkspace(params.id, workspace.id);
@@ -62,38 +66,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const manualFacts: VerifiedFacts = parseManualFacts(body.verifiedFacts);
 
   // 3. Persist newly confirmed manual facts, skipping values unchanged from the latest stored row.
-  const newMetadataRows: (typeof schema.contentMetadata.$inferInsert)[] = [];
-  const nowIso = new Date();
-  const maybeInsert = (key: string, category: string, value: string | undefined, existing?: string) => {
-    if (!value || value === existing) return;
-    newMetadataRows.push({
-      id: `cmd_${Date.now()}_${key}_${Math.random().toString(36).slice(2, 6)}`,
-      contentId: params.id,
-      category,
-      key,
-      value,
-      sourceName: "manual",
-      confidence: 1,
-      verifiedAt: nowIso,
-      createdAt: nowIso,
-    } as typeof schema.contentMetadata.$inferInsert);
-  };
-  maybeInsert("title", "production", manualFacts.title?.value, usableFact(storedFacts.title));
-  maybeInsert("studio", "production", manualFacts.studio?.value, usableFact(storedFacts.studio));
-  maybeInsert("genre_status", "production", manualFacts.genreStatus?.value, usableFact(storedFacts.genreStatus));
-  maybeInsert("release_date", "production", manualFacts.release?.value, usableFact(storedFacts.release));
-  maybeInsert("format", "production", manualFacts.format?.value, usableFact(storedFacts.format));
-  if (manualFacts.entityType) {
-    maybeInsert("entity_type", "production", manualFacts.entityType, storedFacts.entityType);
-  }
-  if (manualFacts.copyright?.length) {
-    const joined = manualFacts.copyright.map((c) => c.value).join(" | ");
-    const existingCopyright = (storedFacts.copyright ?? []).map((c) => c.value).join(" | ");
-    maybeInsert("copyright", "legal", joined, existingCopyright || undefined);
-  }
-  if (newMetadataRows.length) {
-    await db.insert(schema.contentMetadata).values(newMetadataRows);
-  }
+  await persistManualFacts(params.id, manualFacts, storedFacts);
 
   const verifiedFacts = mergeFacts(manualFacts, storedFacts);
   const titleHint = manualFacts.title?.value ?? storedFacts.title?.value;
@@ -126,7 +99,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const captionResult = report.caption;
   const factWarnings = [...report.warnings, ...validateCaptionFacts(captionResult)];
 
-  const id = `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const id = newCaptionId();
   const newCaption = {
     id,
     contentId: params.id,
@@ -160,38 +133,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     createdAt: new Date(),
   };
 
-  // One transaction: a failure after the caption is written must not leave it behind, or every
-  // retry adds another copy of the same caption.
-  await db.transaction(async (tx) => {
-    await tx.insert(schema.captions).values(newCaption);
-    const outputs = await tx
-      .select()
-      .from(schema.contentOutputs)
-      .where(eq(schema.contentOutputs.contentId, params.id));
-
-    // Auto-sync the AI headline and copyright to outputs that still show a placeholder.
-    if (captionResult.headline) {
-      for (const out of outputs) {
-        await tx
-          .update(schema.contentOutputs)
-          .set({
-            config: captionSyncedConfig(out.config as Record<string, any>, { headline: captionResult.headline, copyright: captionResult.copyright?.[0] }, content.title),
-            updatedAt: new Date(),
-          })
-          .where(eq(schema.contentOutputs.id, out.id));
-      }
-    }
-
-    const hasVideo = outputs.some((output) => output.type === "video");
-    await tx
-      .update(schema.contents)
-      .set({
-        title: captionResult.headline || content.title,
-        contentStatus: hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY,
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.contents.id, params.id));
-  });
+  // One transaction (caption, synced designs, content title and stage).
+  await saveCurrentCaption(content, newCaption, { headline: captionResult.headline, copyright: captionResult.copyright?.[0] });
 
   return json({ caption: newCaption }, { status: 201 });
 };

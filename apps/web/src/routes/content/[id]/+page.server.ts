@@ -9,6 +9,7 @@ import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listWorkspaceTemplates, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import { listLayerTemplates } from "$lib/server/layer-templates";
+import { loadCaptionPanelState } from "$lib/server/caption-style";
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
@@ -91,6 +92,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     brief: await loadContentBrief(content.id),
     // The workspace caption profile's trigger word, shown in the caption form.
     captionTrigger: (await workspaceCaptionProfile(workspace.id)).profile.trigger || "",
+    // The caption panel's remembered style ("Ingat gaya ini") and its latest "Buat 3 pilihan" run.
+    captionPanel: await loadCaptionPanelState(workspace.id, content.id),
     // Easy review or full editor: the user's remembered choice, else creators easy, admins full.
   };
 };

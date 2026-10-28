@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -242,6 +242,30 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Konten menu "Caption" opens the same task (`studio-task` event with `detail: "caption"`).
 - **Identitas Anime / Film** in the caption panel is a folding `details-card`: folded when a title is
   known, with a one-line summary ("Frieren · Anime · Season 2", else "Belum diisi").
+- **Caption panel** (`$lib/components/caption/`; its state in `$lib/caption-panel.svelte.ts`, one per
+  content, so switching rail tasks keeps typed inputs, a run and an edit): Identitas → Konteks →
+  **Gaya** (`CaptionStyleFields`: Nada chips, two at most, `aria-pressed`, selected `secondary` + ring;
+  Panjang as `.seg` Bawaan · Singkat · Sedang · Panjang; Catatan tambahan with example buttons) → the
+  remembered style in a `bg-muted/40 rounded-lg border` box ("Gaya tersimpan: Santai · Singkat", outline
+  **Ingat gaya ini**, ghost "Pakai gaya tersimpan" / "Lupakan") → the one primary **Buat 3 pilihan**.
+  Profil caption shows the same fields as "Gaya awal di editor". Designed for the ~40% inspector and the
+  phone sheet: everything stacks, nothing sits side by side.
+- **AI work that can pass 100 s runs in the worker, never in the request** (Cloudflare cuts it): the
+  POST answers 202 with a run, the panel polls about every 2 s and shows a status box (`role="status"`:
+  spinner + stage "Menunggu giliran…" / "Mencari fakta…" / "Menulis 3 pilihan…" / "Memeriksa fakta…",
+  a `Progress`, one hint line). A failure is a destructive `Alert` saying what happened, with the
+  inputs kept; a run that ends while the panel is closed shows a toast with "Lihat".
+- **Pilih caption**: options stacked as `CaptionVariantCard`s (`rounded-xl border p-3`, secondary Badge
+  "Pilihan N" + the angle, the headline, pembuka + isi clamped to 5 lines with "Lihat lengkap", outline
+  **Pakai yang ini**) and a ghost "Buang pilihan". Only the picked option becomes a caption version; the
+  others wait under "Pilihan lain dari pembuatan terakhir (N)".
+- **Ubah per bagian** (`CaptionPartsEditor`): `.seg` Per bagian · Teks penuh; one labelled field per part
+  with its hint (Judul, Pembuka, Isi, Data karya folded, Ajakan, Hak cipta, Penafian, Hashtag with
+  "5/5", amber when not 5). Ghost **Tulis ulang** (sparkles) on the prose parts opens chips (Lebih
+  singkat, Lebih santai, Lebih formal, Lebih memikat, Versi lain) and "Arahan sendiri"; the new text
+  lands in the field with "Ditulis ulang oleh AI. **Kembalikan**". "Teks unggahan" renders live with
+  "n/2.200". A sticky bar holds the amber "Belum disimpan" dot, Batal and **Simpan perubahan**; a failed
+  save keeps the text and shows the reason in a destructive `Alert`. On phones the button reads "Simpan".
 - **Source suggestions**: "Saran AI: … Pakai" in Sumber, a caption's copyright suggestion and a new
   caption's copyright line all go through one apply that writes the design's Sumber (every page of a
   carousel) and shows a toast "Sumber diperbarui: …" with **Urungkan**. A Reels design follows a

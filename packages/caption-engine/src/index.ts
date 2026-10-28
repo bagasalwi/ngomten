@@ -32,11 +32,19 @@ import {
 } from "./research";
 
 import { buildCaptionTags, formatCaptionCategory, type CaptionTag } from "./tags";
+import { normalizeCaptionText, renderStructuredCaption } from "./render";
+import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "./variants";
+import { formatStyleForPrompt, type CaptionStyle } from "./style";
 
 export type { CaptionAiConfig };
 export * from "./facts";
 export * from "./research";
 export * from "./tags";
+export * from "./render";
+export * from "./style";
+export * from "./variants";
+export * from "./parts";
+export * from "./generation";
 
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
@@ -156,17 +164,6 @@ export function isCaptionTrigger(text: string | null | undefined, trigger: strin
   return new RegExp(words.join("\\s+"), "i").test(text);
 }
 
-/**
- * Normalizes caption text, stripping prohibited characters like em dashes (Section 33.11)
- */
-export function normalizeCaptionText(text: string): string {
-  return text
-    .replaceAll("—", ",")
-    .replaceAll("–", "-")
-    .replaceAll("*", "")
-    .trim();
-}
-
 /** Web sources returned by Google Search grounding (Gemini via an OpenAI-compatible proxy). */
 export interface WebGrounding {
   /** Text segments of the answer that the search results support. */
@@ -274,36 +271,6 @@ export function parseWebGrounding(data: any): WebGrounding | undefined {
   }
   if (!sources.length && !supports.length) return undefined;
   return { supportedText: supports.map((s) => s.text), sources, supports, queries };
-}
-
-/**
- * Renders a structured caption into its copy-paste text: one blank line between sections.
- */
-export function renderStructuredCaption(value: StructuredCaption): string {
-  const metadataBlock = [
-    `Anime/Film: ${value.metadata.title || "TBA"}`,
-    `Studio: ${value.metadata.studio || "TBA"}`,
-    `Genre/Status: ${value.metadata.genreStatus || "TBA"}`,
-    `Release: ${value.metadata.release || "TBA"}`,
-  ].join("\n");
-
-  const copyrightBlock =
-    value.copyright && value.copyright.length > 0
-      ? value.copyright.join("\n")
-      : "";
-
-  // The headline becomes the content/design title; the copy-paste caption starts at the hook.
-  const sections = [
-    value.hook,
-    value.body,
-    metadataBlock,
-    value.engagement,
-    ...(copyrightBlock ? [copyrightBlock] : []),
-    value.disclaimer,
-    value.hashtags.join(" "),
-  ];
-
-  return normalizeCaptionText(sections.filter(Boolean).join("\n\n"));
 }
 
 /**
@@ -489,6 +456,29 @@ export interface CaptionGenerationReport {
   category: string;
 }
 
+export type CaptionVariantStage = "facts" | "writing" | "checking";
+
+export interface CaptionVariantsOptions {
+  /** How many options (1 to 5, default 3). */
+  count?: number;
+  /** Tones and length for this generation (notes go in `customNotes`). */
+  style?: CaptionStyle;
+  onStage?: (stage: CaptionVariantStage) => void | Promise<void>;
+}
+
+/** One option: a checked caption and the angle it took. */
+export interface CaptionVariant {
+  angle: string;
+  caption: StructuredCaption;
+  warnings: FactWarning[];
+  provenance: MetadataProvenance;
+  copyrightSuggestions: string[];
+}
+
+export interface CaptionVariantsReport extends Omit<CaptionGenerationReport, "caption" | "warnings" | "provenance" | "copyrightSuggestions"> {
+  variants: CaptionVariant[];
+}
+
 export interface MetadataFillOptions {
   /** Low-confidence research candidates (e.g. Google). Used only when no verified/grounded value. */
   research?: VerifiedFacts;
@@ -655,7 +645,8 @@ export class CaptionEngine {
     return (await this.generateDetailed(input)).caption;
   }
 
-  async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
+  /** Facts (KB, Jikan, web research) and the fill policy a generation works with; no AI call. */
+  private async prepareGeneration(input: CaptionGenerationInput) {
     const context = input.context || input.sourceText || "";
     const grounding = [context, input.sourceText ?? ""].join("\n");
     const kbHit = await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "");
@@ -690,8 +681,13 @@ export class CaptionEngine {
       research, researchFacts, editorialFallback,
       tags: buildCaptionTags(facts.entityType, facts, input.brandCategory), category: formatCaptionCategory(facts.entityType, facts, input.brandCategory),
     };
+    const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
+    return { grounding, facts, fill, extras, useAI };
+  }
 
-    if (input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true)) {
+  async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
+    const { grounding, facts, fill, extras, useAI } = await this.prepareGeneration(input);
+    if (useAI) {
       const ai = await this.requestAI(input, facts, fill);
       if (ai) {
         const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(ai.caption, facts, grounding, { ...fill, webGrounding: ai.webGrounding });
@@ -701,6 +697,40 @@ export class CaptionEngine {
     const fallback = this.generateDeterministic(input, facts);
     const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(fallback, facts, grounding, fill);
     return { caption, facts, warnings, usedAI: false, provenance, copyrightSuggestions, ...extras };
+  }
+
+  /**
+   * `count` caption options (default 3) from ONE AI call: different angles and hooks, the same
+   * verified facts (every option goes through enforceVerifiedMetadata) and hashtag rules. One web
+   * search as for a single caption. Without an AI answer: one template option, usedAI false.
+   * `onStage` reports "facts" (lookups and search), "writing" (the AI call) and "checking".
+   */
+  async generateVariants(input: CaptionGenerationInput, options: CaptionVariantsOptions = {}): Promise<CaptionVariantsReport> {
+    const count = Math.min(Math.max(Math.round(options.count ?? 3), 1), 5);
+    const stage = async (value: CaptionVariantStage) => { try { await options.onStage?.(value); } catch { /* progress is best effort */ } };
+    await stage("facts");
+    const { grounding, facts, fill, extras, useAI } = await this.prepareGeneration(input);
+    if (useAI) {
+      const ai = await this.requestAIText(input, facts, fill, { variants: count, style: options.style, onBeforeCompletion: () => stage("writing") });
+      if (ai) {
+        await stage("checking");
+        const profile = input.profile ?? STARTER_CAPTION_PROFILE;
+        const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
+        const seen = new Set<string>();
+        const variants: CaptionVariant[] = [];
+        for (const raw of splitCaptionVariants(ai.content, count)) {
+          const parsed = this.parseAICaption(raw.text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag });
+          const checked = enforceVerifiedMetadata(parsed, facts, grounding, { ...fill, webGrounding: ai.webGrounding });
+          if (seen.has(checked.caption.renderedCaption)) continue;
+          seen.add(checked.caption.renderedCaption);
+          variants.push({ angle: raw.angle, ...checked });
+        }
+        if (variants.length) return { variants, facts, usedAI: true, webGrounding: ai.webGrounding, ...extras };
+      }
+    }
+    await stage("checking");
+    const fallback = enforceVerifiedMetadata(this.generateDeterministic(input, facts), facts, grounding, fill);
+    return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...extras };
   }
 
   async generateWithAI(
@@ -714,6 +744,19 @@ export class CaptionEngine {
   async requestAI(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
   ): Promise<{ caption: StructuredCaption; webGrounding?: WebGrounding } | null> {
+    const ai = await this.requestAIText(input, facts, fill);
+    if (!ai) return null;
+    const profile = input.profile ?? STARTER_CAPTION_PROFILE;
+    const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
+    return { caption: this.parseAICaption(ai.content, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), webGrounding: ai.webGrounding };
+  }
+
+  /** The provider's raw answer. `variants` > 1 asks for that many options in one answer (more
+   *  tokens and time); `style` adds the tone/length line. Without both, the prompt is unchanged. */
+  private async requestAIText(
+    input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
+    extra: { variants?: number; style?: CaptionStyle; onBeforeCompletion?: () => Promise<void> | void } = {},
+  ): Promise<{ content: string; webGrounding?: WebGrounding } | null> {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
@@ -722,9 +765,12 @@ export class CaptionEngine {
     const searchEnabled = cfg.webSearch !== false;
     // Native Google Search grounding (Gemini only); unchanged from before.
     const webSearch = searchEnabled && supportsWebSearch(model);
+    const variants = Math.max(1, extra.variants ?? 1);
     // Thinking models (Gemini) spend part of max_tokens on reasoning; keep room for the caption.
     const configuredMax = typeof cfg.maxTokens === "number" ? cfg.maxTokens : 4096;
-    const maxTokens = webSearch ? Math.max(configuredMax, 4096) : configuredMax;
+    const singleMax = webSearch ? Math.max(configuredMax, 4096) : configuredMax;
+    // Several captions in one answer need room for each.
+    const maxTokens = variants > 1 ? Math.max(singleMax, 2048 * variants) : singleMax;
     // The content's workspace caption profile; provider settings come from the global AI config.
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
     const systemPrompt = assembleCaptionSystemPrompt(profile);
@@ -738,6 +784,7 @@ export class CaptionEngine {
     const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? context.slice(0, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
     const searched = searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
     const hasWeb = webSearch || !!searched;
+    const styleLine = formatStyleForPrompt(extra.style);
 
     const userPrompt = [
       `Konteks editorial (arah utama caption, pertahankan maknanya): ${context}`,
@@ -746,12 +793,16 @@ export class CaptionEngine {
       searched ? formatSearchResultsForPrompt(searched) : "",
       !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
       notes.length ? `Catatan khusus (gaya/angle saja, bukan sumber fakta): ${notes.join(" ")}` : "",
+      styleLine,
+      variants > 1 ? buildVariantsInstruction(variants) : "",
     ].filter(Boolean).join("\n\n");
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
+      await extra.onBeforeCompletion?.();
       const controller = new AbortController();
-      timeout = setTimeout(() => controller.abort(), webSearch ? 90000 : 45000);
+      // Options are written in the worker (no request waits on them), so they may take longer.
+      timeout = setTimeout(() => controller.abort(), (webSearch ? 90000 : 45000) + (variants > 1 ? 45000 : 0));
 
       const completionUrl = `${apiBase.replace(/\/+$/, "")}/chat/completions`;
       const res = await fetch(completionUrl, {
@@ -782,7 +833,7 @@ export class CaptionEngine {
       const content = data?.choices?.[0]?.message?.content;
       if (!content || typeof content !== "string") return null;
 
-      return { caption: this.parseAICaption(content, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
+      return { content, webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
       return null;

@@ -1,14 +1,12 @@
 <script lang="ts">
 
-  import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
-  import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
+  import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
   import { IMAGE_DESIGNS, isReelsCoverTemplate, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
   import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
-  import { requestSource } from "$lib/source-suggestion";
   import { frequentTemplateIds } from "$lib/template-usage";
   import { writable } from "svelte/store";
   import type CanvaEditorType from "$lib/components/CanvaEditor.svelte";
@@ -28,12 +26,9 @@
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
-  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import Icon from "$lib/components/Icon.svelte";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
@@ -386,48 +381,8 @@
     }
   }
 
-  // --- Caption ---
-  let captionContext = $state(data.content?.context || data.content?.sourceText || "");
-  // The workspace caption profile's trigger, then the title.
-  let captionTrigger = $state(`${data.captionTrigger || "CAPTION"} ${data.content?.title || ""}`);
-  let captionCustomNotes = $state("");
-  let captionEditorialPrimary = $state(false);
-  let workIdentity: WorkIdentity = $state(workIdentityFromMetadata(data.metadata || []));
-  /** "Identitas Anime / Film" starts folded once a title is known; its summary line says what is set. */
-  let identityOpen = $state(!workIdentityFromMetadata(data.metadata || []).title);
-  const identityTypeLabel: Record<string, string> = { anime: "Anime", film: "Film", general: "Berita / topik umum" };
-  let identitySummary = $derived(workIdentity.title?.trim()
-    ? [workIdentity.title.trim(), identityTypeLabel[workIdentity.entityType] || "", workIdentity.season || ""].filter(Boolean).join(" · ")
-    : "Belum diisi");
-  let identityContentId = $state(data.content.id);
-  let identitySaving = $state(false);
-  let identityMessage = $state("");
-  let identityError = $state(false);
-
-  async function saveIdentity() {
-    identitySaving = true;
-    identityError = false;
-    identityMessage = "";
-    try {
-      const response = await fetch(`/api/content/${content.id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workIdentity }),
-      });
-      if (!response.ok) throw new Error("Identitas gagal disimpan. Coba lagi.");
-      identityMessage = "Identitas tersimpan";
-      return true;
-    } catch (error) {
-      identityError = true;
-      identityMessage = error instanceof Error ? error.message : "Identitas gagal disimpan.";
-      return false;
-    } finally { identitySaving = false; }
-  }
-
-  let isGeneratingCaption = $state(false);
-  let captionError = $state("");
+  // --- Caption --- (the panel and its state: CaptionPanel, $lib/caption-panel.svelte.ts)
   let activeCaptionIndex = $state(0);
-  let isEditingCaption = $state(false);
-  let editableCaptionText = $state("");
   let copyFeedback = $state(false);
   // Publikasikan: the composer in a dialog, for the selected output's render.
   let publishOpen = $state(false);
@@ -449,72 +404,6 @@
     }
   }
 
-
-  async function handleGenerateCaption() {
-    if (!await saveIdentity()) return;
-    isGeneratingCaption = true;
-    captionError = "";
-    try {
-      const res = await fetch(`/api/content/${content.id}/captions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          context: captionContext,
-          trigger: captionTrigger,
-          customNotes: captionCustomNotes,
-          additionalInstruction: captionEditorialPrimary
-            ? "Editorial Context & Angle adalah referensi utama. Gunakan sekitar 80% arah kreatif caption dari context tersebut; jangan menambahkan detail yang tidak tersedia di context atau verified facts."
-            : undefined,
-        }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Caption belum berhasil dibuat. Coba lagi.");
-      await invalidateAll();
-      activeCaptionIndex = 0;
-    } catch (error) {
-      captionError = error instanceof Error ? error.message : "Caption belum berhasil dibuat. Coba lagi.";
-    } finally {
-      isGeneratingCaption = false;
-    }
-  }
-
-  async function handleSaveCaptionEdit() {
-    if (!currentCaption) return;
-    await fetch(`/api/captions/${currentCaption.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ renderedContent: editableCaptionText }),
-    });
-    isEditingCaption = false;
-    await invalidateAll();
-  }
-
-  const originLabel: Record<string, { label: string; tone: string }> = {
-    verified: { label: "Terverifikasi", tone: "ok" },
-    grounded_source: { label: "Dari teks sumber", tone: "ok" },
-    web_grounded: { label: "Pencarian web", tone: "ok" },
-    research_unverified: { label: "Riset, belum pasti", tone: "warn" },
-    editorial_fallback: { label: "Tidak terverifikasi", tone: "warn" },
-  };
-  function sourceName(source?: string, status?: string) {
-    if (status === "verified") return source === "knowledge_base" ? "Basis data internal" : source === "jikan" ? "MyAnimeList" : "Input manual";
-    return originLabel[status || ""]?.label || "Tidak terverifikasi";
-  }
-
-  async function applyCopyrightSuggestion(line: string) {
-    if (!currentCaption || currentCaption.renderedContent.includes(line)) return;
-    const text = currentCaption.renderedContent;
-    const marker = "This content is for informational and entertainment purposes only.";
-    const at = text.indexOf(marker);
-    const next = at >= 0 ? `${text.slice(0, at)}${line}\n\n${text.slice(at)}` : `${text}\n\n${line}`;
-    await fetch(`/api/captions/${currentCaption.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ renderedContent: next }),
-    });
-    // The open design takes the same line as its source credit (the editor shows a toast with Urungkan).
-    if (fullEditor) requestSource(line);
-    await invalidateAll();
-  }
 
   // --- Header ---
   const stages: WorkflowStage[] = ["draft", "generated", "rendered"];
@@ -549,11 +438,6 @@
   }
 
   const sourceLabel: Record<string, string> = { x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Unggahan", text: "Teks" };
-  const captionPresets = [
-    { label: "Berita cepat", text: "Fokus pada poin berita terbaru, berikan ringkasan penting, dan ajak audiens memberikan opini." },
-    { label: "Ulasan sinema", text: "Bahas detail visual, atmosfer melankolis, dan refleksi filosofis terhadap karya." },
-    { label: "Diskusi komunitas", text: "Tulis dengan gaya santai tapi kritis, soroti pro-kontra di komunitas." },
-  ];
   /** Daur ulang: a new draft from this content (designs, media, identity), then its editor. */
   async function recycleContent() {
     try {
@@ -661,32 +545,7 @@
       replaceState(url, $page.state);
     });
   });
-  $effect.pre(() => {
-    if (data.content.id !== identityContentId) {
-      workIdentity = workIdentityFromMetadata(data.metadata || []);
-      identityContentId = data.content.id;
-      identityMessage = "";
-    }
-  });
   let currentCaption = $derived(captions[activeCaptionIndex] || null);
-  $effect.pre(() => {
-    if (currentCaption && !isEditingCaption) editableCaptionText = currentCaption.renderedContent;
-  });
-  $effect.pre(() => {
-    if (!captionContext && data.content) captionContext = data.content.context || data.content.sourceText || "";
-  });
-  $effect.pre(() => {
-    if (!captionTrigger && data.content) captionTrigger = `${data.captionTrigger || "CAPTION"} ${data.content.title || ""}`;
-  });
-  // --- Caption fact sources ---
-  let captionMeta = $derived((currentCaption?.generationMetadata || null) as any);
-  let factRows = $derived(captionMeta?.metadataProvenance
-    ? ([["title", "Anime/Film"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
-        const p = captionMeta.metadataProvenance[key] || {};
-        const value = key === "copyright" ? String(p.value || "").split(" | ").join(", ") : p.value;
-        return { label, value, origin: key === "copyright" && !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
-      })
-    : []);
   let stageIndex = $derived(stages.indexOf(workflow.stage));
   /** The Konten menu: the editor's header and, before there is an output, the page's own header. */
   let contentMenuItems = $derived([
@@ -739,141 +598,7 @@
 {#snippet postedBadge()}<PublicationBadge publications={currentPublications} onclick={() => (markOpen = true)} />{/snippet}
 
 {#snippet captionPanel()}
-    <div class="editor-stack">
-      <section class="editor-card" aria-labelledby="caption-engine-heading">
-        <div class="editor-card__head">
-          <div>
-            <h2 id="caption-engine-heading">Buat caption dengan AI</h2>
-            <p class="text-muted-foreground mt-1 text-xs">Caption dibuat dari konteks editorial di bawah, memakai model yang dipilih di Pengaturan.</p>
-          </div>
-        </div>
-
-        <details class="details-card identity-card group" bind:open={identityOpen}>
-          <summary>
-            <Icon name="chevron-right" size={15} class="shrink-0 transition-transform group-open:rotate-90" />
-            <span class="identity-card__label">Identitas Anime / Film</span>
-            <span class="identity-card__summary" class:is-empty={!workIdentity.title?.trim()}>{identitySummary}</span>
-          </summary>
-          <div class="grid gap-4 px-3 pb-3">
-            <WorkIdentityFields bind:value={workIdentity} legend={false} disabled={identitySaving || isGeneratingCaption} />
-            <div class="flex flex-wrap items-center gap-4">
-              <Button variant="outline" size="sm" onclick={saveIdentity} disabled={identitySaving || isGeneratingCaption}>{identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
-              {#if identityMessage}<p class={identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{identityMessage}</p>{/if}
-            </div>
-          </div>
-        </details>
-
-        <div class="grid gap-2">
-          <Label for="caption-context">Konteks &amp; sudut pandang editorial</Label>
-          <Textarea id="caption-context" rows={3} bind:value={captionContext} placeholder="Contoh: sudut pandang pemberitaan, analisis fenomena, konteks audiens…" />
-        </div>
-        <div class="flex items-center gap-2"><Checkbox id="caption-editorial-primary" bind:checked={captionEditorialPrimary} /><Label for="caption-editorial-primary" class="font-normal">Utamakan konteks ini sebagai arah caption</Label></div>
-
-        <div class="grid gap-2">
-          <Label for="caption-notes">Catatan tambahan</Label>
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Contoh catatan">
-            {#each captionPresets as preset}
-              <Button variant="outline" size="sm" onclick={() => (captionCustomNotes = preset.text)}><Icon name="plus" size={13} />{preset.label}</Button>
-            {/each}
-          </div>
-          <Textarea id="caption-notes" rows={3} bind:value={captionCustomNotes} placeholder="Misalnya: gaya bahasa santai, poin yang harus ditekankan, atau ajakan interaksi tertentu." />
-        </div>
-
-        <details class="details-card group">
-          <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Lanjutan</summary>
-          <div class="grid gap-2 px-3 pb-3">
-            <Label for="caption-trigger">Kata pemicu caption</Label>
-            <Input id="caption-trigger" bind:value={captionTrigger} />
-            <span class="text-muted-foreground text-xs">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
-          </div>
-        </details>
-
-        {#if captionError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{captionError}</Alert.Description></Alert.Root>{/if}
-        <div class="editor-card__foot">
-          <Button class="max-sm:w-full" onclick={handleGenerateCaption} disabled={isGeneratingCaption}>
-            {#if isGeneratingCaption}<Icon name="loader" class="animate-spin" /><span>Membuat caption…</span>{:else}<Icon name="sparkles" /><span>{captions.length ? "Buat caption baru" : "Buat caption"}</span>{/if}
-          </Button>
-        </div>
-      </section>
-
-      {#if captions.length > 0 && currentCaption}
-        <section class="editor-card" aria-labelledby="caption-version-heading">
-          <div class="editor-card__head">
-            <div>
-              <h2 id="caption-version-heading">Caption versi {captions.length - activeCaptionIndex}</h2>
-              <p class="text-muted-foreground mt-1 text-xs">{new Date(currentCaption.createdAt).toLocaleString("id-ID")}</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              {#if captions.length > 1}
-                <Label class="sr-only" for="caption-version">Pilih versi caption</Label>
-                <NativeSelect.Root id="caption-version" size="sm" class="min-w-28" bind:value={activeCaptionIndex} disabled={isEditingCaption}>
-                  {#each captions as caption, index}<NativeSelect.Option value={index}>Versi {captions.length - index}</NativeSelect.Option>{/each}
-                </NativeSelect.Root>
-              {/if}
-              {#if isEditingCaption}
-                <Button size="sm" onclick={handleSaveCaptionEdit}>Simpan perubahan</Button>
-                <Button variant="outline" size="sm" onclick={() => (isEditingCaption = false)}>Batal</Button>
-              {:else}
-                <Button variant="outline" size="sm" onclick={() => (isEditingCaption = true)}><Icon name="edit" />Ubah</Button>
-                <Button variant="outline" size="sm" onclick={copyCaption}><Icon name="copy" />{copyFeedback ? "Tersalin" : "Salin"}</Button>
-              {/if}
-            </div>
-          </div>
-          {#if isEditingCaption}
-            <Textarea bind:value={editableCaptionText} rows={16} aria-label="Isi caption" class="caption-text" />
-          {:else}
-            <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
-          {/if}
-        </section>
-
-        {#if captionMeta}
-          <section class="editor-card" aria-labelledby="caption-facts-heading">
-            <div class="editor-card__head">
-              <div>
-                <h2 id="caption-facts-heading">Sumber fakta</h2>
-                <p class="text-muted-foreground mt-1 text-xs">{captionMeta.model ? `Dibuat dengan ${captionMeta.model}` : "Asal setiap data teknis di caption ini"}{captionMeta.webSources?.length ? ` · ${captionMeta.webSources.length} sumber dari pencarian web` : ""}</p>
-              </div>
-            </div>
-            <dl class="fact-list">
-              {#each factRows as row}
-                <div class="fact-row">
-                  <dt>{row.label}</dt>
-                  <dd>
-                    <span class="fact-value">{row.value || "Tidak ada"}</span>
-                    <span class="fact-origin" data-tone={row.tone}>
-                      {#if row.url}<a href={row.url} target="_blank" rel="noreferrer">{row.origin}<Icon name="external-link" size={11} /></a>{:else}{row.origin}{/if}
-                    </span>
-                  </dd>
-                </div>
-              {/each}
-            </dl>
-            {#if captionMeta.copyrightSuggestions?.length}
-              <div class="grid gap-2">
-                <span class="text-sm font-medium">Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
-                {#each captionMeta.copyrightSuggestions as suggestion}
-                  <Button variant="outline" class="h-auto min-h-9 w-full justify-between py-2 text-left whitespace-normal" disabled={currentCaption.renderedContent.includes(suggestion)} onclick={() => applyCopyrightSuggestion(suggestion)}>
-                    <span>{suggestion}</span><strong class="shrink-0">{currentCaption.renderedContent.includes(suggestion) ? "Terpakai" : "Pakai"}</strong>
-                  </Button>
-                {/each}
-              </div>
-            {/if}
-            {#if captionMeta.webSources?.length}
-              <details class="details-card group">
-                <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Hasil pencarian yang dipakai</summary>
-                <div class="grid gap-2 px-3 pb-3">
-                  <ul class="web-sources">
-                    {#each captionMeta.webSources as source}
-                      <li><a href={source.uri} target="_blank" rel="noreferrer">{source.title}<Icon name="external-link" size={11} /></a></li>
-                    {/each}
-                  </ul>
-                  {#if captionMeta.webQueries?.length}<p class="text-muted-foreground text-xs">Kata kunci: {captionMeta.webQueries.join(" · ")}</p>{/if}
-                </div>
-              </details>
-            {/if}
-          </section>
-        {/if}
-      {/if}
-    </div>
+  <CaptionPanel {content} {captions} metadata={data.metadata || []} captionTrigger={data.captionTrigger || ""} initial={data.captionPanel} {fullEditor} bind:activeCaptionIndex onRefresh={() => invalidateAll()} onOpen={openCaption} />
 {/snippet}
 
 <div class="editor-page">
@@ -1209,38 +934,6 @@
   .output-dot[data-state="rendering"] { background: light-dark(#2563eb, #60a5fa); animation: dot-pulse 1.2s ease-in-out infinite; }
   .output-dot[data-state="failed"] { background: var(--destructive); }
   @keyframes dot-pulse { 50% { opacity: .35; } }
-
-  /* Caption panel (the editor's Caption task, or beside the empty state). */
-  .caption-text { color: var(--foreground); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); }
-  .editor-stack { display: grid; gap: 1rem; }
-  .editor-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
-  .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-  .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
-  .editor-card__foot { display: flex; justify-content: flex-end; }
-  @media (max-width: 640px) { .editor-card { padding: 1rem; } }
-
-  .fact-list { display: grid; gap: .35rem; }
-  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: .65rem; background: var(--muted); }
-  .fact-row dt { color: var(--muted-foreground); font-size: .75rem; font-weight: 650; }
-  .fact-row dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; min-width: 0; }
-  .fact-value { min-width: 0; color: var(--foreground); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
-  .fact-origin { flex-shrink: 0; font-size: .75rem; font-weight: 650; }
-  .fact-origin[data-tone="ok"] { color: light-dark(#047857, #34d399); }
-  .fact-origin[data-tone="warn"] { color: light-dark(#8A5A12, #F2C46D); }
-  .fact-origin a { display: inline-flex; align-items: center; gap: .2rem; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-  .web-sources { display: grid; gap: .3rem; }
-  .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--foreground); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
-  @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
-
-  .details-card { border: 1px solid var(--border); border-radius: .75rem; }
-  .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
-  .details-card > summary::-webkit-details-marker { display: none; }
-  /* Identitas Anime / Film: the summary line names the work, so a folded card still says what is set. */
-  .identity-card > summary { flex-wrap: wrap; row-gap: 0; padding-block: .5rem; }
-  .identity-card__summary { flex-basis: 100%; min-width: 0; padding-left: 1.4rem; overflow: hidden; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-  .identity-card__summary.is-empty { font-style: italic; }
-  .identity-card[open] .identity-card__summary { display: none; }
 
   @media (prefers-reduced-motion: reduce) { .output-dot { animation: none !important; } }
 </style>
