@@ -123,6 +123,37 @@
       {/if}
     </Card.Root>
 
+    <div class="grid gap-4">
+    <!-- Topik hari ini: Draft sumber in five lines; Bedah opens Draft sumber's dialog for the topic. -->
+    {#if data.topics?.length || data.inboxDrafts}
+      <Card.Root class="gap-0 py-0" role="region" aria-labelledby="topics-title">
+        <Card.Header class="flex items-start justify-between gap-3 border-b py-4">
+          <div class="grid gap-0.5">
+            <Card.Title id="topics-title" class="font-serif text-xl font-normal tracking-tight">{data.topics.length ? `${data.topics.length} topik hari ini` : "Topik hari ini"}</Card.Title>
+            <Card.Description class="text-xs">Ditulis dua media atau lebih dalam 24 jam terakhir.</Card.Description>
+          </div>
+          <Button variant="ghost" size="sm" href="/source-drafts">Draft sumber{data.inboxDrafts ? ` · ${data.inboxDrafts}` : ""}</Button>
+        </Card.Header>
+        {#if !data.topics.length}
+          <p class="text-muted-foreground px-6 py-6 text-sm">Belum ada berita yang ditulis dua media atau lebih hari ini.</p>
+        {:else}
+          <ol class="divide-y">
+            {#each data.topics as topic, index (topic.leadId)}
+              <li class="flex items-start gap-3 px-6 py-3">
+                <span class="text-muted-foreground w-4 shrink-0 pt-px font-serif text-sm tabular-nums" aria-hidden="true">{index + 1}</span>
+                <div class="grid min-w-0 flex-1 gap-0.5">
+                  <strong class="truncate text-sm font-semibold">{topic.label}</strong>
+                  {#if topic.headline}<span class="text-muted-foreground line-clamp-2 text-xs">{topic.headline}</span>{/if}
+                  <span class="text-muted-foreground text-xs tabular-nums">{topic.sources} media · {topic.articles} artikel · {relativeTime(topic.latestAt)}</span>
+                </div>
+                <Button variant="outline" size="sm" href={`/source-drafts?topic=${topic.leadId}`} aria-label={`Bedah topik ${topic.label}`}>Bedah</Button>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </Card.Root>
+    {/if}
+
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="queue-title">
       <Card.Header class="flex items-center justify-between border-b py-4">
         <Card.Title id="queue-title" class="font-serif text-xl font-normal tracking-tight">Antrian</Card.Title>
@@ -146,5 +177,6 @@
         </ul>
       {/if}
     </Card.Root>
+    </div>
   </div>
 </div>

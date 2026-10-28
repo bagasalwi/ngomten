@@ -34,6 +34,14 @@ describe("Draft sumber: Topik ramai", () => {
     expect(findDraftTopics(done, { now: NOW })).toEqual([]);
   });
 
+  it("the dashboard's Topik hari ini: two sources within 24 hours, at most five", () => {
+    const today = { windowMs: 24 * 3_600_000, minSources: 2, limit: 5 };
+    const twoSources = [draft("a", "Capcom data breach hits 11 million Capcom ID accounts"), draft("b", "Capcom confirms a data breach of Capcom ID accounts")];
+    expect(findDraftTopics(twoSources, { now: NOW, ...today }).map((topic) => topic.sources)).toEqual([2]);
+    const yesterday = [draft("a", "Capcom data breach hits 11 million Capcom ID accounts", 30), draft("b", "Capcom confirms a data breach of Capcom ID accounts", 28)];
+    expect(findDraftTopics(yesterday, { now: NOW, ...today })).toEqual([]);
+  });
+
   it("does not join headlines on everyday words, and words usual in the feeds count half", () => {
     const drafts = [
       draft("a", "Cult of the Lamb Switch 2 Edition now available"),

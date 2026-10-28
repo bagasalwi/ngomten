@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -500,6 +500,12 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   rail task (Sudut/Ukuran gambar sit there too, not in the media card), left–right and up–down sliders in export px (`elementOffsets`, CSS `translate`) with
   Reset. Carousels get "Terapkan gaya ini ke semua halaman" (pages of another kind keep their title
   size and positions).
+
+- **Dashboard → Topik hari ini** (beside Konten terbaru, above Antrian): Draft sumber in at most five
+  lines — topics two or more sources wrote about in the last 24 hours (`sourceDraftTopics` with
+  `{ windowMs: 24 h, minSources: 2, limit: 5 }`): number, topic name, lead headline (2 lines), "N media ·
+  M artikel · waktu", and an outline "Bedah" that opens Draft sumber's Bedah dialog for it
+  (`/source-drafts?topic=<lead draft>`). The header links to Draft sumber with its inbox count.
 
 ## 12c. Link in bio
 

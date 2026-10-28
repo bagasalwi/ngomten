@@ -5,10 +5,14 @@ import { JobType } from "@mokusocial/shared";
 import { listContents } from "$lib/server/content-list";
 import { requireWorkspace } from "$lib/server/workspace";
 import { invitesForUser } from "$lib/server/members";
+import { sourceDraftTopics } from "@mokusocial/content-engine";
+
+/** "5 topik hari ini": what two or more of the workspace's sources wrote about in the last 24 hours. */
+const TODAY_TOPICS = { windowMs: 24 * 3_600_000, minSources: 2, limit: 5 };
 
 export const load: PageServerLoad = async ({ locals, cookies }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
-  const [library, [{ renderedOutputs }], [{ activeJobs }], recentJobs, invites] = await Promise.all([
+  const [library, [{ renderedOutputs }], [{ activeJobs }], recentJobs, invites, topics, [{ inboxDrafts }]] = await Promise.all([
     listContents({ workspaceId: workspace.id, limit: 6 }),
     db.select({ renderedOutputs: count() }).from(schema.contentOutputs)
       .innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
@@ -18,6 +22,10 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     db.select().from(schema.jobs).where(and(eq(schema.jobs.workspaceId, workspace.id), ne(schema.jobs.type, JobType.SOURCE_MONITOR_POLL))).orderBy(desc(schema.jobs.createdAt)).limit(5),
     // Invites to other workspaces wait here until the account accepts or declines them.
     invitesForUser(user.id),
+    sourceDraftTopics(workspace.id, new Date(), db, TODAY_TOPICS).catch((error) => { console.warn("[dashboard] topics failed:", error?.message || error); return []; }),
+    db.select({ inboxDrafts: count() }).from(schema.sourceMonitorItems)
+      .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
+      .where(and(eq(schema.sourceMonitors.workspaceId, workspace.id), eq(schema.sourceMonitorItems.status, "inbox"))),
   ]);
 
   // Name each job after its content, so the queue reads "Render video · <judul>" instead of a bare type.
@@ -35,6 +43,12 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     renderedOutputs,
     activeJobs,
     invites,
+    // The lead headline of each topic; Bedah opens Draft sumber's dialog for it.
+    topics: topics.map((topic) => ({
+      label: topic.label, sources: topic.sources, articles: topic.articles, latestAt: topic.latestAt, leadId: topic.leadId,
+      headline: topic.drafts.find((draft) => draft.id === topic.leadId)?.title || topic.drafts[0]?.title || "",
+    })),
+    inboxDrafts,
     recentJobs: recentJobs.map((job) => {
       const contentId = (job.payload as any)?.contentId as string | undefined;
       return { id: job.id, type: job.type, status: job.status, createdAt: job.createdAt, contentId: contentId && titleById.has(contentId) ? contentId : null, contentTitle: contentId ? titleById.get(contentId) ?? null : null };

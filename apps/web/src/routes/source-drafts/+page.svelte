@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -47,6 +47,18 @@
     pickIds = [topic.leadId];
     pickOpen = true;
   }
+
+  // From the dashboard's "Topik hari ini": ?topic=<lead draft> opens Bedah for that topic once.
+  onMount(() => {
+    const lead = new URL(location.href).searchParams.get("topic");
+    if (!lead) return;
+    const topic = topics.find((item) => item.leadId === lead || item.drafts.some((draft) => draft.id === lead));
+    const url = new URL(location.href); url.searchParams.delete("topic");
+    history.replaceState(history.state, "", url);
+    if (topic) { bedahTopic(topic); return; }
+    // A topic of two sources (the dashboard counts those) is not one of Topik ramai: Bedah its lead draft.
+    pickTitle = "Bedah"; pickRelated = []; pickBedah = true; pickIds = [lead]; pickOpen = true;
+  });
 
   const TABS: Array<[Status, string]> = [["inbox", "Baru"], ["created", "Sudah jadi konten"], ["dismissed", "Diabaikan"]];
   const when = (value: string | null) => {
