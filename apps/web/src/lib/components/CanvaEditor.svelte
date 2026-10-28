@@ -38,6 +38,7 @@
   import { sourceRequest } from "$lib/source-suggestion";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/upload-limits";
+  import { uploadBrandingImage, uploadContentAsset } from "$lib/upload";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
@@ -406,12 +407,7 @@
     if (mediaMessage) return;
     mediaUploading = true;
     try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("accept", "video");
-      const response = await fetch(`/api/content/${content.id}/assets`, { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.asset) throw new Error(body.message || body.error || "Media gagal diunggah.");
+      const body = await uploadContentAsset(content.id, file, { accept: "video", failure: "Media gagal diunggah." });
       addedAssets = [...addedAssets.filter((a) => a.id !== body.asset.id), body.asset];
       config.mediaAssetId = body.asset.id;
       triggerAutoSave();
@@ -426,11 +422,7 @@
   let insetPickerOpen = false;
   async function uploadInset(file: File) {
     if (!content?.id) throw new Error("Konten belum tersedia.");
-    const form = new FormData();
-    form.append("file", file);
-    const response = await fetch(`/api/content/${content.id}/assets`, { method: "POST", body: form });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok || !body.asset) throw new Error(body.message || body.error || "Gambar gagal diunggah.");
+    const body = await uploadContentAsset(content.id, file, { failure: "Gambar gagal diunggah." });
     addedAssets = [...addedAssets.filter((a) => a.id !== body.asset.id), body.asset];
     config.secondaryImage = body.asset.id;
     triggerAutoSave();
@@ -606,18 +598,7 @@
     isUploadingBranding = true;
     brandingUploadError = "";
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("category", type);
-      const res = await fetch("/api/branding/upload", {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || "Gagal mengunggah file gambar");
-      }
-      const data = await res.json();
+      const data = await uploadBrandingImage(file, type, { failure: "Gagal mengunggah file gambar" });
       if (type === "logo") {
         config.customLogoUrl = `/api/storage/${data.storageKey}`;
         config.logoType = "custom";

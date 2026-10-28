@@ -16,12 +16,14 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
+  import { Progress } from "$lib/components/ui/progress/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
   import { looksLikeArticle } from "$lib/article-link";
-  import { CHUNKED_FROM_BYTES, uploadInPieces } from "$lib/chunked-upload";
+  import { forgetSourceParts, postWithRetry, prepareSourceFiles, sourceFilesInParts, uploadSourceParts, UploadError, UPLOAD_MESSAGES } from "$lib/upload";
+  import { answerMessage, retryableStatus } from "$lib/upload/plan";
   import { EASY_UPLOAD_LIMITS, PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
 
   /** "Mulai dari": a link, files from the device, or a template; text sources sit behind a small link. */
@@ -76,9 +78,14 @@
   const variantId = "classic";
   let imageTemplateId = $state("tmpl_mokultur_white_images");
   let isSubmitting = $state(false);
-  /** Percent of a large upload sent in pieces (null when none is running). */
+  /** Percent of the files sent (null when nothing is being sent). */
   let uploadPercent = $state<number | null>(null);
+  /** "Menunggu koneksi internet…" and the like while the files are sent. */
+  let uploadNotice = $state("");
+  let preparingFiles = $state(false);
   let errorMessage = $state("");
+  /** The last attempt broke off on the connection: "Coba lagi" continues it (sent pieces stay on the server). */
+  let canRetry = $state(false);
   const newsNewTemplateId = "tmpl_mokultur_news_new_images";
 
   // "Buat juga": the outputs this source starts with. Untouched, it is exactly the single default output.
@@ -201,37 +208,34 @@
       return;
     }
 
-    // Big files go up in pieces first (Cloudflare refuses one request over 100 MB).
-    const pieced = mode === "upload" && sourceFiles.reduce((total, file) => total + file.size, 0) > CHUNKED_FROM_BYTES;
-    const limitMessage = mode === "upload" ? uploadLimitError(sourceFiles, pieced ? PIECED_UPLOAD_LIMITS : EASY_UPLOAD_LIMITS) : null;
-    if (limitMessage) {
-      errorMessage = limitMessage;
-      return;
-    }
-
     isSubmitting = true;
+    canRetry = false;
     try {
-      let body: BodyInit;
-      let headers: HeadersInit | undefined;
+      // Photos are shrunk first (lib/upload), so the limits apply to what is sent. Files that add
+      // up to more than 5 MB go in pieces that resume after a dropped connection.
+      let files = sourceFiles;
+      if (mode === "upload") {
+        preparingFiles = true;
+        files = await prepareSourceFiles(sourceFiles).finally(() => (preparingFiles = false));
+      }
+      const pieced = mode === "upload" && sourceFilesInParts(files);
+      const limitMessage = mode === "upload" ? uploadLimitError(files, pieced ? PIECED_UPLOAD_LIMITS : EASY_UPLOAD_LIMITS) : null;
+      if (limitMessage) throw new UploadError(limitMessage);
+
+      let body: FormData | string;
       if (mode === "upload") {
         const form = new FormData();
+        uploadPercent = 0;
         if (pieced) {
-          const total = sourceFiles.reduce((sum, file) => sum + file.size, 0);
-          let done = 0;
-          uploadPercent = 0;
-          for (const file of sourceFiles) {
-            const id = await uploadInPieces(file, (sent) => { uploadPercent = Math.floor(((done + sent) / total) * 100); });
-            done += file.size;
-            form.append("sourceUploads", id);
-          }
-          uploadPercent = null;
+          const ids = await uploadSourceParts(files, (value, notice) => { uploadPercent = value; uploadNotice = notice; });
+          for (const id of ids) form.append("sourceUploads", id);
         } else {
-          sourceFiles.forEach((file) => form.append("sourceFiles", file));
+          files.forEach((file) => form.append("sourceFiles", file));
         }
         form.set("context", context);
         form.set("workIdentity", JSON.stringify(workIdentity));
         if (sourceText.trim()) form.set("sourceText", sourceText);
-        if (sourceFiles.every((file) => file.type.startsWith("image/"))) {
+        if (files.every((file) => file.type.startsWith("image/"))) {
           form.set("imageMode", imageMode);
           form.set("variantId", variantId);
           form.set("imageTemplateId", imageTemplateId);
@@ -239,7 +243,6 @@
         if (requestedOutputs) form.set("outputs", JSON.stringify(requestedOutputs));
         body = form;
       } else {
-        headers = { "Content-Type": "application/json" };
         body = JSON.stringify({
           sourceType: mode,
           workIdentity,
@@ -250,17 +253,22 @@
         });
       }
 
-      const response = await fetch("/api/content", { method: "POST", headers, body });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Content gagal dibuat.");
+      // Pieces are on the server by now; the form itself is retried after a dropped connection.
+      const response = await postWithRetry("/api/content", body, { json: typeof body === "string", onProgress: pieced ? undefined : (value) => { uploadPercent = value; } });
+      if (response.status === 0) throw new UploadError(UPLOAD_MESSAGES.dropped, { retryable: true });
+      if (response.status < 200 || response.status >= 300) throw new UploadError(answerMessage(response.body, "Content gagal dibuat."), { retryable: retryableStatus(response.status) });
+      if (pieced) forgetSourceParts(files);
+      const result = response.body;
       const query = new URLSearchParams(result.created ? {} : { existing: "1" });
       if (result.outputs?.[0]?.id) query.set("output", result.outputs[0].id);
       await goto(`/content/${result.content.id}${query.size ? `?${query}` : ""}`);
     } catch (error: any) {
       errorMessage = error?.message || "Content gagal dibuat. Coba lagi.";
+      canRetry = error instanceof UploadError && error.retryable;
     } finally {
       isSubmitting = false;
       uploadPercent = null;
+      uploadNotice = "";
     }
   }
   // YouTube links are off (DISABLED_VIDEO_PLATFORMS): say so before the editor submits one.
@@ -273,7 +281,12 @@
   <PageHeader title="Buat konten" description="Mulai dari link, gambar atau video, atau template. Desain bisa langsung dikerjakan; caption bisa dibuat belakangan." />
 
   {#if errorMessage}
-    <Alert.Root variant="destructive" aria-live="polite"><Icon name="alert-triangle" /><Alert.Description>{errorMessage}</Alert.Description></Alert.Root>
+    <Alert.Root variant="destructive" aria-live="polite">
+      <Icon name="alert-triangle" /><Alert.Description>{errorMessage}</Alert.Description>
+      {#if canRetry && !isSubmitting}
+        <Button variant="outline" size="sm" class="col-start-2 mt-2 justify-self-start" onclick={handleSubmit}><Icon name="refresh" />Coba lagi</Button>
+      {/if}
+    </Alert.Root>
   {/if}
 
   <Card.Root>
@@ -382,11 +395,18 @@
         </details>
       {/if}
 
+      {#if isSubmitting && uploadPercent !== null && uploadPercent < 100}
+        <div class="grid gap-1.5" role="status" aria-live="polite">
+          <Progress value={uploadPercent} max={100} aria-label="Unggahan file" />
+          <p class="text-muted-foreground text-xs">{uploadNotice || "Biarkan halaman ini terbuka sampai unggahan selesai."}</p>
+        </div>
+      {/if}
+
       <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="ghost" href="/content" class="text-muted-foreground">Batal</Button>
         <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11">
           {#if isSubmitting}
-            <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : uploadPercent !== null ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
+            <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : preparingFiles ? "Menyiapkan file…" : uploadPercent !== null && uploadPercent < 100 ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
           {:else if !mode}
             Pilih cara mulai dulu
           {:else}

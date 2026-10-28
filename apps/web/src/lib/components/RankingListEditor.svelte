@@ -20,6 +20,7 @@
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
   import { pickerImages } from "$lib/picker-images";
+  import { uploadBrandingImage } from "$lib/upload";
   import { revealSlotControl, type ImageSlotController } from "$lib/image-slots";
   import Icon from "./Icon.svelte";
 
@@ -160,12 +161,8 @@
   let logoError = "";
   /** Stores a title logo in the workspace branding; returns its /api/storage URL. */
   async function uploadLogoFile(file: File): Promise<string> {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("category", "ranking-logo");
-    const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.url) throw new Error(payload.message || payload.error || "Logo gagal diunggah.");
+    const payload = await uploadBrandingImage(file, "ranking-logo", { failure: "Logo gagal diunggah." });
+    if (!payload.url) throw new Error("Logo gagal diunggah.");
     return payload.url;
   }
   async function uploadLogo(event: Event, index: number) {

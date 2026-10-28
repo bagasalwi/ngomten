@@ -11,6 +11,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import ShortcutHelp from "$lib/components/ShortcutHelp.svelte";
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
+  import UploadTray from "$lib/components/UploadTray.svelte";
   import AppSidebar, { type NavGroup } from "$lib/components/shell/AppSidebar.svelte";
   import BottomNav from "$lib/components/shell/BottomNav.svelte";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
@@ -137,6 +138,7 @@
 <ModeWatcher defaultMode="system" />
 <Toaster richColors closeButton position="top-center" />
 <ConfirmHost />
+<UploadTray />
 
 {#if isAuthPage}
   {@render children()}

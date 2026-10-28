@@ -4,6 +4,7 @@
   import { createEventDispatcher, onDestroy } from "svelte";
   import { COMPARE_MODES, COMPARE_MODE_LABELS, resolveReelsDesign } from "@mokusocial/template-engine";
   import { uploadLimitError } from "$lib/upload-limits";
+  import { uploadContentAsset } from "$lib/upload";
   import { reelsDesignSelection } from "$lib/reels-design-edit";
   import Icon from "./Icon.svelte";
 
@@ -37,16 +38,11 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    uploadMessage = uploadLimitError([file]) || "";
-    if (uploadMessage) { input.value = ""; return; }
+    uploadMessage = "";
     uploading = true;
     try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("accept", "video");
-      const response = await fetch(`/api/content/${contentId}/assets`, { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.asset) throw new Error(body.message || body.error || "Media B gagal diunggah.");
+      // Photos are shrunk first, so the limits apply to what is sent.
+      const body = await uploadContentAsset(contentId, file, { accept: "video", failure: "Media B gagal diunggah.", limits: (ready) => uploadLimitError([ready]) });
       dispatch("asset", body.asset);
       choose(body.asset);
       uploadMessage = body.reused ? "File ini sudah ada di konten, dipakai sebagai media B." : "Media B terunggah.";

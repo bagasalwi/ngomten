@@ -1,4 +1,5 @@
 import { parseSlideSlot, type SlideSlotKey } from "@mokusocial/template-engine";
+import { uploadBrandingImage, uploadContentAsset } from "./upload";
 
 /**
  * Image slots of the editorial image designs (template-engine image-slots.ts): a slot id is
@@ -17,25 +18,15 @@ export function slideSlotTarget(slot: string, currentSlideId: string | undefined
   return target && slideId ? { slideId, key: target.key } : null;
 }
 
-/** Uploads an image into the content's assets; returns the asset. Throws an Indonesian message. */
+/** Uploads an image into the content's assets (lib/upload); returns the asset. Throws an Indonesian message. */
 export async function uploadContentImage(contentId: string, file: File): Promise<any> {
-  const form = new FormData();
-  form.append("file", file);
-  const response = await fetch(`/api/content/${contentId}/assets`, { method: "POST", body: form });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || !payload.asset) throw new Error(payload.message || payload.error || "Gagal mengunggah gambar.");
-  return payload.asset;
+  return (await uploadContentAsset(contentId, file, { failure: "Gagal mengunggah gambar." })).asset;
 }
 
 /** Uploads a custom footer image to the workspace branding; returns its /api/storage URL. */
 export async function uploadFooterImage(file: File): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("category", "footer");
-  const response = await fetch("/api/branding/upload", { method: "POST", body: form });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || !payload.storageKey) throw new Error(payload.message || payload.error || "Gagal mengunggah gambar footer.");
-  return `/api/storage/${payload.storageKey}`;
+  const { storageKey } = await uploadBrandingImage(file, "footer", { failure: "Gagal mengunggah gambar footer." });
+  return `/api/storage/${storageKey}`;
 }
 
 /** A slide's style with the uploaded custom footer (top level, and in a nested editorialStyle that sets it). */

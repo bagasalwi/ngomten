@@ -31,6 +31,7 @@
   import { pickerImages, cropKeys } from "$lib/picker-images";
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
+  import { uploadContentAsset } from "$lib/upload";
   import { parseSlideSlot, slideSlotId, type SlideSlotKey } from "@mokusocial/template-engine";
   import TweetCardFields from "./TweetCardFields.svelte";
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
@@ -869,11 +870,7 @@
 
   /** Ranking List: a still uploaded from the row picker becomes a content image. */
   async function uploadRankingImage(file: File) {
-    const formData = new FormData();
-    formData.append("file", file);
-    const response = await fetch(`/api/content/${output.contentId}/assets`, { method: "POST", body: formData });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || payload.error || "Gagal mengunggah gambar.");
+    const payload = await uploadContentAsset(output.contentId, file, { failure: "Gagal mengunggah gambar." });
     data = { ...data, assets: [payload.asset, ...(data.assets || []).filter((asset: any) => asset.id !== payload.asset.id)] };
     return payload.asset;
   }

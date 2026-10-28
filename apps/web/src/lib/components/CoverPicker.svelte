@@ -5,6 +5,7 @@
   import { createEventDispatcher } from "svelte";
   import { MAX_COVER_SECONDS, resolveCoverConfig, type OutputCoverConfig } from "@mokusocial/shared/src/output-cover";
   import Icon from "./Icon.svelte";
+  import { uploadContentAsset } from "$lib/upload";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
   import { MOKULTUR_KIT_FIELD_LABELS, MOKULTUR_RUBRIKS, NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverDesign, reelsCoverStyle, type NgobrolinFotoLayout } from "@mokusocial/template-engine";
@@ -125,11 +126,7 @@
     isUploading = true;
     uploadError = "";
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const response = await fetch(`/api/content/${contentId}/assets`, { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || "Gambar cover gagal diunggah.");
+      const body = await uploadContentAsset(contentId, file, { failure: "Gambar cover gagal diunggah." });
       uploaded = body.asset;
       pendingUploadMode = false;
       dispatch("change", { mode: "upload", assetId: body.asset.id });

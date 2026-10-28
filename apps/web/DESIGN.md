@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-10-28 (Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-10-28 (uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -191,6 +191,30 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - Dialog forms (`Dialog.Content class="flex max-h-[92vh] flex-col p-0"`): fixed header and
   footer, only the fields scroll; a live preview on the right on desktop, above on phones.
 
+### Uploads (progress, Coba lagi)
+- Every upload goes through `$lib/upload` (`uploadContentAsset`, `uploadBrandingImage`,
+  `uploadSocialMedia`, and `prepareSourceFiles` / `uploadSourceParts` / `postWithRetry` for Buat
+  konten); never `fetch` a file yourself. It shrinks photos first (2160 px long side, WebP 0.85,
+  JPEG where the browser cannot write WebP and for social photos; kept only when smaller; GIF and
+  SVG untouched; HEIC converted where the browser reads it), sends files over 5 MB in 1–8 MB
+  pieces that resume after a dropped connection (`/api/uploads`, kept 24 h), retries everything
+  else, and the endpoints answer the same either way.
+- The control that started an upload keeps its own short state ("Mengunggah…", disabled). Percent
+  and trouble show in the **upload tray** (`UploadTray`, root layout; bottom right on desktop,
+  above the bottom nav on phones; `bg-popover rounded-xl border shadow-lg`): file name, percent
+  (`tabular-nums`) and a `Progress` bar, a muted notice ("Menunggu koneksi internet…", "Koneksi
+  terputus. Mencoba lagi…") and an icon button to cancel. It appears only after 0.7 s, so quick
+  uploads never flash.
+- When the retries run out, the row turns into the error (`text-destructive`, `role="alert"`) with
+  **Coba lagi** (default `sm`, continues where it stopped) and **Batal** (ghost); the caller's
+  promise waits for that choice, and Batal ends it with "Unggahan dibatalkan.". Refusals (wrong
+  type, too large) are not retried: they come back to the caller at once as its error message.
+- A page with its own submit (Buat konten) shows a `Progress` with the percent in the button
+  ("Mengunggah 42%…"), the notice or "Biarkan halaman ini terbuka sampai unggahan selesai." under
+  it, and on failure the destructive `Alert` with an outline **Coba lagi** that resumes.
+- While anything uploads or waits for Coba lagi, leaving the page asks first (`beforeunload`);
+  moving between pages inside the app keeps uploading.
+
 ### Destructive actions
 - Prefer **undo over confirm** for reversible-feeling bulk actions: hide the rows at once, show a
   toast with "Urungkan" for 6 s, send the request when it ends (or with `keepalive` on
@@ -354,8 +378,9 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   dialog (16:10, max 60vh; the dialog widens to `sm:max-w-6xl` and scrolls), with "Buka di tab
   baru" as fallback. Keep it in the dialog: the dialog's polling keeps the login alive, and a
   closed dialog cancels it.
-- **Large uploads** (over 64 MB) go up in pieces (`lib/chunked-upload.ts`) and the button shows
-  "Mengunggah N%…"; Cloudflare refuses one request over 100 MB.
+- **Uploads** follow "Uploads (progress, Coba lagi)" in section 6: Buat post's media card shows
+  "Mengunggah N%…", the tray shows the rest; files over 5 MB go in pieces (Cloudflare refuses one
+  request over 100 MB and phones drop connections).
 - **Publikasi** (`/posts`) lists posts with **one row per target** (platform icon, StatusBadge:
   Dalam antrean · Sedang diunggah · Tayang · Gagal · Perlu dicek · Dibatalkan, the reason, Lihat /
   Coba lagi / Batalkan). It refreshes itself while anything is queued or uploading.

@@ -1,6 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import { PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
-import { ChunkedUploadError, discardChunkedUpload, openChunkedUpload } from "$lib/server/chunked-uploads";
+import { ChunkedUploadError, finishChunkedUploads } from "$lib/server/chunked-uploads";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
@@ -71,6 +71,23 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   if (requestContentType.includes("multipart/form-data")) {
     const form = await request.formData();
+    // Large files arrive beforehand in pieces (POST/PUT /api/uploads) and are named here by id;
+    // they are used once, and the same request again (its answer was lost) gets the same answer.
+    const pieceIds = form.getAll("sourceUploads").map(String).filter(Boolean).slice(0, 10);
+    if (!pieceIds.length) {
+      const created = await createFromForm(form, []);
+      return json(created.body, { status: created.status });
+    }
+    try {
+      const created = await finishChunkedUploads(pieceIds, { userId: currentUser.id, workspaceId: workspace.id }, "content", (uploads) => createFromForm(form, uploads.map((upload) => upload.file)));
+      return json(created.body, { status: created.status });
+    } catch (failure) {
+      if (failure instanceof ChunkedUploadError) throw error(failure.status === 422 ? 422 : 400, failure.status === 422 ? failure.message : "Unggahan file tidak lengkap. Pilih file lagi.");
+      throw failure;
+    }
+  }
+
+  async function createFromForm(form: FormData, pieced: File[]) {
     let workIdentity;
     if (form.has("workIdentity")) {
       try { workIdentity = WorkIdentitySchema.parse(JSON.parse(String(form.get("workIdentity")))); }
@@ -78,13 +95,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
     const repeatedFiles = form.getAll("sourceFiles").filter((value): value is File => value instanceof File && value.size > 0);
     const legacyFile = form.get("sourceFile");
-    // Large files arrive beforehand in pieces (POST/PUT /api/uploads) and are named here by id.
-    const pieceIds = form.getAll("sourceUploads").map(String).filter(Boolean).slice(0, 10);
-    const pieced: File[] = [];
-    for (const id of pieceIds) {
-      try { pieced.push((await openChunkedUpload(id, { userId: currentUser.id, workspaceId: workspace.id })).file); }
-      catch (failure) { if (failure instanceof ChunkedUploadError) throw error(failure.status === 404 ? 400 : failure.status, "Unggahan file tidak lengkap. Pilih file lagi."); throw failure; }
-    }
     const sourceFiles = [...(repeatedFiles.length > 0 ? repeatedFiles : legacyFile instanceof File && legacyFile.size > 0 ? [legacyFile] : []), ...pieced];
     const context = String(form.get("context") || "").trim();
     const sourceText = String(form.get("sourceText") || "").trim();
@@ -205,9 +215,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       await contentEngine.enqueueJob(JobType.CONTENT_PROCESS, { contentId: result.content.id });
     }
 
-    // The source is stored now; the pieced copies are no longer needed.
-    for (const id of pieceIds) await discardChunkedUpload(id, { userId: currentUser.id, workspaceId: workspace.id });
-    return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
+    return { status: result.created ? 201 : 200, body: { ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) } };
   }
 
   const body = await request.json().catch(() => ({}));
