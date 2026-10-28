@@ -546,3 +546,44 @@ export const encodeTasks = mysqlTable("encode_tasks", {
   index("encode_tasks_status_idx").on(table.status, table.createdAt),
   index("encode_tasks_node_idx").on(table.nodeId),
 ]);
+
+/**
+ * Rilis minggu ini (0037): per workspace, whether a weekly draft carousel of the anime airing that
+ * week (AniList) is made, with which template, how many anime and when (weekday + time in WIB).
+ * next_run_at is the next scheduled run, null while switched off.
+ */
+export const weeklyReleaseSettings = mysqlTable("weekly_release_settings", {
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).primaryKey(),
+  enabled: boolean("enabled").default(false).notNull(),
+  /** WeeklyReleaseOptions in @mokusocial/content-engine: { templateId, maxItems, skipSequels, titleLanguage, weekday, time }. */
+  options: json("options").$type<Record<string, any>>().notNull(),
+  nextRunAt: timestamp("next_run_at"),
+  updatedBy: varchar("updated_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [index("weekly_release_settings_due_idx").on(table.enabled, table.nextRunAt)]);
+
+/**
+ * One row per workspace, kind and week: the week's draft is made once (the unique key), a failed
+ * run is retried, and a draft a person deleted is not made again by the schedule.
+ * status: running | created | empty | failed.
+ */
+export const weeklyReleaseRuns = mysqlTable("weekly_release_runs", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).notNull(),
+  kind: varchar("kind", { length: 32 }).default("anime").notNull(),
+  /** Monday of the week in WIB, "2026-10-26". */
+  weekKey: varchar("week_key", { length: 16 }).notNull(),
+  status: varchar("status", { length: 32 }).notNull(),
+  /** schedule | manual */
+  startedBy: varchar("started_by", { length: 16 }).default("schedule").notNull(),
+  attempts: int("attempts").default(0).notNull(),
+  contentId: varchar("content_id", { length: 128 }).references((): AnyMySqlColumn => contents.id, { onDelete: "set null" }),
+  itemCount: int("item_count").default(0).notNull(),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("weekly_release_runs_week_idx").on(table.workspaceId, table.kind, table.weekKey),
+  index("weekly_release_runs_workspace_idx").on(table.workspaceId, table.createdAt),
+]);

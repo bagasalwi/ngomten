@@ -28,6 +28,8 @@ import { ensureVideoFrames } from "./video-frames";
 import { importLinkedMedia } from "./media-import";
 import { defaultBedahDeps, runBedah } from "./bedah";
 import { fillTweetOutputs } from "./tweet-fill";
+import { createWeeklyReleaseDeps, runWeeklyRelease, runWeeklyReleasesPoll } from "./weekly-releases";
+import { bootstrapWeeklyReleasesPoll } from "@mokusocial/content-engine";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -55,6 +57,8 @@ export class JobWorker {
     console.log(`[JobWorker] Background worker started (lane: ${this.lane.name}). Polling every ${this.pollIntervalMs}ms...`);
     // Resume the source monitor chain (no-op until a monitor exists or before migration 0013).
     if (this.lane.bootstrap) await bootstrapSourceMonitorPoll().catch((error) => console.warn("[SourceMonitor] Poll bootstrap skipped:", error?.message || error));
+    // Rilis minggu ini: resume its poll chain (no-op until a workspace turns it on, or before migration 0037).
+    if (this.lane.bootstrap) await bootstrapWeeklyReleasesPoll().catch((error) => console.warn("[WeeklyReleases] Poll bootstrap skipped:", error?.message || error));
 
     let lastRenderSweep = 0;
     let lastSocialSweep = 0;
@@ -779,6 +783,18 @@ export class JobWorker {
 
       case JobType.SOURCE_MONITOR_POLL: {
         await runSourceMonitorPoll(createSourceMonitorPollDeps());
+        break;
+      }
+
+      case JobType.WEEKLY_RELEASES_POLL: {
+        await runWeeklyReleasesPoll(createWeeklyReleaseDeps());
+        break;
+      }
+
+      case JobType.WEEKLY_RELEASES_CREATE: {
+        // "Buat sekarang": the outcome is stored on the week's run row; the page reads it from there.
+        const outcome = await runWeeklyRelease({ workspaceId: String(payload.workspaceId || ""), weekKey: String(payload.weekKey || ""), startedBy: "manual" }, createWeeklyReleaseDeps());
+        console.log(`[WeeklyReleases] ${payload.workspaceId} ${payload.weekKey} (Buat sekarang): ${outcome.status}`);
         break;
       }
 

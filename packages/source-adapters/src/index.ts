@@ -167,3 +167,4 @@ export const sourceAdapters = new SourceAdapterRegistry();
 export * from "./monitors";
 export * from "./article";
 export * from "./tweet";
+export * from "./anilist";
