@@ -5,11 +5,16 @@ Wants=mariadb.service
 
 [Service]
 Type=simple
-User=root
+# Never root. "mokusocial" is a placeholder for an unprivileged account that owns
+# /var/www/mokusocial and its storage, e.g. `useradd --system --home /var/www/mokusocial mokusocial`.
+# Production does not use this file; adapt it before installing.
+User=mokusocial
+Group=mokusocial
 WorkingDirectory=/var/www/mokusocial
 EnvironmentFile=/var/www/mokusocial/.env
 Environment=YT_DLP_PATH=/var/www/mokusocial/.tools/yt-dlp-2026.08.19
-ExecStart=/root/.bun/bin/bun apps/worker/src/index.ts
+# bun installed where that account can run it (not under /root).
+ExecStart=/usr/local/bin/bun apps/worker/src/index.ts
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

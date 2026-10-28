@@ -118,13 +118,13 @@ This content is for informational and entertainment purposes only.
 - Form Konten Baru: `http://localhost:3000/content/new` &rarr; `HTTP 200`
 - Studio Project: `http://localhost:3000/content/[id]` &rarr; `HTTP 200`
 - Background Worker: Berjalan aktif memproses antrian job (`bun run worker`).
-- Web Server: Berjalan aktif di IP lokal `http://192.168.1.8:3000` dan `http://localhost:3000`.
+- Web Server: Berjalan aktif di `http://localhost:3000` (alamat jaringan lokal tidak dicatat di sini).
 
 ---
 
 ## 3. Penyempurnaan Template Mokultur Classic White
 
-Berdasarkan permintaan terbaru pada halaman konten (`http://192.168.1.8:3000/content/cnt_1789228681305_4cjs`), kami telah menerapkan 4 penyempurnaan:
+Berdasarkan permintaan terbaru pada halaman konten (halaman konten di server lokal), kami telah menerapkan 4 penyempurnaan:
 
 ### 1. Logo Bisa Dikecilkan
 - **Ukuran Default Lebih Kecil & Kompak**: Tinggi logo atas di kanvas preview dan video render diturunkan agar lebih proporsional seperti contoh referensi.
@@ -584,7 +584,7 @@ Aturan ini memaksa seluruh elemen berkelas `.text-white` menjadi hitam `#09090B`
 
 ### Status Pengujian & Server Aktif
 - **Unit & Integration Tests**: 25 dari 25 tests lulus (`bun test` across 5 test suites).
-- **Web Server**: Berjalan aktif di `http://localhost:3000` dan `http://192.168.1.8:3000`.
+- **Web Server**: Berjalan aktif di `http://localhost:3000` (alamat jaringan lokal tidak dicatat di sini).
 - **Background Worker**: Berjalan aktif memproses render FFmpeg/Playwright dan job queue.
 
 ---
@@ -631,7 +631,7 @@ Sesuai permintaan implementasi auto publish ke Instagram, Facebook, dan TikTok, 
    - Menggunakan mode `PULL_FROM_URL` sehingga TikTok server langsung mengunduh video berkualitas tinggi dari server Mokusocial.
 
 4. **Public Media URL Resolver**:
-   - Video lokal yang disimpan di `/api/storage/...` otomatis diterjemahkan menjadi URL publik absolut menggunakan `PUBLIC_APP_URL` (contoh: `http://192.168.1.8:3000/api/storage/...` atau domain production).
+   - Video lokal yang disimpan di `/api/storage/...` otomatis diterjemahkan menjadi URL publik absolut menggunakan `PUBLIC_APP_URL` (contoh: `https://<domain>/api/storage/...` atau domain production).
 
 5. **Halaman Pengaturan Akun & Infrastruktur (`/settings`)**:
    - Kartu konfigurasi interaktif untuk **Mokultur Instagram**, **Facebook Page**, dan **TikTok**.
@@ -655,9 +655,8 @@ Sesuai permintaan implementasi auto publish ke Instagram, Facebook, dan TikTok, 
 
 Sesuai permintaan:
 1. **Implementasi Sistem Autentikasi & Password Login**:
-   - **Kredensial Resmi**:
-     - **Username**: `bagasalwi`
-     - **Password**: `Bagas1998@@`
+   - **Akun login**: tidak dicatat di sini. Username dan password ada di password manager tim;
+     password yang pernah tertulis di dokumen ini harus dianggap bocor dan diganti.
    - **Keamanan & Hashing**:
      - Menggunakan standar enkripsi modern `argon2id` melalui runtime Bun (`Bun.password`).
      - Token sesi dienkripsi dengan HMAC-SHA256 yang ditandatangani (`signed session payload`) dengan masa berlaku 7 hari dan disimpan dalam cookie `httpOnly`, `sameSite: "lax"`.
