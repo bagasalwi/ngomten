@@ -1,4 +1,4 @@
-import { wellFormedJson } from "@mokusocial/shared";
+import { wellFormedJson } from "@mokusocial/shared/src/well-formed";
 /**
  * "Tulis ulang bagian ini": one short chat call for one part of a caption (no web search, well
  * inside Cloudflare's request limit). The workspace's caption profile is sent as a guide to its

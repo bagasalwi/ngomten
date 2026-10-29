@@ -1,4 +1,4 @@
-import { sliceText, wellFormedJson } from "@mokusocial/shared";
+import { sliceText, wellFormedJson } from "@mokusocial/shared/src/well-formed";
 import type {
   StructuredCaption,
   CaptionGenerationInput,

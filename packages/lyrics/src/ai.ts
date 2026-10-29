@@ -1,4 +1,4 @@
-import { wellFormedJson } from "@mokusocial/shared";
+import { wellFormedJson } from "@mokusocial/shared/src/well-formed";
 /**
  * Minimal OpenAI-compatible chat call with the same settings the caption engine uses
  * (`getAiConfig()` → apiBaseUrl, apiKey, model). Returns null on any failure so callers fall back.
