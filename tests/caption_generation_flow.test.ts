@@ -232,6 +232,13 @@ describe("worker: caption.generate with a generationId (AI mocked)", () => {
     expect(patches.some((patch) => "input" in patch)).toBe(false);
   });
 
+  test("no AI answer (provider refused, e.g. 400): the run fails with a clear message, no template options", async () => {
+    const { patches, deps: injected } = deps({ generate: async () => ({ usedAI: false, variants: [{ angle: "", caption: { headline: null }, warnings: [], provenance: {}, copyrightSuggestions: [] }], facts: {}, tags: [], category: "" }) });
+    expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("done");
+    expect(patches.at(-1)).toEqual({ status: "failed", stage: null, error: mods.worker.CAPTION_AI_NO_ANSWER });
+    expect(patches.some((patch) => patch.status === "ready")).toBe(false);
+  });
+
   test("a run thrown away (or finished) before the worker got to it is skipped", async () => {
     const { patches, deps: injected } = deps({ load: async () => ({ generation: { id: "capgen_1", status: "discarded", input: {} } }) });
     expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("skipped");

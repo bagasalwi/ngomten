@@ -1,3 +1,4 @@
+import { wellFormedJson } from "@mokusocial/shared";
 /**
  * "Tulis ulang bagian ini": one short chat call for one part of a caption (no web search, well
  * inside Cloudflare's request limit). The workspace's caption profile is sent as a guide to its
@@ -27,7 +28,7 @@ export function captionChatFor(settings: Pick<StoredAiConfig, "apiBaseUrl" | "ap
       const response = await fetchImpl(`${settings.apiBaseUrl.replace(/\/+$/, "")}/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.apiKey}` },
-        body: JSON.stringify({
+        body: wellFormedJson({
           model: settings.model,
           messages,
           temperature: Math.min(Math.max(typeof settings.temperature === "number" ? settings.temperature : 0.7, 0.3), 1),

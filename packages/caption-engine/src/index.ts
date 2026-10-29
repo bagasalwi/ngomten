@@ -1,3 +1,4 @@
+import { sliceText, wellFormedJson } from "@mokusocial/shared";
 import type {
   StructuredCaption,
   CaptionGenerationInput,
@@ -184,7 +185,7 @@ export const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
  * Fail-soft: any error or empty result returns undefined and the caption carries on.
  */
 export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebGrounding | undefined> {
-  const q = query.replace(/\s+/g, " ").trim().slice(0, 200);
+  const q = sliceText(query.replace(/\s+/g, " ").trim(), 200);
   const key = searchApiKey?.trim() || apiKey;
   if (!q || !key) return undefined;
   const url = searchApiKey?.trim() ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
@@ -194,7 +195,7 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query: q, max_results: 6 }),
+      body: wellFormedJson({ query: q, max_results: 6 }),
       signal: controller.signal,
     });
     if (!res.ok) return undefined;
@@ -205,8 +206,9 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
     for (const r of results) {
       const uri = String(r?.url ?? "").trim();
       if (!/^https?:\/\//.test(uri) || sources.some((s) => s.uri === uri)) continue;
-      const text = String(r?.snippet ?? r?.content ?? "").replace(/\s+/g, " ").trim().slice(0, 700);
-      sources.push({ title: String(r?.title ?? "Sumber web").slice(0, 200), uri });
+      // Cut on whole characters: half an emoji makes the AI request invalid JSON (well-formed.ts).
+      const text = sliceText(String(r?.snippet ?? r?.content ?? "").replace(/\s+/g, " ").trim(), 700);
+      sources.push({ title: sliceText(String(r?.title ?? "Sumber web"), 200), uri });
       if (text) supports.push({ text, sourceIndices: [sources.length - 1] });
     }
     if (!sources.length) return undefined;
@@ -781,7 +783,7 @@ export class CaptionEngine {
     const notes = [...new Set([input.additionalInstruction, input.customNotes].map((n) => n?.trim()).filter(Boolean))];
 
     // Every model: search first through the proxy, so facts come with sources.
-    const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? context.slice(0, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
+    const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? sliceText(context, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
     const searched = searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
     const hasWeb = webSearch || !!searched;
     const styleLine = formatStyleForPrompt(extra.style);
@@ -811,7 +813,8 @@ export class CaptionEngine {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
+        // Every string well-formed: a lone surrogate (half an emoji) makes strict gateways answer 400.
+        body: wellFormedJson({
           model,
           messages: [
             { role: "system", content: systemPrompt },

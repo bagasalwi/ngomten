@@ -53,6 +53,8 @@ export interface CaptionGenerationDeps {
 
 /** Shown under "Caption belum berhasil dibuat" (same words as the web side's GENERATION_MESSAGES.failed). */
 export const CAPTION_GENERATION_FAILED = "AI atau pencarian fakta sedang bermasalah. Isian Anda tetap tersimpan; coba lagi sebentar lagi.";
+/** The AI answered nothing usable (refused, timed out, provider down): no fallback options are shown. */
+export const CAPTION_AI_NO_ANSWER = "AI tidak menjawab kali ini. Isian Anda tetap tersimpan; coba Buat 3 pilihan lagi.";
 
 export async function runCaptionGeneration(generationId: string, deps: CaptionGenerationDeps): Promise<"done" | "skipped"> {
   const loaded = await deps.load(generationId);
@@ -86,6 +88,13 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       style: request.style,
       onStage: (stage: CaptionVariantStage) => deps.update(generationId, { stage }),
     });
+    // Three options are only worth showing when the AI wrote them; the editorial fallback is one
+    // template caption with no headline, which looked like "AI tidak menjawab" with nothing said.
+    if (!report.usedAI) {
+      console.warn(`[CaptionGeneration] ${generationId}: the AI gave no answer; run marked failed.`);
+      await deps.update(generationId, { status: "failed", stage: null, error: CAPTION_AI_NO_ANSWER });
+      return "done";
+    }
     const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
       angle: variant.angle,
       caption: variant.caption,

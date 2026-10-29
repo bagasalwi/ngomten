@@ -1,3 +1,4 @@
+import { wellFormedJson } from "@mokusocial/shared";
 /**
  * Minimal OpenAI-compatible chat call with the same settings the caption engine uses
  * (`getAiConfig()` → apiBaseUrl, apiKey, model). Returns null on any failure so callers fall back.
@@ -28,7 +29,7 @@ export async function chatJson(
     const res = await fetchImpl(`${config.apiBase.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-      body: JSON.stringify({
+      body: wellFormedJson({
         model: config.model,
         messages,
         temperature: 0,
