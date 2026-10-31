@@ -139,7 +139,8 @@
   function outputMeta(output: any, slides: any[] = []): string {
     if (output.type === "video") return `Reel · ${output.config?.aspectRatio || "9:16"}`;
     const slideCount = slides.filter((slide: any) => slide.outputId === output.id).length;
-    return output.config?.imageMode === "single" ? "Gambar · 4:5" : `Carousel · ${slideCount} halaman`;
+    // A single image with pages added counts its pages like a carousel.
+    return output.config?.imageMode === "single" && slideCount <= 1 ? "Gambar · 4:5" : `Carousel · ${slideCount} halaman`;
   }
 
   function outputState(output: any) {
@@ -505,7 +506,7 @@
     ? (currentRenderAssets[0]?.mimeType === "video/webm" ? "WebM" : "MP4")
     : currentRenderFiles.length > 1 ? `${currentRenderFiles.length} PNG` : "PNG");
   let currentShareKind = $derived<"video" | "carousel" | "image">(currentOutput?.type === "video" ? "video"
-    : currentOutput?.config?.imageMode === "single" || currentRenderAssets.length <= 1 ? "image" : "carousel");
+    : currentRenderAssets.length <= 1 ? "image" : "carousel");
   // Instagram carousels are paused: a carousel's main action is saving / sharing it (Publikasikan stays in the menu).
   let shareFirst = $derived(currentShareKind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED);
   let currentPublications = $derived((data.publications || []).filter((row: any) => row.outputId === currentOutput?.id));

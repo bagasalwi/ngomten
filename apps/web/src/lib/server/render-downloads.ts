@@ -40,8 +40,8 @@ function downloadsFor(output: OutputRow, assets: AssetRow[]): OutputDownload | n
   const active = renders.filter((asset) => !renderId || asset.renderId === renderId).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   if (!active.length) return null;
   const isVideo = output.type === "video";
-  const config = (output.config || {}) as Record<string, unknown>;
-  const kind = isVideo ? "video" : config.imageMode === "single" || active.length === 1 ? "image" : "carousel";
+  // By the pages rendered, not imageMode: a "Gambar Tunggal" with pages added is shared and posted as a carousel.
+  const kind = isVideo ? "video" : active.length === 1 ? "image" : "carousel";
   // "<content title> - <output name>": downloads from the list stay apart in a folder.
   const stem = renderFileStem(output.contentTitle, output.name, `${isVideo ? "video" : "slide"}-${output.id}`);
   const chosen = isVideo ? active.slice(0, 1) : active;
