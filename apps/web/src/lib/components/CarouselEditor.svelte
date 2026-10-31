@@ -41,7 +41,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { CLEAN_FIELD_LABELS, MOKULTUR_KIT_FIELD_LABELS, cleanLayoutFor, cleanTextDefaults, mokulturKitLayoutFor, mokulturKitTextDefaults } from "@mokusocial/template-engine";
+  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanPhotoPage, mokulturKitLayoutFor, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange } from "@mokusocial/template-engine";
   import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
@@ -86,6 +86,13 @@
   $: isClean = design === "clean";
   $: cleanLayout = isClean ? cleanLayoutFor(output?.templateId) : undefined;
   $: cleanFields = cleanLayout ? CLEAN_FIELD_LABELS[cleanLayout] : undefined;
+  // Their picture pages ("Gambar saja", "Teks + gambar"): pictures sharing the page by a split.
+  $: cleanPhotoPage = isClean && isCleanPhotoPage(currentSlide?.templateSlideType) ? currentSlide.templateSlideType as "photos" | "textPhotos" : null;
+  /** The picture keys a clean picture page fills, in order (an emptied middle one closes up). */
+  $: cleanPhotoFilled = cleanPhotoPage ? CLEAN_PHOTO_KEYS.slice(0, CLEAN_PHOTO_LIMIT[cleanPhotoPage]).filter((key) => Boolean(currentSlide?.content?.[key])) : [];
+  $: cleanPhotoCount = Math.max(1, cleanPhotoFilled.length);
+  $: cleanPhotoArrange = photoArrangeOf(currentSlide?.content?.photoArrange, cleanPhotoCount);
+  $: cleanPhotoSplit = photoSplitOf(currentSlide?.content?.photoSplit);
   /** The cover's field names: Ngobrolin foto layouts, the Mokultur kit or the clean pair, else the generic ones. */
   $: coverFields = nkFields || mkFields || cleanFields;
   /** Designs with their own field names (no "Tipografi judul" for Ngobrolin, which sizes its titles itself). */
@@ -102,7 +109,7 @@
     return JSON.parse(JSON.stringify(page)) as Record<string, any>;
   })() : null;
   $: ownLookDefaults = ownLookStyle
-    ? isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined) : mokulturKitTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
+    ? isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined, currentSlide?.templateSlideType) : mokulturKitTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
     : null;
   /** The style the design controls edit: the stored page style for the kit and clean designs. */
   $: pageControls = ownLookStyle || currentEditorialControls;
@@ -193,7 +200,8 @@
       const control = document.querySelector<HTMLElement>(`.carousel-media-controls [data-slot-control="${target.key}"]`);
       if (control) revealSlotControl(control);
     });
-    return () => { stop(); releaseSlideSlots(); };
+    window.addEventListener("message", onPhotoSplitMessage);
+    return () => { stop(); releaseSlideSlots(); window.removeEventListener("message", onPhotoSplitMessage); };
   });
   $: currentImageMode = output?.config?.imageMode === "single" ? "single" : "carousel";
   $: frequentIds = frequentTemplateIds(templateUsage);
@@ -454,13 +462,16 @@
     input: currentSlide ? editorialInput({ id: `preview-${page.id || "main"}`, templateSlideType: "cover", content: { ...currentSlide.content, layerPage: page.id }, styleOverrides: {} }) : null,
   })) : addSlideOpen ? addSlideLayouts.map((layout) => ({
     type: layout.type, label: layout.label, description: layout.description,
-    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: previewSeed(layout.seed(currentSlide.content || {})), styleOverrides: currentSlide.styleOverrides || {} }) : null,
+    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: previewSeed(layout.seed(currentSlide.content || {}), layout.type), styleOverrides: currentSlide.styleOverrides || {} }) : null,
   })) : [];
 
   /** Gallery pictures only: sample words where the new page starts empty, so each layout reads as itself. */
-  function previewSeed(content: Record<string, any>) {
+  function previewSeed(content: Record<string, any>, type = "") {
     return {
       ...content,
+      // Picture pages show their split with the open page's photo twice.
+      ...(isCleanPhotoPage(type) && content.image && !content.secondaryImage ? { secondaryImage: content.image } : {}),
+      ...(type === "textPhotos" && !content.heading ? { heading: "Teks singkat di atas **gambar**" } : {}),
       ...("heading" in content && !content.heading ? { heading: "Judul halaman" } : {}),
       ...("body" in content && !content.body ? { body: "Isi singkat halaman ini, satu atau dua kalimat." } : {}),
       ...("quote" in content && !content.quote ? { quote: "Kutipan singkat tampil di sini", author: "Nama" } : {}),
@@ -481,6 +492,10 @@
       });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Halaman belum bisa ditambahkan. Coba lagi.");
       const { slide } = await res.json();
+      // Kutipan + Gambar and Judul Foto: the new page starts with the open page's look (logo, colours,
+      // frames, corners), without its title size and element positions.
+      const look = isClean && currentSlide?.styleOverrides ? lookForOtherPage(currentSlide.styleOverrides) : null;
+      if (look && Object.keys(look).length) await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
       addSlideOpen = false;
       await invalidateAll();
       selectedSlideId = slide.id;
@@ -674,6 +689,14 @@
   function slotAspect(key: string): number {
     const photo = currentLayerPage?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
     if (photo) return photo.w / photo.h;
+    if (cleanPhotoPage) {
+      // The picture's cell in the page's grid (an empty slot takes the next cell).
+      const area = cleanPhotoArea(cleanPhotoPage);
+      const at = cleanPhotoFilled.indexOf(key as (typeof CLEAN_PHOTO_KEYS)[number]);
+      const count = at < 0 ? Math.min(cleanPhotoFilled.length + 1, CLEAN_PHOTO_LIMIT[cleanPhotoPage]) : cleanPhotoCount;
+      const cell = cleanPhotoGrid(count, photoArrangeOf(currentSlide?.content?.photoArrange, count), cleanPhotoSplit).cells[at < 0 ? count - 1 : at];
+      return cell ? (area.width * cell.w) / (area.height * cell.h) : 4 / 5;
+    }
     if (nkFoto) return ngobrolinPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
@@ -703,7 +726,10 @@
     : nkFoto === "dulu-sekarang" ? [{ key: "image", label: "Foto dulu (atas)" }, { key: "secondaryImage", label: "Foto sekarang (bawah)" }]
     : nkItemPhoto === "dua" ? [{ key: "image", label: "Foto kiri" }, { key: "secondaryImage", label: "Foto kanan" }]
     : [{ key: "image", label: "Foto" }];
-  $: mediaSlotDefs = !currentSlide ? [] : layerSlotDefs ?? nkSlotDefs ?? pagePhotos ?? [
+  $: cleanPhotoSlotDefs = cleanPhotoPage ? CLEAN_PHOTO_KEYS.slice(0, CLEAN_PHOTO_LIMIT[cleanPhotoPage])
+    .filter((key, index, keys) => cleanPhotoFilled.includes(key) || key === keys.find((other) => !cleanPhotoFilled.includes(other)))
+    .map((key) => ({ key, label: `Gambar ${CLEAN_PHOTO_KEYS.indexOf(key) + 1}${key !== "image" && !cleanPhotoFilled.includes(key) ? " (opsional)" : ""}` })) : null;
+  $: mediaSlotDefs = !currentSlide ? [] : layerSlotDefs ?? nkSlotDefs ?? cleanPhotoSlotDefs ?? pagePhotos ?? [
     { key: "image", label: currentSlide.templateSlideType === "fullImage" ? "Foto penuh" : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? "Foto 1" : "Foto utama" },
     ...(cleanLayout === "kutipan" && currentSlide.templateSlideType !== "fullImage" ? [{ key: "secondaryImage", label: "Gambar 2 (opsional, di samping gambar 1)" }]
       : mediaLayoutValue === "split-x" || mediaLayoutValue === "split-y" ? [{ key: "secondaryImage", label: "Foto 2" }]
@@ -712,7 +738,9 @@
   ];
   $: mediaSlots = mediaSlotDefs.map((slot): MediaSlot => {
     const keys = cropKeys(slot.key);
-    return { ...slot, url: imageUrlOf(currentSlide?.content?.[slot.key], assets), x: Number(currentSlide?.content?.[keys.x] ?? 50), y: Number(currentSlide?.content?.[keys.y] ?? 50), aspect: slotAspect(slot.key) };
+    return { ...slot, url: imageUrlOf(currentSlide?.content?.[slot.key], assets), x: Number(currentSlide?.content?.[keys.x] ?? 50), y: Number(currentSlide?.content?.[keys.y] ?? 50), aspect: slotAspect(slot.key),
+      // The clean design zooms each picture from its focus point.
+      ...(isClean ? { zoom: Number(currentSlide?.content?.[keys.zoom] ?? 1) || 1 } : {}) };
   });
   function setSlideContent(patch: Record<string, unknown>) {
     if (!currentSlide) return;
@@ -731,12 +759,18 @@
    * Kit and clean carousels: this page's look (type, colours, logo, picture) on every page. Pages of
    * another kind (an isi page after the cover) keep their own title size and element positions.
    */
-  async function applyLookToAll() {
-    if (!currentSlide || !ownLookStyle) return;
-    const look: Record<string, any> = { ...(currentSlide.styleOverrides || {}) };
+  /** A page's look for a page of another kind: everything but its element positions and title size. */
+  function lookForOtherPage(styleOverrides: Record<string, any>): Record<string, any> {
+    const look: Record<string, any> = JSON.parse(JSON.stringify(styleOverrides || {}));
     const { elementOffsets: _offsets, ...lookElsewhere } = look;
     const { fontSize: _size, autoFit: _fit, ...headlineElsewhere } = look.headline || {};
     if (look.headline) lookElsewhere.headline = headlineElsewhere;
+    return lookElsewhere;
+  }
+  async function applyLookToAll() {
+    if (!currentSlide || !ownLookStyle) return;
+    const look: Record<string, any> = { ...(currentSlide.styleOverrides || {}) };
+    const lookElsewhere = lookForOtherPage(look);
     applyingBranding = true;
     try {
       const others = currentSlides.filter((slide: any) => slide.id !== currentSlide.id);
@@ -842,9 +876,22 @@
     void applySourceToAll(request.text);
   }));
 
-  function focusSlot(key: string, x: number, y: number) {
+  function focusSlot(key: string, x: number, y: number, zoom?: number) {
     const keys = cropKeys(key);
-    setSlideContent({ [keys.x]: x, [keys.y]: y });
+    setSlideContent({ [keys.x]: x, [keys.y]: y, ...(zoom === undefined ? {} : { [keys.zoom]: zoom > 1 ? Math.round(zoom * 100) / 100 : undefined }) });
+  }
+  /** A picture page's split, from the panel's slider or the line dragged in the preview. */
+  function setPhotoSplit(value: number) {
+    const split = photoSplitOf(value);
+    if (split !== cleanPhotoSplit) setSlideContent({ photoSplit: split });
+  }
+  /** The preview's split line: a message from one of this editor's preview frames, for the open page. */
+  function onPhotoSplitMessage(event: MessageEvent) {
+    const message = event.data as { type?: unknown; slide?: unknown; split?: unknown } | null;
+    if (!message || message.type !== PHOTO_SPLIT_MESSAGE || !cleanPhotoPage || message.slide !== currentSlide?.id || typeof message.split !== "number") return;
+    const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe.editorial-preview-frame"));
+    if (!frames.some((frame) => frame.contentWindow === event.source)) return;
+    setPhotoSplit(message.split);
   }
 
   function openAssetPicker(slot = "image") {
@@ -1295,6 +1342,16 @@
               <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isMokulturKit ? "Follow @mokultur" : isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
+            {:else if currentSlide.templateSlideType === "textPhotos"}
+              <label for="slide-photos-badge" class="ins-label" data-task="kategori">Kategori (opsional)
+                <input id="slide-photos-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder="Contoh: Kata Mereka" class="{ui.input}" />
+              </label>
+              <TitleField id="slide-photos-text" label="Teks di atas gambar" rows={3} maxLength={220}
+                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
+                emphasis="huruf tebal" hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
+                advanced={design ? titleAdvanced : undefined} />
+            {:else if currentSlide.templateSlideType === "photos"}
+              <p class="text-muted-foreground text-xs" data-task="judul">Halaman ini hanya gambar, tanpa teks. Pilih satu atau dua gambar di Gambar, lalu seret garis di antara keduanya pada preview untuk mengatur ukurannya.</p>
             {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
               {#if currentSlide.templateSlideType !== "imageCaption"}
                 <label for="slide-page-badge" class="ins-label" data-task="kategori">Kategori
@@ -1443,6 +1500,23 @@
                   <span class="text-muted-foreground text-xs">Foto lebih tinggi atau lebih pendek; teks di bawahnya ikut bergeser.</span>
                 </label>
               {/if}
+              {#if cleanPhotoPage && cleanPhotoFilled.length >= 2}
+                <!-- Clean picture pages: how the pictures share the page; the line in the preview drags too. -->
+                <div class="ins-label">
+                  <span id="clean-photo-arrange">Susunan gambar</span>
+                  <div class="seg" role="group" aria-labelledby="clean-photo-arrange">
+                    {#each [{ id: "rows", name: "Atas–bawah" }, { id: "grid", name: cleanPhotoFilled.length === 2 ? "Kiri–kanan" : "Grid" }] as option (option.id)}
+                      <button type="button" aria-pressed={cleanPhotoArrange === option.id} on:click={() => setSlideContent({ photoArrange: option.id as CleanPhotoArrange })}>{option.name}</button>
+                    {/each}
+                  </div>
+                </div>
+                <label class="ins-label">
+                  <span class="ins-label-row"><span>{cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{cleanPhotoSplit}%</span></span>
+                  <input type="range" class={ui.range} aria-label="Pembagian gambar" min={PHOTO_SPLIT.min} max={PHOTO_SPLIT.max} step="1" value={cleanPhotoSplit}
+                    on:change={(event) => setPhotoSplit(Number(event.currentTarget.value))} />
+                  <span class="text-muted-foreground text-xs">Atau seret garis di antara gambar pada preview.</span>
+                </label>
+              {/if}
               <MediaPanel title={isLayers ? "Foto" : `Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={isLayers ? undefined : mediaLayoutValue}
                 layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}
                 circlePosition={currentSlide.content.circlePosition || "bottom-right"}
@@ -1460,7 +1534,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}

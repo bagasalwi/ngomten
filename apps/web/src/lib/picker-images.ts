@@ -9,8 +9,8 @@ export function pickerImages(assets: any[]): PickerImage[] {
   }));
 }
 
-/** The content fields holding a slot's focus point: image → cropX/cropY, secondaryImage → secondaryCropX/… */
-export function cropKeys(key: string): { x: string; y: string } {
+/** The content fields holding a slot's focus point and zoom: image → cropX/cropY/cropZoom, secondaryImage → secondaryCropX/… */
+export function cropKeys(key: string): { x: string; y: string; zoom: string } {
   const prefix = key === "image" ? "crop" : key.replace("Image", "Crop");
-  return { x: `${prefix}X`, y: `${prefix}Y` };
+  return { x: `${prefix}X`, y: `${prefix}Y`, zoom: `${prefix}Zoom` };
 }

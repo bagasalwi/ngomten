@@ -35,11 +35,68 @@ export function validateCleanStyle(value: Record<string, any>): string | null {
 }
 
 /**
+ * Picture pages a clean carousel can add (Bagas, 1 Nov 2026): "Gambar saja" holds one or two
+ * pictures and no text, "Teks + gambar" a text above one to four pictures. The pictures share the
+ * area under the logo; the first row (or column) takes `photoSplit` percent of it, dragged in the
+ * editor preview or set with a slider.
+ */
+export type CleanPhotoPage = "photos" | "textPhotos";
+export const CLEAN_PHOTO_PAGES: readonly CleanPhotoPage[] = ["photos", "textPhotos"];
+export const isCleanPhotoPage = (slideType?: string | null): slideType is CleanPhotoPage => (CLEAN_PHOTO_PAGES as readonly (string | null | undefined)[]).includes(slideType);
+/** The picture keys of a photo page, in order, and how many each page takes. */
+export const CLEAN_PHOTO_KEYS = ["image", "secondaryImage", "tertiaryImage", "quaternaryImage"] as const;
+export const CLEAN_PHOTO_LIMIT: Record<CleanPhotoPage, number> = { photos: 2, textPhotos: 4 };
+/** The first row's (or column's) share of the picture area, percent. */
+export const PHOTO_SPLIT = { min: 20, max: 80, fallback: 50 } as const;
+/** "rows": stacked top to bottom; "grid": two side by side, three as one wide over two, four as 2×2. */
+export type CleanPhotoArrange = "rows" | "grid";
+/** What the editor preview posts to the editor when a person drags the line between pictures. */
+export const PHOTO_SPLIT_MESSAGE = "mokusocial:photo-split";
+
+export function photoSplitOf(value: unknown): number {
+  const n = Number(value);
+  return value === undefined || value === null || value === "" || !Number.isFinite(n) ? PHOTO_SPLIT.fallback : Math.round(Math.max(PHOTO_SPLIT.min, Math.min(PHOTO_SPLIT.max, n)));
+}
+
+/** The arrangement a page with `count` pictures uses: the chosen one, else stacked up to two and a grid from three. */
+export function photoArrangeOf(value: unknown, count: number): CleanPhotoArrange {
+  return value === "rows" || value === "grid" ? value : count >= 3 ? "grid" : "rows";
+}
+
+/**
+ * The CSS grid of `count` pictures: columns, rows, which way the split line runs ("y" between rows,
+ * "x" between columns, null for one picture) and how many tracks the split spreads over, plus each
+ * picture's share of the area's width and height (for the editor's focus pads).
+ */
+export function cleanPhotoGrid(count: number, arrange: CleanPhotoArrange, split: number) {
+  const n = Math.max(1, Math.min(4, Math.round(count)));
+  const s = photoSplitOf(split);
+  const tracks = (total: number) => total <= 1 ? "1fr" : [`${s}fr`, ...Array.from({ length: total - 1 }, () => `${+((100 - s) / (total - 1)).toFixed(3)}fr`)].join(" ");
+  const rest = (total: number) => (100 - s) / 100 / (total - 1);
+  if (n === 1) return { columns: "1fr", rows: "1fr", axis: null, tracks: 1, wide: false, cells: [{ w: 1, h: 1 }] };
+  if (arrange === "rows") return { columns: "1fr", rows: tracks(n), axis: "y" as const, tracks: n, wide: false, cells: Array.from({ length: n }, (_, i) => ({ w: 1, h: i === 0 ? s / 100 : rest(n) })) };
+  if (n === 2) return { columns: tracks(2), rows: "1fr", axis: "x" as const, tracks: 2, wide: false, cells: [{ w: s / 100, h: 1 }, { w: 1 - s / 100, h: 1 }] };
+  // Three: the first picture spans the top row; four: 2×2. The split sets the top row's height.
+  return { columns: "1fr 1fr", rows: tracks(2), axis: "y" as const, tracks: 2, wide: n === 3, cells: Array.from({ length: n }, (_, i) => ({ w: n === 3 && i === 0 ? 1 : 0.5, h: (n === 3 ? i === 0 : i < 2) ? s / 100 : 1 - s / 100 })) };
+}
+
+/** The picture area of a photo page in export px (Kutipan geometry), for the editor's focus pads. */
+export function cleanPhotoArea(page: CleanPhotoPage): { width: number; height: number } {
+  return { width: 908, height: page === "photos" ? 1078 : 800 };
+}
+
+/**
  * The type and colours the clean templates draw with, as editorial text styles: the editor shows
  * these until a person changes one (clean.ts applies only what the page style sets). Sizes and
  * letter spacing are export px; the highlight is the workspace brand's.
  */
-export function cleanTextDefaults(layout: CleanLayout, highlight = "#F1FF32") {
+export function cleanTextDefaults(layout: CleanLayout, highlight = "#F1FF32", slideType?: string) {
+  const base = cleanLayoutTextDefaults(layout, highlight);
+  // "Teks + gambar": a smaller text above the pictures (clean.ts .ptext).
+  return slideType === "textPhotos" ? { ...base, headline: { ...base.headline, fontSize: 52, fontWeight: 400, lineHeight: 1.25, letterSpacing: -1 } } : base;
+}
+
+function cleanLayoutTextDefaults(layout: CleanLayout, highlight: string) {
   const font = "plus-jakarta-sans" as const;
   const align = "left" as const;
   const category = { fontFamily: font, fontSize: 24, fontWeight: 800, color: "#141414", backgroundColor: highlight, backgroundEnabled: true, backgroundRadius: 0, letterSpacing: 2.4, textAlign: align };

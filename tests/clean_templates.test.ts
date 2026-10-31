@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { CLEAN_TEMPLATES, IMAGE_DESIGNS, getBuiltInTemplateDefaults, imageDesignForTemplate, renderImageSlideHtml, templatePreviewSample, templateRegistry, validateEditorialStyleOverrides } from "../packages/template-engine/src";
+import { CLEAN_TEMPLATES, IMAGE_DESIGNS, cleanPhotoGrid, cleanTextDefaults, getBuiltInTemplateDefaults, imageDesignForTemplate, photoArrangeOf, photoSplitOf, renderImageSlideHtml, slideEditorialCopy, templatePreviewSample, templateRegistry, validateEditorialStyleOverrides } from "../packages/template-engine/src";
 
 const style = (id: string) => { const d = getBuiltInTemplateDefaults(id) as any; return { ...d, ...(d.editorialStyle || {}) }; };
 const render = (id: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
@@ -104,5 +104,95 @@ describe("Kutipan + Gambar and Judul Foto", () => {
     expect(validateEditorialStyleOverrides({ elementOffsets: { logo: { x: 5000 } } } as any)).toContain("maksimal");
     expect(validateEditorialStyleOverrides({ mediaSize: 10 } as any)).toContain("Ukuran gambar");
     expect(validateEditorialStyleOverrides({ headline: { fontFamily: "plus-jakarta-sans" } } as any)).toBeNull();
+  });
+});
+
+describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
+  const page = (slideType: string, content: Record<string, any>, images: Record<string, string>, extra: Record<string, any> = {}, id = "tmpl_mokultur_kutipan_gambar") =>
+    renderImageSlideHtml({ design: "clean", slideType, content, images, style: style(id), logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any, ...extra } as any);
+  const two = { primary: "/a.jpg", secondary: "/b.jpg" };
+  const four = { ...two, tertiary: "/c.jpg", quaternary: "/d.jpg" };
+
+  it("are page types of both clean templates, titled with heading", () => {
+    for (const t of CLEAN_TEMPLATES) {
+      const types = templateRegistry.get(t.slug)?.slideTypes || {};
+      expect(types.photos?.name).toBe("Gambar saja");
+      expect(types.textPhotos?.name).toBe("Teks + gambar");
+      expect(templateRegistry.createDefaultSlide(t.slug, "textPhotos", 2).content).toMatchObject({ heading: "", quaternaryImage: "" });
+    }
+    expect(slideEditorialCopy("textPhotos", { heading: "Teks **atas**" }).headline).toBe("Teks **atas**");
+  });
+
+  it("Gambar saja: one or two pictures stacked by the split, no text, the next slot an add button in the editor", () => {
+    const one = page("photos", { heading: "tidak tampil" }, { primary: "/a.jpg" });
+    expect(one).toContain('<div class="pgrid" style="grid-template-columns:1fr;grid-template-rows:1fr">');
+    expect(one).not.toContain("tidak tampil");
+    expect(page("photos", {}, two)).toContain("grid-template-rows:50fr 50fr");
+    expect(page("photos", { photoSplit: 65 }, two)).toContain("grid-template-rows:65fr 35fr");
+    // Side by side, and the split is clamped to 20–80.
+    expect(page("photos", { photoArrange: "grid", photoSplit: 95 }, two)).toContain("grid-template-columns:80fr 20fr;grid-template-rows:1fr");
+    // A third picture never shows on this page.
+    expect(page("photos", {}, { ...two, tertiary: "/c.jpg" })).not.toContain("/c.jpg");
+    const editor = page("photos", {}, { primary: "/a.jpg" }, { imageSlots: true, slideId: "sld_1_1_ab" });
+    expect(editor).toContain("ms-slot-add");
+    expect(editor).toContain("Gambar 2");
+  });
+
+  it("Teks + gambar: the text above one to four pictures, three as one wide over two, four as 2×2", () => {
+    const html = page("textPhotos", { heading: "Siapa sangka **20 tahun**", source: "BLEACH" }, two);
+    expect(html).toContain('<p class="ptext headline">Siapa sangka <strong>20 tahun</strong></p>');
+    expect(html).toContain('<p class="credit-line source">BLEACH</p>');
+    expect(html).toContain("grid-template-rows:50fr 50fr");
+    const three = page("textPhotos", { heading: "x" }, { ...two, tertiary: "/c.jpg" });
+    expect(three).toContain("grid-template-columns:1fr 1fr;grid-template-rows:50fr 50fr");
+    expect(three).toContain("pic--wide");
+    const all = page("textPhotos", { heading: "x", photoArrange: "rows", photoSplit: 40 }, four);
+    expect(all).toContain("grid-template-rows:40fr 20fr 20fr 20fr");
+    expect(all).toContain('src="/d.jpg"');
+    // An emptied middle picture closes up.
+    expect(page("textPhotos", { heading: "x" }, { primary: "/a.jpg", tertiary: "/c.jpg" })).toContain("grid-template-rows:50fr 50fr");
+    // Judul Foto keeps its dark page.
+    expect(page("textPhotos", { heading: "x" }, two, {}, "tmpl_mokultur_judul_foto")).toContain('class="clean clean-judul clean-photos"');
+  });
+
+  it("draws the split line and its script only in the editor preview", () => {
+    const editor = page("textPhotos", { heading: "x", photoSplit: 30 }, two, { imageSlots: true, slideId: "sld_1_1_ab" });
+    expect(editor).toContain('class="psplit psplit--y" role="separator"');
+    expect(editor).toContain('aria-valuenow="30"');
+    expect(editor).toContain('data-slide="sld_1_1_ab" data-split-axis="y" data-split-tracks="2"');
+    expect(editor).toContain("mokusocial:photo-split");
+    const render = page("textPhotos", { heading: "x" }, two);
+    expect(render).not.toContain("psplit\"");
+    expect(render).not.toContain("data-photo-split");
+    expect(render).not.toContain("data-split-axis");
+    // One picture: nothing to split.
+    expect(page("photos", {}, { primary: "/a.jpg" }, { imageSlots: true, slideId: "sld_1_1_ab" })).not.toContain('role="separator"');
+  });
+
+  it("zooms a picture from its focus point, and leaves unzoomed pictures as they were", () => {
+    expect(page("textPhotos", { heading: "x", cropZoom: 1.5, cropX: 30, cropY: 40 }, two)).toContain('style="object-position:30% 40%;transform:scale(1.5);transform-origin:30% 40%"');
+    expect(page("photos", { secondaryCropZoom: 9 }, two)).toContain("transform:scale(2.5)");
+    expect(render("tmpl_mokultur_kutipan_gambar", { title: "x", cropZoom: 1 }, { primary: "/a.jpg" })).not.toContain("transform:scale");
+  });
+
+  it("takes the page's look and text styles, but not Ukuran gambar", () => {
+    const html = page("textPhotos", { heading: "x" }, two, { style: { ...style("tmpl_mokultur_kutipan_gambar"), mediaRadius: 20, mediaBorder: 0, mediaSize: 140, headline: { fontSize: 60 }, elementOffsets: { media: { x: 0, y: 27 } } } });
+    expect(html).toContain(".pic{border-radius:1.8519cqw}");
+    expect(html).toContain(".clean-kutipan .pic{border:0cqw solid #141414}");
+    expect(html).toContain(".ptext{font-size:calc(var(--k, 1) * 5.5556cqw)!important}");
+    expect(html).toContain(".pgrid{translate:0cqw 2.5cqw!important}");
+    expect(html).not.toContain(".pic{height:calc(");
+    expect(cleanTextDefaults("kutipan", "#F1FF32", "textPhotos").headline.fontSize).toBe(52);
+  });
+
+  it("shares the area by one split for every arrangement", () => {
+    expect(photoSplitOf(undefined)).toBe(50);
+    expect(photoSplitOf(5)).toBe(20);
+    expect(photoArrangeOf(undefined, 2)).toBe("rows");
+    expect(photoArrangeOf(undefined, 3)).toBe("grid");
+    expect(cleanPhotoGrid(2, "rows", 60).cells).toEqual([{ w: 1, h: 0.6 }, { w: 1, h: 0.4 }]);
+    expect(cleanPhotoGrid(2, "grid", 60)).toMatchObject({ axis: "x", columns: "60fr 40fr" });
+    expect(cleanPhotoGrid(3, "grid", 50).cells[0]).toEqual({ w: 1, h: 0.5 });
+    expect(cleanPhotoGrid(1, "rows", 50).axis).toBeNull();
   });
 });

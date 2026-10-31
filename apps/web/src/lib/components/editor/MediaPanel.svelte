@@ -8,7 +8,8 @@
 
   type Layout = "single" | "split-x" | "split-y" | "circle";
   type CirclePosition = "top-right" | "bottom-right" | "bottom-left";
-  export type MediaSlot = { key: string; label: string; url: string; x: number; y: number; aspect: number; removable?: boolean };
+  /** `zoom`: the design zooms this picture (1–2.5); left out, the focus pad shows no zoom. */
+  export type MediaSlot = { key: string; label: string; url: string; x: number; y: number; aspect: number; removable?: boolean; zoom?: number };
 
   /**
    * The rail's "Gambar": the page's photos (replace, remove, focus), how they share the photo area,
@@ -41,7 +42,7 @@
     radius?: number;
     onPick: (key: string) => void;
     onRemove: (key: string) => void;
-    onFocus: (key: string, x: number, y: number) => void;
+    onFocus: (key: string, x: number, y: number, zoom?: number) => void;
     onLayout?: (layout: Layout) => void;
     onCirclePosition?: (position: CirclePosition) => void;
     onFit?: (fit: "cover" | "contain") => void;
@@ -90,7 +91,7 @@
         </span>
         <span class="min-w-0 flex-1">
           <strong class="block text-sm font-medium">{slot.label}</strong>
-          <span class="text-muted-foreground text-xs">{slot.url ? "Geser titik untuk mengatur fokus." : "Belum ada foto."}</span>
+          <span class="text-muted-foreground text-xs">{slot.url ? slot.zoom !== undefined ? "Seret untuk menggeser, zoom untuk memperbesar." : "Geser titik untuk mengatur fokus." : "Belum ada foto."}</span>
         </span>
         <span class="flex shrink-0 gap-1.5">
           <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => onPick(slot.key)}>{slot.url ? "Ganti" : "Pilih"}</button>
@@ -102,7 +103,7 @@
       {#if slot.url}
         <!-- At most about 14rem tall, whatever the frame's shape. -->
         <div class="mx-auto w-full" style:max-width="min(100%, {Math.round(224 * slot.aspect)}px)">
-          <FocusPad src={slot.url} x={slot.x} y={slot.y} aspect={slot.aspect} label={`Fokus ${slot.label}`} onChange={(value) => onFocus(slot.key, value.x, value.y)} />
+          <FocusPad src={slot.url} x={slot.x} y={slot.y} zoom={slot.zoom} aspect={slot.aspect} label={`Fokus ${slot.label}`} onChange={(value) => onFocus(slot.key, value.x, value.y, value.zoom)} />
         </div>
       {/if}
     </div>

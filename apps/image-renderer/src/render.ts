@@ -8,7 +8,7 @@ import { getStorageProvider } from "@mokusocial/storage";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { imageDesignForTemplate, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, isCleanPhotoPage, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -114,8 +114,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         || (design === "ngobrolin" && !(slideStyle.nkLayout === "kabar" || (slideStyle.nkLayout === "carousel" && pageType === "textImage")))
         // Mokultur kit: Hot Take, quote and CTA pages draw no photo.
         || (design === "mokultur-kit" && (["quote", "closing"].includes(pageType) || (pageType === "cover" && slideStyle.mkLayout === "hottake")))
-        // Kutipan + Gambar: a quote may stand without its pictures.
-        || (design === "clean" && slideStyle.cleanLayout === "kutipan");
+        // Kutipan + Gambar: a quote may stand without its pictures (its picture pages need one).
+        || (design === "clean" && slideStyle.cleanLayout === "kutipan" && !isCleanPhotoPage(pageType));
       // Builder designs may have no photo layer at all.
       if (design && !ranking && design !== "layers" && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
@@ -139,8 +139,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
               secondary: design === "spotlight" || design === "news-new" || ((design === "layers" || design === "ngobrolin" || design === "clean") && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
-              tertiary: design === "news-new" || (pageDesign && pageType === "grid4") ? await resolveImage(slideData.tertiaryImage) : undefined,
-              quaternary: pageDesign && pageType === "grid4" ? await resolveImage(slideData.quaternaryImage) : undefined,
+              tertiary: design === "news-new" || (pageDesign && pageType === "grid4") || (design === "clean" && pageType === "textPhotos" && Boolean(slideData.tertiaryImage)) ? await resolveImage(slideData.tertiaryImage) : undefined,
+              quaternary: (pageDesign && pageType === "grid4") || (design === "clean" && pageType === "textPhotos" && Boolean(slideData.quaternaryImage)) ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,
               rowLogos,
             },

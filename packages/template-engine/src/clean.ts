@@ -1,7 +1,7 @@
 import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
-import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlotKey, type SlideSlots } from "./image-slots";
+import { IMAGE_SLOT_MESSAGE, imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlotKey, type SlideSlots } from "./image-slots";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { designOverrideCss, elementOffset, mediaSizeOf } from "./design-overrides";
 import { editorialFontCss } from "./editorial-style";
@@ -19,9 +19,21 @@ import { editorialFontCss } from "./editorial-style";
  * Everything can be changed from the editor (design-overrides.ts): the optional category tag, every
  * text's font, size, weight, colour and alignment, the page colour, the logo (which, size, side,
  * hidden), the picture's size, frame, corners and fade, and where each element sits.
+ *
+ * Picture pages (clean-templates.ts CLEAN_PHOTO_PAGES) keep the page's colours, logo and frames:
+ * "Gambar saja" fills the area under the logo with one or two pictures, "Teks + gambar" puts a text
+ * above one to four. In the editor preview a line between the first two rows (or columns) can be
+ * dragged; the document posts the new split (PHOTO_SPLIT_MESSAGE) and the editor saves it.
  */
 export * from "./clean-templates";
-import { CLEAN_TEMPLATES, cleanLayoutFor, type CleanLayout } from "./clean-templates";
+import { CLEAN_PHOTO_LIMIT, CLEAN_TEMPLATES, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoGrid, isCleanPhotoPage, photoArrangeOf, photoSplitOf, type CleanLayout } from "./clean-templates";
+
+const asset = (key: string, label: string, required = false) => ({ key, label, type: "asset" as const, ...(required ? { required: true } : {}) });
+/** The picture pages' slide types (added from "Tambah halaman"). */
+const CLEAN_PHOTO_SLIDE_TYPES = {
+  photos: { type: "photos", name: "Gambar saja", description: "One or two pictures, stacked or side by side; no text.", defaultContent: { image: "", secondaryImage: "", source: "" }, fields: [asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), { key: "source", label: "Source Attribution", type: "text" as const }] },
+  textPhotos: { type: "textPhotos", name: "Teks + gambar", description: "A text above one to four pictures.", defaultContent: { badge: "", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Heading", type: "text" as const }, asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), asset("tertiaryImage", "Gambar 3"), asset("quaternaryImage", "Gambar 4"), { key: "source", label: "Source Attribution", type: "text" as const }] },
+};
 
 /** Registry entries (templateRegistry): 4:5 like the other feed posts. */
 export const CLEAN_TEMPLATE_DEFINITIONS = CLEAN_TEMPLATES.map((template) => ({
@@ -31,12 +43,17 @@ export const CLEAN_TEMPLATE_DEFINITIONS = CLEAN_TEMPLATES.map((template) => ({
   name: template.name,
   dimensions: { width: 1080, height: 1350 },
   // No category on these pages: new pages start without the "KULTUR" seed.
-  slideTypes: Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, type]) => [key, { ...type, defaultContent: { ...(type.defaultContent || {}), ...("badge" in (type.defaultContent || {}) ? { badge: "" } : {}) } }])) as typeof IMAGE_BASE_SLIDE_TYPES,
+  slideTypes: {
+    ...Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, type]) => [key, { ...type, defaultContent: { ...(type.defaultContent || {}), ...("badge" in (type.defaultContent || {}) ? { badge: "" } : {}) } }])) as typeof IMAGE_BASE_SLIDE_TYPES,
+    ...CLEAN_PHOTO_SLIDE_TYPES,
+  },
 }));
 
 export interface CleanInput {
   layout?: CleanLayout;
   templateId?: string;
+  /** The page's slide type: "photos" and "textPhotos" are the picture pages; any other draws the layout. */
+  slideType?: string;
   headline?: string;
   summary?: string;
   /** The optional category, a tag above the text. */
@@ -48,6 +65,18 @@ export interface CleanInput {
   secondaryImageUrl?: string;
   secondaryCropX?: number;
   secondaryCropY?: number;
+  /** Picture pages' third and fourth pictures. */
+  tertiaryImageUrl?: string;
+  tertiaryCropX?: number;
+  tertiaryCropY?: number;
+  quaternaryImageUrl?: string;
+  quaternaryCropX?: number;
+  quaternaryCropY?: number;
+  /** Each picture's zoom (1–2.5, content cropZoom, secondaryCropZoom…), in slot order; 1 or empty = none. */
+  zooms?: Array<number | undefined>;
+  /** Picture pages: the first row's (or column's) share, percent, and the arrangement. */
+  photoSplit?: number;
+  photoArrange?: string;
   style?: Record<string, any>;
   imageSlots?: boolean;
   slideId?: string;
@@ -64,12 +93,16 @@ const t = (px: number) => `calc(var(--k, 1) * ${+(px / 10.8).toFixed(4)}cqw)`;
 const crop = (value?: number) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50);
 const hex = (value: unknown) => (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : null);
 const num = (value: unknown, min: number, max: number, fallback: number) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Math.max(min, Math.min(max, Number(value))) : fallback);
+/** A zoom factor worth drawing (above 1, at most 2.5), else 0. */
+const zoomOf = (value: unknown) => { const n = Number(value); return Number.isFinite(n) && n > 1.001 ? Math.min(2.5, n) : 0; };
 
 /** What the editor's controls change here (and the text parts, through designOverrideCss). */
 const SELECTORS = {
   headline: ".quote,.judul", summary: ".caption,.lead", source: ".credit,.credit-line", category: ".tag",
   logo: ".logos", text: ".fitbox", media: ".pics,.pic--top,.fade",
 } as const;
+/** Picture pages: their text and picture grid (other pages keep the selectors above, byte for byte). */
+const PHOTO_SELECTORS = { ...SELECTORS, headline: ".ptext", media: ".pgrid" } as const;
 
 export function renderCleanHtml(input: CleanInput): string {
   const style = input.style || {};
@@ -102,12 +135,53 @@ export function renderCleanHtml(input: CleanInput): string {
   const tagAlign = ["center", "right"].includes(style.category?.textAlign) ? style.category.textAlign : "left";
   const tag = badge ? `<p class="tag-row" style="text-align:${tagAlign}"><span class="tag category">${esc(badge)}</span></p>` : "";
 
+  const zooms = input.zooms || [];
+  const ZOOM_INDEX: Record<string, number> = { image: 0, secondaryImage: 1, tertiaryImage: 2, quaternaryImage: 3 };
+  // A zoomed picture grows from its focus point, as in the editor's focus pad.
+  const zoomCss = (key: SlideSlotKey, x: number | undefined, y: number | undefined) => { const z = zoomOf(zooms[ZOOM_INDEX[key]]); return z ? `;transform:scale(${z});transform-origin:${crop(x)}% ${crop(y)}%` : ""; };
   const picture = (key: SlideSlotKey, url: string | undefined, x: number | undefined, y: number | undefined, label: string, cls = "") => url
-    ? `<div class="pic photo ${cls}"${slideSlotAttrs(slots, key, label, false)}><img src="${esc(url)}" alt="" style="object-position:${crop(x)}% ${crop(y)}%"></div>`
+    ? `<div class="pic photo ${cls}"${slideSlotAttrs(slots, key, label, false)}><img src="${esc(url)}" alt="" style="object-position:${crop(x)}% ${crop(y)}%${zoomCss(key, x, y)}"></div>`
     : `<div class="pic photo pic--empty ${cls}"${slideSlotAttrs(slots, key, label, true, key === "secondaryImage" ? { optional: true } : {})}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span>${label}</span>`}</div>`;
+  const photoPage = isCleanPhotoPage(input.slideType) ? input.slideType : null;
 
   let body: string;
-  if (judul) {
+  let splitScript = "";
+  if (photoPage) {
+    // The filled pictures in slot order (an emptied middle one closes up); an empty page shows the first slot.
+    const all = [
+      { key: "image" as const, url: input.imageUrl, x: input.cropX, y: input.cropY },
+      { key: "secondaryImage" as const, url: input.secondaryImageUrl, x: input.secondaryCropX, y: input.secondaryCropY },
+      { key: "tertiaryImage" as const, url: input.tertiaryImageUrl, x: input.tertiaryCropX, y: input.tertiaryCropY },
+      { key: "quaternaryImage" as const, url: input.quaternaryImageUrl, x: input.quaternaryCropX, y: input.quaternaryCropY },
+    ].slice(0, CLEAN_PHOTO_LIMIT[photoPage]);
+    const filled = all.filter((photo) => photo.url);
+    const shown = filled.length ? filled : all.slice(0, 1);
+    const label = (key: string) => `Gambar ${all.findIndex((photo) => photo.key === key) + 1}`;
+    const grid = cleanPhotoGrid(shown.length, photoArrangeOf(input.photoArrange, shown.length), photoSplitOf(input.photoSplit));
+    // In the editor the next empty slot is a "+ Gambar n" button over the area's lower right.
+    const next = filled.length && filled.length < all.length ? all.find((photo) => !photo.url) : undefined;
+    const add = next ? imageSlotAddRow(slideSlotAddButton(slots, next.key, label(next.key)), "position:absolute;right:2%;bottom:2%;z-index:3") : "";
+    // The split line (editor only, two pictures or more): drag it to share the area differently.
+    const handle = slots.on && grid.axis ? `<div class="psplit psplit--${grid.axis}" role="separator" aria-orientation="${grid.axis === "y" ? "horizontal" : "vertical"}" aria-label="Seret untuk mengubah pembagian gambar" aria-valuenow="${photoSplitOf(input.photoSplit)}" aria-valuemin="${PHOTO_SPLIT.min}" aria-valuemax="${PHOTO_SPLIT.max}"><span>${photoSplitOf(input.photoSplit)}%</span></div>` : "";
+    if (handle) splitScript = PHOTO_SPLIT_SCRIPT;
+    const cells = shown.map((photo, index) => picture(photo.key, photo.url, photo.x, photo.y, label(photo.key), grid.wide && index === 0 ? "pic--wide" : "")).join("");
+    // The editor's split line reads its slide, axis and tracks from here.
+    const splitData = handle ? ` data-slide="${esc(slots.slideId || "")}" data-split-axis="${grid.axis}" data-split-tracks="${grid.tracks}"` : "";
+    const pictures = `<div class="pgrid" style="grid-template-columns:${grid.columns};grid-template-rows:${grid.rows}"${splitData}>${cells}${handle}${add}</div>`;
+    const text = photoPage === "textPhotos" && headline ? `<p class="ptext headline">${formatEditorialText(headline)}</p>` : "";
+    const inset = judul ? 108 : 86;
+    const logoBottom = judul ? 172 : 128;
+    const top = logos ? logoBottom + (photoPage === "photos" ? 48 : 78) : inset;
+    body = `<main class="clean ${judul ? "clean-judul" : "clean-kutipan"} clean-photos" data-design="clean">
+      ${logos ? `<div class="logos ${judul ? "logos--judul" : "logos--kutipan"}">${logos}</div>` : ""}
+      <div class="fitbox" style="left:${u(inset)};right:${u(inset)};top:${u(top)};bottom:${u(96)};justify-content:flex-start"><div class="fit-inner pcol">
+        ${photoPage === "textPhotos" ? tag : ""}
+        ${text}
+        ${pictures}
+        ${source ? `<p class="credit-line source">${esc(source)}</p>` : ""}
+      </div></div>
+    </main>`;
+  } else if (judul) {
     // The credit and the text follow the photo's bottom edge (900 px high by default).
     body = `<main class="clean clean-judul" data-design="clean">
       ${picture("image", input.imageUrl, input.cropX, input.cropY, "Foto utama", "pic--top")}
@@ -141,7 +215,7 @@ export function renderCleanHtml(input: CleanInput): string {
     </main>`;
   }
 
-  const overrides = designOverrideCss(style, SELECTORS);
+  const overrides = designOverrideCss(style, photoPage ? PHOTO_SELECTORS : SELECTORS);
   const logoInset = judul ? 108 : 86;
   // The page's own choices, only where they differ from the design (so an untouched page is unchanged).
   const custom = [
@@ -149,9 +223,12 @@ export function renderCleanHtml(input: CleanInput): string {
     background && judul ? `.fade{background:linear-gradient(180deg,${background}00 0%,${background}B8 55%,${background} 100%)}` : "",
     logoScale !== 1 ? `.logos{height:${u(64 * logoScale)}!important;gap:${u(24 * logoScale)}}.logos img{max-width:${u(360 * logoScale)}}` : "",
     logoPosition !== "left" ? `.logos{left:${u(logoInset)}!important;right:${u(logoInset)};justify-content:${logoPosition === "center" ? "center" : "flex-end"}}` : "",
-    size !== 1 ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
+    // Picture pages share their area by the split instead (Ukuran gambar does not apply).
+    size !== 1 && !photoPage ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
     fadeHeight !== 410 && fadeHeight > 0 ? `.fade{top:${u(photoHeight + 10 - fadeHeight)};height:${u(fadeHeight)}}` : size !== 1 ? `.fade{top:${u(photoHeight - 400)}}` : "",
     frame !== 4 || hex(style.headline?.color) ? `.clean-kutipan .pic{border:${u(frame)} solid ${frameColor}}` : "",
+    // Judul Foto's picture pages: frames only when a person sets one.
+    photoPage && judul && style.mediaBorder !== undefined && frame > 0 ? `.clean-judul .pgrid .pic{border:${u(frame)} solid ${hex(style.headline?.color) || "#FFFFFF"}}` : "",
     radius ? `.pic{border-radius:${u(radius)}}` : "",
     fit === "contain" ? `.pic img{object-fit:contain}` : "",
     // Moving the category, the credit or the pictures out of the text box must not clip them.
@@ -188,9 +265,42 @@ export function renderCleanHtml(input: CleanInput): string {
   .credit{position:absolute;right:${u(108)};top:${u(596)};max-width:${u(620)};font-size:${u(22)};line-height:1.3;font-weight:400;color:rgba(255,255,255,.55);text-align:right;z-index:2}
   .lead{font-size:${t(46)};line-height:1.25;font-weight:400;letter-spacing:-.02em;overflow-wrap:anywhere}
   .judul{font-size:${t(112)};line-height:1.04;font-weight:800;letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance}
-  .judul strong,.judul b{font-weight:800;color:${highlight}}
+  .judul strong,.judul b{font-weight:800;color:${highlight}}${photoPage ? photoPageCss(highlight) : ""}
   ${custom}
   ${overrides.css}
-  </style>${imageSlotHead(slots.on)}</head><body>${body}
+  </style>${imageSlotHead(slots.on)}</head><body>${body}${splitScript}
   <script>(async()=>{try{await document.fonts.ready;if(${style.headline?.autoFit !== false}){const boxes=[...document.querySelectorAll('.fitbox')];const over=()=>boxes.some(b=>{const i=b.firstElementChild;return i&&i.offsetHeight>b.clientHeight+1});let k=1;document.documentElement.style.removeProperty('--k');while(over()&&k>0.45){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }
+
+/** Picture pages' CSS (only in their documents, so the other pages keep their exact bytes). */
+function photoPageCss(highlight: string): string {
+  return `
+  .pcol{display:flex;flex-direction:column;min-height:100%}
+  .ptext{font-size:${t(52)};line-height:1.25;font-weight:400;letter-spacing:-.02em;overflow-wrap:anywhere}
+  .ptext strong,.ptext b{font-weight:800}.ptext em{font-style:italic}
+  .clean-judul .ptext strong,.clean-judul .ptext b{color:${highlight}}
+  .pgrid{position:relative;display:grid;gap:${u(12)};flex:1 1 0;min-height:${t(360)}}
+  .ptext+.pgrid{margin-top:${t(40)}}
+  .pgrid .pic{height:auto;min-height:0}
+  .pgrid .pic--wide{grid-column:1 / -1}
+  .clean-judul .pgrid .pic{border:0}
+  .clean-photos .credit-line{margin-top:${t(16)}}
+  .clean-judul .credit-line{color:rgba(255,255,255,.55)}
+  .psplit{position:absolute;z-index:4;display:grid;place-items:center;touch-action:none}
+  .psplit--y{left:0;right:0;height:${u(56)};margin-top:${u(-28)};cursor:row-resize}
+  .psplit--x{top:0;bottom:0;width:${u(56)};margin-left:${u(-28)};cursor:col-resize}
+  .psplit::before{content:"";position:absolute;background:rgba(255,255,255,.95);box-shadow:0 0 0 ${u(2)} rgba(17,17,15,.55);border-radius:${u(4)};opacity:0;transition:opacity .15s}
+  .psplit--y::before{left:0;right:0;top:50%;height:${u(6)};margin-top:${u(-3)}}
+  .psplit--x::before{top:0;bottom:0;left:50%;width:${u(6)};margin-left:${u(-3)}}
+  .psplit span{position:relative;padding:${u(6)} ${u(16)};border-radius:999px;background:#141414;color:#fff;font:700 ${u(22)}/1.2 'Plus Jakarta Sans',Inter,Arial,sans-serif;box-shadow:0 ${u(4)} ${u(14)} rgba(0,0,0,.3)}
+  .pgrid:hover .psplit::before,.psplit.is-dragging::before,.psplit:focus-visible::before{opacity:1}`;
+}
+
+/**
+ * Editor preview only: places the split line on the edge after the first picture and lets a person
+ * drag it (or use the arrow keys); the new split goes to the editor (PHOTO_SPLIT_MESSAGE). The
+ * preview updates by morphing the body and running its scripts again, so everything is read from
+ * the document when used and each element is bound once (a property, which a morph keeps). Grabbing
+ * the line drops the editor's picture selection, whose outline would cover it.
+ */
+const PHOTO_SPLIT_SCRIPT = `<script data-photo-split>(()=>{const T=${JSON.stringify(PHOTO_SPLIT_MESSAGE)},SLOT=${JSON.stringify(IMAGE_SLOT_MESSAGE)},MIN=${PHOTO_SPLIT.min},MAX=${PHOTO_SPLIT.max};const parts=()=>{const grid=document.querySelector(".pgrid[data-split-axis]"),h=grid&&grid.querySelector(".psplit");return grid&&h?{grid,h,y:grid.dataset.splitAxis==="y",tracks:Math.max(2,Number(grid.dataset.splitTracks)||2)}:null};const gapOf=(p)=>parseFloat(getComputedStyle(p.grid)[p.y?"rowGap":"columnGap"])||0;const place=()=>{const p=parts();if(!p)return;const first=p.grid.querySelector(".pic");if(!first)return;const gap=gapOf(p);if(p.y)p.h.style.top=(first.offsetTop+first.offsetHeight+gap/2)+"px";else p.h.style.left=(first.offsetLeft+first.offsetWidth+gap/2)+"px"};const fr=(s,tracks)=>{const rest=+((100-s)/(tracks-1)).toFixed(3);return[s+"fr"].concat(Array.from({length:tracks-1},()=>rest+"fr")).join(" ")};const set=(p,s)=>{const v=Math.round(Math.max(MIN,Math.min(MAX,s)));p.grid.style[p.y?"gridTemplateRows":"gridTemplateColumns"]=fr(v,p.tracks);p.h.setAttribute("aria-valuenow",String(v));const label=p.h.querySelector("span");if(label)label.textContent=v+"%";place();return v};const now=(p)=>Number(p.h.getAttribute("aria-valuenow"))||50;const send=(p,v)=>{try{if(parent!==window)parent.postMessage({type:T,slide:p.grid.dataset.slide||"",split:v},"*")}catch{}};const p0=parts();if(p0&&!p0.h.__psplit){const h=p0.h;h.__psplit=true;h.tabIndex=0;h.addEventListener("click",e=>e.stopPropagation());h.addEventListener("pointerdown",e=>{const p=parts();if(!p||p.h!==h||e.button>0)return;e.preventDefault();e.stopPropagation();try{if(parent!==window)parent.postMessage({type:SLOT,action:"select",slot:null,rect:null,width:innerWidth},"*")}catch{}h.setPointerCapture(e.pointerId);h.classList.add("is-dragging");const r=p.grid.getBoundingClientRect(),gap=gapOf(p),span=(p.y?r.height:r.width)-gap*(p.tracks-1),start=now(p);let v=start;const move=ev=>{const at=(p.y?ev.clientY-r.top:ev.clientX-r.left)-gap/2;if(span>0)v=set(p,at/span*100)};const end=()=>{h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);h.classList.remove("is-dragging");if(v!==start)send(p,v)};h.addEventListener("pointermove",move);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)});h.addEventListener("keydown",e=>{const p=parts();if(!p||p.h!==h)return;const step=e.shiftKey?10:2;const d={ArrowUp:-step,ArrowLeft:-step,ArrowDown:step,ArrowRight:step}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();send(p,set(p,now(p)+d))})}if(!window.__psplitResize){window.__psplitResize=true;addEventListener("resize",place)}place();if(document.fonts)document.fonts.ready.then(place);if(p0&&window.ResizeObserver)new ResizeObserver(place).observe(p0.grid)})();</script>`;

@@ -21,6 +21,8 @@
   export let mokulturLayout = '';
   /** Kutipan + Gambar and Judul Foto: the workspace logo, page colour, picture and element positions (type in Tipografi). */
   export let clean = false;
+  /** A clean picture page: its pictures share the page by a split, so "Ukuran gambar" does not apply. */
+  export let photoPage = false;
   /** Clean and kit pages: the page colour shown until one is picked, and the canvas height (positions). */
   export let pageColor = '#FFFFFF';
   export let canvasHeight = 1350;
@@ -37,7 +39,7 @@
 
 {#snippet pictureSize()}
   <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? (mokulturKit ? 20 : 0)}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" step="2" value={value.mediaRadius ?? (mokulturKit ? 20 : 0)} on:change={e => set('mediaRadius', Number(e.currentTarget.value))} /><span class="text-muted-foreground text-xs">0 untuk sudut tajam; naikkan supaya gambar membulat.</span></label>
-  <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Ukuran gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaSize ?? MEDIA_SIZE.fallback}%</span></span><input type="range" class="{ui.range}" aria-label="Ukuran gambar" min={MEDIA_SIZE.min} max={MEDIA_SIZE.max} step="5" value={value.mediaSize ?? MEDIA_SIZE.fallback} on:change={e => set('mediaSize', Number(e.currentTarget.value))} /></label>
+  {#if !photoPage}<label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Ukuran gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaSize ?? MEDIA_SIZE.fallback}%</span></span><input type="range" class="{ui.range}" aria-label="Ukuran gambar" min={MEDIA_SIZE.min} max={MEDIA_SIZE.max} step="5" value={value.mediaSize ?? MEDIA_SIZE.fallback} on:change={e => set('mediaSize', Number(e.currentTarget.value))} /></label>{/if}
 {/snippet}
 
 {#if clean}
