@@ -128,6 +128,26 @@
     { label: "Pengaturan", tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
   ].filter((group) => group.tasks.length);
   let sheetOpen = false;
+  // Phones: more tasks than fit make the bottom bar scroll; its edges fade where tasks continue.
+  let bottomBar: HTMLElement | undefined;
+  let barFade = { start: false, end: false };
+  function updateBarFade() {
+    if (!bottomBar) return;
+    const { scrollLeft, scrollWidth, clientWidth } = bottomBar;
+    const next = { start: scrollLeft > 2, end: scrollLeft + clientWidth < scrollWidth - 2 };
+    if (next.start !== barFade.start || next.end !== barFade.end) barFade = next;
+  }
+  onMount(() => {
+    updateBarFade();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateBarFade);
+    if (bottomBar) observer?.observe(bottomBar);
+    return () => observer?.disconnect();
+  });
+  // The open task's tab scrolls into view (a task opened from the preview may sit off screen).
+  $: if (bottomBar && taskView) void tick().then(() => {
+    bottomBar?.querySelector<HTMLElement>(`[data-task-id="${taskView}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    updateBarFade();
+  });
   onMount(() => {
     const root = element;
     root?.addEventListener("studio-task", onTaskRequest);
@@ -382,7 +402,7 @@
       </div>
     </section>
   </div>
-  <nav class="studio-bottombar" aria-label="Tugas editor">
+  <nav class="studio-bottombar" class:fade-start={barFade.start} class:fade-end={barFade.end} aria-label="Tugas editor" bind:this={bottomBar} on:scroll={updateBarFade}>
       {#each designTasks as task (task.label)}
         <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label.split(" / ")[0]}</span></button>
       {/each}
@@ -526,12 +546,16 @@
     /* The filmstrip would sit under the sheet anyway; the preview takes its room. */
     .studio.is-tasks.is-sheet .studio-stage :global(.carousel-filmstrip) { display: none; }
     .studio.is-tasks .studio-bottombar {
-      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-auto-flow: column; grid-auto-columns: minmax(4.5rem, 1fr);
+      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-auto-flow: column; grid-auto-columns: minmax(4rem, 1fr);
       height: calc(4.25rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--card);
       /* More tasks than fit: the bar scrolls sideways. */
       overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     }
     .studio.is-tasks .studio-bottombar::-webkit-scrollbar { display: none; }
+    /* Tasks continue past an edge: it fades, so a cut-off tab reads as "more this way". */
+    .studio.is-tasks .studio-bottombar.fade-end { mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+    .studio.is-tasks .studio-bottombar.fade-start { mask-image: linear-gradient(to right, transparent, #000 3rem); }
+    .studio.is-tasks .studio-bottombar.fade-start.fade-end { mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
     .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding-inline: .25rem; border: 0; white-space: nowrap; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
     .studio-bottombar__task[aria-pressed="true"] { color: var(--foreground); box-shadow: inset 0 3px 0 var(--foreground); }
   }
@@ -564,22 +588,33 @@
   .studio-template-tools:empty { display: none; }
   @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }
   @media (max-width: 767px) {
-    .studio.is-tasks { --app-topbar-height: 5.75rem; }
+    .studio.is-tasks { --app-topbar-height: 6.5rem; }
     /* Above the task sheet (44) and bar (45), so its menus open over them. */
     .studio-header { --header-button: 2.75rem; position: sticky; top: 0; z-index: 46; gap: .35rem; margin-inline: calc(var(--page-gutter-x) * -.5); padding: .25rem calc(var(--page-gutter-x) * .5) .35rem; background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(12px); }
     .studio-header__back { padding: 0; min-width: 2.75rem; justify-content: center; }
     .studio-header__caption, .studio-header__menu-label { display: none; }
     .studio-header__title h1 { font-size: 1rem; }
-    /* Phones: buttons on the first row, the title gets the whole second row. */
-    .studio-header { flex-wrap: wrap; row-gap: .15rem; }
-    .studio-header__actions { margin-left: auto; }
-    .studio-header__title { order: 3; flex: 1 0 100%; padding: 0 .25rem .15rem; }
+    /*
+     * Phones: back and the title on the first row, every button on the second with the main action at
+     * the right, so the header is two rows at any width (it used to wrap to three on narrow phones).
+     */
+    .studio-header { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "back title" "actions actions"; column-gap: .625rem; row-gap: .375rem; }
+    .studio-header__back { grid-area: back; }
+    .studio-header__title { grid-area: title; }
+    .studio-header__actions { grid-area: actions; min-width: 0; gap: .375rem; }
+    .studio-header__primary { min-width: 0; margin-left: auto; }
     /* The save state lives in the editor on phones: no leftover separator before the output name. */
     .studio-header__status, .studio-header__title p > span[aria-hidden="true"] { display: none; }
     /* Phones: only the main action fits next to the title (Render ulang is in the Konten menu). */
     .studio-header__primary :global([data-state] > :not(:first-child)) { display: none; }
     /* Phone menus span the width under the header instead of hanging off one edge. */
-    .studio-header :global(.more-menu__panel) { position: fixed; top: 5.6rem; right: .5rem; left: .5rem; max-width: none; }
+    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.6rem; right: .5rem; left: .5rem; max-width: none; }
+  }
+  /* The narrowest phones: slightly smaller header buttons so the main action keeps its words. */
+  @media (max-width: 359px) {
+    .studio-header { --header-button: 2.5rem; }
+    .studio-header__actions { gap: .25rem; }
+    .studio-header__actions :global(:is(button, a[data-slot="button"])) { padding-inline: .625rem; }
   }
   /* Lainnya: the caption row above the settings no task claims. */
   .studio-other { display: grid; padding: .5rem; }
