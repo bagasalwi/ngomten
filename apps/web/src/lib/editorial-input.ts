@@ -42,8 +42,9 @@ export function editorialInputFor(design: EditorialInput["design"], slide: any, 
     mediaLayout: c.mediaLayout, circlePosition: c.circlePosition, nkPhoto: c.nkPhoto, pageLayout: c.pageLayout === true,
     // Ranking List reads the whole content (rows, value options) and one still and logo per row.
     ...(design === "ranking-list" ? rankingPreviewInput(c, assets) : {}),
-    // Tweet reads the account and counts (tweet* fields) from the content; the clean design its
-    // pictures' zoom and how a picture page shares its area (photoSplit, photoArrange).
-    ...(design === "tweet-card" || design === "clean" ? { content: c } : {}),
+    // Tweet reads the account and counts (tweet* fields) from the content; the clean and Ngobrolin
+    // designs their pictures' zoom, how a picture page shares its area and their extra pages' fields
+    // (Ngobrolin also its page number and extra paragraph, nkNumber / nkExtra).
+    ...(design === "tweet-card" || design === "clean" || design === "ngobrolin" ? { content: c } : {}),
   };
 }

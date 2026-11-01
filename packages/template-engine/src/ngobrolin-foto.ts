@@ -53,16 +53,16 @@ const plain = (value?: string) => (value || "").replace(/\*+/g, "").trim();
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
 
 /** Figma's empty photo fill and its "Tempel foto di sini" hint. */
-const EMPTY_FILL = "#5A4741";
-const EMPTY_HINT = "#C9B4AA";
+export const EMPTY_FILL = "#5A4741";
+export const EMPTY_HINT = "#C9B4AA";
 /** Fixed neutrals of the frames: soft text on charcoal, the source line on cream. */
-const SOFT_ON_DARK = "#E9D4C8";
-const SOURCE_ON_LIGHT = "#5A3B35";
+export const SOFT_ON_DARK = "#E9D4C8";
+export const SOURCE_ON_LIGHT = "#5A3B35";
 
 /** The speech bubble (Logo Slot "Gelembung", and every bubble photo frame: same proportions). */
-const BUBBLE_PATH = "M10.08 0H64.8C71.52 0 74.88 3.36 74.88 10.08V46.08C74.88 52.8 71.52 56.16 64.8 56.16H33.12L15.84 72L18.72 56.16H10.08C3.36 56.16 0 52.8 0 46.08V10.08C0 3.36 3.36 0 10.08 0Z";
+export const BUBBLE_PATH = "M10.08 0H64.8C71.52 0 74.88 3.36 74.88 10.08V46.08C74.88 52.8 71.52 56.16 64.8 56.16H33.12L15.84 72L18.72 56.16H10.08C3.36 56.16 0 52.8 0 46.08V10.08C0 3.36 3.36 0 10.08 0Z";
 /** The same path in object-bounding-box units (÷ 74.88, ÷ 72) for clipping photos. */
-const BUBBLE_CLIP = "M.1346 0H.8654C.9551 0 1 .0467 1 .14V.64C1 .7333 .9551 .78 .8654 .78H.4423L.2115 1L.25 .78H.1346C.0449 .78 0 .7333 0 .64V.14C0 .0467 .0449 0 .1346 0Z";
+export const BUBBLE_CLIP = "M.1346 0H.8654C.9551 0 1 .0467 1 .14V.64C1 .7333 .9551 .78 .8654 .78H.4423L.2115 1L.25 .78H.1346C.0449 .78 0 .7333 0 .64V.14C0 .0467 .0449 0 .1346 0Z";
 
 type Slots = SlideSlots;
 type Photo = { url?: string; x?: number; y?: number; key: "image" | "secondaryImage"; label: string };
@@ -75,7 +75,7 @@ function logo(p: NgobrolinPalette, variant: "ikon" | "teks", top: number): strin
   return `<div class="slot slot-left logo" style="top:${u(top)}">${mark}</div>`;
 }
 
-function labelColors(p: NgobrolinPalette, color: Exclude<NgobrolinLabel, "auto">): [string, string] {
+export function labelColors(p: NgobrolinPalette, color: Exclude<NgobrolinLabel, "auto">): [string, string] {
   if (color === "kunyit") return [p.label, p.labelText];
   if (color === "jambu") return [p.sorot, p.arang];
   if (color === "krem") return [p.krem, p.utama];

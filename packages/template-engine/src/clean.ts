@@ -1,9 +1,11 @@
 import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
-import { IMAGE_SLOT_MESSAGE, imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlotKey, type SlideSlots } from "./image-slots";
+import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlotKey, type SlideSlots } from "./image-slots";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { designOverrideCss, elementOffset, mediaSizeOf } from "./design-overrides";
+import { PHOTO_SPLIT_SCRIPT, photoSplitCss, photoSplitHandle } from "./photo-split";
+import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
 import { editorialFontCss } from "./editorial-style";
 
 /**
@@ -26,21 +28,8 @@ import { editorialFontCss } from "./editorial-style";
  * dragged; the document posts the new split (PHOTO_SPLIT_MESSAGE) and the editor saves it.
  */
 export * from "./clean-templates";
-import { CLEAN_PHOTO_LIMIT, CLEAN_TEMPLATES, EVENT_STATS_MAX, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoGrid, isCleanEventPage, isCleanPhotoPage, parseRundownLine, photoArrangeOf, photoSplitOf, type CleanLayout } from "./clean-templates";
+import { CLEAN_PHOTO_LIMIT, CLEAN_TEMPLATES, EVENT_STATS_MAX, cleanLayoutFor, cleanPhotoGrid, isCleanEventPage, isCleanPhotoPage, parseRundownLine, photoArrangeOf, photoSplitOf, type CleanLayout } from "./clean-templates";
 
-const asset = (key: string, label: string, required = false) => ({ key, label, type: "asset" as const, ...(required ? { required: true } : {}) });
-/** The picture pages' slide types (added from "Tambah halaman"). */
-const CLEAN_PHOTO_SLIDE_TYPES = {
-  photos: { type: "photos", name: "Gambar saja", description: "One or two pictures, stacked or side by side; no text.", defaultContent: { image: "", secondaryImage: "", source: "" }, fields: [asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), { key: "source", label: "Source Attribution", type: "text" as const }] },
-  product: { type: "product", name: "Produk", description: "A product photo with its name, a short description and an optional price line.", defaultContent: { badge: "", heading: "", body: "", productInfo: "", image: "", source: "" }, fields: [asset("image", "Foto produk", true), { key: "heading", label: "Nama produk", type: "text" as const }, { key: "body", label: "Deskripsi singkat", type: "textarea" as const }, { key: "productInfo", label: "Harga / info", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
-  eventCover: { type: "eventCover", name: "Sampul event", description: "An event photo with a live chip, the event name, its date and venue.", defaultContent: { badge: "Liputan", heading: "", eventDate: "", eventPlace: "", image: "", source: "" }, fields: [asset("image", "Foto event", true), { key: "heading", label: "Nama event", type: "text" as const }, { key: "eventDate", label: "Tanggal", type: "text" as const }, { key: "eventPlace", label: "Lokasi", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
-  eventRecap: { type: "eventRecap", name: "Rekap foto", description: "An event's photos afterwards: a label and title over a mosaic of up to four.", defaultContent: { badge: "Rekap", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Judul", type: "text" as const }, asset("image", "Foto 1", true), asset("secondaryImage", "Foto 2"), asset("tertiaryImage", "Foto 3"), asset("quaternaryImage", "Foto 4"), { key: "source", label: "Source Attribution", type: "text" as const }] },
-  eventMoment: { type: "eventMoment", name: "Momen", description: "A moment: photo with a time chip and a short story.", defaultContent: { momentLabel: "", heading: "", image: "", source: "" }, fields: [asset("image", "Foto momen", true), { key: "momentLabel", label: "Label momen", type: "text" as const }, { key: "heading", label: "Cerita", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
-  eventStats: { type: "eventStats", name: "Angka event", description: "Up to four big numbers with their labels.", defaultContent: { badge: "", heading: "", stats: [], body: "", source: "" }, fields: [{ key: "heading", label: "Judul", type: "text" as const }, { key: "body", label: "Catatan", type: "textarea" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
-  eventSpotlight: { type: "eventSpotlight", name: "Sorotan", description: "A cosplayer or guest: portrait photo beside name, description and account.", defaultContent: { badge: "Cosplayer", heading: "", body: "", handle: "", image: "", source: "" }, fields: [asset("image", "Foto", true), { key: "heading", label: "Nama", type: "text" as const }, { key: "body", label: "Keterangan", type: "textarea" as const }, { key: "handle", label: "Akun", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
-  eventRundown: { type: "eventRundown", name: "Rundown", description: "Times and activities, one per line.", defaultContent: { badge: "", heading: "", body: "", source: "" }, fields: [{ key: "heading", label: "Judul", type: "text" as const }, { key: "body", label: "Acara", type: "textarea" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
-  textPhotos: { type: "textPhotos", name: "Teks + gambar", description: "A text above one to four pictures.", defaultContent: { badge: "", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Heading", type: "text" as const }, asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), asset("tertiaryImage", "Gambar 3"), asset("quaternaryImage", "Gambar 4"), { key: "source", label: "Source Attribution", type: "text" as const }] },
-};
 
 /** Registry entries (templateRegistry): 4:5 like the other feed posts. */
 export const CLEAN_TEMPLATE_DEFINITIONS = CLEAN_TEMPLATES.map((template) => ({
@@ -52,7 +41,7 @@ export const CLEAN_TEMPLATE_DEFINITIONS = CLEAN_TEMPLATES.map((template) => ({
   // No category on these pages: new pages start without the "KULTUR" seed.
   slideTypes: {
     ...Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, type]) => [key, { ...type, defaultContent: { ...(type.defaultContent || {}), ...("badge" in (type.defaultContent || {}) ? { badge: "" } : {}) } }])) as typeof IMAGE_BASE_SLIDE_TYPES,
-    ...CLEAN_PHOTO_SLIDE_TYPES,
+    ...EXTRA_PAGE_SLIDE_TYPES,
   },
 }));
 
@@ -179,7 +168,7 @@ export function renderCleanHtml(input: CleanInput): string {
     const next = filled.length && filled.length < all.length ? all.find((photo) => !photo.url) : undefined;
     const add = next ? imageSlotAddRow(slideSlotAddButton(slots, next.key, label(next.key)), "position:absolute;right:2%;bottom:2%;z-index:3") : "";
     // The split line (editor only, two pictures or more): drag it to share the area differently.
-    const handle = slots.on && grid.axis ? `<div class="psplit psplit--${grid.axis}" role="separator" aria-orientation="${grid.axis === "y" ? "horizontal" : "vertical"}" aria-label="Seret untuk mengubah pembagian gambar" aria-valuenow="${photoSplitOf(input.photoSplit)}" aria-valuemin="${PHOTO_SPLIT.min}" aria-valuemax="${PHOTO_SPLIT.max}"><span>${photoSplitOf(input.photoSplit)}%</span></div>` : "";
+    const handle = slots.on && grid.axis ? photoSplitHandle(grid.axis, photoSplitOf(input.photoSplit)) : "";
     if (handle) splitScript = PHOTO_SPLIT_SCRIPT;
     const cells = shown.map((photo, index) => picture(photo.key, photo.url, photo.x, photo.y, label(photo.key), index > 0 ? "" : grid.wide ? "pic--wide" : grid.tall ? "pic--tall" : "")).join("");
     // The editor's split line reads its slide, axis and tracks from here.
@@ -359,14 +348,7 @@ function photoPageCss(highlight: string): string {
   .clean-judul .pgrid .pic{border:0}
   .clean-photos .credit-line{margin-top:${t(16)}}
   .clean-judul .credit-line{color:rgba(255,255,255,.55)}
-  .psplit{position:absolute;z-index:4;display:grid;place-items:center;touch-action:none}
-  .psplit--y{left:0;right:0;height:${u(56)};margin-top:${u(-28)};cursor:row-resize}
-  .psplit--x{top:0;bottom:0;width:${u(56)};margin-left:${u(-28)};cursor:col-resize}
-  .psplit::before{content:"";position:absolute;background:rgba(255,255,255,.95);box-shadow:0 0 0 ${u(2)} rgba(17,17,15,.55);border-radius:${u(4)};opacity:0;transition:opacity .15s}
-  .psplit--y::before{left:0;right:0;top:50%;height:${u(6)};margin-top:${u(-3)}}
-  .psplit--x::before{top:0;bottom:0;left:50%;width:${u(6)};margin-left:${u(-3)}}
-  .psplit span{position:relative;padding:${u(6)} ${u(16)};border-radius:999px;background:#141414;color:#fff;font:700 ${u(22)}/1.2 'Plus Jakarta Sans',Inter,Arial,sans-serif;box-shadow:0 ${u(4)} ${u(14)} rgba(0,0,0,.3)}
-  .pgrid:hover .psplit::before,.psplit.is-dragging::before,.psplit:focus-visible::before{opacity:1}`;
+  ${photoSplitCss()}`;
 }
 
 /** Event pages' CSS (only in their documents). */
@@ -428,11 +410,3 @@ function productPageCss(highlight: string): string {
   .pinfo{display:inline-block;padding:${u(8)} ${u(18)};background:${highlight};color:#141414;font-size:${t(28)};line-height:1.2;font-weight:800;overflow-wrap:anywhere}`;
 }
 
-/**
- * Editor preview only: places the split line on the edge after the first picture and lets a person
- * drag it (or use the arrow keys); the new split goes to the editor (PHOTO_SPLIT_MESSAGE). The
- * preview updates by morphing the body and running its scripts again, so everything is read from
- * the document when used and each element is bound once (a property, which a morph keeps). Grabbing
- * the line drops the editor's picture selection, whose outline would cover it.
- */
-const PHOTO_SPLIT_SCRIPT = `<script data-photo-split>(()=>{const T=${JSON.stringify(PHOTO_SPLIT_MESSAGE)},SLOT=${JSON.stringify(IMAGE_SLOT_MESSAGE)},MIN=${PHOTO_SPLIT.min},MAX=${PHOTO_SPLIT.max};const parts=()=>{const grid=document.querySelector(".pgrid[data-split-axis]"),h=grid&&grid.querySelector(".psplit");return grid&&h?{grid,h,y:grid.dataset.splitAxis==="y",tracks:Math.max(2,Number(grid.dataset.splitTracks)||2)}:null};const gapOf=(p)=>parseFloat(getComputedStyle(p.grid)[p.y?"rowGap":"columnGap"])||0;const place=()=>{const p=parts();if(!p)return;const first=p.grid.querySelector(".pic");if(!first)return;const gap=gapOf(p);if(p.y)p.h.style.top=(first.offsetTop+first.offsetHeight+gap/2)+"px";else p.h.style.left=(first.offsetLeft+first.offsetWidth+gap/2)+"px"};const fr=(s,tracks)=>{const rest=+((100-s)/(tracks-1)).toFixed(3);return[s+"fr"].concat(Array.from({length:tracks-1},()=>rest+"fr")).join(" ")};const set=(p,s)=>{const v=Math.round(Math.max(MIN,Math.min(MAX,s)));p.grid.style[p.y?"gridTemplateRows":"gridTemplateColumns"]=fr(v,p.tracks);p.h.setAttribute("aria-valuenow",String(v));const label=p.h.querySelector("span");if(label)label.textContent=v+"%";place();return v};const now=(p)=>Number(p.h.getAttribute("aria-valuenow"))||50;const send=(p,v)=>{try{if(parent!==window)parent.postMessage({type:T,slide:p.grid.dataset.slide||"",split:v},"*")}catch{}};const p0=parts();if(p0&&!p0.h.__psplit){const h=p0.h;h.__psplit=true;h.tabIndex=0;h.addEventListener("click",e=>e.stopPropagation());h.addEventListener("pointerdown",e=>{const p=parts();if(!p||p.h!==h||e.button>0)return;e.preventDefault();e.stopPropagation();try{if(parent!==window)parent.postMessage({type:SLOT,action:"select",slot:null,rect:null,width:innerWidth},"*")}catch{}h.setPointerCapture(e.pointerId);h.classList.add("is-dragging");const r=p.grid.getBoundingClientRect(),gap=gapOf(p),span=(p.y?r.height:r.width)-gap*(p.tracks-1),start=now(p);let v=start;const move=ev=>{const at=(p.y?ev.clientY-r.top:ev.clientX-r.left)-gap/2;if(span>0)v=set(p,at/span*100)};const end=()=>{h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);h.classList.remove("is-dragging");if(v!==start)send(p,v)};h.addEventListener("pointermove",move);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)});h.addEventListener("keydown",e=>{const p=parts();if(!p||p.h!==h)return;const step=e.shiftKey?10:2;const d={ArrowUp:-step,ArrowLeft:-step,ArrowDown:step,ArrowRight:step}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();send(p,set(p,now(p)+d))})}if(!window.__psplitResize){window.__psplitResize=true;addEventListener("resize",place)}place();if(document.fonts)document.fonts.ready.then(place);if(p0&&window.ResizeObserver)new ResizeObserver(place).observe(p0.grid)})();</script>`;

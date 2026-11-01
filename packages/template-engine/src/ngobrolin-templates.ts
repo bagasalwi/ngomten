@@ -86,6 +86,8 @@ export function ngobrolinPhotoAspect(layout: NgobrolinFotoLayout, slideType?: st
  * (Dulu vs sekarang only has photo labels). The editor's "Ukuran judul" starts here.
  */
 export function ngobrolinHeadlineSize(layout: NgobrolinLayout, slideType?: string, itemPhoto?: NgobrolinItemPhoto): number {
+  // The extra pages (ngobrolin-pages.ts) keep their own size whatever the page's layout.
+  if (slideType && slideType in NGOBROLIN_PAGE_TITLE_PX) return NGOBROLIN_PAGE_TITLE_PX[slideType];
   const page = slideType === "quote" || slideType === "closing" || slideType === "cover" || !slideType ? slideType || "cover" : "item";
   if (layout === "carousel") return page === "cover" ? 148 : page === "item" ? 101 : page === "quote" ? 121 : 135;
   if (layout === "carousel-foto") return page === "cover" || page === "closing" ? 96 : page === "quote" ? 56 : 72;
@@ -97,6 +99,11 @@ export function ngobrolinHeadlineSize(layout: NgobrolinLayout, slideType?: strin
   void itemPhoto;
   return sizes[layout];
 }
+
+/** Title sizes of the extra pages in Ngobrolin's look (ngobrolin-pages.ts); Gambar saja has no title. */
+export const NGOBROLIN_PAGE_TITLE_PX: Record<string, number> = {
+  photos: 0, textPhotos: 64, eventRecap: 72, product: 72, eventCover: 96, eventMoment: 64, eventStats: 80, eventSpotlight: 96, eventRundown: 80,
+};
 
 /** The page's own title size (headline.fontSize, set in the editor), else the frame's. */
 export function ngobrolinTitlePx(style: Record<string, any> | undefined, fallback: number): number {

@@ -5,6 +5,8 @@ import { renderTweetCardHtml } from "./tweet-card";
 import { NGOBROLIN_LAYOUTS, renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { renderMokulturKitHtml } from "./mokultur-kit";
 import { renderCleanHtml } from "./clean";
+import { renderNgobrolinPageHtml } from "./ngobrolin-pages";
+import { isExtraPageType } from "./extra-page-types";
 import { withOptionalFonts } from "./editorial-style";
 import { renderCinemaImageHtml } from "./cinema-images";
 import { circlePositionOf, mediaLayoutOf, renderEditorialHtml, renderFullImageHtml } from "./editorial-designs";
@@ -103,6 +105,22 @@ function renderSlideDocument(input: ImageSlideInput): string {
   const footerUrl = useResolvedFooter ? input.customFooterUrl : input.footerUrl;
   const style = useResolvedFooter ? { ...input.style, footerType: "official-socials" } : input.style;
   const { headline, summary } = slideEditorialCopy(input.slideType, c);
+
+  // Ngobrolin Kultur: the extra pages (picture pages, Produk, event pages) in its own look.
+  if (design === "ngobrolin" && isExtraPageType(input.slideType)) {
+    return renderNgobrolinPageHtml({
+      slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
+      photos: [
+        { url: images.primary, x: num(c.cropX), y: num(c.cropY), zoom: num(c.cropZoom) },
+        { url: images.secondary, x: num(c.secondaryCropX), y: num(c.secondaryCropY), zoom: num(c.secondaryCropZoom) },
+        { url: images.tertiary, x: num(c.tertiaryCropX), y: num(c.tertiaryCropY), zoom: num(c.tertiaryCropZoom) },
+        { url: images.quaternary, x: num(c.quaternaryCropX), y: num(c.quaternaryCropY), zoom: num(c.quaternaryCropZoom) },
+      ],
+      photoSplit: num(c.photoSplit), photoArrange: typeof c.photoArrange === "string" ? c.photoArrange : undefined, productInfo: text(c.productInfo),
+      event: { date: text(c.eventDate), place: text(c.eventPlace), label: text(c.momentLabel), handle: text(c.handle), stats: Array.isArray(c.stats) ? c.stats : [] },
+      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
+    });
+  }
 
   // Ngobrolin Kultur: one renderer, the layout is in the template's page style (nkLayout).
   if (design === "ngobrolin") {

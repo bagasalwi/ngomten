@@ -111,7 +111,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         // Tweet: a tweet may have no photo.
         || design === "tweet-card"
         // Ngobrolin: only Kabar kultur and the carousel's item slides draw a photo.
-        || (design === "ngobrolin" && !(slideStyle.nkLayout === "kabar" || (slideStyle.nkLayout === "carousel" && pageType === "textImage")))
+        || (design === "ngobrolin" && !(slideStyle.nkLayout === "kabar" || (slideStyle.nkLayout === "carousel" && pageType === "textImage")) && !cleanPageNeedsPhoto(pageType))
         // Mokultur kit: Hot Take, quote and CTA pages draw no photo.
         || (design === "mokultur-kit" && (["quote", "closing"].includes(pageType) || (pageType === "cover" && slideStyle.mkLayout === "hottake")))
         // Kutipan + Gambar: a quote may stand without its pictures (its picture and product pages need one).
@@ -141,8 +141,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
               secondary: design === "spotlight" || design === "news-new" || ((design === "layers" || design === "ngobrolin" || design === "clean") && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
-              tertiary: design === "news-new" || (pageDesign && pageType === "grid4") || (design === "clean" && isCleanPhotoPage(pageType) && Boolean(slideData.tertiaryImage)) ? await resolveImage(slideData.tertiaryImage) : undefined,
-              quaternary: (pageDesign && pageType === "grid4") || (design === "clean" && isCleanPhotoPage(pageType) && Boolean(slideData.quaternaryImage)) ? await resolveImage(slideData.quaternaryImage) : undefined,
+              tertiary: design === "news-new" || (pageDesign && pageType === "grid4") || ((design === "clean" || design === "ngobrolin") && isCleanPhotoPage(pageType) && Boolean(slideData.tertiaryImage)) ? await resolveImage(slideData.tertiaryImage) : undefined,
+              quaternary: (pageDesign && pageType === "grid4") || ((design === "clean" || design === "ngobrolin") && isCleanPhotoPage(pageType) && Boolean(slideData.quaternaryImage)) ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,
               rowLogos,
             },

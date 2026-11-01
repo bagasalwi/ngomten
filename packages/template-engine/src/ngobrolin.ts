@@ -2,6 +2,7 @@ import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
+import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
 
 /**
  * Ngobrolin Kultur's own designs (the "Redesign Ngobrolin Kultur" canvas): 3:4 posts (1080 × 1440)
@@ -29,7 +30,8 @@ export const NGOBROLIN_TEMPLATE_DEFINITIONS = NGOBROLIN_TEMPLATES.map((template)
   slug: template.slug,
   name: template.name,
   dimensions: { ...template.dimensions },
-  slideTypes: IMAGE_BASE_SLIDE_TYPES,
+  // Feed posts and carousels also add the extra pages ("Tambah halaman", ngobrolin-pages.ts); Reels covers stay one page.
+  slideTypes: template.layout.startsWith("reels-") ? IMAGE_BASE_SLIDE_TYPES : { ...IMAGE_BASE_SLIDE_TYPES, ...EXTRA_PAGE_SLIDE_TYPES },
 }));
 
 export interface NgobrolinInput {
@@ -162,7 +164,7 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
   } else if (layout === "kutipan") {
     right = pill(badge || "KUTIPAN", p.arang, p.sorot);
     body = `<div class="col center gap-54">
-      <span class="mark" aria-hidden="true" style="color:${p.utama}">&#8220;</span>
+      ${input.style?.quoteMarks === false ? "" : `<span class="mark" aria-hidden="true" style="color:${p.utama}">&#8220;</span>`}
       <h1 class="h-serif fit" style="font-size:${t(title(115))};line-height:1.02">${headline}</h1>
       ${summary || source || input.imageUrl ? `<div class="who">${input.imageUrl || slots.on ? photo(input, slots, "avatar", "") : ""}<div class="who-text">${summary ? `<strong class="subtitle">${esc(summary)}</strong>` : ""}${source ? `<span class="source">${esc(source)}</span>` : ""}</div></div>` : ""}
     </div>`;
