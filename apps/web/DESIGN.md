@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-11-01 (Kutipan + Gambar: Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-11-01 (Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -317,6 +317,17 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   (textarea, 240 max, hint "Makin panjang deskripsinya, makin kecil fotonya.") and **Harga / info
   (opsional)** drawn as a highlight pill. The photo starts empty (a slot in the preview); Gambar
   offers zoom and "Framing foto" (Utuh for packshots).
+- **Event pages** (same templates; "Tambah halaman" lists them under a small uppercase **Event**
+  heading after the general layouts, `SlideLayout.group`): **Sampul event** (photo with the label as a
+  red-dot "live" chip, Nama event, a Tanggal · Lokasi row under a rule), **Rekap foto** (photo dump
+  after an event: label + optional title over 1–4 photos; three or more default to **Mosaik**, one main
+  photo tall beside two or wide over three, its size on the split line), **Momen** (photo with a
+  label chip low on the left, the story under it), **Angka event** (up to four numbers with a
+  highlighter mark; rows of Angka + Keterangan inputs, "Tambah angka", n/4 badge), **Sorotan**
+  (portrait photo beside label, name, description, @akun pill) and **Rundown** (one line per
+  activity starting with its time, the time marked in the highlight colour). Field labels follow
+  the page ("Label di foto", "Nama event", "Cerita momen", "Acara"); placeholders show a real
+  example.
 - **Tanda kutip**: on Kutipan pages (cover, Teks + foto) an `.ins-check` "Pakai tanda kutip (“ ”)"
   sits under the Kutipan field (Judul task). Off stores `quoteMarks: false` on the page; the text is
   drawn as typed.

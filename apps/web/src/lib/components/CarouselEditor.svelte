@@ -41,7 +41,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanPhotoPage, mokulturKitLayoutFor, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange } from "@mokusocial/template-engine";
+  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, mokulturKitLayoutFor, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@mokusocial/template-engine";
   import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
@@ -87,14 +87,23 @@
   $: cleanLayout = isClean ? cleanLayoutFor(output?.templateId) : undefined;
   $: cleanFields = cleanLayout ? CLEAN_FIELD_LABELS[cleanLayout] : undefined;
   // Their picture pages ("Gambar saja", "Teks + gambar"): pictures sharing the page by a split.
-  $: cleanPhotoPage = isClean && isCleanPhotoPage(currentSlide?.templateSlideType) ? currentSlide.templateSlideType as "photos" | "textPhotos" : null;
+  $: cleanPhotoPage = isClean && isCleanPhotoPage(currentSlide?.templateSlideType) ? currentSlide.templateSlideType as CleanPhotoPage : null;
   /** The picture keys a clean picture page fills, in order (an emptied middle one closes up). */
   $: cleanPhotoFilled = cleanPhotoPage ? CLEAN_PHOTO_KEYS.slice(0, CLEAN_PHOTO_LIMIT[cleanPhotoPage]).filter((key) => Boolean(currentSlide?.content?.[key])) : [];
   $: cleanPhotoCount = Math.max(1, cleanPhotoFilled.length);
-  $: cleanPhotoArrange = photoArrangeOf(currentSlide?.content?.photoArrange, cleanPhotoCount);
+  $: cleanPhotoArrange = photoArrangeOf(currentSlide?.content?.photoArrange, cleanPhotoCount, cleanPhotoPage);
   $: cleanPhotoSplit = photoSplitOf(currentSlide?.content?.photoSplit);
   // "Produk": a product photo with its name, a short description and a price line.
   $: cleanProductPage = isClean && currentSlide?.templateSlideType === "product";
+  // Event pages (Sampul event, Momen, Angka event, Sorotan, Rundown).
+  $: cleanEventPage = isClean && isCleanEventPage(currentSlide?.templateSlideType) ? currentSlide.templateSlideType : null;
+  /** Angka event's numbers as stored (value + label rows). */
+  $: eventStats = (Array.isArray(currentSlide?.content?.stats) ? currentSlide.content.stats : []) as Array<{ value?: string; label?: string }>;
+  function setEventStats(next: Array<{ value?: string; label?: string }>) {
+    if (!currentSlide) return;
+    currentSlide.content = { ...currentSlide.content, stats: next.slice(0, EVENT_STATS_MAX).map((stat) => ({ value: String(stat.value || ""), label: String(stat.label || "") })) };
+    void handleUpdateSlideContent();
+  }
   /** Kutipan pages that draw their text between curly marks ("Tanda kutip" turns them off). */
   $: cleanQuotePage = isClean && (ownLookStyle?.cleanLayout || cleanLayout) === "kutipan" && ["cover", "textImage"].includes(currentSlide?.templateSlideType);
   /** The cover's field names: Ngobrolin foto layouts, the Mokultur kit or the clean pair, else the generic ones. */
@@ -465,7 +474,7 @@
     type: `layer:${page.id}`, label: page.name, description: "Desain halaman dari template",
     input: currentSlide ? editorialInput({ id: `preview-${page.id || "main"}`, templateSlideType: "cover", content: { ...currentSlide.content, layerPage: page.id }, styleOverrides: {} }) : null,
   })) : addSlideOpen ? addSlideLayouts.map((layout) => ({
-    type: layout.type, label: layout.label, description: layout.description,
+    type: layout.type, label: layout.label, description: layout.description, group: layout.group,
     input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: previewSeed(layout.seed(currentSlide.content || {}), layout.type), styleOverrides: currentSlide.styleOverrides || {} }) : null,
   })) : [];
 
@@ -475,11 +484,18 @@
       ...content,
       // Picture pages show their split with the open page's photo twice.
       ...(isCleanPhotoPage(type) && content.image && !content.secondaryImage ? { secondaryImage: content.image } : {}),
+      // Rekap foto shows its mosaic: the open page's photo in all four places.
+      ...(type === "eventRecap" && content.image ? { tertiaryImage: content.tertiaryImage || content.image, quaternaryImage: content.quaternaryImage || content.image, heading: content.heading || "Rekap malam **konser**" } : {}),
       ...("heading" in content && !content.heading ? { heading: "Judul halaman" } : {}),
       ...("body" in content && !content.body ? { body: "Isi singkat halaman ini, satu atau dua kalimat." } : {}),
       ...("quote" in content && !content.quote ? { quote: "Kutipan singkat tampil di sini", author: "Nama" } : {}),
       // The clean design's own pages read as themselves (after the generic words above).
       ...(type === "textPhotos" && !content.heading ? { heading: "Teks singkat di atas **gambar**" } : {}),
+      ...(type === "eventCover" ? { heading: content.heading || "Nama **Event** 2026", eventDate: content.eventDate || "1–3 November", eventPlace: content.eventPlace || "Nama venue" } : {}),
+      ...(type === "eventMoment" ? { momentLabel: content.momentLabel || "Hari 1 · 19.40", heading: content.heading || "Momen paling **seru** hari ini." } : {}),
+      ...(type === "eventStats" ? { heading: content.heading || "Hari pertama dalam **angka**", stats: [{ value: "12.400", label: "pengunjung" }, { value: "86", label: "booth" }], body: "" } : {}),
+      ...(type === "eventSpotlight" ? { image: content.image || currentSlide?.content?.image || "", heading: content.heading || "Nama cosplayer", body: content.body || "Cosplay karakter dari judul favorit.", handle: content.handle || "@akun" } : {}),
+      ...(type === "eventRundown" ? { heading: content.heading || "Rundown hari 1", body: content.body || "10.00 Pintu dibuka\n13.00 Lomba cosplay\n16.00 Meet & greet\n19.00 Konser penutup" } : {}),
       ...(type === "product" ? { image: content.image || currentSlide?.content?.image || "", heading: content.heading || "Nama produk", body: content.body || "Deskripsi singkat produk, satu atau dua kalimat.", productInfo: content.productInfo || "Rp 249.000" } : {}),
     };
   }
@@ -700,7 +716,7 @@
       const area = cleanPhotoArea(cleanPhotoPage);
       const at = cleanPhotoFilled.indexOf(key as (typeof CLEAN_PHOTO_KEYS)[number]);
       const count = at < 0 ? Math.min(cleanPhotoFilled.length + 1, CLEAN_PHOTO_LIMIT[cleanPhotoPage]) : cleanPhotoCount;
-      const cell = cleanPhotoGrid(count, photoArrangeOf(currentSlide?.content?.photoArrange, count), cleanPhotoSplit).cells[at < 0 ? count - 1 : at];
+      const cell = cleanPhotoGrid(count, photoArrangeOf(currentSlide?.content?.photoArrange, count, cleanPhotoPage), cleanPhotoSplit).cells[at < 0 ? count - 1 : at];
       return cell ? (area.width * cell.w) / (area.height * cell.h) : 4 / 5;
     }
     if (nkFoto) return ngobrolinPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
@@ -708,6 +724,10 @@
     if (type === "fullImage") return 4 / 5;
     // "Produk": the photo over the texts, about 908 × 700 export px.
     if (cleanProductPage) return 908 / 700;
+    // Event pages: the photo over the name or story, or beside Sorotan's texts (56% of the width).
+    if (cleanEventPage === "eventCover") return 908 / 640;
+    if (cleanEventPage === "eventMoment") return 908 / 760;
+    if (cleanEventPage === "eventSpotlight") return 486 / 1000;
     if (type === "twoImage") return 982 / 430;
     if (type === "grid4") return 485 / 400;
     if (type === "quote") return 1;
@@ -721,6 +741,8 @@
     grid4: [{ key: "image", label: "Foto 1" }, { key: "secondaryImage", label: "Foto 2" }, { key: "tertiaryImage", label: "Foto 3" }, { key: "quaternaryImage", label: "Foto 4" }],
     imageCaption: [{ key: "image", label: "Foto" }],
     product: [{ key: "image", label: "Foto produk" }],
+    eventCover: [{ key: "image", label: "Foto event" }], eventMoment: [{ key: "image", label: "Foto momen" }],
+    eventSpotlight: [{ key: "image", label: "Foto (potret)" }], eventStats: [], eventRundown: [],
     quote: [{ key: "image", label: "Foto pembicara (opsional)", removable: true }],
     textOnly: [], closing: [],
   };
@@ -1360,14 +1382,72 @@
               <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isMokulturKit ? "Follow @mokultur" : isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
-            {:else if currentSlide.templateSlideType === "textPhotos"}
-              <label for="slide-photos-badge" class="ins-label" data-task="kategori">Kategori (opsional)
-                <input id="slide-photos-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder="Contoh: Kata Mereka" class="{ui.input}" />
+            {:else if currentSlide.templateSlideType === "textPhotos" || currentSlide.templateSlideType === "eventRecap"}
+              <label for="slide-photos-badge" class="ins-label" data-task="kategori">{currentSlide.templateSlideType === "eventRecap" ? "Label (opsional)" : "Kategori (opsional)"}
+                <input id="slide-photos-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={currentSlide.templateSlideType === "eventRecap" ? "Rekap" : "Contoh: Kata Mereka"} class="{ui.input}" />
               </label>
-              <TitleField id="slide-photos-text" label="Teks di atas gambar" rows={3} maxLength={220}
+              <TitleField id="slide-photos-text" label={currentSlide.templateSlideType === "eventRecap" ? "Judul (opsional)" : "Teks di atas gambar"} rows={currentSlide.templateSlideType === "eventRecap" ? 2 : 3} maxLength={currentSlide.templateSlideType === "eventRecap" ? 110 : 220}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
-                emphasis="huruf tebal" hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
+                emphasis="huruf tebal" hint={currentSlide.templateSlideType === "eventRecap" ? "Contoh: Malam terakhir **Kultur Fest**. Kosongkan supaya fotonya lebih besar; kredit fotografer di Sumber." : "Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."}
                 advanced={design ? titleAdvanced : undefined} />
+            {:else if cleanEventPage}
+              {#if cleanEventPage === "eventMoment"}
+                <label for="slide-event-label" class="ins-label" data-task="kategori">Label momen
+                  <input id="slide-event-label" type="text" maxlength="60" value={currentSlide.content.momentLabel || ""} on:input={(event) => updateSlideField("momentLabel", event.currentTarget.value)} placeholder="Hari 1 · 19.40 · Main Stage" class="{ui.input}" />
+                  <span class="text-muted-foreground text-xs">Tampil di pojok kiri bawah foto. Kosongkan kalau tidak perlu.</span>
+                </label>
+                <TitleField id="slide-event-text" label="Cerita momen" rows={3} maxLength={200}
+                  value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
+                  emphasis="huruf tebal" hint="Satu atau dua kalimat. Tulis **kata** untuk menebalkan."
+                  advanced={design ? titleAdvanced : undefined} />
+              {:else}
+                <label for="slide-event-badge" class="ins-label" data-task="kategori">{cleanEventPage === "eventCover" ? "Label di foto" : "Label (opsional)"}
+                  <input id="slide-event-badge" type="text" maxlength="40" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={cleanEventPage === "eventCover" ? "Liputan" : cleanEventPage === "eventSpotlight" ? "Cosplayer" : "Hari 1"} class="{ui.input}" />
+                  {#if cleanEventPage === "eventCover"}<span class="text-muted-foreground text-xs">Tampil dengan titik merah di pojok foto, seperti siaran langsung.</span>{/if}
+                </label>
+                <TitleField id="slide-event-name" label={cleanEventPage === "eventCover" ? "Nama event" : cleanEventPage === "eventSpotlight" ? "Nama" : "Judul"} rows={2} maxLength={cleanEventPage === "eventSpotlight" ? 60 : 110}
+                  value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
+                  emphasis="huruf tebal" hint={cleanEventPage === "eventCover" ? "Contoh: Kultur Fest 2026: **Tiga Hari** Penuh Cosplay." : cleanEventPage === "eventStats" ? "Contoh: Hari pertama dalam **angka**." : cleanEventPage === "eventRundown" ? "Contoh: Rundown **Minggu**." : "Nama panggung atau nama asli."}
+                  advanced={design ? titleAdvanced : undefined} />
+                {#if cleanEventPage === "eventCover"}
+                  <label for="slide-event-date" class="ins-label" data-task="teks">Tanggal
+                    <input id="slide-event-date" type="text" maxlength="60" value={currentSlide.content.eventDate || ""} on:input={(event) => updateSlideField("eventDate", event.currentTarget.value)} placeholder="1–3 November 2026" class="{ui.input}" />
+                  </label>
+                  <label for="slide-event-place" class="ins-label" data-task="teks">Lokasi
+                    <input id="slide-event-place" type="text" maxlength="70" value={currentSlide.content.eventPlace || ""} on:input={(event) => updateSlideField("eventPlace", event.currentTarget.value)} placeholder="JIExpo Kemayoran, Jakarta" class="{ui.input}" />
+                  </label>
+                {:else if cleanEventPage === "eventStats"}
+                  <div class="ins-label" data-task="teks">
+                    <span class="ins-label-row"><span>Angka</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{eventStats.length}/{EVENT_STATS_MAX}</span></span>
+                    {#each eventStats as stat, index (index)}
+                      <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2">
+                        <input type="text" maxlength="12" class="{ui.input}" aria-label={`Angka ${index + 1}`} value={stat.value || ""} placeholder="12.400" on:input={(event) => setEventStats(eventStats.map((item, i) => i === index ? { ...item, value: event.currentTarget.value } : item))} />
+                        <input type="text" maxlength="40" class="{ui.input}" aria-label={`Keterangan angka ${index + 1}`} value={stat.label || ""} placeholder="pengunjung" on:input={(event) => setEventStats(eventStats.map((item, i) => i === index ? { ...item, label: event.currentTarget.value } : item))} />
+                        <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Hapus angka ${index + 1}`} on:click={() => setEventStats(eventStats.filter((_, i) => i !== index))}><Icon name="close" size={15} /></button>
+                      </div>
+                    {/each}
+                    {#if eventStats.length < EVENT_STATS_MAX}
+                      <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={() => setEventStats([...eventStats, { value: "", label: "" }])}><Icon name="plus" size={14} />Tambah angka</button>
+                    {/if}
+                    <span class="text-muted-foreground text-xs">Angka pendek lebih kuat: 12.400, 86, 6 jam.</span>
+                  </div>
+                  <label for="slide-event-note" class="ins-label" data-task="teks">Catatan (opsional)
+                    <textarea id="slide-event-note" rows="2" maxlength="160" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder="Angka sementara dari panitia." class="{ui.textarea}"></textarea>
+                  </label>
+                {:else if cleanEventPage === "eventSpotlight"}
+                  <label for="slide-event-desc" class="ins-label" data-task="teks">Keterangan
+                    <textarea id="slide-event-desc" rows="3" maxlength="200" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder="Cosplay Mihono Bourbon dari Umamusume." class="{ui.textarea}"></textarea>
+                  </label>
+                  <label for="slide-event-handle" class="ins-label" data-task="teks">Akun (opsional)
+                    <input id="slide-event-handle" type="text" maxlength="40" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder="@akun" class="{ui.input}" />
+                  </label>
+                {:else if cleanEventPage === "eventRundown"}
+                  <label for="slide-event-rows" class="ins-label" data-task="teks">Acara
+                    <textarea id="slide-event-rows" rows="7" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder={"10.00 Pintu dibuka\n13.00–15.00 Lomba cosplay\n19.00 Konser penutup"} class="{ui.textarea}"></textarea>
+                    <span class="text-muted-foreground text-xs">Satu baris per acara, mulai dengan jam (10.00 atau 13.00–15.00). Maksimal 10 baris.</span>
+                  </label>
+                {/if}
+              {/if}
             {:else if currentSlide.templateSlideType === "product"}
               <label for="slide-product-badge" class="ins-label" data-task="kategori">Kategori (opsional)
                 <input id="slide-product-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder="Contoh: Merch" class="{ui.input}" />
@@ -1539,13 +1619,13 @@
                 <div class="ins-label">
                   <span id="clean-photo-arrange">Susunan gambar</span>
                   <div class="seg" role="group" aria-labelledby="clean-photo-arrange">
-                    {#each [{ id: "rows", name: "Atas–bawah" }, { id: "grid", name: cleanPhotoFilled.length === 2 ? "Kiri–kanan" : "Grid" }] as option (option.id)}
+                    {#each [...(cleanPhotoPage === "eventRecap" && cleanPhotoFilled.length >= 3 ? [{ id: "mosaic", name: "Mosaik" }] : []), { id: "rows", name: "Atas–bawah" }, { id: "grid", name: cleanPhotoFilled.length === 2 ? "Kiri–kanan" : "Grid" }] as option (option.id)}
                       <button type="button" aria-pressed={cleanPhotoArrange === option.id} on:click={() => setSlideContent({ photoArrange: option.id as CleanPhotoArrange })}>{option.name}</button>
                     {/each}
                   </div>
                 </div>
                 <label class="ins-label">
-                  <span class="ins-label-row"><span>{cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{cleanPhotoSplit}%</span></span>
+                  <span class="ins-label-row"><span>{cleanPhotoArrange === "mosaic" ? (cleanPhotoGrid(cleanPhotoCount, "mosaic", cleanPhotoSplit).axis === "x" ? "Lebar foto utama" : "Tinggi foto utama") : cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{cleanPhotoSplit}%</span></span>
                   <input type="range" class={ui.range} aria-label="Pembagian gambar" min={PHOTO_SPLIT.min} max={PHOTO_SPLIT.max} step="1" value={cleanPhotoSplit}
                     on:change={(event) => setPhotoSplit(Number(event.currentTarget.value))} />
                   <span class="text-muted-foreground text-xs">Atau seret garis di antara gambar pada preview.</span>
@@ -1568,7 +1648,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage || cleanEventPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}

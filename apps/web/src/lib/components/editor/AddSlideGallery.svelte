@@ -4,7 +4,7 @@
   import EditorialPreview from "../EditorialPreview.svelte";
   import ScaledPreview from "../ScaledPreview.svelte";
 
-  type Choice = { type: string; label: string; description: string; input: EditorialInput | null };
+  type Choice = { type: string; label: string; description: string; input: EditorialInput | null; group?: string };
 
   /** "Tambah halaman": every layout this template offers, each shown with the current page's photo. */
   let {
@@ -20,6 +20,14 @@
     busy?: boolean;
     onPick: (type: string) => void;
   } = $props();
+
+  /** The general layouts first, then each group ("Event") under its own heading. */
+  let sections = $derived.by(() => {
+    const order: string[] = [];
+    for (const choice of choices) if (!order.includes(choice.group || "")) order.push(choice.group || "");
+    order.sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0));
+    return order.map((group) => ({ group, items: choices.filter((choice) => (choice.group || "") === group) }));
+  });
 </script>
 
 <Dialog.Root bind:open>
@@ -28,8 +36,10 @@
       <Dialog.Title>Tambah halaman</Dialog.Title>
       <Dialog.Description>Pilih layout. Halaman baru masuk setelah halaman yang sedang dibuka, dengan fotonya.</Dialog.Description>
     </Dialog.Header>
+    {#each sections as section (section.group)}
+    {#if section.group}<h3 class="text-muted-foreground -mb-1 text-xs font-semibold tracking-wide uppercase">{section.group}</h3>{/if}
     <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {#each choices as choice (choice.type)}
+      {#each section.items as choice (choice.type)}
         <li>
           <button type="button" class="slide-choice" disabled={busy} onclick={() => onPick(choice.type)}>
             <span class="slide-choice__thumb" style:aspect-ratio={ratio} aria-hidden="true">
@@ -45,6 +55,7 @@
         </li>
       {/each}
     </ul>
+    {/each}
   </Dialog.Content>
 </Dialog.Root>
 

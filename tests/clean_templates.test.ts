@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { CLEAN_TEMPLATES, IMAGE_DESIGNS, cleanPhotoGrid, cleanTextDefaults, getBuiltInTemplateDefaults, imageDesignForTemplate, photoArrangeOf, photoSplitOf, renderImageSlideHtml, slideEditorialCopy, templatePreviewSample, templateRegistry, validateEditorialStyleOverrides } from "../packages/template-engine/src";
+import { CLEAN_TEMPLATES, IMAGE_DESIGNS, cleanPageNeedsPhoto, parseRundownLine, cleanPhotoGrid, cleanTextDefaults, getBuiltInTemplateDefaults, imageDesignForTemplate, photoArrangeOf, photoSplitOf, renderImageSlideHtml, slideEditorialCopy, templatePreviewSample, templateRegistry, validateEditorialStyleOverrides } from "../packages/template-engine/src";
 
 const style = (id: string) => { const d = getBuiltInTemplateDefaults(id) as any; return { ...d, ...(d.editorialStyle || {}) }; };
 const render = (id: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
@@ -232,5 +232,84 @@ describe("Kutipan + Gambar: Tanda kutip and Produk", () => {
     expect(styled).toContain(".pdesc{color:#123456!important}");
     expect(styled).not.toContain(".pic{height:calc(");
     expect(cleanTextDefaults("kutipan", "#F1FF32", "product").headline.fontSize).toBe(56);
+  });
+});
+
+describe("Kutipan + Gambar event pages", () => {
+  const kutipan = style("tmpl_mokultur_kutipan_gambar");
+  const draw = (slideType: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
+    renderImageSlideHtml({ design: "clean", slideType, content, images, style: kutipan, logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any, ...extra } as any);
+
+  it("are page types of the clean templates; three need their photo", () => {
+    const types = templateRegistry.get("tmpl_mokultur_kutipan_gambar")?.slideTypes || {};
+    expect(["eventCover", "eventMoment", "eventStats", "eventSpotlight", "eventRundown"].map((type) => types[type]?.name)).toEqual(["Sampul event", "Momen", "Angka event", "Sorotan", "Rundown"]);
+    expect(["eventCover", "eventMoment", "eventSpotlight"].every((type) => cleanPageNeedsPhoto(type))).toBe(true);
+    expect(cleanPageNeedsPhoto("eventStats") || cleanPageNeedsPhoto("eventRundown") || cleanPageNeedsPhoto("cover")).toBe(false);
+  });
+
+  it("Sampul event: the live chip on the photo, the name, date and venue", () => {
+    const html = draw("eventCover", { badge: "Liputan", heading: "Kultur Fest **2026**", eventDate: "1–3 Nov", eventPlace: "JIExpo" }, { primary: "/e.jpg" });
+    expect(html).toContain('<span class="tag category echip"><i aria-hidden="true"></i>Liputan</span>');
+    expect(html).toContain('<h2 class="ename headline">Kultur Fest <strong>2026</strong></h2>');
+    expect(html).toContain('<span class="elabel">Tanggal</span><span class="evalue summary">1–3 Nov</span>');
+    expect(html).toContain('<span class="elabel">Lokasi</span><span class="evalue summary">JIExpo</span>');
+    expect(draw("eventCover", { heading: "x" }, { primary: "/e.jpg" })).not.toContain('class="einfo"');
+  });
+
+  it("Momen: the label chip low on the photo and the story under it", () => {
+    const html = draw("eventMoment", { momentLabel: "Hari 1 · 19.40", heading: "Satu hall **nyanyi**" }, { primary: "/m.jpg" });
+    expect(html).toContain('<span class="tag category echip echip--low">Hari 1 · 19.40</span>');
+    expect(html).toContain('<p class="etext headline">Satu hall <strong>nyanyi</strong></p>');
+  });
+
+  it("Angka event: up to four numbers with their labels and the note", () => {
+    const html = draw("eventStats", { heading: "Dalam angka", stats: [{ value: "12.400", label: "pengunjung" }, { value: "86", label: "booth" }, { value: "", label: "" }, { value: "6 jam", label: "antre" }, { value: "1", label: "lebih" }, { value: "2", label: "lagi" }], body: "Sementara" });
+    expect(html).toContain('class="estats estats--4"');
+    expect(html).toContain('<strong class="enum"><span>12.400</span></strong><span class="estat-label">pengunjung</span>');
+    expect(html).not.toContain(">lagi<");
+    expect(html).toContain('<p class="pdesc summary">Sementara</p>');
+    expect(draw("eventStats", { heading: "x", stats: "bukan daftar" })).not.toContain('class="estats');
+  });
+
+  it("Sorotan: the portrait photo beside the label, name, description and account", () => {
+    const html = draw("eventSpotlight", { badge: "Cosplayer", heading: "Rani", body: "Cosplay Bourbon", handle: "@rani" }, { primary: "/c.jpg" });
+    expect(html).toContain('<div class="espot"><div class="pgrid pgrid--spot">');
+    expect(html).toContain('<span class="tag category">Cosplayer</span>');
+    expect(html).toContain('<span class="pinfo">@rani</span>');
+  });
+
+  it("Rundown: one row per line, the time marked when the line starts with one", () => {
+    expect(parseRundownLine("13.00–15.00 Lomba cosplay")).toEqual({ time: "13.00–15.00", activity: "Lomba cosplay" });
+    expect(parseRundownLine("After party")).toEqual({ time: "", activity: "After party" });
+    const html = draw("eventRundown", { heading: "Rundown", body: "10.00 Pintu dibuka\n\nAfter party" });
+    expect(html).toContain('<li><span class="etime"><b>10.00</b></span><span class="eact summary">Pintu dibuka</span></li>');
+    expect(html).toContain('<li><span class="etime"></span><span class="eact summary">After party</span></li>');
+  });
+
+  it("Rekap foto: a label and title over a mosaic of up to four photos", () => {
+    const four = draw("eventRecap", { badge: "Rekap", heading: "Malam **terakhir**" }, { primary: "/a.jpg", secondary: "/b.jpg", tertiary: "/c.jpg", quaternary: "/d.jpg" });
+    expect(four).toContain('class="clean clean-kutipan clean-photos clean-eventRecap"');
+    expect(four).toContain('<span class="tag category">Rekap</span>');
+    expect(four).toContain('<p class="ptext headline">Malam <strong>terakhir</strong></p>');
+    expect(four).toContain("grid-template-columns:1fr 1fr 1fr;grid-template-rows:50fr 50fr");
+    expect(four).toContain("pic--wide");
+    const three = draw("eventRecap", {}, { primary: "/a.jpg", secondary: "/b.jpg", tertiary: "/c.jpg" });
+    expect(three).toContain("grid-template-columns:50fr 50fr;grid-template-rows:1fr 1fr");
+    expect(three).toContain("pic--tall");
+    // Two photos sit side by side; a chosen arrangement wins.
+    expect(draw("eventRecap", {}, { primary: "/a.jpg", secondary: "/b.jpg" })).toContain("grid-template-columns:50fr 50fr;grid-template-rows:1fr");
+    expect(draw("eventRecap", { photoArrange: "rows" }, { primary: "/a.jpg", secondary: "/b.jpg", tertiary: "/c.jpg" })).toContain("grid-template-columns:1fr;grid-template-rows:50fr 25fr 25fr");
+    expect(photoArrangeOf("mosaic", 2)).toBe("grid");
+    expect(photoArrangeOf(undefined, 4, "eventRecap")).toBe("mosaic");
+    expect(cleanPhotoGrid(3, "mosaic", 60)).toMatchObject({ axis: "x", tall: true, cells: [{ w: 0.6, h: 1 }, { w: 0.4, h: 0.5 }, { w: 0.4, h: 0.5 }] });
+    expect(cleanPageNeedsPhoto("eventRecap")).toBe(true);
+    expect(templateRegistry.get("tmpl_mokultur_kutipan_gambar")?.slideTypes?.eventRecap?.name).toBe("Rekap foto");
+  });
+
+  it("takes Tipografi on its own texts and leaves other pages' HTML alone", () => {
+    const html = draw("eventCover", { heading: "x", eventDate: "1 Nov" }, { primary: "/e.jpg" }, { style: { ...kutipan, headline: { fontSize: 70 }, summary: { color: "#123456" } } });
+    expect(html).toContain(".ename,.etext{font-size:calc(var(--k, 1) * 6.4815cqw)!important}");
+    expect(html).toContain(".evalue,.pdesc,.eact{color:#123456!important}");
+    expect(render("tmpl_mokultur_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" })).not.toContain(".ename");
   });
 });

@@ -26,13 +26,19 @@ import { editorialFontCss } from "./editorial-style";
  * dragged; the document posts the new split (PHOTO_SPLIT_MESSAGE) and the editor saves it.
  */
 export * from "./clean-templates";
-import { CLEAN_PHOTO_LIMIT, CLEAN_TEMPLATES, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoGrid, isCleanPhotoPage, photoArrangeOf, photoSplitOf, type CleanLayout } from "./clean-templates";
+import { CLEAN_PHOTO_LIMIT, CLEAN_TEMPLATES, EVENT_STATS_MAX, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoGrid, isCleanEventPage, isCleanPhotoPage, parseRundownLine, photoArrangeOf, photoSplitOf, type CleanLayout } from "./clean-templates";
 
 const asset = (key: string, label: string, required = false) => ({ key, label, type: "asset" as const, ...(required ? { required: true } : {}) });
 /** The picture pages' slide types (added from "Tambah halaman"). */
 const CLEAN_PHOTO_SLIDE_TYPES = {
   photos: { type: "photos", name: "Gambar saja", description: "One or two pictures, stacked or side by side; no text.", defaultContent: { image: "", secondaryImage: "", source: "" }, fields: [asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), { key: "source", label: "Source Attribution", type: "text" as const }] },
   product: { type: "product", name: "Produk", description: "A product photo with its name, a short description and an optional price line.", defaultContent: { badge: "", heading: "", body: "", productInfo: "", image: "", source: "" }, fields: [asset("image", "Foto produk", true), { key: "heading", label: "Nama produk", type: "text" as const }, { key: "body", label: "Deskripsi singkat", type: "textarea" as const }, { key: "productInfo", label: "Harga / info", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
+  eventCover: { type: "eventCover", name: "Sampul event", description: "An event photo with a live chip, the event name, its date and venue.", defaultContent: { badge: "Liputan", heading: "", eventDate: "", eventPlace: "", image: "", source: "" }, fields: [asset("image", "Foto event", true), { key: "heading", label: "Nama event", type: "text" as const }, { key: "eventDate", label: "Tanggal", type: "text" as const }, { key: "eventPlace", label: "Lokasi", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
+  eventRecap: { type: "eventRecap", name: "Rekap foto", description: "An event's photos afterwards: a label and title over a mosaic of up to four.", defaultContent: { badge: "Rekap", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Judul", type: "text" as const }, asset("image", "Foto 1", true), asset("secondaryImage", "Foto 2"), asset("tertiaryImage", "Foto 3"), asset("quaternaryImage", "Foto 4"), { key: "source", label: "Source Attribution", type: "text" as const }] },
+  eventMoment: { type: "eventMoment", name: "Momen", description: "A moment: photo with a time chip and a short story.", defaultContent: { momentLabel: "", heading: "", image: "", source: "" }, fields: [asset("image", "Foto momen", true), { key: "momentLabel", label: "Label momen", type: "text" as const }, { key: "heading", label: "Cerita", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
+  eventStats: { type: "eventStats", name: "Angka event", description: "Up to four big numbers with their labels.", defaultContent: { badge: "", heading: "", stats: [], body: "", source: "" }, fields: [{ key: "heading", label: "Judul", type: "text" as const }, { key: "body", label: "Catatan", type: "textarea" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
+  eventSpotlight: { type: "eventSpotlight", name: "Sorotan", description: "A cosplayer or guest: portrait photo beside name, description and account.", defaultContent: { badge: "Cosplayer", heading: "", body: "", handle: "", image: "", source: "" }, fields: [asset("image", "Foto", true), { key: "heading", label: "Nama", type: "text" as const }, { key: "body", label: "Keterangan", type: "textarea" as const }, { key: "handle", label: "Akun", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
+  eventRundown: { type: "eventRundown", name: "Rundown", description: "Times and activities, one per line.", defaultContent: { badge: "", heading: "", body: "", source: "" }, fields: [{ key: "heading", label: "Judul", type: "text" as const }, { key: "body", label: "Acara", type: "textarea" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
   textPhotos: { type: "textPhotos", name: "Teks + gambar", description: "A text above one to four pictures.", defaultContent: { badge: "", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Heading", type: "text" as const }, asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), asset("tertiaryImage", "Gambar 3"), asset("quaternaryImage", "Gambar 4"), { key: "source", label: "Source Attribution", type: "text" as const }] },
 };
 
@@ -80,6 +86,8 @@ export interface CleanInput {
   photoArrange?: string;
   /** "Produk" pages: the price or availability line under the description. */
   productInfo?: string;
+  /** Event pages: Sampul event's date and venue, Momen's chip, Sorotan's account, Angka event's numbers. */
+  event?: { date?: string; place?: string; label?: string; handle?: string; stats?: Array<{ value?: string; label?: string }> };
   style?: Record<string, any>;
   imageSlots?: boolean;
   slideId?: string;
@@ -108,6 +116,8 @@ const SELECTORS = {
 const PHOTO_SELECTORS = { ...SELECTORS, headline: ".ptext", media: ".pgrid" } as const;
 /** Product pages: the name, the description and the photo. */
 const PRODUCT_SELECTORS = { ...SELECTORS, headline: ".pname", summary: ".pdesc", media: ".pgrid" } as const;
+/** Event pages: the name or story, the second texts (date and venue, description, activities) and the photo. */
+const EVENT_SELECTORS = { ...SELECTORS, headline: ".ename,.etext", summary: ".evalue,.pdesc,.eact", media: ".pgrid,.espot" } as const;
 
 export function renderCleanHtml(input: CleanInput): string {
   const style = input.style || {};
@@ -149,6 +159,7 @@ export function renderCleanHtml(input: CleanInput): string {
     : `<div class="pic photo pic--empty ${cls}"${slideSlotAttrs(slots, key, label, true, key === "secondaryImage" ? { optional: true } : {})}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span>${label}</span>`}</div>`;
   const photoPage = isCleanPhotoPage(input.slideType) ? input.slideType : null;
   const productPage = input.slideType === "product";
+  const eventPage = isCleanEventPage(input.slideType) ? input.slideType : null;
 
   let body: string;
   let splitScript = "";
@@ -163,29 +174,63 @@ export function renderCleanHtml(input: CleanInput): string {
     const filled = all.filter((photo) => photo.url);
     const shown = filled.length ? filled : all.slice(0, 1);
     const label = (key: string) => `Gambar ${all.findIndex((photo) => photo.key === key) + 1}`;
-    const grid = cleanPhotoGrid(shown.length, photoArrangeOf(input.photoArrange, shown.length), photoSplitOf(input.photoSplit));
+    const grid = cleanPhotoGrid(shown.length, photoArrangeOf(input.photoArrange, shown.length, photoPage), photoSplitOf(input.photoSplit));
     // In the editor the next empty slot is a "+ Gambar n" button over the area's lower right.
     const next = filled.length && filled.length < all.length ? all.find((photo) => !photo.url) : undefined;
     const add = next ? imageSlotAddRow(slideSlotAddButton(slots, next.key, label(next.key)), "position:absolute;right:2%;bottom:2%;z-index:3") : "";
     // The split line (editor only, two pictures or more): drag it to share the area differently.
     const handle = slots.on && grid.axis ? `<div class="psplit psplit--${grid.axis}" role="separator" aria-orientation="${grid.axis === "y" ? "horizontal" : "vertical"}" aria-label="Seret untuk mengubah pembagian gambar" aria-valuenow="${photoSplitOf(input.photoSplit)}" aria-valuemin="${PHOTO_SPLIT.min}" aria-valuemax="${PHOTO_SPLIT.max}"><span>${photoSplitOf(input.photoSplit)}%</span></div>` : "";
     if (handle) splitScript = PHOTO_SPLIT_SCRIPT;
-    const cells = shown.map((photo, index) => picture(photo.key, photo.url, photo.x, photo.y, label(photo.key), grid.wide && index === 0 ? "pic--wide" : "")).join("");
+    const cells = shown.map((photo, index) => picture(photo.key, photo.url, photo.x, photo.y, label(photo.key), index > 0 ? "" : grid.wide ? "pic--wide" : grid.tall ? "pic--tall" : "")).join("");
     // The editor's split line reads its slide, axis and tracks from here.
     const splitData = handle ? ` data-slide="${esc(slots.slideId || "")}" data-split-axis="${grid.axis}" data-split-tracks="${grid.tracks}"` : "";
     const pictures = `<div class="pgrid" style="grid-template-columns:${grid.columns};grid-template-rows:${grid.rows}"${splitData}>${cells}${handle}${add}</div>`;
-    const text = photoPage === "textPhotos" && headline ? `<p class="ptext headline">${formatEditorialText(headline)}</p>` : "";
+    // Teks + gambar and Rekap foto carry a label and a text above the pictures.
+    const withText = photoPage !== "photos";
+    const text = withText && headline ? `<p class="ptext headline">${formatEditorialText(headline)}</p>` : "";
     const inset = judul ? 108 : 86;
     const logoBottom = judul ? 172 : 128;
-    const top = logos ? logoBottom + (photoPage === "photos" ? 48 : 78) : inset;
-    body = `<main class="clean ${judul ? "clean-judul" : "clean-kutipan"} clean-photos" data-design="clean">
+    const top = logos ? logoBottom + (!withText || (!text && !tag) ? 48 : 78) : inset;
+    body = `<main class="clean ${judul ? "clean-judul" : "clean-kutipan"} clean-photos${photoPage === "eventRecap" ? " clean-eventRecap" : ""}" data-design="clean">
       ${logos ? `<div class="logos ${judul ? "logos--judul" : "logos--kutipan"}">${logos}</div>` : ""}
       <div class="fitbox" style="left:${u(inset)};right:${u(inset)};top:${u(top)};bottom:${u(96)};justify-content:flex-start"><div class="fit-inner pcol">
-        ${photoPage === "textPhotos" ? tag : ""}
+        ${withText ? tag : ""}
         ${text}
         ${pictures}
         ${source ? `<p class="credit-line source">${esc(source)}</p>` : ""}
       </div></div>
+    </main>`;
+  } else if (eventPage) {
+    const ev = input.event || {};
+    const inset = judul ? 108 : 86;
+    const top = logos ? (judul ? 172 : 128) + 48 : inset;
+    const name = headline ? `<h2 class="ename headline">${formatEditorialText(headline)}</h2>` : "";
+    const credit = source ? `<p class="credit-line source">${esc(source)}</p>` : "";
+    const photo = (cls: string, label: string, chip = "") => `<div class="pgrid ${cls}">${picture("image", input.imageUrl, input.cropX, input.cropY, label)}${chip}</div>`;
+    let inner: string;
+    if (eventPage === "eventCover") {
+      // The category is the live chip on the photo ("● Liputan").
+      const chip = badge ? `<span class="tag category echip"><i aria-hidden="true"></i>${esc(badge)}</span>` : "";
+      const info = ([["Tanggal", ev.date], ["Lokasi", ev.place]] as const).filter(([, value]) => (value || "").trim())
+        .map(([label, value]) => `<div><span class="elabel">${label}</span><span class="evalue summary">${esc((value || "").trim())}</span></div>`).join("");
+      inner = `${photo("pgrid--event", "Foto event", chip)}${name}${info ? `<div class="einfo">${info}</div>` : ""}${credit}`;
+    } else if (eventPage === "eventMoment") {
+      const label = (ev.label || "").trim();
+      inner = `${photo("pgrid--event", "Foto momen", label ? `<span class="tag category echip echip--low">${esc(label)}</span>` : "")}${headline ? `<p class="etext headline">${formatEditorialText(headline)}</p>` : ""}${credit}`;
+    } else if (eventPage === "eventSpotlight") {
+      const handle = (ev.handle || "").trim();
+      inner = `<div class="espot">${photo("pgrid--spot", "Foto")}<div class="espot-text">${tag}${name}${summary ? `<p class="pdesc summary">${esc(summary)}</p>` : ""}${handle ? `<p class="pinfo-row"><span class="pinfo">${esc(handle)}</span></p>` : ""}</div></div>${credit}`;
+    } else if (eventPage === "eventStats") {
+      const stats = (ev.stats || []).map((stat) => ({ value: String(stat?.value || "").trim(), label: String(stat?.label || "").trim() })).filter((stat) => stat.value || stat.label).slice(0, EVENT_STATS_MAX);
+      const cells = stats.map((stat) => `<div class="estat"><strong class="enum"><span>${esc(stat.value)}</span></strong>${stat.label ? `<span class="estat-label">${esc(stat.label)}</span>` : ""}</div>`).join("");
+      inner = `${tag}${name}${cells ? `<div class="estats estats--${stats.length}">${cells}</div>` : ""}${summary ? `<p class="pdesc summary">${esc(summary)}</p>` : ""}${credit}`;
+    } else {
+      const rows = summary.split(/\n+/).map((line) => line.trim()).filter(Boolean).slice(0, 10).map(parseRundownLine);
+      inner = `${tag}${name}${rows.length ? `<ol class="erun">${rows.map((row) => `<li><span class="etime">${row.time ? `<b>${esc(row.time)}</b>` : ""}</span><span class="eact summary">${esc(row.activity)}</span></li>`).join("")}</ol>` : ""}${credit}`;
+    }
+    body = `<main class="clean ${judul ? "clean-judul" : "clean-kutipan"} clean-event clean-${eventPage}" data-design="clean">
+      ${logos ? `<div class="logos ${judul ? "logos--judul" : "logos--kutipan"}">${logos}</div>` : ""}
+      <div class="fitbox" style="left:${u(inset)};right:${u(inset)};top:${u(top)};bottom:${u(96)};justify-content:flex-start"><div class="fit-inner pcol">${inner}</div></div>
     </main>`;
   } else if (productPage) {
     // The product photo fills what the texts leave; a long description makes it shorter.
@@ -240,7 +285,7 @@ export function renderCleanHtml(input: CleanInput): string {
     </main>`;
   }
 
-  const overrides = designOverrideCss(style, photoPage ? PHOTO_SELECTORS : productPage ? PRODUCT_SELECTORS : SELECTORS);
+  const overrides = designOverrideCss(style, photoPage ? PHOTO_SELECTORS : productPage ? PRODUCT_SELECTORS : eventPage ? EVENT_SELECTORS : SELECTORS);
   const logoInset = judul ? 108 : 86;
   // The page's own choices, only where they differ from the design (so an untouched page is unchanged).
   const custom = [
@@ -249,7 +294,7 @@ export function renderCleanHtml(input: CleanInput): string {
     logoScale !== 1 ? `.logos{height:${u(64 * logoScale)}!important;gap:${u(24 * logoScale)}}.logos img{max-width:${u(360 * logoScale)}}` : "",
     logoPosition !== "left" ? `.logos{left:${u(logoInset)}!important;right:${u(logoInset)};justify-content:${logoPosition === "center" ? "center" : "flex-end"}}` : "",
     // Picture pages share their area by the split instead (Ukuran gambar does not apply).
-    size !== 1 && !photoPage && !productPage ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
+    size !== 1 && !photoPage && !productPage && !eventPage ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
     fadeHeight !== 410 && fadeHeight > 0 ? `.fade{top:${u(photoHeight + 10 - fadeHeight)};height:${u(fadeHeight)}}` : size !== 1 ? `.fade{top:${u(photoHeight - 400)}}` : "",
     frame !== 4 || hex(style.headline?.color) ? `.clean-kutipan .pic{border:${u(frame)} solid ${frameColor}}` : "",
     // Judul Foto's picture pages: frames only when a person sets one.
@@ -290,7 +335,7 @@ export function renderCleanHtml(input: CleanInput): string {
   .credit{position:absolute;right:${u(108)};top:${u(596)};max-width:${u(620)};font-size:${u(22)};line-height:1.3;font-weight:400;color:rgba(255,255,255,.55);text-align:right;z-index:2}
   .lead{font-size:${t(46)};line-height:1.25;font-weight:400;letter-spacing:-.02em;overflow-wrap:anywhere}
   .judul{font-size:${t(112)};line-height:1.04;font-weight:800;letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance}
-  .judul strong,.judul b{font-weight:800;color:${highlight}}${photoPage || productPage ? photoPageCss(highlight) : ""}${productPage ? productPageCss(highlight) : ""}
+  .judul strong,.judul b{font-weight:800;color:${highlight}}${photoPage || productPage || eventPage ? photoPageCss(highlight) : ""}${productPage || eventPage ? productPageCss(highlight) : ""}${eventPage ? eventPageCss(highlight) : ""}
   ${custom}
   ${overrides.css}
   </style>${imageSlotHead(slots.on)}</head><body>${body}${splitScript}
@@ -308,6 +353,9 @@ function photoPageCss(highlight: string): string {
   .ptext+.pgrid{margin-top:${t(40)}}
   .pgrid .pic{height:auto;min-height:0}
   .pgrid .pic--wide{grid-column:1 / -1}
+  .pgrid .pic--tall{grid-row:span 2}
+  .clean-eventRecap .ptext{font-size:${t(56)};line-height:1.08;font-weight:800;letter-spacing:-.03em;text-wrap:balance}
+  .clean-eventRecap .ptext+.pgrid{margin-top:${t(32)}}
   .clean-judul .pgrid .pic{border:0}
   .clean-photos .credit-line{margin-top:${t(16)}}
   .clean-judul .credit-line{color:rgba(255,255,255,.55)}
@@ -319,6 +367,49 @@ function photoPageCss(highlight: string): string {
   .psplit--x::before{top:0;bottom:0;left:50%;width:${u(6)};margin-left:${u(-3)}}
   .psplit span{position:relative;padding:${u(6)} ${u(16)};border-radius:999px;background:#141414;color:#fff;font:700 ${u(22)}/1.2 'Plus Jakarta Sans',Inter,Arial,sans-serif;box-shadow:0 ${u(4)} ${u(14)} rgba(0,0,0,.3)}
   .pgrid:hover .psplit::before,.psplit.is-dragging::before,.psplit:focus-visible::before{opacity:1}`;
+}
+
+/** Event pages' CSS (only in their documents). */
+function eventPageCss(highlight: string): string {
+  return `
+  .pgrid--event,.pgrid--spot{grid-template-rows:1fr}
+  .pgrid--event{min-height:${t(420)}}
+  .echip{position:absolute;left:${u(24)};top:${u(24)};z-index:2;display:inline-flex;align-items:center;gap:${u(10)};box-shadow:0 ${u(4)} ${u(16)} rgba(0,0,0,.18)}
+  .echip i{display:block;width:${u(14)};height:${u(14)};border-radius:50%;background:#E5372C}
+  .echip--low{top:auto;bottom:${u(24)}}
+  .ename{margin:${t(36)} 0 0;font-size:${t(84)};line-height:1.04;font-weight:800;letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance}
+  .tag-row+.ename{margin-top:0}
+  .clean-eventStats .ename,.clean-eventRundown .ename{font-size:${t(64)};line-height:1.08;letter-spacing:-.035em}
+  .clean-eventStats .ename:first-child,.clean-eventRundown .ename:first-child{margin-top:0}
+  .clean-eventSpotlight .ename{margin-top:0;font-size:${t(60)};line-height:1.08;letter-spacing:-.03em}
+  .clean-judul .ename strong,.clean-judul .etext strong{color:${highlight}}
+  .einfo{display:grid;grid-template-columns:1fr 1fr;gap:${u(32)};margin-top:${t(28)};padding-top:${t(22)};border-top:${u(4)} solid currentColor}
+  .einfo div{display:flex;flex-direction:column;gap:${t(6)};min-width:0}
+  .elabel{font-size:${u(20)};line-height:1.2;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A887F}
+  .evalue{font-size:${t(32)};line-height:1.25;font-weight:700;overflow-wrap:anywhere}
+  .etext{margin-top:${t(36)};font-size:${t(46)};line-height:1.25;font-weight:400;letter-spacing:-.02em;overflow-wrap:anywhere}
+  .etext strong,.etext b{font-weight:800}
+  .espot{display:grid;grid-template-columns:56fr 44fr;gap:${u(40)};flex:1 1 0;min-height:${t(520)}}
+  .espot .pgrid{min-height:0}
+  .espot-text{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+  .estats{flex:1 1 0;display:grid;align-content:center;gap:${t(44)} ${u(44)};margin-top:${t(40)}}
+  .estats--2,.estats--4{grid-template-columns:1fr 1fr}
+  .estat{display:flex;flex-direction:column;gap:${t(10)};padding-top:${t(20)};border-top:${u(4)} solid currentColor;min-width:0}
+  .enum{font-size:${t(132)};line-height:1;font-weight:800;letter-spacing:-.045em;overflow-wrap:break-word}
+  .estats--2 .enum,.estats--4 .enum{font-size:${t(100)}}
+  .estats--1 .enum{font-size:${t(200)}}
+  .enum span{background:linear-gradient(transparent 60%,${highlight} 60%,${highlight} 94%,transparent 94%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .04em}
+  .clean-judul .enum span{color:#FFFFFF;background:linear-gradient(transparent 60%,${highlight}66 60%,${highlight}66 94%,transparent 94%)}
+  .estat-label{font-size:${t(32)};line-height:1.25;font-weight:600;color:#3A3933;overflow-wrap:anywhere}
+  .clean-judul .estat-label{color:#DDDDDD}
+  .estats+.pdesc{margin-top:${t(32)}}
+  .erun{list-style:none;margin:${t(40)} 0 0;padding:0;display:flex;flex-direction:column}
+  .erun li{display:grid;grid-template-columns:${t(210)} 1fr;gap:${u(24)};align-items:baseline;padding:${t(20)} 0;border-bottom:${u(2)} solid #E2E0D8}
+  .erun li:first-child{border-top:${u(4)} solid currentColor}
+  .clean-judul .erun li{border-bottom-color:#333333}
+  .etime{font-size:${t(32)};line-height:1.3;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .etime b{background:${highlight};color:#141414;padding:0 .2em;font-weight:800}
+  .eact{font-size:${t(34)};line-height:1.3;font-weight:500;overflow-wrap:anywhere}`;
 }
 
 /** "Produk" pages' CSS (only in their documents). */

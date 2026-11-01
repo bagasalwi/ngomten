@@ -72,7 +72,7 @@ const text = (value: unknown) => (value === undefined || value === null ? "" : S
 
 export function slideEditorialCopy(slideType: string | undefined, content: Record<string, any>) {
   // Classic's extra pages (two photos, grid, caption, text) title with `heading` and `body` like text + photo.
-  if (slideType && ["twoImage", "grid4", "imageCaption", "textOnly", "photos", "textPhotos", "product"].includes(slideType)) return { headline: text(content.heading), summary: text(content.body) };
+  if (slideType && ["twoImage", "grid4", "imageCaption", "textOnly", "photos", "textPhotos", "product", "eventCover", "eventMoment", "eventStats", "eventSpotlight", "eventRundown", "eventRecap"].includes(slideType)) return { headline: text(content.heading), summary: text(content.body) };
   const titleKey = slideType === "textImage" ? "heading" : slideType === "quote" ? "quote" : slideType === "closing" ? "cta" : slideType === "fullImage" ? "headline" : "title";
   const summaryKey = slideType === "textImage" ? "body" : slideType === "quote" ? "note" : slideType === "closing" ? "handle" : "subtitle";
   return { headline: text(content[titleKey] ?? content.title ?? content.heading ?? content.headline), summary: text(content[summaryKey]) };
@@ -135,6 +135,7 @@ function renderSlideDocument(input: ImageSlideInput): string {
       quaternaryImageUrl: images.quaternary, quaternaryCropX: num(c.quaternaryCropX), quaternaryCropY: num(c.quaternaryCropY),
       zooms: [num(c.cropZoom), num(c.secondaryCropZoom), num(c.tertiaryCropZoom), num(c.quaternaryCropZoom)],
       photoSplit: num(c.photoSplit), photoArrange: typeof c.photoArrange === "string" ? c.photoArrange : undefined, productInfo: text(c.productInfo),
+      event: { date: text(c.eventDate), place: text(c.eventPlace), label: text(c.momentLabel), handle: text(c.handle), stats: Array.isArray(c.stats) ? c.stats : [] },
       style, imageSlots, slideId, logoUrl, logoAltUrl: input.logoAltUrl, brand, fontOrigin,
     });
   }
