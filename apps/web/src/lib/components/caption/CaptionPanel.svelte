@@ -97,7 +97,11 @@
     : []);
   const savedNotes = $derived(panel.savedStyle?.notes ? (panel.savedStyle.notes.length > 80 ? `${panel.savedStyle.notes.slice(0, 80)}…` : panel.savedStyle.notes) : "");
   const captionMeta = $derived((currentCaption?.generationMetadata || null) as any);
-  const fromOption = $derived(captionMeta?.variant ? `Pilihan ${Number(captionMeta.variant.index) + 1}${captionMeta.variant.angle ? ` · ${captionMeta.variant.angle}` : ""}` : "");
+  // A content's first caption: three options were written and one kept automatically (the worker's autoPick).
+  const autoPick = $derived(captionMeta?.autoPick ? { reason: String(captionMeta.autoPick.reason || "").trim() } : null);
+  const fromOption = $derived(captionMeta?.variant
+    ? `Pilihan ${Number(captionMeta.variant.index) + 1}${autoPick && captionMeta.variant.of ? ` dari ${captionMeta.variant.of}` : ""}${captionMeta.variant.angle ? ` · ${captionMeta.variant.angle}` : ""}${autoPick ? " · dipilih otomatis" : ""}`
+    : "");
 
   const originLabel: Record<string, { label: string; tone: string }> = {
     verified: { label: "Terverifikasi", tone: "ok" },
@@ -269,6 +273,7 @@
         <div class="min-w-0">
           <h2 id="caption-version-heading">Caption versi {captions.length - activeCaptionIndex}</h2>
           <p class="text-muted-foreground mt-1 text-xs">{new Date(currentCaption.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}{fromOption ? ` · ${fromOption}` : ""}</p>
+          {#if autoPick?.reason}<p class="text-muted-foreground mt-0.5 text-xs">Alasan: {autoPick.reason}</p>{/if}
         </div>
         <div class="flex flex-wrap items-center gap-2">
           {#if captions.length > 1}

@@ -735,6 +735,80 @@ export class CaptionEngine {
     return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...extras };
   }
 
+  /**
+   * The option that fits the content best, for a caption no person picks (a content's first caption
+   * is written as three options like "Buat 3 pilihan", then one is kept): one short AI call compares
+   * the options with the source. Without an answer, the option with the fewest fact warnings (the
+   * first on a tie). The reason is one Indonesian sentence for the caption panel.
+   */
+  async pickBestVariant(
+    input: CaptionGenerationInput,
+    variants: Array<{ caption: StructuredCaption; warnings: Array<{ field: string; code: string }>; angle?: string }>,
+  ): Promise<{ index: number; reason: string; usedAI: boolean }> {
+    if (variants.length <= 1) return { index: 0, reason: "", usedAI: false };
+    const fewestWarnings = variants.reduce((best, variant, index) => (variant.warnings.length < variants[best].warnings.length ? index : best), 0);
+    const fallback = { index: fewestWarnings, reason: "Pilihan dengan catatan fakta paling sedikit.", usedAI: false };
+    const cfg = input.aiConfig || {};
+    const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
+    const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
+    if (!apiKey || !useAI) return fallback;
+    const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
+    const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
+    const source = sliceText([input.context, input.sourceText && input.sourceText !== input.context ? input.sourceText : ""].filter(Boolean).join("\n\n"), 3000);
+    const options = variants.map((variant, index) => [
+      `### Pilihan ${index + 1}${variant.angle ? ` (${variant.angle})` : ""}`,
+      sliceText(variant.caption.renderedCaption, 2400),
+      variant.warnings.length ? `(Catatan pemeriksa fakta: ${variant.warnings.slice(0, 3).map((warning) => `${warning.field} ${warning.code}`).join("; ")})` : "",
+    ].filter(Boolean).join("\n")).join("\n\n");
+    const prompt = [
+      `Konten sumber:\n${source || "(tidak ada teks sumber)"}`,
+      options,
+      `Pilih SATU caption yang paling cocok untuk konten ini: paling setia pada sumber (tidak menambah fakta), menangkap inti kabarnya, pembukanya paling kuat tanpa berlebihan, dan paling enak dibaca. Jawab hanya JSON: {"pilihan": <nomor 1-${variants.length}>, "alasan": "<satu kalimat bahasa Indonesia, paling banyak 25 kata>"}`,
+    ].join("\n\n");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(`${apiBase.replace(/\/+$/, "")}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        body: wellFormedJson({
+          model,
+          messages: [
+            { role: "system", content: "Kamu redaktur media pop culture Indonesia yang teliti. Kamu memilih caption Instagram terbaik untuk sebuah berita." },
+            { role: "user", content: prompt },
+          ],
+          temperature: 0.2,
+          // Thinking models spend part of the budget on reasoning before the short answer.
+          max_tokens: 1024,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return fallback;
+      const data = (await res.json()) as any;
+      const text = String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "");
+      const json = text.match(/\{[\s\S]*\}/)?.[0];
+      let choice = NaN;
+      let reason = "";
+      if (json) {
+        try {
+          const parsed = JSON.parse(json);
+          choice = Number(parsed.pilihan ?? parsed.choice);
+          reason = typeof (parsed.alasan ?? parsed.reason) === "string" ? String(parsed.alasan ?? parsed.reason).trim() : "";
+        } catch { /* a number may still be in the text */ }
+      }
+      if (!Number.isInteger(choice)) choice = Number(text.match(/pilihan\D{0,12}(\d)/i)?.[1] ?? NaN);
+      if (!Number.isInteger(choice) || choice < 1 || choice > variants.length) return fallback;
+      // A long reason ends at a word, with an ellipsis, never mid-word.
+      const words = reason.replace(/\s+/g, " ").trim();
+      const short = words.length <= 220 ? words : `${words.slice(0, 220).replace(/\s+\S*$/, "").replace(/[,;:]$/, "")}…`;
+      return { index: choice - 1, reason: short, usedAI: true };
+    } catch {
+      return fallback;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async generateWithAI(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
   ): Promise<StructuredCaption | null> {

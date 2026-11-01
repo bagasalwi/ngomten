@@ -8,7 +8,9 @@ import {
   validateCaptionFacts,
   workspaceHashtag,
   normalizeGenerationRequest,
+  normalizeCaptionStyle,
   EDITORIAL_PRIMARY_INSTRUCTION,
+  type CaptionStyle,
   type CaptionProfileInput,
   type CaptionVariantStage,
   type CaptionVariantsOptions,
@@ -128,6 +130,46 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     console.error(`[CaptionGeneration] ${generationId} failed:`, error instanceof Error ? error.message : error);
     await deps.update(generationId, { status: "failed", stage: null, error: CAPTION_GENERATION_FAILED }).catch(() => undefined);
     throw error;
+  }
+}
+
+/**
+ * A content's first caption (content processing), written the way "Buat 3 pilihan" writes options:
+ * three angles in one AI call with the workspace's remembered style ("Ingat gaya ini"), then the
+ * option that fits the content best (captionEngine.pickBestVariant: an AI judge, else the fewest
+ * fact warnings). The caller stores the options as a chosen generation, so the caption panel offers
+ * the other two under "Pilihan lain". Without an AI answer the report holds the template caption.
+ */
+export interface BestOfThreeDeps {
+  generate(input: CaptionGenerationInput, options: CaptionVariantsOptions): Promise<CaptionVariantsReport>;
+  pick(input: CaptionGenerationInput, variants: StoredCaptionVariant[]): Promise<{ index: number; reason: string; usedAI: boolean }>;
+}
+
+export async function bestOfThreeCaption(input: CaptionGenerationInput, style: CaptionStyle, deps: BestOfThreeDeps = {
+  generate: (value, options) => captionEngine.generateVariants(value, options),
+  pick: (value, variants) => captionEngine.pickBestVariant(value, variants),
+}) {
+  const report = await deps.generate({ ...input, customNotes: input.customNotes || style.notes || undefined }, { count: 3, style });
+  const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
+    angle: variant.angle,
+    caption: variant.caption,
+    warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption)],
+    provenance: variant.provenance,
+    copyrightSuggestions: variant.copyrightSuggestions,
+  }));
+  const pick = report.usedAI && variants.length > 1 ? await deps.pick(input, variants) : { index: 0, reason: "", usedAI: false };
+  const chosenIndex = Number.isInteger(pick.index) && pick.index >= 0 && pick.index < variants.length ? pick.index : 0;
+  return { report, variants, chosenIndex, pick: { ...pick, index: chosenIndex } };
+}
+
+/** The workspace's remembered caption style (caption_style_defaults); an empty style without one. */
+export async function workspaceCaptionStyle(workspaceId: string): Promise<CaptionStyle> {
+  try {
+    const [row] = await db.select({ style: schema.captionStyleDefaults.style }).from(schema.captionStyleDefaults)
+      .where(eq(schema.captionStyleDefaults.workspaceId, workspaceId)).limit(1);
+    return normalizeCaptionStyle(row?.style ?? null);
+  } catch {
+    return normalizeCaptionStyle(null);
   }
 }
 

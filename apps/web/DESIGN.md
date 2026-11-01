@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-11-01 (Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-11-01 (phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -234,6 +234,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   back button, title line and Konten menu) sits over an `Empty` "Belum ada output" with Tambah output
   and the caption panel beside it (stacked on phones). Page notices use `Alert` (destructive for
   failures). There is no "Kembali ke desain" and no Desain/Caption/Sumber tab strip.
+- **Phone header** (< 768 px): two rows at every width. Back and the title (output name under it)
+  on the first; the Konten menu, undo/redo, "…" and the main action (right-aligned) on the second.
+  Below 360 px the header buttons shrink to 40 px. The bottom task bar scrolls when tasks do not
+  fit; its edges fade where tasks continue and the open task scrolls into view.
 - **Back** (`.studio-header__back`): a solid icon button (`buttonVariants({ size: "icon" })`, ink
   with a white arrow), no "Konten" text; its `aria-label`/`title` is "Kembali ke daftar konten".
 - **Caption is a task** (Konten group, last row; phones: a bottom-bar task): the content page passes
@@ -255,6 +259,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   spinner + stage "Menunggu giliran…" / "Mencari fakta…" / "Menulis 3 pilihan…" / "Memeriksa fakta…",
   a `Progress`, one hint line). A failure is a destructive `Alert` saying what happened, with the
   inputs kept; a run that ends while the panel is closed shows a toast with "Lihat".
+- **First caption**: content processing writes three options like "Buat 3 pilihan" (the workspace's
+  remembered style) and keeps the one an AI check finds closest to the source. The version line
+  reads "Pilihan 2 dari 3 · <angle> · dipilih otomatis" with "Alasan: …" under it; the other two
+  wait under "Pilihan lain dari pembuatan terakhir".
 - **Pilih caption**: options stacked as `CaptionVariantCard`s (`rounded-xl border p-3`, secondary Badge
   "Pilihan N" + the angle, the headline, pembuka + isi clamped to 5 lines with "Lihat lengkap", outline
   **Pakai yang ini**) and a ghost "Buang pilihan". Only the picked option becomes a caption version; the
