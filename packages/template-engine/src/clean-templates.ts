@@ -31,6 +31,7 @@ export const CLEAN_SAMPLES: Record<CleanLayout, { headline: string; summary: str
 
 export function validateCleanStyle(value: Record<string, any>): string | null {
   if (value.cleanLayout !== undefined && !(CLEAN_LAYOUTS as readonly string[]).includes(value.cleanLayout)) return "Tata letak tidak dikenal.";
+  if (value.quoteMarks !== undefined && typeof value.quoteMarks !== "boolean") return "Tanda kutip harus aktif atau mati.";
   return null;
 }
 
@@ -93,7 +94,10 @@ export function cleanPhotoArea(page: CleanPhotoPage): { width: number; height: n
 export function cleanTextDefaults(layout: CleanLayout, highlight = "#F1FF32", slideType?: string) {
   const base = cleanLayoutTextDefaults(layout, highlight);
   // "Teks + gambar": a smaller text above the pictures (clean.ts .ptext).
-  return slideType === "textPhotos" ? { ...base, headline: { ...base.headline, fontSize: 52, fontWeight: 400, lineHeight: 1.25, letterSpacing: -1 } } : base;
+  if (slideType === "textPhotos") return { ...base, headline: { ...base.headline, fontSize: 52, fontWeight: 400, lineHeight: 1.25, letterSpacing: -1 } };
+  // "Produk": a bold product name and a short description under the photo (.pname, .pdesc).
+  if (slideType === "product") return { ...base, headline: { ...base.headline, fontSize: 56, fontWeight: 800, lineHeight: 1.15, letterSpacing: -1.1 }, summary: { ...base.summary, fontSize: 30, fontWeight: 500, lineHeight: 1.4, color: layout === "judul-foto" ? "#BFBFBF" : "#5E5D55" } };
+  return base;
 }
 
 function cleanLayoutTextDefaults(layout: CleanLayout, highlight: string) {

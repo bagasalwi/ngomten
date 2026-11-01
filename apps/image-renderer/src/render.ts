@@ -114,8 +114,8 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         || (design === "ngobrolin" && !(slideStyle.nkLayout === "kabar" || (slideStyle.nkLayout === "carousel" && pageType === "textImage")))
         // Mokultur kit: Hot Take, quote and CTA pages draw no photo.
         || (design === "mokultur-kit" && (["quote", "closing"].includes(pageType) || (pageType === "cover" && slideStyle.mkLayout === "hottake")))
-        // Kutipan + Gambar: a quote may stand without its pictures (its picture pages need one).
-        || (design === "clean" && slideStyle.cleanLayout === "kutipan" && !isCleanPhotoPage(pageType));
+        // Kutipan + Gambar: a quote may stand without its pictures (its picture and product pages need one).
+        || (design === "clean" && slideStyle.cleanLayout === "kutipan" && !isCleanPhotoPage(pageType) && pageType !== "product");
       // Builder designs may have no photo layer at all.
       if (design && !ranking && design !== "layers" && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;

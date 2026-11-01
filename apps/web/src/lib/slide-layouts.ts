@@ -3,7 +3,7 @@
  * page from the page it is added after, so a layout starts with that page's photo. The gallery
  * shows a layout only when the output's template lists its type (templateRegistry slideTypes).
  */
-export type SlideLayoutType = "textImage" | "fullImage" | "twoImage" | "grid4" | "imageCaption" | "quote" | "textOnly" | "closing" | "photos" | "textPhotos";
+export type SlideLayoutType = "textImage" | "fullImage" | "twoImage" | "grid4" | "imageCaption" | "quote" | "textOnly" | "closing" | "photos" | "textPhotos" | "product";
 
 export interface SlideLayout {
   type: SlideLayoutType;
@@ -23,11 +23,12 @@ export const SLIDE_LAYOUTS: SlideLayout[] = [
   { type: "closing", label: "Penutup", description: "Logo, ajakan follow, dan akun media sosial.", seed: () => ({ cta: "Ikuti untuk kabar berikutnya", handle: "", pageLayout: true }) },
   // Kutipan + Gambar and Judul Foto (clean.ts): pictures that share the page, the line between them draggable.
   { type: "photos", label: "Gambar saja", description: "Satu atau dua gambar atas–bawah tanpa teks. Ukurannya bisa diseret.", seed: (from) => ({ image: from.image || "", secondaryImage: "", source: from.source || "" }) },
+  { type: "product", label: "Produk", description: "Foto produk, nama, deskripsi singkat, dan harga (opsional).", seed: () => ({ badge: "", heading: "", body: "", productInfo: "", image: "", source: "" }) },
   { type: "textPhotos", label: "Teks + gambar", description: "Teks di atas, lalu satu sampai empat gambar.", seed: (from) => ({ badge: "", heading: "", image: from.image || "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: from.source || "" }) },
 ];
 
 /** Every slide type's name in the editor (filmstrip, headings). */
 export const SLIDE_TYPE_LABELS: Record<string, string> = {
   cover: "Cover", textImage: "Teks + foto", fullImage: "Full image", twoImage: "Dua foto", grid4: "Grid 4 foto",
-  imageCaption: "Foto + caption", quote: "Kutipan", textOnly: "Teks saja", closing: "Penutup", photos: "Gambar saja", textPhotos: "Teks + gambar",
+  imageCaption: "Foto + caption", quote: "Kutipan", textOnly: "Teks saja", closing: "Penutup", photos: "Gambar saja", textPhotos: "Teks + gambar", product: "Produk",
 };

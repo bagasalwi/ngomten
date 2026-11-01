@@ -32,6 +32,7 @@ const asset = (key: string, label: string, required = false) => ({ key, label, t
 /** The picture pages' slide types (added from "Tambah halaman"). */
 const CLEAN_PHOTO_SLIDE_TYPES = {
   photos: { type: "photos", name: "Gambar saja", description: "One or two pictures, stacked or side by side; no text.", defaultContent: { image: "", secondaryImage: "", source: "" }, fields: [asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), { key: "source", label: "Source Attribution", type: "text" as const }] },
+  product: { type: "product", name: "Produk", description: "A product photo with its name, a short description and an optional price line.", defaultContent: { badge: "", heading: "", body: "", productInfo: "", image: "", source: "" }, fields: [asset("image", "Foto produk", true), { key: "heading", label: "Nama produk", type: "text" as const }, { key: "body", label: "Deskripsi singkat", type: "textarea" as const }, { key: "productInfo", label: "Harga / info", type: "text" as const }, { key: "source", label: "Source Attribution", type: "text" as const }] },
   textPhotos: { type: "textPhotos", name: "Teks + gambar", description: "A text above one to four pictures.", defaultContent: { badge: "", heading: "", image: "", secondaryImage: "", tertiaryImage: "", quaternaryImage: "", source: "" }, fields: [{ key: "heading", label: "Heading", type: "text" as const }, asset("image", "Gambar 1", true), asset("secondaryImage", "Gambar 2"), asset("tertiaryImage", "Gambar 3"), asset("quaternaryImage", "Gambar 4"), { key: "source", label: "Source Attribution", type: "text" as const }] },
 };
 
@@ -77,6 +78,8 @@ export interface CleanInput {
   /** Picture pages: the first row's (or column's) share, percent, and the arrangement. */
   photoSplit?: number;
   photoArrange?: string;
+  /** "Produk" pages: the price or availability line under the description. */
+  productInfo?: string;
   style?: Record<string, any>;
   imageSlots?: boolean;
   slideId?: string;
@@ -103,6 +106,8 @@ const SELECTORS = {
 } as const;
 /** Picture pages: their text and picture grid (other pages keep the selectors above, byte for byte). */
 const PHOTO_SELECTORS = { ...SELECTORS, headline: ".ptext", media: ".pgrid" } as const;
+/** Product pages: the name, the description and the photo. */
+const PRODUCT_SELECTORS = { ...SELECTORS, headline: ".pname", summary: ".pdesc", media: ".pgrid" } as const;
 
 export function renderCleanHtml(input: CleanInput): string {
   const style = input.style || {};
@@ -143,6 +148,7 @@ export function renderCleanHtml(input: CleanInput): string {
     ? `<div class="pic photo ${cls}"${slideSlotAttrs(slots, key, label, false)}><img src="${esc(url)}" alt="" style="object-position:${crop(x)}% ${crop(y)}%${zoomCss(key, x, y)}"></div>`
     : `<div class="pic photo pic--empty ${cls}"${slideSlotAttrs(slots, key, label, true, key === "secondaryImage" ? { optional: true } : {})}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span>${label}</span>`}</div>`;
   const photoPage = isCleanPhotoPage(input.slideType) ? input.slideType : null;
+  const productPage = input.slideType === "product";
 
   let body: string;
   let splitScript = "";
@@ -181,6 +187,24 @@ export function renderCleanHtml(input: CleanInput): string {
         ${source ? `<p class="credit-line source">${esc(source)}</p>` : ""}
       </div></div>
     </main>`;
+  } else if (productPage) {
+    // The product photo fills what the texts leave; a long description makes it shorter.
+    const info = (input.productInfo || "").trim();
+    const inset = judul ? 108 : 86;
+    const top = logos ? (judul ? 172 : 128) + 48 : inset;
+    body = `<main class="clean ${judul ? "clean-judul" : "clean-kutipan"} clean-product" data-design="clean">
+      ${logos ? `<div class="logos ${judul ? "logos--judul" : "logos--kutipan"}">${logos}</div>` : ""}
+      <div class="fitbox" style="left:${u(inset)};right:${u(inset)};top:${u(top)};bottom:${u(96)};justify-content:flex-start"><div class="fit-inner pcol">
+        <div class="pgrid pgrid--product">${picture("image", input.imageUrl, input.cropX, input.cropY, "Foto produk")}</div>
+        <div class="pbody">
+          ${tag}
+          ${headline ? `<h2 class="pname headline">${formatEditorialText(headline)}</h2>` : ""}
+          ${summary ? `<p class="pdesc summary">${esc(summary)}</p>` : ""}
+          ${info ? `<p class="pinfo-row"><span class="pinfo">${esc(info)}</span></p>` : ""}
+        </div>
+        ${source ? `<p class="credit-line source">${esc(source)}</p>` : ""}
+      </div></div>
+    </main>`;
   } else if (judul) {
     // The credit and the text follow the photo's bottom edge (900 px high by default).
     body = `<main class="clean clean-judul" data-design="clean">
@@ -196,7 +220,8 @@ export function renderCleanHtml(input: CleanInput): string {
     </main>`;
   } else {
     // A quote reads between curly marks; the closing one sits raised and smaller, as in print.
-    const quoted = /^[“"«]/.test(headline) ? formatEditorialText(headline) : `<span class="mark">“</span>${formatEditorialText(headline)}<span class="mark mark--close">”</span>`;
+    // "Tanda kutip" off (quoteMarks: false): the text stands as typed.
+    const quoted = style.quoteMarks === false || /^[“"«]/.test(headline) ? formatEditorialText(headline) : `<span class="mark">“</span>${formatEditorialText(headline)}<span class="mark mark--close">”</span>`;
     const two = Boolean(input.secondaryImageUrl);
     // The second picture is optional: in the editor an empty one is a "+ Gambar 2" button, not a frame.
     const addSecond = !two && input.imageUrl ? imageSlotAddRow(slideSlotAddButton(slots, "secondaryImage", "Gambar 2"), "position:absolute;right:2%;bottom:3%;z-index:2") : "";
@@ -215,7 +240,7 @@ export function renderCleanHtml(input: CleanInput): string {
     </main>`;
   }
 
-  const overrides = designOverrideCss(style, photoPage ? PHOTO_SELECTORS : SELECTORS);
+  const overrides = designOverrideCss(style, photoPage ? PHOTO_SELECTORS : productPage ? PRODUCT_SELECTORS : SELECTORS);
   const logoInset = judul ? 108 : 86;
   // The page's own choices, only where they differ from the design (so an untouched page is unchanged).
   const custom = [
@@ -224,7 +249,7 @@ export function renderCleanHtml(input: CleanInput): string {
     logoScale !== 1 ? `.logos{height:${u(64 * logoScale)}!important;gap:${u(24 * logoScale)}}.logos img{max-width:${u(360 * logoScale)}}` : "",
     logoPosition !== "left" ? `.logos{left:${u(logoInset)}!important;right:${u(logoInset)};justify-content:${logoPosition === "center" ? "center" : "flex-end"}}` : "",
     // Picture pages share their area by the split instead (Ukuran gambar does not apply).
-    size !== 1 && !photoPage ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
+    size !== 1 && !photoPage && !productPage ? (judul ? `.pic--top{height:${u(photoHeight)}}.credit{top:${u(photoHeight - 304)}}` : `.pic{height:${t(pictureHeight)}}`) : "",
     fadeHeight !== 410 && fadeHeight > 0 ? `.fade{top:${u(photoHeight + 10 - fadeHeight)};height:${u(fadeHeight)}}` : size !== 1 ? `.fade{top:${u(photoHeight - 400)}}` : "",
     frame !== 4 || hex(style.headline?.color) ? `.clean-kutipan .pic{border:${u(frame)} solid ${frameColor}}` : "",
     // Judul Foto's picture pages: frames only when a person sets one.
@@ -265,7 +290,7 @@ export function renderCleanHtml(input: CleanInput): string {
   .credit{position:absolute;right:${u(108)};top:${u(596)};max-width:${u(620)};font-size:${u(22)};line-height:1.3;font-weight:400;color:rgba(255,255,255,.55);text-align:right;z-index:2}
   .lead{font-size:${t(46)};line-height:1.25;font-weight:400;letter-spacing:-.02em;overflow-wrap:anywhere}
   .judul{font-size:${t(112)};line-height:1.04;font-weight:800;letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance}
-  .judul strong,.judul b{font-weight:800;color:${highlight}}${photoPage ? photoPageCss(highlight) : ""}
+  .judul strong,.judul b{font-weight:800;color:${highlight}}${photoPage || productPage ? photoPageCss(highlight) : ""}${productPage ? productPageCss(highlight) : ""}
   ${custom}
   ${overrides.css}
   </style>${imageSlotHead(slots.on)}</head><body>${body}${splitScript}
@@ -294,6 +319,22 @@ function photoPageCss(highlight: string): string {
   .psplit--x::before{top:0;bottom:0;left:50%;width:${u(6)};margin-left:${u(-3)}}
   .psplit span{position:relative;padding:${u(6)} ${u(16)};border-radius:999px;background:#141414;color:#fff;font:700 ${u(22)}/1.2 'Plus Jakarta Sans',Inter,Arial,sans-serif;box-shadow:0 ${u(4)} ${u(14)} rgba(0,0,0,.3)}
   .pgrid:hover .psplit::before,.psplit.is-dragging::before,.psplit:focus-visible::before{opacity:1}`;
+}
+
+/** "Produk" pages' CSS (only in their documents). */
+function productPageCss(highlight: string): string {
+  return `
+  .pgrid--product{grid-template-rows:1fr;min-height:${t(440)}}
+  .clean-kutipan.clean-product .pic{background:#F2F1EC}
+  .clean-judul.clean-product .pic{background:#1A1A1A}
+  .pbody{margin-top:${t(40)}}
+  .pbody .tag-row{margin-bottom:${u(20)}}
+  .pname{margin:0;font-size:${t(56)};line-height:1.15;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
+  .clean-judul .pname strong,.clean-judul .pname b{color:${highlight}}
+  .pdesc{margin-top:${t(16)};font-size:${t(30)};line-height:1.4;font-weight:500;color:#5E5D55;white-space:pre-line;overflow-wrap:anywhere}
+  .clean-judul .pdesc{color:#BFBFBF}
+  .pinfo-row{margin-top:${t(24)}}
+  .pinfo{display:inline-block;padding:${u(8)} ${u(18)};background:${highlight};color:#141414;font-size:${t(28)};line-height:1.2;font-weight:800;overflow-wrap:anywhere}`;
 }
 
 /**

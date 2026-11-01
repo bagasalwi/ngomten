@@ -196,3 +196,41 @@ describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
     expect(cleanPhotoGrid(1, "rows", 50).axis).toBeNull();
   });
 });
+
+describe("Kutipan + Gambar: Tanda kutip and Produk", () => {
+  const kutipan = style("tmpl_mokultur_kutipan_gambar");
+  const draw = (slideType: string, content: Record<string, any>, images: Record<string, string>, extra: Record<string, any> = {}) =>
+    renderImageSlideHtml({ design: "clean", slideType, content, images, style: kutipan, logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any, ...extra } as any);
+
+  it("draws the curly marks unless the page turns them off", () => {
+    expect(draw("cover", { title: "Kalau **dekat**" }, { primary: "/a.jpg" })).toContain('<span class="mark">“</span>');
+    const off = draw("cover", { title: "Kalau **dekat**" }, { primary: "/a.jpg" }, { style: { ...kutipan, quoteMarks: false } });
+    expect(off).toContain('<p class="quote headline">Kalau <strong>dekat</strong></p>');
+    expect(off).not.toContain('class="mark');
+    expect(draw("textImage", { heading: "Isi" }, { primary: "/a.jpg" }, { style: { ...kutipan, quoteMarks: false } })).not.toContain('class="mark');
+    expect(validateEditorialStyleOverrides({ quoteMarks: false } as any)).toBeNull();
+    expect(validateEditorialStyleOverrides({ quoteMarks: "tidak" } as any)).toBe("Tanda kutip harus aktif atau mati.");
+  });
+
+  it("Produk: the photo, the category, the name, a short description and the price line", () => {
+    expect(templateRegistry.get("tmpl_mokultur_kutipan_gambar")?.slideTypes?.product?.name).toBe("Produk");
+    expect(slideEditorialCopy("product", { heading: "Figure", body: "Skala 1/7" })).toEqual({ headline: "Figure", summary: "Skala 1/7" });
+    const html = draw("product", { heading: "Figure **Ichigo**", body: "Skala 1/7.\nTinggi 28 cm.", productInfo: "Rp 2.450.000", badge: "Merch", source: "Foto: GSC" }, { primary: "/p.jpg" });
+    expect(html).toContain('class="clean clean-kutipan clean-product"');
+    expect(html).toContain('src="/p.jpg"');
+    expect(html).toContain('<span class="tag category">Merch</span>');
+    expect(html).toContain('<h2 class="pname headline">Figure <strong>Ichigo</strong></h2>');
+    expect(html).toContain('<p class="pdesc summary">Skala 1/7.\nTinggi 28 cm.</p>');
+    expect(html).toContain('<span class="pinfo">Rp 2.450.000</span>');
+    expect(html).toContain('<p class="credit-line source">Foto: GSC</p>');
+    // No price, no pill; an empty photo is a slot in the editor.
+    expect(draw("product", { heading: "x" }, { primary: "/p.jpg" })).not.toContain('class="pinfo');
+    expect(draw("product", { heading: "x" }, {}, { imageSlots: true, slideId: "sld_1_1_ab" })).toContain('data-slot="slides.sld_1_1_ab.image"');
+    // Its texts take Tipografi; Ukuran gambar does not apply.
+    const styled = draw("product", { heading: "x", body: "y" }, { primary: "/p.jpg" }, { style: { ...kutipan, mediaSize: 140, headline: { fontSize: 70 }, summary: { color: "#123456" } } });
+    expect(styled).toContain(".pname{font-size:calc(var(--k, 1) * 6.4815cqw)!important}");
+    expect(styled).toContain(".pdesc{color:#123456!important}");
+    expect(styled).not.toContain(".pic{height:calc(");
+    expect(cleanTextDefaults("kutipan", "#F1FF32", "product").headline.fontSize).toBe(56);
+  });
+});

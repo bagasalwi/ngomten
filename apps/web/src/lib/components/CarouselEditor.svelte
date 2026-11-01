@@ -93,6 +93,10 @@
   $: cleanPhotoCount = Math.max(1, cleanPhotoFilled.length);
   $: cleanPhotoArrange = photoArrangeOf(currentSlide?.content?.photoArrange, cleanPhotoCount);
   $: cleanPhotoSplit = photoSplitOf(currentSlide?.content?.photoSplit);
+  // "Produk": a product photo with its name, a short description and a price line.
+  $: cleanProductPage = isClean && currentSlide?.templateSlideType === "product";
+  /** Kutipan pages that draw their text between curly marks ("Tanda kutip" turns them off). */
+  $: cleanQuotePage = isClean && (ownLookStyle?.cleanLayout || cleanLayout) === "kutipan" && ["cover", "textImage"].includes(currentSlide?.templateSlideType);
   /** The cover's field names: Ngobrolin foto layouts, the Mokultur kit or the clean pair, else the generic ones. */
   $: coverFields = nkFields || mkFields || cleanFields;
   /** Designs with their own field names (no "Tipografi judul" for Ngobrolin, which sizes its titles itself). */
@@ -471,10 +475,12 @@
       ...content,
       // Picture pages show their split with the open page's photo twice.
       ...(isCleanPhotoPage(type) && content.image && !content.secondaryImage ? { secondaryImage: content.image } : {}),
-      ...(type === "textPhotos" && !content.heading ? { heading: "Teks singkat di atas **gambar**" } : {}),
       ...("heading" in content && !content.heading ? { heading: "Judul halaman" } : {}),
       ...("body" in content && !content.body ? { body: "Isi singkat halaman ini, satu atau dua kalimat." } : {}),
       ...("quote" in content && !content.quote ? { quote: "Kutipan singkat tampil di sini", author: "Nama" } : {}),
+      // The clean design's own pages read as themselves (after the generic words above).
+      ...(type === "textPhotos" && !content.heading ? { heading: "Teks singkat di atas **gambar**" } : {}),
+      ...(type === "product" ? { image: content.image || currentSlide?.content?.image || "", heading: content.heading || "Nama produk", body: content.body || "Deskripsi singkat produk, satu atau dua kalimat.", productInfo: content.productInfo || "Rp 249.000" } : {}),
     };
   }
 
@@ -700,6 +706,8 @@
     if (nkFoto) return ngobrolinPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
+    // "Produk": the photo over the texts, about 908 × 700 export px.
+    if (cleanProductPage) return 908 / 700;
     if (type === "twoImage") return 982 / 430;
     if (type === "grid4") return 485 / 400;
     if (type === "quote") return 1;
@@ -712,6 +720,7 @@
     twoImage: [{ key: "image", label: "Foto atas" }, { key: "secondaryImage", label: "Foto bawah" }],
     grid4: [{ key: "image", label: "Foto 1" }, { key: "secondaryImage", label: "Foto 2" }, { key: "tertiaryImage", label: "Foto 3" }, { key: "quaternaryImage", label: "Foto 4" }],
     imageCaption: [{ key: "image", label: "Foto" }],
+    product: [{ key: "image", label: "Foto produk" }],
     quote: [{ key: "image", label: "Foto pembicara (opsional)", removable: true }],
     textOnly: [], closing: [],
   };
@@ -879,6 +888,11 @@
   function focusSlot(key: string, x: number, y: number, zoom?: number) {
     const keys = cropKeys(key);
     setSlideContent({ [keys.x]: x, [keys.y]: y, ...(zoom === undefined ? {} : { [keys.zoom]: zoom > 1 ? Math.round(zoom * 100) / 100 : undefined }) });
+  }
+  /** "Tanda kutip" on a Kutipan page: saved like the design's other controls, on a plain copy of the page style. */
+  function setQuoteMarks(on: boolean) {
+    const { quoteMarks: _was, ...rest } = (pageControls || {}) as Record<string, any>;
+    void handleUpdateSlideStyle(on ? rest : { ...rest, quoteMarks: false });
   }
   /** A picture page's split, from the panel's slider or the line dragged in the preview. */
   function setPhotoSplit(value: number) {
@@ -1280,6 +1294,8 @@
                 advanced={design && !isLayers && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
               />
+              <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
+              {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={ownLookStyle?.quoteMarks !== false} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
               {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
                 <label for="fact-rows" class="ins-label" data-task="teks">Fakta singkat
                   <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="{ui.textarea}"></textarea>
@@ -1302,6 +1318,8 @@
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+              <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
+              {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={ownLookStyle?.quoteMarks !== false} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
               <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : isMokulturKit ? "Isi (maks. 3 baris)" : "Isi"}
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
@@ -1350,6 +1368,22 @@
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
                 advanced={design ? titleAdvanced : undefined} />
+            {:else if currentSlide.templateSlideType === "product"}
+              <label for="slide-product-badge" class="ins-label" data-task="kategori">Kategori (opsional)
+                <input id="slide-product-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder="Contoh: Merch" class="{ui.input}" />
+              </label>
+              <TitleField id="slide-product-name" label="Nama produk" rows={2} maxLength={90}
+                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
+                emphasis="huruf tebal" hint="Contoh: Figure Ichigo Kurosaki 1/7."
+                advanced={design ? titleAdvanced : undefined} />
+              <label for="slide-product-desc" class="ins-label" data-task="teks">Deskripsi singkat
+                <textarea id="slide-product-desc" rows="3" maxlength="240" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder="Satu atau dua kalimat: ukuran, bahan, isi paket." class="{ui.textarea}"></textarea>
+                <span class="text-muted-foreground text-xs">Makin panjang deskripsinya, makin kecil fotonya.</span>
+              </label>
+              <label for="slide-product-info" class="ins-label" data-task="teks">Harga / info (opsional)
+                <input id="slide-product-info" type="text" maxlength="80" value={currentSlide.content.productInfo || ""} on:input={(event) => updateSlideField("productInfo", event.currentTarget.value)} placeholder="Rp 249.000 · Pre-order sampai 30 Nov" class="{ui.input}" />
+                <span class="text-muted-foreground text-xs">Tampil di kotak warna penekanan di bawah deskripsi.</span>
+              </label>
             {:else if currentSlide.templateSlideType === "photos"}
               <p class="text-muted-foreground text-xs" data-task="judul">Halaman ini hanya gambar, tanpa teks. Pilih satu atau dua gambar di Gambar, lalu seret garis di antara keduanya pada preview untuk mengatur ukurannya.</p>
             {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
@@ -1534,7 +1568,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}

@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-11-01 (picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-11-01 (Kutipan + Gambar: Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -312,6 +312,14 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Zoom (100–250%). The next empty picture is a "+ Gambar n" button in the preview, and its card in
   the panel says "(opsional)". "Ukuran gambar" hides on these pages. The line, pill and buttons are
   editor-only; renders never show them.
+- **Produk page** (same templates, "Tambah halaman" → Produk): the product photo fills what the
+  texts leave, then Kategori (opsional), **Nama produk** (TitleField, bold), **Deskripsi singkat**
+  (textarea, 240 max, hint "Makin panjang deskripsinya, makin kecil fotonya.") and **Harga / info
+  (opsional)** drawn as a highlight pill. The photo starts empty (a slot in the preview); Gambar
+  offers zoom and "Framing foto" (Utuh for packshots).
+- **Tanda kutip**: on Kutipan pages (cover, Teks + foto) an `.ins-check` "Pakai tanda kutip (“ ”)"
+  sits under the Kutipan field (Judul task). Off stores `quoteMarks: false` on the page; the text is
+  drawn as typed.
 - **Render** runs on the server for images too when `IMAGE_RENDER_EXECUTOR=server` (the worker's
   carousel job, 5–10 s): the page polls like a video render and shows "Carousel sedang dirender di
   server…"; the result does not depend on the tab, so phones render as well.
