@@ -126,8 +126,7 @@ export function suggestContentOrigin(post: SourcePost | null | undefined): { ori
   const text = [post.text, post.communityNote ?? ""].join("\n");
   if (AI_WORDS.test(text)) return { origin: "ai_generated", reason: "Post atau catatannya menyebut AI." };
   if (FAN_WORDS.test(text)) return { origin: "fan_made", reason: "Post menyebut fan made / edit." };
-  const aiReplies = post.replies.filter((reply) => !reply.byAuthor && /\bai\b/i.test(reply.text)).length;
-  if (aiReplies >= 2) return { origin: "tidak_jelas", reason: `${aiReplies} balasan menyebut AI; pastikan asal videonya.` };
+  // Replies that merely mention AI say nothing (a post about an AI character gets those too).
   return null;
 }
 
