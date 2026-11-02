@@ -1,5 +1,6 @@
 import { sliceText, wellFormedJson } from "@mokusocial/shared/src/well-formed";
 import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
+import { formatSourcePostForPrompt, originInstruction } from "@mokusocial/shared/src/source-post";
 import type {
   StructuredCaption,
   CaptionGenerationInput,
@@ -37,7 +38,7 @@ import { buildCaptionTags, formatCaptionCategory, type CaptionTag } from "./tags
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "./variants";
 import { formatStyleForPrompt, type CaptionStyle } from "./style";
-import { withoutNoteEcho } from "./note-echo";
+import { withoutClaims, withoutNoteEcho, unverifiedClaims } from "./note-echo";
 
 export type { CaptionAiConfig };
 export * from "./facts";
@@ -643,6 +644,17 @@ export function formatFallbackForPrompt(research: VerifiedFacts | undefined, fb:
   ].join("\n");
 }
 
+/**
+ * The option's caption without the sentences the claim check flagged ("belum terverifikasi"),
+ * re-rendered; the same caption when none were flagged.
+ */
+export function withoutUnverifiedClaims(caption: StructuredCaption, warnings: Array<{ code: string; modelValue?: string }> | null | undefined): StructuredCaption {
+  const sentences = unverifiedClaims(warnings);
+  if (!sentences.length) return caption;
+  const { caption: cleaned, changed } = withoutClaims(caption, sentences);
+  return changed ? { ...cleaned, renderedCaption: renderStructuredCaption(cleaned) } : caption;
+}
+
 /** Warnings for placeholder-looking values that slipped past generation (not blocking). */
 export function validateCaptionFacts(c: StructuredCaption): FactWarning[] {
   return validateCaptionFactsRaw(
@@ -762,6 +774,77 @@ export class CaptionEngine {
     await stage("checking");
     const fallback = enforceVerifiedMetadata(this.generateDeterministic(input, facts), facts, grounding, fill);
     return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...(outcome.failure ? { aiFailure: outcome.failure } : {}), ...(outcome.status ? { aiStatus: outcome.status } : {}), ...extras };
+  }
+
+  /**
+   * Sentences of each option that state a fact the sources do not back (a date, a number, a studio,
+   * staff or cast name, a release, what "fans" or "the community" think, praise for an adaptation):
+   * the editorial context, the imported post with its replies, the verified facts and the web
+   * results are the only sources. One short AI call for all options. Each sentence returned is
+   * checked against its option's text (a model's paraphrase is dropped). Null without an answer.
+   */
+  async findUnsupportedClaims(
+    input: CaptionGenerationInput,
+    variants: Array<{ caption: StructuredCaption }>,
+    extra: { facts?: VerifiedFacts; web?: WebGrounding } = {},
+  ): Promise<string[][] | null> {
+    if (!variants.length) return [];
+    const cfg = input.aiConfig || {};
+    const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
+    const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
+    if (!apiKey || !useAI) return null;
+    const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
+    const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
+    const sources = [
+      input.context ? `Konteks editorial: ${input.context}` : "",
+      input.sourcePost ? formatSourcePostForPrompt(input.sourcePost, input.contentOrigin) : input.sourceText ? `Teks sumber: ${input.sourceText}` : "",
+      extra.facts ? formatFactsForPrompt(extra.facts) : "",
+      extra.web?.supportedText?.length ? `Hasil pencarian web:\n${sliceText(extra.web.supportedText.join("\n"), 3500)}` : "",
+    ].filter(Boolean).join("\n\n");
+    const optionText = (caption: StructuredCaption) => [caption.headline, caption.hook, caption.body, caption.engagement].filter(Boolean).join("\n");
+    const prompt = [
+      "SUMBER (satu-satunya dasar fakta):",
+      sources || "(tidak ada sumber selain isi caption)",
+      "",
+      "PILIHAN CAPTION:",
+      ...variants.map((variant, index) => `=== PILIHAN ${index + 1} ===\n${optionText(variant.caption)}`),
+      "",
+      "Tugas: untuk tiap pilihan, salin PERSIS (kata per kata) kalimat yang menyatakan fakta yang TIDAK didukung sumber: tanggal, angka, nama studio/staf/pengisi suara, rilis, penghargaan, klaim resmi, dan klaim tentang reaksi \"fans\"/\"komunitas\" atau pujian terhadap adaptasi. Abaikan opini penulis yang jelas opini, ajakan berkomentar, dan kalimat yang hanya menceritakan isi post atau video.",
+      'Jawab JSON saja: {"options":[{"option":1,"unsupported":["kalimat persis"]}]}',
+    ].join("\n");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    try {
+      const { response: res } = await postChatCompletion({
+        provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
+        body: {
+          messages: [
+            { role: "system", content: "Kamu pemeriksa fakta redaksi media pop culture Indonesia. Teliti dan konservatif: hanya tandai kalimat yang benar-benar tidak didukung sumber." },
+            { role: "user", content: prompt },
+          ],
+          temperature: 0,
+          max_tokens: 1500,
+        },
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as any;
+      const content = String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "");
+      const json = content.match(/\{[\s\S]*\}/)?.[0];
+      if (!json) return null;
+      const parsed = JSON.parse(json) as { options?: Array<{ option?: number; unsupported?: unknown }> };
+      const norm = (value: string) => value.replace(/\s+/g, " ").trim();
+      return variants.map((variant, index) => {
+        const entry = parsed.options?.find((option) => Number(option.option) === index + 1);
+        const text = norm(optionText(variant.caption));
+        const list = Array.isArray(entry?.unsupported) ? entry!.unsupported : [];
+        return [...new Set(list.map((sentence) => norm(String(sentence ?? "")).replace(/^["“]|["”]$/g, "")).filter((sentence) => sentence.length >= 12 && text.includes(sentence)))].slice(0, 8);
+      });
+    } catch (error) {
+      console.warn("[CaptionEngine] Claim check failed:", error instanceof Error ? error.message : error);
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   /**
@@ -890,7 +973,9 @@ export class CaptionEngine {
 
     const userPrompt = [
       `Konteks editorial (arah utama caption, pertahankan maknanya): ${context}`,
-      input.sourceText && input.sourceText !== context ? `Teks sumber: ${input.sourceText}` : "",
+      // The imported post: account, the video's source account, the uploader's answers, the origin.
+      input.sourcePost ? formatSourcePostForPrompt(input.sourcePost, input.contentOrigin) : input.sourceText && input.sourceText !== context ? `Teks sumber: ${input.sourceText}` : "",
+      input.sourcePost ? "" : originInstruction(input.contentOrigin),
       formatFactsForPrompt(facts, { withEditorialBlock: !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched }),
       searched ? formatSearchResultsForPrompt(searched) : "",
       !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",

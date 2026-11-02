@@ -17,7 +17,8 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   if (!row) return json({ error: "Pembuatan caption ini tidak ditemukan." }, { status: 404 });
   const body = await request.json().catch(() => ({}));
   try {
-    const caption = await chooseGenerationVariant({ row, index: Number(body?.index), userId: user.id, content });
+    // keepUnverified: the person ticked "Ikutkan kalimat yang belum terverifikasi" on the option.
+    const caption = await chooseGenerationVariant({ row, index: Number(body?.index), userId: user.id, content, keepUnverified: body?.keepUnverified === true });
     return json({ caption }, { status: 201 });
   } catch (error) {
     if (error instanceof GenerationChoiceError) return json({ error: error.message }, { status: error.status });

@@ -1,3 +1,5 @@
+import { withoutUnverifiedClaims } from "@mokusocial/caption-engine";
+import { contentOriginFromMetadata, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
 import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
@@ -276,6 +278,11 @@ export class JobWorker {
                 try {
                   importedX = await mediaProcessingService.downloadMediaFilesFromX(content.sourceUrl);
                   downloaded = importedX.media || [];
+                  // The post, its accounts and replies: the caption's source, credit and origin suggestions.
+                  if (importedX.post) {
+                    const { storeSourcePost } = await import("./source-post");
+                    await storeSourcePost(contentId, importedX.post).catch((error) => console.warn("[JobWorker] Source post not stored", error?.message || error));
+                  }
                 } catch (error) {
                   console.warn("[JobWorker] Direct X download failed; using adapter media fallback", error);
                 }
@@ -398,6 +405,9 @@ export class JobWorker {
               verifiedFacts: autoCaptionFacts,
               titleHint: autoCaptionFacts.title?.value,
               fallbackTitle: content.title || undefined,
+              // The imported post (account, the video's source account, replies) and the content's origin.
+              sourcePost: sourcePostFromMetadata(autoCaptionMetadataRows),
+              contentOrigin: contentOriginFromMetadata(autoCaptionMetadataRows)?.origin ?? null,
               useAI: true,
               profile,
               brandHashtag: workspaceHashtag(workspaceSlug),
@@ -424,7 +434,8 @@ export class JobWorker {
               throw new Error(`AI belum menjawab (${autoReport.aiFailure ?? "tanpa jawaban"}); caption dicoba lagi otomatis.`);
             }
             const chosen = auto.variants[auto.chosenIndex];
-            generatedCaption = chosen.caption;
+            // Sentences the claim check could not back stay out of the caption (the option keeps them).
+            generatedCaption = withoutUnverifiedClaims(chosen.caption, chosen.warnings);
             captionEntityType = autoReport.facts.entityType;
             const captionId = `cap_${Date.now()}_auto`;
             const generationId = autoReport.usedAI && auto.variants.length > 1 ? `capgen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` : null;

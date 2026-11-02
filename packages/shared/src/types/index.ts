@@ -298,6 +298,10 @@ export interface CaptionGenerationInput {
   /** Title from user input/query (e.g. content title). Used only for KB/Jikan/web lookup and the
    *  explicit editorial fallback; never treated as a verified fact. */
   fallbackTitle?: string;
+  /** The imported post (X): its account, the video's source account, a community note and replies (source-post.ts). */
+  sourcePost?: import("../source-post").SourcePost | null;
+  /** Resmi, fan made, AI-generated or tidak jelas: AI and fan content must be named so in the headline and hook. */
+  contentOrigin?: import("../source-post").ContentOrigin | null;
 }
 
 // Verified caption facts (grounding layer)

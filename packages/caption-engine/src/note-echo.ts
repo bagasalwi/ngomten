@@ -59,3 +59,36 @@ export function withoutNoteEcho<T extends Pick<StructuredCaption, "headline" | "
   }
   return { caption: next, changed };
 }
+
+const norm = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+
+/** The text without these sentences (a sentence matches when it holds one, or one holds it). */
+export function removeSentences(text: string, sentences: string[]): string {
+  const targets = sentences.map(norm).filter((sentence) => sentence.length >= 12);
+  if (!text || !targets.length) return text;
+  return text.split("\n").map((line) => {
+    const parts = line.match(/[^.!?…]+[.!?…]*\s*/g) ?? [line];
+    const kept = parts.filter((part) => { const n = norm(part); return !n || !targets.some((target) => n.includes(target) || (n.length >= 12 && target.includes(n))); });
+    return kept.length === parts.length ? line : kept.join("").trim() || null;
+  }).filter((line): line is string => line !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * The caption without the claims nobody confirmed (unverified_claim warnings): its hook, body and
+ * engagement; the headline stays (the person edits it). `changed` when anything was taken out.
+ */
+export function withoutClaims<T extends Pick<StructuredCaption, "hook" | "body" | "engagement">>(caption: T, sentences: string[]): { caption: T; changed: boolean } {
+  const next = { ...caption };
+  let changed = false;
+  for (const key of ["hook", "body", "engagement"] as const) {
+    const value = caption[key];
+    if (typeof value !== "string" || !value) continue;
+    const cleaned = removeSentences(value, sentences);
+    if (cleaned !== value.trim()) { (next as any)[key] = cleaned; changed = true; }
+  }
+  return { caption: next, changed };
+}
+
+/** The sentences a claim check flagged on an option (StoredCaptionVariant.warnings). */
+export const unverifiedClaims = (warnings: Array<{ code: string; modelValue?: string }> | null | undefined): string[] =>
+  (warnings ?? []).filter((warning) => warning.code === "unverified_claim" && warning.modelValue).map((warning) => warning.modelValue!);

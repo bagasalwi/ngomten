@@ -1,4 +1,5 @@
 import { json, error } from "@sveltejs/kit";
+import { CONTENT_ORIGIN_KEY, isContentOrigin } from "@mokusocial/shared/src/source-post";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { WorkIdentitySchema } from "@mokusocial/shared";
@@ -88,6 +89,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   });
 };
 
+// PATCH { title?, context?, contentStatus?, workIdentity?, contentOrigin? }
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const body = await request.json();
   await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -96,6 +98,16 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const [existing] = await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, params.id)).limit(1);
   if (!existing) throw error(404, "Content not found");
   if (identity?.success) await contentEngine.saveWorkIdentity(params.id, identity.data);
+  // "Asal konten" (resmi, fan made, AI-generated, tidak jelas): the person's choice, newest row wins.
+  if (body.contentOrigin !== undefined) {
+    if (!isContentOrigin(body.contentOrigin)) throw error(400, "Asal konten tidak dikenal.");
+    const now = new Date();
+    await db.insert(schema.contentMetadata).values({
+      id: `cmd_${Date.now()}_origin_${Math.random().toString(36).slice(2, 6)}`,
+      contentId: params.id, category: "source", key: CONTENT_ORIGIN_KEY, value: body.contentOrigin,
+      sourceName: "manual", confidence: 1, verifiedAt: now, createdAt: now,
+    });
+  }
   const updates: Record<string, unknown> = {};
   if (typeof body.title === "string" && body.title.trim()) updates.title = body.title.trim();
   if (typeof body.context === "string") updates.context = body.context.trim() || null;

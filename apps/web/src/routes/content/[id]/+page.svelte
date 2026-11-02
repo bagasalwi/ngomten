@@ -1,7 +1,8 @@
 <script lang="ts">
 
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
-  import { publishReadiness, renderReadiness, type ReadinessIssue } from "$lib/output-readiness";
+  import { blockingIssues, publishReadiness, renderReadiness, type ReadinessIssue } from "$lib/output-readiness";
+  import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
   import { IMAGE_DESIGNS, isReelsCoverTemplate, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
@@ -551,8 +552,15 @@
   // Render / Publikasikan wait for real text (P0-3): no sample headline or credit, a headline where
   // the design shows one, a written caption to post. The render and post APIs refuse the same.
   let currentSlides = $derived((data.slides || []).filter((slide: any) => slide.outputId === currentOutput?.id));
-  let renderIssues = $derived(renderReadiness(currentOutput, currentSlides));
-  let publishIssues = $derived(currentOutput ? publishReadiness(currentOutput, currentSlides, currentCaption?.renderedContent ?? "") : []);
+  // "Asal konten": AI and fan content must say so; an imported post's origin warns until settled.
+  let originInfo = $derived((() => {
+    const rows = (data.metadata || []) as any[];
+    const origin = contentOriginFromMetadata(rows);
+    return { origin: origin?.origin ?? null, confirmed: origin?.confirmed ?? false, fromPost: Boolean(sourcePostFromMetadata(rows)) };
+  })());
+  let renderIssues = $derived(blockingIssues(renderReadiness(currentOutput, currentSlides, originInfo)));
+  let publishIssues = $derived(currentOutput ? publishReadiness(currentOutput, currentSlides, currentCaption?.renderedContent ?? "", originInfo) : []);
+  let publishBlocking = $derived(blockingIssues(publishIssues));
   let renderBlocked = $derived(isAutoProcessing || renderIssues.length > 0);
   let renderBlockedReason = $derived(isAutoProcessing ? "Tunggu sampai sumber selesai diproses" : renderIssues[0]?.message || "");
   const ISSUE_ACTIONS: Record<ReadinessIssue["task"], string> = { judul: "Isi judul", sumber: "Perbaiki sumber", caption: "Buka Caption" };
@@ -668,10 +676,10 @@
     <!-- What is still missing before Render / Publikasikan, each with the panel that fixes it. -->
     <Alert.Root data-testid="output-readiness">
       <Icon name="info" />
-      <Alert.Title>{renderIssues.length ? "Belum siap dirender" : "Belum siap dipublikasikan"}</Alert.Title>
+      <Alert.Title>{renderIssues.length ? "Belum siap dirender" : publishBlocking.length ? "Belum siap dipublikasikan" : "Periksa sebelum dipublikasikan"}</Alert.Title>
       <Alert.Description>
         <ul class="grid gap-1.5">
-          {#each publishIssues as issue (issue.field)}
+          {#each publishIssues as issue (`${issue.field}:${issue.message}`)}
             <li class="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{issue.message}</span><Button variant="outline" size="sm" onclick={() => openIssue(issue)}>{ISSUE_ACTIONS[issue.task]}</Button></li>
           {/each}
         </ul>
@@ -721,6 +729,7 @@
           {assets}
           {captions}
           caption={currentCaption}
+          sourceCredit={sourceCreditSuggestion(sourcePostFromMetadata((data.metadata || []) as any))}
           onSave={handleSaveOutputConfig}
           onSaveDefault={handleSaveTemplateDefault}
           userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}

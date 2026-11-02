@@ -7,7 +7,8 @@ import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/sha
 import { eq, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { getStorageProvider } from "@mokusocial/storage";
-import { renderReadiness } from "$lib/output-readiness";
+import { blockingIssues, renderReadiness } from "$lib/output-readiness";
+import { originInfoFor } from "$lib/server/output-origin";
 import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, templateRegistry, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
@@ -25,7 +26,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   const readinessSlides = output.type === ContentType.CAROUSEL
     ? await db.select({ content: schema.carouselSlides.content }).from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id))
     : [];
-  const issues = renderReadiness(output, readinessSlides);
+  const issues = blockingIssues(renderReadiness(output, readinessSlides, await originInfoFor(output.contentId)));
   if (issues.length) return json({ error: issues[0].message, message: issues[0].message, issues }, { status: 409 });
 
   if (output.type === ContentType.VIDEO) {

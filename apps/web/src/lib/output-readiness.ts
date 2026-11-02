@@ -5,9 +5,16 @@
  * Render / Publikasikan with the first reason, the render and post APIs refuse with the same words.
  */
 import { readinessIssues, type ReadinessIssue } from "@mokusocial/shared/src/placeholders";
+import { mentionsOrigin, type ContentOrigin } from "@mokusocial/shared/src/source-post";
 import { isCleanReel, isLayersReel, isMusicLayout, isMusicLyrics, isReelsDesign } from "@mokusocial/template-engine";
 
 export type { ReadinessIssue };
+export { blockingIssues } from "@mokusocial/shared/src/placeholders";
+
+/** The content's origin as the checks need it: the value, whether a person confirmed it, whether it came from a post. */
+export interface OriginInfo { origin?: ContentOrigin | null; confirmed?: boolean; fromPost?: boolean }
+
+const ORIGIN_WORDS: Record<string, string> = { ai_generated: "video AI", fan_made: "buatan fan" };
 
 type OutputLike = { type?: string | null; templateId?: string | null; config?: unknown };
 type SlideLike = { content?: unknown };
@@ -21,11 +28,18 @@ export function outputNeedsHeadline(output: OutputLike): boolean {
   return ![isMusicLyrics, isMusicLayout, isReelsDesign, isLayersReel, isCleanReel].some((is) => is(style) || is(output.templateId));
 }
 
-/** Before a render: sample text in the design (and its slides), or no headline where it shows one. */
-export function renderReadiness(output: OutputLike | null | undefined, slides: SlideLike[] = []): ReadinessIssue[] {
+/**
+ * Before a render: sample text in the design (and its slides), no headline where it shows one, and
+ * for AI or fan content a headline that says so ("Seorang fan membuat video AI …").
+ */
+export function renderReadiness(output: OutputLike | null | undefined, slides: SlideLike[] = [], origin: OriginInfo = {}): ReadinessIssue[] {
   if (!output) return [];
   const config = record(output.config);
   const issues = readinessIssues({ headline: config.headline, source: config.source, needsHeadline: outputNeedsHeadline(output) });
+  const headline = typeof config.headline === "string" ? config.headline.replace(/\*\*/g, "") : "";
+  if (origin.origin && ORIGIN_WORDS[origin.origin] && headline.trim() && !mentionsOrigin(headline, origin.origin)) {
+    issues.push({ field: "headline", task: "judul", message: `Judul belum menyebut bahwa ini ${ORIGIN_WORDS[origin.origin]} (Asal konten: ${origin.origin === "ai_generated" ? "AI-generated" : "Fan made"}).` });
+  }
   for (const slide of slides) {
     const content = record(slide.content);
     for (const issue of readinessIssues({ headline: content.title ?? content.heading, source: content.source })) {
@@ -35,7 +49,19 @@ export function renderReadiness(output: OutputLike | null | undefined, slides: S
   return issues;
 }
 
-/** Before posting: the render's checks plus a caption that was written (not empty, not the template caption). */
-export function publishReadiness(output: OutputLike | null | undefined, slides: SlideLike[], caption: string | null | undefined): ReadinessIssue[] {
-  return [...renderReadiness(output, slides), ...readinessIssues({ caption: { text: caption ?? "" }, checkCaption: true })];
+/**
+ * Before posting: the render's checks, a caption that was written (not empty, not the template
+ * caption) and names AI or fan content as such; a warning while the origin of an imported post is
+ * not settled ("Tidak jelas" or not chosen).
+ */
+export function publishReadiness(output: OutputLike | null | undefined, slides: SlideLike[], caption: string | null | undefined, origin: OriginInfo = {}): ReadinessIssue[] {
+  const issues = [...renderReadiness(output, slides, origin), ...readinessIssues({ caption: { text: caption ?? "" }, checkCaption: true })];
+  const text = caption ?? "";
+  if (origin.origin && ORIGIN_WORDS[origin.origin] && text.trim() && !issues.some((issue) => issue.field === "caption") && !mentionsOrigin(text, origin.origin)) {
+    issues.push({ field: "caption", task: "caption", message: `Caption belum menyebut bahwa ini ${ORIGIN_WORDS[origin.origin]}.` });
+  }
+  if (origin.origin === "tidak_jelas" || (origin.fromPost && !origin.confirmed)) {
+    issues.push({ field: "origin", task: "caption", blocking: false, message: "Asal konten belum dipastikan (resmi, fan made, atau AI). Pastikan di Caption → Identitas sebelum dipublikasikan." });
+  }
+  return issues;
 }

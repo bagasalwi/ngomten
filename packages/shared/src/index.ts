@@ -11,3 +11,4 @@ export * from "./content-brief";
 export * from "./ai-chat";
 export * from "./well-formed";
 export * from "./placeholders";
+export * from "./source-post";

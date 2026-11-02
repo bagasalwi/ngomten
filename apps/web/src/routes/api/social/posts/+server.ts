@@ -9,7 +9,8 @@ import { SOCIAL_PLATFORMS, type SocialPlatform } from "@mokusocial/publishing/sr
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
 import { isPlaceholderCaption } from "@mokusocial/shared";
-import { publishReadiness } from "$lib/output-readiness";
+import { blockingIssues, publishReadiness } from "$lib/output-readiness";
+import { originInfoFor } from "$lib/server/output-origin";
 
 const KINDS = ["photo", "carousel", "video", "reels", "story"];
 
@@ -41,12 +42,12 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   const caption = typeof body.caption === "string" ? body.caption.slice(0, 2200) : "";
   if (isPlaceholderCaption(caption)) return json({ error: "Caption masih teks templat, bukan tulisan AI. Buat caption baru di panel Caption." }, { status: 409 });
   if (typeof body.outputId === "string" && body.outputId) {
-    const [output] = await db.select({ type: schema.contentOutputs.type, templateId: schema.contentOutputs.templateId, config: schema.contentOutputs.config, workspaceId: schema.contents.workspaceId })
+    const [output] = await db.select({ type: schema.contentOutputs.type, templateId: schema.contentOutputs.templateId, config: schema.contentOutputs.config, contentId: schema.contentOutputs.contentId, workspaceId: schema.contents.workspaceId })
       .from(schema.contentOutputs).innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
       .where(eq(schema.contentOutputs.id, body.outputId)).limit(1);
     if (output && output.workspaceId === workspace.id) {
       const slides = output.type === "carousel" ? await db.select({ content: schema.carouselSlides.content }).from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, body.outputId)) : [];
-      const issues = publishReadiness(output, slides, caption);
+      const issues = blockingIssues(publishReadiness(output, slides, caption, await originInfoFor(output.contentId)));
       if (issues.length) return json({ error: issues[0].message, issues }, { status: 409 });
     }
   }

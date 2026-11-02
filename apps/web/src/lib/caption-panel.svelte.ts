@@ -8,6 +8,7 @@ import { browser } from "$app/environment";
 import { goto } from "$app/navigation";
 import { toast } from "svelte-sonner";
 import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
+import { contentOriginFromMetadata, contextFromSourcePost, sourcePostFromMetadata, suggestContentOrigin, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
 import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, isEmptyCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
 import { isOpenGeneration, type CaptionGenerationView } from "@mokusocial/caption-engine/src/generation";
 import { captionFields, captionFromFields, captionFromStored, parseRenderedCaption, type CaptionFieldKey, type CaptionFields, type RewritablePart } from "@mokusocial/caption-engine/src/parts";
@@ -47,6 +48,15 @@ export class CaptionPanelState {
   identityMessage = $state("");
   identityError = $state(false);
 
+  /** The imported post (X), for the context, the origin suggestion and the credit. */
+  readonly sourcePost: SourcePost | null;
+  /** "Asal konten": empty until chosen; `originConfirmed` once the person saved it. */
+  origin = $state<ContentOrigin | "">("");
+  originConfirmed = $state(false);
+  #savedOrigin: ContentOrigin | "" = "";
+  /** What the post says about its origin (an uploader's "Yep" to "Is this ai?"), with the reason. */
+  readonly originSuggestion: { origin: ContentOrigin; reason: string } | null;
+
   context = $state("");
   trigger = $state("");
   editorialPrimary = $state(false);
@@ -77,13 +87,20 @@ export class CaptionPanelState {
   constructor(init: CaptionPanelInit) {
     this.contentId = init.contentId;
     this.identity = workIdentityFromMetadata(init.metadata || []);
+    this.sourcePost = sourcePostFromMetadata((init.metadata || []) as any);
+    const origin = contentOriginFromMetadata((init.metadata || []) as any);
+    this.origin = origin?.origin ?? "";
+    this.originConfirmed = origin?.confirmed ?? false;
+    this.#savedOrigin = origin?.confirmed ? origin.origin : "";
+    this.originSuggestion = suggestContentOrigin(this.sourcePost);
     // "Identitas Anime / Film" starts folded once a title is known.
     this.identityOpen = !this.identity.title;
     this.savedStyle = init.savedStyle ? normalizeCaptionStyle(init.savedStyle) : null;
     this.generation = init.generation;
     // A failed run gives the person's inputs back; otherwise the content and the remembered style.
     const failed = init.generation?.status === "failed" ? init.generation.input : null;
-    this.context = failed?.context || init.context;
+    // An imported post fills the context the first time (editable): its account, text and the video's source.
+    this.context = failed?.context || init.context || contextFromSourcePost(this.sourcePost);
     this.trigger = failed?.trigger || init.trigger;
     this.editorialPrimary = failed?.editorialPrimary ?? false;
     this.style = normalizeCaptionStyle(failed && !isEmptyCaptionStyle(failed.style) ? failed.style : this.savedStyle ?? EMPTY_CAPTION_STYLE);
@@ -110,7 +127,10 @@ export class CaptionPanelState {
     this.identityError = false;
     this.identityMessage = "";
     try {
-      await requestJson(`/api/content/${this.contentId}`, { method: "PATCH", body: { workIdentity: this.identity } }, "Identitas gagal disimpan. Coba lagi.");
+      // The origin goes with it once chosen (and only when it changed).
+      const origin = this.origin && this.origin !== this.#savedOrigin ? { contentOrigin: this.origin } : {};
+      await requestJson(`/api/content/${this.contentId}`, { method: "PATCH", body: { workIdentity: this.identity, ...origin } }, "Identitas gagal disimpan. Coba lagi.");
+      if (this.origin) { this.#savedOrigin = this.origin; this.originConfirmed = true; }
       this.identityMessage = "Identitas tersimpan";
       return true;
     } catch (error) {
@@ -185,12 +205,12 @@ export class CaptionPanelState {
   }
 
   /** "Pakai yang ini": `after` reloads the page data (the new version becomes current). */
-  async choose(index: number, after: () => Promise<void>) {
+  async choose(index: number, after: () => Promise<void>, keepUnverified = false) {
     const generation = this.generation;
     if (!generation || this.choosingIndex !== null) return;
     this.choosingIndex = index;
     try {
-      await requestJson(`/api/content/${this.contentId}/captions/generations/${generation.id}/choose`, { method: "POST", body: { index } }, "Caption gagal dipakai. Coba lagi.");
+      await requestJson(`/api/content/${this.contentId}/captions/generations/${generation.id}/choose`, { method: "POST", body: { index, keepUnverified } }, "Caption gagal dipakai. Coba lagi.");
       if (this.generation?.id === generation.id) this.generation = { ...generation, status: "chosen", chosenIndex: index };
       this.edit = null;
       await after();

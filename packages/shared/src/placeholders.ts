@@ -42,14 +42,19 @@ export function isPlaceholderCaption(value: unknown): boolean {
   return Boolean(caption.trim()) && PLACEHOLDER_CAPTION_PATTERNS.some((pattern) => pattern.test(caption));
 }
 
-/** Where a person fixes an issue: the editor task (rail) that holds the field. */
+/** Where a person fixes an issue: the editor task (rail) that holds the field (the origin is in the Caption panel's Identitas). */
 export type ReadinessTask = "judul" | "sumber" | "caption";
 
 export interface ReadinessIssue {
-  field: "headline" | "source" | "caption";
+  field: "headline" | "source" | "caption" | "origin";
   task: ReadinessTask;
   message: string;
+  /** False: a warning shown before posting that does not stop it ("Asal konten" not settled). */
+  blocking?: boolean;
 }
+
+/** The issues that stop Render / Publikasikan (warnings are shown but do not). */
+export const blockingIssues = (issues: ReadinessIssue[]): ReadinessIssue[] => issues.filter((issue) => issue.blocking !== false);
 
 /**
  * Why an output is not ready to render or post. `needsHeadline`: the design shows the headline

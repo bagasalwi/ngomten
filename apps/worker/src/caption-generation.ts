@@ -23,6 +23,7 @@ import {
 } from "@mokusocial/caption-engine";
 import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import { JobType, type CaptionGenerationInput } from "@mokusocial/shared";
+import { contentOriginFromMetadata, sourcePostFromMetadata, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
 
 /**
  * "Buat 3 pilihan" in the worker (caption.generate with a generationId): web research and one AI
@@ -45,6 +46,9 @@ export interface CaptionGenerationContext {
   profileRow: { id: string; version: number } | null;
   brandCategory?: string;
   storedFacts: VerifiedFacts;
+  /** The imported post (X) and the content's origin, for the prompt. */
+  sourcePost?: SourcePost | null;
+  contentOrigin?: ContentOrigin | null;
 }
 
 export type CaptionGenerationPatch = Partial<{
@@ -62,6 +66,8 @@ export interface CaptionGenerationDeps {
   finish?(generationId: string, patch: CaptionGenerationPatch): Promise<boolean>;
   /** Queues the run's next try at `at` (a new caption.generate job). */
   retry?(generationId: string, at: Date): Promise<void>;
+  /** Sentences per option that the sources do not back (captionEngine.findUnsupportedClaims); null without an answer. */
+  checkClaims?(input: CaptionGenerationInput, report: CaptionVariantsReport): Promise<string[][] | null>;
   /** A first caption: picks the best option and makes it the content's caption (false when the person has one). */
   apply?(generationId: string, context: CaptionGenerationContext, variants: StoredCaptionVariant[]): Promise<boolean>;
   aiConfig(): Promise<{ provider?: string; apiBaseUrl?: string; apiKey?: string; model?: string; temperature?: number; maxTokens?: number; webSearch?: boolean; searchApiKey?: string; fallbackModel?: string }>;
@@ -108,7 +114,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     const request = normalizeGenerationRequest(generation.input);
     const ai = await deps.aiConfig();
     const verifiedFacts = mergeFacts(parseManualFacts(request.verifiedFacts), loaded.storedFacts);
-    const report = await deps.generate({
+    const generationInput: CaptionGenerationInput = {
       context: request.context || content.context || content.sourceText || content.title || "",
       trigger: request.trigger || profile.trigger || "",
       sourceText: content.sourceText || undefined,
@@ -117,6 +123,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       verifiedFacts,
       titleHint: verifiedFacts.title?.value,
       fallbackTitle: content.title || undefined,
+      sourcePost: loaded.sourcePost ?? null,
+      contentOrigin: loaded.contentOrigin ?? null,
       useAI: true,
       profile,
       brandHashtag: workspaceHashtag(loaded.workspaceSlug),
@@ -125,7 +133,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
         provider: ai.provider, apiBase: ai.apiBaseUrl, apiKey: ai.apiKey, model: ai.model, fallbackModel: ai.fallbackModel,
         temperature: ai.temperature, maxTokens: ai.maxTokens, webSearch: ai.webSearch, searchApiKey: ai.searchApiKey,
       },
-    }, {
+    };
+    const report = await deps.generate(generationInput, {
       count: 3,
       style: request.style,
       onStage: async (stage: CaptionVariantStage) => { await finish({ stage }); },
@@ -150,6 +159,9 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       provenance: variant.provenance,
       copyrightSuggestions: variant.copyrightSuggestions,
     }));
+    // Claims the sources do not back are marked "belum terverifikasi" (left out when an option is used).
+    const claims = deps.checkClaims ? await deps.checkClaims(generationInput, report).catch(() => null) : null;
+    claims?.forEach((sentences, index) => { for (const sentence of sentences) variants[index]?.warnings.push({ field: "body", code: "unverified_claim", modelValue: sentence }); });
     const ready = await finish({
       status: "ready",
       stage: null,
@@ -219,11 +231,13 @@ export async function queueFirstCaptionRetry(input: { contentId: string; workspa
 export interface BestOfThreeDeps {
   generate(input: CaptionGenerationInput, options: CaptionVariantsOptions): Promise<CaptionVariantsReport>;
   pick(input: CaptionGenerationInput, variants: StoredCaptionVariant[]): Promise<{ index: number; reason: string; usedAI: boolean }>;
+  checkClaims?(input: CaptionGenerationInput, report: CaptionVariantsReport): Promise<string[][] | null>;
 }
 
 export async function bestOfThreeCaption(input: CaptionGenerationInput, style: CaptionStyle, deps: BestOfThreeDeps = {
   generate: (value, options) => captionEngine.generateVariants(value, options),
   pick: (value, variants) => captionEngine.pickBestVariant(value, variants),
+  checkClaims: (value, report) => captionEngine.findUnsupportedClaims(value, report.variants, { facts: report.facts, web: report.webGrounding }),
 }) {
   const report = await deps.generate({ ...input, customNotes: input.customNotes || style.notes || undefined }, { count: 3, style });
   const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
@@ -233,6 +247,8 @@ export async function bestOfThreeCaption(input: CaptionGenerationInput, style: C
     provenance: variant.provenance,
     copyrightSuggestions: variant.copyrightSuggestions,
   }));
+  const claims = report.usedAI && deps.checkClaims ? await deps.checkClaims(input, report).catch(() => null) : null;
+  claims?.forEach((sentences, index) => { for (const sentence of sentences) variants[index]?.warnings.push({ field: "body", code: "unverified_claim", modelValue: sentence }); });
   const pick = report.usedAI && variants.length > 1 ? await deps.pick(input, variants) : { index: 0, reason: "", usedAI: false };
   const chosenIndex = Number.isInteger(pick.index) && pick.index >= 0 && pick.index < variants.length ? pick.index : 0;
   return { report, variants, chosenIndex, pick: { ...pick, index: chosenIndex } };
@@ -270,6 +286,8 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
         profileRow: profileRow ? { id: profileRow.id, version: profileRow.version } : null,
         brandCategory: brand.category,
         storedFacts: factsFromMetadataRows(metadataRows),
+        sourcePost: sourcePostFromMetadata(metadataRows),
+        contentOrigin: contentOriginFromMetadata(metadataRows)?.origin ?? null,
       };
     },
     async update(generationId, patch) {
@@ -306,6 +324,7 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
     },
     aiConfig: () => getAiConfig(),
     generate: (input, options) => captionEngine.generateVariants(input, options),
+    checkClaims: (input, report) => captionEngine.findUnsupportedClaims(input, report.variants, { facts: report.facts, web: report.webGrounding }),
   };
 }
 

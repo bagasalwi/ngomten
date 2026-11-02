@@ -1,3 +1,4 @@
+import { sourcePostFromFxtwitter, type SourcePost } from "@mokusocial/shared/src/source-post";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
@@ -68,6 +69,8 @@ export interface DownloadVideoFileResult extends Omit<DownloadVideoResult, "medi
 export interface DownloadXFilesResult extends Omit<DownloadXResult, "media"> {
   media: DownloadedMediaFile[];
   cleanup(): Promise<void>;
+  /** The post with its account, the video's source account and replies (null when fxtwitter gave none). */
+  post?: SourcePost | null;
 }
 
 export interface DownloadedRemoteMediaFile {
@@ -244,6 +247,19 @@ export class MediaProcessingService {
     const cleanup = async () => { await Promise.all(cleanups.map((release) => release())); };
     try {
       let metadata: Record<string, any> = {};
+      let post: SourcePost | null = null;
+
+      // 0. The post with its replies (fxtwitter v2): the caption's source, the credit and origin
+      // suggestions (an uploader's "Yep" to "Is this ai?"). Best effort: media never waits on it.
+      try {
+        const conversation = await fetch(`https://api.fxtwitter.com/2/conversation/${tweetId}`, {
+          headers: { "User-Agent": "Mokusocial/1.0" },
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (conversation.ok) post = sourcePostFromFxtwitter(await conversation.json(), trimmed);
+      } catch (err) {
+        console.warn("fxtwitter conversation fetch error:", err);
+      }
 
       // 1. Fetch metadata from fxtwitter
       try {
@@ -253,6 +269,7 @@ export class MediaProcessingService {
         });
         if (fxRes.ok) {
           const data = (await fxRes.json()) as any;
+          if (!post) post = sourcePostFromFxtwitter(data, trimmed);
           if (data.tweet) {
             tweetText = data.tweet.text || "";
             authorName = data.tweet.author?.name || username;
@@ -386,6 +403,7 @@ export class MediaProcessingService {
         authorUsername,
         media,
         metadata,
+        post,
       };
     } catch (error) {
       await cleanup();

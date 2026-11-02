@@ -6,6 +6,7 @@
    * the current version with "Ubah per bagian" → Sumber fakta. State: CaptionPanelState.
    */
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
+  import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
@@ -82,8 +83,10 @@
   });
 
   const identityTypeLabel: Record<string, string> ={ anime: "Anime", film: "Film", general: "Berita / topik umum" };
+  // AI and fan content show it on the folded card too (resmi does not need saying).
+  const contentOriginLabel = $derived(panel.origin && panel.origin !== "resmi" ? CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.label ?? "" : "");
   const identitySummary = $derived(panel.identity.title?.trim()
-    ? [panel.identity.title.trim(), identityTypeLabel[panel.identity.entityType] || "", panel.identity.season || ""].filter(Boolean).join(" · ")
+    ? [panel.identity.title.trim(), identityTypeLabel[panel.identity.entityType] || "", panel.identity.season || "", contentOriginLabel].filter(Boolean).join(" · ")
     : "Belum diisi");
 
   const currentCaption = $derived(captions[activeCaptionIndex] || null);
@@ -171,8 +174,22 @@
       </summary>
       <div class="grid gap-4 px-3 pb-3">
         <WorkIdentityFields bind:value={panel.identity} legend={false} disabled={panel.identitySaving || panel.generating} />
+        <!-- Asal konten: AI and fan content must say so in the headline and caption; "Tidak jelas" warns before posting. -->
+        <div class="grid gap-1.5">
+          <Label for="caption-origin">Asal konten</Label>
+          <NativeSelect.Root id="caption-origin" bind:value={panel.origin} disabled={panel.identitySaving || panel.generating} data-testid="caption-origin">
+            <NativeSelect.Option value="">Pilih asal konten…</NativeSelect.Option>
+            {#each CONTENT_ORIGINS as option (option.id)}<NativeSelect.Option value={option.id}>{option.label}</NativeSelect.Option>{/each}
+          </NativeSelect.Root>
+          {#if panel.originSuggestion && panel.originSuggestion.origin !== panel.origin}
+            <p class="text-xs"><span class="text-muted-foreground">Saran dari post: <strong class="text-foreground">{CONTENT_ORIGINS.find((option) => option.id === panel.originSuggestion?.origin)?.label}</strong>. {panel.originSuggestion.reason}</span>
+              <Button variant="link" size="sm" class="h-auto p-0 ps-1 text-xs" onclick={() => { if (panel.originSuggestion) panel.origin = panel.originSuggestion.origin; }}>Pakai</Button></p>
+          {:else if panel.origin}
+            <p class="text-muted-foreground text-xs">{CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.hint}{panel.originConfirmed ? "" : " Simpan identitas untuk memastikan."}</p>
+          {/if}
+        </div>
         <div class="flex flex-wrap items-center gap-4">
-          <Button variant="outline" size="sm" onclick={() => panel.saveIdentity()} disabled={panel.identitySaving || panel.generating}>{panel.identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
+          <Button variant="outline" size="sm" onclick={async () => { if (await panel.saveIdentity()) await onRefresh?.(); }} disabled={panel.identitySaving || panel.generating}>{panel.identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
           {#if panel.identityMessage}<p class={panel.identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{panel.identityMessage}</p>{/if}
         </div>
       </div>
@@ -265,7 +282,7 @@
       {/if}
       <ol class="grid gap-3" aria-label="Pilihan caption">
         {#each options as variant, index (index)}
-          <li><CaptionVariantCard {variant} {index} choosing={panel.choosingIndex === index} disabled={panel.choosingIndex !== null || panel.discarding} onChoose={() => panel.choose(index, afterChoose)} /></li>
+          <li><CaptionVariantCard {variant} {index} choosing={panel.choosingIndex === index} disabled={panel.choosingIndex !== null || panel.discarding} onChoose={(keep) => panel.choose(index, afterChoose, keep)} /></li>
         {/each}
       </ol>
       <div class="flex justify-end">
@@ -305,7 +322,7 @@
           <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Pilihan lain dari pembuatan terakhir ({otherOptions.length})</summary>
           <ol class="grid gap-3 px-3 pb-3">
             {#each otherOptions as option (option.index)}
-              <li><CaptionVariantCard variant={option.variant} index={option.index} choosing={panel.choosingIndex === option.index} disabled={panel.choosingIndex !== null} onChoose={() => panel.choose(option.index, afterChoose)} /></li>
+              <li><CaptionVariantCard variant={option.variant} index={option.index} choosing={panel.choosingIndex === option.index} disabled={panel.choosingIndex !== null} onChoose={(keep) => panel.choose(option.index, afterChoose, keep)} /></li>
             {/each}
           </ol>
         </details>

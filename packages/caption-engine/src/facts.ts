@@ -199,6 +199,8 @@ export function sanitizeInputTitle(raw?: string | null): string | undefined {
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
     .replace(/^#+\s*/, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
   if (!t || t.length > 120 || isPlaceholder(t) || isEditorialFallbackValue(t)) return undefined;
+  // The import's own label ("X Post 2117…", "YouTube Video abc") is not a work's title.
+  if (/^(?:X Post|YouTube Video|TikTok Video|Facebook Video)\s+\S+$/i.test(t)) return undefined;
   return t.replaceAll("—", ",");
 }
 

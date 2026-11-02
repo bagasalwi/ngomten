@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-11-02 (caption runs: retries, Batal, queue and estimate, test ids; no sample text as final: readiness notice, Perlu dilengkapi; click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-11-02 (X import keeps the post and replies: Asal konten, Saran dari post, Belum terverifikasi on options; caption runs: retries, Batal, queue and estimate, test ids; no sample text as final: readiness notice, Perlu dilengkapi; click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -245,7 +245,12 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   blocks, cards flat (no card-in-card). There is no Caption button in the header. The content's
   Konten menu "Caption" opens the same task (`studio-task` event with `detail: "caption"`).
 - **Identitas Anime / Film** in the caption panel is a folding `details-card`: folded when a title is
-  known, with a one-line summary ("Frieren · Anime · Season 2", else "Belum diisi").
+  known, with a one-line summary ("Frieren · Anime · Season 2", else "Belum diisi"; AI and fan content
+  add "· AI-generated" / "· Fan made"). Below the work fields, **Asal konten** (`NativeSelect`: Resmi,
+  Fan made, AI-generated, Tidak jelas) with one hint line; an imported post's suggestion reads "Saran
+  dari post: AI-generated. Pengunggah menjawab "Yep" untuk "Is this ai?"." with a link-button **Pakai**.
+  It is saved with "Simpan identitas". An imported X post fills an empty Konteks the first time
+  ("Post X dari @akun (Nama), tanggal: …", "Video dari akun @…").
 - **Caption panel** (`$lib/components/caption/`; its state in `$lib/caption-panel.svelte.ts`, one per
   content, so switching rail tasks keeps typed inputs, a run and an edit): Identitas → Konteks →
   **Gaya** (`CaptionStyleFields`: Nada chips, two at most, `aria-pressed`, selected `secondary` + ring;
@@ -279,7 +284,15 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **Pilih caption**: options stacked as `CaptionVariantCard`s (`rounded-xl border p-3`, secondary Badge
   "Pilihan N" + the angle, the headline, pembuka + isi clamped to 5 lines with "Lihat lengkap", outline
   **Pakai yang ini**) and a ghost "Buang pilihan". Only the picked option becomes a caption version; the
-  others wait under "Pilihan lain dari pembuatan terakhir (N)".
+  others wait under "Pilihan lain dari pembuatan terakhir (N)". Facts no source backs sit in an amber
+  box on the card ("Belum terverifikasi (N)", the sentences as a list, a checkbox "Ikutkan kalimat ini
+  (sudah saya pastikan)"); unticked, they are left out of the caption that is used.
+- **Sumber** under the reels editor's source field: an imported post's credit as "Saran dari post:
+  Sumber: X / @akun" with a text-button **Pakai**; it is never written by itself.
+- **Asal konten in the readiness notice:** AI or fan content whose headline (Render) or caption
+  (Publikasikan) does not say so is blocked with the reason; "Tidak jelas", or an imported post with
+  no confirmed origin, is a warning in the same notice ("Periksa sebelum dipublikasikan") that does
+  not block.
 - **Ubah per bagian** (`CaptionPartsEditor`): `.seg` Per bagian · Teks penuh; one labelled field per part
   with its hint (Judul, Pembuka, Isi, Data karya folded, Ajakan, Hak cipta, Penafian, Hashtag with
   "5/5", amber when not 5). Ghost **Tulis ulang** (sparkles) on the prose parts opens chips (Lebih

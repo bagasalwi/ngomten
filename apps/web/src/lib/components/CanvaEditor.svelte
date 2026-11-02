@@ -88,6 +88,8 @@
   export let assets: any[] = [];
   export let captions: any[] = [];
   export let caption: any = null;
+  /** The imported post's credit ("Sumber: X / @AnimeZoneg6"), offered under Sumber to confirm. */
+  export let sourceCredit = "";
   export let onSave: (config: any, templateId?: string) => Promise<void>;
   export let onRender: () => Promise<void>;
   export let isRendering: boolean = false;
@@ -1231,8 +1233,13 @@
         <section class="ins-section" data-task="sumber" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
-            <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" />
+            <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" data-testid="output-source" />
           </label>
+          {#if sourceCredit && config.source !== sourceCredit}
+            <!-- From the imported post (the account the video came from): a suggestion, never written by itself. -->
+            <p class="text-muted-foreground text-xs">Saran dari post: <span class="text-foreground font-medium">{sourceCredit}</span>
+              <button type="button" class="text-primary font-medium underline-offset-2 hover:underline" on:click={() => { config.source = sourceCredit; triggerAutoSave(); }}>Pakai</button></p>
+          {/if}
           {#if isClassicWhite}
             <label class="ins-label">
               <span class="ins-label-row"><span>Ukuran sumber</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((Number(config.sourceScale) || 1) * 100)}%</span></span>
