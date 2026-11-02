@@ -146,11 +146,12 @@
   const select = (id: string | null, request = true) => { musicLayoutSelection.set(id); if (id && request) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
   /**
    * The panel for a press: a click opens what is drawn under the pointer (the player's title, the
-   * footer…; top frame first), a drag the dragged part's task; the lyrics (drawn here) open Lirik.
+   * footer…; top frame first; the credits only while shown), a drag the dragged part's task; the
+   * lyrics (drawn here) open Lirik.
    * A click on no part (null) opens only what it finds.
    */
   const pressTask = (event: { clientX: number; clientY: number }, part: MusicLayoutPart | null, moved: boolean) =>
-    requestTaskAt(stage, moved || part?.id === "lyrics" ? [] : [frames.credits, frames.over, frames.record, frames.under], event, part?.id ?? "", part?.label);
+    requestTaskAt(stage, moved || part?.id === "lyrics" ? [] : [fade > 0.05 ? frames.credits : undefined, frames.over, frames.record, frames.under], event, part?.id ?? "", part?.label);
 
   // ------------------------------------------------------------------ playback
   function seek(next: number) {
