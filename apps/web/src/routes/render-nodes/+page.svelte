@@ -21,7 +21,8 @@
     linux: "Beri izin jalan: chmod +x <file>.",
   };
   const size = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
-  let pickedFile = $state(data.downloads[0]?.file ?? "");
+  // Empty until chosen: `picked` then falls back to the first build (the list can change on refresh).
+  let pickedFile = $state("");
   const picked = $derived(data.downloads.find((item) => item.file === pickedFile) ?? data.downloads[0] ?? null);
   const connectCommand = $derived((token: string) => picked ? `${picked.file.endsWith(".exe") ? `.\\${picked.file}` : `./${picked.file}`} --connect ${data.serverUrl} ${token}` : "");
   const STATE: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
@@ -176,7 +177,7 @@
         {#if data.downloads.length}
           <div class="grid gap-1.5">
             <Label for="node-os">Perintah hubungkan (jalankan sekali di folder tempat programnya)</Label>
-            <select id="node-os" class="border-input bg-background h-9 rounded-md border px-2 text-sm" bind:value={pickedFile}>
+            <select id="node-os" class="border-input bg-background h-9 rounded-md border px-2 text-sm" value={picked?.file ?? ""} onchange={(event) => (pickedFile = event.currentTarget.value)}>
               {#each data.downloads as item (item.file)}<option value={item.file}>{item.label}</option>{/each}
             </select>
             <div class="flex gap-2"><Input readonly value={connectCommand(created.token)} class="font-mono text-xs" /><Button variant="outline" onclick={() => copy(connectCommand(created!.token), "Perintah")}><Icon name="copy" /></Button></div>
