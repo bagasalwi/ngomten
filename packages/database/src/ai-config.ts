@@ -19,7 +19,7 @@ export function toPublicAiConfig(config: StoredAiConfig) {
 }
 
 export function validateAiConfig(config: Partial<StoredAiConfig>): string | null {
-  if (config.provider !== undefined && !["sumopod", "openai", "groq", "custom"].includes(config.provider)) {
+  if (config.provider !== undefined && !["sumopod", "openai", "groq", "anthropic", "custom"].includes(config.provider)) {
     return "Provider AI tidak dikenal.";
   }
   if (config.apiBaseUrl !== undefined) {
@@ -31,6 +31,7 @@ export function validateAiConfig(config: Partial<StoredAiConfig>): string | null
     }
   }
   if (config.model !== undefined && !config.model.trim()) return "Model AI wajib diisi.";
+  if (config.fallbackModel !== undefined && config.fallbackModel.length > 200) return "Nama model cadangan terlalu panjang.";
   if (config.temperature !== undefined && (!Number.isFinite(config.temperature) || config.temperature < 0 || config.temperature > 2)) {
     return "Temperature harus berada di antara 0 dan 2.";
   }

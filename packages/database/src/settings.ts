@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { normalizeAiConfig, validateAiConfig } from "./ai-config";
 
 export interface StoredAiConfig {
-  provider: string; // "sumopod" | "openai" | "groq" | "custom"
+  provider: string; // "sumopod" | "openai" | "groq" | "anthropic" (Messages API) | "custom"
   apiBaseUrl: string;
   apiKey: string;
   model: string;
@@ -19,6 +19,8 @@ export interface StoredAiConfig {
   webSearch?: boolean;
   /** Tavily API key for web search. Empty: search through the AI proxy's `/v1/search` (OmniRoute). */
   searchApiKey?: string;
+  /** "Model cadangan": tried once when the main model is busy (429/503/529). Empty: none. */
+  fallbackModel?: string;
 }
 
 export const DEFAULT_AI_CONFIG: StoredAiConfig = {
@@ -51,6 +53,7 @@ export async function getAiConfig(): Promise<StoredAiConfig> {
         systemPrompt: val.systemPrompt || undefined,
         webSearch: typeof val.webSearch === "boolean" ? val.webSearch : DEFAULT_AI_CONFIG.webSearch,
         searchApiKey: typeof val.searchApiKey === "string" && val.searchApiKey ? val.searchApiKey : undefined,
+        fallbackModel: typeof val.fallbackModel === "string" && val.fallbackModel.trim() ? val.fallbackModel.trim() : undefined,
       });
     }
   } catch (err) {

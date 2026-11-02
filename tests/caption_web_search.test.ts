@@ -41,6 +41,18 @@ test('a Tavily key searches Tavily directly with that key, not the AI proxy', as
   expect(auth).toBe('Bearer proxy-key');
 });
 
+test('Anthropic has no search endpoint: Tavily with a key, nothing (and no key sent) without one', async () => {
+  const called: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    called.push(url);
+    return new Response(JSON.stringify({ results: [{ title: 'T', url: 'https://example.com/t', content: 'Isi.' }] }), { status: 200 });
+  }) as any;
+  expect(await searchWebForCaption('https://api.anthropic.com/v1', 'sk-ant-key', 'q')).toBeUndefined();
+  expect(called).toEqual([]);
+  expect(await searchWebForCaption('https://api.anthropic.com/v1', 'sk-ant-key', 'q', undefined, 'tvly-test')).toBeDefined();
+  expect(called).toEqual(['https://api.tavily.com/search']);
+});
+
 test('search failures never block the caption', async () => {
   globalThis.fetch = (async () => new Response('nope', { status: 500 })) as any;
   expect(await searchWebForCaption('http://x/v1', 'k', 'q')).toBeUndefined();

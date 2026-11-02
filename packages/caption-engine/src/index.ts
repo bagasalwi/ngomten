@@ -1,4 +1,5 @@
 import { sliceText, wellFormedJson } from "@mokusocial/shared/src/well-formed";
+import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
 import type {
   StructuredCaption,
   CaptionGenerationInput,
@@ -178,6 +179,10 @@ export interface WebGrounding {
 
 export const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
 
+function hostOf(url: string): string {
+  try { return new URL(url).hostname; } catch { return ""; }
+}
+
 /**
  * Web search run before the AI call so every model gets sourced results, not only Gemini.
  * With a Tavily key it calls Tavily directly; otherwise it goes through the AI proxy's
@@ -188,6 +193,8 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
   const q = sliceText(query.replace(/\s+/g, " ").trim(), 200);
   const key = searchApiKey?.trim() || apiKey;
   if (!q || !key) return undefined;
+  // Anthropic has no search endpoint of its own: without a Tavily key there is nothing to ask.
+  if (!searchApiKey?.trim() && /(^|\.)anthropic\.com$/i.test(hostOf(apiBase))) return undefined;
   const url = searchApiKey?.trim() ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -479,7 +486,15 @@ export interface CaptionVariant {
 
 export interface CaptionVariantsReport extends Omit<CaptionGenerationReport, "caption" | "warnings" | "provenance" | "copyrightSuggestions"> {
   variants: CaptionVariant[];
+  /** The model that wrote the options (the fallback model when the main one was busy). */
+  model?: string;
+  /** Why there is no AI answer: the service busy (429/503/529), an error, a timeout or an empty answer. */
+  aiFailure?: AiFailure;
 }
+
+export type AiFailure = "busy" | "error" | "timeout" | "empty";
+/** What a completion attempt reports back (requestAIText's `outcome`). */
+interface AiOutcome { model?: string; failure?: AiFailure }
 
 export interface MetadataFillOptions {
   /** Low-confidence research candidates (e.g. Google). Used only when no verified/grounded value. */
@@ -712,8 +727,9 @@ export class CaptionEngine {
     const stage = async (value: CaptionVariantStage) => { try { await options.onStage?.(value); } catch { /* progress is best effort */ } };
     await stage("facts");
     const { grounding, facts, fill, extras, useAI } = await this.prepareGeneration(input);
+    const outcome: AiOutcome = {};
     if (useAI) {
-      const ai = await this.requestAIText(input, facts, fill, { variants: count, style: options.style, onBeforeCompletion: () => stage("writing") });
+      const ai = await this.requestAIText(input, facts, fill, { variants: count, style: options.style, onBeforeCompletion: () => stage("writing"), outcome });
       if (ai) {
         await stage("checking");
         const profile = input.profile ?? STARTER_CAPTION_PROFILE;
@@ -727,12 +743,13 @@ export class CaptionEngine {
           seen.add(checked.caption.renderedCaption);
           variants.push({ angle: raw.angle, ...checked });
         }
-        if (variants.length) return { variants, facts, usedAI: true, webGrounding: ai.webGrounding, ...extras };
+        if (variants.length) return { variants, facts, usedAI: true, webGrounding: ai.webGrounding, model: outcome.model, ...extras };
+        outcome.failure = "empty";
       }
     }
     await stage("checking");
     const fallback = enforceVerifiedMetadata(this.generateDeterministic(input, facts), facts, grounding, fill);
-    return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...extras };
+    return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...(outcome.failure ? { aiFailure: outcome.failure } : {}), ...extras };
   }
 
   /**
@@ -768,11 +785,9 @@ export class CaptionEngine {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
-      const res = await fetch(`${apiBase.replace(/\/+$/, "")}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: wellFormedJson({
-          model,
+      const { response: res } = await postChatCompletion({
+        provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
+        body: {
           messages: [
             { role: "system", content: "Kamu redaktur media pop culture Indonesia yang teliti. Kamu memilih caption Instagram terbaik untuk sebuah berita." },
             { role: "user", content: prompt },
@@ -780,8 +795,7 @@ export class CaptionEngine {
           temperature: 0.2,
           // Thinking models spend part of the budget on reasoning before the short answer.
           max_tokens: 1024,
-        }),
-        signal: controller.signal,
+        },
       });
       if (!res.ok) return fallback;
       const data = (await res.json()) as any;
@@ -831,7 +845,7 @@ export class CaptionEngine {
    *  tokens and time); `style` adds the tone/length line. Without both, the prompt is unchanged. */
   private async requestAIText(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
-    extra: { variants?: number; style?: CaptionStyle; onBeforeCompletion?: () => Promise<void> | void } = {},
+    extra: { variants?: number; style?: CaptionStyle; onBeforeCompletion?: () => Promise<void> | void; outcome?: AiOutcome } = {},
   ): Promise<{ content: string; webGrounding?: WebGrounding } | null> {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
@@ -851,7 +865,7 @@ export class CaptionEngine {
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
     const systemPrompt = assembleCaptionSystemPrompt(profile);
 
-    if (!apiKey) return null;
+    if (!apiKey) { if (extra.outcome) extra.outcome.failure = "error"; return null; }
 
     const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
     const notes = [...new Set([input.additionalInstruction, input.customNotes].map((n) => n?.trim()).filter(Boolean))];
@@ -880,16 +894,10 @@ export class CaptionEngine {
       // Options are written in the worker (no request waits on them), so they may take longer.
       timeout = setTimeout(() => controller.abort(), (webSearch ? 90000 : 45000) + (variants > 1 ? 45000 : 0));
 
-      const completionUrl = `${apiBase.replace(/\/+$/, "")}/chat/completions`;
-      const res = await fetch(completionUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        // Every string well-formed: a lone surrogate (half an emoji) makes strict gateways answer 400.
-        body: wellFormedJson({
-          model,
+      // The main model, then the fallback model once when the main one is busy (429/503/529).
+      const { response: res, model: usedModel, busy } = await postChatCompletion({
+        provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
+        body: {
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
@@ -897,22 +905,24 @@ export class CaptionEngine {
           temperature,
           max_tokens: maxTokens,
           ...(webSearch ? { tools: [{ googleSearch: {} }] } : {}),
-        }),
-        signal: controller.signal,
+        },
       });
+      if (extra.outcome) extra.outcome.model = usedModel;
 
       if (!res.ok) {
         console.warn(`[CaptionEngine] AI provider response ${res.status}: ${res.statusText}`);
+        if (extra.outcome) extra.outcome.failure = busy ? "busy" : "error";
         return null;
       }
 
       const data = (await res.json()) as any;
       const content = data?.choices?.[0]?.message?.content;
-      if (!content || typeof content !== "string") return null;
+      if (!content || typeof content !== "string") { if (extra.outcome) extra.outcome.failure = "empty"; return null; }
 
       return { content, webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
+      if (extra.outcome) extra.outcome.failure = err instanceof Error && err.name === "AbortError" ? "timeout" : "error";
       return null;
     } finally {
       if (timeout) clearTimeout(timeout);

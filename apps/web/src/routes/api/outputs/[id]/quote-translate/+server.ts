@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const language = typeof body.language === "string" && /^[a-z]{2,3}$/i.test(body.language) ? body.language.toLowerCase() : undefined;
 
   const settings = await getAiConfig();
-  const ai: LyricsAiConfig | null = settings.apiKey ? { apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, maxTokens: settings.maxTokens } : null;
+  const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens } : null;
   const result = await translateQuote(text, language, ai ? (messages) => chatJson(ai, messages, { maxTokens: 1024, timeoutMs: 45_000 }) : null);
   return json(result);
 };

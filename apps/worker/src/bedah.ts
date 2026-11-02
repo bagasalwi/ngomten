@@ -219,7 +219,7 @@ export interface BedahDeps {
 
 export async function defaultBedahDeps(): Promise<BedahDeps> {
   const settings = await getAiConfig();
-  const ai: LyricsAiConfig | null = settings.apiKey ? { apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, maxTokens: settings.maxTokens } : null;
+  const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens } : null;
   return {
     // publicFetch: each request goes to the public address it checked (no DNS rebinding inward).
     fetchDeps: { fetch: publicFetch as unknown as typeof fetch, resolveHost: async (host) => (await lookup(host, { all: true })).map((entry) => entry.address) },

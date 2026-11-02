@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   const briefData = brief?.status === "ready" ? (brief.data as Record<string, any> | null) : null;
 
   const settings = await getAiConfig();
-  const ai: LyricsAiConfig | null = settings.apiKey ? { apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, maxTokens: settings.maxTokens } : null;
+  const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens } : null;
   const maxLength = Math.min(Math.max(Number(body?.maxLength) || 120, 30), 200);
   return json(await suggestTitles({
     title: content?.title, sourceText: content?.sourceText, context: content?.context,

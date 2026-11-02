@@ -239,6 +239,13 @@ describe("worker: caption.generate with a generationId (AI mocked)", () => {
     expect(patches.some((patch) => patch.status === "ready")).toBe(false);
   });
 
+  test("AI service full (429/503/529, the backup model too): the run says so", async () => {
+    const { patches, deps: injected } = deps({ generate: async () => ({ usedAI: false, aiFailure: "busy", variants: [{ angle: "", caption: { headline: null }, warnings: [], provenance: {}, copyrightSuggestions: [] }], facts: {}, tags: [], category: "" }) });
+    expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("done");
+    expect(patches.at(-1)).toEqual({ status: "failed", stage: null, error: mods.worker.CAPTION_AI_BUSY });
+    expect(mods.worker.CAPTION_AI_BUSY).toContain("Layanan AI sedang penuh");
+  });
+
   test("a run thrown away (or finished) before the worker got to it is skipped", async () => {
     const { patches, deps: injected } = deps({ load: async () => ({ generation: { id: "capgen_1", status: "discarded", input: {} } }) });
     expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("skipped");

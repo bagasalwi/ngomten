@@ -49,7 +49,7 @@ export type CaptionGenerationPatch = Partial<{
 export interface CaptionGenerationDeps {
   load(generationId: string): Promise<CaptionGenerationContext | null>;
   update(generationId: string, patch: CaptionGenerationPatch): Promise<void>;
-  aiConfig(): Promise<{ provider?: string; apiBaseUrl?: string; apiKey?: string; model?: string; temperature?: number; maxTokens?: number; webSearch?: boolean; searchApiKey?: string }>;
+  aiConfig(): Promise<{ provider?: string; apiBaseUrl?: string; apiKey?: string; model?: string; temperature?: number; maxTokens?: number; webSearch?: boolean; searchApiKey?: string; fallbackModel?: string }>;
   generate(input: CaptionGenerationInput, options: CaptionVariantsOptions): Promise<CaptionVariantsReport>;
 }
 
@@ -57,6 +57,8 @@ export interface CaptionGenerationDeps {
 export const CAPTION_GENERATION_FAILED = "AI atau pencarian fakta sedang bermasalah. Isian Anda tetap tersimpan; coba lagi sebentar lagi.";
 /** The AI answered nothing usable (refused, timed out, provider down): no fallback options are shown. */
 export const CAPTION_AI_NO_ANSWER = "AI tidak menjawab kali ini. Isian Anda tetap tersimpan; coba Buat 3 pilihan lagi.";
+/** The AI service refused for lack of capacity (429/503/529), the backup model too when one is set. */
+export const CAPTION_AI_BUSY = "Layanan AI sedang penuh, jadi caption belum bisa dibuat. Isian Anda tetap tersimpan; coba lagi beberapa menit lagi.";
 
 export async function runCaptionGeneration(generationId: string, deps: CaptionGenerationDeps): Promise<"done" | "skipped"> {
   const loaded = await deps.load(generationId);
@@ -82,8 +84,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       brandHashtag: workspaceHashtag(loaded.workspaceSlug),
       brandCategory: loaded.brandCategory,
       aiConfig: {
-        apiBase: ai.apiBaseUrl, apiKey: ai.apiKey, model: ai.model, temperature: ai.temperature,
-        maxTokens: ai.maxTokens, webSearch: ai.webSearch, searchApiKey: ai.searchApiKey,
+        provider: ai.provider, apiBase: ai.apiBaseUrl, apiKey: ai.apiKey, model: ai.model, fallbackModel: ai.fallbackModel,
+        temperature: ai.temperature, maxTokens: ai.maxTokens, webSearch: ai.webSearch, searchApiKey: ai.searchApiKey,
       },
     }, {
       count: 3,
@@ -93,8 +95,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     // Three options are only worth showing when the AI wrote them; the editorial fallback is one
     // template caption with no headline, which looked like "AI tidak menjawab" with nothing said.
     if (!report.usedAI) {
-      console.warn(`[CaptionGeneration] ${generationId}: the AI gave no answer; run marked failed.`);
-      await deps.update(generationId, { status: "failed", stage: null, error: CAPTION_AI_NO_ANSWER });
+      console.warn(`[CaptionGeneration] ${generationId}: the AI gave no answer (${report.aiFailure ?? "unknown"}); run marked failed.`);
+      await deps.update(generationId, { status: "failed", stage: null, error: report.aiFailure === "busy" ? CAPTION_AI_BUSY : CAPTION_AI_NO_ANSWER });
       return "done";
     }
     const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
@@ -119,7 +121,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
         tags: report.tags,
         category: report.category,
         provider: ai.provider,
-        model: ai.model,
+        // The backup model when the main one was busy.
+        model: report.model ?? ai.model,
         profileId: loaded.profileRow?.id ?? null,
         profileVersion: loaded.profileRow?.version ?? null,
         disclaimer: profile.disclaimer ?? "",

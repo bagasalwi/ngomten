@@ -87,6 +87,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     brandHashtag: workspaceHashtag(workspace.slug),
     brandCategory: brand.category,
     aiConfig: {
+      provider: aiConfig.provider,
       apiBase: aiConfig.apiBaseUrl,
       apiKey: aiConfig.apiKey,
       model: aiConfig.model,
@@ -94,6 +95,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       maxTokens: aiConfig.maxTokens,
       webSearch: aiConfig.webSearch,
       searchApiKey: aiConfig.searchApiKey,
+      fallbackModel: aiConfig.fallbackModel,
     },
   });
   const captionResult = report.caption;

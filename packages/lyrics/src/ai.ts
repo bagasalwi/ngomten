@@ -1,13 +1,17 @@
-import { wellFormedJson } from "@mokusocial/shared/src/well-formed";
+import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
 /**
- * Minimal OpenAI-compatible chat call with the same settings the caption engine uses
+ * Minimal chat call (OpenAI-compatible or Anthropic, through postChatCompletion) with the same settings the caption engine uses
  * (`getAiConfig()` → apiBaseUrl, apiKey, model). Returns null on any failure so callers fall back.
  */
 export interface LyricsAiConfig {
+  /** "anthropic" for the Messages API; the rest are OpenAI-compatible. */
+  provider?: string;
   apiBase: string;
   apiKey: string;
   model: string;
   maxTokens?: number;
+  /** Tried once when `model` is busy (see postChatCompletion). */
+  fallbackModel?: string;
   /** Tavily/Serper search through the AI proxy (`searchWebForCaption`), when enabled. */
   webSearch?: boolean;
   /** Tavily key for direct search (see `searchWebForCaption`). */
@@ -26,17 +30,15 @@ export async function chatJson(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 60000);
   try {
-    const res = await fetchImpl(`${config.apiBase.replace(/\/+$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-      body: wellFormedJson({
-        model: config.model,
+    const { response: res } = await postChatCompletion({
+      provider: config.provider, apiBase: config.apiBase, apiKey: config.apiKey, model: config.model, fallbackModel: config.fallbackModel,
+      fetchImpl, signal: controller.signal,
+      body: {
         messages,
         temperature: 0,
         // Thinking models spend part of the budget on reasoning; keep room for the answer.
         max_tokens: Math.max(options.maxTokens ?? 4096, config.maxTokens ?? 0),
-      }),
-      signal: controller.signal,
+      },
     });
     if (!res.ok) {
       console.warn(`[lyrics] AI provider response ${res.status}`);

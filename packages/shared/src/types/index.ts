@@ -268,6 +268,8 @@ export interface CaptionAiConfig {
   webSearch?: boolean;
   /** Tavily key: search Tavily directly instead of the proxy's `/v1/search`. */
   searchApiKey?: string;
+  /** Tried once when `model` is busy (429/503/529); see postChatCompletion. */
+  fallbackModel?: string;
 }
 
 export interface CaptionGenerationInput {

@@ -8,4 +8,5 @@ export * from "./timed-text";
 export * from "./output-cover";
 export * from "./site-name";
 export * from "./content-brief";
+export * from "./ai-chat";
 export * from "./well-formed";

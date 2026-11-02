@@ -39,7 +39,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
   const structured = (caption?.structuredContent || {}) as Record<string, any>;
 
   const settings = await getAiConfig();
-  const ai: LyricsAiConfig | null = settings.apiKey ? { apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, maxTokens: settings.maxTokens } : null;
+  const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens } : null;
   const result = await suggestFacts({
     title: content?.title,
     sourceText: content?.sourceText,

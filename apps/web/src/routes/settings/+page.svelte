@@ -26,6 +26,7 @@
     apiBaseUrl: aiConfig?.apiBaseUrl || "https://ai.sumopod.com/v1",
     apiKey: "",
     model: aiConfig?.model || "MiniMax-M2.7-highspeed",
+    fallbackModel: aiConfig?.fallbackModel || "",
     temperature: typeof aiConfig?.temperature === "number" ? aiConfig.temperature : 0.7,
     maxTokens: typeof aiConfig?.maxTokens === "number" ? aiConfig.maxTokens : 4096,
     webSearch: aiConfig?.webSearch !== false,
@@ -38,10 +39,11 @@
   let isSavingAi = $state(false);
   let aiStatusMessage = $state<{ type: "success" | "error"; text: string; latency?: number; preview?: string } | null>(null);
 
-  const aiPresets = [
+  const aiPresets: { id: string; provider: string; name: string; desc: string; apiBaseUrl: string; model: string; fallbackModel?: string }[] = [
     { id: "gemini-sumopod", provider: "sumopod", name: "Gemini via Sumopod", desc: "Gemini Flash dengan Google Search untuk riset studio, rilis, dan hak cipta. Disarankan untuk caption dengan metadata anime/film.", apiBaseUrl: "https://ai.sumopod.com/v1", model: "gemini/gemini-3.8-flash" },
     { id: "sumopod", provider: "sumopod", name: "Sumopod", desc: "Provider OpenAI-compatible untuk model AI yang tersedia di akun Sumopod.", apiBaseUrl: "https://ai.sumopod.com/v1", model: "MiniMax-M2.7-highspeed" },
     { id: "openai", provider: "openai", name: "OpenAI GPT", desc: "Model resmi OpenAI GPT-4o-mini / GPT-4o untuk penalaran mendalam.", apiBaseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+    { id: "anthropic", provider: "anthropic", name: "Anthropic Claude", desc: "Claude langsung dari API Anthropic (Messages API). Opus untuk tulisan terbaik, Sonnet sebagai cadangan saat Opus penuh.", apiBaseUrl: "https://api.anthropic.com/v1", model: "claude-opus-5-5", fallbackModel: "claude-sonnet-5-5" },
     { id: "groq", provider: "groq", name: "Groq (Ultra-Fast)", desc: "Inference ultra-cepat dengan arsitektur LPU (Llama 3.3 70B Versatile).", apiBaseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
     { id: "custom", provider: "custom", name: "Custom / Local LLM", desc: "Endpoint mandiri OpenAI-compatible (Ollama, DeepSeek, vLLM, proxy internal).", apiBaseUrl: "http://localhost:11434/v1", model: "deepseek-chat" },
   ];
@@ -50,6 +52,8 @@
     aiFormData.provider = preset.provider;
     aiFormData.apiBaseUrl = preset.apiBaseUrl;
     aiFormData.model = preset.model;
+    // A backup model belongs to one provider; another preset starts without one (or with its own).
+    aiFormData.fallbackModel = preset.fallbackModel ?? "";
     aiStatusMessage = null;
   }
 
@@ -60,7 +64,7 @@
       const res = await fetch("/api/settings/ai/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiBaseUrl: aiFormData.apiBaseUrl, apiKey: aiFormData.apiKey, model: aiFormData.model, temperature: aiFormData.temperature }),
+        body: JSON.stringify({ provider: aiFormData.provider, apiBaseUrl: aiFormData.apiBaseUrl, apiKey: aiFormData.apiKey, model: aiFormData.model, temperature: aiFormData.temperature }),
       });
       const json = await res.json();
       aiStatusMessage = res.ok && json.success
@@ -163,7 +167,7 @@
 
           <fieldset class="grid gap-3">
             <legend class="mb-3 text-sm font-medium">Pilih preset provider LLM</legend>
-            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {#each aiPresets as preset (preset.id)}
                 {@const isSelected = aiFormData.provider === preset.provider && (preset.id === "gemini-sumopod") === /gemini/i.test(aiFormData.model)}
                 <button type="button" onclick={() => selectAiPreset(preset)} aria-pressed={isSelected}
@@ -178,19 +182,28 @@
 
           <div class="grid gap-4 md:grid-cols-2">
             <div class="grid gap-2">
-              <Label for="ai-base-url">API Base URL (OpenAI-compatible)</Label>
-              <Input id="ai-base-url" class="font-mono" bind:value={aiFormData.apiBaseUrl} placeholder="https://ai.sumopod.com/v1" />
-              <p class="text-muted-foreground text-xs">Mendukung endpoint v1 apa pun (<code class={code}>/chat/completions</code>).</p>
+              <Label for="ai-base-url">API Base URL</Label>
+              <Input id="ai-base-url" class="font-mono" bind:value={aiFormData.apiBaseUrl} placeholder={aiFormData.provider === "anthropic" ? "https://api.anthropic.com/v1" : "https://ai.sumopod.com/v1"} />
+              {#if aiFormData.provider === "anthropic"}
+                <p class="text-muted-foreground text-xs">Anthropic memakai Messages API (<code class={code}>/messages</code>) dengan API key dari console.anthropic.com.</p>
+              {:else}
+                <p class="text-muted-foreground text-xs">Mendukung endpoint v1 OpenAI-compatible apa pun (<code class={code}>/chat/completions</code>).</p>
+              {/if}
             </div>
             <div class="grid gap-2">
               <Label for="ai-model">Model AI</Label>
               <Input id="ai-model" class="font-mono" bind:value={aiFormData.model} placeholder="MiniMax-M2.7-highspeed" />
-              <p class="text-muted-foreground text-xs">Contoh: <code class={code}>MiniMax-M2.7-highspeed</code>, <code class={code}>gpt-4o-mini</code>, <code class={code}>llama-3.3-70b-versatile</code></p>
+              <p class="text-muted-foreground text-xs">Contoh: <code class={code}>claude-opus-5-5</code>, <code class={code}>gpt-4o-mini</code>, <code class={code}>MiniMax-M2.7-highspeed</code></p>
+            </div>
+            <div class="grid gap-2 md:col-span-2">
+              <Label for="ai-fallback-model">Model cadangan (opsional)</Label>
+              <Input id="ai-fallback-model" class="font-mono" bind:value={aiFormData.fallbackModel} placeholder={aiFormData.provider === "anthropic" ? "claude-sonnet-5-5" : "Kosongkan kalau tidak perlu"} />
+              <p class="text-muted-foreground text-xs">Dicoba sekali kalau model utama sedang penuh (HTTP 429, 503 atau 529), dengan provider dan API key yang sama. Kosongkan kalau tidak perlu.</p>
             </div>
             <div class="grid gap-2 md:col-span-2">
               <Label for="ai-key">API key / secret token</Label>
               <div class="flex gap-2">
-                <Input id="ai-key" type={showApiKey ? "text" : "password"} class="font-mono" bind:value={aiFormData.apiKey} placeholder="sk-..." />
+                <Input id="ai-key" type={showApiKey ? "text" : "password"} class="font-mono" bind:value={aiFormData.apiKey} placeholder={aiFormData.provider === "anthropic" ? "sk-ant-..." : "sk-..."} />
                 <Button variant="outline" onclick={() => (showApiKey = !showApiKey)} aria-pressed={showApiKey}>{showApiKey ? "Sembunyikan" : "Tampilkan"}</Button>
               </div>
             </div>

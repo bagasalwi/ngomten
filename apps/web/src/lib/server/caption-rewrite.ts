@@ -1,4 +1,4 @@
-import { wellFormedJson } from "@mokusocial/shared/src/well-formed";
+import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
 /**
  * "Tulis ulang bagian ini": one short chat call for one part of a caption (no web search, well
  * inside Cloudflare's request limit). The workspace's caption profile is sent as a guide to its
@@ -19,23 +19,21 @@ import type { StructuredCaption } from "@mokusocial/shared";
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** The provider's chat for a rewrite, or null when no AI is set up. A little warmth so "Versi lain" differs. */
-export function captionChatFor(settings: Pick<StoredAiConfig, "apiBaseUrl" | "apiKey" | "model" | "temperature" | "maxTokens">, fetchImpl: FetchLike = globalThis.fetch as FetchLike): CaptionChatFn | null {
+export function captionChatFor(settings: Pick<StoredAiConfig, "apiBaseUrl" | "apiKey" | "model" | "temperature" | "maxTokens"> & Partial<Pick<StoredAiConfig, "provider" | "fallbackModel">>, fetchImpl: FetchLike = globalThis.fetch as FetchLike): CaptionChatFn | null {
   if (!settings.apiKey || !settings.apiBaseUrl || !settings.model) return null;
   return async (messages) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 45_000);
     try {
-      const response = await fetchImpl(`${settings.apiBaseUrl.replace(/\/+$/, "")}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.apiKey}` },
-        body: wellFormedJson({
-          model: settings.model,
+      const { response } = await postChatCompletion({
+        provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel,
+        fetchImpl, signal: controller.signal,
+        body: {
           messages,
           temperature: Math.min(Math.max(typeof settings.temperature === "number" ? settings.temperature : 0.7, 0.3), 1),
           // Thinking models spend part of the budget on reasoning; one part needs little more.
           max_tokens: Math.min(Math.max(settings.maxTokens || 0, 1024), 4096),
-        }),
-        signal: controller.signal,
+        },
       });
       if (!response.ok) {
         console.warn(`[caption-rewrite] AI provider response ${response.status}`);

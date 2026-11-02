@@ -63,7 +63,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
     },
     async identify(context) {
       const settings = await getAiConfig();
-      const ai: LyricsAiConfig | null = settings.apiKey ? { apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, maxTokens: settings.maxTokens, webSearch: settings.webSearch, searchApiKey: settings.searchApiKey } : null;
+      const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens, webSearch: settings.webSearch, searchApiKey: settings.searchApiKey } : null;
       const search = ai && settings.webSearch !== false
         ? async (query: string) => { const web = await searchWebForCaption(ai.apiBase, ai.apiKey, query, 8000, ai.searchApiKey); return web ? formatSearchResultsForPrompt(web) : undefined; }
         : undefined;

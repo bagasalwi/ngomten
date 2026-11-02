@@ -193,7 +193,7 @@ export const dbLyricsStore: LyricsStore = {
 /** Worker entry: AI settings from `getAiConfig()` (same as captions) and the proxy web search. */
 export async function runLyricsResolveJob(payload: LyricsJobPayload): Promise<void> {
   const config = await getAiConfig();
-  const ai: LyricsAiConfig | null = config.apiKey ? { apiBase: config.apiBaseUrl, apiKey: config.apiKey, model: config.model, maxTokens: config.maxTokens, webSearch: config.webSearch, searchApiKey: config.searchApiKey } : null;
+  const ai: LyricsAiConfig | null = config.apiKey ? { provider: config.provider, apiBase: config.apiBaseUrl, apiKey: config.apiKey, model: config.model, fallbackModel: config.fallbackModel, maxTokens: config.maxTokens, webSearch: config.webSearch, searchApiKey: config.searchApiKey } : null;
   const search = ai && config.webSearch !== false
     ? async (query: string) => { const web = await searchWebForCaption(ai.apiBase, ai.apiKey, query, undefined, ai.searchApiKey); return web ? formatSearchResultsForPrompt(web) : undefined; }
     : undefined;

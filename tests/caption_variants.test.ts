@@ -148,5 +148,25 @@ describe("captionEngine.generateVariants (AI mocked)", () => {
     expect(report.usedAI).toBe(false);
     expect(report.variants).toHaveLength(1);
     expect(stages.at(-1)).toBe("checking");
+    // 503 is a busy refusal: the run says the AI service is full, not that it did not answer.
+    expect(report.aiFailure).toBe("busy");
+  });
+
+  it("busy main model: the backup model writes the options and is reported", async () => {
+    const models: string[] = [];
+    globalThis.fetch = (async (input: any, init?: any) => {
+      if (String(input).endsWith("/chat/completions")) {
+        const model = JSON.parse(String(init?.body)).model;
+        models.push(model);
+        if (model === AI.model) return new Response('{"error":{"message":"INSUFFICIENT_MODEL_CAPACITY"}}', { status: 429 });
+        return new Response(JSON.stringify({ choices: [{ message: { content: THREE } }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }) as typeof fetch;
+    const report = await captionEngine.generateVariants({ ...MOKULTUR_CAPTION, context: "Perfect Blue", useAI: true, aiConfig: { ...AI, fallbackModel: "backup-model" } });
+    expect(models).toEqual([AI.model, "backup-model"]);
+    expect(report.usedAI).toBe(true);
+    expect(report.model).toBe("backup-model");
+    expect(report.variants).toHaveLength(3);
   });
 });
