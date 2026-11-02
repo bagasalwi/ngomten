@@ -1,5 +1,6 @@
 <script lang="ts">
   import { requestPartTask } from "$lib/editor-tasks";
+  import { requestTaskAt } from "$lib/preview-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -135,7 +136,13 @@
   $: selBox = selected ? partBox(selected, c, elementBoxes, drag) : null;
   $: selSpec = selected ? reelsPartSizeSpec(selected) : null;
   $: selValue = selSpec ? Number(c[selSpec.key]) : 0;
-  const select = (id: string | null) => { reelsDesignSelection.set(id); if (id) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
+  const select = (id: string | null, request = true) => { reelsDesignSelection.set(id); if (id && request) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
+  /**
+   * The panel for a press: a click opens what is drawn under the pointer (the quote's credit, a fact,
+   * the footer…), a drag the dragged part's task. A click on no part (null) opens only what it finds.
+   */
+  const pressTask = (event: { clientX: number; clientY: number }, part: ReelsDesignPart | null, moved: boolean) =>
+    requestTaskAt(stage, moved ? [] : [frames.over, frames.under], event, part?.id ?? "", part?.label);
 
   // ------------------------------------------------------------------ playback
   /** Where each clip's media is, and whether it plays, at output time `at`. */
@@ -174,8 +181,9 @@
   // ------------------------------------------------------------------ move
   function startDrag(event: PointerEvent, part: ReelsDesignPart) {
     if (event.button !== 0 || !stage) return;
-    select(part.id);
-    if (part.clip && event.pointerType === "touch") return;
+    // The panel follows on release (pressTask), so a click on the quote's credit opens Sumber.
+    select(part.id, false);
+    if (part.clip && event.pointerType === "touch") { pressTask(event, part, false); return; }
     const rect = stage.getBoundingClientRect();
     const from: Record<string, number> = {};
     for (const key of [part.x, part.y]) if (key) from[key] = Number(base[key]);
@@ -202,10 +210,12 @@
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const moved = drag.moved && Object.keys(live).length > 0;
+    const pressed = drag;
     const next = live;
     drag = null;
     live = {};
     if (moved) dispatch("change", { ...config, ...next });
+    if (event.type === "pointerup") pressTask(event, pressed.part, pressed.moved);
   }
   function nudge(event: KeyboardEvent, part: ReelsDesignPart) {
     const step = nudgeStep(event);
@@ -289,7 +299,8 @@
 
 <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host {kind === 'facts' ? 'preview-host--light' : 'preview-host--dark'}">
   <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div bind:this={stage} class="rd-stage" data-design={kind} on:pointerdown={(e) => { if (!(e.target instanceof Element) || !e.target.closest(".drag-layer, .sel-handle")) select(null); }}>
+  <div bind:this={stage} class="rd-stage" data-design={kind} on:pointerdown={(e) => { if (!(e.target instanceof Element) || !e.target.closest(".drag-layer, .sel-handle")) select(null); }}
+    on:pointerup={(e) => { if (e.target instanceof Element && !e.target.closest(".drag-layer, .sel-handle")) pressTask(e, null, false); }}>
     {#if kind === "quote" && asset && c.bgMode !== "color"}
       <!-- The clip's blurred copy, as ffmpeg's boxblur (σ of two box passes). -->
       <div class="rd-backdrop" aria-hidden="true" style="inset:{-Math.round(blurSigma * 2)}px;filter:blur({blurSigma.toFixed(1)}px)">

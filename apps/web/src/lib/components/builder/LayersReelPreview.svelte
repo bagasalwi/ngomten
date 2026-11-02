@@ -3,6 +3,7 @@
   import { brandEditorialInput, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { liveDocument, withLiveBody } from "$lib/live-document";
+  import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
@@ -12,7 +13,9 @@
 
   /**
    * A reel from a template builder design, as the renderer composes it: the layers below the video
-   * (with the background), the video in its box, then the layers above it.
+   * (with the background), the video in its box, then the layers above it. The top frame takes
+   * clicks: the title, badge, logo, footer, photos and video open their panels (preview-tasks; the
+   * layers under the video have stand-ins there).
    */
   let { config, asset = null, assets = [], showSafeZone = false, onvalidation }: {
     config: Record<string, any>;
@@ -28,12 +31,12 @@
   const doc = $derived.by((): LayerDoc | null => { const parsed = normalizeLayerDoc(config.layerDoc); return "doc" in parsed ? parsed.doc : null; });
   const box = $derived(doc ? layersReelVideoBox(doc) : null);
   const imageUrl = (ref: unknown) => { const found = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, assets); return found ? `/api/storage/${found.storageKey}` : undefined; };
-  const htmlFor = (part: "under" | "over") => doc ? withLiveBody(linkEmbeddedFonts(renderLayersHtml({
-    doc, part,
+  const htmlFor = (part: "under" | "over") => doc ? withLiveBody((part === "over" ? withPreviewTasks : (html: string) => html)(linkEmbeddedFonts(renderLayersHtml({
+    doc, part, hitTargets: part === "over",
     content: { title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "", cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY },
     images: { primary: imageUrl(config.image), secondary: imageUrl(config.secondaryImage) },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
-  }))) : "";
+  })))) : "";
   const underHtml = $derived(htmlFor("under"));
   const overHtml = $derived(htmlFor("over"));
   // The attributes keep the first documents; liveDocument brings later ones into the frames.
@@ -73,7 +76,7 @@
           <div class="lr-empty">Pilih video</div>
         {/if}
       </div>
-      <iframe title="Lapisan atas" class="lr-layer" sandbox="allow-scripts" srcdoc={overSrc} use:liveDocument={{ html: overHtml }} tabindex="-1"></iframe>
+      <iframe title="Lapisan atas" class="lr-layer lr-layer--top" sandbox="allow-scripts" srcdoc={overSrc} use:liveDocument={{ html: overHtml }} use:previewTasks={true} tabindex="-1"></iframe>
     {/if}
     {#if showSafeZone}<SafeZoneOverlay />{/if}
   </div>
@@ -92,6 +95,8 @@
   /* Export pixels (1080 × 1920), scaled to the 360 px preview shell. */
   .lr-stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; transform: scale(.3333333333); transform-origin: top left; }
   .lr-layer { position: absolute; inset: 0; width: 1080px; height: 1920px; border: 0; pointer-events: none; color-scheme: normal; }
+  /* The top frame takes clicks: each part opens its panel (preview-tasks). */
+  .lr-layer--top { pointer-events: auto; }
   .lr-media { position: absolute; overflow: hidden; background: #111; }
   .lr-media video, .lr-media img { display: block; width: 100%; height: 100%; }
   .lr-empty { display: grid; place-items: center; width: 100%; height: 100%; color: rgb(255 255 255 / .6); font: 700 48px Inter, sans-serif; }

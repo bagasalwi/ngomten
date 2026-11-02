@@ -236,6 +236,18 @@ export interface LayersRenderInput {
    * above it on a transparent page; the video goes between them. "all" (default) draws everything.
    */
   part?: "all" | "under" | "over";
+  /**
+   * Editor preview only: data-preview-task on the layers people edit outside the builder (the
+   * bound title, summary, source and handle, the badge, logos, footer and photos/video), and in
+   * "over" transparent stand-ins for the layers under the video, so a click there opens that panel.
+   */
+  hitTargets?: boolean;
+}
+
+/** The editor panel a layer's content comes from; "" for design-only layers (shapes, free text). */
+export function layerPreviewTask(l: Layer): string {
+  if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "subtitle" ? "teks" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "";
+  return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "image" || l.type === "video" ? "media" : "";
 }
 
 /** Reels built from a design: the bank row (type video) and its layout style. */
@@ -303,12 +315,17 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const page = layerDocPage(doc, content.layerPage);
   const part = input.part || "all";
-  let shown = page.layers.filter((l) => !l.hidden);
+  const visible = page.layers.filter((l) => !l.hidden);
+  let shown = visible;
   const videoAt = shown.findIndex((l) => l.type === "video");
   if (part === "under") shown = videoAt >= 0 ? shown.slice(0, videoAt) : [];
   if (part === "over") shown = videoAt >= 0 ? shown.slice(videoAt + 1) : shown;
   const background = part === "over" ? "transparent" : page.background;
-  const body = shown.map((l) => layerHtml(l, input, brand, slots)).join("");
+  // Editor preview: the layers under the video, and the video box, stay clickable through the top frame.
+  const standIns = input.hitTargets && part === "over" && videoAt >= 0
+    ? visible.slice(0, videoAt + 1).map((l) => { const task = layerPreviewTask(l); return task ? `<div class="ly" data-preview-task="${task}" style="${layerBox(l).join(";")}"></div>` : ""; }).join("")
+    : "";
+  const body = standIns + shown.map((l) => layerHtml(l, input, brand, slots)).join("");
   return withOptionalFonts(`<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
 ${editorialFontCss(input.fontOrigin)}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
@@ -326,10 +343,16 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 </style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`);
 }
 
-function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {
+/** A layer's place, turn and opacity (export px as container widths). */
+function layerBox(l: Layer): string[] {
   const box = [`left:${u(l.x)}`, `top:${u(l.y)}`, `width:${u(l.w)}`, `height:${u(l.h)}`];
   if (l.rot) box.push(`transform:rotate(${l.rot}deg)`);
   if (l.opacity < 1) box.push(`opacity:${l.opacity}`);
+  return box;
+}
+
+function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {
+  const box = layerBox(l);
   const frame = () => {
     const out = [`border-radius:${l.type === "ellipse" ? "50%" : u(l.radius)}`];
     if (l.fill !== "transparent") out.push(`background:${l.fill}`);
@@ -337,7 +360,8 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
     if (l.shadow) out.push(`filter:drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))`);
     return out;
   };
-  const open = (styles: string[], extra = "") => `<div class="ly" data-layer="${esc(l.id)}"${extra} style="${[...box, ...styles].join(";")}">`;
+  const task = input.hitTargets ? layerPreviewTask(l) : "";
+  const open = (styles: string[], extra = "") => `<div class="ly" data-layer="${esc(l.id)}"${task ? ` data-preview-task="${task}"` : ""}${extra} style="${[...box, ...styles].join(";")}">`;
   switch (l.type) {
     case "rect": case "ellipse": case "line":
       return `${open(frame())}</div>`;

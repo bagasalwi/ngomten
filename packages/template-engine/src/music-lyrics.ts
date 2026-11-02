@@ -256,8 +256,13 @@ export type MusicLyricsAssets = BrandRenderAssets;
 export const MUSIC_LYRICS_ASSETS: MusicLyricsAssets = brandRenderAssets();
 
 /** Static layer (logo + song card), shared by the iframe preview and the transparent capture. No scripts. */
-export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLyricsAssets = MUSIC_LYRICS_ASSETS): string {
+/**
+ * `options.hitTargets` (editor preview only): data-preview-task on the card's badge, artist line and
+ * footer (the title and credit have ids) so a click there opens that panel; the render never sets it.
+ */
+export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLyricsAssets = MUSIC_LYRICS_ASSETS, options: { hitTargets?: boolean } = {}): string {
   const c = resolveMusicLyrics(config);
+  const hit = (task: string) => (options.hitTargets ? ` data-preview-task="${task}"` : "");
   const issue = validateMusicLyrics(c);
   if (issue) throw new Error(issue);
   const img = (src: string, style = "") => `<img src="${esc(src)}" style="display:block;object-fit:contain;max-width:100%;${style}" alt="">`;
@@ -266,16 +271,16 @@ export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLy
   const logoW = c.logoWidth * c.logoScale;
   const logoX = (c.logoPosition === "left" ? 28 : c.logoPosition === "right" ? 1052 - logoW : (1080 - logoW) / 2) + c.logoX;
   const logo = `<div id="music-logo" style="position:absolute;top:${c.logoTop}px;left:${logoX}px;width:${logoW}px;display:flex;gap:4%;align-items:center;opacity:${c.logoOpacity}">${logoImages}</div>`;
-  const badge = c.showBadge && c.badge.trim() ? `<div><span style="display:inline-block;font:800 ${c.badgeSize}px 'Inter';background:${c.badgeBg};color:${c.badgeColor};padding:8px 12px;border-radius:${c.badgeRadius}px">${esc(c.badge)}</span></div>` : "";
+  const badge = c.showBadge && c.badge.trim() ? `<div${hit("kategori")}><span style="display:inline-block;font:800 ${c.badgeSize}px 'Inter';background:${c.badgeBg};color:${c.badgeColor};padding:8px 12px;border-radius:${c.badgeRadius}px">${esc(c.badge)}</span></div>` : "";
   const cardTitle = musicCardTitle(c);
   const title = cardTitle.trim() ? `<div id="music-title" style="font:${c.titleWeight} ${c.titleSize}px/1.08 '${c.titleFont}';letter-spacing:-1px;color:${c.titleColor};text-align:${c.titleAlign}">${esc(cardTitle)}</div>` : "";
   const artistLine = [c.songArtist.trim() ? `<span style="font-weight:${c.artistWeight}">${esc(c.songArtist)}</span>` : "", c.showAlbum && c.songAlbum.trim() ? `<span style="font-size:${c.albumSize}px;color:${c.albumColor}">${esc(c.songAlbum)}</span>` : ""].filter(Boolean).join(`<span style="font-size:${c.albumSize}px;color:${c.albumColor}"> · </span>`);
-  const artist = artistLine ? `<div style="font:${c.artistWeight} ${c.artistSize}px/1.2 '${c.titleFont}';color:${c.artistColor};text-align:${c.titleAlign}">${artistLine}</div>` : "";
+  const artist = artistLine ? `<div${hit("judul")} style="font:${c.artistWeight} ${c.artistSize}px/1.2 '${c.titleFont}';color:${c.artistColor};text-align:${c.titleAlign}">${artistLine}</div>` : "";
   const credit = c.creditLine.trim() ? `<div id="music-credit" style="flex:1 1 240px;font:${c.creditWeight} ${c.creditSize}px/1.3 'Inter';color:${c.creditColor};text-align:${c.creditAlign}">${esc(c.creditLine)}</div>` : "";
   const footerImage = c.footerType === "logo-single" ? assets.primaryLogo : assets.socialFooter;
   const footer = c.footerType === "none" ? "" : footerImage ? img(footerImage, "width:100%;max-height:100px")
     : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: "18px", color: c.creditColor, justify: c.footerAlign === "left" ? "flex-start" : c.footerAlign === "center" ? "center" : "flex-end" }) : "";
-  const footerHtml = footer ? `<div style="width:${c.footerWidth}px;max-width:100%;opacity:${c.footerOpacity};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
+  const footerHtml = footer ? `<div${hit("footer")} style="width:${c.footerWidth}px;max-width:100%;opacity:${c.footerOpacity};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
   const card = `<section id="music-card" style="position:absolute;left:${musicCardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">
     ${badge}${title}${artist}
     ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px;margin-top:${Math.round(c.cardGap / 2)}px">${credit}${footerHtml}</div>` : ""}

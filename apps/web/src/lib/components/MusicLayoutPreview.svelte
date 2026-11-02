@@ -1,5 +1,6 @@
 <script lang="ts">
   import { requestPartTask } from "$lib/editor-tasks";
+  import { requestTaskAt } from "$lib/preview-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -142,7 +143,14 @@
   $: selBox = selected ? partBox(selected, c, elementBoxes, drag) : null;
   $: selSpec = selected ? partSizeSpec(selected) : null;
   $: selValue = selSpec ? Number(c[selSpec.key]) : 0;
-  const select = (id: string | null) => { musicLayoutSelection.set(id); if (id) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
+  const select = (id: string | null, request = true) => { musicLayoutSelection.set(id); if (id && request) requestPartTask(stage, id, parts.find((part) => part.id === id)?.label); };
+  /**
+   * The panel for a press: a click opens what is drawn under the pointer (the player's title, the
+   * footer…; top frame first), a drag the dragged part's task; the lyrics (drawn here) open Lirik.
+   * A click on no part (null) opens only what it finds.
+   */
+  const pressTask = (event: { clientX: number; clientY: number }, part: MusicLayoutPart | null, moved: boolean) =>
+    requestTaskAt(stage, moved || part?.id === "lyrics" ? [] : [frames.credits, frames.over, frames.record, frames.under], event, part?.id ?? "", part?.label);
 
   // ------------------------------------------------------------------ playback
   function seek(next: number) {
@@ -162,9 +170,10 @@
   // ------------------------------------------------------------------ move
   function startDrag(event: PointerEvent, part: MusicLayoutPart) {
     if (event.button !== 0 || !stage) return;
-    select(part.id);
-    if (part.id === "media" && event.pointerType === "touch") return;
-    if (part.id === "lyrics" && part.y === "lyricsMarginV" && c.lyricsPosition === "middle") return;
+    // The panel follows on release (pressTask), so a click on the player's title opens Judul.
+    select(part.id, false);
+    if (part.id === "media" && event.pointerType === "touch") { pressTask(event, part, false); return; }
+    if (part.id === "lyrics" && part.y === "lyricsMarginV" && c.lyricsPosition === "middle") { pressTask(event, part, false); return; }
     const rect = stage.getBoundingClientRect();
     const from: Record<string, number> = {};
     for (const key of [part.x, part.y]) if (key) from[key] = Number(base[key]);
@@ -191,10 +200,12 @@
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const moved = drag.moved && Object.keys(live).length > 0;
+    const pressed = drag;
     const next = live;
     drag = null;
     live = {};
     if (moved) dispatch("change", { ...config, ...next });
+    if (event.type === "pointerup") pressTask(event, pressed.part, pressed.moved);
   }
   function nudge(event: KeyboardEvent, part: MusicLayoutPart) {
     const step = nudgeStep(event);
@@ -271,7 +282,8 @@
 
 <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host {kind === 'lyric-meaning' ? 'preview-host--light' : 'preview-host--dark'}">
   <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div bind:this={stage} class="ml-stage" data-layout={kind} on:pointerdown={(e) => { if (!(e.target instanceof Element) || !e.target.closest(".drag-layer, .sel-handle")) select(null); }}>
+  <div bind:this={stage} class="ml-stage" data-layout={kind} on:pointerdown={(e) => { if (!(e.target instanceof Element) || !e.target.closest(".drag-layer, .sel-handle")) select(null); }}
+    on:pointerup={(e) => { if (e.target instanceof Element && !e.target.closest(".drag-layer, .sel-handle")) pressTask(e, null, false); }}>
     <div class="ml-backdrop">
       {#if asset && blurred}
         {#if isVideo}

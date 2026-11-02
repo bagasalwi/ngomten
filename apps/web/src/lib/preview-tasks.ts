@@ -1,4 +1,4 @@
-import { isEditorTaskId } from "$lib/editor-tasks";
+import { isEditorTaskId, taskForPart, type EditorTaskId } from "$lib/editor-tasks";
 
 /**
  * Click-to-edit in the sandboxed design previews (carousel slides, single images, editorial
@@ -8,6 +8,10 @@ import { isEditorTaskId } from "$lib/editor-tasks";
  * task. Image slots keep their own click (select, paste, picker). Editor previews only.
  * A design can also name the task on an element (`data-preview-task="media"`), e.g. a reel's video
  * box or its page (Warna); the video box and the page get no hover outline.
+ *
+ * The reels designs (Reels Card, Music, Highlight, Reels designs) draw in same-origin frames under
+ * drag layers: `taskAtPoint` reads what is drawn under the pointer there, so a click on the card's
+ * title opens Judul rather than Kartu (requestTaskAt).
  */
 export const PREVIEW_TASK_MESSAGE = "mokusocial:preview-task";
 
@@ -20,7 +24,53 @@ const TASK_SELECTORS: Array<[string, string]> = [
   [".logo,.logos,.header-logo,.top-logos,.brand,.brand-row,.brand-mark,.fx-logo,.closing-logo,.rl-logos,.logo-tile", "logo"],
   [".footer,.mk-footer,.foot,.fx-footer", "footer"],
   [".media,.photo,.photos,.media-panel,.inset,.rl-media", "media"],
+  // The reels designs' parts by id (reels-card.ts, music-lyrics.ts, music-layouts-html.ts, reels-designs-html.ts, highlight.ts).
+  ["#music-title,#ml-title,#ml-headline,#ml-header,#ml-tategaki,#ml-pill,#rc-headline,#hl-headline", "judul"],
+  ["#rq-text,#rq-quote,#rq-sub,#rq-original,#rq-mark,#rc-label-a,#rc-label-b,#rc-vs,#rc-caption,#ml-note,[data-unit]", "teks"],
+  ["#music-credit,#ml-credit,#ml-credit-block,#rq-credit", "sumber"],
+  ["#reels-logo,#music-logo,#ml-logo,#rd-logo,#hl-logos", "logo"],
+  ["#rf-footer,#ml-footer,#hl-footer", "footer"],
+  ["#reels-card,#music-card,#rf-card,#ml-player", "kartu"],
+  ["#ml-record", "media"],
 ];
+
+/** The task of an element in a preview document: its own data-preview-task, else the innermost match. */
+export function taskOfElement(target: Element | null | undefined): EditorTaskId | null {
+  for (let el: Element | null | undefined = target; el && el.tagName !== "BODY" && el.tagName !== "HTML"; el = el.parentElement) {
+    if (el.closest("[data-slot]")) return null;
+    const named = (el as HTMLElement).dataset?.previewTask;
+    if (named) return isEditorTaskId(named) ? named : null;
+    for (const [selector, id] of TASK_SELECTORS) if (el.matches(selector)) return id as EditorTaskId;
+  }
+  return null;
+}
+
+/**
+ * What is drawn under a page point in same-origin preview frames (sandbox="allow-same-origin", no
+ * scripts), the top frame first. Frames scaled by the preview shell are measured back to their own px.
+ */
+export function taskAtPoint(frames: ReadonlyArray<HTMLIFrameElement | null | undefined>, clientX: number, clientY: number): EditorTaskId | null {
+  for (const frame of frames) {
+    let doc: Document | null = null;
+    try { doc = frame?.contentDocument ?? null; } catch { doc = null; }
+    if (!frame || !doc) continue;
+    const rect = frame.getBoundingClientRect();
+    if (!rect.width || !frame.offsetWidth) continue;
+    const k = frame.offsetWidth / rect.width;
+    const task = taskOfElement(doc.elementFromPoint((clientX - rect.left) * k, (clientY - rect.top) * k));
+    if (task) return task;
+  }
+  return null;
+}
+
+/**
+ * A press on a drag layer that ended without moving: the part drawn under the pointer (the card's
+ * title, badge, credit…) when there is one, else the layer's own task. StudioShell shows it.
+ */
+export function requestTaskAt(from: Element | null | undefined, frames: ReadonlyArray<HTMLIFrameElement | null | undefined>, event: { clientX: number; clientY: number }, part: string, label = "") {
+  const id = taskAtPoint(frames, event.clientX, event.clientY) ?? taskForPart(part, label);
+  if (from && id) from.dispatchEvent(new CustomEvent("studio-task", { bubbles: true, detail: id }));
+}
 
 const SCRIPT = `<script data-preview-tasks>(()=>{const T=${JSON.stringify(PREVIEW_TASK_MESSAGE)},S=${JSON.stringify(TASK_SELECTORS)};`
   + `const task=t=>{for(let el=t&&t.nodeType===1?t:t&&t.parentElement;el&&el!==document.body;el=el.parentElement){if(el.closest("[data-slot]"))return null;if(el.dataset.previewTask)return{el,id:el.dataset.previewTask};for(const[s,id]of S)if(el.matches(s))return{el,id}}return null};`

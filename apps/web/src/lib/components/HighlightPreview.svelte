@@ -1,5 +1,6 @@
 <script lang="ts">
   import { requestPartTask } from "$lib/editor-tasks";
+  import { requestTaskAt } from "$lib/preview-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -244,7 +245,9 @@
   <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host preview-host--light">
     <!-- Export coordinates (1080 × 1920) inside the 360px preview shell. -->
     <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div bind:this={stage} class="hl-stage" style="background:{c.canvasBg}" on:pointerdown={e => { if (e.target === stage) select(null); }}>
+    <!-- A click off the drag layers opens what is drawn there (the footer has no layer of its own). -->
+    <div bind:this={stage} class="hl-stage" style="background:{c.canvasBg}" on:pointerdown={e => { if (e.target === stage) select(null); }}
+      on:pointerup={e => { if (e.target instanceof Element && !e.target.closest('.drag-layer, .drag-media, .sel-handle')) requestTaskAt(stage, [iframe], e, ""); }}>
       <div class="hl-frame" style="top:{c.frameTop}px;height:{frameH}px;background:{c.frameBg};border-radius:{c.frameRadius}px">
         {#if asset}
           {#if isVideo}

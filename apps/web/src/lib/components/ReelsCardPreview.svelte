@@ -1,5 +1,6 @@
 <script lang="ts">
   import { requestPartTask } from "$lib/editor-tasks";
+  import { requestTaskAt } from "$lib/preview-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
@@ -34,7 +35,7 @@
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
   $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
   $: validationIssue = validateReelsCard(c, duration);
-  $: html = validationIssue ? "" : renderReelsCardHtml(c, "all", brandRenderAssets($workspaceBrand));
+  $: html = validationIssue ? "" : renderReelsCardHtml(c, "all", brandRenderAssets($workspaceBrand), { hitTargets: true });
   // The frame keeps its document (liveDocument); the attribute only carries the first one.
   let srcdoc: string | undefined;
   $: if (srcdoc === undefined) srcdoc = html;
@@ -108,10 +109,11 @@
   function startDrag(event: PointerEvent, kind: DragKind) {
     if (event.button !== 0 || !stage) return;
     // A press on the video selects it; outside the drawn video (the backdrop) it clears the selection.
-    if (kind === "media") select(inside(event, mediaVisible) ? "media" : null);
-    else select(kind);
+    // The panel follows on release (pressTask), so a click on the card's title opens Judul.
+    if (kind === "media") select(inside(event, mediaVisible) ? "media" : null, false);
+    else select(kind, false);
     // Touch on the video area scrolls the page; only the card and logo grab touch.
-    if (kind === "media" && event.pointerType === "touch") return;
+    if (kind === "media" && event.pointerType === "touch") { pressTask(event, kind, false); return; }
     const rect = stage.getBoundingClientRect();
     const from: Record<string, number> = kind === "card" ? { cardX: c.cardX, cardBottom: c.cardBottom }
       : kind === "logo" ? { logoX: c.logoX, logoTop: c.logoTop }
@@ -158,10 +160,12 @@
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const moved = drag.moved && Object.keys(live).length > 0;
+    const pressed = drag;
     const next = live;
     drag = null;
     live = {};
     if (moved) dispatch('change', { ...config, ...next });
+    if (event.type === "pointerup") pressTask(event, pressed.kind, pressed.moved);
   }
   /** Arrow keys nudge the focused layer: 10 px, or 1 px with Alt. */
   function nudge(event: KeyboardEvent, kind: DragKind) {
@@ -194,7 +198,13 @@
   $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
   $: mediaVisible = asset ? onCanvas(mediaBox) : null;
   $: selBox = selected === "card" ? (visible ? cardBox : null) : selected === "logo" ? logoBox : selected === "media" ? mediaVisible : null;
-  const select = (part: ReelsCardPart | null) => { reelsCardSelection.set(part); if (part) requestPartTask(stage, part); };
+  const select = (part: ReelsCardPart | null, request = true) => { reelsCardSelection.set(part); if (part && request) requestPartTask(stage, part); };
+  /**
+   * The panel for a press: a click opens what is drawn under the pointer (the card's title, badge,
+   * credit…), a drag the dragged layer's task; the backdrop outside the video opens nothing.
+   */
+  const pressTask = (event: PointerEvent, kind: DragKind, moved: boolean) =>
+    requestTaskAt(stage, moved ? [] : [iframe], event, kind !== "media" || $reelsCardSelection === "media" ? kind : "");
   const inside = (event: PointerEvent, b: { left: number; top: number; width: number; height: number } | null) => {
     if (!b || !stage) return false;
     const rect = stage.getBoundingClientRect(), k = 1080 / rect.width;

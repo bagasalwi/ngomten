@@ -128,8 +128,13 @@ export type ReelsCardAssets = BrandRenderAssets;
 export const REELS_CARD_ASSETS: ReelsCardAssets = brandRenderAssets();
 
 /** HTML is shared by iframe preview and transparent server captures; it contains no scripts. */
-export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "logo" | "card" = "all", assets: ReelsCardAssets = REELS_CARD_ASSETS): string {
+/**
+ * `options.hitTargets` (editor preview only): data-preview-task on the card's parts (badge, title,
+ * subtitle, credit, footer) so a click there opens that panel; the render never sets it.
+ */
+export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "logo" | "card" = "all", assets: ReelsCardAssets = REELS_CARD_ASSETS, options: { hitTargets?: boolean } = {}): string {
   const c = resolveReelsCard(config);
+  const hit = (task: string) => (options.hitTargets ? ` data-preview-task="${task}"` : "");
   const validation = validateReelsCard(c);
   if (validation) throw new Error(validation);
   const img = (src: string, style = "") => `<img src="${esc(src)}" style="display:block;object-fit:contain;max-width:100%;${style}" alt="">`;
@@ -140,17 +145,17 @@ export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "log
   const logoX = (c.logoPosition === "left" ? 28 : c.logoPosition === "right" ? 1052 - logoW : (1080 - logoW) / 2) + c.logoX;
   const logo = `<div id="reels-logo" style="position:absolute;top:${c.logoTop}px;left:${logoX}px;width:${logoW}px;display:flex;gap:4%;align-items:center;opacity:${c.logoOpacity}">${logoImages}</div>`;
   const categories = String(c.category ?? "").split(/[,/]/).map(s => s.trim()).filter(Boolean);
-  const badges = c.showBadges && categories.length ? `<div style="display:flex;flex-wrap:wrap;gap:${c.badgeGap}px;justify-content:${justify(c.badgeAlign)}">${categories.map(s => `<span style="font:${c.badgeWeight} ${c.badgeSize * c.badgeScale}px '${c.badgeFont}';background:${c.categoryBg};color:${c.categoryColor};padding:${c.badgePadding}px ${c.badgePadding * 1.5}px;border-radius:${c.badgeRadius}px">${esc(s)}</span>`).join("")}</div>` : "";
+  const badges = c.showBadges && categories.length ? `<div${hit("kategori")} style="display:flex;flex-wrap:wrap;gap:${c.badgeGap}px;justify-content:${justify(c.badgeAlign)}">${categories.map(s => `<span style="font:${c.badgeWeight} ${c.badgeSize * c.badgeScale}px '${c.badgeFont}';background:${c.categoryBg};color:${c.categoryColor};padding:${c.badgePadding}px ${c.badgePadding * 1.5}px;border-radius:${c.badgeRadius}px">${esc(s)}</span>`).join("")}</div>` : "";
   const headline = esc(c.headline).replace(/\*\*([\s\S]+?)\*\*/g, '<strong style="font-weight:700">$1</strong>').replace(/\n/g, "<br>");
   const footerImage = c.footerType === "custom" ? assets.customFooter || c.customFooterUrl : c.footerType === "logo-single" ? assets.primaryLogo : assets.socialFooter;
   const footer = c.footerType === "none" ? "" : c.footerType === "text" ? esc(c.watermark || "")
     : footerImage ? img(footerImage, `width:100%;max-height:100px`)
     : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: `${c.footerSize}px`, justify: justify(c.footerAlign) }) : "";
-  const credit = c.showSource && c.source ? `<div style="flex:1 1 240px;font:${c.sourceWeight} ${c.sourceSize}px '${c.sourceFont}';color:${c.sourceColor};text-align:${c.sourceAlign}">${esc(c.source)}</div>` : "";
-  const footerHtml = footer ? `<div style="width:${c.footerWidth * c.watermarkScale}px;max-width:100%;opacity:${c.footerOpacity};font:${c.footerSize}px '${c.footerFont}';color:${c.footerColor};text-align:${c.footerAlign};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
+  const credit = c.showSource && c.source ? `<div${hit("sumber")} style="flex:1 1 240px;font:${c.sourceWeight} ${c.sourceSize}px '${c.sourceFont}';color:${c.sourceColor};text-align:${c.sourceAlign}">${esc(c.source)}</div>` : "";
+  const footerHtml = footer ? `<div${hit("footer")} style="width:${c.footerWidth * c.watermarkScale}px;max-width:100%;opacity:${c.footerOpacity};font:${c.footerSize}px '${c.footerFont}';color:${c.footerColor};text-align:${c.footerAlign};${c.footerAlign === "left" ? "order:-1" : c.footerAlign === "center" ? "margin:auto" : "margin-left:auto"}">${footer}</div>` : "";
   const card = c.cardStyle === "tweet" ? tweetCardSection(c) : `<section id="reels-card" style="position:absolute;left:${cardLeft(c)}px;bottom:${c.cardBottom}px;width:${c.cardWidth}px;padding:${c.cardPadding}px;border-radius:${c.cardRadius}px;background:${rgba(c.cardBg, c.cardOpacity)};border:${c.cardBorderWidth}px solid ${c.cardBorderColor};${c.cardShadow ? "box-shadow:0 12px 36px #0004;" : ""}display:flex;flex-direction:column;gap:${c.cardGap}px;overflow-wrap:anywhere">
-    ${badges}<div style="font:${c.headlineWeight} ${c.headlineSize}px/${c.headlineLineHeight} '${c.headlineFont}';letter-spacing:${c.headlineLetterSpacing}px;color:${c.headlineColor};text-align:${c.headlineAlign}">${headline}</div>
-    ${c.showSubtitle && c.subtitle ? `<div style="font:${c.subtitleWeight} ${c.subtitleSize}px/${c.subtitleLineHeight} '${c.subtitleFont}';text-align:${c.subtitleAlign};color:${c.subtitleColor}">${esc(c.subtitle)}</div>` : ""}
+    ${badges}<div${hit("judul")} style="font:${c.headlineWeight} ${c.headlineSize}px/${c.headlineLineHeight} '${c.headlineFont}';letter-spacing:${c.headlineLetterSpacing}px;color:${c.headlineColor};text-align:${c.headlineAlign}">${headline}</div>
+    ${c.showSubtitle && c.subtitle ? `<div${hit("teks")} style="font:${c.subtitleWeight} ${c.subtitleSize}px/${c.subtitleLineHeight} '${c.subtitleFont}';text-align:${c.subtitleAlign};color:${c.subtitleColor}">${esc(c.subtitle)}</div>` : ""}
     ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px">${credit}${footerHtml}</div>` : ""}
   </section>`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${layer !== "card" ? logo : ""}${layer !== "logo" ? card : ""}</body></html>`;
