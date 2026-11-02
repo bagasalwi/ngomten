@@ -72,9 +72,16 @@ export async function captureLayersReel(
 
 export function layersReelFfmpegArgs(input: string, isVideo: boolean, capture: LayersReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string): string[] {
   const { graph, mask } = layersReelFilter(capture.doc, { x: config.mediaFocusX, y: config.mediaFocusY });
+  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, graph, output, duration, crf, preset });
+}
+
+/** ffmpeg arguments for a reel drawn as under layer + video in a box + over layer (+ the box's mask). */
+export function overlayReelFfmpegArgs(o: { input: string; isVideo: boolean; under: string; over: string; mask?: string; graph: string; output: string; duration: number; crf: number; preset: string }): string[] {
+  const { input, isVideo, graph, output, duration, crf, preset } = o;
+  const mask = Boolean(o.mask);
   const d = String(Math.round(duration * 1000) / 1000);
-  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30", "-t", d]), "-i", input, "-i", capture.under, "-i", capture.over];
-  if (mask) args.push("-i", capture.mask!);
+  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30", "-t", d]), "-i", input, "-i", o.under, "-i", o.over];
+  if (mask) args.push("-i", o.mask!);
   // A still has no sound: a silent track keeps the file like every other reel.
   const silent = isVideo ? null : mask ? 4 : 3;
   if (silent !== null) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");

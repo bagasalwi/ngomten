@@ -4,6 +4,7 @@ import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
 import { db, schema } from "@mokusocial/database";
 import { eq, asc, desc } from "drizzle-orm";
+import { isCleanReel, validateCleanReel } from "@mokusocial/template-engine";
 import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 import { isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
@@ -100,6 +101,10 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   }
   if (isHighlight(body.templateId || existing.templateId) || isHighlight(body.config?.layoutStyle)) {
     const issue = validateHighlight(body.config || existing.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
+  if (isCleanReel(body.templateId || existing.templateId) || isCleanReel(body.config?.layoutStyle)) {
+    const issue = validateCleanReel(body.config || existing.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
   }
   if (isReelsDesign(body.templateId || existing.templateId) || isReelsDesign(body.config?.layoutStyle)) {

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import {
+  CLEAN_REELS_ID, CLEAN_REELS_SLUG, cleanReelFilter, cleanReelVideoBox, isCleanReel, renderCleanReelHtml, resolveCleanReel,
+  templateIdForSlug, templateRegistry, validateCleanReel,
+} from "../packages/template-engine/src";
+import { cleanReelFfmpegArgs } from "../apps/video-renderer/src/clean-reel";
+
+describe("Kutipan + Gambar as a reel", () => {
+  it("is a 9:16 video template of the bank, enabled for Mokultur by 0043", () => {
+    expect(templateRegistry.get(CLEAN_REELS_ID)).toMatchObject({ slug: CLEAN_REELS_SLUG, type: "video", dimensions: { width: 1080, height: 1920 } });
+    expect(templateIdForSlug(CLEAN_REELS_SLUG)).toBe(CLEAN_REELS_ID);
+    expect(isCleanReel(CLEAN_REELS_SLUG) && isCleanReel(CLEAN_REELS_ID) && !isCleanReel("mokultur-white")).toBe(true);
+    const sql = readFileSync("packages/database/drizzle/0043_kutipan_reels.sql", "utf8");
+    expect(sql).toContain("'layoutStyle', 'mokultur-kutipan-reels'");
+    expect(sql).toContain("JOIN `workspaces` `w` ON `w`.`id` = 'ws_mokultur'");
+  });
+
+  it("fills its design with Kutipan's defaults and keeps values in range", () => {
+    expect(resolveCleanReel({})).toMatchObject({ layoutStyle: CLEAN_REELS_SLUG, backgroundColor: "#FFFFFF", quoteMarks: true, mediaTop: 860, mediaHeight: 512, mediaRadius: 20, mediaFit: "cover" });
+    expect(resolveCleanReel({ mediaHeight: 5000, logoVariant: "lain", backgroundColor: "merah" })).toMatchObject({ mediaHeight: 1000, logoVariant: "mokultur", backgroundColor: "#FFFFFF" });
+    expect(validateCleanReel({ mediaTop: 760, mediaHeight: 512, quoteMarks: false })).toBeNull();
+    expect(validateCleanReel({ mediaHeight: 50 })).toBe("Tinggi video harus 300–1000.");
+    expect(validateCleanReel({ backgroundColor: "red" })).toContain("hex");
+    expect(validateCleanReel({ mediaTop: 1100, mediaHeight: 1000 })).toContain("terlalu bawah");
+  });
+
+  it("puts the video in a fixed box (even sizes) and rounds it with a mask", () => {
+    expect(cleanReelVideoBox({})).toEqual({ x: 86, y: 860, w: 908, h: 512, radius: 20, fx: 50, fy: 50, fit: "cover" });
+    const { graph, mask } = cleanReelFilter({ mediaFocusX: 30 });
+    expect(mask).toBe(true);
+    expect(graph).toContain("crop=908:512:(iw-908)*0.3000");
+    expect(graph).toContain("[under][vid]overlay=86:860");
+    expect(cleanReelFilter({ mediaRadius: 0 }).mask).toBe(false);
+    const args = cleanReelFfmpegArgs("/in.mp4", true, { under: "/u.png", over: "/o.png", mask: "/m.png" }, "/out.mp4", {}, 12.5, 20, "veryfast");
+    // Inputs in the graph's order: media, under, over, mask (after the usual resource limits).
+    expect(args.flatMap((arg, i) => (args[i - 1] === "-i" ? [arg] : []))).toEqual(["/in.mp4", "/u.png", "/o.png", "/m.png"]);
+    expect(args).toContain("12.5");
+  });
+
+  it("draws the page colour under the video and everything else over it", () => {
+    const config = { headline: "Kalau **dekat** itu gampang", subtitle: "Source : BLEACH", source: "© Tite Kubo", category: "Kata Mereka", backgroundColor: "#FFF8E7" };
+    const under = renderCleanReelHtml({ config, part: "under" });
+    expect(under).toContain('<main data-design="clean-reel" style="background:#FFF8E7">');
+    expect(under).not.toContain("Kalau");
+    const over = renderCleanReelHtml({ config, part: "over", logoUrl: "/logo.png" });
+    expect(over).toContain('style="background:transparent"');
+    expect(over).toContain('<span class="mark">“</span>Kalau <strong>dekat</strong> itu gampang');
+    expect(over).toContain('<p class="caption">Source : BLEACH</p>');
+    expect(over).toContain('<p class="credit">© Tite Kubo</p>');
+    expect(over).toContain('<span class="tag">Kata Mereka</span>');
+    expect(over).not.toContain(`class="vbox vbox--still"`);
+    expect(renderCleanReelHtml({ config: { ...config, quoteMarks: false }, part: "over" })).not.toContain('class="mark"');
+    // A frame is drawn over the video's edge; the gallery shows a still in the box.
+    expect(renderCleanReelHtml({ config: { ...config, mediaBorder: 6 }, part: "over" })).toContain("box-shadow:inset 0 0 0 0.5556cqw #141414");
+    expect(renderCleanReelHtml({ config, part: "all", posterUrl: "/still.jpg" })).toContain('<img src="/still.jpg"');
+  });
+});

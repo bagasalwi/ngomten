@@ -267,7 +267,15 @@ export function layersReelVideoBox(doc: LayerDoc): { x: number; y: number; w: nu
  */
 export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}): { graph: string; mask: boolean } {
   const box = layersReelVideoBox(doc);
-  const fx = num(mediaFocus.x, box.fx, 0, 100) / 100, fy = num(mediaFocus.y, box.fy, 0, 100) / 100;
+  return reelBoxFilter({ ...box, fx: num(mediaFocus.x, box.fx, 0, 100), fy: num(mediaFocus.y, box.fy, 0, 100) });
+}
+
+/**
+ * The same graph for any video box (export px, even sizes; focus in percent): the design reels and
+ * the Kutipan reel (clean-reels.ts).
+ */
+export function reelBoxFilter(box: { x: number; y: number; w: number; h: number; radius: number; fx: number; fy: number; fit: "cover" | "contain" }): { graph: string; mask: boolean } {
+  const fx = box.fx / 100, fy = box.fy / 100;
   const fit = box.fit === "contain"
     ? `scale=${box.w}:${box.h}:force_original_aspect_ratio=decrease,pad=${box.w}:${box.h}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba`
     : `scale=${box.w}:${box.h}:force_original_aspect_ratio=increase,crop=${box.w}:${box.h}:(iw-${box.w})*${fx.toFixed(4)}:(ih-${box.h})*${fy.toFixed(4)},format=rgba`;

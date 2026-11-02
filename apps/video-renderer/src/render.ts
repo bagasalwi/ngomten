@@ -10,6 +10,8 @@ import { captureReelsDesign, probeReelsMedia, reelsDesignFfmpegArgs, type ReelsD
 import { isLayersReel } from "@mokusocial/template-engine";
 import { blurBackdropFilter } from "@mokusocial/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
+import { captureCleanReel, cleanReelFfmpegArgs, type CleanReelCapture } from "./clean-reel";
+import { isCleanReel, resolveCleanReel, validateCleanReel } from "@mokusocial/template-engine";
 import { runRenderProcess } from "./process";
 import { encodeOnRenderNode } from "./render-nodes";
 import { getLibassFontsDir } from "./libass-fonts";
@@ -145,6 +147,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     : isMusicLyrics(output.templateId) || isMusicLyrics(rawConfig.layoutStyle) ? resolveMusicLyrics(rawConfig, brand)
     : isMusicLayout(output.templateId) || isMusicLayout(rawConfig.layoutStyle) ? resolveMusicLayout(rawConfig, isMusicLayout(output.templateId) ? output.templateId : rawConfig.layoutStyle, brand)
     : isHighlight(output.templateId) || isHighlight(rawConfig.layoutStyle) ? resolveHighlight(rawConfig)
+    : isCleanReel(output.templateId) || isCleanReel(rawConfig.layoutStyle) ? resolveCleanReel(rawConfig)
     : isReelsDesign(output.templateId) || isReelsDesign(rawConfig.layoutStyle) ? resolveReelsDesign(rawConfig, isReelsDesign(output.templateId) ? output.templateId : rawConfig.layoutStyle, brand) : rawConfig;
   const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
   const news = resolveNewsRender(config, output.name, output.templateId, brand);
@@ -236,6 +239,13 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       if (issue) throw new Error(issue);
     }
 
+    if (isCleanReel(layoutStyle)) {
+      if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
+      const issue = validateCleanReel(config);
+      if (issue) throw new Error(issue);
+      mediaDuration = (await probeReelsMedia(tmpMediaInput, isVideoMedia, Number(config.mediaDuration) || 10)).duration;
+    }
+
     if (isLayersReel(layoutStyle)) {
       if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
       layersReelDoc(config);
@@ -269,7 +279,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     // Resolve custom logo and footer as base64 data URIs if provided
     // Reels Card and Highlight embed their own branding images in their capture.
     const brandFiles = await resolveBrandRenderAssets(brand, storage);
-    const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle) || isMusicLayout(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle);
+    const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle) || isMusicLayout(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle);
     const customLogoDataUri = customLogoUrl && !ownBranding ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
     const customFooterDataUri = customFooterUrl && !ownBranding ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
 
@@ -277,6 +287,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     let layoutCapture: MusicLayoutCapture | null = null;
     let reelsCapture: ReelsDesignCapture | null = null;
     let layersCapture: LayersReelCapture | null = null;
+    let cleanCapture: CleanReelCapture | null = null;
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
     const insetAsset = isPopCultureReel(layoutStyle) ? resolveEditorialAsset(config.secondaryImage as string, ownedAssets) : undefined;
     const secondaryImageUrl = insetAsset ? renderAssetUrl(insetAsset.storageKey) : undefined;
@@ -323,6 +334,13 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       } finally {
         await lease.release();
       }
+    } else if (isCleanReel(layoutStyle)) {
+      const lease = await acquireRenderBrowser();
+      try {
+        cleanCapture = await captureCleanReel(lease.browser, config, tmpDir, brandFiles);
+      } finally {
+        await lease.release();
+      }
     } else {
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
@@ -360,6 +378,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         args = highlightFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpOut, config, mediaDuration, exportCrf, exportPreset);
       } else if (isLayersReel(layoutStyle)) {
         args = layersReelFfmpegArgs(tmpMediaInput!, isVideoMedia, layersCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset);
+      } else if (isCleanReel(layoutStyle)) {
+        args = cleanReelFfmpegArgs(tmpMediaInput!, isVideoMedia, cleanCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset);
       } else if (isReelsDesign(layoutStyle)) {
         args = reelsDesignFfmpegArgs({ input: tmpMediaInput!, secondary: reelsSecondaryInput }, reelsCapture!, tmpOut, config, reelsPlan!, exportCrf, exportPreset);
       } else if (tmpMediaInput) {
@@ -521,7 +541,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
       // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
       if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
-      const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
+      const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
       const totalSeconds = encodedSeconds(encodeArgs, mediaDuration);
       // A render node (the Mokusocial render app) may encode it with the very same command; else here.
       const byNode = await encodeOnRenderNode(encodeArgs, {

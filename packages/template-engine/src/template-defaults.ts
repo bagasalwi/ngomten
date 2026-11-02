@@ -43,6 +43,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_mokultur_music_lyrics: "mokultur-music-lyrics",
   tmpl_mokultur_highlight: "mokultur-highlight",
   tmpl_mokultur_white_reels: "mokultur-white",
+  tmpl_mokultur_kutipan_reels: "mokultur-kutipan-reels",
   tmpl_mokultur_white_images: "mokultur-white-images",
   tmpl_mokultur_spotlight_images: "mokultur-spotlight-images",
   tmpl_mokultur_news_new_images: "mokultur-news-new-images",

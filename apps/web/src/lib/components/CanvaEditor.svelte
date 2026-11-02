@@ -33,6 +33,9 @@
   import TemplatePreview from "./TemplatePreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import LayersReelPreview from "./builder/LayersReelPreview.svelte";
+  import CleanReelPreview from "./CleanReelPreview.svelte";
+  import CleanReelPanel from "./CleanReelPanel.svelte";
+  import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, isCleanReel } from "@mokusocial/template-engine";
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { sourceRequest } from "$lib/source-suggestion";
@@ -125,6 +128,8 @@
     { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), id: "mokultur-music-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
     ...MUSIC_LAYOUTS.map((layout): Record<string, any> => ({ ...MUSIC_LAYOUT_DEFAULTS[layout.kind], layoutStyle: layout.slug, ...brandTemplateDefaults(layout.slug, brand), id: layout.slug, name: templateName(layout.id, layout.name), icon: "music", desc: layout.desc, variantId: "classic" })),
     ...REELS_DESIGNS.map((design): Record<string, any> => ({ ...REELS_DESIGN_DEFAULTS[design.kind], ...brandTemplateDefaults(design.slug, brand), id: design.slug, name: templateName(design.id, design.name), icon: design.kind === "compare" ? "columns" : design.kind === "facts" ? "newspaper" : "message", desc: design.desc, variantId: "classic" })),
+    // Kutipan + Gambar as a reel: one page, the quote above the framed video (clean-reels.ts).
+    { ...CLEAN_REEL_DEFAULTS, id: CLEAN_REELS_SLUG, templateId: CLEAN_REELS_ID, name: templateName(CLEAN_REELS_ID, "Kutipan + Gambar"), icon: "film", desc: "Halaman putih, kutipan di atas video berbingkai, keterangan dan kredit di bawahnya." },
     { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
       id: "mokultur-white",
@@ -678,6 +683,15 @@
       triggerAutoSave();
       return;
     }
+    if (isCleanReel(preset.layoutStyle)) {
+      const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
+      // The quote, caption, credit, category and media stay with this output.
+      config = { ...config, ...CLEAN_REEL_DEFAULTS, ...stored,
+        headline: config.headline, category: config.category, subtitle: config.subtitle, source: config.source,
+        mediaAssetId: config.mediaAssetId, layoutStyle: CLEAN_REELS_SLUG, variantId: "classic" };
+      triggerAutoSave();
+      return;
+    }
     if (isHighlight(preset.layoutStyle)) {
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
       // Headline, label, source and media stay with this output when switching back and forth.
@@ -1118,6 +1132,8 @@
           <MusicLayoutPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isCleanReel(config.layoutStyle)}
+          <CleanReelPanel value={config} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isReelsDesign(config.layoutStyle)}
           <ReelsDesignPanel value={config} outputId={output?.id} contentId={content?.id} assetId={currentAsset?.id ?? null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
@@ -1350,7 +1366,7 @@
             </section>
           {/each}
         {/if}
-        {#if !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle)}
+        {#if !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle)}
           {#if isClassicWhite}
             <section class="ins-section">
               <div class="ins-heading">
@@ -1580,7 +1596,7 @@
       {/if}
     </div>
 
-    {#if isVideo && currentAsset && !layersReel && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
+    {#if isVideo && currentAsset && !layersReel && !isCleanReel(config.layoutStyle) && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
       <div class="reels-play-row">
         <button type="button" on:click={togglePlayVideo} class="{buttonVariants({ variant: "outline", size: "sm" })}">
           <Icon name={isPlaying ? "pause" : "play"} size={14} />
@@ -1600,6 +1616,8 @@
           <MusicLayoutPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isCleanReel(config.layoutStyle)}
+          <CleanReelPreview {config} asset={currentAsset} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} />
         {:else if layersReel}
           <LayersReelPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} />
         {:else if isReelsDesign(config.layoutStyle)}

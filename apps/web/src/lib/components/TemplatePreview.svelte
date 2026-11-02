@@ -7,6 +7,7 @@
    * active workspace brand (logos, handles), like the editors.
    */
   import {
+    isCleanReel, renderCleanReelHtml,
     brandAssets, brandCategory, brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
     renderHighlightHtml, renderMusicLyricsHtml, renderReelsCardHtml, resolveHighlight, resolveMusicLyrics, resolveReelsCard, templateSlug,
     isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout, isReelsDesign, renderReelsDesignHtml, resolveReelsDesign, templatePreviewSample,
@@ -49,6 +50,8 @@
       if (isMusicLayout(template.id)) return renderMusicLayoutHtml(resolveMusicLayout({ ...defaults, songTitle: "Judul lagu", songArtist: "Nama artis", creditLine: "© Label", seriesName: "Judul anime", lyrics: { status: "ready", lines: [] } }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, duration: 90 });
       // Reels Quote / Compare / Facts: both layers, the sample frame in each clip, the first fact.
       if (isReelsDesign(template.id)) return renderReelsDesignHtml(resolveReelsDesign({ ...defaults, ...REELS_SAMPLE }, template.id, $workspaceBrand), "all", assets, { sample: SAMPLE, at: 0, duration: 30 });
+      // Kutipan + Gambar as a reel: the whole page, the sample picture in the video box.
+      if (isCleanReel(template.id)) return renderCleanReelHtml({ config: { ...defaults, headline: H || "Kalau **dekatnya gampang**, nanti **asingnya juga gampang.**", source: S || "", category: C || "" }, part: "all", posterUrl: SAMPLE, brand: $workspaceBrand, logoUrl: assets.primaryLogo, logoAltUrl: assets.secondaryLogo });
       if (isHighlight(template.id)) return renderHighlightHtml(resolveHighlight({ ...defaults, headline: H || "Momen terbaik\nminggu ini", labelLine1: "Artis", labelLine2: "Lagu" }), assets);
     } catch {
       return "";
@@ -56,7 +59,7 @@
     return "";
   })();
   // Same origin (still no scripts) so the overlays can load the app's Inter font file.
-  $: overlayBackground = isHighlight(template.id) ? "#FFFFFF" : "linear-gradient(160deg,#3D5C65,#BD9B74)";
+  $: overlayBackground = isHighlight(template.id) || isCleanReel(template.id) ? "#FFFFFF" : "linear-gradient(160deg,#3D5C65,#BD9B74)";
   // Classic White and the flat news layouts: the overlay the renderer composites over the clip.
   // Older news templates carry no layoutStyle in their defaults; the renderer falls back to "headline-top".
   const NEWS_LAYOUT_BY_ID: Record<string, string> = { tmpl_news_headline_atas: "headline-top", tmpl_news_breaking_bar: "breaking-bottom", tmpl_news_split_card: "split", tmpl_news_cinematic: "cinematic" };
@@ -82,7 +85,7 @@
   <div class="template-preview-reel" style:background={overlayBackground}>
     <ScaledPreview baseWidth={1080} ratio="9 / 16">
       <div class="template-preview-news">
-        {#if sample.imageUrl && !isHighlight(template.id)}
+        {#if sample.imageUrl && !isHighlight(template.id) && !isCleanReel(template.id)}
           <!-- The content's own picture where the clip goes (full bleed under the overlay). -->
           <img src={SAMPLE} alt="" class="template-preview-media template-preview-media--bleed" />
         {/if}

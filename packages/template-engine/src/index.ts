@@ -8,10 +8,12 @@ export * from "./share-story";
 export * from "./blur-backdrop";
 export * from "./ngobrolin";
 import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
+import { CLEAN_REELS_ID, CLEAN_REELS_SLUG } from "./clean-reels";
 export * from "./mokultur-kit";
 import { MOKULTUR_KIT_TEMPLATE_DEFINITIONS } from "./mokultur-kit";
 export * from "./clean";
 export * from "./extra-page-types";
+export * from "./clean-reels";
 export * from "./design-overrides";
 import { CLEAN_TEMPLATE_DEFINITIONS } from "./clean";
 import { MOKULTUR_QUOTE_CARD } from "./quote-card";
@@ -281,6 +283,7 @@ export class TemplateRegistry {
     [RANKING_LIST_TEMPLATE.slug, RANKING_LIST_TEMPLATE],
     [LAYERS_TEMPLATE.slug, LAYERS_TEMPLATE],
     [LAYERS_REEL_TEMPLATE.slug, LAYERS_REEL_TEMPLATE],
+    [CLEAN_REELS_SLUG, { id: CLEAN_REELS_ID, slug: CLEAN_REELS_SLUG, name: "Kutipan + Gambar (Reels)", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["mokultur-editorial-v1", MOKULTUR_EDITORIAL_V1],
     ["mokultur-reel-v1", MOKULTUR_REEL_V1],
