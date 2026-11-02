@@ -218,7 +218,8 @@
     <Card.Content class="grid gap-4">
       {#each CONTENT_TYPE_IDS as id (id)}
         <fieldset class="grid gap-3 rounded-lg border p-3 sm:grid-cols-12" data-testid={`preset-${id}`}>
-          <legend class="px-1 text-sm font-semibold">{DEFAULT_CONTENT_TYPES[id].label} <span class="text-muted-foreground font-normal">· {DEFAULT_CONTENT_TYPES[id].hint}</span></legend>
+          <legend class="px-1 text-sm font-semibold">{DEFAULT_CONTENT_TYPES[id].label}</legend>
+          <p class="text-muted-foreground -mt-1 text-xs sm:col-span-12">{DEFAULT_CONTENT_TYPES[id].hint}</p>
           <div class="grid gap-1.5 sm:col-span-6"><Label for={`preset-${id}-headline`}>Pola judul (instruksi untuk AI)</Label><Textarea id={`preset-${id}-headline`} rows={3} bind:value={presetDraft[id].headline} /></div>
           <div class="grid gap-1.5 sm:col-span-6"><Label for={`preset-${id}-caption`}>Aturan caption</Label><Textarea id={`preset-${id}-caption`} rows={3} bind:value={presetDraft[id].caption} /></div>
           <div class="grid gap-1.5 sm:col-span-4">
