@@ -101,6 +101,13 @@ describe("worker: retries, failure causes, Batal, the first caption", () => {
     expect(answered.applied).toHaveLength(0);
   });
 
+  test("Batal before the try starts: it never runs, no AI call", async () => {
+    let called = false;
+    const early = deps({ finish: async () => false, generate: async () => { called = true; return {} as any; } });
+    expect(await mods.worker.runCaptionGeneration("capgen_1", early.deps)).toBe("skipped");
+    expect(called).toBe(false);
+  });
+
   test("the first caption (usr_auto) applies its best option when ready; a person's run does not", async () => {
     const ok = async () => ({ usedAI: true, variants: [1, 2, 3].map((n) => ({ angle: `Sudut ${n}`, caption: { headline: `Judul ${n}`, hook: "", body: `Isi ${n}`, metadata: { title: "Perfect Blue", studio: "", genreStatus: "", release: "" }, engagement: "", copyright: [], disclaimer: "", hashtags: [], renderedCaption: `Isi ${n}` }, warnings: [], provenance: {}, copyrightSuggestions: [] })), facts: {}, tags: [], category: "" });
     const auto = deps({ generate: ok }, { createdBy: "usr_auto", report: { attempts: 2 } });

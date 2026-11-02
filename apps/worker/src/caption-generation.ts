@@ -103,7 +103,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
   const attempt = Math.max(1, Math.round(Number(previous.attempts) || 1));
   const finish = (patch: CaptionGenerationPatch) => deps.finish ? deps.finish(generationId, patch) : deps.update(generationId, patch).then(() => true);
   try {
-    await deps.update(generationId, { status: "running", stage: "facts", error: null });
+    // Guarded like the final writes: a run discarded ("Batal") since it was loaded stays discarded.
+    if (!(await finish({ status: "running", stage: "facts", error: null }))) return "skipped";
     const request = normalizeGenerationRequest(generation.input);
     const ai = await deps.aiConfig();
     const verifiedFacts = mergeFacts(parseManualFacts(request.verifiedFacts), loaded.storedFacts);
@@ -127,7 +128,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     }, {
       count: 3,
       style: request.style,
-      onStage: (stage: CaptionVariantStage) => deps.update(generationId, { stage }),
+      onStage: async (stage: CaptionVariantStage) => { await finish({ stage }); },
     });
     // Three options are only worth showing when the AI wrote them; the editorial fallback is one
     // template caption with no headline, which looked like "AI tidak menjawab" with nothing said.
