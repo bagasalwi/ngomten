@@ -3,6 +3,7 @@ import { db, schema } from "@mokusocial/database";
 import { desc, inArray } from "drizzle-orm";
 import { NODE_ONLINE_MS } from "@mokusocial/video-renderer/src/render-nodes";
 import { requireAppAdminPage } from "$lib/server/workspace";
+import { FFMPEG_INSTALL, listRenderNodeDownloads } from "$lib/server/render-node-downloads";
 
 /** App Admin: the render nodes and the last encodes offered to them. */
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -18,6 +19,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     .from(schema.contentOutputs).where(inArray(schema.contentOutputs.id, [...new Set(tasks.map((task) => task.outputId))])) : [];
   return {
     serverUrl: url.origin,
+    // The node program per OS, built on this server (no GitHub release), and how to get ffmpeg.
+    downloads: await listRenderNodeDownloads(),
+    ffmpegInstall: FFMPEG_INSTALL,
     nodes: nodes.map((node) => ({
       id: node.id, name: node.name, platform: node.platform, version: node.version, cores: node.cores, ffmpeg: node.ffmpeg, tasksDone: node.tasksDone,
       lastSeenAt: node.lastSeenAt?.toISOString() || null, createdAt: node.createdAt.toISOString(),

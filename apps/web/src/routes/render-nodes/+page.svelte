@@ -14,7 +14,16 @@
 
   let { data } = $props();
 
-  const RELEASES = "https://github.com/bagasalwi/mokusocial/releases?q=render-node";
+  // The node program per OS is served by this server (/api/render-nodes/download/<file>).
+  const OS_NOTE: Record<string, string> = {
+    windows: "Windows memperingatkan file tanpa tanda tangan: pilih \"More info\" lalu \"Run anyway\".",
+    macos: "macOS memblokir program yang diunduh: klik kanan → Open sekali, atau jalankan xattr -d com.apple.quarantine <file>.",
+    linux: "Beri izin jalan: chmod +x <file>.",
+  };
+  const size = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
+  let pickedFile = $state("");
+  const picked = $derived(data.downloads.find((item) => item.file === pickedFile) ?? data.downloads[0] ?? null);
+  const connectCommand = $derived((token: string) => picked ? `${picked.file.endsWith(".exe") ? `.\\${picked.file}` : `./${picked.file}`} --connect ${data.serverUrl} ${token}` : "");
   const STATE: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
     online: { label: "Menyala", variant: "default" }, paused: { label: "Jeda", variant: "secondary" },
     offline: { label: "Mati", variant: "outline" }, revoked: { label: "Dicabut", variant: "destructive" },
@@ -64,9 +73,9 @@
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Mesin render">
-    {#snippet description()}Komputer yang meng-encode video untuk server lewat aplikasi Mokusocial Render (Windows, Linux). Selama ada mesin yang menyala, encode video diserahkan ke sana; kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan. Hasilnya sama persis.{/snippet}
+    {#snippet description()}Komputer yang meng-encode video untuk server lewat program Mokusocial Render (Windows, macOS, Linux). Selama ada mesin yang menyala, encode video diserahkan ke sana; kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan. Hasilnya sama persis.{/snippet}
     {#snippet actions()}
-      <Button variant="outline" href={RELEASES} target="_blank" rel="noopener noreferrer"><Icon name="download" />Unduh aplikasi</Button>
+      <Button variant="outline" href="#unduh"><Icon name="download" />Unduh program</Button>
       <Button onclick={() => { created = null; addOpen = true; }}><Icon name="plus" />Tambah mesin</Button>
     {/snippet}
   </PageHeader>
@@ -78,7 +87,7 @@
     </Card.Header>
     {#if !data.nodes.length}
       <Empty.Root class="py-10">
-        <Empty.Header><Empty.Title>Belum ada mesin</Empty.Title><Empty.Description>Tambah mesin, pasang aplikasi Mokusocial Render di komputernya, lalu tempel alamat server dan tokennya.</Empty.Description></Empty.Header>
+        <Empty.Header><Empty.Title>Belum ada mesin</Empty.Title><Empty.Description>Tambah mesin, unduh program Mokusocial Render untuk komputernya, lalu hubungkan dengan alamat server dan tokennya.</Empty.Description></Empty.Header>
       </Empty.Root>
     {:else}
       <Table.Root>
@@ -96,6 +105,40 @@
           {/each}
         </Table.Body>
       </Table.Root>
+    {/if}
+  </Card.Root>
+
+  <Card.Root id="unduh" class="gap-0 py-0" role="region" aria-labelledby="downloads-heading">
+    <Card.Header class="border-b py-4">
+      <Card.Title id="downloads-heading" class="text-base">Program Mokusocial Render</Card.Title>
+      <Card.Description>Satu file per sistem, dibangun di server ini. ffmpeg tidak ikut: pasang sendiri di komputer itu (perintahnya di bawah).</Card.Description>
+    </Card.Header>
+    {#if !data.downloads.length}
+      <Empty.Root class="py-10"><Empty.Header><Empty.Title>Belum ada file</Empty.Title><Empty.Description>Taruh hasil `bun build --compile` di folder unduhan server (RENDER_NODE_DOWNLOADS_DIR).</Empty.Description></Empty.Header></Empty.Root>
+    {:else}
+      <Table.Root>
+        <Table.Header><Table.Row><Table.Head>Sistem</Table.Head><Table.Head class="hidden sm:table-cell">Versi</Table.Head><Table.Head class="hidden md:table-cell">Pasang ffmpeg dulu</Table.Head><Table.Head class="text-right">Ukuran</Table.Head><Table.Head><span class="sr-only">Unduh</span></Table.Head></Table.Row></Table.Header>
+        <Table.Body>
+          {#each data.downloads as item (item.file)}
+            <Table.Row>
+              <Table.Cell class="font-medium">{item.label}</Table.Cell>
+              <Table.Cell class="text-muted-foreground hidden tabular-nums sm:table-cell">v{item.version}</Table.Cell>
+              <Table.Cell class="hidden md:table-cell"><code class="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{data.ffmpegInstall[item.os]}</code></Table.Cell>
+              <Table.Cell class="text-right tabular-nums">{size(item.size)}</Table.Cell>
+              <Table.Cell class="text-right"><Button size="sm" variant="outline" href={`/api/render-nodes/download/${item.file}`} download={item.file}><Icon name="download" />Unduh</Button></Table.Cell>
+            </Table.Row>
+          {/each}
+        </Table.Body>
+      </Table.Root>
+      <div class="text-muted-foreground grid gap-1.5 border-t px-6 py-4 text-sm">
+        <p class="text-foreground font-medium">Cara memakai</p>
+        <ol class="list-decimal ps-5">
+          <li>Pasang ffmpeg (perintah di tabel), lalu unduh program untuk sistem itu.</li>
+          <li>Tambah mesin di atas: dapat alamat server dan token, sekaligus perintah <code class="font-mono text-xs">--connect</code> yang tinggal ditempel di terminal.</li>
+          <li>Setelah itu cukup jalankan programnya; alamat dan token tersimpan di komputer itu. Selama programnya terbuka, status di sini "Menyala".</li>
+        </ol>
+        <p>Checksum: <a href={`/api/render-nodes/download/SHA256SUMS.txt`} class="underline underline-offset-2">SHA256SUMS.txt</a>.</p>
+      </div>
     {/if}
   </Card.Root>
 
@@ -130,9 +173,19 @@
       <div class="grid gap-3">
         <div class="grid gap-1.5"><Label for="node-server">Alamat server</Label><div class="flex gap-2"><Input id="node-server" readonly value={data.serverUrl} class="font-mono text-sm" /><Button variant="outline" onclick={() => copy(data.serverUrl, "Alamat")}><Icon name="copy" /></Button></div></div>
         <div class="grid gap-1.5"><Label for="node-token">Token</Label><div class="flex gap-2"><Input id="node-token" readonly value={created.token} class="font-mono text-sm" /><Button variant="outline" onclick={() => copy(created!.token, "Token")}><Icon name="copy" /></Button></div></div>
+        {#if data.downloads.length}
+          <div class="grid gap-1.5">
+            <Label for="node-os">Perintah hubungkan (jalankan sekali di folder tempat programnya)</Label>
+            <select id="node-os" class="border-input bg-background h-9 rounded-md border px-2 text-sm" bind:value={pickedFile}>
+              {#each data.downloads as item (item.file)}<option value={item.file}>{item.label}</option>{/each}
+            </select>
+            <div class="flex gap-2"><Input readonly value={connectCommand(created.token)} class="font-mono text-xs" /><Button variant="outline" onclick={() => copy(connectCommand(created!.token), "Perintah")}><Icon name="copy" /></Button></div>
+            {#if picked}<p class="text-muted-foreground text-xs">{OS_NOTE[picked.os]}</p>{/if}
+          </div>
+        {/if}
         <ol class="text-muted-foreground list-decimal ps-5 text-sm">
-          <li>Unduh dan pasang Mokusocial Render di komputer itu.</li>
-          <li>Buka dari ikon di tray, pilih "Hubungkan…", tempel alamat dan token.</li>
+          <li>Pasang ffmpeg, unduh program Mokusocial Render (kartu "Program" di halaman ini).</li>
+          <li>Jalankan perintah hubungkan di atas sekali; sesudahnya cukup jalankan programnya.</li>
           <li>Statusnya muncul di sini sebagai "Menyala".</li>
         </ol>
       </div>
