@@ -1,6 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
+  import type { LayerDoc } from "@mokusocial/template-engine";
   import Icon from "./Icon.svelte";
+  import TemplatePreview from "./TemplatePreview.svelte";
+  import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { cn } from "$lib/utils.js";
@@ -16,6 +21,8 @@
     notes = {},
     legend = "Buat juga",
     hint = "Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.",
+    layerDocs = {},
+    sample = {},
   }: {
     /** Chosen outputs, in display order (Reels, Carousel, Gambar tunggal). */
     value?: OutputRequest[];
@@ -32,7 +39,12 @@
     notes?: Partial<Record<OutputFormat, string>>;
     legend?: string;
     hint?: string;
+    /** The builder designs' documents ("layer:<id>"), drawn in the "Lihat contoh" gallery. */
+    layerDocs?: Record<string, LayerDoc>;
+    /** Words and a picture the gallery's examples use (the context typed, the first upload). */
+    sample?: { headline?: string; imageUrl?: string };
   } = $props();
+
 
   const dispatch = createEventDispatcher<{ change: OutputRequest[] }>();
   const options = $derived(OUTPUT_FORMATS.map((format) => ({ ...format, templates: templatesForFormat(format.id, workspaceTemplates, layerTemplates) })));
@@ -54,6 +66,17 @@
 
   function setTemplate(format: OutputFormat, templateId: string) {
     emit(value.map((request) => (request.format === format ? { ...request, templateId } : request)));
+  }
+
+  // "Lihat contoh": every template of one format drawn as an example; tapping one picks it.
+  let galleryFormat = $state<OutputFormat | null>(null);
+  let galleryOpen = $state(false);
+  const gallery = $derived(galleryFormat ? options.find((option) => option.id === galleryFormat) ?? null : null);
+  function openGallery(format: OutputFormat) { galleryFormat = format; galleryOpen = true; }
+  function pick(format: OutputFormat, templateId: string) {
+    if (value.some((request) => request.format === format)) setTemplate(format, templateId);
+    else emit([...value, { format, templateId }]);
+    galleryOpen = false;
   }
 </script>
 
@@ -80,12 +103,54 @@
           <NativeSelect.Root id={`output-template-${option.id}`} class="w-full" value={selected.templateId} {disabled} onchange={(event) => setTemplate(option.id, event.currentTarget.value)}>
             {#each option.templates as template (template.id)}<NativeSelect.Option value={template.id}>{template.name}{frequentIds.includes(template.id) ? " · Sering dipakai" : ""}</NativeSelect.Option>{/each}
           </NativeSelect.Root>
+          {#if option.templates.length > 1}
+            <Button variant="outline" size="sm" class="justify-self-start" {disabled} onclick={() => openGallery(option.id)}><Icon name="eye" size={14} />Lihat contoh</Button>
+          {/if}
           {#if notes[option.id]}<p class="text-muted-foreground text-xs">{notes[option.id]}</p>{/if}
         {/if}
       </div>
     {/each}
   </div>
+  <Dialog.Root bind:open={galleryOpen}>
+    <Dialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-4xl">
+      <Dialog.Header>
+        <Dialog.Title>Template {gallery?.label ?? ""}</Dialog.Title>
+        <Dialog.Description>Contoh memakai {sample.headline || sample.imageUrl ? "teks dan gambarmu" : "teks dan gambar contoh"}. Ketuk template untuk memakainya; bisa diganti lagi di editor.</Dialog.Description>
+      </Dialog.Header>
+      {#if gallery}
+        {@const chosen = value.find((request) => request.format === gallery.id)?.templateId}
+        <ul class="template-gallery grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {#each gallery.templates as template (template.id)}
+            <li>
+              <button type="button" class={cn("template-choice", chosen === template.id && "is-on")} aria-pressed={chosen === template.id} aria-label={`Pakai template ${template.name}`} onclick={() => pick(gallery.id, template.id)}>
+                <span class="template-choice__art" aria-hidden="true" inert>
+                  {#if layerDocs[template.id]}
+                    <LayerTemplatePreview doc={layerDocs[template.id]} baseWidth={180} />
+                  {:else}
+                    <TemplatePreview template={{ id: template.id, name: template.name, type: gallery.id === "video" ? "video" : "carousel" }} baseWidth={180} sample={sample} />
+                  {/if}
+                </span>
+                <span class="flex items-start justify-between gap-2 text-start">
+                  <strong class="text-sm leading-tight font-semibold">{template.name}</strong>
+                  {#if chosen === template.id}<span class="text-xs font-semibold">Dipakai</span>{:else if frequentIds.includes(template.id)}<span class="text-muted-foreground text-xs">Sering dipakai</span>{/if}
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </Dialog.Content>
+  </Dialog.Root>
+
   <p class="text-muted-foreground text-xs" id="output-plan-min">
     {#if minSelected > 0}Minimal satu output tetap dipilih.{:else}Opsional. Tanpa pilihan, hanya caption yang dibuat; output bisa ditambahkan nanti.{/if}
   </p>
 </fieldset>
+
+<style>
+  .template-choice { display: grid; width: 100%; gap: .5rem; padding: .5rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); cursor: pointer; text-align: start; }
+  .template-choice:hover { border-color: var(--foreground); }
+  .template-choice:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .template-choice.is-on { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
+  .template-choice__art { display: block; overflow: hidden; border-radius: .5rem; background: var(--muted); pointer-events: none; }
+</style>

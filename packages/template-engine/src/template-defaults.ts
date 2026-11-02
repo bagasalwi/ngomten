@@ -4,6 +4,7 @@ import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusi
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
 import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_LAYOUT_FIELDS, MUSIC_OUTPUT_KEYS, isMusicLayout, validateMusicLayout } from "./music-layouts";
 import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_DESIGN_FIELDS, REELS_OUTPUT_KEYS, isReelsDesign, validateReelsDesign } from "./reels-designs";
+import { CLEAN_REEL_DEFAULTS } from "./clean-reels";
 import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 import { dropUnsafeColors } from "./css-safety";
@@ -101,6 +102,8 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   // Reels Quote / Compare / Facts: quotes, media B, headlines and facts are per output.
   ...Object.fromEntries(REELS_DESIGNS.map((design) => [design.slug, Object.fromEntries(Object.entries(REELS_DESIGN_DEFAULTS[design.kind]).filter(([key]) => !REELS_OUTPUT_KEYS[design.kind].includes(key)))])),
   // Headline and label text are per output; the design (and the partner logo) is a template default.
+  // Kutipan + Gambar as a reel: a new output starts in its layout (clean-reels.ts).
+  "mokultur-kutipan-reels": { width: 1080, height: 1920, ...CLEAN_REEL_DEFAULTS },
   "mokultur-highlight": Object.fromEntries(Object.entries(HIGHLIGHT_DEFAULTS).filter(([key]) => !["headline", "labelLine1", "labelLine2"].includes(key))),
   "mokultur-white": {
     width: 1080, height: 1920, aspectRatio: "9:16", layoutStyle: "mokultur-white",
@@ -172,6 +175,8 @@ export const TEMPLATE_DEFAULT_KEYS = [
   // Classic White element positions and the source size are design, like the Reels Card's
   // cardX/logoX; mediaOffsetX stays per output (excluded above for the same reason).
   ...CLASSIC_WHITE_LAYOUT_KEYS.filter(key => key !== "mediaOffsetX"),
+  // Kutipan + Gambar as a reel: its page, logo and video box (the texts stay per output).
+  "backgroundColor", "logoVariant", "quoteMarks", "mediaTop", "mediaHeight", "mediaRadius", "mediaBorder",
 ] as const;
 
 export function templateSlug(templateIdOrSlug?: string): string | undefined {

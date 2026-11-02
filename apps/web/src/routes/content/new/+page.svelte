@@ -394,7 +394,10 @@
         </div>
 
         {#if showOutputPlan}
-          <OutputFormatPicker frequentIds={frequentIds} value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes} on:change={(event) => changeOutputPlan(event.detail)} />
+          <OutputFormatPicker frequentIds={frequentIds} value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes}
+            layerDocs={Object.fromEntries((data.layerTemplates || []).map((template) => [`layer:${template.id}`, template.doc as LayerDoc]))}
+            sample={{ headline: context.trim().split("\n")[0]?.slice(0, 120) || "", imageUrl: previewUrls[0] }}
+            on:change={(event) => changeOutputPlan(event.detail)} />
         {/if}
 
         <details class="group rounded-lg border px-4">
