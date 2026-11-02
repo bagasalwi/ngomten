@@ -4,12 +4,13 @@
   import { ui } from "$lib/ui-classes";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { createEventDispatcher } from "svelte";
-  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, LOGO_CHOICE_LABELS, resolveCleanReel, type CleanReelShape } from "@mokusocial/template-engine";
+  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, LOGO_CHOICE_LABELS, cleanReelFrame, resolveCleanReel, type CleanReelShape } from "@mokusocial/template-engine";
 
   /**
    * Kutipan + Gambar as a reel (clean-reels.ts): its texts (category, quote with or without curly
    * marks, caption under the video, credit), the logo, the page colour and the video box. Every
-   * block carries its rail task (data-task).
+   * block carries its rail task (data-task). The video position is per frame: 9:16 edits mediaTop,
+   * 4:5 mediaTop45 (cleanReelFrame), so switching the frame keeps both layouts.
    */
   export let value: Record<string, any>;
   /** The caption's headline, offered with "Pakai" like on the other reels. */
@@ -18,12 +19,14 @@
   export let media: { width?: number | null; height?: number | null } | null = null;
   const dispatch = createEventDispatcher<{ change: Record<string, any> }>();
   $: c = resolveCleanReel(value);
+  $: frame = cleanReelFrame(value);
+  $: top = Number(c[frame.topKey]);
   function set(patch: Record<string, unknown>) { dispatch("change", { ...value, ...patch }); }
   $: knownSize = Number(media?.width) > 0 && Number(media?.height) > 0;
   $: portrait = knownSize && Number(media?.height) > Number(media?.width);
   /** "Asli" for a vertical video also lifts the box, so the video is not tiny under the quote. */
   function setShape(shape: CleanReelShape) {
-    set({ mediaShape: shape, ...(shape === "original" && portrait && c.mediaTop > 600 ? { mediaTop: 600 } : {}) });
+    set({ mediaShape: shape, ...(shape === "original" && portrait && top > frame.portraitTop ? { [frame.topKey]: frame.portraitTop } : {}) });
   }
   const LOGO_POSITIONS = [{ id: "left", label: "Kiri" }, { id: "center", label: "Tengah" }, { id: "right", label: "Kanan" }];
 </script>
@@ -103,9 +106,9 @@
     </span>
   </div>
   <label class="ins-label">
-    <span class="ins-label-row"><span>Posisi video (dari atas)</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaTop)}px</span></span>
-    <input type="range" class={ui.range} aria-label="Posisi video" min={CLEAN_REEL_LIMITS.mediaTop.min} max={CLEAN_REEL_LIMITS.mediaTop.max} step="10" value={c.mediaTop} on:input={(event) => set({ mediaTop: event.currentTarget.valueAsNumber })} />
-    <span class="text-muted-foreground text-xs">Kutipan selalu berada tepat di atas video, keterangan di bawahnya.</span>
+    <span class="ins-label-row"><span>Posisi video (dari atas)</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(top)}px</span></span>
+    <input type="range" class={ui.range} aria-label="Posisi video" min={CLEAN_REEL_LIMITS[frame.topKey].min} max={CLEAN_REEL_LIMITS[frame.topKey].max} step="10" value={top} on:input={(event) => set({ [frame.topKey]: event.currentTarget.valueAsNumber })} />
+    <span class="text-muted-foreground text-xs">Kutipan selalu berada tepat di atas video, keterangan di bawahnya.{#if frame.height !== 1920} Posisi ini khusus 4:5; 9:16 menyimpan posisinya sendiri.{/if}</span>
   </label>
   {#if c.mediaShape === "free"}
   <label class="ins-label">

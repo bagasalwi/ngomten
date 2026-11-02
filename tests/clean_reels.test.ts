@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  CLEAN_REELS_ID, CLEAN_REELS_SLUG, cleanReelFilter, cleanReelVideoBox, isCleanReel, renderCleanReelHtml, resolveCleanReel,
+  CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_FORMATS, cleanReelFilter, cleanReelFrame, cleanReelVideoBox, isCleanReel, renderCleanReelHtml, resolveCleanReel,
   templateIdForSlug, templateRegistry, validateCleanReel,
 } from "../packages/template-engine/src";
 import { cleanReelFfmpegArgs } from "../apps/video-renderer/src/clean-reel";
@@ -70,5 +70,41 @@ describe("Kutipan + Gambar as a reel", () => {
     // A frame is drawn over the video's edge; the gallery shows a still in the box.
     expect(renderCleanReelHtml({ config: { ...config, mediaBorder: 6 }, part: "over" })).toContain("box-shadow:inset 0 0 0 0.5556cqw #141414");
     expect(renderCleanReelHtml({ config, part: "all", posterUrl: "/still.jpg" })).toContain('<img src="/still.jpg"');
+  });
+
+  it("also makes a 4:5 feed video with its own video position (9:16 keeps its own)", () => {
+    expect(CLEAN_REEL_FORMATS).toEqual(["9:16", "4:5"]);
+    expect(resolveCleanReel({})).toMatchObject({ aspectRatio: "9:16", width: 1080, height: 1920 });
+    expect(resolveCleanReel({ aspectRatio: "4:5", mediaTop: 1000 })).toMatchObject({ aspectRatio: "4:5", width: 1080, height: 1350, mediaTop: 1000, mediaTop45: 580 });
+    // Anything else (a 1:1 left from a news reel) is the 9:16 frame.
+    expect(cleanReelFrame({ aspectRatio: "1:1" }).height).toBe(1920);
+    // The 16:9 box at the 4:5 position; switching back finds 9:16's position untouched.
+    expect(cleanReelVideoBox({ aspectRatio: "4:5", mediaTop: 1000 })).toMatchObject({ x: 86, y: 580, w: 908, h: 510 });
+    expect(cleanReelVideoBox({ aspectRatio: "9:16", mediaTop: 1000, mediaTop45: 400 })).toMatchObject({ y: 1000 });
+    expect(cleanReelFilter({ aspectRatio: "4:5", mediaTop45: 640 }).graph).toContain("[under][vid]overlay=86:640");
+    // A set height stops 112 px above the text line (the caption fits on the 1350 px page).
+    expect(cleanReelVideoBox({ aspectRatio: "4:5", mediaShape: "free", mediaHeight: 1000 })).toMatchObject({ y: 580, h: 598 });
+    // A vertical video as large as fits above the caption.
+    expect(cleanReelVideoBox({ aspectRatio: "4:5", mediaShape: "original", mediaTop45: 400 }, { width: 1080, height: 1920 })).toMatchObject({ y: 400, w: 416, h: 740 });
+    expect(validateCleanReel({ aspectRatio: "4:5", mediaTop45: 900 })).toBe("Posisi video (4:5) harus 360–700.");
+    expect(validateCleanReel({ aspectRatio: "4:5", mediaShape: "free", mediaHeight: 1000 })).toBeNull();
+    const html = renderCleanReelHtml({ config: { aspectRatio: "4:5", headline: "Kutipan", subtitle: "Keterangan" }, part: "over", logoUrl: "/logo.png" });
+    expect(html).toContain("aspect-ratio:1080/1350");
+    expect(html).toContain(`class="logos" style="top:${+(96 / 10.8).toFixed(4)}cqw`);
+    // The caption runs from under the box (580 + 510 + 32) down to y 1290.
+    expect(html).toContain(`top:${+(1122 / 10.8).toFixed(4)}cqw;height:${+(168 / 10.8).toFixed(4)}cqw`);
+  });
+
+  it("marks its parts for click-to-edit in the editor preview only", () => {
+    const config = { headline: "Kutipan", category: "Kata Mereka", subtitle: "Keterangan" };
+    const preview = renderCleanReelHtml({ config, part: "over", hitTargets: true, logoUrl: "/logo.png" });
+    expect(preview).toContain('<main data-design="clean-reel" data-preview-task="warna"');
+    expect(preview).toContain('<span class="tag" data-preview-task="kategori">Kata Mereka</span>');
+    expect(preview).toContain('<div class="vbox" data-preview-task="media" style="left:');
+    // The quote, logo, caption and credit use the shared class names (.headline, .logos, .caption, .credit).
+    expect(preview).toContain('class="quote headline"');
+    const render = renderCleanReelHtml({ config, part: "over", logoUrl: "/logo.png" });
+    expect(render).not.toContain("data-preview-task");
+    expect(renderCleanReelHtml({ config, part: "under", hitTargets: true })).not.toContain("data-preview-task");
   });
 });

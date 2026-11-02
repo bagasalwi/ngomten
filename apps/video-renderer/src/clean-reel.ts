@@ -1,19 +1,21 @@
 import path from "node:path";
 import type { Browser } from "playwright";
-import { cleanReelFilter, cleanReelVideoBox, musicLayoutMaskHtml, renderCleanReelHtml, type BrandRenderAssets, type CleanReelMedia } from "@mokusocial/template-engine";
+import { cleanReelFilter, cleanReelFrame, cleanReelVideoBox, musicLayoutMaskHtml, renderCleanReelHtml, type BrandRenderAssets, type CleanReelMedia } from "@mokusocial/template-engine";
 import { overlayReelFfmpegArgs } from "./layers-reel";
 
 /**
  * Kutipan + Gambar as a reel (clean-reels.ts): the page colour (under), the logo, quote, frame,
  * caption and credit on a transparent page (over) and the rounded mask of the video box, captured
- * from the same HTML the editor shows. The video goes between under and over in its box.
+ * from the same HTML the editor shows. The video goes between under and over in its box. The
+ * page's size is the frame's (9:16 or 4:5); ffmpeg's output takes the under layer's size.
  */
 export interface CleanReelCapture { under: string; over: string; mask?: string }
 
 /** `media`: the media asset's stored size (the "original" shape); the editor preview uses the same. */
 export async function captureCleanReel(browser: Browser, config: Record<string, any>, dir: string, brand: BrandRenderAssets, media?: CleanReelMedia | null): Promise<CleanReelCapture> {
   const files: CleanReelCapture = { under: path.join(dir, "clean-under.png"), over: path.join(dir, "clean-over.png") };
-  const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+  const frame = cleanReelFrame(config);
+  const page = await browser.newPage({ viewport: { width: frame.width, height: frame.height }, deviceScaleFactor: 1 });
   try {
     for (const part of ["under", "over"] as const) {
       await page.setContent(renderCleanReelHtml({ config, part, media, brand: brand.brand, logoUrl: brand.primaryLogo, logoAltUrl: brand.secondaryLogo }), { waitUntil: "networkidle" });

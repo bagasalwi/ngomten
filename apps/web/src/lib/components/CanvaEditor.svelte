@@ -35,7 +35,7 @@
   import LayersReelPreview from "./builder/LayersReelPreview.svelte";
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
-  import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, isCleanReel } from "@mokusocial/template-engine";
+  import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { sourceRequest } from "$lib/source-suggestion";
@@ -485,6 +485,18 @@
     { name: "Neon", hex: "#F1FF32" },
     { name: "Slate", hex: "#334155" },
   ];
+  /**
+   * The frames the current template renders (the others are disabled with the reason): Kutipan +
+   * Gambar 9:16 or 4:5, the fixed reels designs 9:16 only, the news reels all three.
+   */
+  function aspectFormats(layoutStyle: string, layers: boolean): readonly string[] {
+    if (isCleanReel(layoutStyle)) return CLEAN_REEL_FORMATS;
+    if (layers || isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle)) return ["9:16"];
+    return aspectOptions.map((option) => option.value);
+  }
+  $: aspectAllowed = aspectFormats(config.layoutStyle, layersReel);
+  // A ratio the template does not render (e.g. 1:1 kept from a news reel) shows as its first frame.
+  $: if (config.aspectRatio && !aspectAllowed.includes(config.aspectRatio)) config.aspectRatio = aspectAllowed[0];
   $: dimensionLabel = config.aspectRatio === "9:16" ? "1080 × 1920" : config.aspectRatio === "4:5" ? "1080 × 1350" : "1080 × 1080";
   $: renderFormat = `${renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"} ${renderedVideoAsset?.width && renderedVideoAsset?.height ? `${renderedVideoAsset.width} × ${renderedVideoAsset.height}` : dimensionLabel}`;
   function isActivePreset(p: any) {
@@ -1014,8 +1026,8 @@
         <button
           type="button"
           aria-pressed={config.aspectRatio === option.value}
-          disabled={option.value !== "9:16" && (isReelsCard(config.layoutStyle) || isMusicLyrics(config.layoutStyle) || isMusicLayout(config.layoutStyle) || isHighlight(config.layoutStyle) || isReelsDesign(config.layoutStyle))}
-          title={option.hint}
+          disabled={!aspectAllowed.includes(option.value)}
+          title={aspectAllowed.includes(option.value) ? option.hint : `Template ini hanya ${aspectAllowed.join(" atau ")}`}
           on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
         >{option.value}</button>
       {/each}
@@ -1589,11 +1601,21 @@
       {:else}
         <span class="reels-preview-dimensions">{dimensionLabel}</span>
       {/if}
-      {#if config.aspectRatio === "9:16"}
-        <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "reels-ruler" })} aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption Instagram" on:click={() => (showSafeZone = !showSafeZone)}>
-          <Icon name="safe-zone" size={14} /><span>Ruler caption</span>
-        </button>
-      {/if}
+      <div class="reels-preview-tools">
+        <!-- The frame right on the preview when the template renders more than one (e.g. Kutipan + Gambar 9:16 · 4:5). -->
+        {#if aspectAllowed.length > 1}
+          <div class="seg reels-preview-ratio" role="group" aria-label="Rasio video di preview">
+            {#each aspectOptions.filter((option) => aspectAllowed.includes(option.value)) as option (option.value)}
+              <button type="button" aria-pressed={config.aspectRatio === option.value} title={option.hint} on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}>{option.value}</button>
+            {/each}
+          </div>
+        {/if}
+        {#if config.aspectRatio === "9:16"}
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "reels-ruler" })} aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption Instagram" on:click={() => (showSafeZone = !showSafeZone)}>
+            <Icon name="safe-zone" size={14} /><span>Ruler caption</span>
+          </button>
+        {/if}
+      </div>
     </div>
 
     {#if isVideo && currentAsset && !layersReel && !isCleanReel(config.layoutStyle) && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
@@ -2181,9 +2203,14 @@
 />
 
 <style>
-  .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; }
+  .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; container-type: inline-size; }
   .reels-preview-heading :global(.render-chip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .reels-preview-dimensions { color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .reels-preview-dimensions { color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .reels-preview-tools { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
+  /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
+  .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+  /* A narrow preview column keeps the header on one row: the ruler shows its icon only. */
+  @container (max-width: 389px) { .reels-ruler span { display: none; } }
   .reels-play-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem; }
   .preset-mini { position: relative; display: block; width: 1.5rem; height: 2.5rem; overflow: hidden; border-radius: .125rem; background: #404040; }
   .preset-mini__badge { position: absolute; top: .25rem; right: .375rem; left: .375rem; height: .25rem; background: #F1FF32; }

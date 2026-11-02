@@ -15,6 +15,10 @@ import { reelBoxFilter } from "./layers";
  * (mediaShape): 16:9 across the page, "original" (the video's own ratio, from the media asset's
  * stored size, scaled to fit and centred) or "free" (the height set with mediaHeight).
  *
+ * Two frames (aspectRatio): 9:16 for Reels and Stories, 4:5 (1080 × 1350) for a feed video. 4:5 has
+ * its own video position (mediaTop45) and a tighter page: the logo higher, the text down to y 1290
+ * (no Reels caption covers a feed post).
+ *
  * Rendering (apps/video-renderer/src/clean-reel.ts): "under" is the page colour, "over" everything
  * else on a transparent page (the frame around the video included); the video goes between them in
  * its box, rounded by a mask (reelBoxFilter). "all" draws the whole page for galleries.
@@ -29,8 +33,34 @@ const SIDE = 86;
 /** The text never runs below this line (the Reels caption covers the bottom). */
 const TEXT_BOTTOM = 1520;
 
+/** The reel's frames. Each has its own video position key so switching keeps both layouts. */
+export type CleanReelFormat = "9:16" | "4:5";
+export interface CleanReelFrame {
+  width: number;
+  height: number;
+  /** The logo row's top. */
+  logoTop: number;
+  /** The text never runs below this line. */
+  textBottom: number;
+  /** The config key holding this frame's video position, and its range and default. */
+  topKey: "mediaTop" | "mediaTop45";
+  top: { min: number; max: number; default: number };
+  /** "Asli" for a vertical video lifts the box to here, so the video is not tiny. */
+  portraitTop: number;
+}
+export const CLEAN_REEL_FRAMES: Record<CleanReelFormat, CleanReelFrame> = {
+  "9:16": { width: W, height: H, logoTop: 200, textBottom: TEXT_BOTTOM, topKey: "mediaTop", top: { min: 420, max: 1100, default: 860 }, portraitTop: 600 },
+  // 4:5: the 16:9 box at 580 leaves room for three lines of quote above and the caption below.
+  "4:5": { width: W, height: 1350, logoTop: 96, textBottom: 1290, topKey: "mediaTop45", top: { min: 360, max: 700, default: 580 }, portraitTop: 400 },
+};
+/** The formats this template renders, in the editor's order. */
+export const CLEAN_REEL_FORMATS: ReadonlyArray<CleanReelFormat> = ["9:16", "4:5"];
+export const cleanReelFormat = (config: Record<string, any> | null | undefined): CleanReelFormat => (config?.aspectRatio === "4:5" ? "4:5" : "9:16");
+export const cleanReelFrame = (config: Record<string, any> | null | undefined): CleanReelFrame => CLEAN_REEL_FRAMES[cleanReelFormat(config)];
+
 export const CLEAN_REEL_LIMITS = {
   mediaTop: { min: 420, max: 1100 },
+  mediaTop45: { min: 360, max: 700 },
   mediaHeight: { min: 300, max: 1000 },
   mediaRadius: { min: 0, max: 100 },
   mediaBorder: { min: 0, max: 20 },
@@ -78,9 +108,15 @@ export function resolveCleanReel(config: Record<string, any>): Record<string, an
   // Reels made before the shape choice keep a height someone changed ("free"), else 16:9.
   const shape = ["16:9", "original", "free"].includes(config.mediaShape) ? config.mediaShape
     : config.mediaHeight !== undefined && Number(config.mediaHeight) !== 512 ? "free" : "16:9";
+  const format = cleanReelFormat(config);
+  const frame = CLEAN_REEL_FRAMES[format];
   return {
     ...c,
     layoutStyle: CLEAN_REELS_SLUG,
+    // The render's size follows the frame (the media asset gets it from width/height).
+    aspectRatio: format,
+    width: frame.width,
+    height: frame.height,
     backgroundColor: hex(c.backgroundColor, CLEAN_REEL_DEFAULTS.backgroundColor),
     logoVariant: ["mokultur", "ngobrolin", "dual", "none"].includes(c.logoVariant) ? c.logoVariant : "mokultur",
     logoScale: num(c.logoScale, CLEAN_REEL_LIMITS.logoScale.min, CLEAN_REEL_LIMITS.logoScale.max, 1),
@@ -89,6 +125,7 @@ export function resolveCleanReel(config: Record<string, any>): Record<string, an
     headlineSize: num(c.headlineSize, CLEAN_REEL_LIMITS.headlineSize.min, CLEAN_REEL_LIMITS.headlineSize.max, 64),
     mediaShape: shape,
     mediaTop: num(c.mediaTop, CLEAN_REEL_LIMITS.mediaTop.min, CLEAN_REEL_LIMITS.mediaTop.max, 860),
+    mediaTop45: num(c.mediaTop45, CLEAN_REEL_LIMITS.mediaTop45.min, CLEAN_REEL_LIMITS.mediaTop45.max, CLEAN_REEL_FRAMES["4:5"].top.default),
     mediaHeight: num(c.mediaHeight, CLEAN_REEL_LIMITS.mediaHeight.min, CLEAN_REEL_LIMITS.mediaHeight.max, 512),
     mediaRadius: num(c.mediaRadius, CLEAN_REEL_LIMITS.mediaRadius.min, CLEAN_REEL_LIMITS.mediaRadius.max, 20),
     mediaBorder: num(c.mediaBorder, CLEAN_REEL_LIMITS.mediaBorder.min, CLEAN_REEL_LIMITS.mediaBorder.max, 0),
@@ -107,7 +144,7 @@ export function validateCleanReel(config: Record<string, any>): string | null {
     const { min, max } = CLEAN_REEL_LIMITS[key];
     return Number.isFinite(n) && n >= min && n <= max ? null : `${label} harus ${min}–${max}.`;
   };
-  for (const [key, label] of [["mediaTop", "Posisi video"], ["mediaHeight", "Tinggi video"], ["mediaRadius", "Sudut video"], ["mediaBorder", "Garis bingkai"], ["headlineSize", "Ukuran kutipan"], ["logoScale", "Ukuran logo"]] as const) {
+  for (const [key, label] of [["mediaTop", "Posisi video"], ["mediaTop45", "Posisi video (4:5)"], ["mediaHeight", "Tinggi video"], ["mediaRadius", "Sudut video"], ["mediaBorder", "Garis bingkai"], ["headlineSize", "Ukuran kutipan"], ["logoScale", "Ukuran logo"]] as const) {
     const issue = range(key, label);
     if (issue) return issue;
   }
@@ -115,7 +152,8 @@ export function validateCleanReel(config: Record<string, any>): string | null {
   if (config.logoVariant !== undefined && !["mokultur", "ngobrolin", "dual", "none"].includes(config.logoVariant)) return "Pilihan logo tidak dikenal.";
   if (config.quoteMarks !== undefined && typeof config.quoteMarks !== "boolean") return "Tanda kutip harus aktif atau mati.";
   if (config.mediaShape !== undefined && !["16:9", "original", "free"].includes(config.mediaShape)) return "Bentuk video tidak dikenal.";
-  if (resolveCleanReel(config).mediaShape === "free" && Number(config.mediaTop ?? CLEAN_REEL_DEFAULTS.mediaTop) + Number(config.mediaHeight ?? CLEAN_REEL_DEFAULTS.mediaHeight) > TEXT_BOTTOM + 120) return "Video terlalu bawah: kurangi posisi atau tinggi video.";
+  // 4:5 caps a set height to the room above the caption instead (cleanReelVideoBox).
+  if (cleanReelFormat(config) === "9:16" && resolveCleanReel(config).mediaShape === "free" && Number(config.mediaTop ?? CLEAN_REEL_DEFAULTS.mediaTop) + Number(config.mediaHeight ?? CLEAN_REEL_DEFAULTS.mediaHeight) > TEXT_BOTTOM + 120) return "Video terlalu bawah: kurangi posisi atau tinggi video.";
   return null;
 }
 
@@ -128,19 +166,21 @@ export interface CleanReelMedia { width?: number | null; height?: number | null 
  */
 export function cleanReelVideoBox(config: Record<string, any>, media?: CleanReelMedia | null): { x: number; y: number; w: number; h: number; radius: number; fx: number; fy: number; fit: "cover" | "contain" } {
   const c = resolveCleanReel(config);
-  const y = Math.round(c.mediaTop);
+  const frame = cleanReelFrame(c);
+  const y = Math.round(c[frame.topKey]);
   const full = W - SIDE * 2;
   const mw = Number(media?.width), mh = Number(media?.height);
   let x = SIDE, w = even(full), h: number;
   if (c.mediaShape === "original" && mw > 0 && mh > 0) {
     // The video's own ratio as large as fits: the page's width, or the room down to the caption.
-    const room = Math.max(300, TEXT_BOTTOM - 150 - y);
+    const room = Math.max(300, frame.textBottom - 150 - y);
     const width = Math.min(full, room * (mw / mh));
     w = even(width);
     h = even(width * (mh / mw));
     x = Math.round((W - w) / 2);
   } else if (c.mediaShape === "free") {
-    h = even(Math.min(c.mediaHeight, H - y - 40));
+    // 4:5 keeps 112 px for the caption under the box (the page ends at 1350).
+    h = even(Math.min(c.mediaHeight, frame.height === H ? H - y - 40 : frame.textBottom - 112 - y));
   } else {
     h = even(full * 9 / 16);
   }
@@ -161,6 +201,11 @@ export interface CleanReelRenderInput {
   posterUrl?: string;
   /** The media's size, for the "original" shape. */
   media?: CleanReelMedia | null;
+  /**
+   * Editor preview only: click targets for preview-tasks (the video box opens Gambar / Video, the
+   * page Warna, the badge Kategori). The render never sets it, so its HTML stays the same.
+   */
+  hitTargets?: boolean;
   logoUrl?: string;
   logoAltUrl?: string;
   brand?: WorkspaceBrand;
@@ -172,7 +217,9 @@ const t = (px: number) => `calc(var(--k, 1) * ${+(px / 10.8).toFixed(4)}cqw)`;
 
 export function renderCleanReelHtml(input: CleanReelRenderInput): string {
   const c = resolveCleanReel(input.config || {});
+  const frame = cleanReelFrame(c);
   const part = input.part || "all";
+  const hit = Boolean(input.hitTargets) && part !== "under";
   const brand = input.brand || EMPTY_BRAND;
   const box = cleanReelVideoBox(c, input.media);
   const headline = String(c.headline || "").trim();
@@ -183,7 +230,7 @@ export function renderCleanReelHtml(input: CleanReelRenderInput): string {
   const logos = c.logoVariant === "none" ? "" : brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, c.logoVariant)
     .map((logo) => `<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("");
   const logoHeight = Math.round(64 * c.logoScale);
-  const logoTop = 200;
+  const logoTop = frame.logoTop;
   const quoteTop = logos ? logoTop + logoHeight + 56 : logoTop;
   const quoteBottom = Math.max(quoteTop + 120, box.y - 44);
   const quoted = !headline ? "" : c.quoteMarks === false || /^[“"«]/.test(headline)
@@ -196,21 +243,22 @@ export function renderCleanReelHtml(input: CleanReelRenderInput): string {
   const videoBox = part === "under" ? "" : part === "over"
     ? (c.mediaBorder > 0 ? `<div class="vbox" style="${boxStyle};box-shadow:inset 0 0 0 ${u(c.mediaBorder)} ${frameColor}"></div>` : "")
     : `<div class="vbox vbox--still" style="${boxStyle}${c.mediaBorder > 0 ? `;box-shadow:inset 0 0 0 ${u(c.mediaBorder)} ${frameColor}` : ""}">${input.posterUrl ? `<img src="${esc(input.posterUrl)}" alt="" style="object-fit:${box.fit};object-position:${box.fx}% ${box.fy}%">` : ""}</div>`;
+  const videoHit = hit ? `<div class="vbox" data-preview-task="media" style="${boxStyle}"></div>` : "";
   const content = part === "under" ? "" : `
     ${logos ? `<div class="logos" style="top:${u(logoTop)};height:${u(logoHeight)};justify-content:${c.logoPosition === "left" ? "flex-start" : c.logoPosition === "right" ? "flex-end" : "center"}">${logos}</div>` : ""}
     <div class="fitbox quote-box" style="top:${u(quoteTop)};height:${u(quoteBottom - quoteTop)};justify-content:flex-end">
-      ${badge ? `<p class="tag-row"><span class="tag">${esc(badge)}</span></p>` : ""}
+      ${badge ? `<p class="tag-row"><span class="tag"${hit ? ' data-preview-task="kategori"' : ""}>${esc(badge)}</span></p>` : ""}
       ${quoted ? `<p class="quote headline" style="font-size:${t(c.headlineSize)}">${quoted}</p>` : ""}
     </div>
-    ${videoBox}
-    <div class="fitbox caption-box" style="top:${u(box.y + box.h + 32)};height:${u(Math.max(80, TEXT_BOTTOM - (box.y + box.h + 32)))}">
+    ${videoBox}${videoHit}
+    <div class="fitbox caption-box" style="top:${u(box.y + box.h + 32)};height:${u(Math.max(80, frame.textBottom - (box.y + box.h + 32)))}">
       ${caption ? `<p class="caption">${esc(caption)}</p>` : ""}
       ${source ? `<p class="credit">${esc(source)}</p>` : ""}
     </div>`;
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
   ${PLUS_JAKARTA_SANS_FONT_FACE}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}body{container-type:inline-size;font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;color:#141414}
-  main{position:relative;width:100%;aspect-ratio:${W}/${H};overflow:hidden}
+  main{position:relative;width:100%;aspect-ratio:${W}/${frame.height};overflow:hidden}
   p{margin:0}
   .logos{position:absolute;left:${u(SIDE)};right:${u(SIDE)};display:flex;align-items:center;gap:${u(24)}}
   .logos img{height:100%;width:auto;max-width:${u(360)};object-fit:contain}
@@ -224,6 +272,6 @@ export function renderCleanReelHtml(input: CleanReelRenderInput): string {
   .vbox--still{background:#E9E7E1}.vbox--still img{position:absolute;inset:0;width:100%;height:100%}
   .caption{font-size:${t(32)};line-height:1.35;font-weight:500;color:#5E5D55;white-space:pre-line;overflow-wrap:anywhere}
   .credit{margin-top:${t(12)};font-size:${u(24)};line-height:1.3;font-weight:500;color:#8A887F}
-  </style></head><body><main data-design="clean-reel" style="background:${page}">${content}</main>
+  </style></head><body><main data-design="clean-reel"${hit ? ' data-preview-task="warna"' : ""} style="background:${page}">${content}</main>
   <script>(async()=>{try{await document.fonts.ready;const boxes=[...document.querySelectorAll('.fitbox')];const over=()=>boxes.some(b=>b.scrollHeight>b.clientHeight+1);let k=1;document.documentElement.style.removeProperty('--k');while(over()&&k>0.45){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }
