@@ -21,7 +21,7 @@
     linux: "Beri izin jalan: chmod +x <file>.",
   };
   const size = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
-  let pickedFile = $state("");
+  let pickedFile = $state(data.downloads[0]?.file ?? "");
   const picked = $derived(data.downloads.find((item) => item.file === pickedFile) ?? data.downloads[0] ?? null);
   const connectCommand = $derived((token: string) => picked ? `${picked.file.endsWith(".exe") ? `.\\${picked.file}` : `./${picked.file}`} --connect ${data.serverUrl} ${token}` : "");
   const STATE: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
