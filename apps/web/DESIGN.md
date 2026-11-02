@@ -273,10 +273,11 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `caption-generate`, `caption-status` (with `data-stage`), `caption-cancel`, `caption-error`,
   `caption-option-apply-N` (aria-label "Pakai yang ini (pilihan N)").
 - **Never sample text as if final:** without an AI answer nothing is saved (no template caption,
-  headline left empty, no "© SOURCE …" credit). The editor shows an `Alert` "Belum siap dirender" /
-  "Belum siap dipublikasikan" listing each missing piece with an outline button to its task (Isi
-  judul, Perbaiki sumber, Buka Caption); Render is disabled with the first reason as its title, and
-  the render and post APIs refuse with the same words (`lib/output-readiness.ts`).
+  headline left empty, no "© SOURCE …" credit). The editor shows an `Alert` "Belum siap dipublikasikan"
+  / "Periksa sebelum dipublikasikan" listing each missing piece with an outline button to its task
+  (Isi judul, Perbaiki sumber, Buka Caption) and "Render tetap bisa dijalankan; Publikasikan menunggu
+  sampai ini beres." Render is never refused for it (Bagas, 2 Nov 2026); the post API refuses with the
+  same words (`lib/output-readiness.ts`).
 - **First caption**: content processing writes three options like "Buat 3 pilihan" (the workspace's
   remembered style) and keeps the one an AI check finds closest to the source. The version line
   reads "Pilihan 2 dari 3 · <angle> · dipilih otomatis" with "Alasan: …" under it; the other two
@@ -289,8 +290,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   (sudah saya pastikan)"); unticked, they are left out of the caption that is used.
 - **Sumber** under the reels editor's source field: an imported post's credit as "Saran dari post:
   Sumber: X / @akun" with a text-button **Pakai**; it is never written by itself.
-- **Asal konten in the readiness notice:** AI or fan content whose headline (Render) or caption
-  (Publikasikan) does not say so is blocked with the reason; "Tidak jelas", or an imported post with
+- **Asal konten in the readiness notice:** AI or fan content whose headline or caption does not say so
+  waits for posting with the reason (Render still runs); "Tidak jelas", or an imported post with
   no confirmed origin, is a warning in the same notice ("Periksa sebelum dipublikasikan") that does
   not block.
 - **Ubah per bagian** (`CaptionPartsEditor`): `.seg` Per bagian · Teks penuh; one labelled field per part
@@ -436,7 +437,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   "Siap daur ulang" lists contents rendered at least once and older than 30 days.
 - The kind filter **Perlu dilengkapi** lists contents with sample text left (the old template
   caption, "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"), no headline on a Classic White reel, or no
-  caption; the dashboard links to it under the counts ("N konten perlu dilengkapi sebelum dirender").
+  caption; the dashboard links to it under the counts ("N konten perlu dilengkapi sebelum dipublikasikan").
 - The copy's media get its own storage keys (hard links on local storage), so deleting either
   content never removes the other's files.
 

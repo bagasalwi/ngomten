@@ -7,8 +7,6 @@ import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/sha
 import { eq, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { getStorageProvider } from "@mokusocial/storage";
-import { blockingIssues, renderReadiness } from "$lib/output-readiness";
-import { originInfoFor } from "$lib/server/output-origin";
 import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, templateRegistry, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
@@ -22,12 +20,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 
   if (!output) throw error(404, "Output not found");
 
-  // No sample text rendered as if final, and a headline where the design shows one (P0-3).
-  const readinessSlides = output.type === ContentType.CAROUSEL
-    ? await db.select({ content: schema.carouselSlides.content }).from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id))
-    : [];
-  const issues = blockingIssues(renderReadiness(output, readinessSlides, await originInfoFor(output.contentId)));
-  if (issues.length) return json({ error: issues[0].message, message: issues[0].message, issues }, { status: 409 });
+  // Rendering is never refused for missing or sample text (Bagas, 2 Nov 2026: "Tetap bisa
+  // dirender"); the editor lists it and posting waits for it (lib/output-readiness.ts).
 
   if (output.type === ContentType.VIDEO) {
     if (output.status === "rendering") throw error(409, "Video render is already in progress");

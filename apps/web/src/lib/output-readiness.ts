@@ -1,8 +1,9 @@
 /**
  * Whether an output may be rendered or posted (spec 2 Nov 2026, P0-3): no sample text as if final
  * (the old template caption's "karya ini: …", "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"), a
- * headline where the design shows one, and a written caption to post. Pure: the editor disables
- * Render / Publikasikan with the first reason, the render and post APIs refuse with the same words.
+ * headline where the design shows one, and a written caption to post. Pure: the editor lists the
+ * issues and the post API refuses with the same words. Render is never refused for them (Bagas,
+ * 2 Nov 2026: "Tetap bisa dirender"); renderReadiness is the part of the list about the design.
  */
 import { readinessIssues, type ReadinessIssue } from "@mokusocial/shared/src/placeholders";
 import { mentionsOrigin, type ContentOrigin } from "@mokusocial/shared/src/source-post";

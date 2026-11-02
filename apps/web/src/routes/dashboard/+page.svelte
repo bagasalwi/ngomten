@@ -91,7 +91,7 @@
   </nav>
   {#if (data.incomplete ?? 0) > 0}
     <!-- Drafts with sample text, no headline or no caption yet: counted apart, with their list. -->
-    <a href="/content?kind=incomplete" class="text-amber-700 dark:text-amber-400 inline-flex justify-self-start items-center gap-1.5 text-sm font-medium" data-testid="dashboard-incomplete"><Icon name="alert-triangle" size={15} />{data.incomplete} konten perlu dilengkapi sebelum dirender</a>
+    <a href="/content?kind=incomplete" class="text-amber-700 dark:text-amber-400 inline-flex justify-self-start items-center gap-1.5 text-sm font-medium" data-testid="dashboard-incomplete"><Icon name="alert-triangle" size={15} />{data.incomplete} konten perlu dilengkapi sebelum dipublikasikan</a>
   {/if}
 
   <div class="grid items-start gap-4 lg:grid-cols-3">
