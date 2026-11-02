@@ -302,6 +302,10 @@ export interface CaptionGenerationInput {
   sourcePost?: import("../source-post").SourcePost | null;
   /** Resmi, fan made, AI-generated or tidak jelas: AI and fan content must be named so in the headline and hook. */
   contentOrigin?: import("../source-post").ContentOrigin | null;
+  /** Tipe konten (caption-engine/content-types.ts): the headline pattern and caption rules of Berita / Reupload / Fan–AI. */
+  typePreset?: { id: string; label: string; headline: string; caption: string; requiresOrigin: boolean } | null;
+  /** Caption style rules (caption-engine/style-rules.ts): banned phrases and approved examples. */
+  styleRules?: { banned: string[]; examples: Array<{ id: string; type: string | null; headline: string; caption: string; addedAt: string }> } | null;
 }
 
 // Verified caption facts (grounding layer)

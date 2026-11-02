@@ -9,6 +9,7 @@ import { goto } from "$app/navigation";
 import { toast } from "svelte-sonner";
 import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
 import { contentOriginFromMetadata, contextFromSourcePost, sourcePostFromMetadata, suggestContentOrigin, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
+import { contentTypeFromMetadata, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
 import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, isEmptyCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
 import { isOpenGeneration, type CaptionGenerationView } from "@mokusocial/caption-engine/src/generation";
 import { captionFields, captionFromFields, captionFromStored, parseRenderedCaption, type CaptionFieldKey, type CaptionFields, type RewritablePart } from "@mokusocial/caption-engine/src/parts";
@@ -56,6 +57,11 @@ export class CaptionPanelState {
   #savedOrigin: ContentOrigin | "" = "";
   /** What the post says about its origin (an uploader's "Yep" to "Is this ai?"), with the reason. */
   readonly originSuggestion: { origin: ContentOrigin; reason: string } | null;
+  /** Tipe konten (Berita / Reupload adegan / Fan–AI); "" until chosen. Saved with Simpan identitas. */
+  contentType = $state<ContentTypeId | "">("");
+  #savedType: ContentTypeId | "" = "";
+  /** "Tandai contoh bagus" in flight. */
+  markingExample = $state(false);
 
   context = $state("");
   trigger = $state("");
@@ -93,6 +99,8 @@ export class CaptionPanelState {
     this.originConfirmed = origin?.confirmed ?? false;
     this.#savedOrigin = origin?.confirmed ? origin.origin : "";
     this.originSuggestion = suggestContentOrigin(this.sourcePost);
+    this.contentType = contentTypeFromMetadata((init.metadata || []) as any) ?? "";
+    this.#savedType = this.contentType;
     // "Identitas Anime / Film" starts folded once a title is known.
     this.identityOpen = !this.identity.title;
     this.savedStyle = init.savedStyle ? normalizeCaptionStyle(init.savedStyle) : null;
@@ -129,8 +137,10 @@ export class CaptionPanelState {
     try {
       // The origin goes with it once chosen (and only when it changed).
       const origin = this.origin && this.origin !== this.#savedOrigin ? { contentOrigin: this.origin } : {};
-      await requestJson(`/api/content/${this.contentId}`, { method: "PATCH", body: { workIdentity: this.identity, ...origin } }, "Identitas gagal disimpan. Coba lagi.");
+      const type = this.contentType && this.contentType !== this.#savedType ? { contentType: this.contentType } : {};
+      await requestJson(`/api/content/${this.contentId}`, { method: "PATCH", body: { workIdentity: this.identity, ...origin, ...type } }, "Identitas gagal disimpan. Coba lagi.");
       if (this.origin) { this.#savedOrigin = this.origin; this.originConfirmed = true; }
+      if (this.contentType) this.#savedType = this.contentType;
       this.identityMessage = "Identitas tersimpan";
       return true;
     } catch (error) {
@@ -139,6 +149,20 @@ export class CaptionPanelState {
       return false;
     } finally {
       this.identitySaving = false;
+    }
+  }
+
+  /** "Tandai contoh bagus": this caption joins the workspace's approved examples (the AI's voice). */
+  async markExample(captionId: string) {
+    if (this.markingExample) return;
+    this.markingExample = true;
+    try {
+      const { count } = await requestJson<{ count: number }>("/api/caption-rules/examples", { method: "POST", body: { captionId } }, "Contoh gagal disimpan. Coba lagi.");
+      toast.success(`Ditandai sebagai contoh bagus (${count} contoh). Caption berikutnya meniru nadanya.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Contoh gagal disimpan. Coba lagi.");
+    } finally {
+      this.markingExample = false;
     }
   }
 

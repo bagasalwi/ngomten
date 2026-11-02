@@ -1,4 +1,4 @@
-import { withoutUnverifiedClaims } from "@mokusocial/caption-engine";
+import { contentTypeFromMetadata, taglineForContentType, withoutUnverifiedClaims } from "@mokusocial/caption-engine";
 import { contentOriginFromMetadata, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
 import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
@@ -17,7 +17,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -384,6 +384,13 @@ export class JobWorker {
         // later, from the editor, once the design says what the post is about.
         const captionDeferred = !generatedCaption && content.sourceType === "upload" && !content.context && !content.sourceText;
 
+        // Tipe konten (Berita / Reupload adegan / Fan–AI) and the workspace's caption style rules.
+        const typeRows = await db.select({ key: schema.contentMetadata.key, value: schema.contentMetadata.value, createdAt: schema.contentMetadata.createdAt })
+          .from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, contentId));
+        const autoType = contentTypeFromMetadata(typeRows);
+        const captionRules = await workspaceCaptionRules(content.workspaceId);
+        const autoTypePreset = autoType ? captionRules.presets[autoType] : null;
+
         if (!generatedCaption && !captionError && !captionDeferred) {
           try {
             const aiConfig = await getAiConfig();
@@ -408,6 +415,8 @@ export class JobWorker {
               // The imported post (account, the video's source account, replies) and the content's origin.
               sourcePost: sourcePostFromMetadata(autoCaptionMetadataRows),
               contentOrigin: contentOriginFromMetadata(autoCaptionMetadataRows)?.origin ?? null,
+              typePreset: autoTypePreset,
+              styleRules: captionRules.rules,
               useAI: true,
               profile,
               brandHashtag: workspaceHashtag(workspaceSlug),
@@ -562,6 +571,8 @@ export class JobWorker {
               layoutStyle: "mokultur-white",
               // Deterministic: "Know Your Culture" + Anime/Film only from entityType.
               category: formatCaptionCategory(captionEntityType, undefined, brand.category),
+              // The type's tagline: Berita keeps the brand's ("MOKULTUR NEWS"), Reupload and Fan none.
+              ...(autoTypePreset ? { taglineCopy: taglineForContentType(autoTypePreset, brand.tagline) } : {}),
               headline: generatedCaption?.headline || fallbackHeadline,
               subtitle: "",
               source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : ""),

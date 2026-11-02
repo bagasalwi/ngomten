@@ -19,6 +19,8 @@
   } = $props();
 
   const claims = $derived(unverifiedClaims(variant.warnings as any));
+  // Banned phrases the AI still wrote (Profil caption → Larangan gaya): shown, not removed.
+  const cliches = $derived(((variant.warnings ?? []) as Array<{ code: string; modelValue?: string }>).filter((warning) => warning.code === "style_cliche" && warning.modelValue).map((warning) => warning.modelValue!));
   let keepClaims = $state(false);
 
   let expanded = $state(false);
@@ -33,6 +35,9 @@
   </div>
   <h3 id={headingId} class="text-sm leading-snug font-semibold">{variant.caption.headline || "Tanpa judul"}</h3>
   <p class={["text-foreground text-sm leading-relaxed break-words whitespace-pre-wrap", !expanded && "line-clamp-5"]}>{expanded ? variant.caption.renderedCaption : excerpt}</p>
+  {#if cliches.length}
+    <p class="text-xs text-amber-800 dark:text-amber-300" data-testid={`caption-option-${index + 1}-cliche`}><Icon name="alert-triangle" size={13} class="me-1 inline" />Frasa klise: {cliches.map((phrase) => `"${phrase}"`).join(", ")}. Pertimbangkan Ubah per bagian setelah dipakai.</p>
+  {/if}
   {#if claims.length}
     <!-- Facts no source backs: shown, and left out of the caption unless the person keeps them. -->
     <div class="grid gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/5 px-2.5 py-2 text-xs" data-testid={`caption-option-${index + 1}-unverified`}>

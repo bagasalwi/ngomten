@@ -4,6 +4,8 @@
  * contents.workspace_id; template defaults come from workspace_templates.
  */
 import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@mokusocial/database";
+import { readCaptionRules, readContentTypePresets } from "@mokusocial/database";
+import { mergeContentTypePresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset } from "@mokusocial/caption-engine";
 import { normalizeBrand, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@mokusocial/caption-engine";
 import { and, eq } from "drizzle-orm";
@@ -30,6 +32,16 @@ export async function workspaceBrandForOutput(outputId: string, database = db): 
  * The caption style generation uses in a workspace: its active caption profile, or the neutral
  * starter profile when it has none (profileRow null). Provider settings are not part of it.
  */
+/**
+ * The workspace's Tipe konten presets and caption style rules (app_settings, no migration):
+ * the engine's defaults with the workspace's edits on top.
+ */
+export async function workspaceCaptionRules(workspaceId: string | null | undefined): Promise<{ presets: Record<ContentTypeId, ContentTypePreset>; rules: CaptionStyleRules }> {
+  if (!workspaceId) return { presets: mergeContentTypePresets(null), rules: normalizeStyleRules(null) };
+  const [presets, rules] = await Promise.all([readContentTypePresets(workspaceId).catch(() => null), readCaptionRules(workspaceId).catch(() => null)]);
+  return { presets: mergeContentTypePresets(presets), rules: normalizeStyleRules(rules) };
+}
+
 export async function workspaceCaptionProfile(workspaceId: string | null | undefined, database = db): Promise<{ profile: CaptionProfileInput; profileRow: CaptionProfileRow | null }> {
   const row = await getActiveCaptionProfile(workspaceId, database);
   if (!row) return { profile: { ...STARTER_CAPTION_PROFILE }, profileRow: null };

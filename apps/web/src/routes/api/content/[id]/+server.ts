@@ -1,5 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import { CONTENT_ORIGIN_KEY, isContentOrigin } from "@mokusocial/shared/src/source-post";
+import { isContentTypeId } from "@mokusocial/caption-engine";
+import { applyContentType, applyIdentityBadge, workspaceBrand, workspaceCaptionRules } from "@mokusocial/content-engine";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { WorkIdentitySchema } from "@mokusocial/shared";
@@ -89,15 +91,26 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   });
 };
 
-// PATCH { title?, context?, contentStatus?, workIdentity?, contentOrigin? }
+// PATCH { title?, context?, contentStatus?, workIdentity?, contentOrigin?, contentType? }
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const body = await request.json();
-  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
+  const { workspace } = requireWorkspace(locals);
+  await contentInWorkspace(params.id, workspace.id);
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
+  if (body.contentType !== undefined && !isContentTypeId(body.contentType)) throw error(400, "Tipe konten tidak dikenal.");
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
   const [existing] = await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, params.id)).limit(1);
   if (!existing) throw error(404, "Content not found");
-  if (identity?.success) await contentEngine.saveWorkIdentity(params.id, identity.data);
+  if (identity?.success) {
+    await contentEngine.saveWorkIdentity(params.id, identity.data);
+    // The second badge (Anime / Film) on designs still showing the brand's default category.
+    await applyIdentityBadge(params.id, identity.data.entityType, await workspaceBrand(workspace.id)).catch((cause) => console.warn("[content] identity badge not synced:", cause));
+  }
+  // Tipe konten: stored, and the designs' tagline follows the type while it is still a default.
+  if (body.contentType !== undefined) {
+    const { presets } = await workspaceCaptionRules(workspace.id);
+    await applyContentType(params.id, body.contentType, presets, await workspaceBrand(workspace.id));
+  }
   // "Asal konten" (resmi, fan made, AI-generated, tidak jelas): the person's choice, newest row wins.
   if (body.contentOrigin !== undefined) {
     if (!isContentOrigin(body.contentOrigin)) throw error(400, "Asal konten tidak dikenal.");

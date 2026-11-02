@@ -39,6 +39,8 @@ import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "./variants";
 import { formatStyleForPrompt, type CaptionStyle } from "./style";
 import { withoutClaims, withoutNoteEcho, unverifiedClaims } from "./note-echo";
+import { contentTypeInstruction, type ContentTypeId, type ContentTypePreset } from "./content-types";
+import { formatStyleRulesForPrompt, stripEnglishDisclaimer, type CaptionStyleRules } from "./style-rules";
 
 export type { CaptionAiConfig };
 export * from "./facts";
@@ -50,6 +52,8 @@ export * from "./variants";
 export * from "./parts";
 export * from "./generation";
 export * from "./note-echo";
+export * from "./content-types";
+export * from "./style-rules";
 
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
@@ -720,10 +724,12 @@ export class CaptionEngine {
 
   /** The caption without sentences that repeat the style notes (note-echo.ts), re-rendered when changed. */
   private withoutNotes(caption: StructuredCaption, input: CaptionGenerationInput): StructuredCaption {
-    const { caption: cleaned, changed } = withoutNoteEcho(caption, [input.customNotes, input.additionalInstruction]);
-    if (!changed) return caption;
-    console.warn("[CaptionEngine] The AI copied the style notes into the caption; those sentences were taken out.");
-    return { ...cleaned, renderedCaption: renderStructuredCaption(cleaned) };
+    const notes = withoutNoteEcho(caption, [input.customNotes, input.additionalInstruction]);
+    if (notes.changed) console.warn("[CaptionEngine] The AI copied the style notes into the caption; those sentences were taken out.");
+    // An English disclaimer never belongs in the caption (the profile's own closing line is kept).
+    const disclaimer = stripEnglishDisclaimer(notes.caption);
+    if (!notes.changed && !disclaimer.changed) return caption;
+    return { ...disclaimer.caption, renderedCaption: renderStructuredCaption(disclaimer.caption) };
   }
 
   async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
@@ -976,12 +982,16 @@ export class CaptionEngine {
       // The imported post: account, the video's source account, the uploader's answers, the origin.
       input.sourcePost ? formatSourcePostForPrompt(input.sourcePost, input.contentOrigin) : input.sourceText && input.sourceText !== context ? `Teks sumber: ${input.sourceText}` : "",
       input.sourcePost ? "" : originInstruction(input.contentOrigin),
+      // Tipe konten: the headline pattern and caption rules of Berita / Reupload adegan / Fan–AI.
+      contentTypeInstruction(input.typePreset as ContentTypePreset | null | undefined),
       formatFactsForPrompt(facts, { withEditorialBlock: !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched }),
       searched ? formatSearchResultsForPrompt(searched) : "",
       !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
       // Instructions, never caption text: withoutNoteEcho takes out any sentence that repeats them.
       notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",
       styleLine,
+      // Banned phrases, emoji only for a jenaka tone, approved examples of this type as the voice.
+      formatStyleRulesForPrompt(input.styleRules as CaptionStyleRules | null | undefined, (input.typePreset?.id as ContentTypeId | undefined) ?? null, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka") }),
       variants > 1 ? buildVariantsInstruction(variants) : "",
     ].filter(Boolean).join("\n\n");
 

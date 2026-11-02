@@ -7,6 +7,7 @@
    */
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
+  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@mokusocial/caption-engine/src/content-types";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
@@ -85,8 +86,9 @@
   const identityTypeLabel: Record<string, string> ={ anime: "Anime", film: "Film", general: "Berita / topik umum" };
   // AI and fan content show it on the folded card too (resmi does not need saying).
   const contentOriginLabel = $derived(panel.origin && panel.origin !== "resmi" ? CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.label ?? "" : "");
+  const contentTypeLabel = $derived(panel.contentType ? DEFAULT_CONTENT_TYPES[panel.contentType].label : "");
   const identitySummary = $derived(panel.identity.title?.trim()
-    ? [panel.identity.title.trim(), identityTypeLabel[panel.identity.entityType] || "", panel.identity.season || "", contentOriginLabel].filter(Boolean).join(" · ")
+    ? [panel.identity.title.trim(), identityTypeLabel[panel.identity.entityType] || "", panel.identity.season || "", contentTypeLabel, contentOriginLabel].filter(Boolean).join(" · ")
     : "Belum diisi");
 
   const currentCaption = $derived(captions[activeCaptionIndex] || null);
@@ -174,6 +176,15 @@
       </summary>
       <div class="grid gap-4 px-3 pb-3">
         <WorkIdentityFields bind:value={panel.identity} legend={false} disabled={panel.identitySaving || panel.generating} />
+        <!-- Tipe konten: the headline pattern, caption rules and the design's tagline (presets on Profil caption). -->
+        <div class="grid gap-1.5">
+          <Label for="caption-type">Tipe konten</Label>
+          <NativeSelect.Root id="caption-type" bind:value={panel.contentType} disabled={panel.identitySaving || panel.generating} data-testid="caption-type">
+            <NativeSelect.Option value="">Pilih tipe konten…</NativeSelect.Option>
+            {#each CONTENT_TYPE_IDS as id (id)}<NativeSelect.Option value={id}>{DEFAULT_CONTENT_TYPES[id].label}</NativeSelect.Option>{/each}
+          </NativeSelect.Root>
+          {#if panel.contentType}<p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[panel.contentType].hint}</p>{/if}
+        </div>
         <!-- Asal konten: AI and fan content must say so in the headline and caption; "Tidak jelas" warns before posting. -->
         <div class="grid gap-1.5">
           <Label for="caption-origin">Asal konten</Label>
@@ -309,6 +320,7 @@
           {#if !editing}
             <Button variant="outline" size="sm" onclick={() => panel.startEdit(currentCaption)}><Icon name="edit" />Ubah per bagian</Button>
             <Button variant="outline" size="sm" onclick={copyCaption}><Icon name="copy" />{copied ? "Tersalin" : "Salin"}</Button>
+            <Button variant="ghost" size="sm" title="Caption ini jadi contoh nada untuk caption berikutnya (Profil caption → Contoh yang disetujui)" onclick={() => panel.markExample(currentCaption.id)} disabled={panel.markingExample} data-testid="caption-mark-example"><Icon name="check-circle" />{panel.markingExample ? "Menandai…" : "Tandai contoh bagus"}</Button>
           {/if}
         </div>
       </div>

@@ -1,0 +1,30 @@
+import { eq } from "drizzle-orm";
+import { db } from "./client";
+import { appSettings } from "./schema";
+
+/**
+ * Per-workspace caption settings that need no migration, in app_settings:
+ * - `content_types:<workspaceId>`: edits to the Tipe konten presets (caption-engine/content-types.ts);
+ * - `caption_rules:<workspaceId>`: the banned phrases and the approved examples (style-rules.ts).
+ * Read raw here; the engine's normalizers turn them into presets and rules.
+ */
+const CONTENT_TYPES_KEY = (workspaceId: string) => `content_types:${workspaceId}`;
+const CAPTION_RULES_KEY = (workspaceId: string) => `caption_rules:${workspaceId}`;
+
+async function readSetting(key: string): Promise<unknown> {
+  const [row] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
+  if (!row) return null;
+  if (typeof row.value === "string") { try { return JSON.parse(row.value); } catch { return null; } }
+  return row.value;
+}
+
+async function writeSetting(key: string, value: Record<string, any>, description: string): Promise<void> {
+  const [existing] = await db.select({ key: appSettings.key }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
+  if (existing) await db.update(appSettings).set({ value, updatedAt: new Date() }).where(eq(appSettings.key, key));
+  else await db.insert(appSettings).values({ key, value, description, updatedAt: new Date() });
+}
+
+export const readContentTypePresets = (workspaceId: string) => readSetting(CONTENT_TYPES_KEY(workspaceId));
+export const writeContentTypePresets = (workspaceId: string, value: Record<string, any>) => writeSetting(CONTENT_TYPES_KEY(workspaceId), value, "Tipe konten presets of a workspace");
+export const readCaptionRules = (workspaceId: string) => readSetting(CAPTION_RULES_KEY(workspaceId));
+export const writeCaptionRules = (workspaceId: string, value: Record<string, any>) => writeSetting(CAPTION_RULES_KEY(workspaceId), value, "Caption style rules and approved examples of a workspace");

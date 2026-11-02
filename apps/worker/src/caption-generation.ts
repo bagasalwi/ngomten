@@ -12,6 +12,11 @@ import {
   EDITORIAL_PRIMARY_INSTRUCTION,
   CAPTION_GENERATION_ATTEMPTS,
   CAPTION_RETRY_DELAYS_MS,
+  contentTypeFromMetadata,
+  styleWarnings,
+  type CaptionStyleRules,
+  type ContentTypeId,
+  type ContentTypePreset,
   type AiFailure,
   type CaptionStyle,
   type CaptionProfileInput,
@@ -21,7 +26,7 @@ import {
   type StoredCaptionVariant,
   type VerifiedFacts,
 } from "@mokusocial/caption-engine";
-import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile, workspaceCaptionRules } from "@mokusocial/content-engine";
 import { JobType, type CaptionGenerationInput } from "@mokusocial/shared";
 import { contentOriginFromMetadata, sourcePostFromMetadata, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
 
@@ -49,6 +54,10 @@ export interface CaptionGenerationContext {
   /** The imported post (X) and the content's origin, for the prompt. */
   sourcePost?: SourcePost | null;
   contentOrigin?: ContentOrigin | null;
+  /** Tipe konten and the workspace's style rules (banned phrases, approved examples). */
+  contentType?: ContentTypeId | null;
+  typePreset?: ContentTypePreset | null;
+  styleRules?: CaptionStyleRules | null;
 }
 
 export type CaptionGenerationPatch = Partial<{
@@ -125,6 +134,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       fallbackTitle: content.title || undefined,
       sourcePost: loaded.sourcePost ?? null,
       contentOrigin: loaded.contentOrigin ?? null,
+      typePreset: loaded.typePreset ?? null,
+      styleRules: loaded.styleRules ?? null,
       useAI: true,
       profile,
       brandHashtag: workspaceHashtag(loaded.workspaceSlug),
@@ -155,7 +166,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
       angle: variant.angle,
       caption: variant.caption,
-      warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption)],
+      // Banned phrases left in an option are a "Frasa klise" warning on its card.
+      warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption), ...styleWarnings(variant.caption, loaded.styleRules)],
       provenance: variant.provenance,
       copyrightSuggestions: variant.copyrightSuggestions,
     }));
@@ -243,7 +255,7 @@ export async function bestOfThreeCaption(input: CaptionGenerationInput, style: C
   const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
     angle: variant.angle,
     caption: variant.caption,
-    warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption)],
+    warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption), ...styleWarnings(variant.caption, input.styleRules as CaptionStyleRules | null | undefined)],
     provenance: variant.provenance,
     copyrightSuggestions: variant.copyrightSuggestions,
   }));
@@ -278,6 +290,8 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
       const { profile, profileRow } = await workspaceCaptionProfile(row.content.workspaceId);
       const brand = await workspaceBrand(row.content.workspaceId);
       const metadataRows = await db.select().from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, generation.contentId));
+      const captionRules = await workspaceCaptionRules(row.content.workspaceId);
+      const type = contentTypeFromMetadata(metadataRows);
       return {
         generation: { id: generation.id, contentId: generation.contentId, status: generation.status, input: generation.input, report: generation.report, createdBy: generation.createdBy },
         content: { id: row.content.id, title: row.content.title, context: row.content.context, sourceText: row.content.sourceText, workspaceId: row.content.workspaceId },
@@ -288,6 +302,9 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
         storedFacts: factsFromMetadataRows(metadataRows),
         sourcePost: sourcePostFromMetadata(metadataRows),
         contentOrigin: contentOriginFromMetadata(metadataRows)?.origin ?? null,
+        contentType: type,
+        typePreset: type ? captionRules.presets[type] : null,
+        styleRules: captionRules.rules,
       };
     },
     async update(generationId, patch) {

@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { assembleCaptionSystemPrompt } from "@mokusocial/caption-engine";
+  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
   import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -126,6 +127,38 @@
     }
   }
 
+  // --- Tipe konten presets and style rules (app_settings, /api/caption-rules) ---
+  const presetDraft = $state<Record<ContentTypeId, { headline: string; caption: string; tagline: string | null; category: string | null }>>(untrack(() => Object.fromEntries(CONTENT_TYPE_IDS.map((id) => [id, { headline: data.presets[id].headline, caption: data.presets[id].caption, tagline: data.presets[id].tagline, category: data.presets[id].category }])) as any));
+  let presetsBusy = $state(false);
+  async function savePresets() {
+    presetsBusy = true;
+    try {
+      await request("/api/caption-rules", "PUT", { presets: presetDraft });
+      toast.success("Preset tipe konten disimpan. Caption berikutnya memakainya.");
+    } catch (err: any) { toast.error(err.message || "Preset gagal disimpan."); } finally { presetsBusy = false; }
+  }
+  function resetPreset(id: ContentTypeId) {
+    presetDraft[id] = { headline: DEFAULT_CONTENT_TYPES[id].headline, caption: DEFAULT_CONTENT_TYPES[id].caption, tagline: DEFAULT_CONTENT_TYPES[id].tagline, category: DEFAULT_CONTENT_TYPES[id].category };
+  }
+  let bannedText = $state(untrack(() => data.rules.banned.join("\n")));
+  let examples = $state<any[]>(untrack(() => [...data.rules.examples].reverse()));
+  let rulesBusy = $state(false);
+  async function saveBanned() {
+    rulesBusy = true;
+    try {
+      const result = await request("/api/caption-rules", "PUT", { banned: bannedText.split("\n").map((line) => line.trim()).filter(Boolean) });
+      bannedText = result.rules.banned.join("\n");
+      toast.success("Daftar larangan disimpan.");
+    } catch (err: any) { toast.error(err.message || "Daftar larangan gagal disimpan."); } finally { rulesBusy = false; }
+  }
+  async function removeExample(id: string) {
+    try {
+      await request("/api/caption-rules/examples", "DELETE", { id });
+      examples = examples.filter((example) => example.id !== id);
+      toast.success("Contoh dihapus.");
+    } catch (err: any) { toast.error(err.message || "Contoh gagal dihapus."); }
+  }
+
   async function createStarter() {
     busy = "new";
     try {
@@ -174,6 +207,65 @@
           </div>
         {/snippet}
       </CaptionStyleFields>
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="types-heading">
+    <Card.Header>
+      <Card.Title id="types-heading">Tipe konten</Card.Title>
+      <Card.Description>Dipilih saat Buat konten (Berita, Reupload adegan, Fan / AI) dan bisa diubah di Caption → Identitas. Tiap tipe mengatur pola judul, aturan caption, dan tagline desain; badge kedua (Anime / Film) ikut Identitas.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-4">
+      {#each CONTENT_TYPE_IDS as id (id)}
+        <fieldset class="grid gap-3 rounded-lg border p-3 sm:grid-cols-12" data-testid={`preset-${id}`}>
+          <legend class="px-1 text-sm font-semibold">{DEFAULT_CONTENT_TYPES[id].label} <span class="text-muted-foreground font-normal">· {DEFAULT_CONTENT_TYPES[id].hint}</span></legend>
+          <div class="grid gap-1.5 sm:col-span-6"><Label for={`preset-${id}-headline`}>Pola judul (instruksi untuk AI)</Label><Textarea id={`preset-${id}-headline`} rows={3} bind:value={presetDraft[id].headline} /></div>
+          <div class="grid gap-1.5 sm:col-span-6"><Label for={`preset-${id}-caption`}>Aturan caption</Label><Textarea id={`preset-${id}-caption`} rows={3} bind:value={presetDraft[id].caption} /></div>
+          <div class="grid gap-1.5 sm:col-span-4">
+            <Label for={`preset-${id}-tagline`}>Tagline desain</Label>
+            <Input id={`preset-${id}-tagline`} value={presetDraft[id].tagline ?? ""} placeholder="Kosong = tanpa tagline" disabled={presetDraft[id].tagline === null} oninput={(event) => (presetDraft[id].tagline = event.currentTarget.value)} />
+            <label class="text-muted-foreground inline-flex items-center gap-2 text-xs"><input type="checkbox" class="accent-primary size-3.5" checked={presetDraft[id].tagline === null} onchange={(event) => (presetDraft[id].tagline = event.currentTarget.checked ? null : "")} />Pakai tagline brand (mis. MOKULTUR NEWS)</label>
+          </div>
+          <div class="flex items-end justify-end sm:col-span-8"><Button variant="ghost" size="sm" onclick={() => resetPreset(id)}>Kembalikan bawaan</Button></div>
+        </fieldset>
+      {/each}
+      <div class="flex justify-end"><Button size="sm" onclick={savePresets} disabled={presetsBusy}>{presetsBusy ? "Menyimpan…" : "Simpan preset"}</Button></div>
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="rules-heading">
+    <Card.Header>
+      <Card.Title id="rules-heading">Gaya: larangan dan contoh yang disetujui</Card.Title>
+      <Card.Description>Frasa di daftar ini tidak boleh ditulis AI; yang lolos ditandai "Frasa klise" di pilihan caption. Emoji hanya untuk nada Jenaka, penafian bahasa Inggris selalu dibuang. Contoh yang disetujui (dari "Tandai contoh bagus" di editor) dikirim ke AI sebagai acuan nada, maksimal 3 per caption, tipe yang sama didahulukan.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-5 lg:grid-cols-2">
+      <div class="grid gap-2">
+        <Label for="banned-phrases">Larangan (satu per baris)</Label>
+        <Textarea id="banned-phrases" rows={10} bind:value={bannedText} class="font-mono text-xs" />
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="ghost" size="sm" onclick={() => (bannedText = data.defaultBanned.join("\n"))}>Kembalikan bawaan</Button>
+          <Button size="sm" onclick={saveBanned} disabled={rulesBusy}>{rulesBusy ? "Menyimpan…" : "Simpan larangan"}</Button>
+        </div>
+      </div>
+      <div class="grid content-start gap-2">
+        <p class="text-sm font-medium">Contoh yang disetujui ({examples.length})</p>
+        {#if !examples.length}
+          <p class="text-muted-foreground text-sm">Belum ada. Di editor, buka caption yang kamu anggap bagus lalu tekan "Tandai contoh bagus".</p>
+        {:else}
+          <ul class="grid gap-2">
+            {#each examples as example (example.id)}
+              <li class="bg-muted/50 grid gap-1 rounded-lg border p-3 text-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                  {#if example.type}<Badge variant="secondary">{DEFAULT_CONTENT_TYPES[example.type as ContentTypeId]?.label ?? example.type}</Badge>{/if}
+                  <span class="min-w-0 truncate font-medium">{example.headline || "(tanpa judul)"}</span>
+                  <Button variant="ghost" size="sm" class="ms-auto" onclick={() => removeExample(example.id)}>Hapus</Button>
+                </div>
+                <p class="text-muted-foreground line-clamp-3 whitespace-pre-wrap">{example.caption}</p>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
     </Card.Content>
   </Card.Root>
 

@@ -23,6 +23,7 @@
   import { cn } from "$lib/utils.js";
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
+  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, isContentTypeId, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
   import { looksLikeArticle } from "$lib/article-link";
   import { forgetSourceParts, postWithRetry, prepareSourceFiles, sourceFilesInParts, uploadSourceParts, UploadError, UPLOAD_MESSAGES } from "$lib/upload";
   import { answerMessage, retryableStatus } from "$lib/upload/plan";
@@ -77,6 +78,12 @@
   let sourceUrl = $state("");
   let sourceText = $state("");
   let context = $state("");
+  // Tipe konten (Berita / Reupload adegan / Fan–AI): the caption's headline pattern and the design's
+  // tagline follow it. The last choice is remembered on this device.
+  const TYPE_MEMORY = "mokusocial:content-type";
+  let contentType = $state<ContentTypeId>("news");
+  $effect(() => { try { const saved = localStorage.getItem(TYPE_MEMORY); if (isContentTypeId(saved)) contentType = saved; } catch { /* no storage */ } });
+  function pickType(type: ContentTypeId) { contentType = type; try { localStorage.setItem(TYPE_MEMORY, type); } catch { /* no storage */ } }
   let sourceFiles = $state<File[]>([]);
   let previewUrls = $state<string[]>([]);
   let imageMode = $state<"single" | "carousel">("single");
@@ -239,6 +246,7 @@
         }
         form.set("context", context);
         form.set("workIdentity", JSON.stringify(workIdentity));
+        if (contentType) form.set("contentType", contentType);
         if (sourceText.trim()) form.set("sourceText", sourceText);
         if (files.every((file) => file.type.startsWith("image/"))) {
           form.set("imageMode", imageMode);
@@ -255,6 +263,7 @@
           sourceText: mode === "text" ? sourceText.trim() : undefined,
           context: context.trim() || undefined,
           outputs: requestedOutputs,
+          contentType: contentType || undefined,
         });
       }
 
@@ -392,6 +401,18 @@
           <Textarea id="context" bind:value={context} rows={3} placeholder="Misal: Michael Shannon kembali jadi Zod. Sudut pandang dan fokus cerita untuk AI…" class="min-h-20" />
           <p class="text-muted-foreground text-xs">{mode === "upload" ? "Kosongkan untuk langsung mendesain; caption dibuat nanti dari editor." : "Membantu AI menulis caption dan judul."}</p>
         </div>
+
+        {#if mode === "url" || mode === "text" || mode === "upload"}
+          <fieldset class="grid gap-2">
+            <legend class="text-sm font-medium">Tipe konten</legend>
+            <div class="seg" role="group" aria-label="Tipe konten" data-testid="content-type">
+              {#each CONTENT_TYPE_IDS as id (id)}
+                <button type="button" aria-pressed={contentType === id} onclick={() => pickType(id)}>{DEFAULT_CONTENT_TYPES[id].label}</button>
+              {/each}
+            </div>
+            <p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[contentType].hint} Mengatur pola judul, tagline desain, dan aturan caption; bisa diubah lagi di Caption → Identitas.</p>
+          </fieldset>
+        {/if}
 
         {#if showOutputPlan}
           <OutputFormatPicker frequentIds={frequentIds} value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes}

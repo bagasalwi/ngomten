@@ -3,7 +3,8 @@ import { PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
 import { ChunkedUploadError, finishChunkedUploads } from "$lib/server/chunked-uploads";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
+import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, setContentType, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
+import { isContentTypeId, type ContentTypeId } from "@mokusocial/caption-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@mokusocial/shared";
 import { createHash } from "node:crypto";
@@ -98,6 +99,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const sourceFiles = [...(repeatedFiles.length > 0 ? repeatedFiles : legacyFile instanceof File && legacyFile.size > 0 ? [legacyFile] : []), ...pieced];
     const context = String(form.get("context") || "").trim();
     const sourceText = String(form.get("sourceText") || "").trim();
+    const contentType = readContentType(form.get("contentType"));
     const outputRequests = await readOutputRequests(form.get("outputs"), workspace.id);
     const imageRequest = outputRequests?.find((request) => request.format !== "video");
     const imageMode = imageRequest?.format || String(form.get("imageMode") || "");
@@ -139,6 +141,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       createdBy: currentUser.id,
       enqueueProcessing: false,
     });
+
+    if (result.created && contentType) await setContentType(result.content.id, contentType);
 
     const currentAssets = await db
       .select()
@@ -291,6 +295,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
+  // Tipe konten (Berita / Reupload adegan / Fan–AI): kept with the content; the worker's first caption follows it.
+  const contentType = readContentType(body.contentType);
   const outputRequests = await readOutputRequests(body.outputs, workspace.id);
   // A web article (not a post or video link): the chosen image templates start right away and
   // Bedah reads the article (text, pictures, web check) before the caption is written.
@@ -305,6 +311,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }).catch((cause) => { if (cause instanceof ContentInputError) throw error(400, cause.message); throw cause; });
     let outputs: Array<{ id: string; type: string }> = [];
     if (created.created) {
+      if (contentType) await setContentType(created.content.id, contentType);
       const siteName = siteNameFromUrl(article) || undefined;
       outputs = await createRequestedOutputs(buildRequestedOutputInputs({
         contentId: created.content.id, requests: imageRequests, title: "", summary: String(body.context || "").trim(),
@@ -328,6 +335,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     if (cause instanceof ContentInputError) throw error(400, cause.message);
     throw cause;
   });
+  if (result.created && contentType) await setContentType(result.content.id, contentType);
   let requestedOutputs: Array<{ id: string; type: string }> = [];
   if (outputRequests && result.created) {
     requestedOutputs = await createRequestedOutputs(buildRequestedOutputInputs({
@@ -340,6 +348,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
 };
+
+/** The Tipe konten sent with a new content, or null (unknown values are ignored, never an error). */
+function readContentType(value: unknown): ContentTypeId | null {
+  return isContentTypeId(value) ? value : null;
+}
 
 /** "Hapus Semua Konten": App Admin only, and only the active workspace's content. */
 export const DELETE: RequestHandler = async ({ locals }) => {
