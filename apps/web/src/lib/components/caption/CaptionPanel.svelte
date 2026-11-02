@@ -219,7 +219,7 @@
     </details>
 
     {#if panel.errorMessage && !panel.generating}
-      <Alert.Root variant="destructive">
+      <Alert.Root variant="destructive" data-testid="caption-error">
         <Icon name="x-circle" />
         <Alert.Title>Caption belum berhasil dibuat</Alert.Title>
         <Alert.Description>{panel.errorMessage}</Alert.Description>
@@ -227,15 +227,22 @@
     {/if}
 
     {#if progress}
-      <div class="bg-muted/40 grid gap-2 rounded-lg border px-3 py-2.5" role="status" aria-live="polite">
-        <span class="inline-flex items-center gap-2 text-sm font-medium"><Icon name="loader" size={15} class="animate-spin" />{progress.label}</span>
+      <!-- The run's state for people and scripts: data-stage is the stage id ("queued", "retry", "facts", …). -->
+      <div class="bg-muted/40 grid gap-2 rounded-lg border px-3 py-2.5" role="status" aria-live="polite" data-testid="caption-status" data-stage={panel.generation?.stage ?? (panel.starting ? "starting" : "")}>
+        <div class="flex items-start justify-between gap-2">
+          <span class="inline-flex items-center gap-2 text-sm font-medium"><Icon name="loader" size={15} class="animate-spin" />{progress.label}</span>
+          {#if panel.generation && !panel.starting}
+            <Button variant="outline" size="sm" data-testid="caption-cancel" onclick={() => panel.cancel()} disabled={panel.cancelling}>{panel.cancelling ? "Membatalkan…" : "Batal"}</Button>
+          {/if}
+        </div>
         <Progress value={progress.progress} aria-label="Kemajuan pembuatan caption" />
-        <span class="text-muted-foreground text-xs">Biasanya kurang dari satu menit. Panel ini boleh ditutup; pilihannya tetap muncul di sini.</span>
+        {#if panel.progressDetails.length}<span class="text-xs font-medium tabular-nums">{panel.progressDetails.join(" · ")}</span>{/if}
+        <span class="text-muted-foreground text-xs">Panel dan tab ini boleh ditutup; pembuatan berjalan di server dan pilihannya muncul di sini saat dibuka lagi.</span>
       </div>
     {/if}
 
     <div class="editor-card__foot">
-      <Button class="max-sm:w-full" onclick={() => panel.generate()} disabled={panel.generating}>
+      <Button class="max-sm:w-full" data-testid="caption-generate" onclick={() => panel.generate()} disabled={panel.generating}>
         {#if panel.generating}<Icon name="loader" class="animate-spin" /><span>Sedang membuat…</span>{:else}<Icon name="sparkles" /><span>{captions.length || options.length ? "Buat 3 pilihan baru" : "Buat 3 pilihan"}</span>{/if}
       </Button>
     </div>

@@ -4,16 +4,11 @@
  * One transaction, used by POST /api/content/[id]/captions and "Pakai yang ini".
  */
 import { db, schema } from "@mokusocial/database";
-import { captionSyncedConfig } from "@mokusocial/content-engine";
 import { usableFact, type VerifiedFacts } from "@mokusocial/caption-engine";
-import { ContentStatus } from "@mokusocial/shared";
 import { eq } from "drizzle-orm";
 
-type CaptionRow = typeof schema.captions.$inferInsert;
-
-export function newCaptionId(): string {
-  return `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-}
+// Moved to content-engine (the worker uses them too).
+export { newCaptionId, saveCurrentCaption } from "@mokusocial/content-engine";
 
 /** Manual facts confirmed for this generation, stored unless the latest stored value is the same. */
 export async function persistManualFacts(contentId: string, manualFacts: VerifiedFacts, storedFacts: VerifiedFacts): Promise<number> {
@@ -46,49 +41,4 @@ export async function persistManualFacts(contentId: string, manualFacts: Verifie
   }
   if (rows.length) await db.insert(schema.contentMetadata).values(rows);
   return rows.length;
-}
-
-/**
- * Inserts `caption` and makes it current. `sync.copyright` goes to the designs' source line;
- * pass undefined to leave it (e.g. an editorial fallback such as "© Production Committee").
- */
-export async function saveCurrentCaption(
-  content: { id: string; title?: string | null },
-  caption: CaptionRow,
-  sync: { headline?: string | null; copyright?: string | null },
-  afterInsert?: (tx: typeof db) => Promise<void>,
-): Promise<void> {
-  // One transaction: a failure after the caption is written must not leave it behind, or every
-  // retry adds another copy of the same caption.
-  await db.transaction(async (tx) => {
-    await tx.insert(schema.captions).values(caption);
-    const outputs = await tx
-      .select()
-      .from(schema.contentOutputs)
-      .where(eq(schema.contentOutputs.contentId, content.id));
-
-    // Auto-sync the AI headline and copyright to outputs that still show a placeholder.
-    if (sync.headline) {
-      for (const out of outputs) {
-        await tx
-          .update(schema.contentOutputs)
-          .set({
-            config: captionSyncedConfig(out.config as Record<string, any>, { headline: sync.headline, copyright: sync.copyright }, content.title),
-            updatedAt: new Date(),
-          })
-          .where(eq(schema.contentOutputs.id, out.id));
-      }
-    }
-
-    const hasVideo = outputs.some((output) => output.type === "video");
-    await tx
-      .update(schema.contents)
-      .set({
-        ...(sync.headline ? { title: sync.headline } : {}),
-        contentStatus: hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY,
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.contents.id, content.id));
-    await afterInsert?.(tx as unknown as typeof db);
-  });
 }

@@ -8,11 +8,13 @@ import { normalizeCaptionStyle, type CaptionStyle } from "./style";
  */
 
 export type CaptionGenerationStatus = "queued" | "running" | "ready" | "failed" | "chosen" | "discarded";
-export type CaptionGenerationStage = "queued" | "facts" | "writing" | "checking";
+/** "retry": queued again after no AI answer (attempt 2 or 3, at retryAt). */
+export type CaptionGenerationStage = "queued" | "retry" | "facts" | "writing" | "checking";
 
 /** What the panel shows while it waits, and how far along the bar is. */
 export const CAPTION_GENERATION_STAGES: Record<CaptionGenerationStage, { label: string; progress: number }> = {
   queued: { label: "Menunggu giliran…", progress: 10 },
+  retry: { label: "AI belum menjawab, mencoba lagi otomatis…", progress: 15 },
   facts: { label: "Mencari fakta…", progress: 30 },
   writing: { label: "Menulis 3 pilihan…", progress: 65 },
   checking: { label: "Memeriksa fakta…", progress: 90 },
@@ -73,7 +75,21 @@ export interface CaptionGenerationView {
   chosenIndex: number | null;
   createdAt: string;
   updatedAt: string;
+  /** This try (1–3; 2 and 3 are the worker's automatic retries after no AI answer). */
+  attempt?: number;
+  /** When the next try starts (stage "retry"). */
+  retryAt?: string | null;
+  /** While queued: the place among the caption runs waiting (1 = next) of `total`. */
+  queue?: { position: number; total: number } | null;
+  /** About how many seconds until the options are ready (from recent runs); null when unknown. */
+  etaSeconds?: number | null;
+  /** Written by content processing (the first caption): the best option is applied by itself. */
+  auto?: boolean;
 }
+
+/** Automatic tries after no AI answer: the first and two retries, 20 s then 60 s apart. */
+export const CAPTION_GENERATION_ATTEMPTS = 3;
+export const CAPTION_RETRY_DELAYS_MS = [20_000, 60_000] as const;
 
 export function isOpenGeneration(status: CaptionGenerationStatus | null | undefined): boolean {
   return status === "queued" || status === "running";

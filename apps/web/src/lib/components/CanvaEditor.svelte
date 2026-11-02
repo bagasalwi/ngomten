@@ -2176,7 +2176,8 @@
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Awal video" title="Kembali ke awal video" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}><Icon name="refresh" size={14} /></button>
           <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
-          <output class="playback-bar__time">{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk</output>
+          <!-- Before the video's length is known it says so, not "0.0 / 0.0". -->
+          <output class="playback-bar__time" aria-live="polite">{#if classicDuration > 0}{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk{:else}Memuat video…{/if}</output>
         </div>
       {/if}
       {#if cwSelected && cwSelSpec}

@@ -30,7 +30,7 @@ export const CAPTION_LANE_TYPES: string[] = [JobType.CAPTION_GENERATE];
 /**
  * main: everything not claimed by another lane (and the source monitor bootstrap). media: transcription,
  * linked-media imports and slimming (WORKER_MEDIA_LANE=0 folds it into main). render: video renders
- * (WORKER_RENDER_LANE=0 folds it into main). social: publishing. caption: AI captions.
+ * (WORKER_RENDER_LANE=0 folds it into main). social: publishing. caption, caption-2: AI captions.
  */
 export function workerLanes(separateMediaLane: boolean, separateRenderLane = true): WorkerLane[] {
   const own = [...SOCIAL_LANE_TYPES, ...CAPTION_LANE_TYPES, ...(separateMediaLane ? MEDIA_LANE_TYPES : []), ...(separateRenderLane ? RENDER_LANE_TYPES : [])];
@@ -39,6 +39,8 @@ export function workerLanes(separateMediaLane: boolean, separateRenderLane = tru
     ...(separateMediaLane ? [{ name: "media", include: MEDIA_LANE_TYPES }] : []),
     ...(separateRenderLane ? [{ name: "render", include: RENDER_LANE_TYPES }] : []),
     { name: "social", include: SOCIAL_LANE_TYPES },
+    // Two caption lanes: a run waits behind at most one other (each takes 15–60 s; they claim with SKIP LOCKED).
     { name: "caption", include: CAPTION_LANE_TYPES },
+    { name: "caption-2", include: CAPTION_LANE_TYPES },
   ];
 }

@@ -15,9 +15,12 @@ export function parseStage(value: string | null | undefined): StageFilter {
 /**
  * Contents with at least one output of this kind: a reel, a carousel, or a single image.
  * "recycle": rendered at least once and older than RECYCLE_AFTER_DAYS (Daur ulang candidates).
+ * "incomplete" (Perlu dilengkapi): sample text left as if final (the old template caption's
+ * "karya ini: …", "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"), no headline on a reel that shows
+ * one, or no caption yet (shared/placeholders.ts says the same for Render and Publikasikan).
  */
-export type KindFilter = "all" | "reel" | "carousel" | "image" | "recycle";
-export const KIND_FILTERS: KindFilter[] = ["all", "reel", "carousel", "image", "recycle"];
+export type KindFilter = "all" | "reel" | "carousel" | "image" | "recycle" | "incomplete";
+export const KIND_FILTERS: KindFilter[] = ["all", "reel", "carousel", "image", "recycle", "incomplete"];
 export const RECYCLE_AFTER_DAYS = 30;
 export const parseKind = (value: string | null | undefined): KindFilter => KIND_FILTERS.includes(value as KindFilter) ? (value as KindFilter) : "all";
 
@@ -47,7 +50,22 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
   const single = sql`coalesce(json_extract(o.config, '$.imageMode'), '') like '%single%'`;
   const kindCondition = kind === "reel" ? sql`o.type = 'video'` : kind === "carousel" ? sql`o.type = 'carousel' and not ${single}` : sql`o.type = 'carousel' and ${single}`;
   const recycleCutoff = new Date(Date.now() - RECYCLE_AFTER_DAYS * 86_400_000);
+  // json_extract quotes strings in MariaDB (not in SQLite): patterns allow both.
+  const headline = sql`coalesce(json_extract(o.config, '$.headline'), '')`;
+  const source = sql`coalesce(json_extract(o.config, '$.source'), '')`;
+  const newestCaption = sql`(select c.rendered_content from ${schema.captions} c where c.content_id = ${schema.contents.id} order by c.created_at desc limit 1)`;
+  const incomplete = sql`(
+    exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and (
+      ${headline} like '%karya ini:%' or ${headline} like '%Ketika Batas Antara Realitas dan Ekspektasi%'
+      or upper(${headline}) like '%JUDUL BERITA UTAMA%' or upper(${headline}) like '%BERITA KULTUR TERBARU%'
+      or upper(${source}) like '%SOURCE / OFFICIAL PRODUCTION COMMITTEE%'
+      or (o.type = 'video' and ${headline} in ('', '""') and coalesce(json_extract(o.config, '$.layoutStyle'), '') like '%mokultur-white%')))
+    or ${schema.contents.title} like 'karya ini:%'
+    or not exists (select 1 from ${schema.captions} c where c.content_id = ${schema.contents.id})
+    or ${newestCaption} like '%Catatan kurasi:%' or ${newestCaption} like '%Ada rasa dingin yang aneh setiap kali%'
+    or ${newestCaption} like '%Narasi yang dibangun membawa kita menyelami kerapuhan identitas%')`;
   const ofKind = kind === "all" ? undefined
+    : kind === "incomplete" ? incomplete
     : kind === "recycle"
       ? and(lt(schema.contents.createdAt, recycleCutoff), sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'rendered')`)
       : sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and ${kindCondition})`;

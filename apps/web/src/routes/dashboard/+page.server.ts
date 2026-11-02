@@ -2,7 +2,7 @@ import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { JobType } from "@mokusocial/shared";
-import { listContents } from "$lib/server/content-list";
+import { buildContentListQueries, listContents } from "$lib/server/content-list";
 import { requireWorkspace } from "$lib/server/workspace";
 import { invitesForUser } from "$lib/server/members";
 import { sourceDraftTopics } from "@mokusocial/content-engine";
@@ -12,7 +12,7 @@ const TODAY_TOPICS = { windowMs: 24 * 3_600_000, minSources: 2, limit: 5 };
 
 export const load: PageServerLoad = async ({ locals, cookies }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
-  const [library, [{ renderedOutputs }], [{ activeJobs }], recentJobs, invites, topics, [{ inboxDrafts }]] = await Promise.all([
+  const [library, [{ renderedOutputs }], [{ activeJobs }], recentJobs, invites, topics, [{ inboxDrafts }], incompleteRows] = await Promise.all([
     listContents({ workspaceId: workspace.id, limit: 6 }),
     db.select({ renderedOutputs: count() }).from(schema.contentOutputs)
       .innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
@@ -26,6 +26,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     db.select({ inboxDrafts: count() }).from(schema.sourceMonitorItems)
       .innerJoin(schema.sourceMonitors, eq(schema.sourceMonitors.id, schema.sourceMonitorItems.monitorId))
       .where(and(eq(schema.sourceMonitors.workspaceId, workspace.id), eq(schema.sourceMonitorItems.status, "inbox"))),
+    // "Perlu dilengkapi": sample text, no headline or no caption yet (counted apart from finished drafts).
+    buildContentListQueries({ workspaceId: workspace.id, kind: "incomplete" }).counts.catch(() => []),
   ]);
 
   // Name each job after its content, so the queue reads "Render video · <judul>" instead of a bare type.
@@ -40,6 +42,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     // Easy-mode users (creators by default) start link and upload shortcuts in easy create.
     contents: library.contents,
     counts: library.counts,
+    incomplete: incompleteRows.reduce((sum, row) => sum + Number(row.total || 0), 0),
     renderedOutputs,
     activeJobs,
     invites,

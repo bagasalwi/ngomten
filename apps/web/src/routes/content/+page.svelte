@@ -51,6 +51,8 @@
     { key: "carousel", label: "Carousel", icon: "carousel" },
     { key: "image", label: "Gambar", icon: "image" },
     { key: "recycle", label: "Siap daur ulang", icon: "recycle" },
+    // Sample text left as if final, no headline, or no caption yet (Render waits for these).
+    { key: "incomplete", label: "Perlu dilengkapi", icon: "alert-triangle" },
   ] as const;
   const sortOptions = [
     { key: "newest", label: "Terbaru dibuat" },

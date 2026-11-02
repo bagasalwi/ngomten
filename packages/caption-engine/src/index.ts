@@ -37,6 +37,7 @@ import { buildCaptionTags, formatCaptionCategory, type CaptionTag } from "./tags
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "./variants";
 import { formatStyleForPrompt, type CaptionStyle } from "./style";
+import { withoutNoteEcho } from "./note-echo";
 
 export type { CaptionAiConfig };
 export * from "./facts";
@@ -47,6 +48,7 @@ export * from "./style";
 export * from "./variants";
 export * from "./parts";
 export * from "./generation";
+export * from "./note-echo";
 
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
@@ -490,11 +492,13 @@ export interface CaptionVariantsReport extends Omit<CaptionGenerationReport, "ca
   model?: string;
   /** Why there is no AI answer: the service busy (429/503/529), an error, a timeout or an empty answer. */
   aiFailure?: AiFailure;
+  /** The provider's HTTP status when it refused ("busy" or "error"). */
+  aiStatus?: number;
 }
 
 export type AiFailure = "busy" | "error" | "timeout" | "empty";
 /** What a completion attempt reports back (requestAIText's `outcome`). */
-interface AiOutcome { model?: string; failure?: AiFailure }
+interface AiOutcome { model?: string; failure?: AiFailure; status?: number }
 
 export interface MetadataFillOptions {
   /** Low-confidence research candidates (e.g. Google). Used only when no verified/grounded value. */
@@ -702,12 +706,20 @@ export class CaptionEngine {
     return { grounding, facts, fill, extras, useAI };
   }
 
+  /** The caption without sentences that repeat the style notes (note-echo.ts), re-rendered when changed. */
+  private withoutNotes(caption: StructuredCaption, input: CaptionGenerationInput): StructuredCaption {
+    const { caption: cleaned, changed } = withoutNoteEcho(caption, [input.customNotes, input.additionalInstruction]);
+    if (!changed) return caption;
+    console.warn("[CaptionEngine] The AI copied the style notes into the caption; those sentences were taken out.");
+    return { ...cleaned, renderedCaption: renderStructuredCaption(cleaned) };
+  }
+
   async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
     const { grounding, facts, fill, extras, useAI } = await this.prepareGeneration(input);
     if (useAI) {
       const ai = await this.requestAI(input, facts, fill);
       if (ai) {
-        const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(ai.caption, facts, grounding, { ...fill, webGrounding: ai.webGrounding });
+        const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(this.withoutNotes(ai.caption, input), facts, grounding, { ...fill, webGrounding: ai.webGrounding });
         return { caption, facts, warnings, usedAI: true, provenance, webGrounding: ai.webGrounding, copyrightSuggestions, ...extras };
       }
     }
@@ -737,7 +749,7 @@ export class CaptionEngine {
         const seen = new Set<string>();
         const variants: CaptionVariant[] = [];
         for (const raw of splitCaptionVariants(ai.content, count)) {
-          const parsed = this.parseAICaption(raw.text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag });
+          const parsed = this.withoutNotes(this.parseAICaption(raw.text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), input);
           const checked = enforceVerifiedMetadata(parsed, facts, grounding, { ...fill, webGrounding: ai.webGrounding });
           if (seen.has(checked.caption.renderedCaption)) continue;
           seen.add(checked.caption.renderedCaption);
@@ -749,7 +761,7 @@ export class CaptionEngine {
     }
     await stage("checking");
     const fallback = enforceVerifiedMetadata(this.generateDeterministic(input, facts), facts, grounding, fill);
-    return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...(outcome.failure ? { aiFailure: outcome.failure } : {}), ...extras };
+    return { variants: [{ angle: VARIANT_ANGLES[0].label, ...fallback }], facts, usedAI: false, ...(outcome.failure ? { aiFailure: outcome.failure } : {}), ...(outcome.status ? { aiStatus: outcome.status } : {}), ...extras };
   }
 
   /**
@@ -882,7 +894,8 @@ export class CaptionEngine {
       formatFactsForPrompt(facts, { withEditorialBlock: !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched }),
       searched ? formatSearchResultsForPrompt(searched) : "",
       !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
-      notes.length ? `Catatan khusus (gaya/angle saja, bukan sumber fakta): ${notes.join(" ")}` : "",
+      // Instructions, never caption text: withoutNoteEcho takes out any sentence that repeats them.
+      notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",
       styleLine,
       variants > 1 ? buildVariantsInstruction(variants) : "",
     ].filter(Boolean).join("\n\n");
@@ -911,7 +924,7 @@ export class CaptionEngine {
 
       if (!res.ok) {
         console.warn(`[CaptionEngine] AI provider response ${res.status}: ${res.statusText}`);
-        if (extra.outcome) extra.outcome.failure = busy ? "busy" : "error";
+        if (extra.outcome) { extra.outcome.failure = busy ? "busy" : "error"; extra.outcome.status = res.status; }
         return null;
       }
 
@@ -1018,11 +1031,7 @@ export class CaptionEngine {
   }
 
   private generateBody(title: string, context: string, customNotes?: string): string {
-    if (customNotes && customNotes.trim().length > 15) {
-      // Ingest key aspects from custom notes directly into body narrative
-      const sanitizedNote = customNotes.replace(/—/g, ",").trim();
-      return `Catatan kurasi: ${sanitizedNote}\n\nNarasi yang dibangun membawa kita menyelami kerapuhan identitas di bawah sorotan publik. Melalui perpindahan realitas yang kabur dan pilihan atmosfer yang melankolis, peristiwa ini menantang penonton untuk melihat lebih dalam dari apa yang tampak di permukaan.`;
-    }
+    // Style notes are instructions, never caption text (they were pasted in as "Catatan kurasi").
     return `Narasi yang dibangun membawa kita menyelami kerapuhan identitas di bawah sorotan publik. Melalui perpindahan realitas yang kabur dan pilihan atmosfer yang melankolis, film ini menantang penonton untuk mempertanyakan seberapa banyak bagian dari diri kita yang sengaja kita korbankan demi pengakuan.`;
   }
 

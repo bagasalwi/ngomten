@@ -6,7 +6,7 @@ test("transcription, video renders, publishing and captions get their own lanes;
   expect(RENDER_LANE_TYPES).toEqual(["video.render"]);
   expect(CAPTION_LANE_TYPES).toEqual(["caption.generate"]);
   const lanes = workerLanes(true);
-  expect(lanes.map((lane) => lane.name)).toEqual(["main", "media", "render", "social", "caption"]);
+  expect(lanes.map((lane) => lane.name)).toEqual(["main", "media", "render", "social", "caption", "caption-2"]);
   const [main, media, render, social, caption] = lanes;
   expect(main).toMatchObject({ name: "main", bootstrap: true });
   expect(main.exclude).toEqual(expect.arrayContaining([...MEDIA_LANE_TYPES, ...RENDER_LANE_TYPES, ...SOCIAL_LANE_TYPES, ...CAPTION_LANE_TYPES]));
@@ -23,7 +23,7 @@ test("transcription, video renders, publishing and captions get their own lanes;
 });
 
 test("WORKER_MEDIA_LANE=0 / WORKER_RENDER_LANE=0 fold those lanes back into main", () => {
-  expect(workerLanes(false, false).map((lane) => lane.name)).toEqual(["main", "social", "caption"]);
+  expect(workerLanes(false, false).map((lane) => lane.name)).toEqual(["main", "social", "caption", "caption-2"]);
   expect(workerLanes(false, false)[0].exclude).toEqual([...SOCIAL_LANE_TYPES, ...CAPTION_LANE_TYPES]);
-  expect(workerLanes(false).map((lane) => lane.name)).toEqual(["main", "render", "social", "caption"]);
+  expect(workerLanes(false).map((lane) => lane.name)).toEqual(["main", "render", "social", "caption", "caption-2"]);
 });

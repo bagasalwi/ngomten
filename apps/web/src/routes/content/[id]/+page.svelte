@@ -1,6 +1,7 @@
 <script lang="ts">
 
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
+  import { publishReadiness, renderReadiness, type ReadinessIssue } from "$lib/output-readiness";
   import { IMAGE_DESIGNS, isReelsCoverTemplate, type LayerDoc } from "@mokusocial/template-engine";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
@@ -285,7 +286,7 @@
       const res = await fetch(`/api/outputs/${currentOutput.id}/render`, { method: "POST" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || "Render belum bisa dimulai.");
+        throw new Error(err.message || err.error || "Render belum bisa dimulai.");
       }
 
       const payload = await res.json();
@@ -547,6 +548,19 @@
     });
   });
   let currentCaption = $derived(captions[activeCaptionIndex] || null);
+  // Render / Publikasikan wait for real text (P0-3): no sample headline or credit, a headline where
+  // the design shows one, a written caption to post. The render and post APIs refuse the same.
+  let currentSlides = $derived((data.slides || []).filter((slide: any) => slide.outputId === currentOutput?.id));
+  let renderIssues = $derived(renderReadiness(currentOutput, currentSlides));
+  let publishIssues = $derived(currentOutput ? publishReadiness(currentOutput, currentSlides, currentCaption?.renderedContent ?? "") : []);
+  let renderBlocked = $derived(isAutoProcessing || renderIssues.length > 0);
+  let renderBlockedReason = $derived(isAutoProcessing ? "Tunggu sampai sumber selesai diproses" : renderIssues[0]?.message || "");
+  const ISSUE_ACTIONS: Record<ReadinessIssue["task"], string> = { judul: "Isi judul", sumber: "Perbaiki sumber", caption: "Buka Caption" };
+  /** Opens the editor task that holds the field (the Caption task for the caption). */
+  function openIssue(issue: ReadinessIssue) {
+    if (issue.task === "caption") return openCaption();
+    document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: issue.task }));
+  }
   let stageIndex = $derived(stages.indexOf(workflow.stage));
   /** The Konten menu: the editor's header and, before there is an output, the page's own header. */
   let contentMenuItems = $derived([
@@ -650,6 +664,21 @@
     </Alert.Root>
   {/if}
 
+  {#if currentOutput && !isAutoProcessing && publishIssues.length}
+    <!-- What is still missing before Render / Publikasikan, each with the panel that fixes it. -->
+    <Alert.Root data-testid="output-readiness">
+      <Icon name="info" />
+      <Alert.Title>{renderIssues.length ? "Belum siap dirender" : "Belum siap dipublikasikan"}</Alert.Title>
+      <Alert.Description>
+        <ul class="grid gap-1.5">
+          {#each publishIssues as issue (issue.field)}
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{issue.message}</span><Button variant="outline" size="sm" onclick={() => openIssue(issue)}>{ISSUE_ACTIONS[issue.task]}</Button></li>
+          {/each}
+        </ul>
+      </Alert.Description>
+    </Alert.Root>
+  {/if}
+
   {#if currentOutput}
     {#if (currentOutput.type === "carousel" && !CarouselEditor) || (currentOutput.type === "video" && !CanvaEditor)}
       <Empty.Root class="border" aria-busy="true">
@@ -676,7 +705,7 @@
           onSaveTemplateDefault={handleSaveTemplateDefault}
         >
           <svelte:fragment slot="action">
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
           </svelte:fragment>
         </CarouselEditor>
       {/key}
@@ -703,7 +732,7 @@
           onDownloadPendingRender={downloadPendingRender}
         >
           <svelte:fragment slot="action" let:render>
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={isAutoProcessing} blockedReason="Tunggu sampai sumber selesai diproses" onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
           </svelte:fragment>
         </CanvaEditor>
       {/key}

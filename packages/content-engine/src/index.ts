@@ -24,6 +24,7 @@ export * from "./image-slots";
 export * from "./workspaces";
 export * from "./render-leases";
 export * from "./caption-sync";
+export * from "./caption-choice";
 export * from "./weekly-releases";
 import { fillEmptyImageSlots } from "./image-slots";
 import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";

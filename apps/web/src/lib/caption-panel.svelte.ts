@@ -12,7 +12,7 @@ import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, isEmptyCa
 import { isOpenGeneration, type CaptionGenerationView } from "@mokusocial/caption-engine/src/generation";
 import { captionFields, captionFromFields, captionFromStored, parseRenderedCaption, type CaptionFieldKey, type CaptionFields, type RewritablePart } from "@mokusocial/caption-engine/src/parts";
 import { normalizeCaptionText } from "@mokusocial/caption-engine/src/render";
-import { generationProgress, pollGeneration, requestJson } from "$lib/caption-generation";
+import { generationDetails, generationProgress, pollGeneration, requestJson } from "$lib/caption-generation";
 
 export interface CaptionPanelInit {
   contentId: string;
@@ -59,6 +59,7 @@ export class CaptionPanelState {
   requestError = $state("");
   choosingIndex = $state<number | null>(null);
   discarding = $state(false);
+  cancelling = $state(false);
 
   edit = $state<CaptionEdit | null>(null);
   editDraft = $derived(this.edit ? captionFromFields(this.edit.fields) : null);
@@ -91,6 +92,8 @@ export class CaptionPanelState {
 
   get generating(): boolean { return this.starting || isOpenGeneration(this.generation?.status); }
   get progress() { return generationProgress(this.generation, this.starting); }
+  /** The try, the place in the queue and the estimate, under the stage line. */
+  get progressDetails(): string[] { return generationDetails(this.generation); }
   get errorMessage(): string { return this.requestError || (this.generation?.status === "failed" ? this.generation.error || "" : ""); }
   get styleIsSaved(): boolean { return !!this.savedStyle && sameCaptionStyle(this.style, this.savedStyle); }
   get canRememberStyle(): boolean { return !isEmptyCaptionStyle(this.style) && !this.styleIsSaved; }
@@ -162,6 +165,22 @@ export class CaptionPanelState {
       if (this.generation?.id === id) this.generation = { ...this.generation, status: "failed", stage: null, error: message };
     } finally {
       this.#polling = false;
+    }
+  }
+
+  /** "Batal": the run stops (a try already writing finishes but writes nothing); the inputs stay. */
+  async cancel() {
+    const generation = this.generation;
+    if (!generation || this.cancelling || !isOpenGeneration(generation.status)) return;
+    this.cancelling = true;
+    try {
+      const { generation: view } = await requestJson<{ generation: CaptionGenerationView }>(`/api/content/${this.contentId}/captions/generations/${generation.id}/cancel`, { method: "POST" }, "Pembuatan caption belum bisa dibatalkan. Coba lagi.");
+      if (this.generation?.id === generation.id) this.generation = view;
+      toast.success("Pembuatan caption dibatalkan. Isian Anda tetap di sini.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Pembuatan caption belum bisa dibatalkan. Coba lagi.");
+    } finally {
+      this.cancelling = false;
     }
   }
 

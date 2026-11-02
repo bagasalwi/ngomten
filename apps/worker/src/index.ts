@@ -415,6 +415,14 @@ export class JobWorker {
               },
             }, captionStyle);
             const autoReport = auto.report;
+            if (!autoReport.usedAI) {
+              // No AI answer: no template caption is saved (it read like a real one, "karya ini: …").
+              // A run queued 20 s later retries by itself and applies its best option; the editor
+              // shows it in the caption panel meanwhile.
+              const { queueFirstCaptionRetry } = await import("./caption-generation");
+              await queueFirstCaptionRetry({ contentId, workspaceId: content.workspaceId, input: { context: editorialContext || "", trigger: profile.trigger || "", editorialPrimary: false, style: captionStyle }, failure: autoReport.aiFailure, status: autoReport.aiStatus });
+              throw new Error(`AI belum menjawab (${autoReport.aiFailure ?? "tanpa jawaban"}); caption dicoba lagi otomatis.`);
+            }
             const chosen = auto.variants[auto.chosenIndex];
             generatedCaption = chosen.caption;
             captionEntityType = autoReport.facts.entityType;
@@ -494,12 +502,9 @@ export class JobWorker {
         let videoOutput = existingOutputs.find((output) => output.type === "video");
         // Outputs chosen on /content/new replace the default draft below.
         const hasRequestedOutputs = existingOutputs.some((output) => (output.config as any)?.requestedAtCreate);
-        const fallbackHeadline =
-          (sourceResult.text || content.sourceText || content.title || "BERITA KULTUR TERBARU")
-            .split("\n")[0]
-            .replace(/https?:\/\/\S+/g, "")
-            .trim()
-            .slice(0, 90) || "BERITA KULTUR TERBARU";
+        // Without a caption the headline stays empty ("Judul belum diisi" in the editor; Render waits
+        // for it): a raw first line of the post or a sample headline used to be saved as if final.
+        const fallbackHeadline = "";
 
         // Automatic drafts only use templates the workspace enabled (the bank model, 0017).
         const enabledTemplates = await enabledTemplateIds(content.workspaceId);
@@ -548,7 +553,7 @@ export class JobWorker {
               category: formatCaptionCategory(captionEntityType, undefined, brand.category),
               headline: generatedCaption?.headline || fallbackHeadline,
               subtitle: "",
-              source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"),
+              source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : ""),
               mediaAssetId: primaryVideo.id,
             },
             createdAt: new Date(),
@@ -774,6 +779,8 @@ export class JobWorker {
             fallbackModel: aiConfig.fallbackModel,
           },
         });
+        // Never a template caption as if written ("karya ini: …"): no AI answer, nothing saved.
+        if (!report.usedAI) throw new Error("AI tidak menjawab; caption tidak disimpan.");
         const captionResult = report.caption;
         // Editorial fallback copyright (e.g. "© Production Committee") must not overwrite a design's source.
         const syncableCopyright =

@@ -98,6 +98,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       fallbackModel: aiConfig.fallbackModel,
     },
   });
+  // Never a template caption as if written ("karya ini: …"): no AI answer, nothing saved.
+  if (!report.usedAI) return json({ error: "AI tidak menjawab kali ini, jadi caption tidak disimpan. Coba lagi sebentar lagi." }, { status: 503 });
   const captionResult = report.caption;
   const factWarnings = [...report.warnings, ...validateCaptionFacts(captionResult)];
 

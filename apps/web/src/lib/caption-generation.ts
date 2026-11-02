@@ -31,6 +31,37 @@ export function generationProgress(view: CaptionGenerationView | null | undefine
   return starting ? { label: "Menyiapkan…", progress: 5 } : null;
 }
 
+/** "±40 dtk", "±2 mnt" (rounded up to a whole minute past 90 s). */
+export function formatEta(seconds: number): string {
+  if (seconds <= 90) return `±${Math.max(5, Math.round(seconds / 5) * 5)} dtk`;
+  return `±${Math.ceil(seconds / 60)} mnt`;
+}
+
+/**
+ * The details under the stage line: the try ("Percobaan 2 dari 3"), the place in the queue
+ * ("Antrean: posisi 2 dari 4") and the estimate ("Perkiraan selesai ±40 dtk lagi"). Empty parts drop out.
+ */
+export function generationDetails(view: CaptionGenerationView | null | undefined, attempts = 3): string[] {
+  if (!view || !isOpenGeneration(view.status)) return [];
+  return [
+    view.auto ? "Caption otomatis dari pemrosesan konten" : "",
+    (view.attempt ?? 1) > 1 ? `Percobaan ${view.attempt} dari ${attempts}` : "",
+    view.queue && view.queue.total > 1 ? `Antrean: posisi ${view.queue.position} dari ${view.queue.total}` : "",
+    typeof view.etaSeconds === "number" ? `Perkiraan selesai ${formatEta(view.etaSeconds)} lagi` : "",
+  ].filter(Boolean);
+}
+
+/** Waits `ms`, or less when the tab comes back into view (background tabs slow timers to a minute). */
+function sleepUntilVisible(ms: number): Promise<void> {
+  if (typeof document === "undefined") return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); resolve(); };
+    const onVisible = () => { if (document.visibilityState === "visible") done(); };
+    const timer = setTimeout(done, ms);
+    document.addEventListener("visibilitychange", onVisible);
+  });
+}
+
 export interface PollOptions {
   intervalMs?: number;
   /** Give up after this long (the server marks a stalled run failed after 6–10 minutes). */
@@ -52,9 +83,10 @@ export const POLL_GAVE_UP = "Belum ada kabar dari pembuatan caption. Muat ulang 
  */
 export async function pollGeneration(contentId: string, generationId: string, onUpdate: (view: CaptionGenerationView) => void, options: PollOptions = {}): Promise<CaptionGenerationView | null> {
   const interval = options.intervalMs ?? 2000;
-  const maxMs = options.maxMs ?? 12 * 60_000;
+  // Long enough for the queue and two automatic retries (20 s and 60 s apart).
+  const maxMs = options.maxMs ?? 15 * 60_000;
   const maxFailures = options.maxFailures ?? 8;
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const sleep = options.sleep ?? sleepUntilVisible;
   const now = options.now ?? (() => Date.now());
   const fetchImpl = options.fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init));
   const started = now();

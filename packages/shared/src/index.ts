@@ -10,3 +10,4 @@ export * from "./site-name";
 export * from "./content-brief";
 export * from "./ai-chat";
 export * from "./well-formed";
+export * from "./placeholders";

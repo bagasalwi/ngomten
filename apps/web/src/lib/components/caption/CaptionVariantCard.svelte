@@ -29,7 +29,7 @@
     <Button variant="ghost" size="sm" class="-ms-2" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
       <Icon name={expanded ? "chevron-up" : "chevron-down"} size={14} />{expanded ? "Ringkas" : "Lihat lengkap"}
     </Button>
-    <Button variant="outline" size="sm" disabled={disabled || choosing} onclick={onChoose}>
+    <Button variant="outline" size="sm" disabled={disabled || choosing} onclick={onChoose} data-testid={`caption-option-apply-${index + 1}`} aria-label={`Pakai yang ini (pilihan ${index + 1})`}>
       {#if choosing}<Icon name="loader" class="animate-spin" />Memakai…{:else}<Icon name="check" />Pakai yang ini{/if}
     </Button>
   </div>

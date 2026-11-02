@@ -235,14 +235,14 @@ describe("worker: caption.generate with a generationId (AI mocked)", () => {
   test("no AI answer (provider refused, e.g. 400): the run fails with a clear message, no template options", async () => {
     const { patches, deps: injected } = deps({ generate: async () => ({ usedAI: false, variants: [{ angle: "", caption: { headline: null }, warnings: [], provenance: {}, copyrightSuggestions: [] }], facts: {}, tags: [], category: "" }) });
     expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("done");
-    expect(patches.at(-1)).toEqual({ status: "failed", stage: null, error: mods.worker.CAPTION_AI_NO_ANSWER });
+    expect(patches.at(-1)).toMatchObject({ status: "failed", stage: null, error: mods.worker.CAPTION_AI_NO_ANSWER, report: { attempts: 1 } });
     expect(patches.some((patch) => patch.status === "ready")).toBe(false);
   });
 
   test("AI service full (429/503/529, the backup model too): the run says so", async () => {
     const { patches, deps: injected } = deps({ generate: async () => ({ usedAI: false, aiFailure: "busy", variants: [{ angle: "", caption: { headline: null }, warnings: [], provenance: {}, copyrightSuggestions: [] }], facts: {}, tags: [], category: "" }) });
     expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("done");
-    expect(patches.at(-1)).toEqual({ status: "failed", stage: null, error: mods.worker.CAPTION_AI_BUSY });
+    expect(patches.at(-1)).toMatchObject({ status: "failed", stage: null, error: mods.worker.CAPTION_AI_BUSY, report: { attempts: 1 } });
     expect(mods.worker.CAPTION_AI_BUSY).toContain("Layanan AI sedang penuh");
   });
 

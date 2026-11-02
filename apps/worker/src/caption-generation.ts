@@ -1,5 +1,5 @@
 import { db, schema, getAiConfig } from "@mokusocial/database";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   captionEngine,
   factsFromMetadataRows,
@@ -10,6 +10,9 @@ import {
   normalizeGenerationRequest,
   normalizeCaptionStyle,
   EDITORIAL_PRIMARY_INSTRUCTION,
+  CAPTION_GENERATION_ATTEMPTS,
+  CAPTION_RETRY_DELAYS_MS,
+  type AiFailure,
   type CaptionStyle,
   type CaptionProfileInput,
   type CaptionVariantStage,
@@ -18,18 +21,24 @@ import {
   type StoredCaptionVariant,
   type VerifiedFacts,
 } from "@mokusocial/caption-engine";
-import { workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
-import type { CaptionGenerationInput } from "@mokusocial/shared";
+import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { JobType, type CaptionGenerationInput } from "@mokusocial/shared";
 
 /**
  * "Buat 3 pilihan" in the worker (caption.generate with a generationId): web research and one AI
  * call can take longer than Cloudflare lets a request run (100 s), so the editor queues this job
  * and polls caption_generations. Each stage is written as it starts; a failure is written with an
  * Indonesian message (the person's inputs stay on the row) and rethrown so the job fails too.
+ *
+ * No AI answer (busy, timeout, a 5xx, an unreadable answer) is retried by itself: the run goes back
+ * to the queue (stage "retry") 20 s, then 60 s later, three tries in all; the last failure names
+ * its cause. "Batal" in the editor discards the run: a try that ends after that writes nothing.
+ * A content's first caption (createdBy usr_auto, after content processing got no AI answer) applies
+ * its best option by itself, unless the person has a caption by then.
  */
 
 export interface CaptionGenerationContext {
-  generation: { id: string; contentId: string; status: string; input: unknown };
+  generation: { id: string; contentId: string; status: string; input: unknown; report?: unknown; createdBy?: string | null };
   content: { id: string; title: string | null; context: string | null; sourceText: string | null; workspaceId: string };
   workspaceSlug: string;
   profile: CaptionProfileInput;
@@ -49,6 +58,12 @@ export type CaptionGenerationPatch = Partial<{
 export interface CaptionGenerationDeps {
   load(generationId: string): Promise<CaptionGenerationContext | null>;
   update(generationId: string, patch: CaptionGenerationPatch): Promise<void>;
+  /** A final write that happens only while the run is still open ("Batal" wins); false when it was not. */
+  finish?(generationId: string, patch: CaptionGenerationPatch): Promise<boolean>;
+  /** Queues the run's next try at `at` (a new caption.generate job). */
+  retry?(generationId: string, at: Date): Promise<void>;
+  /** A first caption: picks the best option and makes it the content's caption (false when the person has one). */
+  apply?(generationId: string, context: CaptionGenerationContext, variants: StoredCaptionVariant[]): Promise<boolean>;
   aiConfig(): Promise<{ provider?: string; apiBaseUrl?: string; apiKey?: string; model?: string; temperature?: number; maxTokens?: number; webSearch?: boolean; searchApiKey?: string; fallbackModel?: string }>;
   generate(input: CaptionGenerationInput, options: CaptionVariantsOptions): Promise<CaptionVariantsReport>;
 }
@@ -59,12 +74,34 @@ export const CAPTION_GENERATION_FAILED = "AI atau pencarian fakta sedang bermasa
 export const CAPTION_AI_NO_ANSWER = "AI tidak menjawab kali ini. Isian Anda tetap tersimpan; coba Buat 3 pilihan lagi.";
 /** The AI service refused for lack of capacity (429/503/529), the backup model too when one is set. */
 export const CAPTION_AI_BUSY = "Layanan AI sedang penuh, jadi caption belum bisa dibuat. Isian Anda tetap tersimpan; coba lagi beberapa menit lagi.";
+export const CAPTION_AI_TIMEOUT = "AI terlalu lama menjawab, jadi caption belum bisa dibuat. Isian Anda tetap tersimpan; coba lagi sebentar lagi.";
+export const CAPTION_AI_UNREADABLE = "Jawaban AI tidak bisa dibaca sebagai caption (formatnya tidak lengkap). Isian Anda tetap tersimpan; coba Buat 3 pilihan lagi.";
+
+/** A refusal worth another try: busy, a timeout, a server error, an unreadable answer (never a 4xx like a bad key). */
+export function retryableFailure(failure: AiFailure | undefined, status?: number): boolean {
+  if (failure === "busy" || failure === "timeout" || failure === "empty") return true;
+  if (failure === "error") return !status || status >= 500 || status === 408;
+  return false;
+}
+
+/** The last failure in words: its cause, the provider's status when it refused, and how many tries were made. */
+export function captionFailureMessage(failure: AiFailure | undefined, status: number | undefined, attempts: number): string {
+  const base = failure === "busy" ? CAPTION_AI_BUSY
+    : failure === "timeout" ? CAPTION_AI_TIMEOUT
+    : failure === "empty" ? CAPTION_AI_UNREADABLE
+    : failure === "error" && status ? `Layanan AI menolak permintaan (HTTP ${status}). Isian Anda tetap tersimpan; bila terus terjadi, periksa Pengaturan AI.`
+    : CAPTION_AI_NO_ANSWER;
+  return attempts > 1 ? `${base} Sudah dicoba ${attempts} kali.` : base;
+}
 
 export async function runCaptionGeneration(generationId: string, deps: CaptionGenerationDeps): Promise<"done" | "skipped"> {
   const loaded = await deps.load(generationId);
   // Discarded or already finished (a retried job): nothing to do.
   if (!loaded || !["queued", "running"].includes(loaded.generation.status)) return "skipped";
   const { generation, content, profile } = loaded;
+  const previous = jsonValue<Record<string, any>>(generation.report, {});
+  const attempt = Math.max(1, Math.round(Number(previous.attempts) || 1));
+  const finish = (patch: CaptionGenerationPatch) => deps.finish ? deps.finish(generationId, patch) : deps.update(generationId, patch).then(() => true);
   try {
     await deps.update(generationId, { status: "running", stage: "facts", error: null });
     const request = normalizeGenerationRequest(generation.input);
@@ -95,8 +132,14 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     // Three options are only worth showing when the AI wrote them; the editorial fallback is one
     // template caption with no headline, which looked like "AI tidak menjawab" with nothing said.
     if (!report.usedAI) {
-      console.warn(`[CaptionGeneration] ${generationId}: the AI gave no answer (${report.aiFailure ?? "unknown"}); run marked failed.`);
-      await deps.update(generationId, { status: "failed", stage: null, error: report.aiFailure === "busy" ? CAPTION_AI_BUSY : CAPTION_AI_NO_ANSWER });
+      console.warn(`[CaptionGeneration] ${generationId}: the AI gave no answer (${report.aiFailure ?? "unknown"}${report.aiStatus ? ` ${report.aiStatus}` : ""}), try ${attempt} of ${CAPTION_GENERATION_ATTEMPTS}.`);
+      if (deps.retry && attempt < CAPTION_GENERATION_ATTEMPTS && retryableFailure(report.aiFailure, report.aiStatus)) {
+        const at = new Date(Date.now() + CAPTION_RETRY_DELAYS_MS[Math.min(attempt - 1, CAPTION_RETRY_DELAYS_MS.length - 1)]);
+        const queued = await finish({ status: "queued", stage: "retry", error: null, report: { attempts: attempt + 1, lastFailure: report.aiFailure ?? null, lastStatus: report.aiStatus ?? null, retryAt: at.toISOString() } });
+        if (queued) await deps.retry(generationId, at);
+        return "done";
+      }
+      await finish({ status: "failed", stage: null, error: captionFailureMessage(report.aiFailure, report.aiStatus, attempt), report: { attempts: attempt, lastFailure: report.aiFailure ?? null, lastStatus: report.aiStatus ?? null } });
       return "done";
     }
     const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
@@ -106,7 +149,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       provenance: variant.provenance,
       copyrightSuggestions: variant.copyrightSuggestions,
     }));
-    await deps.update(generationId, {
+    const ready = await finish({
       status: "ready",
       stage: null,
       variants,
@@ -126,14 +169,43 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
         profileId: loaded.profileRow?.id ?? null,
         profileVersion: loaded.profileRow?.version ?? null,
         disclaimer: profile.disclaimer ?? "",
+        attempts: attempt,
       },
     });
+    // A content's first caption: the best option becomes the caption, as content processing does.
+    if (ready && generation.createdBy === AUTO_CAPTION_USER && deps.apply) {
+      await deps.apply(generationId, loaded, variants).catch((error) => console.warn(`[CaptionGeneration] ${generationId}: first caption not applied:`, error instanceof Error ? error.message : error));
+    }
     return "done";
   } catch (error) {
     console.error(`[CaptionGeneration] ${generationId} failed:`, error instanceof Error ? error.message : error);
-    await deps.update(generationId, { status: "failed", stage: null, error: CAPTION_GENERATION_FAILED }).catch(() => undefined);
+    await finish({ status: "failed", stage: null, error: CAPTION_GENERATION_FAILED }).catch(() => undefined);
     throw error;
   }
+}
+
+/** The user id content processing writes with (its caption, and the run that retries it). */
+export const AUTO_CAPTION_USER = "usr_auto";
+
+/**
+ * Content processing got no AI answer for the first caption: a run (createdBy usr_auto, try 2 of 3)
+ * waits 20 s in the caption lane, then retries; its best option becomes the caption by itself.
+ */
+export async function queueFirstCaptionRetry(input: { contentId: string; workspaceId: string; input: Record<string, unknown>; failure?: AiFailure; status?: number }): Promise<string> {
+  const at = new Date(Date.now() + CAPTION_RETRY_DELAYS_MS[0]);
+  const now = new Date();
+  const id = `capgen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  await db.insert(schema.captionGenerations).values({
+    id, contentId: input.contentId, workspaceId: input.workspaceId, jobId: null,
+    status: "queued", stage: "retry", input: input.input,
+    report: { attempts: 2, lastFailure: input.failure ?? null, lastStatus: input.status ?? null, retryAt: at.toISOString() },
+    createdBy: AUTO_CAPTION_USER,
+    // Explicit UTC times: the column default is MariaDB's now(), which is WIB.
+    createdAt: now, updatedAt: now,
+  });
+  const job = await contentEngine.enqueueJob(JobType.CAPTION_GENERATE, { contentId: input.contentId, generationId: id }, at, { maxAttempt: 1 });
+  await db.update(schema.captionGenerations).set({ jobId: job.id }).where(eq(schema.captionGenerations.id, id));
+  return id;
 }
 
 /**
@@ -190,7 +262,7 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
       const brand = await workspaceBrand(row.content.workspaceId);
       const metadataRows = await db.select().from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, generation.contentId));
       return {
-        generation: { id: generation.id, contentId: generation.contentId, status: generation.status, input: generation.input },
+        generation: { id: generation.id, contentId: generation.contentId, status: generation.status, input: generation.input, report: generation.report, createdBy: generation.createdBy },
         content: { id: row.content.id, title: row.content.title, context: row.content.context, sourceText: row.content.sourceText, workspaceId: row.content.workspaceId },
         workspaceSlug: row.slug,
         profile,
@@ -202,7 +274,45 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
     async update(generationId, patch) {
       await db.update(schema.captionGenerations).set({ ...patch, updatedAt: new Date() } as any).where(eq(schema.captionGenerations.id, generationId));
     },
+    async finish(generationId, patch) {
+      const result: any = await db.update(schema.captionGenerations).set({ ...patch, updatedAt: new Date() } as any)
+        .where(and(eq(schema.captionGenerations.id, generationId), inArray(schema.captionGenerations.status, ["queued", "running"])));
+      // mysql2 answers [ResultSetHeader, …]; tolerate the header alone too.
+      return Number(result?.[0]?.affectedRows ?? result?.affectedRows ?? 0) > 0;
+    },
+    async retry(generationId, at) {
+      const [row] = await db.select({ contentId: schema.captionGenerations.contentId }).from(schema.captionGenerations).where(eq(schema.captionGenerations.id, generationId)).limit(1);
+      if (!row) return;
+      const job = await contentEngine.enqueueJob(JobType.CAPTION_GENERATE, { contentId: row.contentId, generationId }, at, { maxAttempt: 1 });
+      await db.update(schema.captionGenerations).set({ jobId: job.id }).where(eq(schema.captionGenerations.id, generationId));
+    },
+    async apply(generationId, context, variants) {
+      // The person may have a caption by now (written, or picked from another run): leave the options to them.
+      const [existing] = await db.select({ id: schema.captions.id }).from(schema.captions).where(eq(schema.captions.contentId, context.content.id)).limit(1);
+      if (existing) return false;
+      const [row] = await db.select().from(schema.captionGenerations).where(eq(schema.captionGenerations.id, generationId)).limit(1);
+      if (!row || row.status !== "ready") return false;
+      const request = normalizeGenerationRequest(context.generation.input);
+      const pick = variants.length > 1
+        ? await captionEngine.pickBestVariant({ context: request.context || context.content.context || context.content.sourceText || "", sourceText: context.content.sourceText || undefined, useAI: true, aiConfig: await defaultAiInput() } as any, variants)
+        : { index: 0, reason: "", usedAI: false };
+      const index = Number.isInteger(pick.index) && pick.index >= 0 && pick.index < variants.length ? pick.index : 0;
+      await chooseGenerationVariant({
+        row, index, userId: AUTO_CAPTION_USER, content: context.content,
+        metadata: { autoGenerated: true, autoPick: { reason: pick.reason, byAI: pick.usedAI } },
+      });
+      return true;
+    },
     aiConfig: () => getAiConfig(),
     generate: (input, options) => captionEngine.generateVariants(input, options),
+  };
+}
+
+/** The AI settings as the caption engine takes them (the best-of-three judge). */
+async function defaultAiInput() {
+  const ai = await getAiConfig();
+  return {
+    provider: ai.provider, apiBase: ai.apiBaseUrl, apiKey: ai.apiKey, model: ai.model, fallbackModel: ai.fallbackModel,
+    temperature: ai.temperature, maxTokens: ai.maxTokens, webSearch: ai.webSearch, searchApiKey: ai.searchApiKey,
   };
 }

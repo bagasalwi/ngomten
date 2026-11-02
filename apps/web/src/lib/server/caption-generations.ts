@@ -5,9 +5,9 @@
  * on the generation row (offered again as "Pilihan lain"), never in the caption version list.
  */
 import { db, schema } from "@mokusocial/database";
-import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
 import { contentEngine } from "@mokusocial/content-engine";
-import { JobType } from "@mokusocial/shared";
+import { JobStatus, JobType } from "@mokusocial/shared";
 import {
   factsFromMetadataRows,
   normalizeCaptionStyle,
@@ -20,7 +20,10 @@ import {
   type CaptionGenerationView,
   type StoredCaptionVariant,
 } from "@mokusocial/caption-engine";
-import { newCaptionId, persistManualFacts, saveCurrentCaption } from "./caption-save";
+import { persistManualFacts } from "./caption-save";
+import { jsonValue } from "@mokusocial/content-engine";
+// "Pakai yang ini" lives in content-engine (the worker applies a retried first caption the same way).
+export { chooseGenerationVariant, GenerationChoiceError, jsonValue } from "@mokusocial/content-engine";
 
 export type GenerationRow = typeof schema.captionGenerations.$inferSelect;
 type JobLike = { status: string } | null | undefined;
@@ -35,15 +38,6 @@ export const GENERATION_MESSAGES = {
   stopped: "Prosesnya terhenti di tengah jalan. Isian Anda tetap tersimpan; coba lagi.",
   notPicked: "Antrean pembuatan caption belum berjalan. Isian Anda tetap tersimpan; coba lagi sebentar lagi.",
 } as const;
-
-/** JSON columns come back as strings from MariaDB (longtext); objects pass through. */
-export function jsonValue<T>(value: unknown, fallback: T): T {
-  if (value == null) return fallback;
-  if (typeof value === "string") {
-    try { return JSON.parse(value) as T; } catch { return fallback; }
-  }
-  return value as T;
-}
 
 const OPEN = new Set(["queued", "running"]);
 const time = (value: unknown) => (value instanceof Date ? value.getTime() : new Date(String(value ?? 0)).getTime()) || 0;
@@ -80,7 +74,63 @@ export function generationView(row: GenerationRow): CaptionGenerationView {
     chosenIndex: row.chosenIndex ?? null,
     createdAt: new Date(time(row.createdAt)).toISOString(),
     updatedAt: new Date(time(row.updatedAt)).toISOString(),
+    attempt: Math.max(1, Math.round(Number(report.attempts) || 1)),
+    retryAt: row.status === "queued" && row.stage === "retry" && typeof report.retryAt === "string" ? report.retryAt : null,
+    auto: row.createdBy === "usr_auto",
   };
+}
+
+/** Caption lanes in the worker (apps/worker/src/lanes.ts): runs that go at the same time. */
+const CAPTION_LANES = 2;
+let typicalCache: { at: number; seconds: number | null } | null = null;
+
+/** The median length of recent caption runs (their jobs), in seconds; cached for a minute. */
+async function typicalRunSeconds(now = Date.now()): Promise<number | null> {
+  if (typicalCache && now - typicalCache.at < 60_000) return typicalCache.seconds;
+  const rows = await db.select({ startedAt: schema.jobs.startedAt, completedAt: schema.jobs.completedAt }).from(schema.jobs)
+    .where(and(eq(schema.jobs.type, JobType.CAPTION_GENERATE), eq(schema.jobs.status, JobStatus.COMPLETED), isNotNull(schema.jobs.startedAt), isNotNull(schema.jobs.completedAt)))
+    .orderBy(desc(schema.jobs.completedAt)).limit(30);
+  const seconds = rows.map((row) => (time(row.completedAt) - time(row.startedAt)) / 1000).filter((value) => value > 3 && value < 600).sort((a, b) => a - b);
+  const median = seconds.length ? seconds[Math.floor(seconds.length / 2)] : null;
+  typicalCache = { at: now, seconds: median === null ? null : Math.round(median) };
+  return typicalCache.seconds;
+}
+
+/**
+ * While a run is open: its place among the caption runs waiting (two run at once) and about how
+ * long until its options are ready, from recent runs. Empty when finished or unknown.
+ */
+export async function generationTiming(row: GenerationRow, now = Date.now()): Promise<Pick<CaptionGenerationView, "queue" | "etaSeconds">> {
+  if (!OPEN.has(row.status) || !row.jobId) return {};
+  try {
+    const [job] = await db.select({ status: schema.jobs.status, scheduledAt: schema.jobs.scheduledAt, startedAt: schema.jobs.startedAt }).from(schema.jobs).where(eq(schema.jobs.id, row.jobId)).limit(1);
+    if (!job) return {};
+    const typical = await typicalRunSeconds(now);
+    if (job.status === JobStatus.RUNNING || row.status === "running") {
+      const elapsed = job.startedAt ? (now - time(job.startedAt)) / 1000 : 0;
+      return { queue: null, etaSeconds: typical === null ? null : Math.max(5, Math.round(typical - elapsed)) };
+    }
+    if (job.status !== JobStatus.PENDING) return {};
+    const scheduled = time(job.scheduledAt);
+    // A retry waiting for its time: the wait, then one run.
+    if (scheduled > now) return { queue: null, etaSeconds: typical === null ? null : Math.round((scheduled - now) / 1000 + typical) };
+    const caption = eq(schema.jobs.type, JobType.CAPTION_GENERATE);
+    const [counts] = await db.select({
+      running: sql<number>`sum(${schema.jobs.status} = ${JobStatus.RUNNING})`,
+      waiting: sql<number>`sum(${schema.jobs.status} = ${JobStatus.PENDING})`,
+      ahead: sql<number>`sum(${schema.jobs.status} = ${JobStatus.PENDING} and ${schema.jobs.scheduledAt} < ${new Date(scheduled)})`,
+    }).from(schema.jobs).where(and(caption, inArray(schema.jobs.status, [JobStatus.PENDING, JobStatus.RUNNING]), or(eq(schema.jobs.status, JobStatus.RUNNING), lte(schema.jobs.scheduledAt, new Date(now)))));
+    const running = Number(counts?.running ?? 0), ahead = Number(counts?.ahead ?? 0), waiting = Math.max(1, Number(counts?.waiting ?? 1));
+    const rounds = Math.floor((running + ahead) / CAPTION_LANES);
+    return { queue: { position: ahead + 1, total: waiting }, etaSeconds: typical === null ? null : Math.round((rounds + 1) * typical) };
+  } catch {
+    return {};
+  }
+}
+
+/** The view with its queue place and estimate (the poll and the page load). */
+export async function timedGenerationView(row: GenerationRow): Promise<CaptionGenerationView> {
+  return { ...generationView(row), ...(await generationTiming(row)) };
 }
 
 export async function loadGeneration(contentId: string, generationId: string): Promise<GenerationRow | null> {
@@ -159,76 +209,29 @@ export async function latestGenerationView(contentId: string): Promise<CaptionGe
         gt(schema.captionGenerations.createdAt, new Date(Date.now() - 3 * 24 * 60 * 60_000)),
       ))
       .orderBy(desc(schema.captionGenerations.createdAt)).limit(1);
-    return row ? generationView(await settledGeneration(row)) : null;
+    return row ? await timedGenerationView(await settledGeneration(row)) : null;
   } catch {
     return null;
   }
 }
 
-export class GenerationChoiceError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
-}
-
-/** "Pakai yang ini": the option becomes a captions row and the content's current caption. */
-export async function chooseGenerationVariant(input: {
-  row: GenerationRow;
-  index: number;
-  userId: string;
-  content: { id: string; title: string | null; context: string | null; sourceText: string | null };
-}) {
-  const { row, index, content } = input;
-  if (row.status !== "ready" && row.status !== "chosen") throw new GenerationChoiceError(row.status === "discarded" ? "Pilihan ini sudah dibuang. Buat pilihan baru." : "Pilihan caption belum siap.", 409);
-  const variants = jsonValue<StoredCaptionVariant[]>(row.variants, []);
-  const variant = Number.isInteger(index) ? variants[index] : undefined;
-  if (!variant) throw new GenerationChoiceError("Pilihan caption tidak ditemukan.", 404);
-  const report = jsonValue<Record<string, any>>(row.report, {});
-  const request = normalizeGenerationRequest(jsonValue(row.input, {}));
-  const caption = sanitizeStructuredCaption(variant.caption);
-  const provenance = variant.provenance ?? {};
-  const captionRow: typeof schema.captions.$inferInsert = {
-    id: newCaptionId(),
-    contentId: content.id,
-    profileId: report.profileId ?? null,
-    profileVersion: report.profileVersion ?? null,
-    inputContext: request.context || content.context || content.sourceText || content.title || "",
-    structuredContent: caption as unknown as Record<string, any>,
-    renderedContent: caption.renderedCaption,
-    generationMetadata: {
-      trigger: request.trigger,
-      validation: validateStructuredCaption(caption, { disclaimer: report.disclaimer ?? caption.disclaimer }),
-      factsUsed: report.factsUsed,
-      factWarnings: variant.warnings ?? [],
-      usedAI: report.usedAI,
-      metadataProvenance: provenance,
-      researchFacts: report.researchFacts,
-      research: report.research,
-      editorialFallback: report.editorialFallback,
-      webSources: report.webSources,
-      webQueries: report.webQueries,
-      copyrightSuggestions: variant.copyrightSuggestions ?? [],
-      provider: report.provider,
-      model: report.model,
-      tags: report.tags,
-      category: report.category,
-      // Which run and option this version came from, and the style it was asked in.
-      generationId: row.id,
-      variant: { index, angle: variant.angle, of: variants.length },
-      style: normalizeCaptionStyle(request.style),
-    },
-    createdBy: input.userId,
-    createdAt: new Date(),
-  };
-  // An editorial fallback ("© Production Committee") never overwrites a design's source line.
-  const copyright = provenance.copyright?.status === "editorial_fallback" ? undefined : caption.copyright[0];
-  await saveCurrentCaption(content, captionRow, { headline: caption.headline, copyright }, async (tx) => {
-    await tx.update(schema.captionGenerations)
-      .set({ status: "chosen", chosenIndex: index, chosenCaptionId: captionRow.id, updatedAt: new Date() })
-      .where(eq(schema.captionGenerations.id, row.id));
-  });
-  return captionRow;
-}
-
 export async function discardGeneration(row: GenerationRow): Promise<void> {
   await db.update(schema.captionGenerations).set({ status: "discarded", stage: null, updatedAt: new Date() })
     .where(eq(schema.captionGenerations.id, row.id));
+}
+
+/**
+ * "Batal" on a run still waiting or writing: it is discarded (the inputs stay for the form), its
+ * job no longer queued; a try already writing finishes but writes nothing (the worker's finish).
+ */
+export async function cancelGeneration(row: GenerationRow): Promise<boolean> {
+  const result: any = await db.update(schema.captionGenerations).set({ status: "discarded", stage: null, error: null, updatedAt: new Date() })
+    .where(and(eq(schema.captionGenerations.id, row.id), inArray(schema.captionGenerations.status, ["queued", "running"])));
+  // mysql2 answers [ResultSetHeader, …]; tolerate the header alone too.
+  if (!Number(result?.[0]?.affectedRows ?? result?.affectedRows ?? 0)) return false;
+  if (row.jobId) {
+    await db.update(schema.jobs).set({ status: JobStatus.COMPLETED, error: "Dibatalkan.", completedAt: new Date() })
+      .where(and(eq(schema.jobs.id, row.jobId), eq(schema.jobs.status, JobStatus.PENDING)));
+  }
+  return true;
 }

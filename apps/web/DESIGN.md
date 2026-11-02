@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-11-02 (click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-11-02 (caption runs: retries, Batal, queue and estimate, test ids; no sample text as final: readiness notice, Perlu dilengkapi; click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -261,6 +261,17 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   inputs kept; a run that ends while the panel is closed shows a toast with "Lihat". Say which
   failure it was: a busy AI service (429/503/529, after the **Model cadangan** was tried) reads
   "Layanan AI sedang penuh … coba lagi beberapa menit lagi", not "AI tidak menjawab".
+  No answer is retried by the worker itself (stage "retry", 20 s then 60 s, three tries); the box
+  then says "AI belum menjawab, mencoba lagi otomatis…". Under the bar, one line joins what is
+  known: "Percobaan 2 dari 3 · Antrean: posisi 2 dari 4 · Perkiraan selesai ±40 dtk lagi". An
+  outline **Batal** sits right of the stage line while it runs. Hooks for scripts: `data-testid`
+  `caption-generate`, `caption-status` (with `data-stage`), `caption-cancel`, `caption-error`,
+  `caption-option-apply-N` (aria-label "Pakai yang ini (pilihan N)").
+- **Never sample text as if final:** without an AI answer nothing is saved (no template caption,
+  headline left empty, no "© SOURCE …" credit). The editor shows an `Alert` "Belum siap dirender" /
+  "Belum siap dipublikasikan" listing each missing piece with an outline button to its task (Isi
+  judul, Perbaiki sumber, Buka Caption); Render is disabled with the first reason as its title, and
+  the render and post APIs refuse with the same words (`lib/output-readiness.ts`).
 - **First caption**: content processing writes three options like "Buat 3 pilihan" (the workspace's
   remembered style) and keeps the one an AI check finds closest to the source. The version line
   reads "Pilihan 2 dari 3 · <angle> · dipilih otomatis" with "Alasan: …" under it; the other two
@@ -410,6 +421,9 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   a new draft (outputs with their pages, media with subtitles, identity and facts; no renders,
   captions or publications) and open its editor with a toast to make a new caption. The kind filter
   "Siap daur ulang" lists contents rendered at least once and older than 30 days.
+- The kind filter **Perlu dilengkapi** lists contents with sample text left (the old template
+  caption, "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"), no headline on a Classic White reel, or no
+  caption; the dashboard links to it under the counts ("N konten perlu dilengkapi sebelum dirender").
 - The copy's media get its own storage keys (hard links on local storage), so deleting either
   content never removes the other's files.
 

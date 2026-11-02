@@ -4,13 +4,15 @@
  * written to the wrong place, see withDefaultBrandKit) counts as no headline, never as text.
  */
 
-const PLACEHOLDER_HEADLINES = ["JUDUL BERITA UTAMA"];
+import { isPlaceholderHeadline } from "@mokusocial/shared";
+
 const RAW_TWEET_MARKERS = ["🗣", "he said the word"];
 
 /** True when an AI headline may replace this one: none yet, a raw tweet, the sample or the content's title. */
 export function isReplaceableHeadline(headline: unknown, contentTitle?: string | null): boolean {
   if (typeof headline !== "string" || !headline.trim()) return true;
-  if (PLACEHOLDER_HEADLINES.includes(headline)) return true;
+  // The samples and the old template caption's headline ("karya ini: …"), see shared/placeholders.ts.
+  if (isPlaceholderHeadline(headline)) return true;
   if (RAW_TWEET_MARKERS.some((marker) => headline.includes(marker))) return true;
   return Boolean(contentTitle) && headline === contentTitle;
 }
