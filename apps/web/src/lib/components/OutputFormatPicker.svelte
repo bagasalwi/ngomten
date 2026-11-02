@@ -5,9 +5,6 @@
   import TemplatePreview from "./TemplatePreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
-  import { Label } from "$lib/components/ui/label/index.js";
   import { cn } from "$lib/utils.js";
   import { DEFAULT_OUTPUT_TEMPLATE, OUTPUT_FORMATS, orderOutputRequests, templatesForFormat, type LayerTemplateChoice, type OutputFormat, type OutputRequest, type WorkspaceTemplateChoice } from "$lib/output-formats";
 
@@ -99,13 +96,25 @@
           </span>
         </button>
         {#if selected}
-          <Label class="sr-only" for={`output-template-${option.id}`}>Template {option.label}</Label>
-          <NativeSelect.Root id={`output-template-${option.id}`} class="w-full" value={selected.templateId} {disabled} onchange={(event) => setTemplate(option.id, event.currentTarget.value)}>
-            {#each option.templates as template (template.id)}<NativeSelect.Option value={template.id}>{template.name}{frequentIds.includes(template.id) ? " · Sering dipakai" : ""}</NativeSelect.Option>{/each}
-          </NativeSelect.Root>
-          {#if option.templates.length > 1}
-            <Button variant="outline" size="sm" class="justify-self-start" {disabled} onclick={() => openGallery(option.id)}><Icon name="eye" size={14} />Lihat contoh</Button>
-          {/if}
+          <!-- The template as a theme picker: its picture and name; tapping opens every template of the format. -->
+          {@const current = option.templates.find((template) => template.id === selected.templateId)}
+          {@const choosable = option.templates.length > 1}
+          <button type="button" id={`output-template-${option.id}`} class="theme-pick" disabled={disabled || !choosable} aria-haspopup="dialog" title={current?.name}
+            aria-label={`Template ${option.label}: ${current?.name ?? "belum dipilih"}${choosable ? ". Ganti template" : ""}`} onclick={() => openGallery(option.id)}>
+            <span class={cn("theme-pick__art", option.id === "video" && "is-tall")} aria-hidden="true" inert>
+              {#if layerDocs[selected.templateId]}
+                <LayerTemplatePreview doc={layerDocs[selected.templateId]} baseWidth={64} />
+              {:else}
+                <TemplatePreview template={{ id: selected.templateId, name: current?.name ?? "", type: option.id === "video" ? "video" : "carousel" }} baseWidth={64} sample={sample} />
+              {/if}
+            </span>
+            <span class="grid min-w-0 gap-0.5">
+              <span class="text-muted-foreground text-xs">Template</span>
+              <strong class="truncate text-sm leading-tight font-semibold">{current?.name ?? "Pilih template"}</strong>
+              {#if frequentIds.includes(selected.templateId)}<span class="text-muted-foreground text-xs">Sering dipakai</span>{/if}
+            </span>
+            {#if choosable}<span class="theme-pick__action">Ganti<Icon name="chevron-right" size={14} /></span>{/if}
+          </button>
           {#if notes[option.id]}<p class="text-muted-foreground text-xs">{notes[option.id]}</p>{/if}
         {/if}
       </div>
@@ -148,6 +157,13 @@
 </fieldset>
 
 <style>
+  .theme-pick { display: grid; width: 100%; min-height: 4.5rem; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .5rem; border: 1px solid var(--border); border-radius: .625rem; background: var(--background); color: var(--foreground); text-align: start; cursor: pointer; }
+  .theme-pick:hover:not(:disabled) { border-color: var(--foreground); }
+  .theme-pick:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .theme-pick:disabled { cursor: default; }
+  .theme-pick__art { display: block; width: 3.25rem; overflow: hidden; border-radius: .375rem; background: var(--muted); pointer-events: none; }
+  .theme-pick__art.is-tall { width: 2.5rem; }
+  .theme-pick__action { display: inline-flex; align-items: center; gap: .125rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; }
   .template-choice { display: grid; width: 100%; gap: .5rem; padding: .5rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); cursor: pointer; text-align: start; }
   .template-choice:hover { border-color: var(--foreground); }
   .template-choice:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
