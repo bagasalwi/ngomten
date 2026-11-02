@@ -176,7 +176,7 @@ export const TEMPLATE_DEFAULT_KEYS = [
   // cardX/logoX; mediaOffsetX stays per output (excluded above for the same reason).
   ...CLASSIC_WHITE_LAYOUT_KEYS.filter(key => key !== "mediaOffsetX"),
   // Kutipan + Gambar as a reel: its page, logo and video box (the texts stay per output).
-  "backgroundColor", "logoVariant", "quoteMarks", "mediaTop", "mediaHeight", "mediaRadius", "mediaBorder",
+  "backgroundColor", "logoVariant", "quoteMarks", "mediaShape", "mediaTop", "mediaHeight", "mediaRadius", "mediaBorder",
 ] as const;
 
 export function templateSlug(templateIdOrSlug?: string): string | undefined {

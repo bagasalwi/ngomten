@@ -337,7 +337,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     } else if (isCleanReel(layoutStyle)) {
       const lease = await acquireRenderBrowser();
       try {
-        cleanCapture = await captureCleanReel(lease.browser, config, tmpDir, brandFiles);
+        cleanCapture = await captureCleanReel(lease.browser, config, tmpDir, brandFiles, { width: targetAsset?.width, height: targetAsset?.height });
       } finally {
         await lease.release();
       }
@@ -379,7 +379,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       } else if (isLayersReel(layoutStyle)) {
         args = layersReelFfmpegArgs(tmpMediaInput!, isVideoMedia, layersCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset);
       } else if (isCleanReel(layoutStyle)) {
-        args = cleanReelFfmpegArgs(tmpMediaInput!, isVideoMedia, cleanCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset);
+        args = cleanReelFfmpegArgs(tmpMediaInput!, isVideoMedia, cleanCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, { width: targetAsset?.width, height: targetAsset?.height });
       } else if (isReelsDesign(layoutStyle)) {
         args = reelsDesignFfmpegArgs({ input: tmpMediaInput!, secondary: reelsSecondaryInput }, reelsCapture!, tmpOut, config, reelsPlan!, exportCrf, exportPreset);
       } else if (tmpMediaInput) {

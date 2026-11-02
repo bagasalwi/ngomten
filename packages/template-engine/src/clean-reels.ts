@@ -9,9 +9,11 @@ import { reelBoxFilter } from "./layers";
  * extra bold; "Tanda kutip" turns the marks off), the video in a frame where Kutipan has its
  * picture, then the caption and the credit. Plus Jakarta Sans throughout.
  *
- * The video box has a fixed place (config.mediaTop / mediaHeight, export px) so the editor
- * preview and the render put the video in the same spot; the quote sits just above it and shrinks
- * to fit, the caption below it. Text stays between y 200 and y 1520 (clear of the Reels caption).
+ * The video box has a fixed place (config.mediaTop, export px) so the editor preview and the
+ * render put the video in the same spot; the quote sits just above it and shrinks to fit, the
+ * caption below it. Text stays between y 200 and y 1520 (clear of the Reels caption). Its shape
+ * (mediaShape): 16:9 across the page, "original" (the video's own ratio, from the media asset's
+ * stored size, scaled to fit and centred) or "free" (the height set with mediaHeight).
  *
  * Rendering (apps/video-renderer/src/clean-reel.ts): "under" is the page colour, "over" everything
  * else on a transparent page (the frame around the video included); the video goes between them in
@@ -36,6 +38,12 @@ export const CLEAN_REEL_LIMITS = {
   logoScale: { min: 0.4, max: 1.8 },
 } as const;
 
+/** The video box's shapes, in the editor's order. */
+export type CleanReelShape = "16:9" | "original" | "free";
+export const CLEAN_REEL_SHAPES: ReadonlyArray<{ id: CleanReelShape; label: string }> = [
+  { id: "16:9", label: "16:9" }, { id: "original", label: "Asli" }, { id: "free", label: "Atur sendiri" },
+];
+
 /** A new Kutipan reel: a 16:9 video box under the quote, the corners and frame of Kutipan's picture. */
 export const CLEAN_REEL_DEFAULTS = {
   layoutStyle: CLEAN_REELS_SLUG,
@@ -47,6 +55,7 @@ export const CLEAN_REEL_DEFAULTS = {
   logoPosition: "center",
   quoteMarks: true,
   headlineSize: 64,
+  mediaShape: "16:9",
   mediaTop: 860,
   mediaHeight: 512,
   mediaRadius: 20,
@@ -66,6 +75,9 @@ const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
 /** A reel's config with every design key resolved (the renderer's input). */
 export function resolveCleanReel(config: Record<string, any>): Record<string, any> {
   const c: Record<string, any> = { ...CLEAN_REEL_DEFAULTS, ...config };
+  // Reels made before the shape choice keep a height someone changed ("free"), else 16:9.
+  const shape = ["16:9", "original", "free"].includes(config.mediaShape) ? config.mediaShape
+    : config.mediaHeight !== undefined && Number(config.mediaHeight) !== 512 ? "free" : "16:9";
   return {
     ...c,
     layoutStyle: CLEAN_REELS_SLUG,
@@ -75,6 +87,7 @@ export function resolveCleanReel(config: Record<string, any>): Record<string, an
     logoPosition: ["left", "center", "right"].includes(c.logoPosition) ? c.logoPosition : "center",
     quoteMarks: c.quoteMarks !== false,
     headlineSize: num(c.headlineSize, CLEAN_REEL_LIMITS.headlineSize.min, CLEAN_REEL_LIMITS.headlineSize.max, 64),
+    mediaShape: shape,
     mediaTop: num(c.mediaTop, CLEAN_REEL_LIMITS.mediaTop.min, CLEAN_REEL_LIMITS.mediaTop.max, 860),
     mediaHeight: num(c.mediaHeight, CLEAN_REEL_LIMITS.mediaHeight.min, CLEAN_REEL_LIMITS.mediaHeight.max, 512),
     mediaRadius: num(c.mediaRadius, CLEAN_REEL_LIMITS.mediaRadius.min, CLEAN_REEL_LIMITS.mediaRadius.max, 20),
@@ -101,20 +114,43 @@ export function validateCleanReel(config: Record<string, any>): string | null {
   if (config.backgroundColor !== undefined && !/^#[0-9a-f]{6}$/i.test(String(config.backgroundColor))) return "Warna halaman harus kode hex, mis. #FFFFFF.";
   if (config.logoVariant !== undefined && !["mokultur", "ngobrolin", "dual", "none"].includes(config.logoVariant)) return "Pilihan logo tidak dikenal.";
   if (config.quoteMarks !== undefined && typeof config.quoteMarks !== "boolean") return "Tanda kutip harus aktif atau mati.";
-  if (Number(config.mediaTop ?? CLEAN_REEL_DEFAULTS.mediaTop) + Number(config.mediaHeight ?? CLEAN_REEL_DEFAULTS.mediaHeight) > TEXT_BOTTOM + 120) return "Video terlalu bawah: kurangi posisi atau tinggi video.";
+  if (config.mediaShape !== undefined && !["16:9", "original", "free"].includes(config.mediaShape)) return "Bentuk video tidak dikenal.";
+  if (resolveCleanReel(config).mediaShape === "free" && Number(config.mediaTop ?? CLEAN_REEL_DEFAULTS.mediaTop) + Number(config.mediaHeight ?? CLEAN_REEL_DEFAULTS.mediaHeight) > TEXT_BOTTOM + 120) return "Video terlalu bawah: kurangi posisi atau tinggi video.";
   return null;
 }
 
-/** Where the video goes (export px, even sizes for ffmpeg), its corners, focus and fit. */
-export function cleanReelVideoBox(config: Record<string, any>): { x: number; y: number; w: number; h: number; radius: number; fx: number; fy: number; fit: "cover" | "contain" } {
+/** The media's own size (the media asset's stored width and height), for the "original" shape. */
+export interface CleanReelMedia { width?: number | null; height?: number | null }
+
+/**
+ * Where the video goes (export px, even sizes for ffmpeg), its corners, focus and fit. "original"
+ * needs the media's size; without it the box is 16:9.
+ */
+export function cleanReelVideoBox(config: Record<string, any>, media?: CleanReelMedia | null): { x: number; y: number; w: number; h: number; radius: number; fx: number; fy: number; fit: "cover" | "contain" } {
   const c = resolveCleanReel(config);
-  const h = even(Math.min(c.mediaHeight, H - c.mediaTop - 40));
-  return { x: SIDE, y: Math.round(c.mediaTop), w: even(W - SIDE * 2), h, radius: Math.round(Math.min(c.mediaRadius, h / 2)), fx: c.mediaFocusX, fy: c.mediaFocusY, fit: c.mediaFit };
+  const y = Math.round(c.mediaTop);
+  const full = W - SIDE * 2;
+  const mw = Number(media?.width), mh = Number(media?.height);
+  let x = SIDE, w = even(full), h: number;
+  if (c.mediaShape === "original" && mw > 0 && mh > 0) {
+    // The video's own ratio as large as fits: the page's width, or the room down to the caption.
+    const room = Math.max(300, TEXT_BOTTOM - 150 - y);
+    const width = Math.min(full, room * (mw / mh));
+    w = even(width);
+    h = even(width * (mh / mw));
+    x = Math.round((W - w) / 2);
+  } else if (c.mediaShape === "free") {
+    h = even(Math.min(c.mediaHeight, H - y - 40));
+  } else {
+    h = even(full * 9 / 16);
+  }
+  const shapeFit = c.mediaShape === "original" && mw > 0 && mh > 0 ? "cover" : c.mediaFit;
+  return { x, y, w, h, radius: Math.round(Math.min(c.mediaRadius, h / 2, w / 2)), fx: c.mediaFocusX, fy: c.mediaFocusY, fit: shapeFit };
 }
 
 /** ffmpeg graph: 0 the media, 1 the under layer, 2 the over layer, 3 the rounded mask (with corners). */
-export function cleanReelFilter(config: Record<string, any>): { graph: string; mask: boolean } {
-  return reelBoxFilter(cleanReelVideoBox(config));
+export function cleanReelFilter(config: Record<string, any>, media?: CleanReelMedia | null): { graph: string; mask: boolean } {
+  return reelBoxFilter(cleanReelVideoBox(config, media));
 }
 
 export interface CleanReelRenderInput {
@@ -123,6 +159,8 @@ export interface CleanReelRenderInput {
   part?: "under" | "over" | "all";
   /** "all" only: a still for the video box (a gallery's sample picture). */
   posterUrl?: string;
+  /** The media's size, for the "original" shape. */
+  media?: CleanReelMedia | null;
   logoUrl?: string;
   logoAltUrl?: string;
   brand?: WorkspaceBrand;
@@ -136,7 +174,7 @@ export function renderCleanReelHtml(input: CleanReelRenderInput): string {
   const c = resolveCleanReel(input.config || {});
   const part = input.part || "all";
   const brand = input.brand || EMPTY_BRAND;
-  const box = cleanReelVideoBox(c);
+  const box = cleanReelVideoBox(c, input.media);
   const headline = String(c.headline || "").trim();
   const caption = String(c.subtitle || "").trim();
   const source = String(c.source || "").trim();

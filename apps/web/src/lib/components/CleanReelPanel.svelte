@@ -4,7 +4,7 @@
   import { ui } from "$lib/ui-classes";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { createEventDispatcher } from "svelte";
-  import { CLEAN_REEL_LIMITS, LOGO_CHOICE_LABELS, resolveCleanReel } from "@mokusocial/template-engine";
+  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, LOGO_CHOICE_LABELS, resolveCleanReel, type CleanReelShape } from "@mokusocial/template-engine";
 
   /**
    * Kutipan + Gambar as a reel (clean-reels.ts): its texts (category, quote with or without curly
@@ -14,9 +14,17 @@
   export let value: Record<string, any>;
   /** The caption's headline, offered with "Pakai" like on the other reels. */
   export let aiHeadline = "";
+  /** The chosen media's stored size (Bentuk video "Asli" follows it). */
+  export let media: { width?: number | null; height?: number | null } | null = null;
   const dispatch = createEventDispatcher<{ change: Record<string, any> }>();
   $: c = resolveCleanReel(value);
   function set(patch: Record<string, unknown>) { dispatch("change", { ...value, ...patch }); }
+  $: knownSize = Number(media?.width) > 0 && Number(media?.height) > 0;
+  $: portrait = knownSize && Number(media?.height) > Number(media?.width);
+  /** "Asli" for a vertical video also lifts the box, so the video is not tiny under the quote. */
+  function setShape(shape: CleanReelShape) {
+    set({ mediaShape: shape, ...(shape === "original" && portrait && c.mediaTop > 600 ? { mediaTop: 600 } : {}) });
+  }
   const LOGO_POSITIONS = [{ id: "left", label: "Kiri" }, { id: "center", label: "Tengah" }, { id: "right", label: "Kanan" }];
 </script>
 
@@ -81,16 +89,32 @@
 
 <section class="ins-section" data-task="media">
   <div class="ins-heading"><h3>Kotak video</h3></div>
+  <div class="ins-label">
+    <span id="clean-reel-shape">Bentuk video</span>
+    <div class="seg" role="group" aria-labelledby="clean-reel-shape">
+      {#each CLEAN_REEL_SHAPES as option (option.id)}
+        <button type="button" aria-pressed={c.mediaShape === option.id} on:click={() => setShape(option.id)}>{option.label}</button>
+      {/each}
+    </div>
+    <span class="text-muted-foreground text-xs">
+      {#if c.mediaShape === "16:9"}Selebar halaman, 16:9. Video dengan bentuk lain dipotong sesuai fokus.
+      {:else if c.mediaShape === "original"}{knownSize ? `Mengikuti bentuk video (${media?.width} × ${media?.height}) tanpa dipotong, di tengah halaman.` : "Ukuran video belum diketahui; sementara tampil 16:9."}
+      {:else}Atur tinggi kotak sendiri; video mengisi kotak sesuai fokus.{/if}
+    </span>
+  </div>
   <label class="ins-label">
     <span class="ins-label-row"><span>Posisi video (dari atas)</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaTop)}px</span></span>
     <input type="range" class={ui.range} aria-label="Posisi video" min={CLEAN_REEL_LIMITS.mediaTop.min} max={CLEAN_REEL_LIMITS.mediaTop.max} step="10" value={c.mediaTop} on:input={(event) => set({ mediaTop: event.currentTarget.valueAsNumber })} />
     <span class="text-muted-foreground text-xs">Kutipan selalu berada tepat di atas video, keterangan di bawahnya.</span>
   </label>
+  {#if c.mediaShape === "free"}
   <label class="ins-label">
     <span class="ins-label-row"><span>Tinggi video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaHeight)}px</span></span>
     <input type="range" class={ui.range} aria-label="Tinggi video" min={CLEAN_REEL_LIMITS.mediaHeight.min} max={CLEAN_REEL_LIMITS.mediaHeight.max} step="8" value={c.mediaHeight} on:input={(event) => set({ mediaHeight: event.currentTarget.valueAsNumber })} />
     <span class="text-muted-foreground text-xs">512 px = 16:9 selebar halaman.</span>
   </label>
+  {/if}
+  {#if c.mediaShape !== "original" || !knownSize}
   <div class="ins-label">
     <span id="clean-reel-fit">Framing video</span>
     <div class="seg" role="group" aria-labelledby="clean-reel-fit">
@@ -105,6 +129,7 @@
         <input type="range" class={ui.range} aria-label={label} min="0" max="100" value={Number(c[key])} on:input={(event) => set({ [key]: event.currentTarget.valueAsNumber })} />
       </label>
     {/each}
+  {/if}
   {/if}
   <label class="ins-label" data-task-adv>
     <span class="ins-label-row"><span>Sudut video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaRadius)}px</span></span>

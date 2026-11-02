@@ -1133,7 +1133,7 @@
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isCleanReel(config.layoutStyle)}
-          <CleanReelPanel value={config} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <CleanReelPanel value={config} {aiHeadline} media={currentAsset ? { width: currentAsset.width, height: currentAsset.height } : null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isReelsDesign(config.layoutStyle)}
           <ReelsDesignPanel value={config} outputId={output?.id} contentId={content?.id} assetId={currentAsset?.id ?? null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}

@@ -17,7 +17,10 @@ describe("Kutipan + Gambar as a reel", () => {
   });
 
   it("fills its design with Kutipan's defaults and keeps values in range", () => {
-    expect(resolveCleanReel({})).toMatchObject({ layoutStyle: CLEAN_REELS_SLUG, backgroundColor: "#FFFFFF", quoteMarks: true, mediaTop: 860, mediaHeight: 512, mediaRadius: 20, mediaFit: "cover" });
+    expect(resolveCleanReel({})).toMatchObject({ layoutStyle: CLEAN_REELS_SLUG, backgroundColor: "#FFFFFF", quoteMarks: true, mediaShape: "16:9", mediaTop: 860, mediaHeight: 512, mediaRadius: 20, mediaFit: "cover" });
+    // A height someone changed before the shape choice stays ("free").
+    expect(resolveCleanReel({ mediaHeight: 700 }).mediaShape).toBe("free");
+    expect(validateCleanReel({ mediaShape: "kotak" })).toBe("Bentuk video tidak dikenal.");
     expect(resolveCleanReel({ mediaHeight: 5000, logoVariant: "lain", backgroundColor: "merah" })).toMatchObject({ mediaHeight: 1000, logoVariant: "mokultur", backgroundColor: "#FFFFFF" });
     expect(validateCleanReel({ mediaTop: 760, mediaHeight: 512, quoteMarks: false })).toBeNull();
     expect(validateCleanReel({ mediaHeight: 50 })).toBe("Tinggi video harus 300–1000.");
@@ -26,16 +29,29 @@ describe("Kutipan + Gambar as a reel", () => {
   });
 
   it("puts the video in a fixed box (even sizes) and rounds it with a mask", () => {
-    expect(cleanReelVideoBox({})).toEqual({ x: 86, y: 860, w: 908, h: 512, radius: 20, fx: 50, fy: 50, fit: "cover" });
+    expect(cleanReelVideoBox({})).toEqual({ x: 86, y: 860, w: 908, h: 510, radius: 20, fx: 50, fy: 50, fit: "cover" });
     const { graph, mask } = cleanReelFilter({ mediaFocusX: 30 });
     expect(mask).toBe(true);
-    expect(graph).toContain("crop=908:512:(iw-908)*0.3000");
+    expect(graph).toContain("crop=908:510:(iw-908)*0.3000");
     expect(graph).toContain("[under][vid]overlay=86:860");
     expect(cleanReelFilter({ mediaRadius: 0 }).mask).toBe(false);
     const args = cleanReelFfmpegArgs("/in.mp4", true, { under: "/u.png", over: "/o.png", mask: "/m.png" }, "/out.mp4", {}, 12.5, 20, "veryfast");
     // Inputs in the graph's order: media, under, over, mask (after the usual resource limits).
     expect(args.flatMap((arg, i) => (args[i - 1] === "-i" ? [arg] : []))).toEqual(["/in.mp4", "/u.png", "/o.png", "/m.png"]);
     expect(args).toContain("12.5");
+  });
+
+  it("shapes the box 16:9, like the video itself (centred, as large as fits) or to a set height", () => {
+    const vertical = { width: 1080, height: 1920 };
+    expect(cleanReelVideoBox({ mediaShape: "original", mediaTop: 600 }, vertical)).toMatchObject({ x: 323, y: 600, w: 434, h: 770 });
+    expect(cleanReelVideoBox({ mediaShape: "original" }, { width: 1920, height: 1080 })).toMatchObject({ w: 906, h: 510 });
+    // Without the media's size the box stays 16:9; "free" takes the height.
+    expect(cleanReelVideoBox({ mediaShape: "original" }, null)).toMatchObject({ x: 86, w: 908, h: 510 });
+    expect(cleanReelVideoBox({ mediaShape: "free", mediaHeight: 700 })).toMatchObject({ w: 908, h: 700 });
+    // The render captures the same box: the frame and the caption follow it.
+    const over = renderCleanReelHtml({ config: { mediaShape: "original", mediaTop: 600, mediaBorder: 4, subtitle: "Keterangan" }, part: "over", media: vertical });
+    expect(over).toContain(`left:${+(323 / 10.8).toFixed(4)}cqw;top:${+(600 / 10.8).toFixed(4)}cqw;width:${+(434 / 10.8).toFixed(4)}cqw;height:${+(770 / 10.8).toFixed(4)}cqw`);
+    expect(cleanReelFilter({ mediaShape: "original", mediaTop: 600 }, vertical).graph).toContain("[under][vid]overlay=323:600");
   });
 
   it("draws the page colour under the video and everything else over it", () => {

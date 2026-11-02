@@ -24,8 +24,10 @@
   const workspaceBrand = useWorkspaceBrand();
   const brandInput = $derived(brandEditorialInput($workspaceBrand));
   const resolved = $derived(resolveCleanReel(config));
-  const box = $derived(cleanReelVideoBox(config));
-  const overHtml = $derived(withLiveBody(linkEmbeddedFonts(renderCleanReelHtml({ config, part: "over", brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl }))));
+  // The media asset's stored size, as the renderer reads it (Bentuk video "Asli").
+  const media = $derived(asset ? { width: asset.width, height: asset.height } : null);
+  const box = $derived(cleanReelVideoBox(config, media));
+  const overHtml = $derived(withLiveBody(linkEmbeddedFonts(renderCleanReelHtml({ config, part: "over", media, brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl }))));
   // The attribute keeps the first document; liveDocument brings later ones into the frame.
   const overSrc = untrack(() => overHtml);
 
