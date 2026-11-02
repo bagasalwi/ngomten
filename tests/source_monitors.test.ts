@@ -406,6 +406,21 @@ describe("source-monitor.poll job", () => {
     return { ...memory, contents, deps, advance(ms: number) { clock = new Date(clock.getTime() + ms); } };
   }
 
+  it("a workspace whose Sumber otomatis switch is off: its monitors are skipped and not scheduled; on again, they run", async () => {
+    const monitor = { ...baseMonitor(), workspaceId: "ws_off" } as SourceMonitor;
+    let pausedSet = new Set(["ws_off"]);
+    const h = harness([monitor], () => [item("a", 30, start)]);
+    h.store.pausedWorkspaces = async () => pausedSet;
+    const off = await runSourceMonitorPoll(h.deps);
+    expect(off.results).toEqual([]);
+    expect(off.nextPollAt).toBeNull();
+    expect(monitor.lastCheckedAt).toBeNull();
+    pausedSet = new Set();
+    const on = await runSourceMonitorPoll(h.deps);
+    expect(on.results).toHaveLength(1);
+    expect(monitor.lastCheckedAt).toEqual(start);
+  });
+
   it("primes on the first run, then creates only new items up to maxPerRun", async () => {
     const monitor = baseMonitor();
     let feed = [item("old1", 30, start), item("old2", 40, start)];

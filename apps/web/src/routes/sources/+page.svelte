@@ -17,6 +17,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Switch } from "$lib/components/ui/switch/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
   import { cn } from "$lib/utils.js";
   import { OUTPUT_FORMATS, templatesForFormat, type OutputRequest } from "$lib/output-formats";
@@ -197,6 +198,28 @@
     }
   }
 
+  // The workspace switch: off stops every check (monitors keep their own Jeda/Lanjutkan state).
+  let paused = $state(false);
+  $effect(() => { paused = Boolean(data.paused); });
+  let switching = $state(false);
+  async function setPaused(next: boolean) {
+    switching = true;
+    const before = paused;
+    paused = next;
+    try {
+      const response = await fetch("/api/source-monitors/pause", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paused: next }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Sakelar gagal diubah.");
+      paused = Boolean(payload.paused);
+      toast.success(paused ? "Sumber otomatis dimatikan. Tidak ada sumber yang dicek sampai dinyalakan lagi." : "Sumber otomatis dinyalakan. Sumber dicek lagi sesuai jadwalnya.");
+    } catch (error) {
+      paused = before;
+      toast.error(error instanceof Error ? error.message : "Sakelar gagal diubah.");
+    } finally {
+      switching = false;
+    }
+  }
+
   async function toggleActive(monitor: Monitor) {
     busyId = monitor.id;
     try {
@@ -243,9 +266,21 @@
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Sumber otomatis" description="Pantau channel, feed, dan akun. Post baru masuk ke Content sebagai Draft lengkap dengan media dan caption AI.">
     {#snippet actions()}
+      <label class="flex items-center gap-2 text-sm font-medium" data-testid="sources-switch">
+        <Switch checked={!paused} onCheckedChange={(checked) => void setPaused(!checked)} disabled={switching || Boolean(data.setupError)} aria-label="Sumber otomatis" />
+        <span>{paused ? "Mati" : "Aktif"}</span>
+      </label>
       <Button onclick={openCreate} disabled={Boolean(data.setupError)}><Icon name="plus" />Tambah sumber</Button>
     {/snippet}
   </PageHeader>
+
+  {#if paused && !data.setupError}
+    <Alert.Root data-testid="sources-paused">
+      <Icon name="pause" />
+      <Alert.Title>Sumber otomatis dimatikan</Alert.Title>
+      <Alert.Description>Tidak ada sumber yang dicek dan tidak ada draft sumber baru yang masuk. Daftar sumber dan Draft sumber yang sudah ada tetap bisa dipakai. Nyalakan sakelar di atas untuk melanjutkan sesuai jadwal masing-masing.</Alert.Description>
+    </Alert.Root>
+  {/if}
 
   {#if data.setupError}
     <Alert.Root class="border-amber-500/50"><Icon name="alert-triangle" /><Alert.Description>{data.setupError}</Alert.Description></Alert.Root>

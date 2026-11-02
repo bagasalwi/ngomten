@@ -4,7 +4,7 @@
  * combines both. Everything that touches the database goes through SourceMonitorStore so
  * tests can run against an in-memory store.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema, pausedSourceMonitorWorkspaces } from "@mokusocial/database";
 import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { groupDrafts } from "./source-drafts-group";
 import { findDraftTopics, type TopicOptions } from "./source-drafts-topics";
@@ -44,6 +44,8 @@ export interface SourceMonitorStore {
   pruneCompletedPollJobs(before: Date): Promise<void>;
   /** Draft sumber housekeeping after a poll: old drafts set aside, same stories grouped. */
   tidyDrafts?(now: Date): Promise<void>;
+  /** Workspaces whose "Sumber otomatis" switch is off: their monitors are not checked. */
+  pausedWorkspaces?(): Promise<Set<string>>;
 }
 
 /** Seconds between poll runs when nothing is due sooner. */
@@ -176,6 +178,8 @@ export function createSourceMonitorStore(database = db): SourceMonitorStore {
         lt(schema.jobs.createdAt, before),
       ));
     },
+    // The "Sumber otomatis" switch per workspace (app_settings): off means none of its monitors run.
+    pausedWorkspaces: () => pausedSourceMonitorWorkspaces(),
     async tidyDrafts(now) {
       const workspaces = await database.selectDistinct({ id: schema.sourceMonitors.workspaceId }).from(schema.sourceMonitors);
       for (const { id } of workspaces) await tidySourceDrafts(id, now, database);
@@ -225,9 +229,11 @@ export async function getSourceMonitor(id: string, workspaceId: string, database
 
 /** Whether any workspace has an active monitor: the poll chain runs for all of them together. */
 export async function nextPollForAllWorkspaces(now: Date, database = db) {
-  const active = await database.select({ isActive: schema.sourceMonitors.isActive, nextCheckAt: schema.sourceMonitors.nextCheckAt })
+  const active = await database.select({ workspaceId: schema.sourceMonitors.workspaceId, isActive: schema.sourceMonitors.isActive, nextCheckAt: schema.sourceMonitors.nextCheckAt })
     .from(schema.sourceMonitors).where(eq(schema.sourceMonitors.isActive, true));
-  return nextPollAt(active, now);
+  // Workspaces with "Sumber otomatis" switched off need no poll.
+  const paused = await pausedSourceMonitorWorkspaces().catch(() => new Set<string>());
+  return nextPollAt(active.filter((monitor) => !paused.has(monitor.workspaceId)), now);
 }
 
 export async function recentSourceMonitorItems(monitorId: string, limit = 10, database = db) {

@@ -124,8 +124,10 @@ export async function runSourceMonitorPoll(deps: SourceMonitorPollDeps): Promise
   const startedAt = deps.now();
   const results: MonitorCheckResult[] = [];
   let next: Date | null = null;
+  // Monitors of a workspace whose "Sumber otomatis" switch is off wait (their own state stays).
+  const paused = deps.store.pausedWorkspaces ? await deps.store.pausedWorkspaces() : new Set<string>();
   try {
-    const due = selectDueMonitors(await deps.store.listActiveMonitors(), startedAt);
+    const due = selectDueMonitors((await deps.store.listActiveMonitors()).filter((monitor) => !paused.has(monitor.workspaceId)), startedAt);
     for (const monitor of due) {
       const checked = await checkSourceMonitor(monitor, deps);
       results.push(checked);
@@ -133,7 +135,7 @@ export async function runSourceMonitorPoll(deps: SourceMonitorPollDeps): Promise
     }
   } finally {
     // Always reschedule from the stored state, so edits made during the run are respected.
-    next = nextPollAt(await deps.store.listActiveMonitors(), deps.now());
+    next = nextPollAt((await deps.store.listActiveMonitors()).filter((monitor) => !paused.has(monitor.workspaceId)), deps.now());
     if (next) await ensureSourceMonitorPoll(deps.store, next);
     await deps.store.pruneCompletedPollJobs(new Date(startedAt.getTime() - COMPLETED_POLL_RETENTION_MS));
     // Draft sumber housekeeping: old drafts set aside, the same story from several sites grouped.
