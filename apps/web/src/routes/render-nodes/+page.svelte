@@ -24,6 +24,18 @@
   // Empty until chosen: `picked` then falls back to the first build (the list can change on refresh).
   let pickedFile = $state("");
   const picked = $derived(data.downloads.find((item) => item.file === pickedFile) ?? data.downloads[0] ?? null);
+  // "Unduh program" downloads the build for this computer when it can tell (Windows, Linux x64);
+  // a Mac (Apple Silicon or Intel?) and phones jump to the table.
+  let thisOs = $state<"windows" | "linux" | null>(null);
+  $effect(() => {
+    const ua = navigator.userAgent;
+    thisOs = /Windows/i.test(ua) ? "windows" : /Linux/i.test(ua) && !/Android/i.test(ua) ? "linux" : null;
+  });
+  const mine = $derived(thisOs ? data.downloads.find((item) => item.os === thisOs && item.arch === "x64") ?? null : null);
+  // A large file starts quietly in the browser's download list; say so, and that an .exe may be held.
+  const downloadStarted = (item: { size: number; os: string }) => toast.info(`Unduhan ${size(item.size)} dimulai: lihat daftar unduhan browser.`, {
+    description: item.os === "windows" ? "Kalau browser menahannya (\"jarang diunduh\"), buka daftar unduhan lalu pilih Simpan / Keep." : undefined,
+  });
   const connectCommand = $derived((token: string) => picked ? `${picked.file.endsWith(".exe") ? `.\\${picked.file}` : `./${picked.file}`} --connect ${data.serverUrl} ${token}` : "");
   const STATE: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
     online: { label: "Menyala", variant: "default" }, paused: { label: "Jeda", variant: "secondary" },
@@ -76,7 +88,11 @@
   <PageHeader title="Mesin render">
     {#snippet description()}Komputer yang meng-encode video untuk server lewat program Mokusocial Render (Windows, macOS, Linux). Selama ada mesin yang menyala, encode video diserahkan ke sana; kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan. Hasilnya sama persis.{/snippet}
     {#snippet actions()}
-      <Button variant="outline" href="#unduh"><Icon name="download" />Unduh program</Button>
+      {#if mine}
+        <Button variant="outline" href={`/api/render-nodes/download/${mine.file}`} download={mine.file} onclick={() => downloadStarted(mine)}><Icon name="download" />Unduh untuk {mine.os === "windows" ? "Windows" : "Linux"}</Button>
+      {:else}
+        <Button variant="outline" href="#unduh"><Icon name="download" />Unduh program</Button>
+      {/if}
       <Button onclick={() => { created = null; addOpen = true; }}><Icon name="plus" />Tambah mesin</Button>
     {/snippet}
   </PageHeader>
@@ -126,7 +142,7 @@
               <Table.Cell class="text-muted-foreground hidden tabular-nums sm:table-cell">v{item.version}</Table.Cell>
               <Table.Cell class="hidden md:table-cell"><code class="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{data.ffmpegInstall[item.os]}</code></Table.Cell>
               <Table.Cell class="text-right tabular-nums">{size(item.size)}</Table.Cell>
-              <Table.Cell class="text-right"><Button size="sm" variant="outline" href={`/api/render-nodes/download/${item.file}`} download={item.file}><Icon name="download" />Unduh</Button></Table.Cell>
+              <Table.Cell class="text-right"><Button size="sm" variant="outline" href={`/api/render-nodes/download/${item.file}`} download={item.file} onclick={() => downloadStarted(item)}><Icon name="download" />Unduh</Button></Table.Cell>
             </Table.Row>
           {/each}
         </Table.Body>
