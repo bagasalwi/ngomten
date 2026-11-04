@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process";
+import { spawnTool } from "@mokusocial/shared/src/platform";
 
 export interface BoundedProcessOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
-  /** Run under `nice -n <value>` so renders and the web app keep priority. */
+  /** Lower priority (like `nice -n <value>`) so renders and the web app keep priority. */
   niceness?: number;
 }
 
@@ -19,10 +19,9 @@ export function processTimeoutMs(env: Record<string, string | undefined> = proce
  */
 export function runBoundedProcess(command: string, args: string[], options: BoundedProcessOptions = {}): Promise<string> {
   const timeoutMs = options.timeoutMs ?? processTimeoutMs();
-  const [bin, argv] = options.niceness ? ["nice", ["-n", String(options.niceness), command, ...args]] : [command, args];
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) return reject(new Error(`${command} dibatalkan`));
-    const proc = spawn(bin, argv, { stdio: ["ignore", "pipe", "pipe"] });
+    const proc = spawnTool(command, args, { stdio: ["ignore", "pipe", "pipe"], niceness: options.niceness });
     let stdout = "";
     let stderr = "";
     let failure: Error | undefined;
@@ -34,10 +33,10 @@ export function runBoundedProcess(command: string, args: string[], options: Boun
     timeout.unref?.();
     const onAbort = () => stop("dibatalkan");
     options.signal?.addEventListener("abort", onAbort, { once: true });
-    proc.stdout.on("data", chunk => {
+    proc.stdout!.on("data", chunk => {
       if (stdout.length < 1024 * 1024) stdout += chunk.toString();
     });
-    proc.stderr.on("data", chunk => {
+    proc.stderr!.on("data", chunk => {
       stderr = (stderr + chunk.toString()).slice(-8_000);
     });
     const cleanup = () => {

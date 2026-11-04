@@ -1,12 +1,18 @@
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
+import { appDataDir, exeName, isWindows } from "@mokusocial/shared/src/platform";
 import { parseWhisperCppJson, type ParsedTranscript } from "./parse";
 import { runBoundedProcess } from "./process";
 
-/** Where scripts/setup-whisper.sh installs whisper.cpp and its models. */
-export const WHISPER_DATA_DIR = path.join(os.homedir(), ".local/share/mokusocial");
-export const DEFAULT_WHISPER_BIN = path.join(WHISPER_DATA_DIR, "whisper.cpp/build/bin/whisper-cli");
+/**
+ * Where whisper.cpp and its models live: ~/.local/share/mokusocial on the server
+ * (scripts/setup-whisper.sh builds it there), %LOCALAPPDATA%\Mokusocial on Windows, where the
+ * desktop app unpacks its Vulkan build to tools\whisper.
+ */
+export const WHISPER_DATA_DIR = appDataDir();
+export const DEFAULT_WHISPER_BIN = isWindows
+  ? path.join(WHISPER_DATA_DIR, "tools", "whisper", exeName("whisper-cli"))
+  : path.join(WHISPER_DATA_DIR, "whisper.cpp/build/bin/whisper-cli");
 export const DEFAULT_WHISPER_MODELS_DIR = path.join(WHISPER_DATA_DIR, "models");
 /** Preference when no model is configured: small is the measured accuracy/speed sweet spot on 2 vCPU. */
 const AUTO_MODELS = ["small", "base"];
@@ -46,7 +52,7 @@ export async function listLocalWhisperModels(env: Record<string, string | undefi
 export async function resolveWhisperLocal(localModel: string, env: Record<string, string | undefined> = process.env): Promise<WhisperLocalSetup> {
   const bin = env.WHISPER_CPP_BIN || DEFAULT_WHISPER_BIN;
   if (!(await exists(bin))) {
-    throw new Error(`whisper.cpp belum terpasang (${bin} tidak ditemukan). Jalankan scripts/setup-whisper.sh atau set WHISPER_CPP_BIN.`);
+    throw new Error(`whisper.cpp belum terpasang (${bin} tidak ditemukan). ${isWindows ? "Pasang lewat Mokusocial Desktop → Diagnostik" : "Jalankan scripts/setup-whisper.sh"} atau set WHISPER_CPP_BIN.`);
   }
   const requestedThreads = Number(env.WHISPER_THREADS ?? 2);
   const threads = Number.isInteger(requestedThreads) && requestedThreads >= 1 ? Math.min(requestedThreads, 16) : 2;

@@ -5,7 +5,6 @@
  * Waits while a render of the content runs, and keeps the original when the copy would not be at
  * least 15% smaller. The result is recorded in metadata.slim.
  */
-import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +14,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
 import { mediaProcessingService } from "@mokusocial/media-processing";
+import { removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 
 export const SLIM_SHORT_SIDE = 720;
 /** The copy must save at least this share of the original, else the original stays. */
@@ -44,9 +44,9 @@ export const slimKey = (storageKey: string) => `${storageKey.replace(/\.[^./]+$/
 function runFfmpeg(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     // Lower priority than renders and the web server: this is housekeeping.
-    const child = spawn("nice", ["-n", "15", process.env.FFMPEG_PATH || "ffmpeg", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawnTool(toolPath("ffmpeg"), args, { stdio: ["ignore", "ignore", "pipe"], niceness: 15 });
     let stderr = "";
-    child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-2000); });
+    child.stderr!.on("data", (chunk) => { stderr = (stderr + chunk).slice(-2000); });
     child.on("error", reject);
     child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${stderr.trim().split("\n").pop() || ""}`))));
   });
@@ -58,7 +58,7 @@ async function materialize(storage: StorageProvider, storageKey: string) {
   const filePath = path.join(dir, path.basename(storageKey) || "source.mp4");
   const { body } = await storage.getStream(storageKey);
   await pipeline(body, createWriteStream(filePath));
-  return { filePath, cleanup: () => fs.rm(dir, { recursive: true, force: true }) };
+  return { filePath, cleanup: () => removeDir(dir) };
 }
 
 /** True while a render of this content is queued or running (its source must not change under it). */
@@ -110,7 +110,7 @@ export async function slimSourceVideo(assetId: string, storage: StorageProvider 
     state = { status: "failed", at, error: String(error?.message || error).slice(0, 300) };
   } finally {
     await source.cleanup().catch(() => {});
-    await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
+    await removeDir(workDir).catch(() => {});
   }
   const nextMetadata: Record<string, any> = { ...metadata, slim: state };
   if (state.status === "done") nextMetadata.browserPreview = { status: "native", codec: "h264" };

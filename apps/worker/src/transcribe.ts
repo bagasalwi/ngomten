@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { and, asc, eq } from "drizzle-orm";
 import type { MediaTranscribePayload, Transcript } from "@mokusocial/shared";
 import { speechTranscriptId } from "@mokusocial/transcription";
+import { removeDir } from "@mokusocial/shared/src/platform";
 
 /** Media asset fields the handler needs. */
 export interface TranscribableAsset {
@@ -147,7 +148,7 @@ export async function createTranscribeDeps(): Promise<TranscribeDeps> {
       const filePath = path.join(dir, `source${path.extname(asset.originalFilename || "") || ".mp4"}`);
       const { body } = await storage.getStream(asset.storageKey);
       await pipeline(body, createWriteStream(filePath));
-      return { filePath, cleanup: () => fs.rm(dir, { recursive: true, force: true }) };
+      return { filePath, cleanup: () => removeDir(dir) };
     },
     transcribe: (filePath, opts) => transcribeMedia(filePath, opts),
     log: message => console.log(message),

@@ -5,9 +5,9 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider, type StorageProvider } from "@mokusocial/storage";
 import { cropDetectArgs, frameExtractArgs, parseCropDetect, planFrameWindows } from "@mokusocial/media-processing";
-import { spawn } from "node:child_process";
 import { copyStoredMediaToFile } from "../../video-renderer/src/source-file";
 import { runRenderProcess } from "../../video-renderer/src/process";
+import { removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 
 export interface VideoAssetLike {
   id: string;
@@ -66,7 +66,7 @@ export async function ensureVideoFrames(contentId: string, video: VideoAssetLike
     if (frames.length) await deps.saveFrames(contentId, video.id, frames);
     return frames.map((frame) => frame.id);
   } finally {
-    await fs.rm(dir, { recursive: true, force: true });
+    await removeDir(dir);
   }
 }
 
@@ -79,15 +79,15 @@ export function defaultFrameDeps(storage: StorageProvider = getStorageProvider()
     },
     copyVideo: (key, destination) => copyStoredMediaToFile(storage, key, destination),
     async runFfmpeg(args) {
-      await runRenderProcess("nice", ["-n", "10", "ffmpeg", ...args], { timeoutMs: 120_000 });
+      await runRenderProcess("ffmpeg", args, { timeoutMs: 120_000, niceness: 10 });
     },
     detectCrop(input, durationSeconds) {
       // Sample the middle of the video, where letterboxing is stable (intros may differ).
       const start = Math.max(0, durationSeconds / 2 - 3);
       return new Promise((resolve) => {
-        const proc = spawn("nice", ["-n", "10", "ffmpeg", ...cropDetectArgs(input, start)], { stdio: ["ignore", "ignore", "pipe"] });
+        const proc = spawnTool(toolPath("ffmpeg"), cropDetectArgs(input, start), { stdio: ["ignore", "ignore", "pipe"], niceness: 10 });
         let stderr = "";
-        proc.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-20_000); });
+        proc.stderr!.on("data", (chunk) => { stderr = (stderr + chunk).slice(-20_000); });
         const timer = setTimeout(() => proc.kill("SIGKILL"), 60_000);
         proc.on("close", async () => {
           clearTimeout(timer);

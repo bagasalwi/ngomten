@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -25,9 +25,9 @@ export function thumbnailArgs(input: string, output: string, kind: "video" | "im
 
 function run(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.FFMPEG_PATH || "ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawnTool(toolPath("ffmpeg"), args, { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
-    child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-1000); });
+    child.stderr!.on("data", (chunk) => { stderr = (stderr + chunk).slice(-1000); });
     child.on("error", reject);
     child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${stderr.trim()}`))));
   });

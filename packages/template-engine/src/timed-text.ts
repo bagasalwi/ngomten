@@ -341,8 +341,13 @@ export function buildAssDocument(lines: TimedLine[], styleInput: Partial<TimedTe
   return [...header, ...events, ""].join("\n");
 }
 
-/** ffmpeg filter that burns an ASS file in; escape the path for the filtergraph. */
+/**
+ * ffmpeg filter that burns an ASS file in; escape the path for the filtergraph. A Windows path
+ * ("C:\\tmp\\x.ass", Mokusocial Desktop) gets forward slashes first, which ffmpeg accepts and which
+ * need no escaping; POSIX paths are only escaped. (Browser-safe: no node imports here.)
+ */
 export function assFilter(assPath: string, fontsDir?: string): string {
-  const escape = (value: string) => value.replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'");
+  const escape = (value: string) => (/^[A-Za-z]:[\\/]/.test(value) ? value.replace(/\\/g, "/") : value)
+    .replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'");
   return `ass='${escape(assPath)}'${fontsDir ? `:fontsdir='${escape(fontsDir)}'` : ""}`;
 }

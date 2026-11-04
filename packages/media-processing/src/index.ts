@@ -1,5 +1,5 @@
 import { sourcePostFromFxtwitter, type SourcePost } from "@mokusocial/shared/src/source-post";
-import { spawn } from "node:child_process";
+import { isWindows, killTree, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -108,8 +108,21 @@ export function ytDlpImpersonateArgs(env: Record<string, string | undefined> = p
 }
 
 export function ytDlpPath(): string {
-  const paths = [process.env.YT_DLP_PATH, path.resolve(process.cwd(), ".tools/yt-dlp-2026.08.19"), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
+  // YT_DLP_PATH or the desktop app's yt-dlp.exe first (platform layer), then the server's copies.
+  const resolved = toolPath("yt-dlp");
+  if (resolved !== "yt-dlp") return resolved;
+  const paths = [path.resolve(process.cwd(), ".tools/yt-dlp-2026.08.19"), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
   return paths.find((candidate) => candidate && (candidate === "yt-dlp" || fsSync.existsSync(candidate))) || "yt-dlp";
+}
+
+/**
+ * The JavaScript runtime yt-dlp uses for YouTube/TikTok challenges (`--js-runtimes`): YT_DLP_JS_RUNTIME,
+ * else the server's /usr/bin/node, else (Windows desktop, no Node installed) the bun.exe running this app.
+ */
+export function ytDlpJsRuntime(env: Record<string, string | undefined> = process.env): string {
+  if (env.YT_DLP_JS_RUNTIME) return env.YT_DLP_JS_RUNTIME;
+  if (!isWindows && fsSync.existsSync("/usr/bin/node")) return "node:/usr/bin/node";
+  return /bun(\.exe)?$/i.test(process.execPath) ? `bun:${process.execPath}` : "node";
 }
 
 export class MediaProcessingService {
@@ -129,7 +142,7 @@ export class MediaProcessingService {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-video-"));
     const cleanup = () => fs.rm(tempDir, { recursive: true, force: true });
     const binary = ytDlpPath();
-    const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", "node:/usr/bin/node", ...ytDlpImpersonateArgs()];
+    const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", ytDlpJsRuntime(), ...ytDlpImpersonateArgs()];
     try {
       const metadataOutput = await this.runBoundedYtDlp(binary, [
         ...commonArgs, "--dump-single-json", "--skip-download", url,
@@ -189,15 +202,13 @@ export class MediaProcessingService {
 
   private runBoundedYtDlp(binary: string, args: string[], tempDir: string, timeoutMs: number): Promise<string> {
     return new Promise((resolve, reject) => {
-      const proc = spawn(binary, args, { detached: true });
+      const proc = spawnTool(binary, args, { group: true });
       let stdout = "";
       let stderr = "";
       let limitError = "";
       const stop = (reason: string) => {
         limitError = reason;
-        if (proc.pid) {
-          try { process.kill(-proc.pid, "SIGKILL"); } catch { proc.kill("SIGKILL"); }
-        }
+        killTree(proc);
       };
       const timeout = setTimeout(() => stop("Unduhan video melewati batas waktu."), timeoutMs);
       const sizeCheck = setInterval(async () => {
@@ -208,11 +219,11 @@ export class MediaProcessingService {
         } catch { /* A completed download may remove temporary fragments. */ }
       }, 2000);
       const finish = () => { clearTimeout(timeout); clearInterval(sizeCheck); };
-      proc.stdout.on("data", (chunk) => {
+      proc.stdout!.on("data", (chunk) => {
         stdout += chunk.toString();
         if (stdout.length > 8 * 1024 * 1024) stop("Metadata video terlalu besar.");
       });
-      proc.stderr.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-16_000); });
+      proc.stderr!.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-16_000); });
       proc.on("error", (error) => { finish(); reject(error); });
       proc.on("close", (code) => {
         finish();
@@ -489,7 +500,7 @@ export class MediaProcessingService {
 
     try {
       try {
-        const output = await this.runCommand(process.env.FFPROBE_PATH || ffprobeInstaller.path || "ffprobe", [
+        const output = await this.runCommand(toolPath("ffprobe") === "ffprobe" ? ffprobeInstaller.path || "ffprobe" : toolPath("ffprobe"), [
           "-v", "error", "-print_format", "json", "-show_format", "-show_streams", filePath,
         ]);
         return this.parseFfprobeOutput(JSON.parse(output), filePath);
@@ -662,12 +673,12 @@ export class MediaProcessingService {
 
   private runCommand(cmd: string, args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
-      const proc = spawn(cmd, args);
+      const proc = spawnTool(cmd === "ffmpeg" || cmd === "ffprobe" ? toolPath(cmd) : cmd, args);
       let stdout = "";
       let stderr = "";
 
-      proc.stdout.on("data", (data) => (stdout += data.toString()));
-      proc.stderr.on("data", (data) => (stderr += data.toString()));
+      proc.stdout!.on("data", (data) => (stdout += data.toString()));
+      proc.stderr!.on("data", (data) => (stderr += data.toString()));
 
       proc.on("close", (code) => {
         if (code === 0) {

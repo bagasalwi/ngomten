@@ -6,7 +6,7 @@ import type { MonitorOutputRequest } from "@mokusocial/source-adapters";
  * `source-monitor.poll`: a self-rescheduling job that checks due source monitors, creates
  * Draft content for new items and keeps exactly one pending poll job while any monitor is active.
  */
-import { spawn } from "node:child_process";
+import { killTree, spawnTool } from "@mokusocial/shared/src/platform";
 import {
   contentEngine,
   createSourceMonitorStore,
@@ -154,17 +154,17 @@ export async function bootstrapSourceMonitorPoll(store: SourceMonitorStore = cre
 /** Runs yt-dlp with a hard timeout and an output cap; resolves stdout. */
 export function runYtDlp(args: string[], timeoutMs = 90_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(ytDlpPath(), args, { detached: true });
+    const proc = spawnTool(ytDlpPath(), args, { group: true });
     let stdout = "";
     let stderr = "";
     let stopped = "";
     const stop = (reason: string) => {
       stopped = reason;
-      if (proc.pid) { try { process.kill(-proc.pid, "SIGKILL"); } catch { proc.kill("SIGKILL"); } }
+      killTree(proc);
     };
     const timer = setTimeout(() => stop("yt-dlp melewati batas waktu."), timeoutMs);
-    proc.stdout.on("data", (chunk) => { stdout += chunk.toString(); if (stdout.length > 8 * 1024 * 1024) stop("Output yt-dlp terlalu besar."); });
-    proc.stderr.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-8000); });
+    proc.stdout!.on("data", (chunk) => { stdout += chunk.toString(); if (stdout.length > 8 * 1024 * 1024) stop("Output yt-dlp terlalu besar."); });
+    proc.stderr!.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-8000); });
     proc.on("error", (error) => { clearTimeout(timer); reject(error); });
     proc.on("close", (code) => {
       clearTimeout(timer);

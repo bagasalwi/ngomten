@@ -3,7 +3,6 @@
  * Runs from the main worker lane in the background: one video at a time, newest first, and each
  * video is handled once (metadata.browserPreview records native / ready / failed).
  */
-import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +12,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
 import { browserPreviewArgs, browserPreviewKey, mediaProcessingService, needsBrowserPreview, type BrowserPreviewState } from "@mokusocial/media-processing";
+import { removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 
 type Asset = { id: string; storageKey: string; metadata: any };
 
@@ -46,7 +46,7 @@ export async function ensureBrowserPreview(asset: Asset, deps: BrowserPreviewDep
     state = { status: "failed", ...(codec ? { codec } : {}), error: String(error?.message || error).slice(0, 300), at: new Date().toISOString() };
   } finally {
     await source.cleanup().catch(() => {});
-    await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
+    await removeDir(workDir).catch(() => {});
   }
   await deps.save(asset.id, state);
   return state;
@@ -55,9 +55,9 @@ export async function ensureBrowserPreview(asset: Asset, deps: BrowserPreviewDep
 function runFfmpeg(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     // Lower priority than renders and the web server; previews are not urgent.
-    const child = spawn("nice", ["-n", "10", process.env.FFMPEG_PATH || "ffmpeg", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawnTool(toolPath("ffmpeg"), args, { stdio: ["ignore", "ignore", "pipe"], niceness: 10 });
     let stderr = "";
-    child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-2000); });
+    child.stderr!.on("data", (chunk) => { stderr = (stderr + chunk).slice(-2000); });
     child.on("error", reject);
     child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${stderr.trim().split("\n").pop() || ""}`))));
   });
@@ -74,7 +74,7 @@ export function defaultBrowserPreviewDeps(storage: StorageProvider = getStorageP
       const filePath = path.join(dir, path.basename(asset.storageKey) || "source.mp4");
       const { body } = await storage.getStream(asset.storageKey);
       await pipeline(body, createWriteStream(filePath));
-      return { filePath, cleanup: () => fs.rm(dir, { recursive: true, force: true }) };
+      return { filePath, cleanup: () => removeDir(dir) };
     },
     async save(assetId, state) {
       const [row] = await db.select({ metadata: schema.mediaAssets.metadata }).from(schema.mediaAssets).where(eq(schema.mediaAssets.id, assetId)).limit(1);

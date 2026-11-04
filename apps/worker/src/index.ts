@@ -34,6 +34,7 @@ import { createWeeklyReleaseDeps, runWeeklyRelease, runWeeklyReleasesPoll } from
 import { bootstrapWeeklyReleasesPoll } from "@mokusocial/content-engine";
 import { notifyAfterJob } from "./push-events";
 import { bestOfThreeCaption, workspaceCaptionStyle } from "./caption-generation";
+import { STOP_SIGNALS } from "@mokusocial/shared/src/platform";
 
 export class JobWorker {
   private isRunning: boolean = false;
@@ -961,8 +962,8 @@ export const jobWorker = jobWorkers[0];
 // If executed directly as script, start polling
 if (import.meta.main) {
   const stop = () => jobWorkers.forEach((worker) => worker.stop());
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
+  // SIGTERM/SIGINT on the server; SIGINT/SIGBREAK on Windows (the desktop launcher), which has no SIGTERM.
+  for (const signal of STOP_SIGNALS) process.once(signal, stop);
   // Jobs a previous worker process left "running" (it is the only worker): requeue them, except a
   // publish that may already be online (see recoverInterruptedJobs).
   const startedAt = new Date();
@@ -974,8 +975,7 @@ if (import.meta.main) {
     process.exitCode = 1;
     stop();
   }).finally(async () => {
-    process.removeListener("SIGTERM", stop);
-    process.removeListener("SIGINT", stop);
+    for (const signal of STOP_SIGNALS) process.removeListener(signal, stop);
     await closeRenderBrowser();
     await poolConnection.end();
   });

@@ -33,6 +33,7 @@ import { eq, desc } from "drizzle-orm";
 import { isPopCultureReel, renderEditorialHtml, editorialVideoFilter, resolveEditorialAsset } from "../../../packages/template-engine/src/index";
 import { resolveNewsRender, newsOverlayOptions, generateNewsOverlayHtml, classicWhiteFilter } from "./news-overlay";
 import { loadWorkspaceBrand, resolveBrandRenderAssets } from "../../image-renderer/src/brand-assets";
+import { removeDir } from "@mokusocial/shared/src/platform";
 
 function sanitizeVideoFilename(title: string, fallback = "video"): string {
   const cleaned = title.replace(/\.mp4$/i, "")
@@ -618,6 +619,6 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
     throw err;
   } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await removeDir(tmpDir).catch(() => {});
   }
 }

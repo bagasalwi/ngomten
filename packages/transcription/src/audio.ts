@@ -1,9 +1,10 @@
 import fs from "node:fs/promises";
+import { toolPath } from "@mokusocial/shared/src/platform";
 import { runBoundedProcess, type BoundedProcessOptions } from "./process";
 
-/** ffmpeg binary (FFMPEG_PATH overrides the system one). */
+/** ffmpeg binary (FFMPEG_PATH, else the desktop app's copy, else PATH). */
 export function ffmpegBinary(env: Record<string, string | undefined> = process.env): string {
-  return env.FFMPEG_PATH || "ffmpeg";
+  return toolPath("ffmpeg", env);
 }
 
 /**

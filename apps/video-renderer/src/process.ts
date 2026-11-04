@@ -1,16 +1,18 @@
-import { spawn } from "node:child_process";
+import { spawnTool, toolPath, type MediaTool } from "@mokusocial/shared/src/platform";
 
 /**
  * Keep diagnostics bounded and wait for exit after killing, before temp files are removed.
  * With `onProgress`, ffmpeg reports its position (`-progress pipe:1`, every 2 s) and the callback gets
  * the seconds of output written so far; stdout is then read for that only, never kept.
  */
-export function runRenderProcess(command: string, args: string[], options: { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void } = {}): Promise<string> {
+export function runRenderProcess(command: string, args: string[], options: { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void; niceness?: number } = {}): Promise<string> {
   const configuredTimeout = Number(process.env.RENDER_PROCESS_TIMEOUT_MS ?? 30 * 60_000);
   const timeoutMs = options.timeoutMs ?? (Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 30 * 60_000);
   return new Promise((resolve, reject) => {
     const onProgress = options.onProgress;
-    const proc = spawn(command, onProgress ? ["-progress", "pipe:1", "-stats_period", "2", ...args] : args, { stdio: ["ignore", "pipe", "pipe"] });
+    // "ffmpeg" / "ffprobe" resolve through the platform layer (FFMPEG_PATH, the desktop app's copy, PATH).
+    const binary = command === "ffmpeg" || command === "ffprobe" ? toolPath(command as MediaTool) : command;
+    const proc = spawnTool(binary, onProgress ? ["-progress", "pipe:1", "-stats_period", "2", ...args] : args, { stdio: ["ignore", "pipe", "pipe"], niceness: options.niceness });
     let progressTail = "";
     let stdout = "";
     let stdoutBytes = 0;
@@ -22,7 +24,7 @@ export function runRenderProcess(command: string, args: string[], options: { tim
     };
     const timeout = setTimeout(() => stop("timed out"), timeoutMs);
     timeout.unref?.();
-    proc.stdout.on("data", chunk => {
+    proc.stdout!.on("data", chunk => {
       if (onProgress) {
         // key=value lines; out_time_us is the output position in microseconds.
         const lines = (progressTail + chunk.toString()).split("\n");
@@ -37,7 +39,7 @@ export function runRenderProcess(command: string, args: string[], options: { tim
       if (stdoutBytes > (options.maxStdoutBytes ?? 1024 * 1024)) stop("exceeded output limit");
       else stdout += chunk.toString();
     });
-    proc.stderr.on("data", chunk => { stderr = (stderr + chunk.toString()).slice(-16_000); });
+    proc.stderr!.on("data", chunk => { stderr = (stderr + chunk.toString()).slice(-16_000); });
     proc.on("error", error => { clearTimeout(timeout); reject(error); });
     proc.on("close", code => {
       clearTimeout(timeout);

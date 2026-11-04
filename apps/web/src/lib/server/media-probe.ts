@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { toolPath } from "@mokusocial/shared/src/platform";
 
 const run = promisify(execFile);
 
 /** Width, height, duration and frame rate of a local media file (system ffprobe; images too). */
 export async function probeFile(path: string): Promise<{ width: number | null; height: number | null; duration: number | null; fps: number | null }> {
   try {
-    const { stdout } = await run(process.env.FFPROBE_PATH || "ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", path], { timeout: 30_000, maxBuffer: 2_000_000 });
+    const { stdout } = await run(toolPath("ffprobe"), ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", path], { timeout: 30_000, maxBuffer: 2_000_000, windowsHide: true });
     const data = JSON.parse(stdout);
     const video = (data.streams || []).find((stream: any) => stream.codec_type === "video") || {};
     const rotate = Math.abs(Number(video.tags?.rotate || video.side_data_list?.find((s: any) => s.rotation !== undefined)?.rotation || 0)) % 180 === 90;

@@ -7,6 +7,7 @@ import { getTranscriptionConfig, mergeTranscriptionConfig, originOf, validateTra
 import { runBoundedProcess, transcribeMedia } from "@mokusocial/transcription";
 import { transcriptionUpdateFromBody } from "$lib/server/transcription";
 import { adminGuard } from "$lib/server/auth";
+import { toolPath } from "@mokusocial/shared/src/platform";
 
 /**
  * Runs the configured engine (or unsaved form values) on a short generated clip, proving the
@@ -29,7 +30,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const started = Date.now();
   try {
     const sample = path.join(dir, "sample.wav");
-    await runBoundedProcess(process.env.FFMPEG_PATH || "ffmpeg", [
+    await runBoundedProcess(toolPath("ffmpeg"), [
       "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
       "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-ac", "1", "-ar", "16000", sample,
     ], { timeoutMs: 20_000 });
