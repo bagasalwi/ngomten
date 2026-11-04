@@ -1,11 +1,28 @@
-import { spawnTool, toolPath, type MediaTool } from "@mokusocial/shared/src/platform";
+import { forThisMachine, spawnTool, toolPath, type MediaTool } from "@mokusocial/shared/src/platform";
 
 /**
  * Keep diagnostics bounded and wait for exit after killing, before temp files are removed.
  * With `onProgress`, ffmpeg reports its position (`-progress pipe:1`, every 2 s) and the callback gets
  * the seconds of output written so far; stdout is then read for that only, never kept.
  */
-export function runRenderProcess(command: string, args: string[], options: { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void; niceness?: number } = {}): Promise<string> {
+type RenderProcessOptions = { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void; niceness?: number };
+
+/**
+ * An ffmpeg encode runs on this machine's GPU encoder when it has one (VIDEO_ENCODER, Mokusocial
+ * Desktop); if the GPU encode fails, the same command runs again with x264. The server keeps x264.
+ */
+export async function runRenderProcess(command: string, args: string[], options: RenderProcessOptions = {}): Promise<string> {
+  const local = command === "ffmpeg" ? forThisMachine(args) : args;
+  if (local === args) return runProcess(command, args, options);
+  try {
+    return await runProcess(command, local, options);
+  } catch (error) {
+    console.warn(`[render] GPU encode failed, encoding with x264: ${error instanceof Error ? error.message.slice(-300) : error}`);
+    return runProcess(command, args, options);
+  }
+}
+
+function runProcess(command: string, args: string[], options: RenderProcessOptions): Promise<string> {
   const configuredTimeout = Number(process.env.RENDER_PROCESS_TIMEOUT_MS ?? 30 * 60_000);
   const timeoutMs = options.timeoutMs ?? (Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 30 * 60_000);
   return new Promise((resolve, reject) => {

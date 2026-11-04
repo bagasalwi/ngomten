@@ -1,5 +1,5 @@
 import { sourcePostFromFxtwitter, type SourcePost } from "@mokusocial/shared/src/source-post";
-import { isWindows, killTree, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { forThisMachine, isWindows, killTree, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -673,7 +673,7 @@ export class MediaProcessingService {
 
   private runCommand(cmd: string, args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
-      const proc = spawnTool(cmd === "ffmpeg" || cmd === "ffprobe" ? toolPath(cmd) : cmd, args);
+      const proc = spawnTool(cmd === "ffmpeg" || cmd === "ffprobe" ? toolPath(cmd) : cmd, cmd === "ffmpeg" ? forThisMachine(args) : args);
       let stdout = "";
       let stderr = "";
 

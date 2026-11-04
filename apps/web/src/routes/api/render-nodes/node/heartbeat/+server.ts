@@ -2,9 +2,9 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { eq } from "drizzle-orm";
-import { requireNode } from "$lib/server/render-nodes";
+import { rememberNodeGpu, requireNode } from "$lib/server/render-nodes";
 
-/** POST { platform, version, cores, ffmpeg, paused } — the node reports in (every ~15 s). */
+/** POST { platform, version, cores, ffmpeg, paused, gpu?, encoders?, encoder? } — the node reports in (every ~15 s). */
 export const POST: RequestHandler = async ({ request }) => {
   const auth = await requireNode(request);
   if ("response" in auth) return auth.response;
@@ -15,5 +15,6 @@ export const POST: RequestHandler = async ({ request }) => {
     cores: Number.isFinite(Number(body.cores)) ? Math.max(1, Math.min(1024, Math.round(Number(body.cores)))) : null,
     paused: body.paused === true, lastSeenAt: new Date(),
   }).where(eq(schema.renderNodes.id, auth.node.id));
+  rememberNodeGpu(auth.node.id, body);
   return json({ ok: true, name: auth.node.name });
 };

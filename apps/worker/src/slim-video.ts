@@ -14,7 +14,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
 import { mediaProcessingService } from "@mokusocial/media-processing";
-import { removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { forThisMachine, removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
 
 export const SLIM_SHORT_SIDE = 720;
 /** The copy must save at least this share of the original, else the original stays. */
@@ -44,7 +44,7 @@ export const slimKey = (storageKey: string) => `${storageKey.replace(/\.[^./]+$/
 function runFfmpeg(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     // Lower priority than renders and the web server: this is housekeeping.
-    const child = spawnTool(toolPath("ffmpeg"), args, { stdio: ["ignore", "ignore", "pipe"], niceness: 15 });
+    const child = spawnTool(toolPath("ffmpeg"), forThisMachine(args), { stdio: ["ignore", "ignore", "pipe"], niceness: 15 });
     let stderr = "";
     child.stderr!.on("data", (chunk) => { stderr = (stderr + chunk).slice(-2000); });
     child.on("error", reject);

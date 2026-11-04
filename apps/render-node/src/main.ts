@@ -11,6 +11,12 @@
  * ffmpeg: MOKUSOCIAL_FFMPEG, else mokusocial-ffmpeg (or ffmpeg) next to this program, else PATH.
  * The desktop app talks to it through stdin ("pause", "resume", "reload", "quit") and stdout
  * (one JSON status object per line).
+ *
+ * GPU (1.1.0): at start it test-encodes with AMD AMF, NVIDIA NVENC and Intel Quick Sync and reports
+ * what works; the server's x264 command is then translated to that encoder (shared/video-encoder.ts),
+ * and if the GPU encode fails the original x264 command runs. MOKUSOCIAL_GPU=off, or a task with
+ * `gpu: false`, keeps x264. A "bench" task (spec version 2) runs several commands on the same files
+ * and reports their time, size and SSIM, so encoder settings are measured on the real machine.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -19,8 +25,10 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
+import { detectGpuEncoders } from "../../../packages/shared/src/platform";
+import { ENCODER_LABEL, translateEncodeArgs, type VideoEncoderId } from "../../../packages/shared/src/video-encoder";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 const HEARTBEAT_MS = 15_000;
 const CLAIM_MS = 3_000;
 const PART_BYTES = 16 * 1024 * 1024;
@@ -28,7 +36,11 @@ const CACHE_LIMIT_BYTES = 5 * 1024 ** 3;
 
 type State = "unconfigured" | "connecting" | "idle" | "paused" | "rendering" | "offline" | "error";
 interface Config { server: string; token: string }
-interface Spec { version: 1; args: string[]; files: Array<{ name: string; sha256: string; size: number }>; output: string; duration: number }
+type SpecFile = { name: string; sha256: string; size: number };
+interface Spec { version: 1; args: string[]; files: SpecFile[]; output: string; duration: number; gpu?: boolean }
+/** Several commands on the same files, measured (no upload): settings are chosen from the results. */
+interface BenchSpec { version: 2; kind: "bench"; files: SpecFile[]; duration: number; variants: Array<{ name: string; args: string[]; compareTo?: string }> }
+export interface BenchResult { name: string; ok: boolean; seconds: number; bytes: number; ssim?: number; error?: string }
 
 // ------------------------------------------------------------------------------------------------
 // Places
@@ -61,6 +73,24 @@ export function ffmpegPath(): string {
   return beside.find((file) => fs.existsSync(file)) || "ffmpeg";
 }
 
+/** The graphics card's name, for the Mesin render page ("AMD Radeon RX 6600"); "" when unknown. */
+function gpuName(): string {
+  try {
+    if (isWindows) {
+      const result = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join ' / '"], { encoding: "utf8", timeout: 15_000, windowsHide: true });
+      return (result.stdout || "").trim().slice(0, 200);
+    }
+    if (process.platform === "darwin") {
+      const result = spawnSync("system_profiler", ["SPDisplaysDataType"], { encoding: "utf8", timeout: 15_000 });
+      return /Chipset Model:\s*(.+)/.exec(result.stdout || "")?.[1]?.trim().slice(0, 200) || "";
+    }
+    const result = spawnSync("lspci", [], { encoding: "utf8", timeout: 10_000 });
+    return (result.stdout || "").split("\n").filter((line) => /VGA|3D controller/.test(line)).map((line) => line.replace(/^.*?: /, "")).join(" / ").slice(0, 200);
+  } catch { return ""; }
+}
+
+const gpuAllowed = () => !/^(0|off|false|no)$/i.test(process.env.MOKUSOCIAL_GPU || "");
+
 function ffmpegVersion(binary: string): string {
   try {
     const result = spawnSync(binary, ["-hide_banner", "-version"], { encoding: "utf8", timeout: 10_000 });
@@ -89,6 +119,9 @@ const VALUE_FLAGS = new Set([
   "-maxrate", "-bufsize", "-threads", "-filter_threads", "-filter_complex_threads", "-loglevel", "-v", "-fps_mode",
   "-vsync", "-stream_loop", "-itsoffset", "-aspect", "-s", "-max_muxing_queue_size",
   "-filter_complex", "-lavfi", "-vf", "-af", "-filter",
+  // GPU encode and decode (bench commands): device names and numbers only, never a path.
+  "-hwaccel", "-hwaccel_output_format", "-hwaccel_device", "-init_hw_device", "-filter_hw_device", "-quality", "-usage", "-rc",
+  "-qp_i", "-qp_p", "-qp_b", "-qvbr_quality_level", "-cq", "-global_quality", "-qp", "-bf", "-look_ahead", "-rc-lookahead",
 ]);
 const BOOLEAN_FLAGS = new Set(["-y", "-n", "-shortest", "-an", "-vn", "-sn", "-dn", "-nostdin", "-hide_banner"]);
 const FILTER_FLAGS = new Set(["-filter_complex", "-lavfi", "-vf", "-af", "-filter"]);
@@ -109,6 +142,9 @@ const FILTERS = new Set([
   "gblur", "avgblur", "aformat", "aresample", "rotate", "colorchannelmixer", "trim", "atrim", "concat", "split", "asplit", "eq",
   "hflip", "vflip", "transpose", "loop", "aloop", "volume", "amix", "adelay", "premultiply", "unpremultiply", "geq", "hue",
   "drawbox", "ass", "subtitles",
+  // GPU filters (bench commands; stage 6 of docs/windows-desktop.md). libplacebo is left out: it can read shader files.
+  "hwupload", "hwdownload", "hwmap", "scale_vulkan", "overlay_vulkan", "gblur_vulkan", "avgblur_vulkan", "vpp_amf",
+  "scale_opencl", "overlay_opencl", "boxblur_opencl", "avgblur_opencl",
 ]);
 const FILE_FILTERS = new Set(["ass", "subtitles"]);
 
@@ -209,6 +245,9 @@ export class RenderNode {
   private config: Config | null = null;
   private ffmpeg = ffmpegPath();
   private ffmpegInfo = "";
+  /** GPU encoders that passed a test encode, best first; the first is used. */
+  private encoders: VideoEncoderId[] = [];
+  private gpu = "";
   private stopped = false;
   private running: ChildProcess | null = null;
   private lastHeartbeat = 0;
@@ -232,7 +271,7 @@ export class RenderNode {
 
   async heartbeat(): Promise<boolean> {
     try {
-      const response = await this.api("POST", "/heartbeat", { platform: `${process.platform}-${process.arch}`, version: VERSION, cores: os.cpus().length, ffmpeg: this.ffmpegInfo, paused: this.paused });
+      const response = await this.api("POST", "/heartbeat", { platform: `${process.platform}-${process.arch}`, version: VERSION, cores: os.cpus().length, ffmpeg: this.ffmpegInfo, paused: this.paused, gpu: this.gpu, encoders: this.encoders, encoder: this.encoder() });
       this.lastHeartbeat = Date.now();
       if (response.status === 401) { this.status("error", { message: "Token ditolak server. Hubungkan ulang dengan token baru." }); return false; }
       if (!response.ok) { this.status("offline", { message: `Server menjawab ${response.status}.` }); return false; }
@@ -254,6 +293,10 @@ export class RenderNode {
         this.ffmpeg = ffmpegPath();
         this.ffmpegInfo = ffmpegVersion(this.ffmpeg);
         if (!this.ffmpegInfo) { this.status("error", { message: `ffmpeg tidak ditemukan (${this.ffmpeg}).` }); await sleep(10_000); continue; }
+        this.status("connecting", { message: "Memeriksa GPU…" });
+        this.gpu = gpuName();
+        this.encoders = gpuAllowed() ? detectGpuEncoders(this.ffmpeg) : [];
+        this.emit({ type: "gpu", gpu: this.gpu, encoders: this.encoders, encoder: ENCODER_LABEL[this.encoder()] });
       }
       if (Date.now() - this.lastHeartbeat >= HEARTBEAT_MS || this.state === "connecting" || this.state === "offline") {
         if (!(await this.heartbeat())) { await sleep(this.state === "error" ? 30_000 : 10_000); continue; }
@@ -263,8 +306,9 @@ export class RenderNode {
       try {
         const response = await this.api("POST", "/claim");
         if (response.status === 200) {
-          const task = await response.json() as { id: string; spec: Spec };
-          await this.render(task.id, task.spec);
+          const task = await response.json() as { id: string; spec: Spec | BenchSpec };
+          if (task.spec?.version === 2 && (task.spec as BenchSpec).kind === "bench") await this.bench(task.id, task.spec as BenchSpec);
+          else await this.render(task.id, task.spec as Spec);
           continue;
         }
         if (response.status === 401) { this.status("error", { message: "Token ditolak server." }); await sleep(30_000); continue; }
@@ -278,6 +322,8 @@ export class RenderNode {
   }
 
   stop() { this.stopped = true; this.running?.kill(); }
+  /** The encoder this node uses now: its best GPU encoder, else x264. */
+  encoder(): VideoEncoderId { return this.encoders[0] ?? "x264"; }
   pause() { this.paused = true; this.status("paused"); void this.heartbeat(); }
   resume() { this.paused = false; this.status("idle"); void this.heartbeat(); }
 
@@ -289,19 +335,32 @@ export class RenderNode {
         throw new Error("Tugas berisi path atau argumen yang tidak diizinkan.");
       }
       this.status("rendering", { task: taskId, progress: 0, message: "Mengunduh bahan…" });
-      await fsp.rm(dir, { recursive: true, force: true });
-      for (const sub of ["work", "in", "fonts"]) await fsp.mkdir(path.join(dir, sub), { recursive: true });
-      for (const file of spec.files) await this.fetchFile(taskId, file, path.join(dir, file.name));
+      await this.prepare(taskId, spec.files, dir);
+      const downloaded = Date.now();
 
-      this.status("rendering", { task: taskId, progress: 0, message: "Meng-encode…" });
-      await this.encode(taskId, spec, dir);
+      // The GPU encoder when there is one (the server may say no); the x264 command if it fails.
+      const gpu = spec.gpu === false ? "x264" : this.encoder();
+      let encoder: VideoEncoderId = gpu;
+      const label = gpu === "x264" ? "Meng-encode…" : `Meng-encode dengan ${ENCODER_LABEL[gpu]}…`;
+      this.status("rendering", { task: taskId, progress: 0, message: label });
+      try {
+        await this.encode(taskId, gpu === "x264" ? spec.args : translateEncodeArgs(spec.args, gpu), spec.duration, dir, label);
+      } catch (error) {
+        if (gpu === "x264" || /mengambil alih/.test(String(error))) throw error;
+        this.emit({ type: "log", message: `Encode ${ENCODER_LABEL[gpu]} gagal, ulang dengan CPU: ${(error instanceof Error ? error.message : String(error)).slice(-300)}` });
+        encoder = "x264";
+        await this.encode(taskId, spec.args, spec.duration, dir);
+      }
+      const encoded = Date.now();
 
       this.status("rendering", { task: taskId, progress: 96, message: "Mengunggah hasil…" });
       const output = path.join(dir, spec.output);
       const size = (await fsp.stat(output)).size;
       const sha256 = await sha256File(output);
       await this.upload(taskId, output, size);
-      const done = await this.api("POST", `/tasks/${taskId}/complete`, { size, sha256 });
+      const seconds = (from: number, to: number) => Math.round((to - from) / 100) / 10;
+      const report = { encoder, fallback: encoder !== gpu, download: seconds(started, downloaded), encode: seconds(downloaded, encoded), upload: seconds(encoded, Date.now()) };
+      const done = await this.api("POST", `/tasks/${taskId}/complete`, { size, sha256, report });
       if (!done.ok) throw new Error((await done.json().catch(() => ({})) as any).error || `Selesai ditolak (${done.status}).`);
       this.emit({ type: "done", task: taskId, seconds: Math.round((Date.now() - started) / 1000) });
     } catch (error) {
@@ -313,6 +372,71 @@ export class RenderNode {
       await fsp.rm(dir, { recursive: true, force: true }).catch(() => undefined);
       this.status(this.paused ? "paused" : "idle");
     }
+  }
+
+  /** A fresh task folder with the task's files in it. */
+  private async prepare(taskId: string, files: SpecFile[], dir: string) {
+    await fsp.rm(dir, { recursive: true, force: true });
+    for (const sub of ["work", "in", "fonts"]) await fsp.mkdir(path.join(dir, sub), { recursive: true });
+    for (const file of files) await this.fetchFile(taskId, file, path.join(dir, file.name));
+  }
+
+  /**
+   * A bench task: every variant runs on the same files (checked like any command), timed; its output
+   * size, and its SSIM against an earlier variant (`compareTo`), are reported. Nothing is uploaded.
+   */
+  async bench(taskId: string, spec: BenchSpec) {
+    const dir = path.join(workRoot(), taskId.replace(/[^\w-]/g, ""));
+    const results: BenchResult[] = [];
+    const outputs = new Map<string, string>();
+    try {
+      if (!Array.isArray(spec.variants) || !spec.variants.length || spec.variants.length > 24 || !spec.files.every((file) => safeFileName(file.name) && /^[0-9a-f]{64}$/.test(file.sha256))) {
+        throw new Error("Tugas uji tidak valid.");
+      }
+      this.status("rendering", { task: taskId, progress: 0, message: "Uji encode: mengunduh bahan…" });
+      await this.prepare(taskId, spec.files, dir);
+      for (const [index, variant] of spec.variants.entries()) {
+        const name = String(variant.name || `v${index + 1}`).slice(0, 80);
+        this.status("rendering", { task: taskId, progress: Math.round(100 * index / spec.variants.length), message: `Uji encode ${index + 1}/${spec.variants.length}: ${name}` });
+        const output = Array.isArray(variant.args) ? variant.args[variant.args.length - 1] : "";
+        if (!safeArgs(variant.args) || !/^work\//.test(output)) { results.push({ name, ok: false, seconds: 0, bytes: 0, error: "Perintah tidak diizinkan." }); continue; }
+        const began = Date.now();
+        try {
+          await this.encode(taskId, variant.args, spec.duration, dir, `Uji encode ${index + 1}/${spec.variants.length}: ${name}`);
+          const file = path.join(dir, output);
+          const result: BenchResult = { name, ok: true, seconds: Math.round((Date.now() - began) / 100) / 10, bytes: (await fsp.stat(file)).size };
+          const reference = variant.compareTo ? outputs.get(variant.compareTo) : undefined;
+          if (reference) result.ssim = await this.ssim(file, reference, dir);
+          outputs.set(name, file);
+          results.push(result);
+        } catch (error) {
+          if (/mengambil alih/.test(String(error))) throw error;
+          results.push({ name, ok: false, seconds: Math.round((Date.now() - began) / 100) / 10, bytes: 0, error: (error instanceof Error ? error.message : String(error)).slice(-600) });
+        }
+      }
+      const done = await this.api("POST", `/tasks/${taskId}/bench`, { results, gpu: this.gpu, encoders: this.encoders, version: VERSION });
+      if (!done.ok) throw new Error(`Hasil uji ditolak (${done.status}).`);
+      this.emit({ type: "bench", task: taskId, results });
+    } catch (error) {
+      const message = (error instanceof Error ? error.message : String(error)).slice(-1500);
+      this.emit({ type: "failed", task: taskId, message });
+      await this.api("POST", `/tasks/${taskId}/fail`, { error: message }).catch(() => undefined);
+    } finally {
+      this.running = null;
+      await fsp.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      this.status(this.paused ? "paused" : "idle");
+    }
+  }
+
+  /** SSIM of `file` against `reference` (1 = identical), from ffmpeg's ssim filter; undefined if it fails. */
+  private ssim(file: string, reference: string, dir: string): Promise<number | undefined> {
+    return new Promise((resolve) => {
+      const child = spawn(this.ffmpeg, ["-hide_banner", "-nostdin", "-i", file, "-i", reference, "-lavfi", "[0:v][1:v]ssim", "-f", "null", "-"], { cwd: dir, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+      let tail = "";
+      child.stderr!.on("data", (chunk) => { tail = (tail + chunk.toString()).slice(-4000); });
+      child.on("error", () => resolve(undefined));
+      child.on("close", () => { const match = /All:([0-9.]+)/.exec(tail); resolve(match ? Number(match[1]) : undefined); });
+    });
   }
 
   /** A task file from the cache, else downloaded (checked against its sha256) into the cache. */
@@ -337,9 +461,9 @@ export class RenderNode {
     await fsp.copyFile(cached, target);
   }
 
-  private encode(taskId: string, spec: Spec, dir: string): Promise<void> {
+  private encode(taskId: string, args: string[], duration: number, dir: string, message = "Meng-encode…"): Promise<void> {
     return new Promise((resolve, reject) => {
-      const child = spawn(this.ffmpeg, ["-hide_banner", "-nostdin", "-progress", "pipe:1", "-stats_period", "2", ...spec.args], { cwd: dir, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      const child = spawn(this.ffmpeg, ["-hide_banner", "-nostdin", "-progress", "pipe:1", "-stats_period", "2", ...args], { cwd: dir, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       this.running = child;
       let tail = "";
       let lastSent = 0;
@@ -353,7 +477,7 @@ export class RenderNode {
           const match = /^out_time_(?:us|ms)=(\d+)/.exec(line.trim());
           if (!match) continue;
           const seconds = Number(match[1]) / 1_000_000;
-          this.status("rendering", { task: taskId, progress: spec.duration > 0 ? Math.min(95, Math.round(100 * seconds / spec.duration)) : 0, message: "Meng-encode…" });
+          this.status("rendering", { task: taskId, progress: duration > 0 ? Math.min(95, Math.round(100 * seconds / duration)) : 0, message });
           if (Date.now() - lastSent < 2000) continue;
           lastSent = Date.now();
           this.api("POST", `/tasks/${taskId}/progress`, { seconds }).then((response) => {

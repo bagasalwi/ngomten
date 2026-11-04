@@ -1,6 +1,6 @@
 # Mokusocial Desktop for Windows (native, GPU)
 
-Status: plan, started 2026-11-05. Bagas chose a **standalone Windows desktop app** (web, worker,
+Status: started 2026-11-05. Stage 1 done (fc39041). Stage 2 in progress: GPU encode on render nodes (1.1.0) + bench, waiting for the PC's measurements. Bagas chose a **standalone Windows desktop app** (web, worker,
 database and rendering on one PC, no WSL) that uses the **AMD GPU** for video encode, video
 filters, whisper transcription and the Chromium overlay renders.
 
@@ -69,3 +69,19 @@ detection, so a PC that is a render node encodes with its GPU too.
 The server cannot run Windows, so each stage ends with a build Bagas runs on the PC and a
 diagnostics page (`/desktop` → Diagnostik: tools found, versions, encoder test, GPU name, whisper
 backend) whose report can be copied back.
+
+## Stage 2 notes
+
+- `packages/shared/src/video-encoder.ts`: `translateEncodeArgs()` turns the x264 command into AMF /
+  NVENC / QSV (AMF: `-quality quality|balanced`, `-rc cqp`, QP = CRF + `qpOffset`). Commands without
+  libx264 (covers, PNGs) pass unchanged. `DEFAULT_TUNING` holds the per-encoder settings.
+- Local encodes (`runRenderProcess`, slim copies, previews, normalize) go through `forThisMachine()`:
+  VIDEO_ENCODER unset = x264 (server); `auto` = detect once (desktop); a failed GPU encode re-runs x264.
+- Render node 1.1.0: detects encoders at start (test encode each), reports GPU + encoder in its
+  heartbeat (kept in web memory), encodes with the GPU and falls back to x264, and reports seconds
+  per step (download / encode / upload) with the result (`spec.report`, shown on /render-nodes).
+  Server switch: RENDER_NODE_GPU=off. Node switch: MOKUSOCIAL_GPU=off.
+- Bench: `apps/web/scripts/render-node-bench.ts --node "PC Bagas"` sends one source clip with 8
+  variants (x264 medium/veryfast, AMF presets and QPs, d3d11va decode, Vulkan scale) to that node
+  (`spec.forNode`), which reports time, size and SSIM vs x264 medium. Tested end to end on Linux
+  (x264 rows ok; AMF rows fail there as expected).

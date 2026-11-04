@@ -23,3 +23,20 @@ export async function requireHeldTask(taskId: string, nodeId: string): Promise<{
   const task = await heldTask(taskId, nodeId);
   return task ? { task } : { response: json({ error: "Tugas ini sudah tidak dipegang mesin ini." }, { status: 409 }) };
 }
+
+/**
+ * What each node said about its GPU in its last heartbeat (1.1.0+): the card, the encoders that
+ * passed a test encode, and the one it uses. Kept in memory: a restart clears it until the next
+ * heartbeat (15 s), and nothing else needs it.
+ */
+export interface NodeGpu { gpu: string; encoders: string[]; encoder: string }
+const nodeGpus = new Map<string, NodeGpu>();
+export const nodeGpu = (nodeId: string): NodeGpu | null => nodeGpus.get(nodeId) ?? null;
+export function rememberNodeGpu(nodeId: string, body: any) {
+  if (typeof body?.encoder !== "string") return;
+  nodeGpus.set(nodeId, {
+    gpu: String(body.gpu ?? "").slice(0, 200),
+    encoders: Array.isArray(body.encoders) ? body.encoders.map(String).slice(0, 4) : [],
+    encoder: body.encoder.slice(0, 16),
+  });
+}

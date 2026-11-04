@@ -114,7 +114,7 @@
             <Table.Row>
               <Table.Cell class="font-medium">{node.name}</Table.Cell>
               <Table.Cell><Badge variant={STATE[node.state].variant}>{STATE[node.state].label}</Badge></Table.Cell>
-              <Table.Cell class="text-muted-foreground hidden text-xs md:table-cell">{[node.platform, node.cores ? `${node.cores} core` : "", node.version ? `v${node.version}` : ""].filter(Boolean).join(" · ") || "—"}{#if node.ffmpeg}<span class="block truncate">{node.ffmpeg}</span>{/if}</Table.Cell>
+              <Table.Cell class="text-muted-foreground hidden text-xs md:table-cell">{[node.platform, node.cores ? `${node.cores} core` : "", node.version ? `v${node.version}` : ""].filter(Boolean).join(" · ") || "—"}{#if node.gpu}<span class="text-foreground block truncate">{node.gpu.encoder}{node.gpu.name ? ` · ${node.gpu.name}` : ""}</span>{/if}{#if node.ffmpeg}<span class="block truncate">{node.ffmpeg}</span>{/if}</Table.Cell>
               <Table.Cell class="text-muted-foreground text-sm">{when(node.lastSeenAt)}</Table.Cell>
               <Table.Cell class="text-right tabular-nums">{node.tasksDone}</Table.Cell>
               <Table.Cell class="text-right">{#if node.state !== "revoked"}<Button size="sm" variant="ghost" onclick={() => revoke(node)}>Cabut</Button>{/if}</Table.Cell>
@@ -167,10 +167,10 @@
         <Table.Body>
           {#each data.tasks as task (task.id)}
             <Table.Row>
-              <Table.Cell class="max-w-56 truncate">{#if task.output}<a href={`/content/${task.output.contentId}?output=${task.outputId}`}>{task.output.name || task.outputId}</a>{:else}{task.outputId}{/if}</Table.Cell>
+              <Table.Cell class="max-w-56 truncate">{#if task.bench}Uji encode{:else if task.output}<a href={`/content/${task.output.contentId}?output=${task.outputId}`}>{task.output.name || task.outputId}</a>{:else}{task.outputId}{/if}</Table.Cell>
               <Table.Cell><span title={task.error || ""}>{TASK[task.status] || task.status}{task.status === "claimed" ? ` ${task.progress}%` : ""}</span></Table.Cell>
               <Table.Cell class="text-muted-foreground hidden md:table-cell">{task.nodeName || "—"}</Table.Cell>
-              <Table.Cell class="text-right tabular-nums">{span(task.claimedAt, task.completedAt)}</Table.Cell>
+              <Table.Cell class="text-right tabular-nums">{span(task.claimedAt, task.completedAt)}{#if task.report}<span class="text-muted-foreground block text-xs" title="Unduh bahan · encode · unggah hasil">{task.report.encoder}{task.report.fallback ? " (GPU gagal)" : ""} · {task.report.download}+{task.report.encode}+{task.report.upload} dtk</span>{/if}</Table.Cell>
               <Table.Cell class="text-muted-foreground hidden text-sm sm:table-cell">{when(task.createdAt)}</Table.Cell>
             </Table.Row>
           {/each}

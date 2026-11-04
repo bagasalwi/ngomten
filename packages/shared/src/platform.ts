@@ -1,8 +1,9 @@
-import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { GPU_ENCODER_ORDER, encoderProbeArgs, isVideoEncoderId, translateEncodeArgs, type VideoEncoderId } from "./video-encoder";
 
 /**
  * The one place that knows which OS the app runs on (docs/windows-desktop.md): where its data
@@ -96,3 +97,31 @@ export function removeDir(dir: string): Promise<void> {
 /** The signals that mean "stop now, gracefully": Windows has no SIGTERM, Ctrl+Break is SIGBREAK. */
 export const STOP_SIGNALS: NodeJS.Signals[] = isWindows ? ["SIGINT", "SIGBREAK"] : ["SIGTERM", "SIGINT"];
 
+
+/** The GPU encoders this ffmpeg can actually use here (a test encode each), best first. */
+export function detectGpuEncoders(ffmpeg = toolPath("ffmpeg")): VideoEncoderId[] {
+  const found: VideoEncoderId[] = [];
+  for (const id of GPU_ENCODER_ORDER) {
+    try {
+      const result = spawnSync(ffmpeg, encoderProbeArgs(id), { timeout: 20_000, windowsHide: true, stdio: "ignore" });
+      if (result.status === 0) found.push(id);
+    } catch { /* not this one */ }
+  }
+  return found;
+}
+
+let localEncoder: VideoEncoderId | undefined;
+/**
+ * The encoder this machine's renders use: VIDEO_ENCODER ("x264" by default, which is the server;
+ * "auto" detects once — Mokusocial Desktop sets it — or a fixed "amf" / "nvenc" / "qsv").
+ */
+export function localVideoEncoder(env: Record<string, string | undefined> = process.env): VideoEncoderId {
+  const wanted = (env.VIDEO_ENCODER || "x264").trim().toLowerCase();
+  if (isVideoEncoderId(wanted)) return wanted;
+  if (wanted !== "auto") return "x264";
+  localEncoder ??= detectGpuEncoders()[0] ?? "x264";
+  return localEncoder;
+}
+
+/** An ffmpeg command for this machine: its libx264 encode moved to the local GPU encoder, if any. */
+export const forThisMachine = (args: string[]): string[] => translateEncodeArgs(args, localVideoEncoder());

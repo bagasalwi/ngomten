@@ -34,6 +34,18 @@ export interface EncodeSpec {
   output: string;
   /** Seconds of video the encode writes (progress). */
   duration: number;
+  /** false: the node must encode with x264 (RENDER_NODE_GPU=off); else it may use its GPU encoder. */
+  gpu?: boolean;
+}
+
+/** What a node reports with a finished encode (1.1.0+): the encoder used and seconds per step. */
+export interface EncodeReport { encoder: string; fallback: boolean; download: number; encode: number; upload: number }
+
+export function parseEncodeReport(value: unknown): EncodeReport | null {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== "object" || typeof v.encoder !== "string") return null;
+  const n = (x: unknown) => (Number.isFinite(Number(x)) ? Math.max(0, Math.min(36_000, Number(x))) : 0);
+  return { encoder: v.encoder.slice(0, 16), fallback: v.fallback === true, download: n(v.download), encode: n(v.encode), upload: n(v.upload) };
 }
 
 export interface EncodeContext {
@@ -115,7 +127,8 @@ export async function buildEncodeSpec(args: string[], ctx: Pick<EncodeContext, "
     const stat = await fsp.stat(file);
     files.push({ name, sha256: await sha256File(file), size: stat.size });
   }
-  return { spec: { version: 1, args: relative, files, output: outputName, duration: ctx.duration }, serverPaths: { ...serverPaths, [outputName]: path.resolve(ctx.output) } };
+  const gpu = process.env.RENDER_NODE_GPU === "off" ? { gpu: false } : {};
+  return { spec: { version: 1, args: relative, files, output: outputName, duration: ctx.duration, ...gpu }, serverPaths: { ...serverPaths, [outputName]: path.resolve(ctx.output) } };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -206,12 +219,16 @@ export async function closeTask(id: string, from: string, to: "cancelled" | "fai
 // ------------------------------------------------------------------------------------------------
 // The node side (the API routes call these)
 
-/** The oldest queued task, now claimed by `nodeId` with a fresh lease; null when there is none. */
+/**
+ * The oldest queued task for this node, now claimed by `nodeId` with a fresh lease; null when there
+ * is none. A task with `spec.forNode` (a bench aimed at one machine) goes to that node only.
+ */
 export async function claimTask(nodeId: string, now = new Date()) {
   return db.transaction(async (tx) => {
-    const [task] = await tx.select().from(schema.encodeTasks)
+    const queued = await tx.select().from(schema.encodeTasks)
       .where(and(eq(schema.encodeTasks.status, "queued"), gt(schema.encodeTasks.createdAt, new Date(now.getTime() - CLAIM_WINDOW_MS))))
-      .orderBy(asc(schema.encodeTasks.createdAt)).limit(1).for("update", { skipLocked: true });
+      .orderBy(asc(schema.encodeTasks.createdAt)).limit(5).for("update", { skipLocked: true });
+    const task = queued.find((row) => !(row.spec as any)?.forNode || (row.spec as any).forNode === nodeId);
     if (!task) return null;
     await tx.update(schema.encodeTasks).set({ status: "claimed", nodeId, claimedAt: now, leaseExpiresAt: new Date(now.getTime() + LEASE_MS) }).where(eq(schema.encodeTasks.id, task.id));
     return { ...task, status: "claimed", nodeId };
@@ -241,7 +258,7 @@ export const uploadPartPath = (serverPaths: Record<string, string>, output: stri
  * The uploaded MP4 is complete: checked against its size and sha256, moved to where the render
  * expects it and the task marked done — in one step, so a task the server took back stays closed.
  */
-export async function completeTask(taskId: string, nodeId: string, expected: { size: number; sha256: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function completeTask(taskId: string, nodeId: string, expected: { size: number; sha256: string }, report: EncodeReport | null = null): Promise<{ ok: true } | { ok: false; error: string }> {
   return db.transaction(async (tx) => {
     const [task] = await tx.select().from(schema.encodeTasks).where(eq(schema.encodeTasks.id, taskId)).limit(1).for("update");
     if (!task || task.nodeId !== nodeId || task.status !== "claimed") return { ok: false as const, error: "Tugas ini sudah tidak dipegang mesin ini." };
@@ -252,12 +269,34 @@ export async function completeTask(taskId: string, nodeId: string, expected: { s
     const size = fs.statSync(part).size;
     if (size !== expected.size || await sha256File(part) !== expected.sha256) return { ok: false as const, error: "Hasil unggahan tidak utuh." };
     await fsp.rename(part, target);
-    await tx.update(schema.encodeTasks).set({ status: "done", progress: 100, completedAt: new Date() }).where(eq(schema.encodeTasks.id, taskId));
+    await tx.update(schema.encodeTasks).set({ status: "done", progress: 100, completedAt: new Date(), ...(report ? { spec: { ...(task.spec as Record<string, any>), report } } : {}) }).where(eq(schema.encodeTasks.id, taskId));
     await tx.update(schema.renderNodes).set({ tasksDone: sql`${schema.renderNodes.tasksDone} + 1` }).where(eq(schema.renderNodes.id, nodeId));
     // The render says who encoded it (Antrian proses, the render list).
     await tx.update(schema.renders).set({ executor: "node" }).where(eq(schema.renders.id, task.renderId));
     return { ok: true as const };
   });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Bench tasks: encoder settings measured on a node (scripts/render-node-bench.ts)
+
+/** Bench tasks are not renders: their task rows carry this instead of a render and output id. */
+export const BENCH_ID = "bench";
+
+/** A bench task (spec version 2) for the next node that asks; its id. */
+export async function createBenchTask(spec: { files: EncodeSpec["files"]; duration: number; variants: Array<{ name: string; args: string[]; compareTo?: string }>; forNode?: string }, serverPaths: Record<string, string>): Promise<string> {
+  const id = `enc_bench_${Date.now()}_${randomBytes(3).toString("hex")}`;
+  await db.insert(schema.encodeTasks).values({ id, renderId: BENCH_ID, outputId: BENCH_ID, status: "queued", spec: { version: 2, kind: "bench", ...spec } as any, serverPaths, createdAt: new Date() });
+  return id;
+}
+
+/** A node's bench results: stored on the task (spec.results), which is done. */
+export async function completeBench(taskId: string, nodeId: string, results: unknown[], about: Record<string, unknown>): Promise<boolean> {
+  const task = await heldTask(taskId, nodeId);
+  if (!task || (task.spec as any)?.kind !== "bench") return false;
+  await db.update(schema.encodeTasks).set({ status: "done", progress: 100, completedAt: new Date(), spec: { ...(task.spec as Record<string, any>), results: results.slice(0, 24), node: about } })
+    .where(and(eq(schema.encodeTasks.id, taskId), eq(schema.encodeTasks.status, "claimed")));
+  return true;
 }
 
 /** The node gave up on a task (ffmpeg failed, it was stopped): the server encodes it. */
