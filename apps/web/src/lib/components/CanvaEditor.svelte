@@ -351,7 +351,9 @@
     cardBg: output?.config?.cardBg || (initialDefaults.cardBg as string) || "",
     cardOffsetY: output?.config?.cardOffsetY !== undefined ? Number(output?.config?.cardOffsetY) : Number(initialDefaults.cardOffsetY ?? 0),
     editorialStyle: output?.config?.editorialStyle || {},
-    exportQuality: output?.config?.exportQuality || { crf: 20, preset: "medium" },
+    // veryfast is the renderer's own default (media-processing/quality.ts): seeding "medium" here made
+    // every edited video render 2.5× slower than an untouched one (234 outputs by 4 Nov 2026).
+    exportQuality: output?.config?.exportQuality || { crf: 20, preset: "veryfast" },
     subtitles: output?.config?.subtitles || { enabled: false, style: {}, offsetSeconds: 0 },
 
     // Universal Logo, Copy & Footer State
@@ -1577,9 +1579,10 @@
             <div>
               <label class="ins-label">Kecepatan encoding
                 <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="{ui.select}">
-                  <option value="fast">Cepat</option>
-                  <option value="medium">Seimbang</option>
-                  <option value="slow">Kualitas lebih tinggi</option>
+                  <option value="veryfast">Cepat (disarankan)</option>
+                  <option value="fast">Agak cepat</option>
+                  <option value="medium">Seimbang (± 2,5× lebih lama)</option>
+                  <option value="slow">Kualitas lebih tinggi (paling lama)</option>
                 </select>
               </label>
               <label class="ins-label">
