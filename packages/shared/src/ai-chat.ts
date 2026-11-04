@@ -53,15 +53,14 @@ export function toAnthropicMessagesBody(body: Record<string, unknown>, model: st
   const system = messages.filter((m) => m.role === "system").map((m) => text(m.content)).filter(Boolean).join("\n\n");
   const turns = messages.filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role as string, content: text(m.content) }));
   const maxTokens = Number(body.max_tokens);
-  const temperature = Number(body.temperature);
+  // No temperature: the Claude 5 models refuse it ("`temperature` is deprecated for this model",
+  // 400) and the older ones default to 1, which every caller here is fine with.
   return {
     model,
     // The Messages API requires max_tokens.
     max_tokens: Number.isFinite(maxTokens) && maxTokens > 0 ? Math.round(maxTokens) : 4096,
     ...(system ? { system } : {}),
     messages: turns.length ? turns : [{ role: "user", content: system || "Halo" }],
-    // Anthropic takes 0–1 (OpenAI-compatible ones up to 2).
-    ...(Number.isFinite(temperature) ? { temperature: Math.min(Math.max(temperature, 0), 1) } : {}),
   };
 }
 

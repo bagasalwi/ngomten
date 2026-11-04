@@ -77,7 +77,8 @@ describe("postChatCompletion (Anthropic Messages API)", () => {
     expect(calls[0].headers["x-api-key"]).toBe("sk-ant-test");
     expect(calls[0].headers["anthropic-version"]).toBe("2023-06-01");
     expect(calls[0].headers.Authorization).toBeUndefined();
-    expect(calls[0].body).toEqual({ model: "claude-opus-5-5", max_tokens: 900, system: "Kamu redaktur.", messages: [{ role: "user", content: "Tulis caption." }], temperature: 1 });
+    // No temperature: Claude 5 refuses it (400 "deprecated for this model").
+    expect(calls[0].body).toEqual({ model: "claude-opus-5-5", max_tokens: 900, system: "Kamu redaktur.", messages: [{ role: "user", content: "Tulis caption." }] });
     const data = await answer.response.json();
     expect(data.choices[0].message.content).toBe("Caption dari Claude");
     expect(answer).toMatchObject({ model: "claude-opus-5-5", busy: false });
@@ -97,7 +98,7 @@ describe("postChatCompletion (Anthropic Messages API)", () => {
 
   test("translation helpers: max_tokens required, temperature 0–1, text blocks joined", () => {
     expect(toAnthropicMessagesBody({ messages: [{ role: "user", content: "Hai" }] }, "m")).toEqual({ model: "m", max_tokens: 4096, messages: [{ role: "user", content: "Hai" }] });
-    expect(toAnthropicMessagesBody({ messages: [{ role: "user", content: "Hai" }], temperature: -1, max_tokens: 60 }, "m")).toMatchObject({ temperature: 0, max_tokens: 60 });
+    expect(toAnthropicMessagesBody({ messages: [{ role: "user", content: "Hai" }], temperature: -1, max_tokens: 60 }, "m")).toEqual({ model: "m", max_tokens: 60, messages: [{ role: "user", content: "Hai" }] });
     const shaped = fromAnthropicMessage({ content: [{ type: "thinking", thinking: "..." }, { type: "text", text: "Satu " }, { type: "text", text: "dua" }], stop_reason: "max_tokens" }) as any;
     expect(shaped.choices[0]).toMatchObject({ message: { content: "Satu dua" }, finish_reason: "length" });
   });
