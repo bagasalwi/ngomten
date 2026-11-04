@@ -38,6 +38,34 @@
   let language = "";
   let requesting = false;
   let requestError = "";
+  /** "Buat CC Indonesia": the lines translated by AI (timings kept); on by default after a transcript in another language. */
+  let translating = false;
+  let translateError = "";
+  let autoTranslate = true;
+  $: translated = lines.some((line: any) => line.original);
+  $: foreign = transcript?.status === "ready" && !!transcript.lines?.length && !!transcript.language && transcript.language !== "id";
+  async function translate(source: TimedLine[] = lines) {
+    if (!source.length || translating) return;
+    translating = true;
+    translateError = "";
+    try {
+      const res = await fetch(`/api/content/${contentId}/transcripts/translate`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assetId, lines: source.map((line: any) => ({ start: line.start, end: line.end, text: line.original ?? line.text, words: line.words })) }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || json.message || "Terjemahan gagal.");
+      emit({ enabled: true, lines: json.lines });
+    } catch (error) {
+      translateError = error instanceof Error ? error.message : "Terjemahan gagal.";
+    } finally {
+      translating = false;
+    }
+  }
+  /** Back to what was said: the transcript's own lines. */
+  function useOriginal() {
+    if (transcript?.status === "ready" && transcript.lines?.length) emit({ lines: transcript.lines });
+  }
   /** Set when the editor asked for a new transcript; its result replaces the edited lines. */
   let awaitingResult = false;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -73,7 +101,11 @@
       else if (awaitingResult && transcript) {
         awaitingResult = false;
         // A video with only music or silence comes back ready but empty: keep subtitles off.
-        if (transcript.status === "ready" && transcript.lines?.length) emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
+        if (transcript.status === "ready" && transcript.lines?.length) {
+          emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
+          // Speech in another language: the CC is wanted in Indonesian.
+          if (autoTranslate && transcript.language && transcript.language !== "id") void translate(transcript.lines);
+        }
       }
     } catch {
       pollTimer = setTimeout(loadTranscript, 8000);
@@ -96,6 +128,7 @@
       if (transcript?.status === "ready") {
         awaitingResult = false;
         emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
+        if (autoTranslate && transcript.language && transcript.language !== "id" && transcript.lines?.length) void translate(transcript.lines);
       } else pollTimer = setTimeout(loadTranscript, 3000);
     } catch (error) {
       requestError = error instanceof Error ? error.message : "Gagal memulai transkripsi.";
@@ -159,6 +192,17 @@
         {#if pending || requesting}<span class="{ui.spinnerSm} me-2" aria-hidden="true"></span>Memproses…{:else}<Icon name={lines.length ? "refresh" : "sparkles"} size={14} class="me-1" />{lines.length ? "Transkrip ulang" : "Buat subtitle otomatis"}{/if}
       </button>
     </div>
+    <label class="ins-check"><input type="checkbox" bind:checked={autoTranslate} />Langsung buat CC Indonesia dari ucapan asing</label>
+    {#if foreign || translated}
+      <div class="flex flex-wrap items-center gap-2" data-testid="subtitle-cc">
+        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => translate()} disabled={translating || pending || !lines.length}>
+          {#if translating}<span class="{ui.spinnerSm} me-2" aria-hidden="true"></span>Menerjemahkan…{:else}<Icon name="sparkles" size={14} class="me-1" />{translated ? "Terjemahkan ulang" : "Buat CC Indonesia"}{/if}
+        </button>
+        {#if translated}<button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={useOriginal} disabled={translating}>Pakai ucapan asli</button>{/if}
+        {#if translated}<span class="text-muted-foreground text-xs">CC Indonesia dari transkrip {transcript?.language?.toUpperCase() || ""}; tiap baris bisa diubah di bawah.</span>{/if}
+      </div>
+      {#if translateError}<p class="text-destructive text-xs" role="alert">{translateError}</p>{/if}
+    {/if}
     {#if pending}
       <p class="text-muted-foreground text-xs mb-0" role="status">Audio sedang ditranskripsi di server. Biasanya selesai dalam 1–2 menit per menit video; halaman ini diperbarui otomatis.</p>
     {:else if requestError || transcript?.status === "failed"}
