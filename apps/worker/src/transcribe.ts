@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { tidyTimedLines } from "@mokusocial/shared";
 import { createWriteStream } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -80,10 +81,12 @@ export async function handleMediaTranscribe(payload: MediaTranscribePayload, dep
       language: transcript.language ?? payload.language ?? null,
       provider: transcript.provider,
       model: transcript.model ?? null,
-      lines: transcript.lines as unknown as Record<string, any>[],
+      // Lines rebuilt from the word timings (stretched words capped, phrases split at pauses).
+      lines: tidyTimedLines(transcript.lines) as unknown as Record<string, any>[],
       details: {
         durationSeconds: transcript.durationSeconds ?? null,
         lineCount: transcript.lines.length,
+        tidied: true,
         wordTimings: transcript.lines.some(line => line.words?.length),
         elapsedMs: Date.now() - started,
         requestedLanguage: payload.language ?? null,

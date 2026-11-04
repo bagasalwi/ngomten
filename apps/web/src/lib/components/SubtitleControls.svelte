@@ -5,6 +5,7 @@
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onDestroy } from "svelte";
   import type { TimedLine } from "@mokusocial/shared";
+  import { needsTidy, tidyTimedLines } from "@mokusocial/shared/src/timed-tidy";
   import Icon from "$lib/components/Icon.svelte";
   import HexColorControl from "./HexColorControl.svelte";
   import { editLineText, roundTime, subtitleBlock, subtitleStyle, type SubtitleBlock } from "$lib/subtitles";
@@ -62,9 +63,18 @@
       translating = false;
     }
   }
-  /** Back to what was said: the transcript's own lines. */
+  /** Back to what was said: the transcript's own lines (tidied). */
   function useOriginal() {
-    if (transcript?.status === "ready" && transcript.lines?.length) emit({ lines: transcript.lines });
+    if (transcript?.status === "ready" && transcript.lines?.length) emit({ lines: tidied(transcript.lines) });
+  }
+  /** Transcripts made before the timing clean-up (raw whisper segments) are rebuilt from their word timings. */
+  const tidied = (source: TimedLine[]) => (needsTidy(source) ? tidyTimedLines(source) : source);
+  $: canTidy = transcript?.status === "ready" && !!transcript.lines?.length && needsTidy(transcript.lines) && lines.length > 0;
+  /** "Rapikan waktu": lines rebuilt from the transcript's words; a translated CC is translated again on the new lines. */
+  async function tidyNow() {
+    if (!transcript?.lines?.length) return;
+    const next = tidyTimedLines(transcript.lines);
+    if (translated) await translate(next); else emit({ lines: next });
   }
   /** Set when the editor asked for a new transcript; its result replaces the edited lines. */
   let awaitingResult = false;
@@ -102,9 +112,10 @@
         awaitingResult = false;
         // A video with only music or silence comes back ready but empty: keep subtitles off.
         if (transcript.status === "ready" && transcript.lines?.length) {
-          emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
+          const fresh = tidied(transcript.lines);
+          emit({ enabled: true, lines: fresh, offsetSeconds: 0 });
           // Speech in another language: the CC is wanted in Indonesian.
-          if (autoTranslate && transcript.language && transcript.language !== "id") void translate(transcript.lines);
+          if (autoTranslate && transcript.language && transcript.language !== "id") void translate(fresh);
         }
       }
     } catch {
@@ -127,8 +138,9 @@
       awaitingResult = true;
       if (transcript?.status === "ready") {
         awaitingResult = false;
-        emit({ enabled: true, lines: transcript.lines, offsetSeconds: 0 });
-        if (autoTranslate && transcript.language && transcript.language !== "id" && transcript.lines?.length) void translate(transcript.lines);
+        const fresh = tidied(transcript.lines);
+        emit({ enabled: true, lines: fresh, offsetSeconds: 0 });
+        if (autoTranslate && transcript.language && transcript.language !== "id" && fresh.length) void translate(fresh);
       } else pollTimer = setTimeout(loadTranscript, 3000);
     } catch (error) {
       requestError = error instanceof Error ? error.message : "Gagal memulai transkripsi.";
@@ -199,6 +211,7 @@
           {#if translating}<span class="{ui.spinnerSm} me-2" aria-hidden="true"></span>Menerjemahkan…{:else}<Icon name="sparkles" size={14} class="me-1" />{translated ? "Terjemahkan ulang" : "Buat CC Indonesia"}{/if}
         </button>
         {#if translated}<button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" on:click={useOriginal} disabled={translating}>Pakai ucapan asli</button>{/if}
+        {#if canTidy}<button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={tidyNow} disabled={translating} title="Susun ulang baris dari timing tiap kata: kata yang direntang whisper dipotong, baris dipecah di jeda">Rapikan waktu</button>{/if}
         {#if translated}<span class="text-muted-foreground text-xs">CC Indonesia dari transkrip {transcript?.language?.toUpperCase() || ""}; tiap baris bisa diubah di bawah.</span>{/if}
       </div>
       {#if translateError}<p class="text-destructive text-xs" role="alert">{translateError}</p>{/if}

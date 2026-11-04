@@ -5,6 +5,7 @@ export * from "./schemas";
 export * from "./video-links";
 export * from "./work-identity";
 export * from "./timed-text";
+export * from "./timed-tidy";
 export * from "./output-cover";
 export * from "./site-name";
 export * from "./content-brief";
