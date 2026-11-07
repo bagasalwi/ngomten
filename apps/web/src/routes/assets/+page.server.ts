@@ -1,7 +1,7 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { getStorageProvider } from "@mokusocial/storage";
-import { and, count, desc, eq, getTableColumns, inArray, notInArray } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, notInArray, isNull } from "drizzle-orm";
 import { RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 import { getAssetInventory, getRenderedInventory, inspectAssets } from "$lib/server/asset-inventory";
 import { isAppAdmin, requireWorkspace } from "$lib/server/workspace";
@@ -17,7 +17,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const renderedRoles = [...RENDERED_ASSET_ROLES];
   const roleFilter = filter === "rendered" ? inArray(schema.mediaAssets.role, renderedRoles) : filter === "local" ? notInArray(schema.mediaAssets.role, renderedRoles) : undefined;
   // Assets belong to their content's workspace.
-  const inWorkspace = eq(schema.contents.workspaceId, workspace.id);
+  // Media of contents in Tempat sampah stays out of the library (0045).
+  const inWorkspace = and(eq(schema.contents.workspaceId, workspace.id), isNull(schema.contents.deletedAt))!;
   const total = filter === "missing" ? inventory.missingIds.length
     : (await db.select({ total: count() }).from(schema.mediaAssets)
       .innerJoin(schema.contents, eq(schema.contents.id, schema.mediaAssets.contentId))

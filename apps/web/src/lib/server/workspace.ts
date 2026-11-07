@@ -12,7 +12,7 @@
  */
 import { error, redirect } from "@sveltejs/kit";
 import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { AuthUser } from "./auth";
 
 export const WORKSPACE_COOKIE = "mokusocial_workspace";
@@ -153,16 +153,27 @@ function notFound(what: string): never {
   fail(404, "NotFound", `${what} tidak ditemukan.`);
 }
 
-export async function contentInWorkspace(contentId: string, workspaceId: string) {
+/**
+ * A content of this workspace. One in Tempat sampah (0045) is "not found" unless the caller is the
+ * trash itself (restore, delete for good): `{ deleted: "include" }` or `{ deleted: "only" }`.
+ */
+export async function contentInWorkspace(contentId: string, workspaceId: string, options: { deleted?: "exclude" | "include" | "only" } = {}) {
+  const deleted = options.deleted ?? "exclude";
   const [content] = await db.select().from(schema.contents)
     .where(and(eq(schema.contents.id, contentId), eq(schema.contents.workspaceId, workspaceId))).limit(1);
-  return content ?? notFound("Konten");
+  if (!content) return notFound("Konten");
+  if (deleted === "exclude" && content.deletedAt) return notFound("Konten");
+  if (deleted === "only" && !content.deletedAt) return notFound("Konten di Tempat sampah");
+  return content;
 }
+
+/** Outputs, slides and renders of a content in Tempat sampah cannot be edited or rendered. */
+const notTrashed = isNull(schema.contents.deletedAt);
 
 export async function outputInWorkspace(outputId: string, workspaceId: string) {
   const [row] = await db.select({ output: schema.contentOutputs }).from(schema.contentOutputs)
     .innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
-    .where(and(eq(schema.contentOutputs.id, outputId), eq(schema.contents.workspaceId, workspaceId))).limit(1);
+    .where(and(eq(schema.contentOutputs.id, outputId), eq(schema.contents.workspaceId, workspaceId), notTrashed)).limit(1);
   return row?.output ?? notFound("Output");
 }
 
@@ -170,7 +181,7 @@ export async function slideInWorkspace(slideId: string, workspaceId: string) {
   const [row] = await db.select({ slide: schema.carouselSlides }).from(schema.carouselSlides)
     .innerJoin(schema.contentOutputs, eq(schema.contentOutputs.id, schema.carouselSlides.outputId))
     .innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
-    .where(and(eq(schema.carouselSlides.id, slideId), eq(schema.contents.workspaceId, workspaceId))).limit(1);
+    .where(and(eq(schema.carouselSlides.id, slideId), eq(schema.contents.workspaceId, workspaceId), notTrashed)).limit(1);
   return row?.slide ?? notFound("Slide");
 }
 
@@ -178,7 +189,7 @@ export async function renderInWorkspace(renderId: string, workspaceId: string) {
   const [row] = await db.select({ render: schema.renders }).from(schema.renders)
     .innerJoin(schema.contentOutputs, eq(schema.contentOutputs.id, schema.renders.outputId))
     .innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
-    .where(and(eq(schema.renders.id, renderId), eq(schema.contents.workspaceId, workspaceId))).limit(1);
+    .where(and(eq(schema.renders.id, renderId), eq(schema.contents.workspaceId, workspaceId), notTrashed)).limit(1);
   return row?.render ?? notFound("Render");
 }
 

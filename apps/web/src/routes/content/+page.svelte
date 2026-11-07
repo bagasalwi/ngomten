@@ -18,6 +18,7 @@
   import { Kbd } from "$lib/components/ui/kbd/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { cn } from "$lib/utils.js";
+  import { confirmAction } from "$lib/confirm.svelte";
   import { workflowStageLabel } from "$lib/workflow";
   import { freshnessMessage, type DownloadFreshness } from "$lib/downloads";
 
@@ -107,6 +108,7 @@
     if (next.downloaded !== "all") params.set("downloaded", next.downloaded === "yes" ? "true" : "false");
     if (next.sort !== "newest") params.set("sort", next.sort);
     if (next.q.trim()) params.set("q", next.q.trim());
+    if (data.trash) params.set("trash", "1");
     const query = params.toString();
     return `/content${query ? `?${query}` : ""}`;
   }
@@ -139,53 +141,107 @@
     return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "Asia/Jakarta" });
   }
 
-  // --- Delete with undo: rows hide at once, the DELETE goes out when the toast ends. ---
-  const UNDO_MS = 6000;
+  // --- Hapus → Tempat sampah (0045): confirm first; "Urungkan" in the toast restores. ---
   let hiddenIds = $state(new Set<string>());
-  let pending: { ids: string[]; titles: string[]; timer: ReturnType<typeof setTimeout>; toastId: string | number } | null = null;
-
-  function scheduleDelete(ids: string[]) {
-    if (!ids.length) return;
-    if (pending) void commitDelete();
-    const titles = ids.map((id) => contentItems.find((content) => content.id === id)?.title || "Konten");
+  const itemOf = (id: string) => contentItems.find((content) => content.id === id);
+  const nameOf = (id: string) => itemOf(id)?.displayTitle || "Konten";
+  /** Downloaded or live: the server refuses these without force, so the dialog says it first. */
+  const inUse = (content: any) => Boolean(content?.downloaded) || publicationState(content?.publication)?.label === "Tayang";
+  const hide = (ids: string[]) => {
     hiddenIds = new Set([...hiddenIds, ...ids]);
     selectedIds = new Set([...selectedIds].filter((id) => !ids.includes(id)));
-    const toastId = toast(ids.length === 1 ? `"${titles[0]}" dihapus` : `${ids.length} konten dihapus`, {
-      description: "Semua output dan file medianya ikut terhapus.",
-      duration: UNDO_MS,
-      action: { label: "Urungkan", onClick: undoDelete },
-    });
-    pending = { ids, titles, toastId, timer: setTimeout(() => void commitDelete(), UNDO_MS) };
-  }
+  };
+  const unhide = (ids: string[]) => { hiddenIds = new Set([...hiddenIds].filter((id) => !ids.includes(id))); };
 
-  function undoDelete() {
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    const ids = pending.ids;
-    pending = null;
-    hiddenIds = new Set([...hiddenIds].filter((id) => !ids.includes(id)));
-    toast.success(ids.length === 1 ? "Konten dikembalikan." : `${ids.length} konten dikembalikan.`);
-  }
-
-  /** Sends the pending deletes (keepalive: they finish even when the page is left). */
-  async function commitDelete(leaving = false) {
-    const batch = pending;
-    if (!batch) return;
-    pending = null;
-    clearTimeout(batch.timer);
-    const results = await Promise.allSettled(batch.ids.map(async (id) => {
-      const res = await fetch(`/api/content/${id}`, { method: "DELETE", keepalive: true });
-      if (!res.ok) throw new Error(id);
+  async function sendDelete(ids: string[], options: { force: (id: string) => boolean; hard?: boolean }) {
+    const results = await Promise.all(ids.map(async (id) => {
+      const params = new URLSearchParams();
+      if (options.force(id)) params.set("force", "1");
+      if (options.hard) params.set("hard", "1");
+      const res = await fetch(`/api/content/${id}${params.size ? `?${params}` : ""}`, { method: "DELETE" }).catch(() => null);
+      return { id, status: res?.status ?? 0 };
     }));
-    if (leaving) return;
-    const failed = batch.ids.filter((_, index) => results[index].status === "rejected");
-    if (failed.length) {
-      hiddenIds = new Set([...hiddenIds].filter((id) => !failed.includes(id)));
-      toast.error(failed.length === batch.ids.length ? "Konten gagal dihapus. Coba lagi." : `${batch.ids.length - failed.length} konten dihapus, ${failed.length} gagal. Coba hapus lagi yang tersisa.`);
+    return { done: results.filter((row) => row.status === 200).map((row) => row.id), inUse: results.filter((row) => row.status === 409).map((row) => row.id), failed: results.filter((row) => row.status !== 200 && row.status !== 409).map((row) => row.id) };
+  }
+
+  async function deleteContents(ids: string[]) {
+    if (!ids.length) return;
+    const warned = ids.filter((id) => inUse(itemOf(id)));
+    const one = ids.length === 1;
+    const confirmed = await confirmAction({
+      title: one ? `Hapus "${nameOf(ids[0])}"?` : `Hapus ${ids.length} konten?`,
+      description: [
+        `${one ? "Konten ini" : "Kontennya"} dipindahkan ke Tempat sampah dan bisa dipulihkan selama ${data.trashDays} hari.`,
+        warned.length ? (one ? "Konten ini sudah diunduh atau diposting." : `${warned.length} di antaranya sudah diunduh atau diposting.`) : "",
+      ].filter(Boolean).join(" "),
+      confirmLabel: warned.length ? "Tetap hapus" : "Hapus",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    hide(ids);
+    let result = await sendDelete(ids, { force: (id) => warned.includes(id) });
+    // Downloaded or posted since the list loaded: ask once more for those.
+    if (result.inUse.length) {
+      const again = await confirmAction({
+        title: result.inUse.length === 1 ? `"${nameOf(result.inUse[0])}" sudah diunduh atau diposting` : `${result.inUse.length} konten sudah diunduh atau diposting`,
+        description: "Tetap pindahkan ke Tempat sampah? Bisa dipulihkan selama " + data.trashDays + " hari.",
+        confirmLabel: "Tetap hapus",
+        destructive: true,
+      });
+      if (again) {
+        const forced = await sendDelete(result.inUse, { force: () => true });
+        result = { done: [...result.done, ...forced.done], inUse: forced.inUse, failed: [...result.failed, ...forced.failed] };
+      }
+    }
+    const kept = [...result.inUse, ...result.failed];
+    unhide(kept);
+    if (result.failed.length) toast.error(result.done.length ? `${result.done.length} konten dihapus, ${result.failed.length} gagal. Coba lagi.` : "Konten gagal dihapus. Coba lagi.");
+    if (result.done.length) {
+      const deleted = result.done;
+      toast(deleted.length === 1 ? `"${nameOf(deleted[0])}" dipindahkan ke Tempat sampah` : `${deleted.length} konten dipindahkan ke Tempat sampah`, {
+        description: `Bisa dipulihkan selama ${data.trashDays} hari.`,
+        duration: 10_000,
+        action: { label: "Urungkan", onClick: () => void restoreContents(deleted) },
+      });
     }
     await invalidateAll();
-    hiddenIds = new Set([...hiddenIds].filter((id) => !batch.ids.includes(id) || failed.includes(id)));
+    unhide(result.done);
   }
+
+  /** Pulihkan: out of Tempat sampah, back in Konten. */
+  async function restoreContents(ids: string[]) {
+    if (!ids.length) return;
+    if (data.trash) hide(ids);
+    const results = await Promise.all(ids.map((id) => fetch(`/api/content/${id}/restore`, { method: "POST" }).then((res) => res.ok, () => false)));
+    const restored = ids.filter((_, index) => results[index]);
+    if (restored.length < ids.length) toast.error(restored.length ? `${restored.length} konten dipulihkan, ${ids.length - restored.length} gagal.` : "Konten gagal dipulihkan. Coba lagi.");
+    if (restored.length) toast.success(restored.length === 1 ? "Konten dipulihkan." : `${restored.length} konten dipulihkan.`);
+    await invalidateAll();
+    unhide(ids);
+  }
+
+  /** Hapus permanen (admins): from Tempat sampah, with outputs and files; cannot be undone. */
+  async function purgeContents(ids: string[]) {
+    if (!ids.length) return;
+    const one = ids.length === 1;
+    const confirmed = await confirmAction({
+      title: one ? `Hapus permanen "${nameOf(ids[0])}"?` : `Hapus permanen ${ids.length} konten?`,
+      description: "Semua output, caption, dan file medianya ikut terhapus. Tidak bisa dikembalikan.",
+      confirmLabel: "Hapus permanen",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    hide(ids);
+    const result = await sendDelete(ids, { force: () => true, hard: true });
+    unhide([...result.inUse, ...result.failed]);
+    if (result.failed.length || result.inUse.length) toast.error("Sebagian konten gagal dihapus permanen. Coba lagi.");
+    if (result.done.length) toast.success(result.done.length === 1 ? "Konten dihapus permanen." : `${result.done.length} konten dihapus permanen.`);
+    await invalidateAll();
+    unhide(result.done);
+  }
+
+  /** "Terhapus permanen 7 Des": the day the worker purges it. */
+  const purgeDate = (deletedAt: string | Date) => formatDate(new Date(new Date(deletedAt).getTime() + data.trashDays * 86_400_000));
 
   function toggleSelected(id: string) {
     const next = new Set(selectedIds);
@@ -207,6 +263,7 @@
       if (data.downloaded !== "all") params.set("downloaded", data.downloaded === "yes" ? "true" : "false");
       if (data.sort !== "newest") params.set("sort", data.sort);
       if (data.q) params.set("q", data.q);
+      if (data.trash) params.set("trash", "1");
       const res = await fetch(`/api/content?${params}`);
       if (!res.ok) throw new Error("Gagal memuat konten berikutnya.");
       const payload = await res.json();
@@ -250,10 +307,7 @@
     const watch = () => { observer.disconnect(); if (loadMoreSentinel) observer.observe(loadMoreSentinel); };
     watch();
     const unsubscribe = page.subscribe(() => queueMicrotask(watch));
-    // A delete still waiting for its undo goes out when the page is left.
-    const leave = () => void commitDelete(true);
-    addEventListener("pagehide", leave);
-    return () => { observer.disconnect(); unsubscribe(); clearTimeout(searchTimer); removeEventListener("pagehide", leave); void commitDelete(true); };
+    return () => { observer.disconnect(); unsubscribe(); clearTimeout(searchTimer); };
   });
 </script>
 
@@ -263,7 +317,9 @@
 
 {#snippet downloadButton(content: any, compact = false)}
   {@const downloads = (content.downloads || []) as Download[]}
-  {#if downloads.length === 1}
+  {#if data.trash}
+    <Button variant="outline" size="sm" class={compact ? "h-8 px-2" : ""} data-testid="restore-button" onclick={() => void restoreContents([content.id])} aria-label={`Pulihkan ${content.displayTitle}`}><Icon name="undo" size={15} />{#if !compact}<span class="max-sm:hidden">Pulihkan</span>{/if}</Button>
+  {:else if downloads.length === 1}
     <a href={downloads[0].href} download data-testid="download" onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm", class: cn("relative", compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0") })}
       title={downloads[0].stale ? `Download ${downloadLabel(downloads[0])} · render lama: desainnya sudah diubah sejak dirender` : `Download ${downloadLabel(downloads[0])}`}
       aria-label={`Download ${downloadLabel(downloads[0])}${downloads[0].stale ? " (render lama)" : ""}: ${content.displayTitle}`}>
@@ -298,15 +354,30 @@
       <Icon name="more" size={16} />
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-48">
-      <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/content/{content.id}"><Icon name="pen" />Buka editor</a>{/snippet}</DropdownMenu.Item>
-      {#if content.sourceUrl}
-        <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
+      {#if data.trash}
+        <DropdownMenu.Item data-testid="restore" onSelect={() => void restoreContents([content.id])}><Icon name="undo" />Pulihkan</DropdownMenu.Item>
+        {#if content.sourceUrl}
+          <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
+        {/if}
+        {#if data.canPurge}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item variant="destructive" data-testid="purge" onSelect={() => void purgeContents([content.id])}><Icon name="trash" />Hapus permanen</DropdownMenu.Item>
+        {/if}
+      {:else}
+        <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/content/{content.id}"><Icon name="pen" />Buka editor</a>{/snippet}</DropdownMenu.Item>
+        {#if content.sourceUrl}
+          <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
+        {/if}
+        <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item variant="destructive" data-testid="delete" onSelect={() => void deleteContents([content.id])}><Icon name="trash" />Hapus</DropdownMenu.Item>
       {/if}
-      <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
-      <DropdownMenu.Separator />
-      <DropdownMenu.Item variant="destructive" onSelect={() => scheduleDelete([content.id])}><Icon name="trash" />Hapus</DropdownMenu.Item>
     </DropdownMenu.Content>
   </DropdownMenu.Root>
+{/snippet}
+
+{#snippet deletedLine(content: any)}
+  {`Dihapus ${formatDate(content.deletedAt)}${content.deletedByName ? ` oleh ${content.deletedByName}` : ""} · terhapus permanen ${purgeDate(content.deletedAt)}`}
 {/snippet}
 
 {#snippet downloadedBadge(downloaded: NonNullable<Downloaded>, extra = "")}
@@ -333,10 +404,15 @@
 {/snippet}
 
 <div data-slot="page" class="grid gap-4">
-  <PageHeader title="Konten" description="Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya.">
+  <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} description={data.trash ? `Konten yang dihapus. Pulihkan sebelum ${data.trashDays} hari; setelah itu terhapus permanen bersama file medianya.` : "Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya."}>
     {#snippet actions()}
-      <!-- Phones already have "+" in the top bar and "Buat" in the bottom nav. -->
-      <Button href="/content/new" class="max-sm:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>
+      {#if data.trash}
+        <Button variant="outline" href="/content"><Icon name="arrow-left" size={16} />Kembali ke Konten</Button>
+      {:else}
+        <Button variant="outline" href="/content?trash=1" data-testid="open-trash" aria-label="Tempat sampah"><Icon name="trash" size={16} /><span class="max-sm:hidden">Tempat sampah</span></Button>
+        <!-- Phones already have "+" in the top bar and "Buat" in the bottom nav. -->
+        <Button href="/content/new" class="max-sm:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>
+      {/if}
     {/snippet}
   </PageHeader>
 
@@ -353,6 +429,7 @@
       {/if}
     </div>
 
+    {#if !data.trash}
     <DropdownMenu.Root>
       <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.kind !== "all" && "border-solid") })}>
         <Icon name={kindOptions.find((option) => option.key === data.kind)?.icon || "content"} size={15} />
@@ -378,6 +455,7 @@
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
+    {/if}
 
     <DropdownMenu.Root>
       <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: "h-9" })} aria-label={`Urutkan: ${sortOptions.find((option) => option.key === data.sort)?.label}`}>
@@ -400,6 +478,7 @@
       {/each}
     </div>
 
+    {#if !data.trash}
     <nav class="bg-muted text-muted-foreground grid h-9 basis-full grid-cols-4 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring tahap">
       {#each stageTabs as tab (tab.key)}
         {@const active = data.stage === tab.key}
@@ -411,6 +490,7 @@
         </a>
       {/each}
     </nav>
+    {/if}
   </section>
 
   {#if selectedIds.size > 0}
@@ -419,16 +499,21 @@
       <span class="font-medium tabular-nums">{selectedIds.size} dipilih</span>
       <Button variant="ghost" size="sm" onclick={() => (selectedIds = new Set())}>Batal</Button>
       <span class="ms-auto flex items-center gap-2">
-        {#if selectedDownloadable.length}
+        {#if data.trash}
+          <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
+          {#if data.canPurge}<Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
+        {:else if selectedDownloadable.length}
           <a href={bulkDownloadHref} download onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
             <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length} dari {selectedIds.size}</span>{:else} ZIP{/if}
           </a>
         {:else}
           <Button variant="outline" size="sm" disabled title="Belum ada yang dirender di pilihan ini"><Icon name="download" size={15} />Download</Button>
         {/if}
-        <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => scheduleDelete([...selectedIds])}>
-          <Icon name="trash" size={15} />Hapus
-        </Button>
+        {#if !data.trash}
+          <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void deleteContents([...selectedIds])}>
+            <Icon name="trash" size={15} />Hapus
+          </Button>
+        {/if}
       </span>
     </div>
   {/if}
@@ -438,8 +523,11 @@
     {#if visibleItems.length === 0}
       <Empty.Root class={cn(view === "grid" && "bg-card rounded-lg border")}>
         <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="content" /></Empty.Media>
-          {#if isFiltered}
+          <Empty.Media variant="icon"><Icon name={data.trash ? "trash" : "content"} /></Empty.Media>
+          {#if data.trash && !data.q}
+            <Empty.Title>Tempat sampah kosong</Empty.Title>
+            <Empty.Description>Konten yang dihapus ada di sini selama {data.trashDays} hari sebelum terhapus permanen.</Empty.Description>
+          {:else if isFiltered}
             <Empty.Title>{data.q ? "Tidak ada yang cocok" : "Tidak ada konten di saringan ini"}</Empty.Title>
             <Empty.Description>{data.q ? "Coba kata lain, atau ubah tahap dan jenisnya." : "Pilih tahap atau jenis lain untuk melihat konten."}</Empty.Description>
           {:else}
@@ -448,7 +536,9 @@
           {/if}
         </Empty.Header>
         <Empty.Content>
-          {#if isFiltered}
+          {#if data.trash}
+            <Button variant="outline" href="/content">Kembali ke Konten</Button>
+          {:else if isFiltered}
             <Button variant="outline" onclick={clearFilters}>Tampilkan semua konten</Button>
           {:else}
             <Button href="/content/new"><Icon name="plus" size={16} />Buat konten pertama</Button>
@@ -466,7 +556,7 @@
           {@const updated = new Date(content.updatedAt || content.createdAt)}
           {@const live = publicationState(content.publication)}
           <li class={cn("bg-card group/card relative flex flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-sm", selected && "ring-ring ring-2")} data-state={selected ? "selected" : undefined}>
-            <a href="/content/{content.id}" class="bg-muted relative block aspect-[4/5] overflow-hidden" tabindex="-1" aria-hidden="true">
+            <a href={data.trash ? undefined : `/content/${content.id}`} class="bg-muted relative block aspect-[4/5] overflow-hidden" tabindex="-1" aria-hidden="true">
               {#if content.thumbAssetId && !brokenThumbs.has(content.thumbAssetId)}
                 <img class="size-full object-cover transition-transform duration-300 group-hover/card:scale-[1.02]" src="/api/assets/{content.thumbAssetId}/thumbnail" alt="" loading="lazy" decoding="async" onerror={() => (brokenThumbs = new Set([...brokenThumbs, content.thumbAssetId]))} />
               {:else}
@@ -482,7 +572,8 @@
               <Checkbox class="after:-inset-[10px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} />
             </span>
             <div class="flex flex-1 flex-col gap-1 p-3">
-              <a href="/content/{content.id}" class="text-foreground line-clamp-2 text-sm font-medium no-underline hover:underline">{content.displayTitle}</a>
+              <a href={data.trash ? undefined : `/content/${content.id}`} class="text-foreground line-clamp-2 text-sm font-medium no-underline hover:underline">{content.displayTitle}</a>
+              {#if data.trash && content.deletedAt}<span class="text-muted-foreground text-xs">{@render deletedLine(content)}</span>{/if}
               <span class="text-muted-foreground text-xs">
                 <span class="capitalize">{content.sourceType}</span> · <time datetime={updated.toISOString()}>{formatDate(updated)}</time>
                 {#if content.outputCount} · {content.renderedCount}/{content.outputCount}{/if}
@@ -515,10 +606,11 @@
             <Table.Row data-state={selected ? "selected" : undefined}>
               <Table.Cell class="ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} /></Table.Cell>
               <Table.Cell class="py-2.5 whitespace-normal">
-                <a href="/content/{content.id}" class="group flex min-w-0 items-center gap-3 no-underline">
+                <a href={data.trash ? undefined : `/content/${content.id}`} class="group flex min-w-0 items-center gap-3 no-underline">
                   <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
                   <span class="grid min-w-0 gap-0.5">
                     <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{content.displayTitle}</strong>
+                    {#if data.trash && content.deletedAt}<span class="text-muted-foreground truncate text-xs" data-testid="deleted-line">{@render deletedLine(content)}</span>{/if}
                     <span class="text-muted-foreground truncate text-[13px] max-sm:hidden">
                       <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
                     </span>

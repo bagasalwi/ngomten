@@ -13,7 +13,7 @@ import { listDownloads } from "$lib/server/content-downloads";
 import { contentPipeline } from "$lib/server/content-pipeline";
 import { actorDetails, actorOf } from "$lib/server/actor";
 import { displayTitle } from "@mokusocial/shared";
-import { syncContentTitle } from "@mokusocial/content-engine";
+import { contentUsage, syncContentTitle, trashContent, TRASH_DAYS } from "@mokusocial/content-engine";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   const content = await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -172,8 +172,33 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   return json({ content: updated ? { ...updated, displayTitle: displayTitle(updated) } : updated });
 };
 
-export const DELETE: RequestHandler = async ({ params, locals }) => {
-  await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
-  await contentEngine.deleteContent(params.id);
-  return json({ success: true, message: "Konten berhasil dihapus." });
+/**
+ * Hapus → Tempat sampah (soft delete, 0045): restorable for 30 days (POST …/restore), then purged.
+ * - A content that was downloaded or went live is refused (409 ContentInUse) unless ?force=1.
+ * - ?hard=1 deletes for good at once (with its outputs and files): workspace admins only.
+ */
+export const DELETE: RequestHandler = async ({ params, locals, url }) => {
+  const { workspace, membership } = requireWorkspace(locals);
+  const flag = (name: string) => ["1", "true"].includes(url.searchParams.get(name) || "");
+  const hard = flag("hard");
+  const force = flag("force");
+  if (hard && membership.role !== "admin") throw error(403, { error: "Forbidden", message: "Hapus permanen hanya untuk admin workspace. Konten bisa dipindahkan ke Tempat sampah." } as App.Error);
+  const content = await contentInWorkspace(params.id, workspace.id, { deleted: hard ? "include" : "exclude" });
+  const actor = actorOf(locals);
+  // A content already in Tempat sampah was confirmed once; deleting it for good needs no second force.
+  if (!force && !content.deletedAt) {
+    const usage = await contentUsage(content.id);
+    if (usage.downloads || usage.published) {
+      const what = [usage.published ? "sudah diposting" : "", usage.downloads ? "sudah diunduh" : ""].filter(Boolean).join(" dan ");
+      return json({ error: "ContentInUse", message: `Konten ini ${what}. Kirim force=1 untuk tetap menghapusnya.`, ...usage }, { status: 409 });
+    }
+  }
+  if (hard) {
+    await contentEngine.deleteContent(content.id);
+    // The content's own history goes with it; the workspace keeps who deleted what.
+    await contentEngine.logAudit("content.purged", "workspace", workspace.id, actor.userId, { contentId: content.id, title: content.title, forced: force, ...actorDetails(actor) });
+    return json({ success: true, deleted: "hard", message: "Konten dihapus permanen." });
+  }
+  await trashContent(content.id, actor.userId, { title: content.title, forced: force, ...actorDetails(actor) });
+  return json({ success: true, deleted: "soft", purgeAfterDays: TRASH_DAYS, message: `Konten dipindahkan ke Tempat sampah. Bisa dipulihkan selama ${TRASH_DAYS} hari.` });
 };

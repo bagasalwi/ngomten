@@ -8,14 +8,14 @@
 </script>
 
 <AlertDialog.Root open={Boolean(confirmState.current)} onOpenChange={(open) => { if (!open) settleConfirm(false); }}>
-  <AlertDialog.Content>
+  <AlertDialog.Content data-testid="confirm-dialog">
     <AlertDialog.Header>
       <AlertDialog.Title>{shown.title}</AlertDialog.Title>
       {#if shown.description}<AlertDialog.Description>{shown.description}</AlertDialog.Description>{/if}
     </AlertDialog.Header>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel onclick={() => settleConfirm(false)}>{shown.cancelLabel || "Batal"}</AlertDialog.Cancel>
-      <AlertDialog.Action variant={shown.destructive ? "destructive" : "default"} onclick={() => settleConfirm(true)}>{shown.confirmLabel || "Lanjutkan"}</AlertDialog.Action>
+      <AlertDialog.Cancel data-testid="confirm-cancel" onclick={() => settleConfirm(false)}>{shown.cancelLabel || "Batal"}</AlertDialog.Cancel>
+      <AlertDialog.Action data-testid="confirm-action" variant={shown.destructive ? "destructive" : "default"} onclick={() => settleConfirm(true)}>{shown.confirmLabel || "Lanjutkan"}</AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>

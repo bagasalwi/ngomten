@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getStorageProvider } from "@mokusocial/storage";
 import { requireWorkspace } from "$lib/server/workspace";
 import { contentDownloads, fileStem } from "$lib/server/render-downloads";
@@ -23,7 +23,7 @@ export const GET: RequestHandler = async ({ url, locals, request }) => {
   if (!ids.length) throw error(400, "Pilih konten yang ingin diunduh.");
   if (ids.length > BULK_DOWNLOAD_LIMIT) throw error(400, `Maksimal ${BULK_DOWNLOAD_LIMIT} konten sekali unduh.`);
   const owned = await db.select({ id: schema.contents.id, title: schema.contents.title }).from(schema.contents)
-    .where(and(inArray(schema.contents.id, ids), eq(schema.contents.workspaceId, workspace.id)));
+    .where(and(inArray(schema.contents.id, ids), eq(schema.contents.workspaceId, workspace.id), isNull(schema.contents.deletedAt)));
   const downloads = await contentDownloads(owned.map((row) => row.id));
   const storage = getStorageProvider();
   const entries: Array<{ name: string; key: string }> = [];

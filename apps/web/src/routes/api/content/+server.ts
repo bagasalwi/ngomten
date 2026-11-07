@@ -3,7 +3,7 @@ import { PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
 import { ChunkedUploadError, finishChunkedUploads } from "$lib/server/chunked-uploads";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
-import { buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, setContentType, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
+import { restoreContent, buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, setContentType, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
 import { isContentTypeId, type ContentTypeId } from "@mokusocial/caption-engine";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@mokusocial/shared";
@@ -12,6 +12,7 @@ import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
 import { decodeCursor, listContents, parseDownloaded, parseKind, parsePipelineStage, parseSort, parseStage } from "$lib/server/content-list";
 import { sourceKeysFromQuery } from "$lib/server/source-keys";
+import { actorDetails, actorOf } from "$lib/server/actor";
 import { PIPELINE_STAGES } from "$lib/pipeline";
 import { isLayerChoice, parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
@@ -171,7 +172,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       context: context || undefined,
       createdBy: currentUser.id,
       enqueueProcessing: false,
-    });
+    }).then((created) => restoreIfTrashed(created, locals));
 
     if (result.created && contentType) await setContentType(result.content.id, contentType);
 
@@ -339,7 +340,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       workspaceId: workspace.id, sourceType: "text", sourceText: `${article}\n\nSumber: ${article}`, title: article,
       sourceKey: `article:${createHash("sha256").update(article).digest("hex")}`,
       workIdentity: identity?.success ? identity.data : undefined, context: body.context, createdBy: currentUser.id, enqueueProcessing: false,
-    }).catch((cause) => { if (cause instanceof ContentInputError) throw error(400, cause.message); throw cause; });
+    }).then((result) => restoreIfTrashed(result, locals)).catch((cause) => { if (cause instanceof ContentInputError) throw error(400, cause.message); throw cause; });
     let outputs: Array<{ id: string; type: string }> = [];
     if (created.created) {
       if (contentType) await setContentType(created.content.id, contentType);
@@ -362,7 +363,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     createdBy: currentUser.id,
     // With a plan, outputs exist before the worker looks for them.
     enqueueProcessing: !outputRequests,
-  }).catch((cause) => {
+  }).then((created) => restoreIfTrashed(created, locals)).catch((cause) => {
     if (cause instanceof ContentInputError) throw error(400, cause.message);
     throw cause;
   });
@@ -379,6 +380,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   return json({ ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) }, { status: result.created ? 201 : 200 });
 };
+
+/**
+ * The same source again while its content sits in Tempat sampah: a person asking for it gets it
+ * back (restored) instead of a new copy; `restored: true` says so.
+ */
+async function restoreIfTrashed<T extends { content: { id: string; deletedAt?: Date | null; deletedBy?: string | null }; created: boolean }>(result: T, locals: App.Locals): Promise<T & { restored?: boolean }> {
+  if (result.created || !result.content.deletedAt) return result;
+  const actor = actorOf(locals);
+  await restoreContent(result.content.id, actor.userId, { reason: "recreated", deletedAt: result.content.deletedAt, ...actorDetails(actor) });
+  return { ...result, content: { ...result.content, deletedAt: null, deletedBy: null }, restored: true };
+}
 
 /** The Tipe konten sent with a new content, or null (unknown values are ignored, never an error). */
 function readContentType(value: unknown): ContentTypeId | null {

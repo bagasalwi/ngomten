@@ -35,7 +35,7 @@ export async function listHeavyVideos(workspaceId: string): Promise<{ videos: He
     id: schema.mediaAssets.id, storageKey: schema.mediaAssets.storageKey, width: schema.mediaAssets.width, height: schema.mediaAssets.height,
     duration: schema.mediaAssets.duration, metadata: schema.mediaAssets.metadata, contentId: schema.contents.id, contentTitle: schema.contents.title,
   }).from(schema.mediaAssets).innerJoin(schema.contents, eq(schema.contents.id, schema.mediaAssets.contentId))
-    .where(and(eq(schema.contents.workspaceId, workspaceId), eq(schema.mediaAssets.type, "video"), isNull(schema.mediaAssets.renderId),
+    .where(and(eq(schema.contents.workspaceId, workspaceId), isNull(schema.contents.deletedAt), eq(schema.mediaAssets.type, "video"), isNull(schema.mediaAssets.renderId),
       notInArray(schema.mediaAssets.role, [...RENDERED_ASSET_ROLES]), lt(schema.contents.createdAt, cutoff)))
     .orderBy(asc(schema.contents.createdAt)).limit(SCAN_LIMIT);
   const candidates = rows.filter((row) => (row.metadata as any)?.slim?.status !== "done" && aboveTarget(row.width, row.height));
