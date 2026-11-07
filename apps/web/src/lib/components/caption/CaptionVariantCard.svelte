@@ -21,6 +21,10 @@
   const claims = $derived(unverifiedClaims(variant.warnings as any));
   // Banned phrases the AI still wrote (Profil caption → Larangan gaya): shown, not removed.
   const cliches = $derived(((variant.warnings ?? []) as Array<{ code: string; modelValue?: string }>).filter((warning) => warning.code === "style_cliche" && warning.modelValue).map((warning) => warning.modelValue!));
+  // Aturan redaksi (Profil caption): sentences taken out because they still named an @akun, the
+  // upload, the replies or the post's date after the automatic rewrites; a headline emptied.
+  const editorialRemoved = $derived(((variant.warnings ?? []) as Array<{ code: string }>).filter((warning) => warning.code === "editorial_removed").length);
+  const editorialHeadline = $derived(((variant.warnings ?? []) as Array<{ code: string }>).some((warning) => warning.code === "editorial_unresolved"));
   let keepClaims = $state(false);
 
   let expanded = $state(false);
@@ -37,6 +41,11 @@
   <p class={["text-foreground text-sm leading-relaxed break-words whitespace-pre-wrap", !expanded && "line-clamp-5"]}>{expanded ? variant.caption.renderedCaption : excerpt}</p>
   {#if cliches.length}
     <p class="text-xs text-amber-800 dark:text-amber-300" data-testid={`caption-option-${index + 1}-cliche`}><Icon name="alert-triangle" size={13} class="me-1 inline" />Frasa klise: {cliches.map((phrase) => `"${phrase}"`).join(", ")}. Pertimbangkan Ubah per bagian setelah dipakai.</p>
+  {/if}
+  {#if editorialHeadline}
+    <p class="text-xs text-amber-800 dark:text-amber-300" data-testid={`caption-option-${index + 1}-editorial`}><Icon name="alert-triangle" size={13} class="me-1 inline" />Judul dikosongkan karena melanggar aturan redaksi. Tulis judulnya setelah dipakai.</p>
+  {:else if editorialRemoved}
+    <p class="text-muted-foreground text-xs" data-testid={`caption-option-${index + 1}-editorial`}>{editorialRemoved} bagian dibuang karena melanggar aturan redaksi.</p>
   {/if}
   {#if claims.length}
     <!-- Facts no source backs: shown, and left out of the caption unless the person keeps them. -->

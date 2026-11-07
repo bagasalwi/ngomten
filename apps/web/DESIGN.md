@@ -258,6 +258,20 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   gets up to three, same type first, as the voice. Emoji only for the Jenaka tone; an English
   disclaimer sentence is always removed; a banned phrase that slips through shows on the option card
   as "Frasa klise: …" (amber, not blocking).
+- **Aturan redaksi** (Profil caption): captions read like the media's own content, so no @akun, no
+  "akun X", no "unggahan", nothing from the replies, no post date. One bordered row per ban (label +
+  one-line hint, `role="group"` labelled by them) with three `Switch`es labelled by Tipe konten
+  (Berita · Reupload adegan · Fan / AI), all on by default; "Belum disimpan" amber dot, ghost "Kembalikan
+  bawaan", sm primary "Simpan aturan". An option that breaks a ban is written again (at most twice),
+  then the breaking sentences are dropped: its card says "N bagian dibuang karena melanggar aturan
+  redaksi." (muted), or, when the headline had to be emptied, an amber line asking for a new one.
+  Approved examples that break a ban are not sent to the AI.
+- **Hak cipta per franchise** (Profil caption): rows of "Kata pencocok (pisahkan dengan koma)" and
+  "Baris hak cipta" inputs with a ghost trash icon button (`aria-label`), outline "Tambah franchise",
+  sm primary "Simpan hak cipta"; a half-filled row is a destructive `Alert`. A caption's © line comes
+  only from verified facts, a preset whose word is in the work's title, or a web result about the work;
+  otherwise none. Unknown data lines (Studio, Genre/Status, Release) are left out of the caption, never
+  "Tidak terverifikasi" or "TBA"; the panel's fact list says "Tidak ditulis".
 - **Identitas Anime / Film** in the caption panel is a folding `details-card`: folded when a title is
   known, with a one-line summary ("Frieren · Anime · Season 2", else "Belum diisi"; AI and fan content
   add "· AI-generated" / "· Fan made"). Below the work fields, **Asal konten** (`NativeSelect`: Resmi,
