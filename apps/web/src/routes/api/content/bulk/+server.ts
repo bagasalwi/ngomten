@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { applyContentType, chooseGenerationVariant, GenerationChoiceError, workspaceBrand, workspaceCaptionRules } from "@mokusocial/content-engine";
 import { isContentTypeId } from "@mokusocial/caption-engine";
 import { requireWorkspace } from "$lib/server/workspace";
-import { enqueueServerRender, latestReadyGeneration, patchOutputFields } from "$lib/server/agent-api";
+import { currentCaptionId, enqueueServerRender, latestReadyGeneration, patchOutputFields } from "$lib/server/agent-api";
 import { actorDetails, actorOf } from "$lib/server/actor";
 import { contentEngine } from "@mokusocial/content-engine";
 
@@ -58,8 +58,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       if (action === "apply-caption-option") {
         const row = await latestReadyGeneration(id);
         if (!row) { results.push({ id, ok: false, error: "Belum ada job caption dengan pilihan." }); continue; }
+        const previous = await currentCaptionId(id);
         const caption = await chooseGenerationVariant({ row, index: option - 1, userId: actor.userId, content });
-        await contentEngine.logAudit("caption.option_applied", "content", id, actor.userId, { jobId: row.id, option, after: { captionId: caption.id }, bulk: true, ...actorDetails(actor) });
+        await contentEngine.logAudit("caption.option_applied", "content", id, actor.userId, { jobId: row.id, option, before: { captionId: previous }, after: { captionId: caption.id }, bulk: true, ...actorDetails(actor) });
         results.push({ id, ok: true, captionId: caption.id });
         continue;
       }

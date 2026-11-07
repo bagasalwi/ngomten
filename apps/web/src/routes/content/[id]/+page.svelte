@@ -20,6 +20,8 @@
   import PublicationBadge from "$lib/components/publish/PublicationBadge.svelte";
   import DownloadsDialog from "$lib/components/publish/DownloadsDialog.svelte";
   import { downloadLabel, freshnessMessage, type DownloadEntry } from "$lib/downloads";
+  import { activityDetails, activityOf, actorLabel, changeLines, isUndoable } from "$lib/activity";
+  import { confirmAction } from "$lib/confirm.svelte";
   import { displayTitle } from "@mokusocial/shared/src/content-title";
   import { shareStem } from "$lib/share-render";
   import { INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
@@ -435,22 +437,29 @@
     try { await navigator.clipboard.writeText(content.id); idCopied = true; setTimeout(() => (idCopied = false), 2000); } catch { /* ignore */ }
   }
 
-  /** Riwayat aktivitas: what each recorded event means, in words. */
-  const ACTIVITY: Record<string, { label: string; icon: string }> = {
-    "content.created": { label: "Konten dibuat", icon: "plus" },
-    "content.prepared": { label: "Sumber selesai diproses", icon: "check" },
-    "content.import_failed": { label: "Impor sumber gagal", icon: "x-circle" },
-    "content.processing_failed": { label: "Pemrosesan gagal", icon: "x-circle" },
-    "content.recycled": { label: "Dibuat dari daur ulang", icon: "recycle" },
-    "content.approved": { label: "Disetujui", icon: "check-circle" },
-    "content.posted_manually": { label: "Ditandai sudah diposting", icon: "check-circle" },
-    "content.manual_post_removed": { label: "Tanda posting dihapus", icon: "x-circle" },
-    "content.downloaded": { label: "Hasil render diunduh", icon: "download" },
-    "content.renamed": { label: "Nama konten diganti", icon: "pen" },
-    "content.curated": { label: "Ditandai final", icon: "check-circle" },
-    "content.uncurated": { label: "Tanda final dihapus", icon: "x-circle" },
-  };
-  const activityOf = (eventType: string) => ACTIVITY[eventType] || { label: eventType, icon: "activity" };
+  // Riwayat aktivitas: words per event, who did it, values before → after, and Urungkan.
+  let undoing = $state("");
+  const undoneSet = $derived(new Set<string>(data.activity?.undone || []));
+  async function undoActivity(log: any, force = false) {
+    undoing = log.id;
+    try {
+      const response = await fetch(`/api/content/${content.id}/activity/${log.id}/undo${force ? "?force=1" : ""}`, { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 409 && !force && /force=1/.test(result.message || "")) {
+        const again = await confirmAction({ title: "Sudah diubah lagi sejak itu", description: "Perubahan yang lebih baru akan ditimpa dengan nilai sebelum aktivitas ini. Tetap urungkan?", confirmLabel: "Tetap urungkan", destructive: true });
+        if (again) await undoActivity(log, true);
+        return;
+      }
+      if (!response.ok) throw new Error(result.message || "Belum bisa diurungkan. Coba lagi.");
+      toast.success("Perubahan diurungkan.");
+      await invalidateAll();
+      await refreshContentState();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Belum bisa diurungkan. Coba lagi.");
+    } finally {
+      undoing = "";
+    }
+  }
 
   function onWindowKeydown(event: KeyboardEvent) {
     // Ctrl/Cmd+Enter renders the open output (the editors handle their own keys).
@@ -992,12 +1001,19 @@
       <ol class="grid">
         {#each auditLogs as log (log.id)}
           {@const activity = activityOf(log.eventType)}
-          <li class="flex items-start gap-3 border-b py-2.5 last:border-b-0">
+          {@const details = activityDetails(log.details)}
+          {@const lines = changeLines(log.eventType, details)}
+          {@const undone = undoneSet.has(log.id)}
+          <li class="flex items-start gap-3 border-b py-2.5 last:border-b-0" data-testid="activity-entry" data-event={log.eventType}>
             <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full"><Icon name={activity.icon} size={15} /></span>
             <div class="grid min-w-0 flex-1 gap-0.5">
-              <span class="text-sm font-medium">{activity.label}</span>
-              <span class="text-muted-foreground text-xs"><time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time> · <code class="font-mono">{log.eventType}</code></span>
+              <span class="flex flex-wrap items-center gap-2 text-sm font-medium">{activity.label}{#if undone}<StatusBadge tone="neutral" label="Diurungkan" />{/if}</span>
+              {#each lines as line (line)}<span class="text-muted-foreground text-xs break-words">{line}</span>{/each}
+              <span class="text-muted-foreground text-xs"><time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time> · {actorLabel(log, data.activity?.actorNames || {})}</span>
             </div>
+            {#if isUndoable(log.eventType) && !undone && (lines.length || !log.eventType.endsWith("fields_changed"))}
+              <Button variant="ghost" size="sm" class="shrink-0" data-testid="undo-activity" disabled={undoing === log.id} onclick={() => void undoActivity(log)}><Icon name="undo" size={14} />Urungkan</Button>
+            {/if}
           </li>
         {/each}
       </ol>

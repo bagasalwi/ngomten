@@ -12,6 +12,7 @@ import { loadContentBrief } from "$lib/server/content-brief";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listDownloads } from "$lib/server/content-downloads";
 import { contentPipeline } from "$lib/server/content-pipeline";
+import { activityContext } from "$lib/server/activity-context";
 import { actorDetails, actorOf } from "$lib/server/actor";
 import { displayTitle } from "@mokusocial/shared";
 import { contentUsage, syncContentTitle, trashContent, TRASH_DAYS } from "@mokusocial/content-engine";
@@ -98,6 +99,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     approvals,
     publications,
     auditLogs,
+    // Riwayat aktivitas: actor names and the entries already undone.
+    activity: await activityContext(auditLogs),
   });
 };
 

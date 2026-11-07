@@ -12,6 +12,8 @@ describe("caption sync", () => {
     expect(isReplaceableHeadline("JUDUL BERITA UTAMA")).toBe(true);
     expect(isReplaceableHeadline("🗣 he said the word")).toBe(true);
     expect(isReplaceableHeadline("Kutipan + Gambar", "Kutipan + Gambar")).toBe(true);
+    // The title follows the headline (0045): a headline a person saved is never replaced.
+    expect(isReplaceableHeadline("Judul dari orang", "Judul dari orang", false)).toBe(false);
     expect(isReplaceableHeadline("Judul yang sudah ditulis", "Kutipan + Gambar")).toBe(false);
   });
 

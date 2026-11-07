@@ -182,6 +182,8 @@ export class ContentEngine {
       entityId,
       actorId,
       details,
+      // DB default is the server time (WIB); timestamps are UTC (drizzle).
+      createdAt: new Date(),
     });
   }
 

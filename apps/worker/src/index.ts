@@ -189,6 +189,8 @@ export class JobWorker {
             entityId: contentId,
             actorId: "system",
             details: { message: err.message || "Source tidak dapat diproses." },
+            // DB default is the server time (WIB); timestamps are UTC (drizzle).
+            createdAt: new Date(),
           });
         }
       }
@@ -729,6 +731,8 @@ export class JobWorker {
           entityId: contentId,
           actorId: "system",
           details: { hasVideo: Boolean(primaryVideo), captionError, ...(captionDeferred ? { captionDeferred: true } : {}) },
+          // DB default is the server time (WIB); timestamps are UTC (drizzle).
+          createdAt: new Date(),
         });
         break;
       }

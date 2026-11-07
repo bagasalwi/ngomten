@@ -5,6 +5,7 @@ import { contentEngine, newCaptionId, syncContentTitle } from "@mokusocial/conte
 import { ContentType, JobType } from "@mokusocial/shared";
 import { CONTENT_ORIGIN_KEY, isContentOrigin } from "@mokusocial/shared/src/source-post";
 import { actorDetails, type Actor } from "./actor";
+import { recordChange } from "./audit-trail";
 
 /**
  * The write API agents use (and the editor's own routes where it fits): small, validated changes
@@ -64,7 +65,7 @@ export async function patchOutputFields(output: { id: string; contentId: string;
     .set({ config: next, status: ["rendered", "rendering"].includes(output.status) ? "ready" : output.status, updatedAt: new Date() })
     .where(eq(schema.contentOutputs.id, output.id));
   if ("headline" in after) await syncContentTitle(output.contentId);
-  await contentEngine.logAudit("output.fields_changed", "content", output.contentId, actor.userId, { outputId: output.id, before, after, ...actorDetails(actor) });
+  await recordChange({ contentId: output.contentId, eventType: "output.fields_changed", target: `output:${output.id}`, actor, before, after, extra: { outputId: output.id } });
   return { changed: true as const, config: next };
 }
 
@@ -123,4 +124,10 @@ export async function enqueueServerRender(output: { id: string; type: string; st
     await db.update(schema.contentOutputs).set({ status: output.status, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
     throw cause;
   }
+}
+
+/** The content's current caption (the newest version), or null. */
+export async function currentCaptionId(contentId: string): Promise<string | null> {
+  const [row] = await db.select({ id: schema.captions.id }).from(schema.captions).where(eq(schema.captions.contentId, contentId)).orderBy(desc(schema.captions.createdAt)).limit(1);
+  return row?.id ?? null;
 }

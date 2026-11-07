@@ -51,6 +51,8 @@ export function contentPublicationRows(contentId: string) {
 async function audit(eventType: string, contentId: string, actorId: string, details: Record<string, unknown>) {
   await db.insert(schema.auditLogs).values({
     id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, eventType, entityType: "content", entityId: contentId, actorId, details,
+    // DB default is the server time (WIB); timestamps are UTC (drizzle).
+    createdAt: new Date(),
   }).catch((error) => console.error("Audit log failed", error));
 }
 

@@ -89,6 +89,8 @@ export async function audit(eventType: string, workspaceId: string, actorId: str
   await db.insert(schema.auditLogs).values({
     id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     eventType, entityType: "workspace", entityId: workspaceId, actorId, details,
+    // DB default is the server time (WIB); timestamps are UTC (drizzle).
+    createdAt: new Date(),
   }).catch((error) => console.error("Audit log failed", error));
 }
 

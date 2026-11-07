@@ -3,6 +3,8 @@ import type { RequestHandler } from "./$types";
 import { requireWorkspace, slideInWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine, syncContentTitle } from "@mokusocial/content-engine";
+import { TRACKED_SLIDE_FIELDS, changedFields, recordChange } from "$lib/server/audit-trail";
+import { actorOf } from "$lib/server/actor";
 import { eq } from "drizzle-orm";
 import { RANKING_LIST_ID, validateEditorialStyleOverrides, validateRankingContent, validateSlideImageReferences } from "@mokusocial/template-engine";
 
@@ -22,7 +24,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   if (imageError) return json({ error: imageError }, { status: 400 });
 
   const [existing] = await db
-    .select({ outputId: schema.carouselSlides.outputId })
+    .select({ outputId: schema.carouselSlides.outputId, content: schema.carouselSlides.content })
     .from(schema.carouselSlides)
     .where(eq(schema.carouselSlides.id, params.id))
     .limit(1);
@@ -46,10 +48,16 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .update(schema.contentOutputs)
     .set({ status: "ready", updatedAt: new Date() })
     .where(eq(schema.contentOutputs.id, existing.outputId));
-  // A carousel's first page headline names the content (unless renamed, 0045).
+  // A carousel's first page headline names the content (unless renamed, 0045), and its texts are
+  // recorded with their values before and after (Riwayat aktivitas).
   if (body.content !== undefined) {
     const [owner] = await db.select({ contentId: schema.contentOutputs.contentId }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, existing.outputId)).limit(1);
-    if (owner) await syncContentTitle(owner.contentId).catch((cause) => console.warn("[slides] title not synced:", cause));
+    if (owner) {
+      await syncContentTitle(owner.contentId).catch((cause) => console.warn("[slides] title not synced:", cause));
+      const change = changedFields(existing.content, body.content, TRACKED_SLIDE_FIELDS);
+      if (change) await recordChange({ contentId: owner.contentId, eventType: "slide.fields_changed", target: `slide:${params.id}`, actor: actorOf(locals), ...change, extra: { outputId: existing.outputId, slideId: params.id } })
+        .catch((cause) => console.warn("[slides] change not recorded:", cause));
+    }
   }
 
   const [updated] = await db

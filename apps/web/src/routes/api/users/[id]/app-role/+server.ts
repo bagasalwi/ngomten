@@ -26,6 +26,8 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   await db.insert(schema.auditLogs).values({
     id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, eventType: body.appAdmin ? "user.app_admin_granted" : "user.app_admin_revoked",
     entityType: "user", entityId: target.id, actorId: actor.id, details: { name: target.name },
+    // DB default is the server time (WIB); timestamps are UTC (drizzle).
+    createdAt: new Date(),
   }).catch((error) => console.error("Audit log failed", error));
   return json({ user: { id: target.id, role: next } });
 };

@@ -8,6 +8,8 @@ import { isCleanReel, validateCleanReel } from "@mokusocial/template-engine";
 import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
 import { isTemplateEnabledInWorkspace, syncContentTitle } from "@mokusocial/content-engine";
+import { TRACKED_OUTPUT_FIELDS, changedFields, recordChange } from "$lib/server/audit-trail";
+import { actorOf } from "$lib/server/actor";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -179,6 +181,12 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   // The content's name follows its first output's headline (unless renamed, 0045).
   if (body.config && body.config.headline !== existing.config?.headline) {
     await syncContentTitle(existing.contentId).catch((cause) => console.warn("[outputs] title not synced:", cause));
+  }
+  // Riwayat aktivitas: headline, category, source and tagline with their values before and after.
+  const change = body.config ? changedFields(existing.config, nextValues.config, TRACKED_OUTPUT_FIELDS) : null;
+  if (change) {
+    await recordChange({ contentId: existing.contentId, eventType: "output.fields_changed", target: `output:${params.id}`, actor: actorOf(locals), ...change, extra: { outputId: params.id } })
+      .catch((cause) => console.warn("[outputs] change not recorded:", cause));
   }
 
   return json({ output: updated });

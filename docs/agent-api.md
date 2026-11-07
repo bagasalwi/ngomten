@@ -144,3 +144,16 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/restore"
 ```
 Konten yang sudah diunduh atau diposting ditolak tanpa `force=1` (`409 ContentInUse`). Tempat
 sampah dikosongkan otomatis setelah 30 hari. `?hard=1` (hapus permanen) hanya untuk admin workspace.
+
+### Riwayat dan Urungkan
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID"          # auditLogs[] + activity.undone
+curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/activity/$AUDIT_ID/undo"
+curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/activity/$AUDIT_ID/undo?force=1"
+```
+Entri dengan `details.before` / `details.after` / `details.actor` (`{ type: "agent", tokenName }`
+atau `{ type: "user" }`). Bisa diurungkan: `output.fields_changed`, `slide.fields_changed`,
+`caption.text_changed`, `caption.edited`, `caption.option_applied`, `content.renamed`,
+`content.type_changed`, `content.origin_changed`, `content.curated`, `content.uncurated`,
+`content.deleted`. Nilai yang sudah diubah lagi sejak itu → `409` (pakai `force=1` untuk tetap
+mengembalikan). Unduhan dan render adalah fakta, tidak diurungkan.

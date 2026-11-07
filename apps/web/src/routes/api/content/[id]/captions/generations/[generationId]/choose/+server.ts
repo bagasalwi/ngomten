@@ -3,6 +3,9 @@ import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { chooseGenerationVariant, GenerationChoiceError, loadGeneration } from "$lib/server/caption-generations";
+import { contentEngine } from "@mokusocial/content-engine";
+import { currentCaptionId } from "$lib/server/agent-api";
+import { actorDetails, actorOf } from "$lib/server/actor";
 
 /**
  * POST { index } — "Pakai yang ini": the option becomes the content's current caption (a new
@@ -18,7 +21,11 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   const body = await request.json().catch(() => ({}));
   try {
     // keepUnverified: the person ticked "Ikutkan kalimat yang belum terverifikasi" on the option.
+    const previous = await currentCaptionId(content.id);
     const caption = await chooseGenerationVariant({ row, index: Number(body?.index), userId: user.id, content, keepUnverified: body?.keepUnverified === true });
+    const actor = actorOf(locals);
+    await contentEngine.logAudit("caption.option_applied", "content", content.id, actor.userId, { jobId: row.id, option: Number(body?.index) + 1, before: { captionId: previous }, after: { captionId: caption.id }, ...actorDetails(actor) })
+      .catch((cause) => console.warn("[captions] choice not audited:", cause));
     return json({ caption }, { status: 201 });
   } catch (error) {
     if (error instanceof GenerationChoiceError) return json({ error: error.message }, { status: error.status });
