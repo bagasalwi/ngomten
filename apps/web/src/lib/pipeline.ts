@@ -17,6 +17,11 @@ export type PipelineFailure = "ingest_failed" | "processing_failed" | "caption_f
 export const CONTENT_FAILURES: readonly PipelineFailure[] = ["ingest_failed", "processing_failed", "caption_failed"];
 /** Statuses while the worker has not finished preparing the source (draft = still queued). */
 export const PREPARING_STATUSES = ["draft", "ingesting", "preparing", "ingested"];
+/**
+ * The worker is working on the content right now: the first caption is saved before it finishes,
+ * so these stay "ingesting" even with a caption (an agent waits instead of editing mid-import).
+ */
+export const PROCESSING_STATUSES = ["ingesting", "preparing", "ingested"];
 export const PUBLISHED_STATUSES = ["published", "success", "posted"];
 
 export interface PipelineInput {
@@ -37,6 +42,7 @@ export function pipelineStage(input: PipelineInput): { stage: PipelineStage; fai
   if (input.published) return { stage: "published", failureReason: null };
   if (input.downloaded) return { stage: "downloaded", failureReason: null };
   if ((CONTENT_FAILURES as readonly string[]).includes(status)) return { stage: "failed", failureReason: status as PipelineFailure };
+  if (PROCESSING_STATUSES.includes(status)) return { stage: "ingesting", failureReason: null };
   const allRendered = input.outputCount > 0 && input.renderedCount === input.outputCount;
   if (input.renderFailed && !allRendered) return { stage: "failed", failureReason: "render_failed" };
   if (allRendered) return { stage: "rendered", failureReason: null };

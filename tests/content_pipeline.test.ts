@@ -13,6 +13,8 @@ describe("pipelineStage", () => {
   test("each step in order, the furthest reached wins", () => {
     expect(pipelineStage({ ...base, contentStatus: "draft" }).stage).toBe("ingesting");
     expect(pipelineStage({ ...base, contentStatus: "preparing" }).stage).toBe("ingesting");
+    // The worker saves the first caption before it finishes: still ingesting until it does.
+    expect(pipelineStage({ ...base, contentStatus: "ingested", hasCaption: true }).stage).toBe("ingesting");
     expect(pipelineStage({ ...base, contentStatus: "draft", sourceType: "manual" }).stage).toBe("awaiting_caption");
     expect(pipelineStage(base).stage).toBe("awaiting_caption");
     expect(pipelineStage({ ...base, hasCaption: true }).stage).toBe("caption_ready");

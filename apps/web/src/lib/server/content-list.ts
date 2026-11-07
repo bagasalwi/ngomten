@@ -6,7 +6,7 @@ import { contentDownloads } from "./render-downloads";
 import { contentPublications } from "./content-publications";
 import { downloadSummaries } from "./content-downloads";
 import { downloadLabel } from "../downloads";
-import { isPipelineStage, pipelineStage as derivePipelineStage, CONTENT_FAILURES, PREPARING_STATUSES, PUBLISHED_STATUSES, type PipelineStage } from "../pipeline";
+import { isPipelineStage, pipelineStage as derivePipelineStage, CONTENT_FAILURES, PREPARING_STATUSES, PROCESSING_STATUSES, PUBLISHED_STATUSES, type PipelineStage } from "../pipeline";
 import { displayTitle } from "@mokusocial/shared";
 
 export type StageFilter = WorkflowStage | "all";
@@ -136,6 +136,7 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     when ${published} then 'published'
     when ${wasDownloaded} then 'downloaded'
     when ${status} in (${list(CONTENT_FAILURES)}) then 'failed'
+    when ${status} in (${list(PROCESSING_STATUSES)}) then 'ingesting'
     when ${renderFailed} and not ${allRendered} then 'failed'
     when ${allRendered} then 'rendered'
     when ${schema.contents.curatedAt} is not null then 'curated'
