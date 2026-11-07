@@ -10,7 +10,7 @@ import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@moku
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
-import { listContents, parseKind, parseSort, parseStage } from "$lib/server/content-list";
+import { listContents, parseDownloaded, parseKind, parseSort, parseStage } from "$lib/server/content-list";
 import { isLayerChoice, parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
@@ -50,20 +50,29 @@ async function readOutputRequests(raw: unknown, workspaceId: string): Promise<Ou
   return parsed.requests;
 }
 
+/** Page size: 24 by default, at most CONTENT_PAGE_MAX (a larger ?limit is lowered to it). */
+const CONTENT_PAGE_DEFAULT = 24;
+const CONTENT_PAGE_MAX = 50;
+
+/**
+ * Konten, one page at a time: ?limit (1–50, default 24) and ?offset (with or without limit), then
+ * nextOffset / hasMore. Filters: ?stage, ?kind, ?sort, ?q, ?downloaded=true|false.
+ */
 export const GET: RequestHandler = async ({ url, locals }) => {
   const { workspace } = requireWorkspace(locals);
   const requestedLimit = Number(url.searchParams.get("limit"));
-  const isPaginated = Number.isFinite(requestedLimit) && requestedLimit > 0;
-  const stage = parseStage(url.searchParams.get("stage"));
-  const q = url.searchParams.get("q") || "";
-  const kind = parseKind(url.searchParams.get("kind"));
-  const sort = parseSort(url.searchParams.get("sort"));
-  if (isPaginated) {
-    const offset = Math.max(Math.floor(Number(url.searchParams.get("offset")) || 0), 0);
-    return json(await listContents({ workspaceId: workspace.id, stage, kind, sort, q, offset, limit: Math.min(Math.floor(requestedLimit), 50) }));
-  }
-  // Default to a bounded page; clients can continue using nextOffset/hasMore.
-  return json(await listContents({ workspaceId: workspace.id, stage, kind, sort, q, offset: 0, limit: 24 }));
+  const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(Math.floor(requestedLimit), CONTENT_PAGE_MAX) : CONTENT_PAGE_DEFAULT;
+  const offset = Math.max(Math.floor(Number(url.searchParams.get("offset")) || 0), 0);
+  return json(await listContents({
+    workspaceId: workspace.id,
+    stage: parseStage(url.searchParams.get("stage")),
+    kind: parseKind(url.searchParams.get("kind")),
+    sort: parseSort(url.searchParams.get("sort")),
+    q: url.searchParams.get("q") || "",
+    downloaded: parseDownloaded(url.searchParams.get("downloaded")),
+    offset,
+    limit,
+  }));
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {

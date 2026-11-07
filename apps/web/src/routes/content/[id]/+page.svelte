@@ -18,6 +18,8 @@
   import ShareRenderDialog from "$lib/components/publish/ShareRenderDialog.svelte";
   import MarkPostedDialog from "$lib/components/publish/MarkPostedDialog.svelte";
   import PublicationBadge from "$lib/components/publish/PublicationBadge.svelte";
+  import DownloadsDialog from "$lib/components/publish/DownloadsDialog.svelte";
+  import { downloadLabel, freshnessMessage, type DownloadEntry } from "$lib/downloads";
   import { shareStem } from "$lib/share-render";
   import { INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
@@ -395,6 +397,23 @@
   const setPublications = (publications: any[]) => { data = { ...data, publications }; };
   /** A download is when a post goes out by hand: offer to record it. */
   const offerMark = () => toast("Download dimulai", { description: "Sudah diposting? Tandai supaya tercatat di Konten.", duration: 20_000, action: { label: "Tandai sudah diposting", onClick: () => (markOpen = true) } });
+  // Unduhan (0044): the server records downloads through /api/outputs/<id>/download; files fetched
+  // one by one (carousel PNGs) and Simpan / Bagikan are recorded with POST …/downloads.
+  let downloadsOpen = $state(false);
+  const setDownloads = (downloads: DownloadEntry[]) => { data = { ...data, downloads }; };
+  async function recordDownload(channel: "web" | "share") {
+    if (!currentOutput) return;
+    const response = await fetch(`/api/content/${content.id}/downloads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outputId: currentOutput.id, channel }), keepalive: true }).catch(() => null);
+    const result = response?.ok ? await response.json().catch(() => null) : null;
+    if (result?.downloads) setDownloads(result.downloads);
+  }
+  let downloadRefresh: ReturnType<typeof setTimeout> | undefined;
+  /** After a download from the toolbar: record what the server cannot see, then show "Diunduh". */
+  function afterDownload(via: "link" | "files") {
+    offerMark();
+    if (via === "files") void recordDownload("web");
+    else { clearTimeout(downloadRefresh); downloadRefresh = setTimeout(() => void refreshContentState(), 1500); }
+  }
 
   async function copyCaption() {
     if (!currentCaption) return;
@@ -425,6 +444,7 @@
     "content.approved": { label: "Disetujui", icon: "check-circle" },
     "content.posted_manually": { label: "Ditandai sudah diposting", icon: "check-circle" },
     "content.manual_post_removed": { label: "Tanda posting dihapus", icon: "x-circle" },
+    "content.downloaded": { label: "Hasil render diunduh", icon: "download" },
   };
   const activityOf = (eventType: string) => ACTIVITY[eventType] || { label: eventType, icon: "activity" };
 
@@ -501,7 +521,7 @@
     ? assets.find((asset) => asset.outputId === currentOutput.id && asset.role === "cover" && asset.renderId === currentRenderAssets[0].renderId)
     : null);
   let currentCoverFile = $derived(currentCoverAsset
-    ? { href: `/api/storage/${currentCoverAsset.storageKey}?download=1&filename=${encodeURIComponent(currentCoverAsset.originalFilename || "cover.jpg")}`, filename: currentCoverAsset.originalFilename || "cover.jpg" }
+    ? { href: `/api/outputs/${currentOutput!.id}/download?part=cover`, filename: currentCoverAsset.originalFilename || "cover.jpg" }
     : null);
   let currentRenderState = $derived(getOutputRenderState(currentOutput, currentRenderFiles.length > 0, isRendering && renderingOutputId === currentOutput?.id));
   let currentFormatLabel = $derived(currentOutput?.type === "video"
@@ -512,6 +532,11 @@
   // Instagram carousels are paused: a carousel's main action is saving / sharing it (Publikasikan stays in the menu).
   let shareFirst = $derived(currentShareKind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED);
   let currentPublications = $derived((data.publications || []).filter((row: any) => row.outputId === currentOutput?.id));
+  let allDownloads = $derived((data.downloads || []) as DownloadEntry[]);
+  /** This output's downloads, newest first; the newest says whether the file is still the current render. */
+  let currentDownloads = $derived(allDownloads.filter((row) => row.outputId === currentOutput?.id));
+  let latestDownload = $derived(currentDownloads[0] ?? null);
+  let downloadChanged = $derived(latestDownload ? latestDownload.freshness === "edited" || latestDownload.freshness === "rerendered" : false);
   let currentRenderLabel = $derived(currentOutput?.type === "video"
     ? "Render video"
     : currentOutput?.config?.imageMode === "single" ? "Render gambar" : "Render carousel");
@@ -577,9 +602,10 @@
         ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
         { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
         // Publish the rendered output in a dialog (the composer opens with it and the caption filled in).
-        ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", onSelect: () => { publishOpen = true; } }] : []),
-        // On phones Publikasikan is the only header button; the download stays one tap away here.
-        ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; offerMark(); } }] : []),
+        ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", testid: "publish-menu", onSelect: () => { publishOpen = true; } }] : []),
+        // The whole render in one file (a ZIP for slides); the server records the download.
+        ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; afterDownload("link"); } }] : []),
+        ...(allDownloads.length ? [{ label: `Unduhan (${allDownloads.length})`, icon: "download", testid: "downloads-menu", onSelect: () => { downloadsOpen = true; } }] : []),
         ...(currentRenderFiles.length && currentOutput ? [
           { label: "Simpan / bagikan", icon: "share", onSelect: () => shareDialog?.start() },
           { label: "Tandai sudah diposting", icon: "check-circle", onSelect: () => { markOpen = true; } },
@@ -597,7 +623,7 @@
       backHref: "/content",
       onCaption: openCaption,
       captionPanel: currentOutput ? captionPanel : null,
-      badge: currentOutput && currentPublications.length ? postedBadge : null,
+      badge: currentOutput && (currentPublications.length || currentDownloads.length) ? postedBadge : null,
       items: contentMenuItems,
     });
   });
@@ -618,7 +644,20 @@
   </button>
 {/snippet}
 
-{#snippet postedBadge()}<PublicationBadge publications={currentPublications} onclick={() => (markOpen = true)} />{/snippet}
+{#snippet postedBadge()}
+  <span class="inline-flex flex-wrap items-center gap-1">
+    <PublicationBadge publications={currentPublications} onclick={() => (markOpen = true)} />
+    {#if latestDownload}
+      <!-- "Diunduh 7 Nov 14.20 oleh @bagas"; amber when the design or render changed since. -->
+      <button type="button" class="inline-flex shrink-0 items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&>*]:hover:bg-muted"
+        data-testid="downloaded-badge" data-freshness={latestDownload.freshness} onclick={() => (downloadsOpen = true)}
+        title={[downloadLabel(latestDownload), freshnessMessage(latestDownload.freshness), latestDownload.note ? `Catatan: ${latestDownload.note}` : ""].filter(Boolean).join(" · ")}
+        aria-label={`${downloadLabel(latestDownload)}${downloadChanged ? ", versinya sudah berbeda" : ""}. Lihat unduhan`}>
+        <StatusBadge tone={downloadChanged ? "warning" : "success"} label={downloadLabel(latestDownload)} class="tabular-nums" />
+      </button>
+    {/if}
+  </span>
+{/snippet}
 
 {#snippet captionPanel()}
   <CaptionPanel {content} {captions} metadata={data.metadata || []} captionTrigger={data.captionTrigger || ""} initial={data.captionPanel} {fullEditor} bind:activeCaptionIndex onRefresh={() => invalidateAll()} onOpen={openCaption} />
@@ -672,6 +711,18 @@
     </Alert.Root>
   {/if}
 
+  {#if currentOutput && latestDownload && downloadChanged}
+    <!-- The file someone downloaded (and may have posted) is no longer what this output renders. -->
+    <Alert.Root data-testid="download-changed">
+      <Icon name="alert-triangle" />
+      <Alert.Title>Versi yang diunduh sudah berbeda</Alert.Title>
+      <Alert.Description>
+        <p>{downloadLabel(latestDownload)}. {freshnessMessage(latestDownload.freshness)} File yang sudah diunduh atau diposting tidak ikut berubah.</p>
+        <Button variant="outline" size="sm" class="mt-2" onclick={() => (downloadsOpen = true)}>Lihat unduhan</Button>
+      </Alert.Description>
+    </Alert.Root>
+  {/if}
+
   {#if currentOutput && !isAutoProcessing && publishIssues.length}
     <!-- What is still missing before Render / Publikasikan, each with the panel that fixes it. -->
     <Alert.Root data-testid="output-readiness">
@@ -714,7 +765,7 @@
           onSaveTemplateDefault={handleSaveTemplateDefault}
         >
           <svelte:fragment slot="action">
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
           </svelte:fragment>
         </CarouselEditor>
       {/key}
@@ -742,7 +793,7 @@
           onDownloadPendingRender={downloadPendingRender}
         >
           <svelte:fragment slot="action" let:render>
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={offerMark} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
           </svelte:fragment>
         </CanvaEditor>
       {/key}
@@ -763,10 +814,12 @@
   {/if}
 </div>
 
+<DownloadsDialog bind:open={downloadsOpen} contentId={content.id} downloads={allDownloads} outputNames={outputLabels} onChange={setDownloads} />
+
 {#if currentOutput}
   <PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} onShare={() => shareDialog?.start()} />
   <ShareRenderDialog bind:this={shareDialog} kind={currentShareKind} stem={shareStem(content.title, currentOutput.name, currentShareKind)} files={currentRenderAssets}
-    cover={currentCoverAsset || null} caption={currentCaption?.renderedContent || ""} onMarkPosted={() => (markOpen = true)} />
+    cover={currentCoverAsset || null} caption={currentCaption?.renderedContent || ""} onMarkPosted={() => (markOpen = true)} onShared={(via) => void recordDownload(via === "share" ? "share" : "web")} />
   <MarkPostedDialog bind:open={markOpen} outputId={currentOutput.id} publications={currentPublications} caption={currentCaption?.renderedContent || ""} onChange={setPublications} />
 {/if}
 

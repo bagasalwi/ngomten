@@ -10,6 +10,8 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listWorkspaceTemplates, workspaceCaptionProfile } from "@mokusocial/content-engine";
 import { listLayerTemplates } from "$lib/server/layer-templates";
 import { loadCaptionPanelState } from "$lib/server/caption-style";
+import { listDownloads } from "$lib/server/content-downloads";
+import { workspacePrefs } from "$lib/server/workspace-prefs";
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
@@ -82,6 +84,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     approvals,
     publications,
     auditLogs,
+    downloads: await listDownloads(content.id, outputs),
+    // What a finished render's main button is (Download unless the workspace chose Publikasikan).
+    primaryActionAfterRender: (await workspacePrefs(workspace.id)).primaryActionAfterRender,
     templates,
     templateUsage,
     layerTemplates,

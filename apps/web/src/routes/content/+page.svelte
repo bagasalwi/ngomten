@@ -19,6 +19,7 @@
   import { Label } from "$lib/components/ui/label/index.js";
   import { cn } from "$lib/utils.js";
   import { workflowStageLabel } from "$lib/workflow";
+  import { freshnessMessage, type DownloadFreshness } from "$lib/downloads";
 
   let { data } = $props();
 
@@ -54,6 +55,12 @@
     // Sample text left as if final, no headline, or no caption yet (Render waits for these).
     { key: "incomplete", label: "Perlu dilengkapi", icon: "alert-triangle" },
   ] as const;
+  /** Unduhan: everything, never downloaded (still to post), or already taken out. */
+  const downloadedOptions = [
+    { key: "all", label: "Semua unduhan" },
+    { key: "no", label: "Belum diunduh" },
+    { key: "yes", label: "Sudah diunduh" },
+  ] as const;
   const sortOptions = [
     { key: "newest", label: "Terbaru dibuat" },
     { key: "oldest", label: "Terlama dibuat" },
@@ -85,18 +92,19 @@
     });
   });
 
-  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || Boolean(data.q));
+  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.downloaded !== "all" || Boolean(data.q));
   const visibleItems = $derived(contentItems.filter((content) => !hiddenIds.has(content.id)));
   const allLoadedSelected = $derived(visibleItems.length > 0 && visibleItems.every((content) => selectedIds.has(content.id)));
   const selectedDownloadable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length));
   const bulkDownloadHref = $derived(`/api/content/download?ids=${selectedDownloadable.map((content) => encodeURIComponent(content.id)).join(",")}`);
 
-  type Filters = { stage: string; kind: string; sort: string; q: string };
+  type Filters = { stage: string; kind: string; sort: string; q: string; downloaded: string };
   function listUrl(change: Partial<Filters> = {}) {
-    const next: Filters = { stage: data.stage, kind: data.kind, sort: data.sort, q: data.q || "", ...change };
+    const next: Filters = { stage: data.stage, kind: data.kind, sort: data.sort, q: data.q || "", downloaded: data.downloaded, ...change };
     const params = new URLSearchParams();
     if (next.stage !== "all") params.set("stage", next.stage);
     if (next.kind !== "all") params.set("kind", next.kind);
+    if (next.downloaded !== "all") params.set("downloaded", next.downloaded === "yes" ? "true" : "false");
     if (next.sort !== "newest") params.set("sort", next.sort);
     if (next.q.trim()) params.set("q", next.q.trim());
     const query = params.toString();
@@ -115,7 +123,7 @@
 
   function clearFilters() {
     searchTerm = "";
-    void goto(listUrl({ stage: "all", kind: "all", q: "" }), { noScroll: true });
+    void goto(listUrl({ stage: "all", kind: "all", downloaded: "all", q: "" }), { noScroll: true });
   }
 
   function setView(next: "table" | "grid") {
@@ -196,6 +204,7 @@
       const params = new URLSearchParams({ offset: String(nextOffset), limit: "24" });
       if (data.stage !== "all") params.set("stage", data.stage);
       if (data.kind !== "all") params.set("kind", data.kind);
+      if (data.downloaded !== "all") params.set("downloaded", data.downloaded === "yes" ? "true" : "false");
       if (data.sort !== "newest") params.set("sort", data.sort);
       if (data.q) params.set("q", data.q);
       const res = await fetch(`/api/content?${params}`);
@@ -220,6 +229,16 @@
     return "Gambar PNG";
   }
   const downloadIcon = (download: Download) => (download.kind === "video" ? "video" : download.kind === "carousel" ? "carousel" : "image");
+  /** The server records a download when the file is fetched: refresh so "Diunduh" shows. */
+  let downloadRefresh: ReturnType<typeof setTimeout> | undefined;
+  function afterDownload() {
+    clearTimeout(downloadRefresh);
+    downloadRefresh = setTimeout(() => void invalidateAll(), 1500);
+  }
+  type Downloaded = { count: number; at: string; label: string; freshness: DownloadFreshness; note: string | null } | null;
+  /** "Diunduh", amber when the file is no longer what the output renders now. */
+  const downloadedTone = (downloaded: NonNullable<Downloaded>) => (downloaded.freshness === "current" || downloaded.freshness === "unknown" ? "success" : "warning");
+  const downloadedTitle = (downloaded: NonNullable<Downloaded>) => [downloaded.label, downloaded.count > 1 ? `${downloaded.count}× diunduh` : "", freshnessMessage(downloaded.freshness), downloaded.note ? `Catatan: ${downloaded.note}` : ""].filter(Boolean).join(" · ");
 
 
   onMount(() => {
@@ -245,7 +264,7 @@
 {#snippet downloadButton(content: any, compact = false)}
   {@const downloads = (content.downloads || []) as Download[]}
   {#if downloads.length === 1}
-    <a href={downloads[0].href} download class={buttonVariants({ variant: "outline", size: "sm", class: cn("relative", compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0") })}
+    <a href={downloads[0].href} download data-testid="download" onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm", class: cn("relative", compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0") })}
       title={downloads[0].stale ? `Download ${downloadLabel(downloads[0])} · render lama: desainnya sudah diubah sejak dirender` : `Download ${downloadLabel(downloads[0])}`}
       aria-label={`Download ${downloadLabel(downloads[0])}${downloads[0].stale ? " (render lama)" : ""}: ${content.title}`}>
       <Icon name="download" size={15} />{#if !compact}<span class="max-sm:hidden">Download</span>{/if}
@@ -253,7 +272,7 @@
     </a>
   {:else if downloads.length > 1}
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-download-menu class={buttonVariants({ variant: "outline", size: "sm", class: compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0" })} aria-label={`Download hasil render: ${content.title}`}>
+      <DropdownMenu.Trigger data-download-menu data-testid="download" class={buttonVariants({ variant: "outline", size: "sm", class: compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0" })} aria-label={`Download hasil render: ${content.title}`}>
         <Icon name="download" size={15} />{#if !compact}<span class="max-sm:hidden">Download</span><span class="text-muted-foreground text-xs tabular-nums max-sm:hidden">{downloads.length}</span>{/if}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="w-72">
@@ -261,7 +280,7 @@
         {#each downloads as download (download.outputId)}
           <DropdownMenu.Item>
             {#snippet child({ props })}
-              <a {...props} href={download.href} download>
+              <a {...props} href={download.href} download onclick={afterDownload}>
                 <Icon name={downloadIcon(download)} />
                 <span class="grid min-w-0 flex-1"><span class="truncate">{download.name}</span><span class="text-muted-foreground text-xs">{downloadLabel(download)}{#if download.stale} · <span class="text-amber-600 dark:text-amber-400">render lama</span>{/if}</span></span>
               </a>
@@ -290,15 +309,26 @@
   </DropdownMenu.Root>
 {/snippet}
 
+{#snippet downloadedBadge(downloaded: NonNullable<Downloaded>, extra = "")}
+  <span title={downloadedTitle(downloaded)} data-testid="downloaded-badge"><StatusBadge tone={downloadedTone(downloaded)} label={downloaded.freshness === "current" || downloaded.freshness === "unknown" ? "Diunduh" : "Diunduh · versi lama"} class={extra} /></span>
+{/snippet}
+
 {#snippet publicationCell(content: any)}
   {@const state = publicationState(content.publication)}
+  {@const downloaded = content.downloaded as Downloaded}
   {#if state}
     <span class="grid justify-items-start gap-0.5" title={state.detail}>
       <StatusBadge tone={state.tone} label={state.label} />
       {#if state.detail}<span class="text-muted-foreground max-w-full truncate text-xs">{state.detail}</span>{/if}
+      {#if downloaded}{@render downloadedBadge(downloaded)}{/if}
+    </span>
+  {:else if downloaded}
+    <span class="grid justify-items-start gap-0.5">
+      {@render downloadedBadge(downloaded)}
+      <span class="text-muted-foreground max-w-full truncate text-xs" title={downloadedTitle(downloaded)}>{downloaded.label.replace(/^Diunduh /, "")}</span>
     </span>
   {:else}
-    <span class="text-muted-foreground" aria-label="Belum dipublikasikan">—</span>
+    <span class="text-muted-foreground" aria-label="Belum dipublikasikan atau diunduh">—</span>
   {/if}
 {/snippet}
 
@@ -332,6 +362,19 @@
         <DropdownMenu.Label>Jenis output</DropdownMenu.Label>
         <DropdownMenu.RadioGroup value={data.kind} onValueChange={(value) => filterTo({ kind: value })}>
           {#each kindOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger data-testid="filter-downloaded" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.downloaded !== "all" && "border-solid") })}>
+        <Icon name="download" size={15} />
+        {data.downloaded === "all" ? "Unduhan" : downloadedOptions.find((option) => option.key === data.downloaded)?.label}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" class="w-48">
+        <DropdownMenu.Label>Unduhan</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={data.downloaded} onValueChange={(value) => filterTo({ downloaded: value })}>
+          {#each downloadedOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
@@ -377,7 +420,7 @@
       <Button variant="ghost" size="sm" onclick={() => (selectedIds = new Set())}>Batal</Button>
       <span class="ms-auto flex items-center gap-2">
         {#if selectedDownloadable.length}
-          <a href={bulkDownloadHref} download class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
+          <a href={bulkDownloadHref} download onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
             <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length} dari {selectedIds.size}</span>{:else} ZIP{/if}
           </a>
         {:else}
@@ -432,6 +475,7 @@
               <span class="absolute bottom-2 left-2 flex flex-wrap gap-1">
                 <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} class="bg-background/90 backdrop-blur" />
                 {#if live}<StatusBadge tone={live.tone} label={live.label} class="bg-background/90 backdrop-blur" />{/if}
+                {#if content.downloaded}{@render downloadedBadge(content.downloaded, "bg-background/90 backdrop-blur")}{/if}
               </span>
             </a>
             <span class="bg-background ring-border absolute top-2 left-2 grid size-7 place-items-center rounded-md shadow-sm ring-1">
@@ -459,7 +503,7 @@
             <Table.Head>Konten</Table.Head>
             <Table.Head class="w-32 max-md:hidden">Tahap</Table.Head>
             <Table.Head class="w-28 max-lg:hidden">Output</Table.Head>
-            <Table.Head class="w-36 max-xl:hidden">Publikasi</Table.Head>
+            <Table.Head class="w-36 max-xl:hidden">Publikasi / unduhan</Table.Head>
             <Table.Head class="w-24 max-lg:hidden">{data.sort === "updated" ? "Diperbarui" : "Dibuat"}</Table.Head>
             <Table.Head class="w-[5.5rem] pe-3 text-end sm:w-40"><span class="sr-only">Aksi</span></Table.Head>
           </Table.Row>
@@ -480,6 +524,7 @@
                     </span>
                     <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:hidden">
                       <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />
+                      {#if content.downloaded}{@render downloadedBadge(content.downloaded)}{/if}
                       <span class="capitalize">{content.sourceType}</span>
                       <span aria-hidden="true">·</span>
                       <time datetime={when.toISOString()}>{formatDate(when)}</time>
@@ -491,7 +536,13 @@
                   </span>
                 </a>
               </Table.Cell>
-              <Table.Cell class="max-md:hidden"><StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} /></Table.Cell>
+              <Table.Cell class="max-md:hidden">
+                <span class="grid justify-items-start gap-1">
+                  <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />
+                  <!-- Below xl the Publikasi / unduhan column is hidden: the download shows here. -->
+                  {#if content.downloaded}<span class="xl:hidden">{@render downloadedBadge(content.downloaded)}</span>{/if}
+                </span>
+              </Table.Cell>
               <Table.Cell class="text-muted-foreground tabular-nums max-lg:hidden">
                 {#if content.outputCount}<span class="text-foreground">{content.renderedCount}</span>/{content.outputCount} dirender{:else}Belum ada{/if}
               </Table.Cell>

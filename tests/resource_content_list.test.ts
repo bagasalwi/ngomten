@@ -103,3 +103,29 @@ describe("content list kind filter and sort", () => {
     } finally { sqlite.close(); }
   });
 });
+
+// Unduhan (0044): ?downloaded=true|false.
+describe("Konten ?downloaded filter", () => {
+  function fixture() {
+    const sqlite = new Database(":memory:");
+    sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+      CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT);
+      CREATE TABLE content_downloads (id TEXT, content_id TEXT);
+      INSERT INTO contents (id,workspace_id,title,content_status,created_at) VALUES ('a','ws_a','a','generated','2026-11-01'),('b','ws_a','b','generated','2026-11-02'),('c','ws_a','c','draft','2026-11-03');
+      INSERT INTO content_downloads VALUES ('d1','a'),('d2','a'),('d3','c');`);
+    return sqlite;
+  }
+  it("true keeps downloaded contents, false the rest, counts follow", () => {
+    const sqlite = fixture();
+    try {
+      const ids = (downloaded?: boolean) => rows(sqlite, listing.buildContentListQueries({ workspaceId: "ws_a", downloaded }).page).map((row) => row.id);
+      expect(ids(true)).toEqual(["c", "a"]);
+      expect(ids(false)).toEqual(["b"]);
+      expect(ids(undefined)).toEqual(["c", "b", "a"]);
+      expect(rows(sqlite, listing.buildContentListQueries({ workspaceId: "ws_a", downloaded: false }).counts).reduce((sum, row) => sum + row.total, 0)).toBe(1);
+      expect(listing.parseDownloaded("true")).toBe(true);
+      expect(listing.parseDownloaded("0")).toBe(false);
+      expect(listing.parseDownloaded("ya")).toBeUndefined();
+    } finally { sqlite.close(); }
+  });
+});

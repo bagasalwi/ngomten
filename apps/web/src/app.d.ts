@@ -25,6 +25,8 @@ declare global {
       membership: Membership | null;
       /** Workspaces the user may switch to. */
       workspaces: Array<WorkspaceInfo & { role: WorkspaceRole }>;
+      /** Set when the request came with an API token (Authorization: Bearer); user is its owner. */
+      apiToken?: { id: string; name: string; scopes: string[] } | null;
     }
   }
 }

@@ -331,7 +331,7 @@
         <MoreMenu label="Opsi konten">
           <svelte:fragment slot="trigger"><Icon name="folder" size={18} /><span class="studio-header__menu-label">Konten</span></svelte:fragment>
           {#each chrome.items as item (item.label)}
-            <button type="button" role="menuitem" on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
+            <button type="button" role="menuitem" data-testid={item.testid} on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
           {/each}
         </MoreMenu>
         <slot name="menu" />

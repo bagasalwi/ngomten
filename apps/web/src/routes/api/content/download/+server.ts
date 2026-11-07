@@ -6,6 +6,8 @@ import { getStorageProvider } from "@mokusocial/storage";
 import { requireWorkspace } from "$lib/server/workspace";
 import { contentDownloads, fileStem } from "$lib/server/render-downloads";
 import { zipStream } from "$lib/server/zip";
+import { recordDownload } from "$lib/server/content-downloads";
+import { actorOf } from "$lib/server/actor";
 
 /** Most contents in one archive, and the most bytes (a stored ZIP without ZIP64 stops at 4 GB). */
 const BULK_DOWNLOAD_LIMIT = 50;
@@ -15,7 +17,7 @@ const MAX_BYTES = 3.5 * 1024 ** 3;
  * The rendered files of the selected contents (?ids=a,b,c) as one ZIP: a folder per content
  * (its title), each output's files inside. Contents without renders are left out.
  */
-export const GET: RequestHandler = async ({ url, locals }) => {
+export const GET: RequestHandler = async ({ url, locals, request }) => {
   const { workspace } = requireWorkspace(locals);
   const ids = [...new Set((url.searchParams.get("ids") || "").split(",").map((id) => id.trim()).filter(Boolean))];
   if (!ids.length) throw error(400, "Pilih konten yang ingin diunduh.");
@@ -45,6 +47,14 @@ export const GET: RequestHandler = async ({ url, locals }) => {
   const sizes = await Promise.all(entries.map((entry) => storage.getSize(entry.key).catch(() => -1)));
   if (sizes.some((size) => size < 0)) throw error(404, "Sebagian file render tidak ditemukan. Render ulang kontennya lalu coba lagi.");
   if (sizes.reduce((sum, size) => sum + size, 0) > MAX_BYTES) throw error(413, "Total file terlalu besar untuk satu ZIP. Pilih lebih sedikit konten.");
+  // Each output in the archive counts as downloaded (0044), with the render it was.
+  if (request.method !== "HEAD") {
+    const actor = actorOf(locals);
+    for (const outputs of downloads.values()) for (const output of outputs) {
+      await recordDownload({ workspaceId: workspace.id, contentId: output.contentId, outputId: output.outputId, renderId: output.renderId, kind: output.kind, channel: locals.apiToken ? "api" : "web", actor })
+        .catch((cause) => console.warn("[download] not recorded:", cause));
+    }
+  }
   const stamp = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
   const filename = `Mokusocial ${owned.length} konten ${stamp}.zip`;
   return new Response(zipStream(entries.map((entry) => ({ name: entry.name, open: async () => (await storage.getStream(entry.key)).body }))), {

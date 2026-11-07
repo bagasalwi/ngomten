@@ -16,7 +16,7 @@
    * opens the phone's share sheet (Simpan ke Foto, Instagram, WhatsApp…). Browsers that cannot
    * share files download them one by one instead. Call `start()` from a tap.
    */
-  let { kind, stem, files, cover = null, caption = "", onMarkPosted }: {
+  let { kind, stem, files, cover = null, caption = "", onMarkPosted, onShared }: {
     kind: ShareKind;
     /** "<judul konten> - <nama output>" (shareStem). */
     stem: string;
@@ -27,6 +27,8 @@
     caption?: string;
     /** "Tandai sudah diposting" in the toast after a share or download. */
     onMarkPosted?: () => void;
+    /** The files left the app: shared from the sheet, or saved one by one (recorded as a download). */
+    onShared?: (via: "share" | "files") => void;
   } = $props();
 
   type Phase = "idle" | "fetching" | "ready" | "sharing";
@@ -119,6 +121,7 @@
     try {
       await navigator.share(data);
       reset();
+      onShared?.("share");
       done("Dibagikan");
     } catch (error) {
       const next = shareFailure(error, freshTap);
@@ -137,6 +140,7 @@
     downloadEach(items);
     setTimeout(() => items.forEach((item) => URL.revokeObjectURL(item.href)), 60_000);
     reset();
+    onShared?.("files");
     done(items.length > 1 ? `${items.length} file diunduh` : "File diunduh", why);
   }
 

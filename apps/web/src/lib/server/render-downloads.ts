@@ -17,6 +17,9 @@ export interface RenderFile {
 }
 export interface OutputDownload {
   outputId: string;
+  contentId: string;
+  /** The render these files belong to (recorded with a download, 0044). */
+  renderId: string | null;
   name: string;
   kind: "video" | "carousel" | "image";
   /** Base filename: the content title and the output name. */
@@ -51,7 +54,7 @@ function downloadsFor(output: OutputRow, assets: AssetRow[]): OutputDownload | n
     const suffix = chosen.length > 1 ? ` ${String(index + 1).padStart(2, "0")}.${ext}` : `.${ext}`;
     return { storageKey: asset.storageKey, filename: `${stem}${suffix}`, shortName: `${short}${suffix}`, mimeType: asset.mimeType };
   });
-  return { outputId: output.id, name: output.name || stem, fileStem: stem, kind, stale: output.status !== "rendered", files };
+  return { outputId: output.id, contentId: output.contentId, renderId: active[0].renderId ?? null, name: output.name || stem, fileStem: stem, kind, stale: output.status !== "rendered", files };
 }
 
 const outputColumns = {

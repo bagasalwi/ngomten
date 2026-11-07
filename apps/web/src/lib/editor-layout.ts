@@ -6,7 +6,7 @@ import type { Snippet } from "svelte";
  */
 export const EDITOR_CHROME_CONTEXT = "editor-chrome";
 
-export interface EditorChromeItem { label: string; icon: string; onSelect: () => void }
+export interface EditorChromeItem { label: string; icon: string; onSelect: () => void; /** data-testid for automation (e.g. "publish"). */ testid?: string }
 export interface EditorChrome {
   title: string;
   subtitle: string;

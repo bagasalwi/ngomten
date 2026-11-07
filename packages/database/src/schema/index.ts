@@ -447,6 +447,30 @@ export const transcripts = mysqlTable("transcripts", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [index("transcripts_content_kind_idx").on(table.contentId, table.kind)]);
 
+/**
+ * Unduhan (0044): one row per download of an output's render (editor, Konten list, bulk ZIP,
+ * Simpan / Bagikan, or POST /api/content/<id>/downloads). render_id is the active render at that
+ * moment, so a later edit or render shows "Versi yang diunduh sudah berbeda".
+ * channel: web | share | api. kind: video | cover | carousel | image.
+ */
+export const contentDownloads = mysqlTable("content_downloads", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).notNull(),
+  contentId: varchar("content_id", { length: 128 }).references(() => contents.id, { onDelete: "cascade" }).notNull(),
+  outputId: varchar("output_id", { length: 128 }),
+  renderId: varchar("render_id", { length: 128 }),
+  userId: varchar("user_id", { length: 128 }),
+  /** The API token a download was made with (0046); user_id is then the token's owner. */
+  tokenId: varchar("token_id", { length: 128 }),
+  channel: varchar("channel", { length: 16 }).notNull(),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  note: varchar("note", { length: 1000 }),
+  downloadedAt: timestamp("downloaded_at").defaultNow().notNull(),
+}, (table) => [
+  index("content_downloads_content_idx").on(table.contentId, table.downloadedAt),
+  index("content_downloads_workspace_idx").on(table.workspaceId, table.downloadedAt),
+]);
+
 // 15. audit_logs
 export const auditLogs = mysqlTable("audit_logs", {
   id: varchar("id", { length: 128 }).primaryKey(),

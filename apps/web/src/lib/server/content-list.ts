@@ -4,6 +4,8 @@ import type { WorkflowStage } from "$lib/workflow";
 import { thumbnailAssetIds } from "./content-thumbnails";
 import { contentDownloads } from "./render-downloads";
 import { contentPublications } from "./content-publications";
+import { downloadSummaries } from "./content-downloads";
+import { downloadLabel } from "../downloads";
 
 export type StageFilter = WorkflowStage | "all";
 export const STAGE_FILTERS: StageFilter[] = ["all", "draft", "generated", "rendered"];
@@ -35,12 +37,21 @@ export interface ContentListQuery {
   kind?: KindFilter;
   sort?: SortOrder;
   q?: string;
+  /** Unduhan (0044): true = downloaded at least once, false = never; undefined = both. */
+  downloaded?: boolean;
   offset?: number;
   limit?: number;
 }
 
+/** ?downloaded=true|false (also 1/0); anything else is no filter. */
+export function parseDownloaded(value: string | null | undefined): boolean | undefined {
+  if (value === "true" || value === "1") return true;
+  if (value === "false" || value === "0") return false;
+  return undefined;
+}
+
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", sort = "newest", q = "", offset = 0, limit = 24 }: ContentListQuery) {
+export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", sort = "newest", q = "", downloaded, offset = 0, limit = 24 }: ContentListQuery) {
   const inWorkspace = eq(schema.contents.workspaceId, workspaceId);
   const term = q.trim().slice(0, 120);
   // Explicit escape character works with and without MySQL NO_BACKSLASH_ESCAPES.
@@ -82,6 +93,8 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     when coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft') collate utf8mb4_bin in
       ('draft', 'ingesting', 'ingested', 'preparing', 'ingest_failed', 'processing_failed', 'caption_failed') then 'draft'
     else 'generated' end`;
+  const wasDownloaded = sql`exists (select 1 from ${schema.contentDownloads} d where d.content_id = ${schema.contents.id})`;
+  const downloadCondition = downloaded === undefined ? undefined : downloaded ? wasDownloaded : sql`not ${wasDownloaded}`;
   const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
   const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 24;
   const join = eq(schema.contents.id, outputTotals.contentId);
@@ -93,13 +106,13 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
       outputCount: outputCount.mapWith(Number).as("outputCount"),
       renderedCount: renderedCount.mapWith(Number).as("renderedCount"),
     }).from(schema.contents).leftJoin(outputTotals, join)
-      .where(and(inWorkspace, search, ofKind, stage === "all" ? undefined : eq(workflowStage, stage)))
+      .where(and(inWorkspace, search, ofKind, downloadCondition, stage === "all" ? undefined : eq(workflowStage, stage)))
       .orderBy(...(sort === "oldest" ? [asc(schema.contents.createdAt), asc(schema.contents.id)]
         : sort === "updated" ? [desc(schema.contents.updatedAt), desc(schema.contents.id)]
         : [desc(schema.contents.createdAt), desc(schema.contents.id)]))
       .limit(safeLimit).offset(safeOffset),
     counts: db.select({ stage: workflowStage.as("stage"), total: sql<number>`count(*)`.mapWith(Number).as("total") })
-      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, ofKind)).groupBy(workflowStage),
+      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, ofKind, downloadCondition)).groupBy(workflowStage),
   };
 }
 
@@ -112,7 +125,7 @@ export async function listContents(query: ContentListQuery) {
     counts.all += row.total;
   }
   const ids = rows.map((row) => row.id);
-  const [thumbs, downloads, publications] = await Promise.all([thumbnailAssetIds(ids), contentDownloads(ids), contentPublications(ids)]);
+  const [thumbs, downloads, publications, taken] = await Promise.all([thumbnailAssetIds(ids), contentDownloads(ids), contentPublications(ids), downloadSummaries(ids)]);
   const contents = rows.map((row) => ({
     ...row,
     isProcessing: ["ingesting", "preparing", "rendering"].includes(row.contentStatus || ""),
@@ -124,6 +137,11 @@ export async function listContents(query: ContentListQuery) {
       files: download.files.length, href: `/api/outputs/${download.outputId}/download`,
     })),
     publication: publications.get(row.id) ?? null,
+    /** Unduhan: the newest download (who, when, still the current render?) and how many there were. */
+    downloaded: (() => {
+      const summary = taken.get(row.id);
+      return summary ? { count: summary.count, at: summary.last.downloadedAt, by: summary.last.by, label: downloadLabel(summary.last), freshness: summary.last.freshness, note: summary.last.note } : null;
+    })(),
   }));
   const total = counts[query.stage || "all"];
   const nextOffset = queries.offset + contents.length;

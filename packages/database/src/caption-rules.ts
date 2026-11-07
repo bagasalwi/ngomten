@@ -28,3 +28,8 @@ export const readContentTypePresets = (workspaceId: string) => readSetting(CONTE
 export const writeContentTypePresets = (workspaceId: string, value: Record<string, any>) => writeSetting(CONTENT_TYPES_KEY(workspaceId), value, "Tipe konten presets of a workspace");
 export const readCaptionRules = (workspaceId: string) => readSetting(CAPTION_RULES_KEY(workspaceId));
 export const writeCaptionRules = (workspaceId: string, value: Record<string, any>) => writeSetting(CAPTION_RULES_KEY(workspaceId), value, "Caption style rules and approved examples of a workspace");
+
+/** `workspace_prefs:<workspaceId>`: small per-workspace switches (primaryActionAfterRender, …). */
+const WORKSPACE_PREFS_KEY = (workspaceId: string) => `workspace_prefs:${workspaceId}`;
+export const readWorkspacePrefs = (workspaceId: string) => readSetting(WORKSPACE_PREFS_KEY(workspaceId));
+export const writeWorkspacePrefs = (workspaceId: string, value: Record<string, any>) => writeSetting(WORKSPACE_PREFS_KEY(workspaceId), value, "Per-workspace preferences (editor actions)");

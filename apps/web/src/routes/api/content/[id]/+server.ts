@@ -9,6 +9,7 @@ import { contentEngine } from "@mokusocial/content-engine";
 import { and, eq, desc, asc, inArray } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { listDownloads } from "$lib/server/content-downloads";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   const content = await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -76,10 +77,13 @@ export const GET: RequestHandler = async ({ params, locals }) => {
       .from(schema.renders).where(and(inArray(schema.renders.outputId, rendering), eq(schema.renders.status, "rendering"))).orderBy(asc(schema.renders.createdAt)))
       .map((row) => [row.outputId, row.progress]))
     : {};
+  // Unduhan (0044): newest first, each with whether the file is still the output's current render.
+  const downloads = await listDownloads(params.id, outputs);
   return json({
     content,
     outputs,
     renderProgress,
+    downloads,
     slides,
     brief,
     assets: namedAssets,

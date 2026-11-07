@@ -33,7 +33,7 @@
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="min-w-60">
         {#each items as item (item.label)}
-          <DropdownMenu.Item onSelect={item.onSelect}><Icon name={item.icon} />{item.label}</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={item.onSelect} data-testid={item.testid}><Icon name={item.icon} />{item.label}</DropdownMenu.Item>
         {/each}
       </DropdownMenu.Content>
     </DropdownMenu.Root>

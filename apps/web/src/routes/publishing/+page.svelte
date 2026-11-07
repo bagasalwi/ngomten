@@ -15,7 +15,27 @@
   import LoginWindow from "$lib/components/LoginWindow.svelte";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null };
-  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number> } } = $props();
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish" } } = $props();
+
+  // Setelah render: the editor's main button once a render is ready (Download by default).
+  let primaryAction = $state<"download" | "publish">(untrack(() => data.primaryActionAfterRender));
+  let savingPrimary = $state(false);
+  async function savePrimaryAction(next: "download" | "publish") {
+    if (next === primaryAction) return;
+    const previous = primaryAction;
+    primaryAction = next;
+    savingPrimary = true;
+    try {
+      const response = await fetch("/api/workspace-prefs", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ primaryActionAfterRender: next }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || "Belum tersimpan. Coba lagi.");
+      toast.success(next === "download" ? "Download jadi tombol utama setelah render." : "Publikasikan jadi tombol utama setelah render.");
+    } catch (error) {
+      primaryAction = previous;
+      toast.error(error instanceof Error ? error.message : "Belum tersimpan. Coba lagi.");
+    } finally {
+      savingPrimary = false;
+    }
+  }
 
   let accounts = $state<Account[]>(untrack(() => data.accounts));
   const byPlatform = (platform: string) => accounts.find((account) => account.platform === platform && account.status !== "disconnected") || null;
@@ -302,6 +322,22 @@
       </Card.Root>
     {/each}
   </section>
+
+  <!-- What a finished render's main button is in the editor (workspace_prefs: primaryActionAfterRender). -->
+  <Card.Root>
+    <Card.Header>
+      <Card.Title id="after-render-title">Setelah render</Card.Title>
+      <Card.Description>Tombol utama di editor begitu hasil render siap. Pilih Download kalau tim mengunduh lalu memposting sendiri.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-2">
+      <div class="bg-muted grid h-9 max-w-sm grid-cols-2 rounded-lg p-[3px]" role="radiogroup" aria-labelledby="after-render-title">
+        {#each [["download", "Download"], ["publish", "Publikasikan"]] as const as [id, label] (id)}
+          <button type="button" role="radio" aria-checked={primaryAction === id} disabled={savingPrimary} data-testid={`primary-action-${id}`} onclick={() => void savePrimaryAction(id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
+        {/each}
+      </div>
+      <p class="text-muted-foreground text-xs">{primaryAction === "download" ? "Publikasikan tetap ada di menu di samping Download." : "Download tetap ada di samping Publikasikan."}</p>
+    </Card.Content>
+  </Card.Root>
 </div>
 
 <Dialog.Root bind:open={igOpen} onOpenChange={closeInstagram}>
