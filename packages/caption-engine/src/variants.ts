@@ -13,9 +13,17 @@ export const VARIANT_ANGLES = [
   { label: "Pemantik diskusi", prompt: "dibuka lewat pertanyaan atau opini tajam yang memancing diskusi" },
 ] as const;
 
-/** The user-prompt block asking for `count` options. Facts and hashtag rules stay those of the profile. */
-export function buildVariantsInstruction(count = CAPTION_VARIANT_COUNT): string {
-  const angles = Array.from({ length: count }, (_, index) => VARIANT_ANGLES[index % VARIANT_ANGLES.length]);
+/**
+ * The user-prompt block asking for `count` options. Facts and hashtag rules stay those of the
+ * profile. `angleLabels` keeps given angles (a rewrite of some options keeps theirs); a label that
+ * is not one of VARIANT_ANGLES (the model named its own) is asked for as it reads.
+ */
+export function buildVariantsInstruction(count = CAPTION_VARIANT_COUNT, angleLabels?: string[]): string {
+  const angles = Array.from({ length: count }, (_, index) => {
+    const label = angleLabels?.[index];
+    const known = label ? VARIANT_ANGLES.find((angle) => angle.label === label) : undefined;
+    return known ?? (label ? { label, prompt: label } : VARIANT_ANGLES[index % VARIANT_ANGLES.length]);
+  });
   return [
     `TULIS ${count} PILIHAN CAPTION (wajib):`,
     `- Tulis ${count} caption lengkap yang berbeda. Setiap caption mengikuti SELURUH susunan output di atas (judul ##, pembuka, isi, data karya, pertanyaan, hak cipta bila ada, penafian, hashtag).`,

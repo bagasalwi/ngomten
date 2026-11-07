@@ -25,8 +25,9 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   const structured: any = typeof row.structured === "string" ? JSON.parse(row.structured) : row.structured;
   const current = normalizeStyleRules(await readCaptionRules(workspace.id));
   const example = { id: `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: await contentTypeOf(row.contentId), headline: String(structured?.headline ?? "").trim(), caption: rendered, addedAt: new Date().toISOString(), captionId: row.id };
-  const examples = [...current.examples.filter((item: any) => item.captionId !== row.id), example].slice(-MAX_CAPTION_EXAMPLES);
-  await writeCaptionRules(workspace.id, { banned: current.banned, examples });
+  const examples = [...current.examples.filter((item) => item.captionId !== row.id), example].slice(-MAX_CAPTION_EXAMPLES);
+  // The rest of the rules (larangan, aturan redaksi, hak cipta franchise) stay as they are.
+  await writeCaptionRules(workspace.id, { ...current, examples });
   return json({ example, count: examples.length }, { status: 201 });
 };
 
@@ -39,6 +40,6 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
   const current = normalizeStyleRules(await readCaptionRules(workspace.id));
   const examples = current.examples.filter((item) => item.id !== id);
   if (examples.length === current.examples.length) return json({ error: "Contoh tidak ditemukan." }, { status: 404 });
-  await writeCaptionRules(workspace.id, { banned: current.banned, examples });
+  await writeCaptionRules(workspace.id, { ...current, examples });
   return json({ count: examples.length });
 };

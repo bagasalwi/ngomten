@@ -1,5 +1,7 @@
 import type { StructuredCaption } from "@mokusocial/shared";
 import type { ContentTypeId } from "./content-types";
+import { normalizeEditorialSwitches, type EditorialSwitches } from "./editorial-rules";
+import { normalizeFranchises, type FranchiseCopyright } from "./franchise-copyright";
 
 /**
  * Caption style the AI is held to (Bagas's spec of 2 Nov 2026, P1-2): phrases it must not write
@@ -7,6 +9,8 @@ import type { ContentTypeId } from "./content-types";
  * three approved captions of the same type as examples of the voice ("Tandai contoh bagus" in the
  * editor). Workspaces edit the list on Profil caption. After generation the English disclaimer is
  * taken out and any banned phrase left is a warning on the option ("Frasa klise").
+ * The same setting holds the editorial bans per Tipe konten (editorial-rules.ts: no @akun, no
+ * "unggahan", no replies, no post date) and the copyright presets per franchise (franchise-copyright.ts).
  */
 
 export const DEFAULT_BANNED_PHRASES: readonly string[] = [
@@ -31,11 +35,17 @@ export interface CaptionExample {
   /** The rendered caption as approved (trimmed for the prompt). */
   caption: string;
   addedAt: string;
+  /** The captions row it was taken from ("Tandai contoh bagus" twice replaces, not adds). */
+  captionId?: string;
 }
 
 export interface CaptionStyleRules {
   banned: string[];
   examples: CaptionExample[];
+  /** Editorial bans per Tipe konten (all on unless switched off). */
+  editorial: EditorialSwitches;
+  /** Copyright lines per franchise, matched on the work's title. */
+  franchises: FranchiseCopyright[];
 }
 
 export const MAX_CAPTION_EXAMPLES = 20;
@@ -55,9 +65,10 @@ export function normalizeStyleRules(stored: unknown): CaptionStyleRules {
       headline: String(item.headline ?? "").trim().slice(0, 200),
       caption: String(item.caption).trim().slice(0, 2200),
       addedAt: typeof item.addedAt === "string" ? item.addedAt : new Date(0).toISOString(),
+      ...(typeof item.captionId === "string" && item.captionId ? { captionId: item.captionId } : {}),
     }))
     .slice(-MAX_CAPTION_EXAMPLES);
-  return { banned, examples };
+  return { banned, examples, editorial: normalizeEditorialSwitches(value.editorial), franchises: normalizeFranchises(value.franchises) };
 }
 
 /** Up to `count` examples: the content's type first, newest first. */

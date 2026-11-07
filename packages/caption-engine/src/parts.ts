@@ -1,5 +1,6 @@
 import type { StructuredCaption } from "@mokusocial/shared";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
+import { cleanEditorialViolations, findEditorialViolations, formatEditorialRetryNote, type EditorialCheck } from "./editorial-rules";
 
 /**
  * Editing a structured caption part by part: the parts and their labels, a clean merge that
@@ -310,6 +311,12 @@ export interface PartRewriteInput {
   styleGuide?: string;
   /** Profile language, e.g. "id". */
   language?: string | null;
+  /** The workspace's style rules and editorial bans as prompt text (banned phrases, approved examples of the type). */
+  rules?: string;
+  /** The editorial bans the new text is held to: a retry naming what it broke, then the breaking sentences out. */
+  editorial?: EditorialCheck;
+  /** Set on the retry: what the previous answer broke. */
+  retryNote?: string;
 }
 
 /** Messages for one part's rewrite: the whole caption as context, only that part to answer. */
@@ -332,11 +339,13 @@ export function buildPartRewriteMessages(input: PartRewriteInput): ChatMessage[]
       role: "user",
       content: [
         guide ? `PANDUAN GAYA WORKSPACE (acuan nada saja; jangan ikuti susunan outputnya):\n${guide}` : "",
+        (input.rules ?? "").trim().slice(0, 6000),
         `CAPTION SAAT INI:\n${full}`,
         `BAGIAN YANG DITULIS ULANG: ${PART_DESCRIPTIONS[part]}`,
         `TEKS BAGIAN INI SEKARANG:\n${captionPartText(caption, part) || "(kosong)"}`,
         `ARAHAN: ${input.instruction}`,
         `ATURAN BAGIAN INI: ${PART_RULES[part]}`,
+        input.retryNote ?? "",
       ].filter(Boolean).join("\n\n"),
     },
   ];
@@ -356,12 +365,34 @@ export function cleanRewrittenPart(part: RewritablePart, raw: string | null | un
 
 export class CaptionRewriteError extends Error {}
 
-/** One part rewritten by the AI (one call). Throws CaptionRewriteError with an Indonesian message. */
+/** What one part's text breaks of the editorial bans. */
+function partViolations(part: RewritablePart, value: string, check: EditorialCheck) {
+  return findEditorialViolations({ headline: "", hook: "", body: "", engagement: "", metadata: {}, copyright: [], [part]: value }, check);
+}
+
+/**
+ * One part rewritten by the AI (one call). With editorial bans, text that breaks one is asked for
+ * once more (what it broke named); what still breaks one is taken out. Throws CaptionRewriteError
+ * with an Indonesian message.
+ */
 export async function rewriteCaptionPart(input: PartRewriteInput, chat: CaptionChatFn | null): Promise<string> {
   if (!chat) throw new CaptionRewriteError("AI belum diatur. Minta App Admin mengisi Pengaturan AI.");
   const reply = await chat(buildPartRewriteMessages(input)).catch(() => null);
   if (reply == null) throw new CaptionRewriteError("AI tidak menjawab. Coba lagi sebentar lagi.");
-  const value = cleanRewrittenPart(input.part, reply);
+  let value = cleanRewrittenPart(input.part, reply);
   if (!value) throw new CaptionRewriteError("AI tidak memberi teks baru. Coba lagi atau ubah arahannya.");
+  const check = input.editorial;
+  if (!check?.rules.length) return value;
+  const violations = partViolations(input.part, value, check);
+  if (!violations.length) return value;
+  const again = await chat(buildPartRewriteMessages({ ...input, retryNote: formatEditorialRetryNote(violations) })).catch(() => null);
+  const retried = again == null ? "" : cleanRewrittenPart(input.part, again);
+  if (retried && partViolations(input.part, retried, check).length <= violations.length) value = retried;
+  if (partViolations(input.part, value, check).length) {
+    const base: StructuredCaption = { headline: "", hook: "", body: "", metadata: {}, engagement: "", copyright: [], disclaimer: "", hashtags: [], renderedCaption: "", [input.part]: value };
+    const { caption: cleaned, unresolved } = cleanEditorialViolations(base, check);
+    value = unresolved.length ? "" : String(cleaned[input.part] ?? "").trim();
+  }
+  if (!value) throw new CaptionRewriteError("Teks baru melanggar aturan redaksi (mis. menyebut @akun atau tanggal post). Coba lagi atau ubah arahannya.");
   return value;
 }

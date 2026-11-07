@@ -470,6 +470,8 @@ export class JobWorker {
                 copyrightSuggestions: chosen.copyrightSuggestions,
                 tags: autoReport.tags,
                 category: autoReport.category,
+                // Editorial bans: how often this option was written again and what was taken out.
+                ...(chosen.editorial ? { editorial: chosen.editorial } : {}),
                 // Which option of the three this is, and why it was kept (the panel shows both).
                 ...(generationId ? {
                   generationId,
@@ -497,6 +499,7 @@ export class JobWorker {
                   tags: autoReport.tags, category: autoReport.category, provider: aiConfig.provider, model: autoReport.model ?? aiConfig.model,
                   profileId: profileRow?.id ?? null, profileVersion: profileRow?.version ?? null, disclaimer: profile.disclaimer ?? "",
                   autoPick: auto.pick,
+                  ...(autoReport.editorial ? { editorial: autoReport.editorial } : {}),
                 },
                 chosenIndex: auto.chosenIndex,
                 chosenCaptionId: captionId,
@@ -779,6 +782,10 @@ export class JobWorker {
           .from(schema.contents)
           .where(eq(schema.contents.id, contentId))
           .limit(1);
+        // Same inputs as "Buat 3 pilihan": the imported post, Tipe konten, the workspace's style
+        // rules (approved examples, editorial bans, franchise copyright).
+        const legacyRules = await workspaceCaptionRules(captionContent?.workspaceId);
+        const legacyType = contentTypeFromMetadata(storedRows);
         const report = await captionEngine.generateDetailed({
           context,
           trigger,
@@ -786,6 +793,10 @@ export class JobWorker {
           verifiedFacts: verifiedFacts ? { ...storedFacts, ...verifiedFacts } : storedFacts,
           titleHint: verifiedFacts?.title?.value ?? storedFacts.title?.value,
           fallbackTitle: contentRow?.title || undefined,
+          sourcePost: sourcePostFromMetadata(storedRows),
+          contentOrigin: contentOriginFromMetadata(storedRows)?.origin ?? null,
+          typePreset: legacyType ? legacyRules.presets[legacyType] : null,
+          styleRules: legacyRules.rules,
           profile: captionProfile,
           brandHashtag: workspaceHashtag(captionContent?.slug),
           brandCategory: captionBrand.category,
@@ -832,6 +843,7 @@ export class JobWorker {
             editorialFallback: report.editorialFallback,
             tags: report.tags,
             category: report.category,
+            ...(report.editorial ? { editorial: report.editorial } : {}),
           },
         });
         const outputs = await db

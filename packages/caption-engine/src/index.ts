@@ -30,6 +30,7 @@ import {
 import {
   GoogleCustomSearchProvider,
   researchMetadata,
+  resultMatchesTitle,
   type WebSearchProvider,
   type ResearchResult,
 } from "./research";
@@ -40,7 +41,21 @@ import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "
 import { formatStyleForPrompt, type CaptionStyle } from "./style";
 import { withoutClaims, withoutNoteEcho, unverifiedClaims } from "./note-echo";
 import { contentTypeInstruction, type ContentTypeId, type ContentTypePreset } from "./content-types";
-import { formatStyleRulesForPrompt, stripEnglishDisclaimer, type CaptionStyleRules } from "./style-rules";
+import { formatStyleRulesForPrompt, normalizeStyleRules, stripEnglishDisclaimer, type CaptionStyleRules } from "./style-rules";
+import {
+  activeEditorialRules,
+  contextForPrompt,
+  examplesKeepingRules,
+  findEditorialViolations,
+  formatEditorialRetryNote,
+  formatEditorialRulesForPrompt,
+  reviseForEditorialRules,
+  type EditorialCheck,
+  type EditorialReport,
+  type EditorialRetryRequest,
+  type EditorialVariantRecord,
+} from "./editorial-rules";
+import { matchFranchiseCopyright, type FranchiseCopyright } from "./franchise-copyright";
 
 export type { CaptionAiConfig };
 export * from "./facts";
@@ -54,6 +69,8 @@ export * from "./generation";
 export * from "./note-echo";
 export * from "./content-types";
 export * from "./style-rules";
+export * from "./editorial-rules";
+export * from "./franchise-copyright";
 
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
@@ -470,6 +487,8 @@ export interface CaptionGenerationReport {
   tags: CaptionTag[];
   /** `tags` joined in template category format, e.g. "Know Your Culture, Anime". */
   category: string;
+  /** The editorial bans in force, the retries they caused and what was taken out (editorial-rules.ts). */
+  editorial?: EditorialReport;
 }
 
 export type CaptionVariantStage = "facts" | "writing" | "checking";
@@ -489,6 +508,8 @@ export interface CaptionVariant {
   warnings: FactWarning[];
   provenance: MetadataProvenance;
   copyrightSuggestions: string[];
+  /** Retries and removals for the editorial bans (kept with the stored option). */
+  editorial?: EditorialVariantRecord;
 }
 
 export interface CaptionVariantsReport extends Omit<CaptionGenerationReport, "caption" | "warnings" | "provenance" | "copyrightSuggestions"> {
@@ -512,26 +533,63 @@ export interface MetadataFillOptions {
   fallback?: EditorialFallback;
   /** Google Search grounding of the AI answer. Values backed by it count as sourced. */
   webGrounding?: WebGrounding;
+  /** The workspace's copyright presets per franchise (Profil caption), matched on the work's titles. */
+  franchises?: readonly FranchiseCopyright[];
+  /** Other names of the work (Identitas, the title hint) a preset or a web result may match. */
+  workTitles?: Array<string | null | undefined>;
 }
 
-/** First source URL of a grounded segment containing `value`, or undefined when no segment backs it. */
+/** First source URL of a grounded segment containing `value`, or undefined when no segment backs it.
+ *  A studio written as "Studio MAPPA" is found as "MAPPA" too. */
 function webSourceFor(value: string, web: WebGrounding | undefined): string | undefined {
   if (!web) return undefined;
-  const needle = normalizeTitle(value);
-  if (!needle) return undefined;
-  const support = web.supports.find((s) => normalizeTitle(s.text).includes(needle));
+  const needles = [...new Set([normalizeTitle(value), normalizeTitle(value.replace(/^studios?\s+/i, ""))])].filter((needle) => needle.length >= 2);
+  if (!needles.length) return undefined;
+  const support = web.supports.find((s) => { const hay = normalizeTitle(s.text); return needles.some((needle) => hay.includes(needle)); });
   if (!support) return undefined;
   return web.sources[support.sourceIndices[0]]?.uri ?? "";
 }
 
-/** A copyright line counts as sourced when the line, or its leading rights holder, appears in a grounded segment. */
-function webBacksCopyright(line: string, web: WebGrounding | undefined): boolean {
-  if (!web) return false;
-  if (webSourceFor(line.replace(/^©\s*/, ""), web) !== undefined) return true;
-  const holder = line.replace(/^©\s*/, "").replace(/^\d{4}\s*/, "").split("/")[0]?.trim() ?? "";
-  if (holder.length < 3 || /production committee|project|製作委員会/i.test(holder)) return false;
-  const hay = normalizeTitle(web.supportedText.join(" "));
-  return hay.includes(normalizeTitle(holder));
+/** The rights holders of a line: "© 2024 A / B, C Production Committee" → ["A", "B", "C"]. */
+function copyrightHolders(line: string): string[] {
+  return line.replace(/^©\s*/, "").replace(/^\(?\d{4}(?:\s*[-–]\s*\d{4})?\)?\s*/, "")
+    .split(/\s*[\/,|]\s*/)
+    .map((part) => normalizeTitle(part.replace(/production committee|製作委員会|\bproject\b|\binc\b\.?|\bco\b\.?,?\s*ltd\.?|\bltd\b\.?|\ball rights reserved\b/gi, " ")))
+    .filter((part) => part.length >= 2);
+}
+
+/**
+ * A copyright line counts as sourced only from a web result about the work itself: a result whose
+ * title names one of the work's titles, and whose text holds the whole line or every rights holder
+ * in it. A holder that merely appears somewhere in the results (Pokémon in a Hatsune Miku search)
+ * is not enough. Returns the result's URL, or undefined.
+ */
+function webCopyrightSource(line: string, web: WebGrounding | undefined, titles: string[]): string | undefined {
+  if (!web || !titles.length) return undefined;
+  const whole = normalizeTitle(line.replace(/^©\s*/, ""));
+  const holders = copyrightHolders(line);
+  for (const [index, source] of web.sources.entries()) {
+    if (!titles.some((title) => resultMatchesTitle(title, { title: source.title, snippet: "", link: source.uri }))) continue;
+    const text = ` ${normalizeTitle([source.title, ...web.supports.filter((support) => support.sourceIndices.includes(index)).map((support) => support.text)].join(" "))} `;
+    if ((whole && text.includes(whole)) || (holders.length && holders.every((holder) => text.includes(` ${holder} `)))) return source.uri;
+  }
+  return undefined;
+}
+
+/** The names of the work a copyright may be matched on: verified facts, the input's titles, and the
+ *  title the caption writes when a source backs it (never one the model alone came up with). */
+function workTitlesFor(facts: VerifiedFacts, metadataTitle: string, titleProvenance: FieldProvenance | undefined, groundingText: string, extra: Array<string | null | undefined> = []): string[] {
+  const titles: string[] = [];
+  const add = (value: string | null | undefined) => { const text = String(value ?? "").trim(); if (text && !isPlaceholder(text) && !isEditorialFallbackValue(text) && !titles.includes(text)) titles.push(text); };
+  add(usableFact(facts.title));
+  extra.forEach(add);
+  const trusted = titleProvenance && (titleProvenance.status === "verified" || titleProvenance.status === "grounded_source" || (titleProvenance.status === "web_grounded" && titleProvenance.source === "google_search"));
+  if (metadataTitle && trusted) add(metadataTitle);
+  // "Judul (Judul Jepang)": each name on its own, when the source text names it.
+  for (const part of metadataTitle.split(/\s*[()]\s*/).map((item) => item.trim()).filter((item) => item.length >= 3)) {
+    if (part !== metadataTitle && isGrounded(part, groundingText)) add(part);
+  }
+  return titles;
 }
 
 /** Deterministically overwrites metadata/copyright in a generated caption.
@@ -590,35 +648,42 @@ export function enforceVerifiedMetadata(
       warnings.push({ field, code: `${field}_editorial_fallback` });
       return fb;
     }
-    provenance[field] = { status: "editorial_fallback", value: "TBA", source: "renderer_default" };
-    return "TBA";
+    // Unknown: left out of the caption (the renderer writes no line for it), never a label.
+    provenance[field] = { status: "editorial_fallback", value: "", source: "omitted" };
+    return "";
   };
   const m = caption.metadata;
   const metadata = {
     title: pick("title", m.title), studio: pick("studio", m.studio),
     genreStatus: pick("genreStatus", m.genreStatus), release: pick("release", m.release),
   };
+  // Copyright (7 Nov 2026): verified facts, else the workspace's preset for the work's franchise,
+  // else a web result about the work itself; otherwise none. Never a holder the model guessed.
   const factCopyright = (facts.copyright ?? []).map((c) => usableFact(c)).filter(Boolean) as string[];
   let copyright = factCopyright;
   const copyrightSuggestions: string[] = [];
-  if (copyright.length) {
-    provenance.copyright = { status: "verified", value: copyright.join(" | "), source: facts.copyright?.[0]?.source };
-  } else {
-    const hay = normalizeTitle(groundingText);
-    const fbCopyright = fill.fallback?.copyright ?? [];
-    copyright = caption.copyright.filter((c) => !isPlaceholder(c) && hay.includes(normalizeTitle(c)));
-    const fromSource = copyright.length > 0;
-    const fromWeb = caption.copyright.filter((c) => !copyright.includes(c) && !isPlaceholder(c) && webBacksCopyright(c, web));
-    copyright = [...copyright, ...fromWeb];
+  const titles = workTitlesFor(facts, metadata.title, provenance.title, groundingText, fill.workTitles);
+  const franchise = factCopyright.length ? null : matchFranchiseCopyright(fill.franchises, titles);
+  const unbacked = (lines: string[]) => {
     for (const c of caption.copyright) {
-      if (copyright.includes(c) || fbCopyright.includes(c)) continue;
+      if (lines.some((line) => normalizeTitle(line) === normalizeTitle(c)) || (fill.fallback?.copyright ?? []).includes(c)) continue;
       warnings.push({ field: "copyright", code: "copyright_unverified", modelValue: c });
       if (!isPlaceholder(c)) copyrightSuggestions.push(normalizeCaptionText(c));
     }
+  };
+  if (copyright.length) {
+    provenance.copyright = { status: "verified", value: copyright.join(" | "), source: facts.copyright?.[0]?.source };
+  } else if (franchise) {
+    copyright = [franchise.copyright];
+    provenance.copyright = { status: "verified", value: franchise.copyright, source: "franchise_preset" };
+    unbacked(copyright);
+  } else {
+    const fbCopyright = fill.fallback?.copyright ?? [];
+    const sources = caption.copyright.map((c) => (isPlaceholder(c) ? undefined : webCopyrightSource(c, web, titles)));
+    copyright = caption.copyright.filter((_, index) => sources[index] !== undefined);
+    unbacked(copyright);
     if (copyright.length) {
-      provenance.copyright = fromSource
-        ? { status: "grounded_source", value: copyright.join(" | "), source: "source_text" }
-        : { status: "web_grounded", value: copyright.join(" | "), source: "google_search", sourceUrl: web?.sources[0]?.uri };
+      provenance.copyright = { status: "web_grounded", value: copyright.join(" | "), source: "google_search", sourceUrl: sources.find(Boolean) };
     } else if (fbCopyright.length) {
       copyright = [...fbCopyright];
       provenance.copyright = { status: "editorial_fallback", value: copyright.join(" | "), source: "editorial_policy" };
@@ -636,14 +701,16 @@ export function enforceVerifiedMetadata(
 export function formatFallbackForPrompt(research: VerifiedFacts | undefined, fb: EditorialFallback): string {
   const r = (k: "studio" | "genreStatus" | "release") => research?.[k]
     ? `${research[k]!.value} (riset web, belum terverifikasi, sumber: ${research[k]!.sourceUrl ?? "-"})` : undefined;
+  const omit = "(tidak diketahui: jangan tulis baris ini)";
   return [
     "RESEARCH/EDITORIAL FALLBACK (BUKAN fakta terverifikasi; hanya untuk field VERIFIED FACTS yang TBA):",
-    `Anime/Film: ${fb.title}`,
-    `Studio: ${r("studio") ?? fb.studio}`,
-    `Genre/Status: ${r("genreStatus") ?? fb.genreStatus}`,
-    `Release: ${r("release") ?? fb.release}`,
+    `Anime/Film: ${fb.title || omit}`,
+    `Studio: ${r("studio") ?? (fb.studio || omit)}`,
+    `Genre/Status: ${r("genreStatus") ?? (fb.genreStatus || omit)}`,
+    `Release: ${r("release") ?? (fb.release || omit)}`,
     `Copyright: ${fb.copyright.length ? fb.copyright.join(" | ") : "(kosongkan, jangan tulis baris ©)"}`,
     "- Tulis nilai di metadata tanpa keterangan dalam kurung.",
+    "- Field yang tidak diketahui tidak ditulis sama sekali (bukan TBA, Belum diumumkan, atau Tidak terverifikasi).",
     "- Jangan menyebut nilai fallback/riset ini sebagai fakta di hook atau body.",
   ].join("\n");
 }
@@ -665,6 +732,31 @@ export function validateCaptionFacts(c: StructuredCaption): FactWarning[] {
     { title: c.metadata.title, studio: c.metadata.studio, genreStatus: c.metadata.genreStatus, release: c.metadata.release },
     c.copyright,
   );
+}
+
+/** The workspace's caption rules as the engine takes them; null when the caller passed none. */
+function styleRulesFor(input: CaptionGenerationInput): CaptionStyleRules | null {
+  return input.styleRules ? normalizeStyleRules(input.styleRules) : null;
+}
+
+/**
+ * The editorial bans for a generation: the workspace's switches for the content's type (all on
+ * when the caller passed no rules, or the content has no type yet), and the imported post's time
+ * so its date is recognised in any form.
+ */
+export function editorialCheckFor(input: Pick<CaptionGenerationInput, "styleRules" | "typePreset" | "sourcePost">): EditorialCheck {
+  const rules = input.styleRules ? normalizeStyleRules(input.styleRules) : null;
+  return { rules: activeEditorialRules(rules?.editorial ?? null, input.typePreset?.id ?? null), postCreatedAt: input.sourcePost?.createdAt ?? null };
+}
+
+/** The rules without approved examples that break a ban in force (they would teach it back). */
+function withoutBreakingExamples(rules: CaptionStyleRules, check: EditorialCheck): CaptionStyleRules {
+  return { ...rules, examples: examplesKeepingRules(rules.examples, check) };
+}
+
+/** The prompt text of an option's angle (its label when the model named its own). */
+function anglePrompt(label: string): string {
+  return VARIANT_ANGLES.find((angle) => angle.label === label)?.prompt ?? label;
 }
 
 /**
@@ -712,14 +804,35 @@ export class CaptionEngine {
       researchFacts = r.candidate?.facts;
     }
 
+    // The workspace's copyright preset for the work's franchise counts as a fact (the AI gets it).
+    const franchises = styleRulesFor(input)?.franchises ?? [];
+    const hintTitle = sanitizeInputTitle(input.titleHint);
+    if (!facts.copyright?.length) {
+      const preset = matchFranchiseCopyright(franchises, [usableFact(facts.title), hintTitle]);
+      if (preset) facts = { ...facts, copyright: [{ value: preset.copyright, source: "franchise_preset", confidence: 1 }] };
+    }
+
     const editorialFallback = buildEditorialFallback(facts.entityType, researchTitle);
-    const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback };
+    const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback, franchises, workTitles: [hintTitle] };
     const extras = {
       research, researchFacts, editorialFallback,
       tags: buildCaptionTags(facts.entityType, facts, input.brandCategory), category: formatCaptionCategory(facts.entityType, facts, input.brandCategory),
     };
     const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
-    return { grounding, facts, fill, extras, useAI };
+    return { grounding, facts, fill, extras, useAI, editorial: editorialCheckFor(input) };
+  }
+
+  /** One option from the AI's text: parsed, notes and English disclaimer out, metadata and copyright checked. */
+  private checkedCaption(text: string, input: CaptionGenerationInput, facts: VerifiedFacts, grounding: string, fill: MetadataFillOptions, web: WebGrounding | undefined) {
+    const profile = input.profile ?? STARTER_CAPTION_PROFILE;
+    const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
+    const parsed = this.withoutNotes(this.parseAICaption(text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), input);
+    const checked = enforceVerifiedMetadata(parsed, facts, grounding, { ...fill, webGrounding: web });
+    // A copyright suggestion that names an account ("© @akun") is never offered (Aturan redaksi).
+    const editorial = editorialCheckFor(input);
+    if (!editorial.rules.length || !checked.copyrightSuggestions.length) return checked;
+    const keeps = (line: string) => !findEditorialViolations({ headline: "", hook: "", body: "", engagement: "", metadata: {}, copyright: [line] }, editorial).length;
+    return { ...checked, copyrightSuggestions: checked.copyrightSuggestions.filter(keeps) };
   }
 
   /** The caption without sentences that repeat the style notes (note-echo.ts), re-rendered when changed. */
@@ -733,12 +846,18 @@ export class CaptionEngine {
   }
 
   async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
-    const { grounding, facts, fill, extras, useAI } = await this.prepareGeneration(input);
+    const { grounding, facts, fill, extras, useAI, editorial } = await this.prepareGeneration(input);
     if (useAI) {
-      const ai = await this.requestAI(input, facts, fill);
+      const ai = await this.requestAIText(input, facts, fill, { editorial });
       if (ai) {
-        const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(this.withoutNotes(ai.caption, input), facts, grounding, { ...fill, webGrounding: ai.webGrounding });
-        return { caption, facts, warnings, usedAI: true, provenance, webGrounding: ai.webGrounding, copyrightSuggestions, ...extras };
+        const first = { angle: "", ...this.checkedCaption(ai.content, input, facts, grounding, fill, ai.webGrounding) };
+        // A caption that breaks an editorial ban is written again (the violations named), then cleaned.
+        const revised = await reviseForEditorialRules([first], editorial, async (requests) => {
+          const retry = await this.requestAIText(input, facts, fill, { editorial, searched: ai.searched, retry: { note: formatEditorialRetryNote(requests[0].violations), angles: [] } });
+          return retry ? [{ angle: "", ...this.checkedCaption(retry.content, input, facts, grounding, fill, retry.webGrounding ?? ai.webGrounding) }] : null;
+        });
+        const { caption, warnings, provenance, copyrightSuggestions } = revised.variants[0];
+        return { caption, facts, warnings, usedAI: true, provenance, webGrounding: ai.webGrounding, copyrightSuggestions, ...extras, editorial: revised.report };
       }
     }
     const fallback = this.generateDeterministic(input, facts);
@@ -756,24 +875,35 @@ export class CaptionEngine {
     const count = Math.min(Math.max(Math.round(options.count ?? 3), 1), 5);
     const stage = async (value: CaptionVariantStage) => { try { await options.onStage?.(value); } catch { /* progress is best effort */ } };
     await stage("facts");
-    const { grounding, facts, fill, extras, useAI } = await this.prepareGeneration(input);
+    const { grounding, facts, fill, extras, useAI, editorial } = await this.prepareGeneration(input);
     const outcome: AiOutcome = {};
     if (useAI) {
-      const ai = await this.requestAIText(input, facts, fill, { variants: count, style: options.style, onBeforeCompletion: () => stage("writing"), outcome });
+      const ai = await this.requestAIText(input, facts, fill, { variants: count, style: options.style, onBeforeCompletion: () => stage("writing"), outcome, editorial });
       if (ai) {
         await stage("checking");
-        const profile = input.profile ?? STARTER_CAPTION_PROFILE;
-        const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
         const seen = new Set<string>();
         const variants: CaptionVariant[] = [];
         for (const raw of splitCaptionVariants(ai.content, count)) {
-          const parsed = this.withoutNotes(this.parseAICaption(raw.text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), input);
-          const checked = enforceVerifiedMetadata(parsed, facts, grounding, { ...fill, webGrounding: ai.webGrounding });
+          const checked = this.checkedCaption(raw.text, input, facts, grounding, fill, ai.webGrounding);
           if (seen.has(checked.caption.renderedCaption)) continue;
           seen.add(checked.caption.renderedCaption);
           variants.push({ angle: raw.angle, ...checked });
         }
-        if (variants.length) return { variants, facts, usedAI: true, webGrounding: ai.webGrounding, model: outcome.model, ...extras };
+        if (variants.length) {
+          // Options that break an editorial ban are written again in one call (their angles kept,
+          // the violations named), at most EDITORIAL_MAX_RETRIES times; what still breaks one is taken out.
+          const revised = await reviseForEditorialRules(variants, editorial, async (requests: EditorialRetryRequest[]) => {
+            const retry = await this.requestAIText(input, facts, fill, {
+              variants: requests.length, style: options.style, editorial, searched: ai.searched,
+              retry: { note: formatEditorialRetryNote(requests.flatMap((request) => request.violations)), angles: requests.map((request) => request.angle) },
+            });
+            if (!retry) return null;
+            const parts = splitCaptionVariants(retry.content, requests.length);
+            return requests.map((request, k) => (parts[k] ? { angle: request.angle, ...this.checkedCaption(parts[k].text, input, facts, grounding, fill, retry.webGrounding ?? ai.webGrounding) } : null));
+          });
+          const checked = revised.variants.map((variant, index) => ({ ...variant, editorial: revised.report.variants[index] }));
+          return { variants: checked, facts, usedAI: true, webGrounding: ai.webGrounding, model: outcome.model, ...extras, editorial: revised.report };
+        }
         outcome.failure = "empty";
       }
     }
@@ -935,7 +1065,7 @@ export class CaptionEngine {
   async requestAI(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
   ): Promise<{ caption: StructuredCaption; webGrounding?: WebGrounding } | null> {
-    const ai = await this.requestAIText(input, facts, fill);
+    const ai = await this.requestAIText(input, facts, fill, { editorial: editorialCheckFor(input) });
     if (!ai) return null;
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
     const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
@@ -943,11 +1073,16 @@ export class CaptionEngine {
   }
 
   /** The provider's raw answer. `variants` > 1 asks for that many options in one answer (more
-   *  tokens and time); `style` adds the tone/length line. Without both, the prompt is unchanged. */
+   *  tokens and time); `style` adds the tone/length line. Without both, the prompt is unchanged.
+   *  `editorial` adds the editorial bans; `retry` (a rewrite after a ban was broken) names what the
+   *  last answer broke and keeps the options' angles; `searched` reuses an earlier web search. */
   private async requestAIText(
     input: CaptionGenerationInput, facts: VerifiedFacts = {}, fill: MetadataFillOptions = {},
-    extra: { variants?: number; style?: CaptionStyle; onBeforeCompletion?: () => Promise<void> | void; outcome?: AiOutcome } = {},
-  ): Promise<{ content: string; webGrounding?: WebGrounding } | null> {
+    extra: {
+      variants?: number; style?: CaptionStyle; onBeforeCompletion?: () => Promise<void> | void; outcome?: AiOutcome;
+      editorial?: EditorialCheck; retry?: { note: string; angles: string[] }; searched?: WebGrounding | null;
+    } = {},
+  ): Promise<{ content: string; webGrounding?: WebGrounding; searched: WebGrounding | null } | null> {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
@@ -973,12 +1108,18 @@ export class CaptionEngine {
 
     // Every model: search first through the proxy, so facts come with sources.
     const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? sliceText(context, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
-    const searched = searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
+    // A retry reuses the first call's search (null: none ran or none found).
+    const searched = extra.searched !== undefined ? extra.searched ?? undefined
+      : searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
     const hasWeb = webSearch || !!searched;
     const styleLine = formatStyleForPrompt(extra.style);
+    const editorial = extra.editorial ?? editorialCheckFor(input);
+    // Approved examples that break an editorial ban would teach it back: they are not sent.
+    const styleRules = input.styleRules ? withoutBreakingExamples(normalizeStyleRules(input.styleRules), editorial) : null;
+    const angleLine = extra.retry && variants === 1 && extra.retry.angles[0] ? `Sudut caption: ${anglePrompt(extra.retry.angles[0])}.` : "";
 
     const userPrompt = [
-      `Konteks editorial (arah utama caption, pertahankan maknanya): ${context}`,
+      `Konteks editorial (arah utama caption, pertahankan maknanya): ${contextForPrompt(context, editorial)}`,
       // The imported post: account, the video's source account, the uploader's answers, the origin.
       input.sourcePost ? formatSourcePostForPrompt(input.sourcePost, input.contentOrigin) : input.sourceText && input.sourceText !== context ? `Teks sumber: ${input.sourceText}` : "",
       input.sourcePost ? "" : originInstruction(input.contentOrigin),
@@ -991,8 +1132,11 @@ export class CaptionEngine {
       notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",
       styleLine,
       // Banned phrases, emoji only for a jenaka tone, approved examples of this type as the voice.
-      formatStyleRulesForPrompt(input.styleRules as CaptionStyleRules | null | undefined, (input.typePreset?.id as ContentTypeId | undefined) ?? null, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka") }),
-      variants > 1 ? buildVariantsInstruction(variants) : "",
+      formatStyleRulesForPrompt(styleRules, (input.typePreset?.id as ContentTypeId | undefined) ?? null, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka") }),
+      // No @akun, "unggahan", replies or post date (per Tipe konten; above the context and the post).
+      formatEditorialRulesForPrompt(editorial),
+      variants > 1 ? buildVariantsInstruction(variants, extra.retry?.angles) : angleLine,
+      extra.retry?.note ?? "",
     ].filter(Boolean).join("\n\n");
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -1027,7 +1171,7 @@ export class CaptionEngine {
       const content = data?.choices?.[0]?.message?.content;
       if (!content || typeof content !== "string") { if (extra.outcome) extra.outcome.failure = "empty"; return null; }
 
-      return { content, webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched) };
+      return { content, webGrounding: mergeWebGrounding(webSearch ? parseWebGrounding(data) : undefined, searched), searched: searched ?? null };
     } catch (err) {
       console.warn(`[CaptionEngine] AI generation failed, falling back:`, err);
       if (extra.outcome) extra.outcome.failure = err instanceof Error && err.name === "AbortError" ? "timeout" : "error";

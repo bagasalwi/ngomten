@@ -1,6 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import { and } from "drizzle-orm";
-import { contentTypeFromMetadata, pickExamples } from "@mokusocial/caption-engine";
+import { activeEditorialRules, contentTypeFromMetadata, examplesKeepingRules, findEditorialViolations, pickExamples } from "@mokusocial/caption-engine";
 import { workspaceCaptionRules } from "@mokusocial/content-engine";
 import { contentOriginFromMetadata, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
 import type { RequestHandler } from "./$types";
@@ -45,7 +45,10 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   const settings = await getAiConfig();
   const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens } : null;
   const maxLength = Math.min(Math.max(Number(body?.maxLength) || 120, 30), 200);
-  return json(await suggestTitles({
+  // Aturan redaksi: a suggested title never names the @akun, the upload, the replies or the post's date.
+  const editorial = { rules: activeEditorialRules(rules.editorial, contentType), postCreatedAt: post?.createdAt ?? null };
+  const keepsRules = (title: string) => !findEditorialViolations({ headline: title, hook: "", body: "", engagement: "", metadata: {}, copyright: [] }, editorial).length;
+  const ideas = await suggestTitles({
     title: content?.title, context: content?.context,
     caption: { headline: structured.headline, hook: structured.hook, body: structured.body },
     brief: briefData ? { headline: briefData.headline, summary: briefData.summary, points: Array.isArray(briefData.points) ? briefData.points : [] } : null,
@@ -53,7 +56,10 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
     sourceText: post ? `Post X dari @${post.author.handle}${post.publisher ? ` (video dari @${post.publisher.handle})` : ""}: ${post.text}` : content?.sourceText,
     type: contentType ? { id: contentType, label: presets[contentType].label, headline: presets[contentType].headline } : null,
     origin: contentOriginFromMetadata(metadataRows)?.origin ?? null,
-    examples: pickExamples(rules.examples, contentType).map((example) => example.headline).filter(Boolean),
+    examples: pickExamples(examplesKeepingRules(rules.examples, editorial), contentType).map((example) => example.headline).filter(Boolean),
     current: typeof body?.current === "string" ? body.current : "",
-  }, { maxLength, emphasis: body?.emphasis !== false }, ai ? (messages) => chatJson(ai, messages, { maxTokens: 1024, timeoutMs: 45_000 }) : null));
+  }, { maxLength, emphasis: body?.emphasis !== false }, ai ? (messages) => chatJson(ai, messages, { maxTokens: 1024, timeoutMs: 45_000 }) : null);
+  if (!ideas.titles.length) return json(ideas);
+  const titles = ideas.titles.filter(keepsRules);
+  return json(titles.length ? { ...ideas, titles } : { titles: [], message: "Saran AI melanggar aturan redaksi (mis. menyebut @akun atau tanggal post). Coba lagi." });
 };

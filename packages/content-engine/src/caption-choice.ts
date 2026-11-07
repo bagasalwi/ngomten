@@ -131,6 +131,8 @@ export async function chooseGenerationVariant(input: {
       generationId: row.id,
       variant: { index, angle: variant.angle, of: variants.length },
       style: normalizeCaptionStyle(request.style),
+      // Editorial bans: how often this option was written again and what was taken out of it.
+      ...(variant.editorial ? { editorial: variant.editorial } : {}),
       ...(input.metadata ?? {}),
     },
     createdBy: input.userId,

@@ -14,6 +14,7 @@ import {
   CAPTION_RETRY_DELAYS_MS,
   contentTypeFromMetadata,
   styleWarnings,
+  isEditoriallyClean,
   type CaptionStyleRules,
   type ContentTypeId,
   type ContentTypePreset,
@@ -163,14 +164,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       await finish({ status: "failed", stage: null, error: captionFailureMessage(report.aiFailure, report.aiStatus, attempt), report: { attempts: attempt, lastFailure: report.aiFailure ?? null, lastStatus: report.aiStatus ?? null } });
       return "done";
     }
-    const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
-      angle: variant.angle,
-      caption: variant.caption,
-      // Banned phrases left in an option are a "Frasa klise" warning on its card.
-      warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption), ...styleWarnings(variant.caption, loaded.styleRules)],
-      provenance: variant.provenance,
-      copyrightSuggestions: variant.copyrightSuggestions,
-    }));
+    const variants: StoredCaptionVariant[] = report.variants.map((variant) => storedVariant(variant, loaded.styleRules));
     // Claims the sources do not back are marked "belum terverifikasi" (left out when an option is used).
     const claims = deps.checkClaims ? await deps.checkClaims(generationInput, report).catch(() => null) : null;
     claims?.forEach((sentences, index) => { for (const sentence of sentences) variants[index]?.warnings.push({ field: "body", code: "unverified_claim", modelValue: sentence }); });
@@ -195,6 +189,8 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
         profileVersion: loaded.profileRow?.version ?? null,
         disclaimer: profile.disclaimer ?? "",
         attempts: attempt,
+        // The editorial bans in force, the retries they caused and what was taken out per option.
+        ...(report.editorial ? { editorial: report.editorial } : {}),
       },
     });
     // A content's first caption: the best option becomes the caption, as content processing does.
@@ -252,18 +248,44 @@ export async function bestOfThreeCaption(input: CaptionGenerationInput, style: C
   checkClaims: (value, report) => captionEngine.findUnsupportedClaims(value, report.variants, { facts: report.facts, web: report.webGrounding }),
 }) {
   const report = await deps.generate({ ...input, customNotes: input.customNotes || style.notes || undefined }, { count: 3, style });
-  const variants: StoredCaptionVariant[] = report.variants.map((variant) => ({
-    angle: variant.angle,
-    caption: variant.caption,
-    warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption), ...styleWarnings(variant.caption, input.styleRules as CaptionStyleRules | null | undefined)],
-    provenance: variant.provenance,
-    copyrightSuggestions: variant.copyrightSuggestions,
-  }));
+  const variants: StoredCaptionVariant[] = report.variants.map((variant) => storedVariant(variant, input.styleRules as CaptionStyleRules | null | undefined));
   const claims = report.usedAI && deps.checkClaims ? await deps.checkClaims(input, report).catch(() => null) : null;
   claims?.forEach((sentences, index) => { for (const sentence of sentences) variants[index]?.warnings.push({ field: "body", code: "unverified_claim", modelValue: sentence }); });
-  const pick = report.usedAI && variants.length > 1 ? await deps.pick(input, variants) : { index: 0, reason: "", usedAI: false };
+  const pick = report.usedAI && variants.length > 1 ? await pickPreferringClean(variants, (candidates) => deps.pick(input, candidates)) : { index: 0, reason: "", usedAI: false };
   const chosenIndex = Number.isInteger(pick.index) && pick.index >= 0 && pick.index < variants.length ? pick.index : 0;
   return { report, variants, chosenIndex, pick: { ...pick, index: chosenIndex } };
+}
+
+/** An option as stored: its checks' warnings (facts, placeholders, "Frasa klise") and its editorial record. */
+function storedVariant(variant: CaptionVariantsReport["variants"][number], rules: CaptionStyleRules | null | undefined): StoredCaptionVariant {
+  return {
+    angle: variant.angle,
+    caption: variant.caption,
+    // Banned phrases left in an option are a "Frasa klise" warning on its card.
+    warnings: [...variant.warnings, ...validateCaptionFacts(variant.caption), ...styleWarnings(variant.caption, rules)],
+    provenance: variant.provenance,
+    copyrightSuggestions: variant.copyrightSuggestions,
+    ...(variant.editorial ? { editorial: variant.editorial } : {}),
+  };
+}
+
+export const CLEAN_ONLY_REASON = "Satu-satunya pilihan yang mengikuti aturan redaksi tanpa kalimat dibuang.";
+
+/**
+ * The option a first caption keeps: the judge chooses among the options that kept to the editorial
+ * bans (no @akun, "unggahan", replies or post date) without anything taken out; only when none or
+ * all did, among all of them. One clean option is kept without asking the judge.
+ */
+export async function pickPreferringClean(
+  variants: StoredCaptionVariant[],
+  pick: (candidates: StoredCaptionVariant[]) => Promise<{ index: number; reason: string; usedAI: boolean }>,
+): Promise<{ index: number; reason: string; usedAI: boolean }> {
+  const clean = variants.map((variant, index) => (isEditoriallyClean(variant) ? index : -1)).filter((index) => index >= 0);
+  const pool = clean.length && clean.length < variants.length ? clean : variants.map((_, index) => index);
+  if (pool.length === 1) return { index: pool[0], reason: clean.length === 1 && variants.length > 1 ? CLEAN_ONLY_REASON : "", usedAI: false };
+  const result = await pick(pool.map((index) => variants[index]));
+  const local = Number.isInteger(result.index) && result.index >= 0 && result.index < pool.length ? result.index : 0;
+  return { ...result, index: pool[local] };
 }
 
 /** The workspace's remembered caption style (caption_style_defaults); an empty style without one. */
@@ -329,8 +351,9 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
       const [row] = await db.select().from(schema.captionGenerations).where(eq(schema.captionGenerations.id, generationId)).limit(1);
       if (!row || row.status !== "ready") return false;
       const request = normalizeGenerationRequest(context.generation.input);
+      const judgeInput = { context: request.context || context.content.context || context.content.sourceText || "", sourceText: context.content.sourceText || undefined, useAI: true, aiConfig: await defaultAiInput() } as any;
       const pick = variants.length > 1
-        ? await captionEngine.pickBestVariant({ context: request.context || context.content.context || context.content.sourceText || "", sourceText: context.content.sourceText || undefined, useAI: true, aiConfig: await defaultAiInput() } as any, variants)
+        ? await pickPreferringClean(variants, (candidates) => captionEngine.pickBestVariant(judgeInput, candidates))
         : { index: 0, reason: "", usedAI: false };
       const index = Number.isInteger(pick.index) && pick.index >= 0 && pick.index < variants.length ? pick.index : 0;
       await chooseGenerationVariant({
