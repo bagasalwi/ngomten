@@ -73,13 +73,22 @@ export const contents = mysqlTable("contents", {
   id: varchar("id", { length: 128 }).primaryKey(),
   workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id).notNull(),
   sourceKey: varchar("source_key", { length: 320 }).notNull(),
-  title: varchar("title", { length: 512 }).notNull(),
+  /** Null until the AI or a person names it (0045): the UI shows a placeholder, never stored. */
+  title: varchar("title", { length: 512 }),
+  /** Renamed by a person (Ganti nama, 0045); otherwise the title follows the first output's headline. */
+  titleLocked: boolean("title_locked").default(false).notNull(),
   sourceType: varchar("source_type", { length: 64 }).notNull(),
   sourceUrl: text("source_url"),
   sourceExternalId: varchar("source_external_id", { length: 255 }),
   sourceText: text("source_text"),
   context: text("context"),
   contentStatus: varchar("content_status", { length: 64 }).default("draft").notNull(),
+  /** "Tandai final" (0045): headline, category, source and caption declared final, by whom. */
+  curatedAt: timestamp("curated_at"),
+  curatedBy: varchar("curated_by", { length: 128 }),
+  /** Tempat sampah (0045): soft-deleted, purged after 30 days. */
+  deletedAt: timestamp("deleted_at"),
+  deletedBy: varchar("deleted_by", { length: 128 }),
   createdBy: varchar("created_by", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -87,6 +96,7 @@ export const contents = mysqlTable("contents", {
   index("contents_created_idx").on(table.createdAt, table.id),
   uniqueIndex("contents_workspace_source_key_unique").on(table.workspaceId, table.sourceKey),
   index("contents_workspace_created_idx").on(table.workspaceId, table.createdAt, table.id),
+  index("contents_workspace_deleted_idx").on(table.workspaceId, table.deletedAt),
 ]);
 
 // 3. templates (must be declared before content_outputs if referenced)

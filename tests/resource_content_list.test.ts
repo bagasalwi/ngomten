@@ -2,9 +2,15 @@ import { describe, expect, it } from "bun:test";
 import { Database } from "bun:sqlite";
 import * as listing from "../apps/web/src/lib/server/content-list";
 
+/** contents as of 0045, plus the tables the pipelineStage and download filters read. */
+const BASE_TABLES = `CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, title_locked INTEGER DEFAULT 0, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, curated_at TEXT, curated_by TEXT, deleted_at TEXT, deleted_by TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+    CREATE TABLE captions (id TEXT, content_id TEXT, rendered_content TEXT, created_at TEXT);
+    CREATE TABLE publications (id TEXT, content_id TEXT, status TEXT);
+    CREATE TABLE content_downloads (id TEXT, content_id TEXT);`;
+
 function fixture() {
   const sqlite = new Database(":memory:");
-  sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+  sqlite.exec(`${BASE_TABLES}
     CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT);`);
   const insert = sqlite.prepare("INSERT INTO contents (id,workspace_id,title,context,content_status,created_at) VALUES (?,'ws_a',?,?,?,?)");
   for (const [id, status, title, context] of [
@@ -72,7 +78,7 @@ describe("bounded content library SQL", () => {
 describe("content list kind filter and sort", () => {
   function kinds() {
     const sqlite = new Database(":memory:");
-    sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+    sqlite.exec(`${BASE_TABLES}
       CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT);
       INSERT INTO contents (id,workspace_id,title,content_status,created_at,updated_at) VALUES
         ('reel','ws_a','r','generated','2026-10-01','2026-10-09'),('car','ws_a','c','generated','2026-10-02','2026-10-03'),
@@ -108,9 +114,8 @@ describe("content list kind filter and sort", () => {
 describe("Konten ?downloaded filter", () => {
   function fixture() {
     const sqlite = new Database(":memory:");
-    sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+    sqlite.exec(`${BASE_TABLES}
       CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT);
-      CREATE TABLE content_downloads (id TEXT, content_id TEXT);
       INSERT INTO contents (id,workspace_id,title,content_status,created_at) VALUES ('a','ws_a','a','generated','2026-11-01'),('b','ws_a','b','generated','2026-11-02'),('c','ws_a','c','draft','2026-11-03');
       INSERT INTO content_downloads VALUES ('d1','a'),('d2','a'),('d3','c');`);
     return sqlite;

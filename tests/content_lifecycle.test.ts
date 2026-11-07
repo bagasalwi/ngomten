@@ -33,8 +33,9 @@ describe("one source to one content identity", () => {
   });
 
   it("derives an initial title without requiring a content title", () => {
+    // Links have no name until the AI or a person gives one (0045); the UI shows "X Post 12345".
     expect(deriveInitialTitle({ sourceType: "x", sourceUrl: "https://x.com/mokultur/status/12345" }))
-      .toBe("X Post 12345");
+      .toBeNull();
     expect(deriveInitialTitle({ sourceType: "upload", originalFilename: "launch-trailer.mp4" }))
       .toBe("launch-trailer");
     expect(deriveInitialTitle({ sourceType: "text", sourceText: "Judul berita\nIsi berita" }))

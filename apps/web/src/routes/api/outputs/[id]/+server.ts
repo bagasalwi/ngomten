@@ -7,7 +7,7 @@ import { eq, asc, desc } from "drizzle-orm";
 import { isCleanReel, validateCleanReel } from "@mokusocial/template-engine";
 import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
-import { isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
+import { isTemplateEnabledInWorkspace, syncContentTitle } from "@mokusocial/content-engine";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -175,6 +175,11 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .select()
     .from(schema.contentOutputs)
     .where(eq(schema.contentOutputs.id, params.id));
+
+  // The content's name follows its first output's headline (unless renamed, 0045).
+  if (body.config && body.config.headline !== existing.config?.headline) {
+    await syncContentTitle(existing.contentId).catch((cause) => console.warn("[outputs] title not synced:", cause));
+  }
 
   return json({ output: updated });
 };

@@ -17,7 +17,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { aiTitleUpdate, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -267,7 +267,7 @@ export class JobWorker {
               .set({
                 sourceExternalId: sourceResult.externalId || null,
                 sourceText: sourceResult.text || content.sourceText,
-                ...(importedVideo?.title && !content.sourceText ? { title: importedVideo.title } : {}),
+                ...(importedVideo?.title && !content.sourceText && !content.titleLocked ? { title: importedVideo.title } : {}),
                 contentStatus: ContentStatus.INGESTED,
                 updatedAt: new Date(),
               })
@@ -702,7 +702,8 @@ export class JobWorker {
         await db
           .update(schema.contents)
           .set({
-            title: generatedCaption?.headline || content.title,
+            // The AI headline names the content unless a person renamed it (0045); then the first output's headline wins.
+            ...aiTitleUpdate(content, generatedCaption?.headline),
             contentStatus: getContentCompletionStatus({
               hasVideo: Boolean(primaryVideo),
               hasImage: sourceImages.length > 0,
@@ -711,6 +712,8 @@ export class JobWorker {
             updatedAt: new Date(),
           })
           .where(eq(schema.contents.id, contentId));
+
+        await syncContentTitle(contentId).catch((error) => console.warn("[worker] title not synced:", error?.message || error));
 
         await db.insert(schema.auditLogs).values({
           id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -776,7 +779,7 @@ export class JobWorker {
           .where(eq(schema.contentMetadata.contentId, contentId));
         const storedFacts = factsFromMetadataRows(storedRows);
         const [contentRow] = await db
-          .select({ title: schema.contents.title })
+          .select({ title: schema.contents.title, titleLocked: schema.contents.titleLocked })
           .from(schema.contents)
           .where(eq(schema.contents.id, contentId))
           .limit(1);
@@ -857,13 +860,15 @@ export class JobWorker {
         await db
           .update(schema.contents)
           .set({
-            title: captionResult.headline,
+            ...aiTitleUpdate(contentRow ?? {}, captionResult.headline),
             contentStatus: outputs.some((output) => output.type === "video")
               ? ContentStatus.EDITING
               : ContentStatus.CAPTION_READY,
             updatedAt: new Date(),
           })
           .where(eq(schema.contents.id, contentId));
+        // The first output's headline (after the sync above) is the content's name.
+        await syncContentTitle(contentId).catch((error) => console.warn("[worker] title not synced:", error?.message || error));
         break;
       }
 

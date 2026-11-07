@@ -10,6 +10,10 @@ import { and, eq, desc, asc, inArray } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listDownloads } from "$lib/server/content-downloads";
+import { contentPipeline } from "$lib/server/content-pipeline";
+import { actorDetails, actorOf } from "$lib/server/actor";
+import { displayTitle } from "@mokusocial/shared";
+import { syncContentTitle } from "@mokusocial/content-engine";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   const content = await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);
@@ -80,7 +84,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   // Unduhan (0044): newest first, each with whether the file is still the output's current render.
   const downloads = await listDownloads(params.id, outputs);
   return json({
-    content,
+    // displayTitle: the name to show (a placeholder while title is null); pipelineStage: the step.
+    content: { ...content, displayTitle: displayTitle(content), ...contentPipeline({ content, outputs, captions, publications, downloads, auditLogs }) },
     outputs,
     renderProgress,
     downloads,
@@ -95,7 +100,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   });
 };
 
-// PATCH { title?, context?, contentStatus?, workIdentity?, contentOrigin?, contentType? }
+// PATCH { title? (a name: locks it; null: follow the headline again), titleLocked?, context?,
+//   contentStatus?, workIdentity?, contentOrigin?, contentType? }
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const body = await request.json();
   const { workspace } = requireWorkspace(locals);
@@ -126,9 +132,21 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     });
   }
   const updates: Record<string, unknown> = {};
-  if (typeof body.title === "string" && body.title.trim()) updates.title = body.title.trim();
+  // Ganti nama: a name a person gives stays (title_locked) until they let it follow the headline
+  // again ({ titleLocked: false } or { title: null }).
+  let unlock = false;
+  if (typeof body.title === "string" && body.title.trim()) {
+    updates.title = body.title.replace(/\s+/g, " ").trim().slice(0, 512);
+    updates.titleLocked = true;
+  } else if (body.title === null || body.titleLocked === false) {
+    updates.titleLocked = false;
+    unlock = true;
+  } else if (body.title !== undefined) {
+    throw error(400, "title harus berupa teks, atau null untuk mengikuti judul video.");
+  }
   if (typeof body.context === "string") updates.context = body.context.trim() || null;
   if (typeof body.contentStatus === "string") updates.contentStatus = body.contentStatus;
+  const [before] = await db.select({ title: schema.contents.title, titleLocked: schema.contents.titleLocked }).from(schema.contents).where(eq(schema.contents.id, params.id)).limit(1);
   await db
     .update(schema.contents)
     .set({
@@ -136,13 +154,22 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
       updatedAt: new Date(),
     })
     .where(eq(schema.contents.id, params.id));
+  if (unlock) await syncContentTitle(params.id);
+  if (updates.title !== undefined || unlock) {
+    const actor = actorOf(locals);
+    await contentEngine.logAudit("content.renamed", "content", params.id, actor.userId, {
+      before: { title: before?.title ?? null, titleLocked: Boolean(before?.titleLocked) },
+      after: unlock ? { titleLocked: false } : { title: updates.title, titleLocked: true },
+      ...actorDetails(actor),
+    });
+  }
 
   const [updated] = await db
     .select()
     .from(schema.contents)
     .where(eq(schema.contents.id, params.id));
 
-  return json({ content: updated });
+  return json({ content: updated ? { ...updated, displayTitle: displayTitle(updated) } : updated });
 };
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {

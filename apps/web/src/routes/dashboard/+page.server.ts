@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     ? await db.select({ id: schema.contents.id, title: schema.contents.title }).from(schema.contents)
       .where(and(eq(schema.contents.workspaceId, workspace.id), inArray(schema.contents.id, contentIds)))
     : [];
-  const titleById = new Map(titles.map((row) => [row.id, row.title]));
+  const titleById = new Map(titles.map((row) => [row.id, row.title || "Konten tanpa judul"]));
 
   return {
     // Easy-mode users (creators by default) start link and upload shortcuts in easy create.

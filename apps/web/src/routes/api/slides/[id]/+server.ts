@@ -2,7 +2,7 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireWorkspace, slideInWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine, syncContentTitle } from "@mokusocial/content-engine";
 import { eq } from "drizzle-orm";
 import { RANKING_LIST_ID, validateEditorialStyleOverrides, validateRankingContent, validateSlideImageReferences } from "@mokusocial/template-engine";
 
@@ -46,6 +46,11 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .update(schema.contentOutputs)
     .set({ status: "ready", updatedAt: new Date() })
     .where(eq(schema.contentOutputs.id, existing.outputId));
+  // A carousel's first page headline names the content (unless renamed, 0045).
+  if (body.content !== undefined) {
+    const [owner] = await db.select({ contentId: schema.contentOutputs.contentId }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, existing.outputId)).limit(1);
+    if (owner) await syncContentTitle(owner.contentId).catch((cause) => console.warn("[slides] title not synced:", cause));
+  }
 
   const [updated] = await db
     .select()

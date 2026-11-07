@@ -10,7 +10,9 @@ import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@moku
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
-import { listContents, parseDownloaded, parseKind, parseSort, parseStage } from "$lib/server/content-list";
+import { decodeCursor, listContents, parseDownloaded, parseKind, parsePipelineStage, parseSort, parseStage } from "$lib/server/content-list";
+import { sourceKeysFromQuery } from "$lib/server/source-keys";
+import { PIPELINE_STAGES } from "$lib/pipeline";
 import { isLayerChoice, parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { requireAppAdmin, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
@@ -55,24 +57,44 @@ const CONTENT_PAGE_DEFAULT = 24;
 const CONTENT_PAGE_MAX = 50;
 
 /**
- * Konten, one page at a time: ?limit (1–50, default 24) and ?offset (with or without limit), then
- * nextOffset / hasMore. Filters: ?stage, ?kind, ?sort, ?q, ?downloaded=true|false.
+ * Konten, one page at a time.
+ * - Paging: ?limit (1–50, default 24; larger is lowered to 50) with ?offset (works without limit) →
+ *   nextOffset / hasMore; or ?cursor=<nextCursor> for a stable keyset page (offset ignored).
+ * - Filters: ?stage (draft|generated|rendered), ?pipelineStage (ingesting … published, failed),
+ *   ?kind, ?sort (newest|oldest|updated), ?q (title, context, source key / post id / link),
+ *   ?downloaded=true|false, ?sourceKey=x:<id> (repeatable or comma-separated), ?source=<url>,
+ *   ?trash=1 (Tempat sampah only).
  */
 export const GET: RequestHandler = async ({ url, locals }) => {
   const { workspace } = requireWorkspace(locals);
-  const requestedLimit = Number(url.searchParams.get("limit"));
+  const params = url.searchParams;
+  const requestedLimit = Number(params.get("limit"));
   const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(Math.floor(requestedLimit), CONTENT_PAGE_MAX) : CONTENT_PAGE_DEFAULT;
-  const offset = Math.max(Math.floor(Number(url.searchParams.get("offset")) || 0), 0);
-  return json(await listContents({
-    workspaceId: workspace.id,
-    stage: parseStage(url.searchParams.get("stage")),
-    kind: parseKind(url.searchParams.get("kind")),
-    sort: parseSort(url.searchParams.get("sort")),
-    q: url.searchParams.get("q") || "",
-    downloaded: parseDownloaded(url.searchParams.get("downloaded")),
-    offset,
+  const offset = Math.max(Math.floor(Number(params.get("offset")) || 0), 0);
+  const rawCursor = params.get("cursor");
+  const cursor = decodeCursor(rawCursor);
+  if (rawCursor && !cursor) throw error(400, "cursor tidak valid. Pakai nilai nextCursor dari halaman sebelumnya.");
+  const rawPipeline = params.get("pipelineStage");
+  const pipelineStage = parsePipelineStage(rawPipeline);
+  if (rawPipeline && !pipelineStage) throw error(400, `pipelineStage harus salah satu dari: ${PIPELINE_STAGES.join(", ")}.`);
+  return json({
+    ...(await listContents({
+      workspaceId: workspace.id,
+      stage: parseStage(params.get("stage")),
+      kind: parseKind(params.get("kind")),
+      sort: parseSort(params.get("sort")),
+      q: params.get("q") || "",
+      downloaded: parseDownloaded(params.get("downloaded")),
+      pipelineStage,
+      sourceKeys: sourceKeysFromQuery(params),
+      trash: params.get("trash") === "1" || params.get("trash") === "true",
+      cursor,
+      offset,
+      limit,
+    })),
     limit,
-  }));
+    maxLimit: CONTENT_PAGE_MAX,
+  });
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -187,7 +209,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const brand = await workspaceBrand(workspace.id, db);
     const layerTemplates = await layerTemplatesFor(outputRequests, workspace.id);
     const planFor = (sourceAssetIds: string[], videoAssetId?: string) => buildRequestedOutputInputs({
-      contentId: result.content.id, requests: outputRequests!, title: result.content.title, summary: context || sourceText || "",
+      contentId: result.content.id, requests: outputRequests!, title: result.content.title ?? "", summary: context || sourceText || "",
       author: currentUser?.name || currentUser?.username || "", sourceAssetIds, videoAssetId, brand, layerTemplates,
     });
     if (isImageBatch) {
@@ -216,7 +238,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
         }
         await contentEngine.createOutput(buildImageOutputInput({
           contentId: result.content.id, imageMode: effectiveImageMode as "single" | "carousel", imageTemplateId, variantId, sourceAssetIds,
-          title: result.content.title, summary: context || sourceText || "", author: currentUser?.name || currentUser?.username || "", brand,
+          title: result.content.title ?? "", summary: context || sourceText || "", author: currentUser?.name || currentUser?.username || "", brand,
         }));
       }
     } else if (outputRequests && result.created) {
@@ -348,7 +370,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   let requestedOutputs: Array<{ id: string; type: string }> = [];
   if (outputRequests && result.created) {
     requestedOutputs = await createRequestedOutputs(buildRequestedOutputInputs({
-      contentId: result.content.id, requests: outputRequests, title: result.content.title,
+      contentId: result.content.id, requests: outputRequests, title: result.content.title ?? "",
       summary: String(body.context || body.sourceText || "").trim(), author: currentUser?.name || currentUser?.username || "",
       brand: await workspaceBrand(workspace.id, db), layerTemplates: await layerTemplatesFor(outputRequests, workspace.id),
     }), (input) => contentEngine.createOutput(input));

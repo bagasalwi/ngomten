@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     listContents({ workspaceId: workspace.id, stage: "all", limit: 30 }),
   ]);
   const outputs = recent.contents.flatMap((content: any) => (content.downloads || []).map((download: any) => ({
-    outputId: download.outputId, contentId: content.id, title: content.title, name: download.name, kind: download.kind,
+    outputId: download.outputId, contentId: content.id, title: content.displayTitle, name: download.name, kind: download.kind,
     files: download.files, stale: download.stale, thumbAssetId: content.thumbAssetId,
   })));
   const outputId = url.searchParams.get("output");

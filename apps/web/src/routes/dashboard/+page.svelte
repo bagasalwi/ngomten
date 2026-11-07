@@ -116,7 +116,7 @@
               <a href="/content/{content.id}" class={rowClass}>
                 <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} size="sm" />
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-medium">{content.title}</span>
+                  <span class="block truncate text-sm font-medium">{content.displayTitle}</span>
                   <span class="text-muted-foreground text-xs">{content.sourceType} · {relativeTime(content.updatedAt || content.createdAt)}{content.outputCount ? ` · ${content.renderedCount}/${content.outputCount} output` : ""}</span>
                 </span>
                 <StatusBadge tone={TONE_FROM_COLOR[stageColor[content.stage] || "secondary"]} label={stageLabel[content.stage] || content.stage} />

@@ -20,6 +20,7 @@
   import PublicationBadge from "$lib/components/publish/PublicationBadge.svelte";
   import DownloadsDialog from "$lib/components/publish/DownloadsDialog.svelte";
   import { downloadLabel, freshnessMessage, type DownloadEntry } from "$lib/downloads";
+  import { displayTitle } from "@mokusocial/shared/src/content-title";
   import { shareStem } from "$lib/share-render";
   import { INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
@@ -445,6 +446,9 @@
     "content.posted_manually": { label: "Ditandai sudah diposting", icon: "check-circle" },
     "content.manual_post_removed": { label: "Tanda posting dihapus", icon: "x-circle" },
     "content.downloaded": { label: "Hasil render diunduh", icon: "download" },
+    "content.renamed": { label: "Nama konten diganti", icon: "pen" },
+    "content.curated": { label: "Ditandai final", icon: "check-circle" },
+    "content.uncurated": { label: "Tanda final dihapus", icon: "x-circle" },
   };
   const activityOf = (eventType: string) => ACTIVITY[eventType] || { label: eventType, icon: "activity" };
 
@@ -480,6 +484,45 @@
     else document.getElementById("content-caption")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   let content = $derived(data.content);
+  /** The name to show: the title, or "X Post 1890…" while the content has none (0045). */
+  let contentTitle = $derived(displayTitle(content));
+
+  // Ganti nama: a name a person gives stays; "Ikuti judul video" lets it follow the headline again.
+  let renameOpen = $state(false);
+  let renameValue = $state("");
+  let renaming = $state(false);
+  function openRename() {
+    renameValue = content.title || "";
+    renameOpen = true;
+  }
+  async function saveTitle(title: string | null) {
+    renaming = true;
+    try {
+      const response = await fetch(`/api/content/${content.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Nama belum tersimpan. Coba lagi.");
+      data = { ...data, content: { ...data.content, ...result.content } };
+      renameOpen = false;
+      toast.success(title === null ? "Nama konten mengikuti judul video lagi." : "Nama konten diganti.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Nama belum tersimpan. Coba lagi.");
+    } finally {
+      renaming = false;
+    }
+  }
+
+  // Tandai final: headline, category, source and caption are final (pipelineStage "curated").
+  async function setCurated(curated: boolean) {
+    try {
+      const response = await fetch(`/api/content/${content.id}/curate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ curated }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Belum tersimpan. Coba lagi.");
+      data = { ...data, content: { ...data.content, curatedAt: result.curatedAt, curatedBy: result.curatedBy } };
+      toast.success(curated ? "Ditandai final." : "Tanda final dihapus.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Belum tersimpan. Coba lagi.");
+    }
+  }
   let outputs = $derived(data.outputs || []);
   let assets = $derived(data.assets || []);
   let captions = $derived(data.captions || []);
@@ -610,6 +653,10 @@
           { label: "Simpan / bagikan", icon: "share", onSelect: () => shareDialog?.start() },
           { label: "Tandai sudah diposting", icon: "check-circle", onSelect: () => { markOpen = true; } },
         ] : []),
+        { label: "Ganti nama", icon: "pen", testid: "rename", onSelect: openRename },
+        content.curatedAt
+          ? { label: "Batalkan tanda final", icon: "x-circle", testid: "uncurate", onSelect: () => void setCurated(false) }
+          : { label: "Tandai final", icon: "check-circle", testid: "curate", onSelect: () => void setCurated(true) },
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
@@ -618,7 +665,7 @@
   ]);
   $effect.pre(() => {
     editorChrome.set({
-      title: content.title,
+      title: contentTitle,
       subtitle: currentOutput ? String(outputLabels.get(currentOutput.id) || currentOutput.name || "") : "",
       backHref: "/content",
       onCaption: openCaption,
@@ -632,7 +679,7 @@
 </script>
 
 <svelte:head>
-  <title>{content?.title || "Konten"} · Mokusocial</title>
+  <title>{contentTitle || "Konten"} · Mokusocial</title>
 </svelte:head>
 
 <svelte:window onkeydown={onWindowKeydown} />
@@ -665,7 +712,7 @@
 
 <div class="editor-page">
   {#if !fullEditor}
-    <ContentHeader title={content.title} subtitle={isAutoProcessing ? "Menyiapkan konten…" : "Belum ada output"} items={contentMenuItems}>
+    <ContentHeader title={contentTitle} subtitle={isAutoProcessing ? "Menyiapkan konten…" : "Belum ada output"} items={contentMenuItems}>
       {#snippet status()}{workflowStageLabel[workflow.stage]}{/snippet}
     </ContentHeader>
   {/if}
@@ -814,11 +861,31 @@
   {/if}
 </div>
 
+<!-- Ganti nama: the content's own name (Konten, file names); locked until "Ikuti judul video". -->
+<Dialog.Root bind:open={renameOpen}>
+  <Dialog.Content class="sm:max-w-md" data-testid="rename-dialog">
+    <Dialog.Header>
+      <Dialog.Title>Ganti nama</Dialog.Title>
+      <Dialog.Description>{content.titleLocked ? "Nama ini diberi manual dan tidak berubah saat judul video diubah." : "Saat ini nama mengikuti judul video. Nama yang Anda tulis tidak ikut berubah lagi."}</Dialog.Description>
+    </Dialog.Header>
+    <form class="grid gap-4" onsubmit={(event) => { event.preventDefault(); if (renameValue.trim()) void saveTitle(renameValue.trim()); }}>
+      <div class="grid gap-2">
+        <Label for="content-rename">Nama konten</Label>
+        <Input id="content-rename" bind:value={renameValue} maxlength={512} placeholder={contentTitle} required />
+      </div>
+      <Dialog.Footer class="gap-2">
+        {#if content.titleLocked}<Button type="button" variant="ghost" disabled={renaming} onclick={() => void saveTitle(null)}>Ikuti judul video</Button>{/if}
+        <Button type="submit" disabled={renaming || !renameValue.trim() || renameValue.trim() === content.title}>{renaming ? "Menyimpan…" : "Simpan"}</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
+
 <DownloadsDialog bind:open={downloadsOpen} contentId={content.id} downloads={allDownloads} outputNames={outputLabels} onChange={setDownloads} />
 
 {#if currentOutput}
   <PublishDialog bind:open={publishOpen} outputId={currentOutput.id} caption={currentCaption?.renderedContent || ""} onShare={() => shareDialog?.start()} />
-  <ShareRenderDialog bind:this={shareDialog} kind={currentShareKind} stem={shareStem(content.title, currentOutput.name, currentShareKind)} files={currentRenderAssets}
+  <ShareRenderDialog bind:this={shareDialog} kind={currentShareKind} stem={shareStem(contentTitle, currentOutput.name, currentShareKind)} files={currentRenderAssets}
     cover={currentCoverAsset || null} caption={currentCaption?.renderedContent || ""} onMarkPosted={() => (markOpen = true)} onShared={(via) => void recordDownload(via === "share" ? "share" : "web")} />
   <MarkPostedDialog bind:open={markOpen} outputId={currentOutput.id} publications={currentPublications} caption={currentCaption?.renderedContent || ""} onChange={setPublications} />
 {/if}
@@ -828,7 +895,7 @@
   <Dialog.Content class="max-h-[90dvh] gap-5 overflow-y-auto sm:max-w-xl">
     <Dialog.Header>
       <Dialog.Title>Ringkasan konten</Dialog.Title>
-      <Dialog.Description class="line-clamp-2">{content.title}</Dialog.Description>
+      <Dialog.Description class="line-clamp-2">{contentTitle}</Dialog.Description>
     </Dialog.Header>
     <ol class="flex flex-wrap items-center gap-1.5" aria-label={`Tahap: ${workflowStageLabel[workflow.stage]}`}>
       {#each stages as stage, index (stage)}

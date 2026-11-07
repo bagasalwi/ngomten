@@ -72,7 +72,7 @@ export async function weeklyReleaseOverview(workspaceId: string, store: WeeklyRe
       const content = contents.find((item) => item.id === run.contentId);
       return {
         weekKey: run.weekKey, range: window ? formatWeekRange(window) : run.weekKey, status: run.status, startedBy: run.startedBy,
-        itemCount: run.itemCount, error: run.error, updatedAt: run.updatedAt.toISOString(), content: content ? { id: content.id, title: content.title } : null,
+        itemCount: run.itemCount, error: run.error, updatedAt: run.updatedAt.toISOString(), content: content ? { id: content.id, title: content.title || "Rilis minggu ini" } : null,
       };
     }),
   };

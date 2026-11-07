@@ -27,6 +27,7 @@ export * from "./caption-sync";
 export * from "./caption-choice";
 export * from "./content-type";
 export * from "./weekly-releases";
+export * from "./content-title";
 import { fillEmptyImageSlots } from "./image-slots";
 import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 
@@ -65,12 +66,13 @@ export function buildSourceKey(input: ContentSourceInput): string {
   return `text:sha256:${sha256(text)}`;
 }
 
-export function deriveInitialTitle(input: ContentSourceInput): string {
-  if (["x", "youtube", "tiktok", "facebook"].includes(input.sourceType)) {
-    const source = parseVideoLink(input.sourceUrl || "");
-    const label = ({ x: "X Post", youtube: "YouTube Video", tiktok: "TikTok Video", facebook: "Facebook Video" } as Record<string, string>)[input.sourceType];
-    return `${label} ${source?.externalId || "Import"}`;
-  }
+/**
+ * A new content's name. Links have none yet (null, 0045): the AI caption or a person names them and
+ * the UI shows "X Post 1890…" meanwhile (displayTitle). Uploads keep the file's name, text its
+ * first line.
+ */
+export function deriveInitialTitle(input: ContentSourceInput): string | null {
+  if (["x", "youtube", "tiktok", "facebook"].includes(input.sourceType)) return null;
   if (input.sourceType === "upload") {
     const filename = input.originalFilename?.trim() || "Uploaded Content";
     return filename.replace(/\.[^.]+$/, "");

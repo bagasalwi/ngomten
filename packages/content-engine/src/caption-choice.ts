@@ -16,6 +16,7 @@ import {
   type StoredCaptionVariant,
 } from "@mokusocial/caption-engine";
 import { captionSyncedConfig } from "./caption-sync";
+import { aiTitleUpdate, syncContentTitle } from "./content-title";
 
 type CaptionRow = typeof schema.captions.$inferInsert;
 export type CaptionGenerationRow = typeof schema.captionGenerations.$inferSelect;
@@ -38,7 +39,7 @@ export function jsonValue<T>(value: unknown, fallback: T): T {
  * pass undefined to leave it (e.g. an editorial fallback such as "© Production Committee").
  */
 export async function saveCurrentCaption(
-  content: { id: string; title?: string | null },
+  content: { id: string; title?: string | null; titleLocked?: boolean | null },
   caption: CaptionRow,
   sync: { headline?: string | null; copyright?: string | null },
   afterInsert?: (tx: typeof db) => Promise<void>,
@@ -66,15 +67,19 @@ export async function saveCurrentCaption(
     }
 
     const hasVideo = outputs.some((output) => output.type === "video");
+    // A name a person gave (Ganti nama) stays; callers may not have read the lock, so read it here.
+    const [lock] = await tx.select({ titleLocked: schema.contents.titleLocked }).from(schema.contents).where(eq(schema.contents.id, content.id)).limit(1);
     await tx
       .update(schema.contents)
       .set({
-        ...(sync.headline ? { title: sync.headline } : {}),
+        ...aiTitleUpdate(lock ?? content, sync.headline),
         contentStatus: hasVideo ? ContentStatus.EDITING : ContentStatus.CAPTION_READY,
         updatedAt: new Date(),
       })
       .where(eq(schema.contents.id, content.id));
     await afterInsert?.(tx as unknown as typeof db);
+    // The first output's headline (synced above) names the content unless it was renamed (0045).
+    await syncContentTitle(content.id, tx as unknown as typeof db);
   });
 }
 

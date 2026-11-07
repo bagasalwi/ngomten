@@ -266,13 +266,13 @@
   {#if downloads.length === 1}
     <a href={downloads[0].href} download data-testid="download" onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm", class: cn("relative", compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0") })}
       title={downloads[0].stale ? `Download ${downloadLabel(downloads[0])} · render lama: desainnya sudah diubah sejak dirender` : `Download ${downloadLabel(downloads[0])}`}
-      aria-label={`Download ${downloadLabel(downloads[0])}${downloads[0].stale ? " (render lama)" : ""}: ${content.title}`}>
+      aria-label={`Download ${downloadLabel(downloads[0])}${downloads[0].stale ? " (render lama)" : ""}: ${content.displayTitle}`}>
       <Icon name="download" size={15} />{#if !compact}<span class="max-sm:hidden">Download</span>{/if}
       {#if downloads[0].stale}<span class="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>{/if}
     </a>
   {:else if downloads.length > 1}
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-download-menu data-testid="download" class={buttonVariants({ variant: "outline", size: "sm", class: compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0" })} aria-label={`Download hasil render: ${content.title}`}>
+      <DropdownMenu.Trigger data-download-menu data-testid="download" class={buttonVariants({ variant: "outline", size: "sm", class: compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0" })} aria-label={`Download hasil render: ${content.displayTitle}`}>
         <Icon name="download" size={15} />{#if !compact}<span class="max-sm:hidden">Download</span><span class="text-muted-foreground text-xs tabular-nums max-sm:hidden">{downloads.length}</span>{/if}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="w-72">
@@ -294,7 +294,7 @@
 
 {#snippet rowMenu(content: any, compact = false)}
   <DropdownMenu.Root>
-    <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: cn("text-muted-foreground", compact ? "size-8" : "size-9") })} aria-label={`Opsi ${content.title}`}>
+    <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: cn("text-muted-foreground", compact ? "size-8" : "size-9") })} aria-label={`Opsi ${content.displayTitle}`}>
       <Icon name="more" size={16} />
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-48">
@@ -479,10 +479,10 @@
               </span>
             </a>
             <span class="bg-background ring-border absolute top-2 left-2 grid size-7 place-items-center rounded-md shadow-sm ring-1">
-              <Checkbox class="after:-inset-[10px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.title}`} />
+              <Checkbox class="after:-inset-[10px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} />
             </span>
             <div class="flex flex-1 flex-col gap-1 p-3">
-              <a href="/content/{content.id}" class="text-foreground line-clamp-2 text-sm font-medium no-underline hover:underline">{content.title}</a>
+              <a href="/content/{content.id}" class="text-foreground line-clamp-2 text-sm font-medium no-underline hover:underline">{content.displayTitle}</a>
               <span class="text-muted-foreground text-xs">
                 <span class="capitalize">{content.sourceType}</span> · <time datetime={updated.toISOString()}>{formatDate(updated)}</time>
                 {#if content.outputCount} · {content.renderedCount}/{content.outputCount}{/if}
@@ -513,12 +513,12 @@
             {@const selected = selectedIds.has(content.id)}
             {@const when = new Date(data.sort === "updated" ? content.updatedAt || content.createdAt : content.createdAt)}
             <Table.Row data-state={selected ? "selected" : undefined}>
-              <Table.Cell class="ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.title}`} /></Table.Cell>
+              <Table.Cell class="ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} /></Table.Cell>
               <Table.Cell class="py-2.5 whitespace-normal">
                 <a href="/content/{content.id}" class="group flex min-w-0 items-center gap-3 no-underline">
                   <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
                   <span class="grid min-w-0 gap-0.5">
-                    <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{content.title}</strong>
+                    <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{content.displayTitle}</strong>
                     <span class="text-muted-foreground truncate text-[13px] max-sm:hidden">
                       <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
                     </span>

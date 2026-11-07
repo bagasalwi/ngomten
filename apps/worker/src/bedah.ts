@@ -304,7 +304,7 @@ export async function runBedah(contentId: string, deps: BedahDeps): Promise<Cont
     let article: ArticlePage | null = null;
     if (url) article = await fetchArticle(url, deps.fetchDeps).catch((error) => { console.warn(`[bedah] article not read (${url}):`, error?.message || error); return null; });
     // "Dari link" contents start titled with the link itself: the article's own title replaces it.
-    if (/^https?:\/\//i.test(feed.title)) {
+    if (/^https?:\/\//i.test(feed.title) && !content.titleLocked) {
       const title = cleanArticleTitle(article?.title || "", article?.siteName || siteName) || feed.title;
       feed.title = title;
       if (title !== content.title) await db.update(schema.contents).set({ title: title.slice(0, 500), updatedAt: new Date() }).where(eq(schema.contents.id, contentId));
