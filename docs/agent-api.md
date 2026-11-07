@@ -1,0 +1,146 @@
+# MokuSocial API untuk agen otomatis
+
+Dipakai agen seperti OpenBot untuk menjalankan alur kerja tanpa browser: ambil link, rapikan
+judul/kategori/sumber/caption, render, lalu catat unduhan. Semua contoh memakai:
+
+```bash
+export MOKU=https://mokusocial.mokultur.com/api
+export TOKEN=msk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+## Token
+
+Dibuat oleh admin workspace di **Token API** (`/api-tokens`), ditampilkan sekali. Kirim sebagai
+`Authorization: Bearer $TOKEN`. Token hanya berlaku di workspace tempat ia dibuat, bertindak
+sebagai admin yang membuatnya, dan dibatasi izinnya:
+
+| Izin | Untuk |
+| --- | --- |
+| `content:read` | Semua `GET` |
+| `content:write` | Buat, ubah, kurasi, catat unduhan, job caption |
+| `render` | Mulai render |
+| `delete` | Pindahkan ke Tempat sampah (mati kecuali dipilih) |
+| `publish` | Publikasikan / tandai diposting (mati kecuali dipilih) |
+
+Token tidak bisa memanggil pengaturan, anggota, akun sosial, atau token lain (`403 TokenNotAllowed`).
+Izin kurang → `403 MissingScope`. Token dicabut → `401 InvalidToken`. Setiap permintaan yang
+mengubah sesuatu tercatat di `audit_logs` (`api.request` + nama token); perubahan konten juga
+tercatat di Riwayat aktivitas konten dengan nilai sebelum/sesudah dan `actor.tokenName`.
+
+## Status alur kerja
+
+`GET /api/content/:id` → `content.pipelineStage`:
+`ingesting → awaiting_caption → caption_ready → curated → rendered → downloaded → published`,
+atau `failed` dengan `failureReason` (`ingest_failed | processing_failed | caption_failed |
+render_failed`) dan `failureMessage`. `content.title` bisa `null` (belum bernama);
+`content.displayTitle` selalu berisi nama untuk ditampilkan.
+
+## Endpoint
+
+### Daftar dan pencarian
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?limit=50&pipelineStage=caption_ready"
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?downloaded=false"
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?sourceKey=x:1890123456789012345"
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?source=https://x.com/akun/status/1890123456789012345"
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?cursor=<nextCursor>"   # halaman stabil berikutnya
+```
+`limit` 1–50 (default 24, lebih besar diturunkan ke 50 → `maxLimit`). `offset` berfungsi dengan
+atau tanpa `limit`. `q` mencari judul, konteks, source key, id post, dan link. `?trash=1` = Tempat sampah.
+
+### Buat konten dari link
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"sourceUrl":"https://x.com/akun/status/1890123456789012345","contentType":"reupload","origin":"resmi"}' \
+  "$MOKU/content"
+```
+`201` dengan `content`. Sumber yang sudah ada → `409 {"error":"Duplicate","contentId":…,"inTrash":…}`.
+`contentType`: `news | reupload | fan`. `origin`: `resmi | fan_made | ai_generated | tidak_jelas`.
+
+### Banyak link sekaligus (maks. 100)
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"urls":["https://x.com/a/status/1","https://x.com/b/status/2"],"contentType":"reupload"}' \
+  "$MOKU/content/batch"
+```
+→ `{ created: [{url, contentId}], duplicates: [{url, contentId, inTrash, sameBatch}], failed: [{url, error}] }`.
+
+### Ubah konten
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Nama manual","contentType":"reupload","origin":"resmi","workIdentity":{"title":"Frieren","entityType":"anime"}}' \
+  "$MOKU/content/$ID"
+```
+`title` berupa teks mengunci nama; `"title": null` membuat nama mengikuti headline lagi.
+
+### Ubah teks output (headline, kategori, sumber, tagline)
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"headline":"Nami **Cemburu** di Adegan Ini?","category":"ANIME","source":"© Eiichiro Oda/Shueisha, Toei Animation","taglineCopy":"KNOW YOUR CULTURE"}' \
+  "$MOKU/content/$ID/outputs/$OUTPUT_ID"
+```
+`**kata**` = tebal di desain. Nama konten mengikuti headline output pertama (tanpa `**`) kecuali
+dikunci. Output yang sudah dirender kembali ke `ready`. Untuk carousel, teks halaman diubah lewat
+`PATCH /api/slides/:slideId`.
+
+### Caption
+```bash
+# Buat 3 pilihan (antre di worker)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}' "$MOKU/content/$ID/caption-jobs"
+# Pantau sampai status "ready"
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/caption-jobs/$JOB_ID"
+# Pakai pilihan ke-n (mulai 1)
+curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/caption-jobs/$JOB_ID/options/1/apply"
+# Pilihan ke-n dari job terbaru yang punya pilihan (termasuk caption pertama otomatis)
+curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/caption-options/2/apply"
+# Ubah per bagian → versi baru (versi lama tetap ada)
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"hook":"Pembuka baru.","hashtags":["#anime","#onepiece"]}' "$MOKU/content/$ID/captions/$CAPTION_ID"
+```
+Bagian: `headline, hook, body, metadata {title, studio, genreStatus, release}, engagement,
+copyright [], hashtags [], disclaimer`. Caption terbaru = caption aktif.
+
+### Tandai final
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}' "$MOKU/content/$ID/curate"
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"curated":false}' "$MOKU/content/$ID/curate"
+```
+
+### Render
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/outputs/$OUTPUT_ID/render"
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/outputs/$OUTPUT_ID"   # status, render, download
+```
+Pantau sampai `output.status` = `rendered` (atau `failed`). Saat `rendered`, `download.href`
+menunjuk ke file render aktif.
+
+### Unduh dan catat unduhan
+```bash
+# Mengunduh lewat link ini otomatis tercatat (channel api)
+curl -L -H "Authorization: Bearer $TOKEN" -o video.mp4 "$MOKU/outputs/$OUTPUT_ID/download"
+curl -L -H "Authorization: Bearer $TOKEN" -o cover.jpg "$MOKU/outputs/$OUTPUT_ID/download?part=cover"
+# Catat unduhan yang dilakukan di luar (mis. file diambil lewat share sheet), dengan catatan
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"outputId":"'$OUTPUT_ID'","channel":"share","note":"diposting manual ke IG @mokultur"}' "$MOKU/content/$ID/downloads"
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"note":"tayang di TikTok juga"}' "$MOKU/content/$ID/downloads/$DOWNLOAD_ID"
+```
+`GET /api/content/:id` → `downloads[]` dengan `freshness`: `current`, `edited` (desain diubah
+sesudah diunduh), `rerendered` (sudah dirender ulang).
+
+### Aksi massal (maks. 100)
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"ids":["cnt_1","cnt_2"],"action":"render","params":{"outputType":"video"}}' "$MOKU/content/bulk"
+```
+`action`: `render` (izin render), `set-category` (`params.category`), `set-type`
+(`params.contentType`), `apply-caption-option` (`params.option`, default 1).
+
+### Hapus dan pulihkan
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID"            # izin delete → Tempat sampah
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID?force=1"    # walau sudah diunduh/diposting
+curl -X POST -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/restore"
+```
+Konten yang sudah diunduh atau diposting ditolak tanpa `force=1` (`409 ContentInUse`). Tempat
+sampah dikosongkan otomatis setelah 30 hari. `?hard=1` (hapus permanen) hanya untuk admin workspace.

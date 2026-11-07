@@ -5,6 +5,8 @@ import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
 import { restoreContent, buildImageSourceKey, buildSourceKey, ContentInputError, contentEngine, inferMediaType, isSupportedImageBytes, isTemplateEnabledInWorkspace, setContentType, validateImageDraftIntent, workspaceBrand } from "@mokusocial/content-engine";
 import { isContentTypeId, type ContentTypeId } from "@mokusocial/caption-engine";
+import { isContentOrigin } from "@mokusocial/shared/src/source-post";
+import { setContentOrigin } from "$lib/server/agent-api";
 import { getStorageProvider, StoragePath } from "@mokusocial/storage";
 import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@mokusocial/shared";
 import { createHash } from "node:crypto";
@@ -327,6 +329,20 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
+  // Agents send { sourceUrl } alone: any supported post or video link (X, TikTok, Facebook).
+  if (body.sourceType === undefined && typeof body.sourceUrl === "string" && body.sourceUrl.trim()) body.sourceType = "url";
+  // "Asal konten" (origin) may come with the link: resmi, fan made, AI, tidak jelas.
+  const origin = body.origin ?? body.contentOrigin;
+  if (origin !== undefined && !isContentOrigin(origin)) throw error(400, "origin (Asal konten) harus resmi, fan_made, ai_generated, atau tidak_jelas.");
+  // The app's pages send only known types (an unknown one is ignored); an agent's typo is an error.
+  if (locals.apiToken && body.contentType !== undefined && !isContentTypeId(body.contentType)) throw error(400, "contentType harus news, reupload, atau fan.");
+  // A source that already has a content: 409 with its id for agents (API tokens) and callers that
+  // ask for it (onDuplicate "error"); the app's own pages get it back (200, created: false).
+  const duplicateIsError = body.onDuplicate === "error" || (Boolean(locals.apiToken) && body.onDuplicate !== "open");
+  const duplicateConflict = (found: { content: { id: string; deletedAt?: Date | null } }) => json({
+    error: "Duplicate", message: found.content.deletedAt ? "Sumber ini sudah punya konten (di Tempat sampah)." : "Sumber ini sudah punya konten.",
+    contentId: found.content.id, inTrash: Boolean(found.content.deletedAt), content: found.content,
+  }, { status: 409 });
   // Tipe konten (Berita / Reupload adegan / Fan–AI): kept with the content; the worker's first caption follows it.
   const contentType = readContentType(body.contentType);
   const outputRequests = await readOutputRequests(body.outputs, workspace.id);
@@ -340,10 +356,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       workspaceId: workspace.id, sourceType: "text", sourceText: `${article}\n\nSumber: ${article}`, title: article,
       sourceKey: `article:${createHash("sha256").update(article).digest("hex")}`,
       workIdentity: identity?.success ? identity.data : undefined, context: body.context, createdBy: currentUser.id, enqueueProcessing: false,
-    }).then((result) => restoreIfTrashed(result, locals)).catch((cause) => { if (cause instanceof ContentInputError) throw error(400, cause.message); throw cause; });
+    }).then((result) => duplicateIsError ? result : restoreIfTrashed(result, locals)).catch((cause) => { if (cause instanceof ContentInputError) throw error(400, cause.message); throw cause; });
+    if (!created.created && duplicateIsError) return duplicateConflict(created);
     let outputs: Array<{ id: string; type: string }> = [];
     if (created.created) {
       if (contentType) await setContentType(created.content.id, contentType);
+      if (origin !== undefined) await setContentOrigin(created.content.id, origin);
       const siteName = siteNameFromUrl(article) || undefined;
       outputs = await createRequestedOutputs(buildRequestedOutputInputs({
         contentId: created.content.id, requests: imageRequests, title: "", summary: String(body.context || "").trim(),
@@ -363,11 +381,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     createdBy: currentUser.id,
     // With a plan, outputs exist before the worker looks for them.
     enqueueProcessing: !outputRequests,
-  }).then((created) => restoreIfTrashed(created, locals)).catch((cause) => {
+  }).then((created) => duplicateIsError ? created : restoreIfTrashed(created, locals)).catch((cause) => {
     if (cause instanceof ContentInputError) throw error(400, cause.message);
     throw cause;
   });
+  if (!result.created && duplicateIsError) return duplicateConflict(result);
   if (result.created && contentType) await setContentType(result.content.id, contentType);
+  if (result.created && origin !== undefined) await setContentOrigin(result.content.id, origin);
   let requestedOutputs: Array<{ id: string; type: string }> = [];
   if (outputRequests && result.created) {
     requestedOutputs = await createRequestedOutputs(buildRequestedOutputInputs({

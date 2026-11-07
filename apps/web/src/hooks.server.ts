@@ -1,6 +1,9 @@
 import { redirect, json, type Handle, type ServerInit } from "@sveltejs/kit";
 import { verifySessionToken, rehydrateUser, isHttpsRequest, sessionSecret, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
 import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } from "$lib/server/workspace";
+import { requiredScope, resolveApiToken } from "$lib/server/api-tokens";
+import { db, schema } from "@mokusocial/database";
+import { eq } from "drizzle-orm";
 
 // adapter-node stops taking requests on SIGTERM and emits "sveltekit:shutdown" once the last one
 // has ended; the database pool and timers would keep the process alive until systemd kills it
@@ -24,7 +27,46 @@ function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
     .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+/**
+ * Token API (0046): `Authorization: Bearer msk_…` instead of a session. The token's workspace is
+ * the active one, its owner the user, its scopes what it may do; cookies are ignored. Every
+ * request that changes something is audited with the token's name.
+ */
+async function handleApiToken(event: Parameters<Handle>[0]["event"], resolve: Parameters<Handle>[0]["resolve"], bearer: string) {
+  const deny = (status: number, error: string, message: string, extra: Record<string, unknown> = {}) => json({ error, message, ...extra }, { status });
+  const pathname = event.url.pathname;
+  if (!pathname.startsWith("/api/")) return deny(400, "TokenNotAllowed", "Token API hanya untuk /api/.");
+  const token = await resolveApiToken(bearer);
+  if (!token) return deny(401, "InvalidToken", "Token API tidak valid atau sudah dicabut.");
+  const scope = requiredScope(event.request.method, pathname);
+  if (!scope) return deny(403, "TokenNotAllowed", "Token API tidak bisa dipakai untuk endpoint ini.");
+  if (!token.scopes.includes(scope)) return deny(403, "MissingScope", `Token "${token.name}" tidak punya izin ${scope}.`, { scope });
+  const [owner] = await db.select({ id: schema.users.id, username: schema.users.username, name: schema.users.name, email: schema.users.email, role: schema.users.role, sessionVersion: schema.users.sessionVersion })
+    .from(schema.users).where(eq(schema.users.id, token.userId)).limit(1);
+  if (!owner) return deny(401, "InvalidToken", "Pemilik token tidak ada lagi.");
+  const user: AuthUser = { id: owner.id, username: owner.username || owner.email.split("@")[0], name: owner.name, email: owner.email, role: owner.role, sessionVersion: owner.sessionVersion };
+  const resolved = await resolveWorkspace(user, token.workspaceId);
+  if (resolved.workspace?.id !== token.workspaceId) return deny(403, "NoWorkspace", "Pemilik token tidak lagi anggota workspace token ini.");
+  event.locals.user = user;
+  event.locals.workspace = resolved.workspace;
+  event.locals.membership = resolved.membership;
+  event.locals.workspaces = resolved.workspaces.filter((workspace) => workspace.id === token.workspaceId);
+  event.locals.apiToken = { id: token.id, name: token.name, scopes: token.scopes };
+  const response = await resolve(event);
+  const method = event.request.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    await db.insert(schema.auditLogs).values({
+      id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, eventType: "api.request", entityType: "api_token", entityId: token.id, actorId: user.id,
+      details: { method, path: pathname, status: response.status, tokenName: token.name, contentId: pathname.match(/^\/api\/content\/(cnt_[^/]+)/)?.[1] ?? null },
+      createdAt: new Date(),
+    }).catch((error) => console.warn("[api-token] request not audited:", error?.message || error));
+  }
+  return response;
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
+  const authorization = event.request?.headers?.get("authorization") || "";
+  if (/^Bearer\s+/i.test(authorization)) return handleApiToken(event, resolve, authorization.replace(/^Bearer\s+/i, "").trim());
   const token = event.cookies.get(SESSION_COOKIE_NAME);
   const sessionUser: AuthUser | null = token ? verifySessionToken(token) : null;
   const user: AuthUser | null = sessionUser ? await rehydrateUser(sessionUser).catch(() => null) : null;

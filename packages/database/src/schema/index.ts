@@ -481,6 +481,29 @@ export const contentDownloads = mysqlTable("content_downloads", {
   index("content_downloads_workspace_idx").on(table.workspaceId, table.downloadedAt),
 ]);
 
+/**
+ * Token API (0046): an agent works in one workspace with `Authorization: Bearer msk_…` instead of
+ * a session. Only the sha256 is kept. scopes: content:read | content:write | render | delete |
+ * publish. user_id is who the token acts as (the admin who made it); revoked tokens stop at once.
+ */
+export const apiTokens = mysqlTable("api_tokens", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id", { length: 128 }).references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  tokenPrefix: varchar("token_prefix", { length: 16 }).notNull(),
+  scopes: json("scopes").$type<string[]>().notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at"),
+  revokedAt: timestamp("revoked_at"),
+  revokedBy: varchar("revoked_by", { length: 128 }),
+}, (table) => [
+  uniqueIndex("api_tokens_hash_idx").on(table.tokenHash),
+  index("api_tokens_workspace_idx").on(table.workspaceId, table.createdAt),
+]);
+
 // 15. audit_logs
 export const auditLogs = mysqlTable("audit_logs", {
   id: varchar("id", { length: 128 }).primaryKey(),

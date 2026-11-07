@@ -1,6 +1,7 @@
 import { json, error } from "@sveltejs/kit";
-import { CONTENT_ORIGIN_KEY, isContentOrigin } from "@mokusocial/shared/src/source-post";
-import { isContentTypeId } from "@mokusocial/caption-engine";
+import { CONTENT_ORIGIN_KEY, contentOriginFromMetadata, isContentOrigin } from "@mokusocial/shared/src/source-post";
+import { setContentOrigin } from "$lib/server/agent-api";
+import { contentTypeFromMetadata, isContentTypeId } from "@mokusocial/caption-engine";
 import { applyContentType, applyIdentityBadge, workspaceBrand, workspaceCaptionRules } from "@mokusocial/content-engine";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@mokusocial/database";
@@ -101,35 +102,41 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 };
 
 // PATCH { title? (a name: locks it; null: follow the headline again), titleLocked?, context?,
-//   contentStatus?, workIdentity?, contentOrigin?, contentType? }
+//   contentStatus?, workIdentity?, contentType?, origin? (alias contentOrigin) } — each change is
+//   audited with the value before and after and who made it (a person or an API token).
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw error(400, "Body harus berupa objek.");
   const { workspace } = requireWorkspace(locals);
   await contentInWorkspace(params.id, workspace.id);
+  const actor = actorOf(locals);
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (body.contentType !== undefined && !isContentTypeId(body.contentType)) throw error(400, "Tipe konten tidak dikenal.");
   if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
-  const [existing] = await db.select({ id: schema.contents.id }).from(schema.contents).where(eq(schema.contents.id, params.id)).limit(1);
-  if (!existing) throw error(404, "Content not found");
+  const origin = body.origin ?? body.contentOrigin;
+  if (origin !== undefined && !isContentOrigin(origin)) throw error(400, "origin (Asal konten) harus resmi, fan_made, ai_generated, atau tidak_jelas.");
+  const metadataBefore = (identity?.success || body.contentType !== undefined || origin !== undefined)
+    ? await db.select({ key: schema.contentMetadata.key, value: schema.contentMetadata.value, sourceName: schema.contentMetadata.sourceName, createdAt: schema.contentMetadata.createdAt }).from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, params.id))
+    : [];
   if (identity?.success) {
+    const previous = Object.fromEntries(metadataBefore.filter((row) => row.sourceName === "manual" && !["content_type", CONTENT_ORIGIN_KEY].includes(row.key)).map((row) => [row.key, row.value]));
     await contentEngine.saveWorkIdentity(params.id, identity.data);
     // The second badge (Anime / Film) on designs still showing the brand's default category.
     await applyIdentityBadge(params.id, identity.data.entityType, await workspaceBrand(workspace.id)).catch((cause) => console.warn("[content] identity badge not synced:", cause));
+    await contentEngine.logAudit("content.identity_changed", "content", params.id, actor.userId, { before: previous, after: identity.data, ...actorDetails(actor) });
   }
   // Tipe konten: stored, and the designs' tagline follows the type while it is still a default.
   if (body.contentType !== undefined) {
+    const previous = contentTypeFromMetadata(metadataBefore);
     const { presets } = await workspaceCaptionRules(workspace.id);
     await applyContentType(params.id, body.contentType, presets, await workspaceBrand(workspace.id));
+    if (previous !== body.contentType) await contentEngine.logAudit("content.type_changed", "content", params.id, actor.userId, { before: { contentType: previous }, after: { contentType: body.contentType }, ...actorDetails(actor) });
   }
   // "Asal konten" (resmi, fan made, AI-generated, tidak jelas): the person's choice, newest row wins.
-  if (body.contentOrigin !== undefined) {
-    if (!isContentOrigin(body.contentOrigin)) throw error(400, "Asal konten tidak dikenal.");
-    const now = new Date();
-    await db.insert(schema.contentMetadata).values({
-      id: `cmd_${Date.now()}_origin_${Math.random().toString(36).slice(2, 6)}`,
-      contentId: params.id, category: "source", key: CONTENT_ORIGIN_KEY, value: body.contentOrigin,
-      sourceName: "manual", confidence: 1, verifiedAt: now, createdAt: now,
-    });
+  if (origin !== undefined) {
+    const previous = contentOriginFromMetadata(metadataBefore as any)?.origin ?? null;
+    await setContentOrigin(params.id, origin);
+    if (previous !== origin) await contentEngine.logAudit("content.origin_changed", "content", params.id, actor.userId, { before: { origin: previous }, after: { origin }, ...actorDetails(actor) });
   }
   const updates: Record<string, unknown> = {};
   // Ganti nama: a name a person gives stays (title_locked) until they let it follow the headline
@@ -156,7 +163,6 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .where(eq(schema.contents.id, params.id));
   if (unlock) await syncContentTitle(params.id);
   if (updates.title !== undefined || unlock) {
-    const actor = actorOf(locals);
     await contentEngine.logAudit("content.renamed", "content", params.id, actor.userId, {
       before: { title: before?.title ?? null, titleLocked: Boolean(before?.titleLocked) },
       after: unlock ? { titleLocked: false } : { title: updates.title, titleLocked: true },

@@ -48,6 +48,8 @@ export function hasUnsupportedUserFields(input: Record<string, unknown>): boolea
 }
 
 export function isSameOrigin(request: Request, requestUrl: URL): boolean {
+  // An API token (checked in hooks.server.ts before any route runs) carries no cookie to forge.
+  if (/^Bearer\s+msk_/i.test(request.headers.get("authorization") || "")) return true;
   return request.headers.get("origin") === requestUrl.origin;
 }
 

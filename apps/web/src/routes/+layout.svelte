@@ -57,6 +57,7 @@
     { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
     { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
     { label: "Link in bio", href: "/link-bio", icon: "link", access: "workspaceAdmin" },
+    { label: "Token API", href: "/api-tokens", icon: "lock", access: "workspaceAdmin" },
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
     { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
     { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },

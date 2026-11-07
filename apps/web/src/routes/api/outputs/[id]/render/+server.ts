@@ -1,6 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
+import { enqueueServerRender } from "$lib/server/agent-api";
+import { actorOf } from "$lib/server/actor";
 import { db, schema } from "@mokusocial/database";
 import { contentEngine, workspaceBrand } from "@mokusocial/content-engine";
 import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/shared";
@@ -23,21 +25,11 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   // Rendering is never refused for missing or sample text (Bagas, 2 Nov 2026: "Tetap bisa
   // dirender"); the editor lists it and posting waits for it (lib/output-readiness.ts).
 
+  // Videos (and images with IMAGE_RENDER_EXECUTOR=server) render in the worker (agent-api.ts).
   if (output.type === ContentType.VIDEO) {
-    if (output.status === "rendering") throw error(409, "Video render is already in progress");
-    await db.update(schema.contentOutputs)
-      .set({ status: "rendering", updatedAt: new Date() })
-      .where(eq(schema.contentOutputs.id, output.id));
-    try {
-      // requestedBy: who gets "Render selesai" (push notifications), with the content's creator.
-      const job = await contentEngine.enqueueJob(JobType.VIDEO_RENDER, { outputId: output.id, requestedBy: user.id });
-      return json({ mode: "server", jobId: job.id, outputId: output.id });
-    } catch (cause) {
-      await db.update(schema.contentOutputs)
-        .set({ status: output.status, updatedAt: new Date() })
-        .where(eq(schema.contentOutputs.id, output.id));
-      throw cause;
-    }
+    const started = await enqueueServerRender(output, actorOf(locals));
+    if (started && "conflict" in started) throw error(409, "Video render is already in progress");
+    if (started) return json({ mode: "server", jobId: started.jobId, outputId: output.id });
   }
 
   const slides = output.type === ContentType.CAROUSEL
@@ -48,15 +40,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   // Images drawn on the server (IMAGE_RENDER_EXECUTOR=server): the worker's carousel job, like
   // videos, so phones render too and the result never depends on the tab's code.
   if (output.type === ContentType.CAROUSEL && process.env.IMAGE_RENDER_EXECUTOR === "server") {
-    if (output.status === "rendering") throw error(409, "Render carousel sedang berjalan");
-    await db.update(schema.contentOutputs).set({ status: "rendering", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
-    try {
-      const job = await contentEngine.enqueueJob(JobType.CAROUSEL_RENDER, { outputId: output.id, requestedBy: user.id });
-      return json({ mode: "server", jobId: job.id, outputId: output.id });
-    } catch (cause) {
-      await db.update(schema.contentOutputs).set({ status: output.status, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
-      throw cause;
-    }
+    const started = await enqueueServerRender(output, actorOf(locals));
+    if (started && "conflict" in started) throw error(409, "Render carousel sedang berjalan");
+    if (started) return json({ mode: "server", jobId: started.jobId, outputId: output.id });
   }
 
   const sourceAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
