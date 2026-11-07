@@ -1,5 +1,6 @@
 import type { StructuredCaption } from "@mokusocial/shared";
 import { normalizeCaptionStyle, type CaptionStyle } from "./style";
+import type { EditorialVariantRecord } from "./editorial-rules";
 
 /**
  * A caption generation run by the worker (caption_generations + the caption.generate job): what
@@ -60,6 +61,8 @@ export interface StoredCaptionVariant {
   warnings: { field: string; code: string; modelValue?: string }[];
   provenance: Record<string, any>;
   copyrightSuggestions: string[];
+  /** The editorial bans: retries and what was taken out (older runs have none). */
+  editorial?: EditorialVariantRecord;
 }
 
 /** What the editor polls: light while running, the options once ready. */

@@ -4,6 +4,9 @@
   import { toast } from "svelte-sonner";
   import { assembleCaptionSystemPrompt } from "@mokusocial/caption-engine";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
+  import { EDITORIAL_MAX_RETRIES, EDITORIAL_RULES, defaultEditorialSwitches, type EditorialSwitches } from "@mokusocial/caption-engine/src/editorial-rules";
+  import type { FranchiseCopyright } from "@mokusocial/caption-engine/src/franchise-copyright";
+  import { Switch } from "$lib/components/ui/switch/index.js";
   import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -151,6 +154,54 @@
       toast.success("Daftar larangan disimpan.");
     } catch (err: any) { toast.error(err.message || "Daftar larangan gagal disimpan."); } finally { rulesBusy = false; }
   }
+  // Aturan redaksi: the editorial bans, each switchable per Tipe konten.
+  function copyOf<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value));
+  }
+  let editorialDraft = $state<EditorialSwitches>(untrack(() => copyOf(data.rules.editorial)));
+  let savedEditorial = $state(untrack(() => JSON.stringify(data.rules.editorial)));
+  const editorialChanged = $derived(JSON.stringify(editorialDraft) !== savedEditorial);
+  let editorialBusy = $state(false);
+  async function saveEditorial() {
+    editorialBusy = true;
+    try {
+      const result = await request("/api/caption-rules", "PUT", { editorial: $state.snapshot(editorialDraft) });
+      editorialDraft = copyOf(result.rules.editorial);
+      savedEditorial = JSON.stringify(result.rules.editorial);
+      toast.success("Aturan redaksi disimpan. Caption berikutnya memakainya.");
+    } catch (err: any) { toast.error(err.message || "Aturan redaksi gagal disimpan."); } finally { editorialBusy = false; }
+  }
+
+  // Hak cipta per franchise: the only copyright lines a caption may write besides verified facts and web results about the work.
+  type FranchiseRow = { id: string; match: string; copyright: string };
+  const toRows = (list: FranchiseCopyright[]): FranchiseRow[] => list.map((item) => ({ id: item.id, match: item.match.join(", "), copyright: item.copyright }));
+  let franchiseRows = $state<FranchiseRow[]>(untrack(() => toRows(data.rules.franchises)));
+  let savedFranchises = $state(untrack(() => JSON.stringify(toRows(data.rules.franchises))));
+  const franchisesChanged = $derived(JSON.stringify(franchiseRows) !== savedFranchises);
+  const incompleteRow = (row: FranchiseRow) => !row.match.trim() !== !row.copyright.trim();
+  let franchisesBusy = $state(false);
+  let franchiseError = $state("");
+  let franchiseSeq = 0;
+  function addFranchise() {
+    franchiseSeq += 1;
+    franchiseRows.push({ id: `fr_${Date.now().toString(36)}${franchiseSeq}`, match: "", copyright: "" });
+  }
+  async function saveFranchises() {
+    franchiseError = "";
+    if (franchiseRows.some(incompleteRow)) {
+      franchiseError = "Isi kata pencocok dan baris hak cipta di setiap baris, atau hapus barisnya.";
+      return;
+    }
+    franchisesBusy = true;
+    try {
+      const rows = franchiseRows.filter((row) => row.match.trim() && row.copyright.trim());
+      const result = await request("/api/caption-rules", "PUT", { franchises: rows.map((row) => ({ id: row.id, match: row.match.split(","), copyright: row.copyright })) });
+      franchiseRows = toRows(result.rules.franchises);
+      savedFranchises = JSON.stringify(franchiseRows);
+      toast.success(result.rules.franchises.length ? "Hak cipta franchise disimpan." : "Daftar hak cipta franchise dikosongkan.");
+    } catch (err: any) { toast.error(err.message || "Hak cipta franchise gagal disimpan."); } finally { franchisesBusy = false; }
+  }
+
   async function removeExample(id: string) {
     try {
       await request("/api/caption-rules/examples", "DELETE", { id });
@@ -237,7 +288,7 @@
   <Card.Root role="region" aria-labelledby="rules-heading">
     <Card.Header>
       <Card.Title id="rules-heading">Gaya: larangan dan contoh yang disetujui</Card.Title>
-      <Card.Description>Frasa di daftar ini tidak boleh ditulis AI; yang lolos ditandai "Frasa klise" di pilihan caption. Emoji hanya untuk nada Jenaka, penafian bahasa Inggris selalu dibuang. Contoh yang disetujui (dari "Tandai contoh bagus" di editor) dikirim ke AI sebagai acuan nada, maksimal 3 per caption, tipe yang sama didahulukan.</Card.Description>
+      <Card.Description>Frasa di daftar ini tidak boleh ditulis AI; yang lolos ditandai "Frasa klise" di pilihan caption. Emoji hanya untuk nada Jenaka, penafian bahasa Inggris selalu dibuang. Contoh yang disetujui (dari "Tandai contoh bagus" di editor) dikirim ke AI sebagai acuan nada, maksimal 3 per caption, tipe yang sama didahulukan; contoh yang melanggar Aturan redaksi tidak dikirim.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-5 lg:grid-cols-2">
       <div class="grid gap-2">
@@ -266,6 +317,72 @@
             {/each}
           </ul>
         {/if}
+      </div>
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="editorial-heading" data-testid="editorial-rules">
+    <Card.Header>
+      <Card.Title id="editorial-heading">Aturan redaksi</Card.Title>
+      <Card.Description>Caption ditulis seolah konten milik media sendiri. Larangan yang aktif dikirim ke AI; pilihan caption yang melanggar ditulis ulang otomatis (paling banyak {EDITORIAL_MAX_RETRIES} kali), lalu kalimat yang masih melanggar dibuang. Matikan per tipe konten bila perlu, misalnya kredit @akun untuk Fan / AI.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-3">
+      {#each EDITORIAL_RULES as rule (rule.id)}
+        <div role="group" aria-labelledby={`editorial-${rule.id}-label`} aria-describedby={`editorial-${rule.id}-hint`} class="grid gap-3 rounded-lg border p-3 md:grid-cols-12 md:items-center" data-testid={`editorial-${rule.id}`}>
+          <div class="grid gap-0.5 md:col-span-5">
+            <span id={`editorial-${rule.id}-label`} class="text-sm font-medium">{rule.label}</span>
+            <span id={`editorial-${rule.id}-hint`} class="text-muted-foreground text-xs leading-snug">{rule.hint}</span>
+          </div>
+          <div class="flex flex-wrap gap-x-5 gap-y-3 md:col-span-7 md:justify-end">
+            {#each CONTENT_TYPE_IDS as type (type)}
+              <div class="flex min-h-9 items-center gap-2">
+                <Switch id={`editorial-${rule.id}-${type}`} bind:checked={editorialDraft[rule.id][type]} disabled={editorialBusy} />
+                <Label for={`editorial-${rule.id}-${type}`} class="font-normal">{DEFAULT_CONTENT_TYPES[type].label}</Label>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/each}
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        {#if editorialChanged}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/if}
+        <Button variant="ghost" size="sm" onclick={() => (editorialDraft = defaultEditorialSwitches())} disabled={editorialBusy}>Kembalikan bawaan</Button>
+        <Button size="sm" onclick={saveEditorial} disabled={editorialBusy || !editorialChanged}>{editorialBusy ? "Menyimpan…" : "Simpan aturan"}</Button>
+      </div>
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="franchise-heading" data-testid="franchise-copyright">
+    <Card.Header>
+      <Card.Title id="franchise-heading">Hak cipta per franchise</Card.Title>
+      <Card.Description>Baris © di caption hanya diambil dari fakta terverifikasi, dari daftar ini (bila judul karya memuat salah satu kata pencocok), atau dari hasil pencarian web tentang karya itu sendiri. Selain itu dikosongkan, tidak ditebak.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-3">
+      {#if franchiseError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{franchiseError}</Alert.Description></Alert.Root>{/if}
+      {#if !franchiseRows.length}
+        <p class="text-muted-foreground text-sm">Belum ada. Tambahkan franchise yang hak ciptanya sudah Anda pastikan.</p>
+      {:else}
+        <ul class="grid gap-2">
+          {#each franchiseRows as row, index (row.id)}
+            <li class="grid gap-2 rounded-lg border p-3 sm:grid-cols-12 sm:items-end">
+              <div class="grid gap-1.5 sm:col-span-4">
+                <Label for={`franchise-${row.id}-match`} class="text-xs">Kata pencocok (pisahkan dengan koma)</Label>
+                <Input id={`franchise-${row.id}-match`} bind:value={row.match} placeholder="Mis. Pokémon, Pokemon" aria-invalid={franchiseError && incompleteRow(row) ? "true" : undefined} />
+              </div>
+              <div class="grid gap-1.5 sm:col-span-7">
+                <Label for={`franchise-${row.id}-copyright`} class="text-xs">Baris hak cipta</Label>
+                <Input id={`franchise-${row.id}-copyright`} bind:value={row.copyright} placeholder="Mis. © Pokémon/Nintendo/Creatures/GAME FREAK" aria-invalid={franchiseError && incompleteRow(row) ? "true" : undefined} />
+              </div>
+              <div class="flex justify-end sm:col-span-1">
+                <Button variant="ghost" size="icon" aria-label={`Hapus franchise ${index + 1}`} onclick={() => (franchiseRows = franchiseRows.filter((item) => item.id !== row.id))} disabled={franchisesBusy}><Icon name="trash" /></Button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        {#if franchisesChanged}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/if}
+        <Button variant="outline" size="sm" onclick={addFranchise} disabled={franchisesBusy}><Icon name="plus" />Tambah franchise</Button>
+        <Button size="sm" onclick={saveFranchises} disabled={franchisesBusy || !franchisesChanged}>{franchisesBusy ? "Menyimpan…" : "Simpan hak cipta"}</Button>
       </div>
     </Card.Content>
   </Card.Root>

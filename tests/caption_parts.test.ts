@@ -88,7 +88,8 @@ describe("free text read back into parts", () => {
     const parsed = parseRenderedCaption(text, BASE);
     expect(parsed.body.split("\n\n")).toHaveLength(3);
     expect(parsed.metadata.release).toBe("");
-    expect(renderStructuredCaption(parsed)).toBe(text);
+    // An unknown field is left out of the text (no "Release: TBA" line).
+    expect(renderStructuredCaption(parsed)).toBe(text.replace("\nRelease: TBA", ""));
   });
 
   it("a text without a data block: first paragraph is the hook, last of three the question", () => {

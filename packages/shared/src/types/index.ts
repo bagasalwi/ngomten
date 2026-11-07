@@ -304,8 +304,17 @@ export interface CaptionGenerationInput {
   contentOrigin?: import("../source-post").ContentOrigin | null;
   /** Tipe konten (caption-engine/content-types.ts): the headline pattern and caption rules of Berita / Reupload / Fan–AI. */
   typePreset?: { id: string; label: string; headline: string; caption: string; requiresOrigin: boolean } | null;
-  /** Caption style rules (caption-engine/style-rules.ts): banned phrases and approved examples. */
-  styleRules?: { banned: string[]; examples: Array<{ id: string; type: string | null; headline: string; caption: string; addedAt: string }> } | null;
+  /**
+   * Caption style rules (caption-engine/style-rules.ts): banned phrases, approved examples, the
+   * editorial bans per Tipe konten (editorial-rules.ts) and copyright presets per franchise.
+   * Without them the editorial bans still apply with their defaults (all on).
+   */
+  styleRules?: {
+    banned: string[];
+    examples: Array<{ id: string; type: string | null; headline: string; caption: string; addedAt: string }>;
+    editorial?: Record<string, Record<string, boolean>>;
+    franchises?: Array<{ id: string; match: string[]; copyright: string }>;
+  } | null;
 }
 
 // Verified caption facts (grounding layer)
@@ -313,7 +322,9 @@ export type CaptionEntityType = "anime" | "film" | "person" | "studio" | "compan
 export type CaptionFactSource =
   | "manual" | "content_metadata" | "knowledge_base" | "jikan"
   /** Low-confidence web research candidate (never reaches MIN_FACT_CONFIDENCE). */
-  | "google_search";
+  | "google_search"
+  /** The workspace's copyright preset for the work's franchise (Profil caption). */
+  | "franchise_preset";
 
 export interface VerifiedFact {
   value: string;

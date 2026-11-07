@@ -3,9 +3,11 @@ import type { RequestHandler } from "./$types";
 import { captionInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { aiAssistLimited } from "$lib/server/rate-limit";
-import { getAiConfig } from "@mokusocial/database";
-import { workspaceCaptionProfile } from "@mokusocial/content-engine";
-import { CaptionRewriteError, captionFromStored, isRewritablePart, sanitizeStructuredCaption } from "@mokusocial/caption-engine";
+import { db, schema, getAiConfig } from "@mokusocial/database";
+import { workspaceCaptionProfile, workspaceCaptionRules } from "@mokusocial/content-engine";
+import { CaptionRewriteError, captionFromStored, contentTypeFromMetadata, isRewritablePart, sanitizeStructuredCaption } from "@mokusocial/caption-engine";
+import { sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
+import { eq } from "drizzle-orm";
 import { captionChatFor, rewritePartWithProfile } from "$lib/server/caption-rewrite";
 
 /**
@@ -25,8 +27,15 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   const base = captionFromStored(existing.structuredContent, existing.renderedContent);
   const caption = body?.draft && typeof body.draft === "object" ? sanitizeStructuredCaption(body.draft, base) : base;
   const { profile } = await workspaceCaptionProfile(workspace.id);
+  // The workspace's rules for the content's type (examples, bans) and the imported post's date.
+  const { rules } = await workspaceCaptionRules(workspace.id);
+  const metadataRows = await db.select({ key: schema.contentMetadata.key, value: schema.contentMetadata.value, createdAt: schema.contentMetadata.createdAt })
+    .from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, existing.contentId));
   try {
-    const text = await rewritePartWithProfile({ caption, part: body.part, preset: body.preset, instruction: body.instruction, profile }, captionChatFor(await getAiConfig()));
+    const text = await rewritePartWithProfile({
+      caption, part: body.part, preset: body.preset, instruction: body.instruction, profile,
+      rules, type: contentTypeFromMetadata(metadataRows), postCreatedAt: sourcePostFromMetadata(metadataRows)?.createdAt ?? null,
+    }, captionChatFor(await getAiConfig()));
     return json({ part: body.part, text });
   } catch (error) {
     if (error instanceof CaptionRewriteError) return json({ error: error.message }, { status: 502 });

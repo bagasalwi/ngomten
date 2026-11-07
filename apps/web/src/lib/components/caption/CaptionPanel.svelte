@@ -116,14 +116,15 @@
     editorial_fallback: { label: "Tidak terverifikasi", tone: "warn" },
   };
   function sourceName(source?: string, status?: string) {
-    if (status === "verified") return source === "knowledge_base" ? "Basis data internal" : source === "jikan" ? "MyAnimeList" : "Input manual";
+    if (status === "verified") return source === "knowledge_base" ? "Basis data internal" : source === "jikan" ? "MyAnimeList" : source === "franchise_preset" ? "Hak cipta franchise" : "Input manual";
     return originLabel[status || ""]?.label || "Tidak terverifikasi";
   }
   const factRows = $derived(captionMeta?.metadataProvenance
     ? ([["title", "Anime/Film"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
         const p = captionMeta.metadataProvenance[key] || {};
         const value = key === "copyright" ? String(p.value || "").split(" | ").join(", ") : p.value;
-        return { label, value, origin: key === "copyright" && !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
+        // An unknown field is left out of the caption (no "Tidak terverifikasi" line).
+        return { label, value, origin: !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
       })
     : []);
 

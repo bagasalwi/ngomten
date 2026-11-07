@@ -43,7 +43,8 @@ export const DEFAULT_CONTENT_TYPES: Record<ContentTypeId, ContentTypePreset> = {
   fan: {
     id: "fan", label: "Fan / AI", hint: "Buatan fans atau AI: edit, animasi fan, cover, video AI.",
     headline: "Judul menyebut pembuatnya di depan: \"Seorang fan membuat …\" atau \"Fans membuat …\"; bila dibuat dengan AI, sebut \"video AI\". Jangan menyiratkan ini resmi, canon, atau dianimasikan studio.",
-    caption: "Sebutkan di pembuka bahwa ini buatan fan atau AI (sesuai Asal konten) dan kreditkan akun asalnya. Jangan menyebut studio, staf, atau rilis seolah resmi.",
+    // No "@akun" by default (Aturan redaksi): the account's credit is the design's Sumber line.
+    caption: "Sebutkan di pembuka bahwa ini buatan fan atau AI (sesuai Asal konten); sebut pembuatnya dengan nama bila diketahui, tanpa @akun (kredit akun ada di Sumber desain). Jangan menyebut studio, staf, atau rilis seolah resmi.",
     tagline: "", category: null, requiresOrigin: true,
   },
 };

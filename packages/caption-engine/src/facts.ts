@@ -165,9 +165,9 @@ function jikanCandidateFromItem(it: any, score: number) {
 
 export type MetadataField = "title" | "studio" | "genreStatus" | "release";
 
-/** Generic editorial fillers. They are never stored as facts and never claim anything specific:
- *  "Production Committee" is a common, non-specific copyright holder form; the rest read as
- *  explicit "unknown" labels for readers. Change policy here in one place. */
+/** The labels earlier captions wrote for unknown fields ("Studio: Tidak terverifikasi"). Captions
+ *  no longer write them (unknown fields are left out, see buildEditorialFallback); they stay
+ *  listed so a stored or model-written label is never taken for a fact. */
 export const EDITORIAL_FALLBACK = {
   title: "Tidak terverifikasi",
   studio: "Tidak terverifikasi",
@@ -204,20 +204,15 @@ export function sanitizeInputTitle(raw?: string | null): string | undefined {
   return t.replaceAll("—", ",");
 }
 
-export function buildEditorialFallback(entityType?: EntityType, inputTitle?: string | null): EditorialFallback {
+/**
+ * What a caption writes for fields no source fills: the input title (the content's title or query)
+ * when there is one, and nothing else. Unknown studio, genre, release and copyright are left out of
+ * the caption (the renderer drops empty data lines) instead of "Tidak terverifikasi" or "Belum
+ * diumumkan", which read as statements about the work (7 Nov 2026).
+ */
+export function buildEditorialFallback(_entityType?: EntityType, inputTitle?: string | null): EditorialFallback {
   const title = sanitizeInputTitle(inputTitle);
-  const isWork = !entityType || WORK_ENTITY_TYPES.includes(entityType);
-  const isGeneral = entityType === "general";
-  return {
-    title: title ?? EDITORIAL_FALLBACK.title,
-    titleFromInput: !!title,
-    studio: isGeneral ? EDITORIAL_FALLBACK.studioGeneral : EDITORIAL_FALLBACK.studio,
-    genreStatus: isGeneral
-      ? EDITORIAL_FALLBACK.genreStatusGeneral
-      : entityType === "film" ? EDITORIAL_FALLBACK.genreStatusFilm : EDITORIAL_FALLBACK.genreStatus,
-    release: isGeneral ? EDITORIAL_FALLBACK.releaseGeneral : EDITORIAL_FALLBACK.release,
-    copyright: isWork && EDITORIAL_FALLBACK.copyright ? [EDITORIAL_FALLBACK.copyright] : [],
-  };
+  return { title: title ?? "", titleFromInput: !!title, studio: "", genreStatus: "", release: "", copyright: [] };
 }
 
 /** Per-field provenance so downstream (UI, approvals, publishing) can tell facts from fillers. */
@@ -249,13 +244,14 @@ export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBloc
       opts.searchResults
         ? "- Untuk field TBA, ambil dari HASIL PENCARIAN WEB di bawah: judul resmi (dan judul Jepang), studio animasi, genre/status, tanggal atau periode rilis, serta pemegang hak cipta resmi (mangaka / penerbit / production committee)."
         : "- Untuk field TBA, cari lewat Google Search: judul resmi (dan judul Jepang), studio animasi, genre/status, tanggal atau periode rilis, serta pemegang hak cipta resmi (mangaka / penerbit / production committee).",
-      "- Jangan mengarang. Kalau tetap tidak ditemukan, tulis Belum diumumkan, dan jangan tulis baris © yang tidak bisa dipastikan.",
+      "- Hak cipta (©) hanya dari hasil pencarian yang memang tentang karya ini (judulnya sama); jangan menebak dari franchise lain yang mirip.",
+      "- Jangan mengarang. Kalau tetap tidak ditemukan, hapus baris itu dari data karya (jangan tulis TBA, Belum diumumkan, atau Tidak terverifikasi), dan jangan tulis baris © yang tidak bisa dipastikan.",
       "- Jika entity type person/studio/company/event, subjek bukan judul anime.",
     ].join("\n");
   }
   const tbaRule = opts.withEditorialBlock
     ? "- Salin metadata di atas apa adanya. Field bernilai TBA diisi dari blok RESEARCH/EDITORIAL FALLBACK di bawah, bukan dikarang."
-    : "- Salin metadata di atas apa adanya. Field bernilai TBA ditulis TBA.";
+    : "- Salin metadata di atas apa adanya. Field bernilai TBA tidak ditulis: hapus barisnya dari data karya.";
   return [
     "VERIFIED FACTS (satu-satunya sumber metadata yang boleh dipakai):",
     `Entity type: ${f.entityType ?? "unknown"}`,

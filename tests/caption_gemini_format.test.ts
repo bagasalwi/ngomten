@@ -28,12 +28,14 @@ const MODEL_OUTPUT = [`## ${HEADLINE}`, EXPECTED].join("\n\n");
 const GROUNDING = [{
   groundingChunks: [
     { web: { uri: "https://example.test/crunchyroll", title: "crunchyroll.com" } },
-    { web: { uri: "https://example.test/natalie", title: "natalie.mu" } },
+    // A copyright line counts only from a result about the work itself (its title names the work).
+    { web: { uri: "https://example.test/natalie", title: "The Guy She Was Interested In Wasn't a Guy At All: visual pertama | natalie.mu" } },
   ],
   groundingSupports: [
     { segment: { text: "Studio: CloverWorks" }, groundingChunkIndices: [0, 1] },
     { segment: { text: "Release: Januari 2027" }, groundingChunkIndices: [0] },
     { segment: { text: "membawa estetika hijau neon-hitam khas karya Sumiko Arai langsung ke layar kaca" }, groundingChunkIndices: [1] },
+    { segment: { text: COPYRIGHT }, groundingChunkIndices: [1] },
   ],
   webSearchQueries: ["The Guy She Was Interested In Wasn't a Guy At All anime studio"],
 }];
@@ -59,9 +61,9 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
     expect(r.caption.renderedCaption.startsWith("##")).toBe(false);
     expect(r.provenance.studio).toMatchObject({ status: "web_grounded", value: "CloverWorks", sourceUrl: "https://example.test/crunchyroll" });
     expect(r.provenance.release.status).toBe("web_grounded");
-    expect(r.provenance.copyright.status).toBe("web_grounded");
+    expect(r.provenance.copyright).toMatchObject({ status: "web_grounded", sourceUrl: "https://example.test/natalie" });
     expect(r.copyrightSuggestions).toEqual([]);
-    expect(r.webGrounding?.sources.map((s) => s.title)).toEqual(["crunchyroll.com", "natalie.mu"]);
+    expect(r.webGrounding?.sources.map((s) => s.uri)).toEqual(["https://example.test/crunchyroll", "https://example.test/natalie"]);
   });
 
   it("keeps every analysis paragraph instead of dropping all but the first", async () => {
@@ -78,7 +80,9 @@ describe("MOKULTUR CAPTION with Gemini + Google Search", () => {
       groundingSupports: [{ segment: { text: "Release: Januari 2027" }, groundingChunkIndices: [0] }],
     }] });
     const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: CONTEXT, useAI: true, aiConfig: GEMINI });
-    expect(r.caption.metadata.studio).toBe("Tidak terverifikasi");
+    // Unknown studio: no "Studio:" line at all (never "Tidak terverifikasi").
+    expect(r.caption.metadata.studio).toBe("");
+    expect(r.caption.renderedCaption).not.toContain("Studio:");
     expect(r.caption.metadata.release).toBe("Januari 2027");
     expect(r.caption.copyright).toEqual([]);
     expect(r.copyrightSuggestions).toEqual(["© Penulis Lain / Penerbit X"]);

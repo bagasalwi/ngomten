@@ -80,16 +80,15 @@ const AI_OUTPUT_UNKNOWN = [
 ].join("\n\n");
 
 describe("editorial fallback metadata", () => {
-  it("fills every metadata field with explicit, non-specific fallback values", () => {
+  it("keeps only the input title; unknown fields stay empty (no \"Tidak terverifikasi\" label)", () => {
     const fb = buildEditorialFallback(undefined, "Dandelion Hours");
     expect(fb).toEqual({
       title: "Dandelion Hours", titleFromInput: true,
-      studio: EDITORIAL_FALLBACK.studio, genreStatus: "Anime / Pop Culture",
-      release: "Belum diumumkan", copyright: [],
+      studio: "", genreStatus: "", release: "", copyright: [],
     });
-    expect(buildEditorialFallback("film").genreStatus).toBe("Film / Pop Culture");
+    expect(buildEditorialFallback("film").genreStatus).toBe("");
     expect(buildEditorialFallback("person", "Kana Hanazawa").copyright).toEqual([]);
-    expect(buildEditorialFallback().title).toBe("Tidak terverifikasi");
+    expect(buildEditorialFallback().title).toBe("");
   });
 
   it("never treats editorial fallback values as verified facts", () => {
@@ -101,7 +100,7 @@ describe("editorial fallback metadata", () => {
     expect(merged.studio?.value).toBe("Madhouse");
   });
 
-  it("produces a caption with no empty metadata, flags every fallback field, and keeps the format", async () => {
+  it("leaves unknown data lines out, rejects invented values, and keeps the format", async () => {
     mockNetwork(AI_OUTPUT_UNKNOWN);
     metadataResolver.setWebSearchProvider(new NullSearchProvider());
     const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION,
@@ -109,11 +108,9 @@ describe("editorial fallback metadata", () => {
       fallbackTitle: "Dandelion Hours",
     });
     const m = r.caption.metadata;
-    expect(m).toEqual({
-      title: "Dandelion Hours", studio: "Tidak terverifikasi",
-      genreStatus: "Anime / Pop Culture", release: "Belum diumumkan",
-    });
-    for (const v of Object.values(m)) expect(v).not.toBe("");
+    expect(m).toEqual({ title: "Dandelion Hours", studio: "", genreStatus: "", release: "" });
+    expect(r.caption.renderedCaption).not.toContain("Tidak terverifikasi");
+    expect(r.caption.renderedCaption).not.toContain("Belum diumumkan");
     // Invented studio/release/copyright from the model are rejected and reported.
     expect(r.caption.renderedCaption).not.toContain("Kumo Ajaib");
     expect(r.caption.renderedCaption).not.toContain("2027-01-05");
@@ -121,8 +118,7 @@ describe("editorial fallback metadata", () => {
     const codes = r.warnings.map((w) => w.code);
     expect(codes).toContain("studio_unverified");
     expect(codes).toContain("copyright_unverified");
-    expect(codes).toContain("studio_editorial_fallback");
-    expect(codes).toContain("release_editorial_fallback");
+    expect(r.provenance.studio).toMatchObject({ status: "editorial_fallback", value: "", source: "omitted" });
     // Title echoed from the input title: not a verified fact, but not flagged as invented either.
     expect(r.provenance.title).toMatchObject({ status: "grounded_source", source: "source_text" });
     expect(r.provenance.copyright.status).toBe("editorial_fallback");
@@ -132,7 +128,7 @@ describe("editorial fallback metadata", () => {
     expect(r.caption.renderedCaption).toBe([
       "Ada judul baru yang mulai ramai dibicarakan di linimasa.",
       "Detail produksinya belum banyak dibuka, tapi antusiasme penonton sudah terasa.",
-      "Anime/Film: Dandelion Hours\nStudio: Tidak terverifikasi\nGenre/Status: Anime / Pop Culture\nRelease: Belum diumumkan",
+      "Anime/Film: Dandelion Hours",
       "Kamu bakal nonton ini begitu tayang?",
       "This content is for informational and entertainment purposes only.",
       "#anime #dandelionhours #mokultur #popculture #update",
@@ -140,16 +136,14 @@ describe("editorial fallback metadata", () => {
     expect(validateStructuredCaption(r.caption).isValid).toBe(true);
   });
 
-  it("deterministic (no AI) path also fills metadata", async () => {
+  it("deterministic (no AI) path writes no data lines it does not know", async () => {
     mockNetwork();
     metadataResolver.setWebSearchProvider(new NullSearchProvider());
     const r = await captionEngine.generateDetailed({ ...MOKULTUR_CAPTION, context: "Kabar kultur pop", useAI: false });
     expect(r.usedAI).toBe(false);
-    expect(r.caption.metadata).toEqual({
-      title: "Tidak terverifikasi", studio: "Tidak terverifikasi",
-      genreStatus: "Anime / Pop Culture", release: "Belum diumumkan",
-    });
-    expect(r.caption.renderedCaption).toContain("Anime/Film: Tidak terverifikasi");
+    expect(r.caption.metadata).toEqual({ title: "", studio: "", genreStatus: "", release: "" });
+    expect(r.caption.renderedCaption).not.toContain("Anime/Film:");
+    expect(r.caption.renderedCaption).not.toContain("Studio:");
   });
 
   it("sends verified facts AND a labelled editorial fallback block to the AI", async () => {
@@ -164,7 +158,8 @@ describe("editorial fallback metadata", () => {
     expect(user).toContain("VERIFIED FACTS");
     expect(user).toContain("Studio: Studio Bind");
     expect(user).toContain("RESEARCH/EDITORIAL FALLBACK (BUKAN fakta terverifikasi");
-    expect(user).toContain("Release: Belum diumumkan");
+    expect(user).toContain("Release: (tidak diketahui: jangan tulis baris ini)");
+    expect(user).not.toContain("Belum diumumkan\n");
   });
 });
 
@@ -191,7 +186,7 @@ describe("verified facts always win", () => {
     expect(provenance.studio.status).toBe("verified");
     expect(out.metadata.release).toBe("2023-09-29");
     expect(provenance.release).toMatchObject({ status: "research_unverified", sourceUrl: "https://example.org/f" });
-    expect(out.metadata.genreStatus).toBe("Anime / Pop Culture");
+    expect(out.metadata.genreStatus).toBe("");
     expect(out.copyright).toEqual(["© Kanehito Yamada, Tsukasa Abe / Shogakukan / Frieren Project"]);
     expect(out.renderedCaption).toBe(renderStructuredCaption(out));
   });
