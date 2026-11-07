@@ -5,7 +5,8 @@
  */
 import { formatPublicationTime } from "./publication-summary";
 
-export const DOWNLOAD_CHANNELS = ["web", "share", "api"] as const;
+/** manual: Tandai sudah diunduh (taken before downloads were recorded, or outside Mokusocial). */
+export const DOWNLOAD_CHANNELS = ["web", "share", "api", "manual"] as const;
 export type DownloadChannel = (typeof DOWNLOAD_CHANNELS)[number];
 export const DOWNLOAD_KINDS = ["video", "cover", "carousel", "image"] as const;
 export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
@@ -55,9 +56,9 @@ export function downloaderLabel(by: DownloadEntry["by"]): string {
   return by.username ? `@${by.username}` : by.name || "seseorang";
 }
 
-/** "Diunduh 7 Nov 14.20 oleh @bagas" (WIB). */
-export function downloadLabel(download: Pick<DownloadEntry, "by" | "downloadedAt">, now = new Date()): string {
-  return `Diunduh ${formatPublicationTime(download.downloadedAt, now)} oleh ${downloaderLabel(download.by)}`;
+/** "Diunduh 7 Nov 14.20 oleh @bagas" (WIB); "Ditandai diunduh …" for Tandai sudah diunduh. */
+export function downloadLabel(download: Pick<DownloadEntry, "by" | "downloadedAt"> & { channel?: string }, now = new Date()): string {
+  return `${download.channel === "manual" ? "Ditandai diunduh" : "Diunduh"} ${formatPublicationTime(download.downloadedAt, now)} oleh ${downloaderLabel(download.by)}`;
 }
 
 /** Why the downloaded file differs, for the editor's warning. */
@@ -67,7 +68,7 @@ export function freshnessMessage(freshness: DownloadFreshness): string {
   return "";
 }
 
-export const CHANNEL_LABEL: Record<DownloadChannel, string> = { web: "Download", share: "Simpan / Bagikan", api: "API" };
+export const CHANNEL_LABEL: Record<DownloadChannel, string> = { web: "Download", share: "Simpan / Bagikan", api: "API", manual: "Ditandai manual" };
 export const KIND_LABEL: Record<DownloadKind, string> = { video: "Video", cover: "Cover", carousel: "Carousel", image: "Gambar" };
 
 /** The newest download per output (downloads come newest first). */

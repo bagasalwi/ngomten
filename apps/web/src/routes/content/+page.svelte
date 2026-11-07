@@ -12,6 +12,7 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -21,6 +22,7 @@
   import { confirmAction } from "$lib/confirm.svelte";
   import { workflowStageLabel } from "$lib/workflow";
   import { freshnessMessage, type DownloadFreshness } from "$lib/downloads";
+  import { DATE_FIELDS, DATE_FIELD_LABEL, DATE_FIELD_SHORT, DATE_PRESETS, DATE_PRESET_LABEL, DOWNLOAD_FILTERS, DOWNLOAD_FILTER_HINT, DOWNLOAD_FILTER_LABEL, dateFilterLabel, dateParams, downloadParam, isDatePreset, type DateField, type DateFilter, type DownloadFilterKey } from "$lib/content-filters";
 
   let { data } = $props();
 
@@ -56,12 +58,6 @@
     // Sample text left as if final, no headline, or no caption yet (Render waits for these).
     { key: "incomplete", label: "Perlu dilengkapi", icon: "alert-triangle" },
   ] as const;
-  /** Unduhan: everything, never downloaded (still to post), or already taken out. */
-  const downloadedOptions = [
-    { key: "all", label: "Semua unduhan" },
-    { key: "no", label: "Belum diunduh" },
-    { key: "yes", label: "Sudah diunduh" },
-  ] as const;
   const sortOptions = [
     { key: "newest", label: "Terbaru dibuat" },
     { key: "oldest", label: "Terlama dibuat" },
@@ -93,23 +89,30 @@
     });
   });
 
-  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.downloaded !== "all" || Boolean(data.q));
+  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.downloaded !== "all" || Boolean(data.date) || Boolean(data.q));
   const visibleItems = $derived(contentItems.filter((content) => !hiddenIds.has(content.id)));
   const allLoadedSelected = $derived(visibleItems.length > 0 && visibleItems.every((content) => selectedIds.has(content.id)));
   const selectedDownloadable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length));
   const bulkDownloadHref = $derived(`/api/content/download?ids=${selectedDownloadable.map((content) => encodeURIComponent(content.id)).join(",")}`);
 
-  type Filters = { stage: string; kind: string; sort: string; q: string; downloaded: string };
-  function listUrl(change: Partial<Filters> = {}) {
-    const next: Filters = { stage: data.stage, kind: data.kind, sort: data.sort, q: data.q || "", downloaded: data.downloaded, ...change };
+  type Filters = { stage: string; kind: string; sort: string; q: string; downloaded: string; date: DateFilter | null; dateBy: string };
+  /** The list's query string: the page URL, Muat lagi, and Tandai semua use the same filters. */
+  function listParams(change: Partial<Filters> = {}) {
+    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, date: data.date, dateBy: data.dateBy, ...change };
     const params = new URLSearchParams();
     if (next.stage !== "all") params.set("stage", next.stage);
     if (next.kind !== "all") params.set("kind", next.kind);
-    if (next.downloaded !== "all") params.set("downloaded", next.downloaded === "yes" ? "true" : "false");
+    if (next.downloaded !== "all") params.set("downloaded", downloadParam(next.downloaded as DownloadFilterKey));
+    for (const [key, value] of Object.entries(dateParams(next.date))) params.set(key, value);
+    // Kept without a date too, so "Hitung dari" can be chosen before the days.
+    if (next.dateBy !== "created") params.set("dateBy", next.dateBy);
     if (next.sort !== "newest") params.set("sort", next.sort);
     if (next.q.trim()) params.set("q", next.q.trim());
     if (data.trash) params.set("trash", "1");
-    const query = params.toString();
+    return params;
+  }
+  function listUrl(change: Partial<Filters> = {}) {
+    const query = listParams(change).toString();
     return `/content${query ? `?${query}` : ""}`;
   }
   const filterTo = (change: Partial<Filters>) => goto(listUrl(change), { noScroll: true, keepFocus: true });
@@ -125,8 +128,40 @@
 
   function clearFilters() {
     searchTerm = "";
-    void goto(listUrl({ stage: "all", kind: "all", downloaded: "all", q: "" }), { noScroll: true });
+    void goto(listUrl({ stage: "all", kind: "all", downloaded: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
   }
+
+  // --- Tanggal: presets, picked days, and which day counts (made, rendered, downloaded). ---
+  const dateLabel = $derived(data.date ? `${dateFilterLabel(data.date)}${data.dateBy !== "created" ? ` · ${DATE_FIELD_SHORT[data.dateBy as DateField]}` : ""}` : "Tanggal");
+  const dateValue = $derived(!data.date ? "all" : isDatePreset(data.date.key) ? data.date.key : "custom");
+  let dateDialogOpen = $state(false);
+  let pickFrom = $state("");
+  let pickTo = $state("");
+  function openDatePicker() {
+    pickFrom = data.date?.from || data.date?.to || data.today;
+    pickTo = data.date?.to && data.date.to !== pickFrom ? data.date.to : "";
+    dateDialogOpen = true;
+  }
+  function applyPickedDates(event: SubmitEvent) {
+    event.preventDefault();
+    if (!pickFrom && !pickTo) return;
+    let [from, to] = [pickFrom || pickTo, pickTo || pickFrom];
+    if (from > to) [from, to] = [to, from];
+    dateDialogOpen = false;
+    void filterTo({ date: { key: from === to ? "day" : "range", from, to } });
+  }
+
+  // --- Pintasan: today's work and what is still to download, workspace-wide; a tap again clears. ---
+  const todayFilter = $derived<DateFilter>({ key: "today", from: data.today, to: data.today });
+  const shortcuts = $derived(data.shortcuts ? [
+    { key: "created", label: "Dibuat hari ini", count: data.shortcuts.createdToday, change: { date: todayFilter, dateBy: "created", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "created" && data.downloaded === "all" },
+    { key: "rendered", label: "Dirender hari ini", count: data.shortcuts.renderedToday, change: { date: todayFilter, dateBy: "rendered", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "rendered" && data.downloaded === "all" },
+    { key: "downloaded", label: "Diunduh hari ini", count: data.shortcuts.downloadedToday, change: { date: todayFilter, dateBy: "downloaded", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "downloaded" && data.downloaded === "all" },
+    { key: "ready", label: "Dirender, belum diunduh", count: data.shortcuts.ready, change: { date: null, dateBy: "created", downloaded: "ready" }, active: !data.date && data.downloaded === "ready" },
+  ] : []);
+  /** A shortcut is a whole view: it clears the other filters (its count is workspace-wide). */
+  const shortcutUrl = (shortcut: (typeof shortcuts)[number]) =>
+    listUrl({ stage: "all", kind: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
 
   function setView(next: "table" | "grid") {
     view = next;
@@ -257,13 +292,9 @@
     if (!hasMore || isLoadingMore) return;
     isLoadingMore = true;
     try {
-      const params = new URLSearchParams({ offset: String(nextOffset), limit: "24" });
-      if (data.stage !== "all") params.set("stage", data.stage);
-      if (data.kind !== "all") params.set("kind", data.kind);
-      if (data.downloaded !== "all") params.set("downloaded", data.downloaded === "yes" ? "true" : "false");
-      if (data.sort !== "newest") params.set("sort", data.sort);
-      if (data.q) params.set("q", data.q);
-      if (data.trash) params.set("trash", "1");
+      const params = listParams();
+      params.set("offset", String(nextOffset));
+      params.set("limit", "24");
       const res = await fetch(`/api/content?${params}`);
       if (!res.ok) throw new Error("Gagal memuat konten berikutnya.");
       const payload = await res.json();
@@ -292,7 +323,61 @@
     clearTimeout(downloadRefresh);
     downloadRefresh = setTimeout(() => void invalidateAll(), 1500);
   }
-  type Downloaded = { count: number; at: string; label: string; freshness: DownloadFreshness; note: string | null } | null;
+  type Downloaded = { count: number; at: string; label: string; channel: string; freshness: DownloadFreshness; note: string | null } | null;
+  /** Rendered (something to download), never downloaded, and not posted: "Belum diunduh". */
+  const waitingDownload = (content: any) => Boolean(content.downloads?.length) && !content.downloaded && !publicationState(content.publication);
+
+  // --- Tandai sudah diunduh: files taken before downloads were recorded, or outside Mokusocial. ---
+  let marking = $state(false);
+  async function postJson(url: string, body: unknown) {
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.message || result.error || "Gagal. Coba lagi.");
+    return result;
+  }
+  async function unmarkDownloaded(target: { downloadIds?: string[]; ids?: string[] }, undoing = false) {
+    try {
+      const result = await postJson("/api/content/downloads/unmark", target);
+      if (!undoing) toast.success(result.contentIds.length === 1 ? "Tanda diunduh dihapus." : `Tanda diunduh dihapus dari ${result.contentIds.length} konten.`);
+      else toast("Tanda diunduh diurungkan.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Tanda gagal dihapus. Coba lagi.");
+    }
+    await invalidateAll();
+  }
+  async function markDownloaded(target: { ids: string[] } | { query: string }) {
+    if (marking) return;
+    marking = true;
+    try {
+      const result = await postJson("/api/content/downloads/mark", target);
+      const count = result.marked.length as number;
+      if (!count) {
+        toast(result.skipped[0]?.reason ? `Tidak ada yang ditandai: ${String(result.skipped[0].reason).toLowerCase()}` : "Tidak ada yang ditandai.");
+      } else {
+        toast.success(count === 1 && "ids" in target && target.ids.length === 1 ? "Ditandai sudah diunduh" : `${count} konten ditandai sudah diunduh`, {
+          description: result.more ? "Masih ada yang lain di saringan ini; tandai lagi untuk sisanya." : undefined,
+          duration: 10_000,
+          action: { label: "Urungkan", onClick: () => void unmarkDownloaded({ downloadIds: result.downloadIds }, true) },
+        });
+        selectedIds = new Set();
+      }
+      await invalidateAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menandai. Coba lagi.");
+    } finally {
+      marking = false;
+    }
+  }
+  /** Tandai semua: everything this filter lists (the server reads the same query), after asking. */
+  async function markAllListed() {
+    const confirmed = await confirmAction({
+      title: `Tandai ${data.total} konten sudah diunduh?`,
+      description: "Untuk hasil render yang sudah Anda unduh sebelum unduhan dicatat, atau di luar Mokusocial. Bisa diurungkan dari notifikasinya.",
+      confirmLabel: "Tandai sudah diunduh",
+    });
+    if (confirmed) await markDownloaded({ query: listParams().toString() });
+  }
+  const selectedMarkable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length && !content.downloaded));
   /** "Diunduh", amber when the file is no longer what the output renders now. */
   const downloadedTone = (downloaded: NonNullable<Downloaded>) => (downloaded.freshness === "current" || downloaded.freshness === "unknown" ? "success" : "warning");
   const downloadedTitle = (downloaded: NonNullable<Downloaded>) => [downloaded.label, downloaded.count > 1 ? `${downloaded.count}× diunduh` : "", freshnessMessage(downloaded.freshness), downloaded.note ? `Catatan: ${downloaded.note}` : ""].filter(Boolean).join(" · ");
@@ -353,7 +438,7 @@
     <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: cn("text-muted-foreground", compact ? "size-8" : "size-9") })} aria-label={`Opsi ${content.displayTitle}`}>
       <Icon name="more" size={16} />
     </DropdownMenu.Trigger>
-    <DropdownMenu.Content align="end" class="w-48">
+    <DropdownMenu.Content align="end" class="w-52">
       {#if data.trash}
         <DropdownMenu.Item data-testid="restore" onSelect={() => void restoreContents([content.id])}><Icon name="undo" />Pulihkan</DropdownMenu.Item>
         {#if content.sourceUrl}
@@ -368,6 +453,11 @@
         {#if content.sourceUrl}
           <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
         {/if}
+        {#if content.downloads?.length && !content.downloaded}
+          <DropdownMenu.Item data-testid="mark-downloaded" onSelect={() => void markDownloaded({ ids: [content.id] })} disabled={marking}><Icon name="check-circle" />Tandai sudah diunduh</DropdownMenu.Item>
+        {:else if content.downloaded?.channel === "manual"}
+          <DropdownMenu.Item data-testid="unmark-downloaded" onSelect={() => void unmarkDownloaded({ ids: [content.id] })}><Icon name="x-circle" />Hapus tanda diunduh</DropdownMenu.Item>
+        {/if}
         <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item variant="destructive" data-testid="delete" onSelect={() => void deleteContents([content.id])}><Icon name="trash" />Hapus</DropdownMenu.Item>
@@ -381,25 +471,30 @@
 {/snippet}
 
 {#snippet downloadedBadge(downloaded: NonNullable<Downloaded>, extra = "")}
-  <span title={downloadedTitle(downloaded)} data-testid="downloaded-badge"><StatusBadge tone={downloadedTone(downloaded)} label={downloaded.freshness === "current" || downloaded.freshness === "unknown" ? "Diunduh" : "Diunduh · versi lama"} class={extra} /></span>
+  <span title={downloadedTitle(downloaded)} data-testid="downloaded-badge"><StatusBadge tone={downloadedTone(downloaded)} label={downloaded.freshness === "current" || downloaded.freshness === "unknown" ? (downloaded.channel === "manual" ? "Ditandai diunduh" : "Diunduh") : "Diunduh · versi lama"} class={extra} /></span>
+{/snippet}
+
+{#snippet downloadState(content: any, extra = "")}
+  {#if content.downloaded}{@render downloadedBadge(content.downloaded, extra)}
+  {:else if waitingDownload(content)}<span title="Sudah dirender, belum diunduh" data-testid="not-downloaded-badge"><StatusBadge tone="neutral" label="Belum diunduh" class={extra} /></span>{/if}
 {/snippet}
 
 {#snippet publicationCell(content: any)}
   {@const state = publicationState(content.publication)}
   {@const downloaded = content.downloaded as Downloaded}
-  {#if state}
-    <span class="grid justify-items-start gap-0.5" title={state.detail}>
-      <StatusBadge tone={state.tone} label={state.label} />
-      {#if state.detail}<span class="text-muted-foreground max-w-full truncate text-xs">{state.detail}</span>{/if}
-      {#if downloaded}{@render downloadedBadge(downloaded)}{/if}
-    </span>
-  {:else if downloaded}
+  {#if state || downloaded || waitingDownload(content)}
     <span class="grid justify-items-start gap-0.5">
-      {@render downloadedBadge(downloaded)}
-      <span class="text-muted-foreground max-w-full truncate text-xs" title={downloadedTitle(downloaded)}>{downloaded.label.replace(/^Diunduh /, "")}</span>
+      {@render downloadState(content)}
+      {#if downloaded}<span class="text-muted-foreground max-w-full truncate text-xs tabular-nums" title={downloadedTitle(downloaded)}>{downloaded.label.replace(/^(Ditandai d|D)iunduh /, "")}</span>{/if}
+      {#if state}
+        <span class="grid max-w-full justify-items-start gap-0.5" title={state.detail}>
+          <StatusBadge tone={state.tone} label={state.label} />
+          {#if state.detail}<span class="text-muted-foreground max-w-full truncate text-xs">{state.detail}</span>{/if}
+        </span>
+      {/if}
     </span>
   {:else}
-    <span class="text-muted-foreground" aria-label="Belum dipublikasikan atau diunduh">—</span>
+    <span class="text-muted-foreground" aria-label="Belum dirender, dipublikasikan, atau diunduh">—</span>
   {/if}
 {/snippet}
 
@@ -444,14 +539,37 @@
     </DropdownMenu.Root>
 
     <DropdownMenu.Root>
+      <DropdownMenu.Trigger data-testid="filter-date" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.date && "border-solid") })}>
+        <Icon name="calendar" size={15} />{dateLabel}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" class="w-56">
+        <DropdownMenu.Label>Tanggal</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={dateValue} onValueChange={(value) => { if (value === "all") void filterTo({ date: null }); else if (isDatePreset(value)) void filterTo({ date: { key: value, from: null, to: null } }); }}>
+          <DropdownMenu.RadioItem value="all">Semua waktu</DropdownMenu.RadioItem>
+          {#each DATE_PRESETS as preset (preset)}<DropdownMenu.RadioItem value={preset}>{DATE_PRESET_LABEL[preset]}</DropdownMenu.RadioItem>{/each}
+          {#if data.date && !isDatePreset(data.date.key)}<DropdownMenu.RadioItem value="custom">{dateFilterLabel(data.date)}</DropdownMenu.RadioItem>{/if}
+        </DropdownMenu.RadioGroup>
+        <DropdownMenu.Item data-testid="pick-date" onSelect={openDatePicker}><Icon name="calendar" />Pilih tanggal…</DropdownMenu.Item>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Label>Hitung dari</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={data.dateBy} onValueChange={(value) => filterTo({ dateBy: value })}>
+          {#each DATE_FIELDS as field (field)}<DropdownMenu.RadioItem value={field}>{DATE_FIELD_LABEL[field]}</DropdownMenu.RadioItem>{/each}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+
+    <DropdownMenu.Root>
       <DropdownMenu.Trigger data-testid="filter-downloaded" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.downloaded !== "all" && "border-solid") })}>
         <Icon name="download" size={15} />
-        {data.downloaded === "all" ? "Unduhan" : downloadedOptions.find((option) => option.key === data.downloaded)?.label}
+        {data.downloaded === "all" ? "Unduhan" : DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey]}
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-48">
+      <DropdownMenu.Content align="start" class="w-72">
         <DropdownMenu.Label>Unduhan</DropdownMenu.Label>
         <DropdownMenu.RadioGroup value={data.downloaded} onValueChange={(value) => filterTo({ downloaded: value })}>
-          {#each downloadedOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
+          <DropdownMenu.RadioItem value="all">Semua</DropdownMenu.RadioItem>
+          {#each DOWNLOAD_FILTERS as key (key)}
+            <DropdownMenu.RadioItem value={key}><span class="grid gap-0.5"><span>{DOWNLOAD_FILTER_LABEL[key]}</span><span class="text-muted-foreground text-xs">{DOWNLOAD_FILTER_HINT[key]}</span></span></DropdownMenu.RadioItem>
+          {/each}
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
@@ -493,6 +611,29 @@
     {/if}
   </section>
 
+  {#if shortcuts.length}
+    <!-- Pintasan: today's work and the download queue, with workspace-wide counts. -->
+    <nav aria-label="Pintasan" class="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+      {#each shortcuts as shortcut (shortcut.key)}
+        <a href={shortcutUrl(shortcut)} data-sveltekit-noscroll data-sveltekit-keepfocus data-testid={`shortcut-${shortcut.key}`} aria-current={shortcut.active ? "true" : undefined}
+          title={shortcut.active ? "Tampilkan semua konten" : undefined}
+          class={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-8 shrink-0 gap-2 rounded-full px-3 font-normal no-underline", shortcut.active && "border-foreground/50 bg-accent text-accent-foreground")}>
+          {shortcut.label}<span class={cn("text-muted-foreground tabular-nums", shortcut.active && "text-foreground font-medium")}>{shortcut.count}</span>
+          {#if shortcut.active}<Icon name="close" size={13} class="text-muted-foreground -me-1" />{/if}
+        </a>
+      {/each}
+    </nav>
+  {/if}
+
+  {#if data.downloaded === "ready" && data.total > 0 && !data.trash && selectedIds.size === 0}
+    <!-- Downloads are recorded since 7 Nov 2026: older renders that were taken out can be marked. -->
+    <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="ready-notice">
+      <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
+      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Unduhan dicatat sejak 7 Nov 2026. Hasil render yang sudah Anda unduh sebelum itu, atau di luar Mokusocial, bisa ditandai agar tidak tercampur.</p>
+      <Button variant="outline" size="sm" data-testid="mark-all-downloaded" disabled={marking} onclick={() => void markAllListed()}><Icon name="check-circle" size={15} />Tandai {data.total} sudah diunduh</Button>
+    </div>
+  {/if}
+
   {#if selectedIds.size > 0}
     <!-- Bulk actions for the checked rows. -->
     <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk konten terpilih">
@@ -503,6 +644,11 @@
           <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
           {#if data.canPurge}<Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
         {:else if selectedDownloadable.length}
+          {#if selectedMarkable.length}
+            <Button variant="outline" size="sm" data-testid="bulk-mark-downloaded" disabled={marking} onclick={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })} title="Untuk yang sudah diunduh sebelumnya atau di luar Mokusocial">
+              <Icon name="check-circle" size={15} />Tandai diunduh{#if selectedMarkable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedMarkable.length}</span>{/if}
+            </Button>
+          {/if}
           <a href={bulkDownloadHref} download onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
             <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length} dari {selectedIds.size}</span>{:else} ZIP{/if}
           </a>
@@ -527,9 +673,12 @@
           {#if data.trash && !data.q}
             <Empty.Title>Tempat sampah kosong</Empty.Title>
             <Empty.Description>Konten yang dihapus ada di sini selama {data.trashDays} hari sebelum terhapus permanen.</Empty.Description>
+          {:else if data.downloaded === "ready" && !data.q && data.stage === "all" && data.kind === "all"}
+            <Empty.Title>Semua sudah diunduh</Empty.Title>
+            <Empty.Description>Tidak ada hasil render yang menunggu diunduh{data.date ? ` (${dateLabel})` : ""}.</Empty.Description>
           {:else if isFiltered}
             <Empty.Title>{data.q ? "Tidak ada yang cocok" : "Tidak ada konten di saringan ini"}</Empty.Title>
-            <Empty.Description>{data.q ? "Coba kata lain, atau ubah tahap dan jenisnya." : "Pilih tahap atau jenis lain untuk melihat konten."}</Empty.Description>
+            <Empty.Description>{data.q ? "Coba kata lain, atau ubah tanggal, tahap, dan jenisnya." : "Ubah tanggal, tahap, jenis, atau unduhan untuk melihat konten lain."}</Empty.Description>
           {:else}
             <Empty.Title>Belum ada konten</Empty.Title>
             <Empty.Description>Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</Empty.Description>
@@ -594,7 +743,7 @@
             <Table.Head>Konten</Table.Head>
             <Table.Head class="w-32 max-md:hidden">Tahap</Table.Head>
             <Table.Head class="w-28 max-lg:hidden">Output</Table.Head>
-            <Table.Head class="w-36 max-xl:hidden">Publikasi / unduhan</Table.Head>
+            <Table.Head class="w-40 max-xl:hidden">Unduhan / publikasi</Table.Head>
             <Table.Head class="w-24 max-lg:hidden">{data.sort === "updated" ? "Diperbarui" : "Dibuat"}</Table.Head>
             <Table.Head class="w-[5.5rem] pe-3 text-end sm:w-40"><span class="sr-only">Aksi</span></Table.Head>
           </Table.Row>
@@ -616,7 +765,7 @@
                     </span>
                     <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:hidden">
                       <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />
-                      {#if content.downloaded}{@render downloadedBadge(content.downloaded)}{/if}
+                      {@render downloadState(content)}
                       <span class="capitalize">{content.sourceType}</span>
                       <span aria-hidden="true">·</span>
                       <time datetime={when.toISOString()}>{formatDate(when)}</time>
@@ -631,8 +780,8 @@
               <Table.Cell class="max-md:hidden">
                 <span class="grid justify-items-start gap-1">
                   <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />
-                  <!-- Below xl the Publikasi / unduhan column is hidden: the download shows here. -->
-                  {#if content.downloaded}<span class="xl:hidden">{@render downloadedBadge(content.downloaded)}</span>{/if}
+                  <!-- Below xl the Unduhan / publikasi column is hidden: the download state shows here. -->
+                  {#if content.downloaded || waitingDownload(content)}<span class="xl:hidden">{@render downloadState(content)}</span>{/if}
                 </span>
               </Table.Cell>
               <Table.Cell class="text-muted-foreground tabular-nums max-lg:hidden">
@@ -659,3 +808,29 @@
     {/if}
   </div>
 </div>
+
+<!-- Pilih tanggal: one day, or days from–to (WIB), counted by the "Hitung dari" choice. -->
+<Dialog.Root bind:open={dateDialogOpen}>
+  <Dialog.Content class="sm:max-w-sm">
+    <form class="grid gap-4" onsubmit={applyPickedDates}>
+      <Dialog.Header>
+        <Dialog.Title>Pilih tanggal</Dialog.Title>
+        <Dialog.Description>Satu hari, atau isi Sampai untuk beberapa hari. Dihitung dari {DATE_FIELD_LABEL[data.dateBy as DateField].toLowerCase()}.</Dialog.Description>
+      </Dialog.Header>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="grid gap-1.5">
+          <Label for="date-from">Dari</Label>
+          <Input id="date-from" type="date" bind:value={pickFrom} max={data.today} required class="h-9" />
+        </div>
+        <div class="grid gap-1.5">
+          <Label for="date-to">Sampai <span class="text-muted-foreground font-normal">(opsional)</span></Label>
+          <Input id="date-to" type="date" bind:value={pickTo} min={pickFrom || undefined} max={data.today} class="h-9" />
+        </div>
+      </div>
+      <Dialog.Footer>
+        <Button variant="ghost" type="button" onclick={() => (dateDialogOpen = false)}>Batal</Button>
+        <Button type="submit" data-testid="apply-date">Terapkan</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>

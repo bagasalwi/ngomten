@@ -149,7 +149,7 @@ describe("POST /api/content with outputs", () => {
   mock.module("@mokusocial/content-engine", () => ({ ...realEngine, contentEngine: guarded(realEngine.contentEngine, fakeEngine, "contentEngine") }));
   beforeAll(() => { active = true; });
   afterAll(() => { active = false; });
-  mock.module("$lib/server/content-list", () => ({ listContents: async () => ({}), parseStage: () => "all", parseKind: () => "all", parseSort: () => "newest", parseDownloaded: () => undefined, parsePipelineStage: () => undefined, decodeCursor: () => null }));
+  mock.module("$lib/server/content-list", () => ({ listContents: async () => ({}), parseStage: () => "all", parseKind: () => "all", parseSort: () => "newest", parseDownloaded: () => undefined, parsePipelineStage: () => undefined, decodeCursor: () => null, parseListFilters: () => ({ query: {} }), quickCounts: async () => null, contentIdsMatching: async () => ({ ids: [], more: false }) }));
   mock.module("$lib/output-formats", () => outputFormats);
   mock.module("$lib/server/output-plan", () => outputPlan);
 

@@ -6,7 +6,7 @@ import * as listing from "../apps/web/src/lib/server/content-list";
 const BASE_TABLES = `CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, title_locked INTEGER DEFAULT 0, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, curated_at TEXT, curated_by TEXT, deleted_at TEXT, deleted_by TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
     CREATE TABLE captions (id TEXT, content_id TEXT, rendered_content TEXT, created_at TEXT);
     CREATE TABLE publications (id TEXT, content_id TEXT, status TEXT);
-    CREATE TABLE content_downloads (id TEXT, content_id TEXT);`;
+    CREATE TABLE content_downloads (id TEXT, content_id TEXT, output_id TEXT, render_id TEXT, channel TEXT, downloaded_at TEXT);`;
 
 function fixture() {
   const sqlite = new Database(":memory:");
@@ -117,7 +117,7 @@ describe("Konten ?downloaded filter", () => {
     sqlite.exec(`${BASE_TABLES}
       CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT);
       INSERT INTO contents (id,workspace_id,title,content_status,created_at) VALUES ('a','ws_a','a','generated','2026-11-01'),('b','ws_a','b','generated','2026-11-02'),('c','ws_a','c','draft','2026-11-03');
-      INSERT INTO content_downloads VALUES ('d1','a'),('d2','a'),('d3','c');`);
+      INSERT INTO content_downloads (id, content_id) VALUES ('d1','a'),('d2','a'),('d3','c');`);
     return sqlite;
   }
   it("true keeps downloaded contents, false the rest, counts follow", () => {

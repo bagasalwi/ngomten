@@ -20,6 +20,8 @@ export const ACTIVITY_LABEL: Record<string, { label: string; icon: string }> = {
   "content.posted_manually": { label: "Ditandai sudah diposting", icon: "check-circle" },
   "content.manual_post_removed": { label: "Tanda posting dihapus", icon: "x-circle" },
   "content.downloaded": { label: "Hasil render diunduh", icon: "download" },
+  "content.marked_downloaded": { label: "Ditandai sudah diunduh", icon: "check-circle" },
+  "content.download_unmarked": { label: "Tanda diunduh dihapus", icon: "x-circle" },
   "content.renamed": { label: "Nama konten diganti", icon: "pen" },
   "content.curated": { label: "Ditandai final", icon: "check-circle" },
   "content.uncurated": { label: "Tanda final dihapus", icon: "x-circle" },

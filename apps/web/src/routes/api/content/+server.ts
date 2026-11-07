@@ -12,7 +12,7 @@ import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@moku
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@mokusocial/template-engine";
-import { decodeCursor, listContents, parseDownloaded, parseKind, parsePipelineStage, parseSort, parseStage } from "$lib/server/content-list";
+import { decodeCursor, listContents, parseListFilters, parsePipelineStage } from "$lib/server/content-list";
 import { sourceKeysFromQuery } from "$lib/server/source-keys";
 import { actorDetails, actorOf } from "$lib/server/actor";
 import { PIPELINE_STAGES } from "$lib/pipeline";
@@ -65,8 +65,10 @@ const CONTENT_PAGE_MAX = 50;
  *   nextOffset / hasMore; or ?cursor=<nextCursor> for a stable keyset page (offset ignored).
  * - Filters: ?stage (draft|generated|rendered), ?pipelineStage (ingesting … published, failed),
  *   ?kind, ?sort (newest|oldest|updated), ?q (title, context, source key / post id / link),
- *   ?downloaded=true|false, ?sourceKey=x:<id> (repeatable or comma-separated), ?source=<url>,
- *   ?trash=1 (Tempat sampah only).
+ *   ?downloaded=true|false|ready|stale, ?sourceKey=x:<id> (repeatable or comma-separated),
+ *   ?source=<url>, ?trash=1 (Tempat sampah only).
+ * - Tanggal (WIB days): ?date=today|yesterday|7d|30d|YYYY-MM-DD or ?from=&to= (YYYY-MM-DD, either
+ *   end open), by ?dateBy=created|rendered|downloaded (default created). `filters` echoes the days.
  */
 export const GET: RequestHandler = async ({ url, locals }) => {
   const { workspace } = requireWorkspace(locals);
@@ -80,23 +82,17 @@ export const GET: RequestHandler = async ({ url, locals }) => {
   const rawPipeline = params.get("pipelineStage");
   const pipelineStage = parsePipelineStage(rawPipeline);
   if (rawPipeline && !pipelineStage) throw error(400, `pipelineStage harus salah satu dari: ${PIPELINE_STAGES.join(", ")}.`);
+  const filters = parseListFilters(params, workspace.id);
+  if (filters.error) throw error(400, filters.error);
+  const { query } = filters;
   return json({
-    ...(await listContents({
-      workspaceId: workspace.id,
-      stage: parseStage(params.get("stage")),
-      kind: parseKind(params.get("kind")),
-      sort: parseSort(params.get("sort")),
-      q: params.get("q") || "",
-      downloaded: parseDownloaded(params.get("downloaded")),
-      pipelineStage,
-      sourceKeys: sourceKeysFromQuery(params),
-      trash: params.get("trash") === "1" || params.get("trash") === "true",
-      cursor,
-      offset,
-      limit,
-    })),
+    ...(await listContents({ ...query, pipelineStage, sourceKeys: sourceKeysFromQuery(params), cursor, offset, limit })),
     limit,
     maxLimit: CONTENT_PAGE_MAX,
+    filters: {
+      date: query.date ? { from: query.date.from, to: query.date.to, by: query.dateBy, timeZone: "Asia/Jakarta" } : null,
+      downloaded: query.downloaded ?? null,
+    },
   });
 };
 

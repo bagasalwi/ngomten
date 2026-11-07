@@ -1,5 +1,5 @@
 import { db, schema } from "@mokusocial/database";
-import { and, asc, desc, eq, getTableColumns, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableColumns, gt, gte, inArray, isNull, lt, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { WorkflowStage } from "$lib/workflow";
 import { thumbnailAssetIds } from "./content-thumbnails";
 import { contentDownloads } from "./render-downloads";
@@ -8,6 +8,7 @@ import { downloadSummaries } from "./content-downloads";
 import { downloadLabel } from "../downloads";
 import { isPipelineStage, pipelineStage as derivePipelineStage, CONTENT_FAILURES, PREPARING_STATUSES, PROCESSING_STATUSES, PUBLISHED_STATUSES, type PipelineStage } from "../pipeline";
 import { displayTitle } from "@mokusocial/shared";
+import { dateBounds, parseDateField, parseDateFilter, presetRange, type DateField, type DateFilter } from "../content-filters";
 
 export type StageFilter = WorkflowStage | "all";
 export const STAGE_FILTERS: StageFilter[] = ["all", "draft", "generated", "rendered"];
@@ -39,8 +40,14 @@ export interface ContentListQuery {
   kind?: KindFilter;
   sort?: SortOrder;
   q?: string;
-  /** Unduhan (0044): true = downloaded at least once, false = never; undefined = both. */
-  downloaded?: boolean;
+  /**
+   * Unduhan (0044): true = downloaded at least once, false = never; "ready" = rendered, never
+   * downloaded and not posted; "stale" = the newest download is no longer the current render.
+   */
+  downloaded?: DownloadedFilter;
+  /** Tanggal: only contents made / rendered / downloaded on these WIB days (`dateBy`). */
+  date?: DateFilter | null;
+  dateBy?: DateField;
   /** pipelineStage (ingesting … published, failed): only contents at this step. */
   pipelineStage?: PipelineStage;
   /** Exact source keys ("x:1890…", from ?sourceKey= or ?source=<url>), for duplicate checks. */
@@ -69,15 +76,81 @@ export function decodeCursor(value: string | null | undefined): ListCursor | nul
 }
 export const parsePipelineStage = (value: string | null | undefined): PipelineStage | undefined => (isPipelineStage(value) ? value : undefined);
 
-/** ?downloaded=true|false (also 1/0); anything else is no filter. */
-export function parseDownloaded(value: string | null | undefined): boolean | undefined {
+export type DownloadedFilter = boolean | "ready" | "stale";
+/** ?downloaded=true|false (also 1/0)|ready|stale; anything else is no filter. */
+export function parseDownloaded(value: string | null | undefined): DownloadedFilter | undefined {
   if (value === "true" || value === "1") return true;
   if (value === "false" || value === "0") return false;
+  if (value === "ready" || value === "stale") return value;
   return undefined;
 }
 
+/**
+ * The list filters in a query string (Konten, GET /api/content, Tandai semua): everything but
+ * paging. `error` names a Tanggal value that is not a preset or a day.
+ */
+export function parseListFilters(params: URLSearchParams, workspaceId: string, now = new Date()): { query: ContentListQuery; error?: string } {
+  const date = parseDateFilter({ date: params.get("date"), from: params.get("from"), to: params.get("to") }, now);
+  return {
+    query: {
+      workspaceId,
+      stage: parseStage(params.get("stage")),
+      kind: parseKind(params.get("kind")),
+      sort: parseSort(params.get("sort")),
+      q: params.get("q") || "",
+      downloaded: parseDownloaded(params.get("downloaded")),
+      date: date.filter,
+      dateBy: parseDateField(params.get("dateBy")),
+      trash: params.get("trash") === "1" || params.get("trash") === "true",
+    },
+    error: date.error,
+  };
+}
+
+// --- Conditions on one content row (`contents`), shared by the list, its counts and quickCounts. ---
+const renderedOutput = sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'rendered')`;
+const wasDownloaded = sql`exists (select 1 from ${schema.contentDownloads} d where d.content_id = ${schema.contents.id})`;
+const list = (values: readonly string[]) => sql.join(values.map((value) => sql`${value}`), sql`, `);
+const published = sql`exists (select 1 from ${schema.publications} p where p.content_id = ${schema.contents.id} and lower(p.status) in (${list(PUBLISHED_STATUSES)}))`;
+/** Dirender, belum diunduh: something to take out that nobody took yet (posted ones are done). */
+const readyToDownload = sql`(${renderedOutput} and not ${wasDownloaded} and not ${published})`;
+/**
+ * Diunduh, versi lama: the newest download's output was edited (no longer "rendered") or has a
+ * newer render, as `downloadFreshness` says for the row's badge. A removed output is not stale.
+ */
+const staleDownload = sql`exists (select 1 from ${schema.contentDownloads} d inner join ${schema.contentOutputs} o on o.id = d.output_id
+  where d.content_id = ${schema.contents.id}
+    and not exists (select 1 from ${schema.contentDownloads} d2 where d2.content_id = d.content_id and (d2.downloaded_at > d.downloaded_at or (d2.downloaded_at = d.downloaded_at and d2.id > d.id)))
+    and ((d.render_id is not null and o.active_render_id is not null and d.render_id <> o.active_render_id) or coalesce(o.status, '') collate utf8mb4_bin <> 'rendered'))`;
+
+function downloadedCondition(filter: DownloadedFilter | undefined): SQL | undefined {
+  if (filter === undefined) return undefined;
+  if (filter === "ready") return readyToDownload;
+  if (filter === "stale") return staleDownload;
+  return filter ? wasDownloaded : sql`not ${wasDownloaded}`;
+}
+
+/** Column operators (not raw SQL) so the Dates are written the way drizzle stores them (UTC). */
+const within = (column: AnyColumn, start: Date | null, end: Date | null) => and(start ? gte(column, start) : undefined, end ? lt(column, end) : undefined);
+
+/** Tanggal: made, a render finished, or downloaded between these instants. */
+function dateCondition(bounds: { start: Date | null; end: Date | null }, field: DateField): SQL | undefined {
+  const { start, end } = bounds;
+  if (!start && !end) return undefined;
+  if (field === "rendered") {
+    return exists(db.select({ one: sql`1` }).from(schema.renders)
+      .innerJoin(schema.contentOutputs, eq(schema.contentOutputs.id, schema.renders.outputId))
+      .where(and(eq(schema.contentOutputs.contentId, schema.contents.id), eq(schema.renders.status, "completed"), within(schema.renders.completedAt, start, end))));
+  }
+  if (field === "downloaded") {
+    return exists(db.select({ one: sql`1` }).from(schema.contentDownloads)
+      .where(and(eq(schema.contentDownloads.contentId, schema.contents.id), within(schema.contentDownloads.downloadedAt, start, end))));
+  }
+  return within(schema.contents.createdAt, start, end);
+}
+
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", sort = "newest", q = "", downloaded, pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
+export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", sort = "newest", q = "", downloaded, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
   // Deleted contents live in Tempat sampah only (0045).
   const inWorkspace = and(eq(schema.contents.workspaceId, workspaceId), trash ? sql`${schema.contents.deletedAt} is not null` : sql`${schema.contents.deletedAt} is null`);
   const term = q.trim().slice(0, 120);
@@ -108,7 +181,7 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
   const ofKind = kind === "all" ? undefined
     : kind === "incomplete" ? incomplete
     : kind === "recycle"
-      ? and(lt(schema.contents.createdAt, recycleCutoff), sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'rendered')`)
+      ? and(lt(schema.contents.createdAt, recycleCutoff), renderedOutput)
       : sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and ${kindCondition})`;
   const outputTotals = db.select({
     contentId: schema.contentOutputs.contentId,
@@ -123,12 +196,10 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     when coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft') collate utf8mb4_bin in
       ('draft', 'ingesting', 'ingested', 'preparing', 'ingest_failed', 'processing_failed', 'caption_failed') then 'draft'
     else 'generated' end`;
-  const wasDownloaded = sql`exists (select 1 from ${schema.contentDownloads} d where d.content_id = ${schema.contents.id})`;
-  const downloadCondition = downloaded === undefined ? undefined : downloaded ? wasDownloaded : sql`not ${wasDownloaded}`;
+  const downloadCondition = downloadedCondition(downloaded);
+  const onDate = date ? dateCondition(dateBounds(date), dateBy) : undefined;
   // pipelineStage in SQL, in the same order as $lib/pipeline's pipelineStage().
   const status = sql`lower(coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft'))`;
-  const list = (values: readonly string[]) => sql.join(values.map((value) => sql`${value}`), sql`, `);
-  const published = sql`exists (select 1 from ${schema.publications} p where p.content_id = ${schema.contents.id} and lower(p.status) in (${list(PUBLISHED_STATUSES)}))`;
   const hasCaption = sql`exists (select 1 from ${schema.captions} c where c.content_id = ${schema.contents.id})`;
   const renderFailed = sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'failed')`;
   const allRendered = sql`(${outputCount} > 0 and ${renderedCount} = ${outputCount})`;
@@ -166,13 +237,13 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
       outputCount: outputCount.mapWith(Number).as("outputCount"),
       renderedCount: renderedCount.mapWith(Number).as("renderedCount"),
     }).from(schema.contents).leftJoin(outputTotals, join)
-      .where(and(inWorkspace, search, bySource, ofKind, downloadCondition, pipelineCondition, afterCursor, stage === "all" ? undefined : eq(workflowStage, stage)))
+      .where(and(inWorkspace, search, bySource, ofKind, downloadCondition, onDate, pipelineCondition, afterCursor, stage === "all" ? undefined : eq(workflowStage, stage)))
       .orderBy(...(sort === "oldest" ? [asc(schema.contents.createdAt), asc(schema.contents.id)]
         : sort === "updated" ? [desc(schema.contents.updatedAt), desc(schema.contents.id)]
         : [desc(schema.contents.createdAt), desc(schema.contents.id)]))
       .limit(safeLimit).offset(safeOffset),
     counts: db.select({ stage: workflowStage.as("stage"), total: sql<number>`count(*)`.mapWith(Number).as("total") })
-      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, bySource, ofKind, downloadCondition, pipelineCondition)).groupBy(workflowStage),
+      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, bySource, ofKind, downloadCondition, onDate, pipelineCondition)).groupBy(workflowStage),
   };
 }
 
@@ -207,7 +278,7 @@ export async function listContents(query: ContentListQuery) {
     /** Unduhan: the newest download (who, when, still the current render?) and how many there were. */
     downloaded: (() => {
       const summary = taken.get(row.id);
-      return summary ? { count: summary.count, at: summary.last.downloadedAt, by: summary.last.by, label: downloadLabel(summary.last), freshness: summary.last.freshness, note: summary.last.note } : null;
+      return summary ? { count: summary.count, at: summary.last.downloadedAt, by: summary.last.by, channel: summary.last.channel, label: downloadLabel(summary.last), freshness: summary.last.freshness, note: summary.last.note } : null;
     })(),
   }));
   const total = counts[query.stage || "all"];
@@ -218,4 +289,42 @@ export async function listContents(query: ContentListQuery) {
   const sortValue = last ? (query.sort === "updated" ? last.updatedAt : last.createdAt) : null;
   const nextCursor = last && sortValue && rows.length === limit ? encodeCursor({ at: new Date(sortValue).toISOString(), id: last.id }) : null;
   return { contents, counts, total, nextOffset, hasMore: query.cursor ? Boolean(nextCursor) : nextOffset < total, nextCursor };
+}
+
+/**
+ * Ids of every content a filter lists (Tandai semua), page by page in its order, at most `max`.
+ * `more` says there were others past the limit.
+ */
+export async function contentIdsMatching(query: ContentListQuery, max = 1000): Promise<{ ids: string[]; more: boolean }> {
+  const ids: string[] = [];
+  let cursor: ListCursor | null = null;
+  for (;;) {
+    const rows: Array<{ id: string; createdAt: Date; updatedAt: Date }> = await buildContentListQueries({ ...query, cursor, offset: 0, limit: 100 }).page;
+    for (const row of rows) {
+      if (ids.length >= max) return { ids, more: true };
+      ids.push(row.id);
+    }
+    const last: { id: string; createdAt: Date; updatedAt: Date } | undefined = rows.at(-1);
+    if (!last || rows.length < 100) return { ids, more: false };
+    cursor = { at: new Date(query.sort === "updated" ? last.updatedAt : last.createdAt).toISOString(), id: last.id };
+  }
+}
+
+/**
+ * Konten's shortcuts, over the whole workspace outside Tempat sampah: made, rendered and downloaded
+ * today (WIB), and everything rendered that is still waiting to be downloaded.
+ */
+export function buildQuickCountsQuery(workspaceId: string, now = new Date()) {
+  const today = dateBounds(presetRange("today", now));
+  const count = (condition: SQL | undefined) => sql<number>`coalesce(sum(case when ${condition} then 1 else 0 end), 0)`.mapWith(Number);
+  return db.select({
+    createdToday: count(dateCondition(today, "created")),
+    renderedToday: count(dateCondition(today, "rendered")),
+    downloadedToday: count(dateCondition(today, "downloaded")),
+    ready: count(readyToDownload),
+  }).from(schema.contents).where(and(eq(schema.contents.workspaceId, workspaceId), isNull(schema.contents.deletedAt)));
+}
+export async function quickCounts(workspaceId: string, now = new Date()) {
+  const [row] = await buildQuickCountsQuery(workspaceId, now);
+  return row ?? { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0 };
 }

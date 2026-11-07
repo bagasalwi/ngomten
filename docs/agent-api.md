@@ -48,6 +48,24 @@ curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?cursor=<nextCursor>"   # h
 `limit` 1–50 (default 24, lebih besar diturunkan ke 50 → `maxLimit`). `offset` berfungsi dengan
 atau tanpa `limit`. `q` mencari judul, konteks, source key, id post, dan link. `?trash=1` = Tempat sampah.
 
+### Per hari dan status unduhan
+```bash
+# Yang dibuat hari ini (hari WIB)
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?date=today"
+# Sudah dirender tapi belum diunduh (dan belum diposting): antrean untuk diambil
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?downloaded=ready"
+# Dirender hari ini dan belum diunduh
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?date=today&dateBy=rendered&downloaded=ready"
+# Diunduh antara 1 dan 5 Nov
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?from=2026-11-01&to=2026-11-05&dateBy=downloaded"
+# Sudah diunduh, tapi desainnya diubah / dirender ulang sesudahnya
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?downloaded=stale"
+```
+`date`: `today | yesterday | 7d | 30d | YYYY-MM-DD`, atau `from` / `to` (YYYY-MM-DD, salah satu
+boleh kosong). Hari dihitung dalam WIB. `dateBy`: `created` (default), `rendered` (render selesai),
+`downloaded`. Nilai tanggal yang salah → `400`. `downloaded`: `true | false | ready | stale`.
+Jawaban menyertakan `filters: { date: { from, to, by, timeZone }, downloaded }`.
+
 ### Buat konten dari link
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -127,6 +145,23 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 ```
 `GET /api/content/:id` → `downloads[]` dengan `freshness`: `current`, `edited` (desain diubah
 sesudah diunduh), `rerendered` (sudah dirender ulang).
+
+### Tandai sudah diunduh (tanpa mengunduh)
+Untuk hasil render yang sudah diambil sebelum unduhan dicatat (7 Nov 2026) atau di luar
+Mokusocial. Tiap output yang dirender dapat satu unduhan `channel: "manual"`; konten yang sudah
+diunduh atau belum dirender dilewati (`skipped` dengan alasannya).
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"ids":["cnt_1","cnt_2"],"note":"diunduh sebelum 7 Nov"}' "$MOKU/content/downloads/mark"
+# Semua yang cocok dengan saringan daftar (maks. 1000; "more": true kalau masih ada sisa)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"query":"downloaded=ready&to=2026-11-06"}' "$MOKU/content/downloads/mark"
+# Batalkan: hapus tanda manual (unduhan sungguhan tidak ikut terhapus)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"downloadIds":["dl_…"]}' "$MOKU/content/downloads/unmark"
+```
+`mark` → `{ marked: [{contentId, downloadIds}], skipped: [{contentId, reason}], downloadIds, more }`.
+`unmark` menerima `downloadIds` atau `ids` (semua tanda manual di konten itu) → `{ removed, contentIds }`.
 
 ### Aksi massal (maks. 100)
 ```bash

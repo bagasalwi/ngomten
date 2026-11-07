@@ -32,6 +32,7 @@ export function useFakeDb(rowsFor: (table: unknown) => any[]) {
   };
   const fake: Record<string, unknown> = {
     select: () => chain(),
+    selectDistinct: () => chain(),
     insert: write("insert"),
     update: write("update"),
     delete: write("delete"),

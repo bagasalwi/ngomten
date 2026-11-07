@@ -17,7 +17,9 @@ const fake = useFakeDb((table) => {
 });
 
 const { downloadFreshness, downloadLabel, latestDownloadByOutput } = await import("../apps/web/src/lib/downloads");
-const { recordDownload } = await import("../apps/web/src/lib/server/content-downloads");
+const { markDownloaded, recordDownload, unmarkDownloaded } = await import("../apps/web/src/lib/server/content-downloads");
+const markRoute = await import("../apps/web/src/routes/api/content/downloads/mark/+server");
+const unmarkRoute = await import("../apps/web/src/routes/api/content/downloads/unmark/+server");
 const outputDownloadRoute = await import("../apps/web/src/routes/api/outputs/[id]/download/+server");
 const contentDownloadsRoute = await import("../apps/web/src/routes/api/content/[id]/downloads/+server");
 
@@ -43,6 +45,7 @@ describe("downloadFreshness", () => {
     const at = "2026-11-07T07:20:00Z";
     expect(downloadLabel({ downloadedAt: at, by: { name: "Bagas", username: "bagasalwi", token: null } }, new Date("2026-11-07T10:00:00Z"))).toBe("Diunduh 7 Nov 14.20 oleh @bagasalwi");
     expect(downloadLabel({ downloadedAt: at, by: { name: "Bagas", username: "bagasalwi", token: "OpenBot" } }, new Date("2026-11-07T10:00:00Z"))).toBe("Diunduh 7 Nov 14.20 oleh token OpenBot");
+    expect(downloadLabel({ downloadedAt: at, channel: "manual", by: { name: "Bagas", username: "bagasalwi", token: null } }, new Date("2026-11-07T10:00:00Z"))).toBe("Ditandai diunduh 7 Nov 14.20 oleh @bagasalwi");
     expect([...latestDownloadByOutput([{ id: "b", outputId: "o" }, { id: "a", outputId: "o" }]).values()].map((row) => row.id)).toEqual(["b"]);
   });
 });
@@ -114,5 +117,51 @@ describe("POST /api/content/<id>/downloads", () => {
     expect(response.status).toBe(400);
     expect(response.body.message).toContain("outputId");
     expect((await post({ outputId: "out_9" })).status).toBe(404);
+  });
+});
+
+// Tandai sudah diunduh: renders taken before downloads were recorded (7 Nov 2026) or outside Mokusocial.
+describe("Tandai sudah diunduh", () => {
+  test("a manual download per rendered output, with its render, and one activity entry", async () => {
+    const result = await markDownloaded({ workspaceId: "ws_mokultur", contentIds: ["cnt_1"], actor, note: "lama" });
+    expect(result.skipped).toEqual([]);
+    expect(result.marked).toEqual([{ contentId: "cnt_1", downloadIds: [expect.stringMatching(/^dl_/)] }]);
+    expect((writesOf("insert", fake.schema.contentDownloads)[0].data as any[])[0]).toMatchObject({ contentId: "cnt_1", outputId: "out_1", renderId: "rnd_2", kind: "video", channel: "manual", userId: "usr_1", note: "lama" });
+    expect((writesOf("insert", fake.schema.auditLogs)[0].data as any[])[0]).toMatchObject({ eventType: "content.marked_downloaded", entityId: "cnt_1", details: { channel: "manual", outputIds: ["out_1"] } });
+  });
+  test("skips contents already downloaded, without a render, or not in this workspace", async () => {
+    downloadRows = [{ contentId: "cnt_1" }];
+    expect((await markDownloaded({ workspaceId: "ws_mokultur", contentIds: ["cnt_1", "cnt_other"], actor })).skipped).toEqual([
+      { contentId: "cnt_1", reason: "Sudah diunduh." }, { contentId: "cnt_other", reason: "Konten tidak ditemukan." },
+    ]);
+    downloadRows = [];
+    renderAssets = [];
+    expect((await markDownloaded({ workspaceId: "ws_mokultur", contentIds: ["cnt_1"], actor })).skipped).toEqual([{ contentId: "cnt_1", reason: "Belum ada hasil render." }]);
+    expect(writesOf("insert", fake.schema.contentDownloads)).toEqual([]);
+  });
+  test("Hapus tanda / Urungkan removes manual marks only, and says so in the activity", async () => {
+    downloadRows = [{ id: "dl_m1", contentId: "cnt_1" }];
+    expect(await unmarkDownloaded({ workspaceId: "ws_mokultur", actor, downloadIds: ["dl_m1"] })).toEqual({ removed: 1, contentIds: ["cnt_1"] });
+    expect(writesOf("delete", fake.schema.contentDownloads)).toHaveLength(1);
+    expect((writesOf("insert", fake.schema.auditLogs)[0].data as any[])[0]).toMatchObject({ eventType: "content.download_unmarked", details: { downloadIds: ["dl_m1"] } });
+    downloadRows = [];
+    expect(await unmarkDownloaded({ workspaceId: "ws_mokultur", actor, contentIds: ["cnt_1"] })).toEqual({ removed: 0, contentIds: [] });
+  });
+  const call = (route: any, body: unknown) => route.POST({ locals: workspaceLocals(), request: new Request("http://local", { method: "POST", body: JSON.stringify(body) }) } as any).catch((thrown: any) => thrown);
+  test("POST /api/content/downloads/mark: ids, or every content a filter lists", async () => {
+    const byIds = await call(markRoute, { ids: ["cnt_1"] });
+    expect(byIds.status).toBe(200);
+    expect(await byIds.json()).toMatchObject({ marked: [{ contentId: "cnt_1" }], downloadIds: [expect.any(String)], more: false });
+    fake.writes.length = 0;
+    const byQuery = await call(markRoute, { query: "?downloaded=ready&kind=reel" });
+    expect(await byQuery.json()).toMatchObject({ marked: [{ contentId: "cnt_1" }] });
+    expect((await call(markRoute, {})).status).toBe(400);
+    expect((await call(markRoute, { ids: Array.from({ length: 501 }, (_, index) => `cnt_${index}`) })).status).toBe(400);
+    expect((await call(markRoute, { query: "date=besok" })).status).toBe(400);
+  });
+  test("POST /api/content/downloads/unmark needs ids", async () => {
+    expect((await call(unmarkRoute, {})).status).toBe(400);
+    downloadRows = [{ id: "dl_m1", contentId: "cnt_1" }];
+    expect(await (await call(unmarkRoute, { downloadIds: ["dl_m1"] })).json()).toEqual({ removed: 1, contentIds: ["cnt_1"] });
   });
 });

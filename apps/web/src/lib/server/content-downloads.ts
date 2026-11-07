@@ -2,6 +2,7 @@ import { db, schema } from "@mokusocial/database";
 import { and, desc, eq, gt, inArray, isNull, type SQL } from "drizzle-orm";
 import { actorDetails, type Actor } from "./actor";
 import { downloadFreshness, type DownloadChannel, type DownloadEntry, type DownloadKind, type OutputRenderLike } from "../downloads";
+import { contentDownloads } from "./render-downloads";
 
 /**
  * Unduhan (0044): every time a render leaves Mokusocial — the editor's Download / Unduh cover, the
@@ -134,4 +135,76 @@ export async function setDownloadNote(contentId: string, downloadId: string, not
   if (!row) return false;
   await db.update(schema.contentDownloads).set({ note: cleanNote(note) }).where(eq(schema.contentDownloads.id, downloadId));
   return true;
+}
+
+const newId = (prefix: string, now: Date, index: number) => `${prefix}_${now.getTime()}_${index.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/**
+ * Tandai sudah diunduh: a "manual" download for each rendered output of these contents — files
+ * taken before Mokusocial recorded downloads (7 Nov 2026) or outside it — with the render they
+ * were, so "versi lama" still works. Contents already downloaded, not in this workspace, in
+ * Tempat sampah, or with nothing rendered are skipped and say why.
+ */
+export async function markDownloaded(input: { workspaceId: string; contentIds: string[]; actor: Actor; note?: unknown; now?: Date }) {
+  const now = input.now ?? new Date();
+  const note = cleanNote(input.note);
+  const ids = [...new Set(input.contentIds.filter((id) => typeof id === "string" && id))];
+  const marked: Array<{ contentId: string; downloadIds: string[] }> = [];
+  const skipped: Array<{ contentId: string; reason: string }> = [];
+  if (!ids.length) return { marked, skipped };
+  const live = new Set((await db.select({ id: schema.contents.id }).from(schema.contents)
+    .where(and(inArray(schema.contents.id, ids), eq(schema.contents.workspaceId, input.workspaceId), isNull(schema.contents.deletedAt)))).map((row) => row.id));
+  const taken = live.size
+    ? new Set((await db.selectDistinct({ contentId: schema.contentDownloads.contentId }).from(schema.contentDownloads).where(inArray(schema.contentDownloads.contentId, [...live]))).map((row) => row.contentId))
+    : new Set<string>();
+  const files = await contentDownloads([...live].filter((id) => !taken.has(id)));
+  const rows: Array<typeof schema.contentDownloads.$inferInsert> = [];
+  const audits: Array<typeof schema.auditLogs.$inferInsert> = [];
+  for (const contentId of ids) {
+    if (!live.has(contentId)) { skipped.push({ contentId, reason: "Konten tidak ditemukan." }); continue; }
+    if (taken.has(contentId)) { skipped.push({ contentId, reason: "Sudah diunduh." }); continue; }
+    const outputs = files.get(contentId) || [];
+    if (!outputs.length) { skipped.push({ contentId, reason: "Belum ada hasil render." }); continue; }
+    const downloadIds: string[] = [];
+    for (const output of outputs) {
+      const id = newId("dl", now, rows.length);
+      downloadIds.push(id);
+      rows.push({
+        id, workspaceId: input.workspaceId, contentId, outputId: output.outputId, renderId: output.renderId,
+        userId: input.actor.userId, tokenId: input.actor.tokenId, channel: "manual", kind: output.kind, note, downloadedAt: now,
+      });
+    }
+    audits.push({
+      id: newId("aud", now, audits.length), eventType: "content.marked_downloaded", entityType: "content", entityId: contentId, actorId: input.actor.userId,
+      details: { downloadIds, channel: "manual", outputIds: outputs.map((output) => output.outputId), ...(note ? { note } : {}), ...actorDetails(input.actor) }, createdAt: now,
+    });
+    marked.push({ contentId, downloadIds });
+  }
+  for (let index = 0; index < rows.length; index += 200) await db.insert(schema.contentDownloads).values(rows.slice(index, index + 200));
+  for (let index = 0; index < audits.length; index += 200) await db.insert(schema.auditLogs).values(audits.slice(index, index + 200));
+  return { marked, skipped };
+}
+
+/**
+ * Hapus tanda diunduh (and Urungkan after Tandai): removes "manual" downloads only — these ids, or
+ * every manual mark of these contents. Real downloads stay: they are facts.
+ */
+export async function unmarkDownloaded(input: { workspaceId: string; actor: Actor; downloadIds?: string[]; contentIds?: string[]; now?: Date }) {
+  const now = input.now ?? new Date();
+  const downloadIds = [...new Set((input.downloadIds || []).filter((id) => typeof id === "string" && id))];
+  const contentIds = [...new Set((input.contentIds || []).filter((id) => typeof id === "string" && id))];
+  if (!downloadIds.length && !contentIds.length) return { removed: 0, contentIds: [] as string[] };
+  const which = downloadIds.length ? inArray(schema.contentDownloads.id, downloadIds) : inArray(schema.contentDownloads.contentId, contentIds);
+  const rows = await db.select({ id: schema.contentDownloads.id, contentId: schema.contentDownloads.contentId }).from(schema.contentDownloads)
+    .where(and(which, eq(schema.contentDownloads.workspaceId, input.workspaceId), eq(schema.contentDownloads.channel, "manual")));
+  if (!rows.length) return { removed: 0, contentIds: [] as string[] };
+  for (let index = 0; index < rows.length; index += 500) await db.delete(schema.contentDownloads).where(inArray(schema.contentDownloads.id, rows.slice(index, index + 500).map((row) => row.id)));
+  const byContent = new Map<string, string[]>();
+  for (const row of rows) byContent.set(row.contentId, [...(byContent.get(row.contentId) || []), row.id]);
+  const audits = [...byContent].map(([contentId, ids], index) => ({
+    id: newId("aud", now, index), eventType: "content.download_unmarked", entityType: "content", entityId: contentId, actorId: input.actor.userId,
+    details: { downloadIds: ids, ...actorDetails(input.actor) }, createdAt: now,
+  }));
+  for (let index = 0; index < audits.length; index += 200) await db.insert(schema.auditLogs).values(audits.slice(index, index + 200));
+  return { removed: rows.length, contentIds: [...byContent.keys()] };
 }

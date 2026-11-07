@@ -6,7 +6,7 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { contentDownloads } from "$lib/server/render-downloads";
 import { listDownloads, recordDownload } from "$lib/server/content-downloads";
 import { actorOf } from "$lib/server/actor";
-import { DOWNLOAD_KINDS, isDownloadChannel, type DownloadKind } from "$lib/downloads";
+import { DOWNLOAD_CHANNELS, DOWNLOAD_KINDS, isDownloadChannel, type DownloadKind } from "$lib/downloads";
 
 const outputsOf = (contentId: string) => db.select({ id: schema.contentOutputs.id, status: schema.contentOutputs.status, activeRenderId: schema.contentOutputs.activeRenderId })
   .from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId));
@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   const content = await contentInWorkspace(params.id, workspace.id);
   const body = await request.json().catch(() => ({}));
   if (!body || typeof body !== "object" || Array.isArray(body)) throw error(400, "Body harus berupa objek.");
-  if (body.channel !== undefined && !isDownloadChannel(body.channel)) throw error(400, "channel harus web, share, atau api.");
+  if (body.channel !== undefined && !isDownloadChannel(body.channel)) throw error(400, `channel harus salah satu dari: ${DOWNLOAD_CHANNELS.join(", ")}.`);
   if (body.kind !== undefined && !DOWNLOAD_KINDS.includes(body.kind)) throw error(400, "kind harus video, cover, carousel, atau image.");
   if (body.note !== undefined && body.note !== null && typeof body.note !== "string") throw error(400, "note harus berupa teks.");
   const rendered = (await contentDownloads([content.id])).get(content.id) || [];
