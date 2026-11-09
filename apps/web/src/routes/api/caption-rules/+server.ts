@@ -1,8 +1,9 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { readCaptionRules, writeCaptionRules, writeContentTypePresets } from "@mokusocial/database";
+import { readCaptionRules, writeCaptionRules, writeContentTypePresets, writeWorkKindPresets } from "@mokusocial/database";
 import {
   CONTENT_TYPE_IDS,
+  WORK_KIND_IDS,
   DEFAULT_BANNED_PHRASES,
   EDITORIAL_RULE_IDS,
   MAX_FRANCHISES,
@@ -16,16 +17,17 @@ import { workspaceCaptionRules } from "@mokusocial/content-engine";
 import { requireWorkspace, requireWorkspaceAdmin } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 
-/** GET — the workspace's Tipe konten presets and style rules (banned phrases, approved examples, editorial bans, franchise copyright). */
+/** GET — the workspace's Tipe konten presets, Jenis karya presets and style rules (banned phrases, approved examples, editorial bans, franchise copyright). */
 export const GET: RequestHandler = async ({ locals }) => {
   const { workspace } = requireWorkspace(locals);
-  const { presets, rules } = await workspaceCaptionRules(workspace.id);
-  return json({ presets, rules, defaults: { banned: DEFAULT_BANNED_PHRASES, editorial: defaultEditorialSwitches() } });
+  const { presets, kinds, rules } = await workspaceCaptionRules(workspace.id);
+  return json({ presets, kinds, rules, defaults: { banned: DEFAULT_BANNED_PHRASES, editorial: defaultEditorialSwitches() } });
 };
 
 /**
  * PUT (workspace admin), each key optional:
  * - presets: { news|reupload|fan: { headline, caption, tagline, category } }, only the fields sent;
+ * - kinds: { anime|film|series|music|game|person|event|general: { guidance, hashtags } }, only the fields sent;
  * - banned: string[], replaces the whole list;
  * - editorial: { handle|account|upload|replies|postDate: { news|reupload|fan: boolean } }, replaces the switches;
  * - franchises: [{ match: string[] | "a, b", copyright }], replaces the list.
@@ -55,6 +57,19 @@ export const PUT: RequestHandler = async ({ locals, request, url }) => {
     }
     await writeContentTypePresets(workspace.id, stored);
   }
+  if (body.kinds !== undefined) {
+    if (!body.kinds || typeof body.kinds !== "object") return json({ error: "Preset jenis karya tidak valid." }, { status: 400 });
+    const stored: Record<string, any> = {};
+    for (const id of WORK_KIND_IDS) {
+      const edit = body.kinds[id];
+      if (!edit || typeof edit !== "object") continue;
+      stored[id] = {
+        ...(typeof edit.guidance === "string" ? { guidance: edit.guidance } : {}),
+        ...(Array.isArray(edit.hashtags) || typeof edit.hashtags === "string" ? { hashtags: edit.hashtags } : {}),
+      };
+    }
+    await writeWorkKindPresets(workspace.id, stored);
+  }
   if (body.banned !== undefined || body.editorial !== undefined || body.franchises !== undefined) {
     const current = normalizeStyleRules(await readCaptionRules(workspace.id));
     const next = normalizeStyleRules({
@@ -66,6 +81,6 @@ export const PUT: RequestHandler = async ({ locals, request, url }) => {
     });
     await writeCaptionRules(workspace.id, next as unknown as Record<string, any>);
   }
-  const { presets, rules } = await workspaceCaptionRules(workspace.id);
-  return json({ presets: mergeContentTypePresets(presets), rules });
+  const { presets, kinds, rules } = await workspaceCaptionRules(workspace.id);
+  return json({ presets: mergeContentTypePresets(presets), kinds, rules });
 };

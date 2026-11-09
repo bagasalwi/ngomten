@@ -4,6 +4,8 @@ import type {
   CaptionEntityType,
 } from "@mokusocial/shared";
 
+import { CAPTION_ENTITY_TYPES } from "./work-kinds";
+
 export type { VerifiedFact, VerifiedFacts };
 export type EntityType = CaptionEntityType;
 
@@ -63,7 +65,7 @@ const KEY_MAP: Record<string, ScalarKey> = {
   title: "title", studio: "studio", genre_status: "genreStatus", release_date: "release",
   format: "format",
 };
-const ENTITY_TYPES: EntityType[] = ["anime", "film", "person", "studio", "company", "event", "general"];
+const ENTITY_TYPES: readonly EntityType[] = CAPTION_ENTITY_TYPES;
 
 export function factsFromMetadataRows(rows: MetadataRowLike[]): VerifiedFacts {
   const sorted = [...rows].sort((a, b) => +new Date(b.createdAt ?? 0) - +new Date(a.createdAt ?? 0));
@@ -226,9 +228,24 @@ export interface FieldProvenance {
 }
 export type MetadataProvenance = Record<MetadataField | "copyright", FieldProvenance>;
 
-export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBlock?: boolean; webSearch?: boolean; searchResults?: boolean } = {}): string {
+export function formatFactsForPrompt(f: VerifiedFacts, opts: { withEditorialBlock?: boolean; webSearch?: boolean; searchResults?: boolean; dataBlock?: boolean } = {}): string {
   const v = (x?: VerifiedFact) => usableFact(x) ?? "TBA";
   const cr = (f.copyright ?? []).map((c) => c.value);
+  // Music, game, series, a person, an event, a general topic: no data block, so no studio or
+  // release to look up; the subject and any copyright the facts hold are all the model gets.
+  if (opts.dataBlock === false) {
+    return [
+      "SUBJEK (dari Identitas; bukan anime/film, jadi tanpa blok data karya):",
+      `Jenis: ${f.entityType ?? "unknown"}`,
+      `Nama / judul: ${v(f.title)}`,
+      `Copyright: ${cr.length ? cr.join(" | ") : "TBA"}`,
+      "",
+      "ATURAN FAKTA:",
+      "- Jangan tulis baris Anime/Film, Studio, Genre/Status, atau Release.",
+      cr.length ? "- Tulis baris © persis seperti Copyright di atas." : "- Tanpa Copyright: jangan tulis baris © kecuali sumber menyebut pemegang haknya.",
+      "- Hook dan body hanya boleh menyebut fakta yang ada di Source Text, Editorial Context, atau hasil pencarian.",
+    ].join("\n");
+  }
   if (opts.webSearch) {
     return [
       "VERIFIED FACTS (wajib dipakai apa adanya; TBA artinya belum diketahui):",

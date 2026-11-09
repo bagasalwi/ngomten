@@ -24,7 +24,7 @@ export const CAPTION_PARTS: readonly CaptionPartInfo[] = [
   { key: "headline", label: "Judul", hint: "Jadi judul konten dan desain; tidak ikut di teks unggahan.", rewritable: true },
   { key: "hook", label: "Pembuka", hint: "Paragraf pertama, yang terbaca di feed.", rewritable: true },
   { key: "body", label: "Isi", hint: "Penjelasan singkat, boleh 1–2 paragraf.", rewritable: true },
-  { key: "metadata", label: "Data karya", hint: "Judul resmi, studio, genre, dan rilis. Terisi dari fakta terverifikasi bila ada.", rewritable: false },
+  { key: "metadata", label: "Data karya", hint: "Judul resmi, studio, genre, dan rilis; hanya untuk anime dan film. Terisi dari fakta terverifikasi bila ada.", rewritable: false },
   { key: "engagement", label: "Ajakan", hint: "Pertanyaan untuk pembaca.", rewritable: true },
   { key: "copyright", label: "Hak cipta", hint: "Satu baris per pemegang hak, diawali ©.", rewritable: false },
   { key: "disclaimer", label: "Penafian", hint: "Kalimat tetap dari profil caption.", rewritable: false },

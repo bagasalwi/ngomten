@@ -90,6 +90,24 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   "$MOKU/content/$ID"
 ```
 `title` berupa teks mengunci nama; `"title": null` membuat nama mengikuti headline lagi.
+`workIdentity.entityType` (Jenis karya): `anime`, `film`, `series`, `music`, `game`, `person`, `event`, atau `general`.
+Hanya `anime` dan `film` yang membawa blok data karya (Anime/Film, Studio, Genre/Status, Release) di caption; jenis lain
+ditulis sebagai kabar (pembuka inti kabar, fakta, penutup hangat, ajakan) tanpa blok itu, dan badge kedua desain
+mengikuti jenisnya (Anime, Film, Series, Music, Game). Tanpa Identitas, jenisnya ditebak dari judul dan teks sumber
+(konser/tur → music, PS5/Steam → game, …) untuk prompt saja; hasilnya tercatat di `generationMetadata.workKind`
+(`{ id, source: "identity" | "detected" }`). Preset per jenis (cara menulis, hashtag pengisi) diubah di Profil caption
+atau `PUT /api/caption-rules` dengan `{"kinds":{"music":{"guidance":"…","hashtags":["#jpop"]}}}`.
+
+### Sisipan gambar di Reels Card
+Reels Card (`layoutStyle` `mokultur-reels-card`) bisa menampilkan foto di atas video pada detik tertentu:
+`config.inserts`, paling banyak 10, digambar berurutan (yang belakangan di atas), di atas logo dan di bawah kartu.
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"config":{"inserts":[{"id":"ins_poster","assetId":"ast_upload_…","start":2,"duration":3,"x":180,"y":520,"width":720,"height":null,"radius":32,"shadow":true,"fade":true}]}}' \
+  "$MOKU/outputs/$OUTPUT_ID"
+```
+`assetId` harus gambar milik konten ini (lihat `GET /api/content/$ID`, daftar `assets`; unggah lewat `POST /api/content/$ID/assets`).
+`duration: null` berarti sampai akhir video; `height: null` mengikuti rasio gambar (angka = dipotong cover). Satuan piksel ekspor 1080 × 1920.
 
 ### Ubah teks output (headline, kategori, sumber, tagline)
 ```bash

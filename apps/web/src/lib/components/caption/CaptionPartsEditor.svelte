@@ -31,7 +31,7 @@
     { key: "body", rows: 5, hint: "Penjelasan singkat, boleh 1–2 paragraf." },
   ];
   const META: { key: CaptionFieldKey; label: string }[] = [
-    { key: "title", label: "Anime/Film" }, { key: "studio", label: "Studio" }, { key: "genreStatus", label: "Genre/Status" }, { key: "release", label: "Rilis" },
+    { key: "title", label: "Anime/Film (judul karya)" }, { key: "studio", label: "Studio" }, { key: "genreStatus", label: "Genre/Status" }, { key: "release", label: "Rilis" },
   ];
 
   function toggleRewrite(part: RewritablePart) {

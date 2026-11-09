@@ -115,7 +115,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const actor = actorOf(locals);
   const identity = body.workIdentity === undefined ? undefined : WorkIdentitySchema.safeParse(body.workIdentity);
   if (body.contentType !== undefined && !isContentTypeId(body.contentType)) throw error(400, "Tipe konten tidak dikenal.");
-  if (identity && !identity.success) throw error(400, "Identitas anime / film tidak valid.");
+  if (identity && !identity.success) throw error(400, "Identitas karya tidak valid (entityType: anime, film, series, music, game, person, event, general).");
   const origin = body.origin ?? body.contentOrigin;
   if (origin !== undefined && !isContentOrigin(origin)) throw error(400, "origin (Asal konten) harus resmi, fan_made, ai_generated, atau tidak_jelas.");
   const metadataBefore = (identity?.success || body.contentType !== undefined || origin !== undefined)

@@ -6,7 +6,7 @@
  * positions, fonts). The rail lists only the tasks the open editor marks, in this order; untagged
  * sections stay under "Lainnya".
  */
-export type EditorTaskId = "media" | "judul" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "warna" | "logo" | "footer" | "subtitle" | "cover";
+export type EditorTaskId = "media" | "judul" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan";
 
 /** Rail groups, in order (shadcn sidebar groups). */
 export const EDITOR_TASK_GROUPS = ["Konten", "Media", "Brand"] as const;
@@ -19,6 +19,7 @@ export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint
   { id: "lirik", label: "Lirik", hint: "Baris, sinkron & gaya", icon: "music", group: "Konten" },
   { id: "sumber", label: "Sumber", hint: "Kredit & hak cipta", icon: "link", group: "Konten" },
   { id: "media", label: "Gambar / Video", hint: "Ganti, ukuran & posisi", icon: "image", group: "Media" },
+  { id: "sisipan", label: "Sisipan gambar", hint: "Foto muncul di detik tertentu", icon: "carousel", group: "Media" },
   { id: "subtitle", label: "Subtitle", hint: "Teks ucapan otomatis", icon: "message", group: "Media" },
   { id: "cover", label: "Cover", hint: "Gambar sampul reels", icon: "camera", group: "Media" },
   { id: "kartu", label: "Kartu", hint: "Waktu, latar & ukuran", icon: "card", group: "Brand" },
@@ -57,8 +58,10 @@ const PART_TASKS: Record<string, EditorTaskId> = {
   card: "kartu", player: "kartu",
   logo: "logo",
   footer: "footer",
+  insert: "sisipan",
 };
-export const taskForPart = (id: string, label = ""): EditorTaskId | undefined => PART_TASKS[id] ?? taskForGroup(label);
+/** A Reels Card insert selects as "insert:<id>" (card-reels-edit.ts). */
+export const taskForPart = (id: string, label = ""): EditorTaskId | undefined => PART_TASKS[id] ?? (id.startsWith("insert:") ? "sisipan" : undefined) ?? taskForGroup(label);
 export const isEditorTaskId = (value: unknown): value is EditorTaskId => typeof value === "string" && EDITOR_TASKS.some((task) => task.id === value);
 
 /** A preview element was selected: StudioShell shows its task's panel (when the editor has it). */

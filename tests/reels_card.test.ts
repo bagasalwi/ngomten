@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
+import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
 
 describe("Reels Card configuration", () => {
   test("registers a distinct fixed portrait video and isolates saved defaults", () => {
@@ -56,4 +56,58 @@ test("layer HTML preserves safe bold copy and separates persistent branding", ()
   expect(filter).toContain("[media][1:v]overlay");
   expect(reelsCardVideoFilter({ cardDurationSeconds: null, mediaFit: 'contain' }, 10)).toContain('lt(t,10)');
   expect(reelsCardVideoFilter({ cardVisible: false }, 10)).toContain("enable='0'");
+});
+
+describe("Sisipan gambar (timed image inserts)", () => {
+  const insert = { id: "ins_a", assetId: "ast_1", start: 2, duration: 3, x: 180, y: 520, width: 720, height: null, radius: 32, shadow: true, fade: true };
+  test("validation: shape, ranges, on canvas, before the end, unique ids, at most ten", () => {
+    expect(validateReelsCard({ inserts: [insert] })).toBeNull();
+    expect(validateReelsCard({ inserts: [insert] }, 10)).toBeNull();
+    expect(validateReelsCard({ inserts: [insert] }, 2)).toContain("sebelum akhir video");
+    expect(validateReelsCard({ inserts: "x" })).toBe("Sisipan gambar tidak valid.");
+    expect(validateReelsCard({ inserts: Array.from({ length: 11 }, (_, i) => ({ ...insert, id: `i${i}` })) })).toContain("Maksimal 10");
+    expect(validateReelsCard({ inserts: [insert, { ...insert }] })).toContain("id ganda");
+    for (const bad of [
+      { id: "bad id" }, { assetId: "../x" }, { start: -1 }, { start: 181 }, { duration: 0 }, { duration: "3" }, { width: 50 }, { width: 1200 },
+      { height: 10 }, { x: 1050 }, { y: 1900 }, { x: -700 }, { radius: 300 }, { shadow: "yes" }, { fade: 1 },
+    ]) expect(validateReelsCard({ inserts: [{ ...insert, ...bad }] })).not.toBeNull();
+    expect(validateReelsCard({ inserts: [{ ...insert, duration: null, height: 400, x: -200 }] })).toBeNull();
+    expect(validateReelsInsert(null, 2)).toBe("Sisipan gambar 3: tidak valid.");
+    expect(newReelsInsert("ast_9", 4.26)).toMatchObject({ assetId: "ast_9", start: 4.3, duration: 3, width: 720, fade: true });
+    expect(reelsInserts({})).toEqual([]);
+  });
+
+  test("shown between its seconds (exclusive end), or until the video ends", () => {
+    expect([1.9, 2, 4.99, 5, 9].map((t) => reelsInsertShown(insert, t, 10))).toEqual([false, true, true, false, false]);
+    expect([0, 9.9, 10].map((t) => reelsInsertShown({ start: 0, duration: null }, t, 10))).toEqual([true, true, false]);
+    expect(reelsInsertEnd({ start: 8, duration: 5 }, 10)).toBe(10);
+  });
+
+  test("HTML: the inserts sit between the logo and the card; one layer alone; a missing image is said", () => {
+    const config = { headline: "x", inserts: [insert, { ...insert, id: "ins_b", assetId: "ast_2", height: 400, fade: false }] };
+    const all = renderReelsCardHtml(config, "all", { ...REELS_CARD_ASSETS, insertImages: { ast_1: "/api/storage/a.png" } }, { hitTargets: true });
+    expect(all.indexOf('id="reels-logo"')).toBeLessThan(all.indexOf('id="reels-insert-ins_a"'));
+    expect(all.indexOf('id="reels-insert-ins_a"')).toBeLessThan(all.indexOf('id="reels-card"'));
+    expect(all).toContain('data-insert="ins_a" data-preview-task="sisipan"');
+    expect(all).toContain('left:180px;top:520px;width:720px;border-radius:32px');
+    expect(all).toContain('src="/api/storage/a.png"');
+    expect(all).toContain("height:400px;");
+    expect(all).toContain("Gambar tidak ditemukan");
+    const one = renderReelsCardHtml(config, "insert:ins_b");
+    expect(one).toContain('id="reels-insert-ins_b"');
+    expect(one).not.toContain('id="reels-insert-ins_a"');
+    expect(one).not.toContain('id="reels-card"');
+    expect(one).not.toContain('id="reels-logo"');
+    expect(renderReelsCardHtml(config, "card")).not.toContain("reels-insert");
+    expect(renderReelsCardHtml(config, "logo")).not.toContain("reels-insert");
+  });
+
+  test("filter graph: inputs 3… overlaid between the logo and the card, with fades and enable windows", () => {
+    const filter = reelsCardVideoFilter({ inserts: [insert, { ...insert, id: "ins_b", start: 6, duration: null, fade: false }] }, 10);
+    expect(filter).toContain("[3:v]format=rgba,fade=t=in:st=2:d=0.35:alpha=1,fade=t=out:st=4.65:d=0.35:alpha=1[insimg0]");
+    expect(filter).toContain("[branded][insimg0]overlay=0:0:eof_action=repeat:enable='gte(t,2)*lt(t,5)'[ins0]");
+    expect(filter).toContain("[4:v]format=rgba[insimg1];[ins0][insimg1]overlay=0:0:eof_action=repeat:enable='gte(t,6)*lt(t,10)'[ins1]");
+    expect(filter).toContain("[ins1][2:v]overlay=0:0:eof_action=repeat:enable='gte(t,0)*lt(t,5)'[out]");
+    expect(reelsCardVideoFilter({}, 10)).toContain("[branded][2:v]overlay");
+  });
 });

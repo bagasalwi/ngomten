@@ -1,3 +1,4 @@
+import { writable } from "svelte/store";
 import { MUSIC_LYRICS_FIELDS, REELS_CARD_FIELDS } from "@mokusocial/template-engine";
 import { createSelection, sizeClamp, type Box, type SizeSpec } from "./element-edit";
 
@@ -6,12 +7,21 @@ import { createSelection, sizeClamp, type Box, type SizeSpec } from "./element-e
  * anchored to the bottom, a logo row, and the video scaled about the canvas centre. Every size is an
  * existing config key the renderer already reads, so a resize only writes that key.
  */
-export type ReelsCardPart = "card" | "logo" | "media";
-export type MusicPart = ReelsCardPart | "lyrics";
+/** The Reels Card's selectable layers; a Sisipan gambar selects as "insert:<its id>". */
+export type ReelsCardPart = "card" | "logo" | "media" | `insert:${string}`;
+export type MusicPart = "card" | "logo" | "media" | "lyrics";
 export type CardReelsPart = MusicPart;
 
 export const reelsCardSelection = createSelection<ReelsCardPart>();
 export const musicSelection = createSelection<MusicPart>();
+/** The Sisipan gambar panel asks the Reels Card preview to show a second ("Lihat"); the preview clears it. */
+export const reelsPreviewSeek = writable<number | null>(null);
+/** The preview's playhead in seconds (a new insert starts where the preview stands). */
+export const reelsPreviewTime = writable(0);
+export const insertPartId = (id: string): ReelsCardPart => `insert:${id}`;
+export const insertIdOf = (part: string | null | undefined): string | null => (part && part.startsWith("insert:") ? part.slice(7) : null);
+/** The size the selection bar edits for an insert: its width, kept on the canvas. */
+export const insertSizeSpec = (insert: { x: number }): SizeSpec => ({ key: "width", label: "Sisipan", min: 80, max: Math.max(80, Math.min(1080, 1080 - Math.max(0, insert.x))), step: 10, unit: "px" });
 
 /** Video scale range, as validateReelsCard and validateMusicLyrics check it. */
 export const MEDIA_SCALE_RANGE = { min: 0.35, max: 2 } as const;

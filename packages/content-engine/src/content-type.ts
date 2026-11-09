@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@mokusocial/database";
-import { CONTENT_TYPE_KEY, contentTypeFromMetadata, formatCaptionCategory, isContentTypeId, taglineForContentType, type ContentTypeId, type ContentTypePreset } from "@mokusocial/caption-engine";
+import { CAPTION_ENTITY_TYPES, CONTENT_TYPE_KEY, contentTypeFromMetadata, formatCaptionCategory, isContentTypeId, taglineForContentType, type ContentTypeId, type ContentTypePreset } from "@mokusocial/caption-engine";
 import type { WorkspaceBrand } from "@mokusocial/template-engine";
 
 /**
@@ -36,12 +36,12 @@ export function configForContentType(config: Record<string, any>, presets: Recor
   return text(tagline) === current ? null : { ...config, taglineCopy: tagline };
 }
 
-/** The design config after Identitas: the second badge from the work's type, when the category is still the brand's default. */
+/** The design config after Identitas: the second badge from the work's kind (Anime, Film, Series, Music, Game), when the category is still the brand's default. */
 export function configForIdentity(config: Record<string, any>, entityType: string | null | undefined, brand: Pick<WorkspaceBrand, "category">): Record<string, any> | null {
   if (!("category" in config) || typeof config.category !== "string") return null;
   const base = text(brand.category);
   const current = text(config.category);
-  const defaults = new Set(["", base, ...["anime", "film", "general"].map((kind) => formatCaptionCategory(kind as any, undefined, base))]);
+  const defaults = new Set(["", base, ...CAPTION_ENTITY_TYPES.map((kind) => formatCaptionCategory(kind, undefined, base))]);
   if (!defaults.has(current)) return null;
   const next = formatCaptionCategory((entityType as any) || undefined, undefined, base);
   return next === current ? null : { ...config, category: next };

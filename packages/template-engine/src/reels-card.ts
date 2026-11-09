@@ -68,6 +68,65 @@ export const REELS_CARD_DEFAULTS = {
 /** The X post a tweet-style card shows (filled by "Ambil tweet"); the text is the headline. */
 export const REELS_TWEET_KEYS = ["tweetName", "tweetHandle", "tweetVerified", "tweetAvatar", "tweetDate", "tweetViews", "tweetReplies", "tweetReposts", "tweetLikes", "tweetUrl"] as const;
 export type ReelsCardConfig = Record<string, any>;
+
+/**
+ * Sisipan gambar (9 Nov 2026): a photo of the content shown over the video from one second to
+ * another (a screenshot of the post, a poster, a face), above the logo and under the card. Export
+ * pixels; `height` null keeps the photo's own ratio, a number crops it to that box (cover).
+ */
+export interface ReelsInsert {
+  id: string;
+  /** A media asset of the content (an image). */
+  assetId: string;
+  start: number;
+  /** Seconds shown; null = until the end of the video. */
+  duration: number | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number | null;
+  radius: number;
+  shadow: boolean;
+  /** Fades in and out (REELS_INSERT_FADE seconds). */
+  fade: boolean;
+}
+export const REELS_INSERT_MAX = 10;
+export const REELS_INSERT_FADE = 0.35;
+export const REELS_INSERT_DEFAULTS = { duration: 3 as number | null, x: 180, y: 520, width: 720, height: null as number | null, radius: 32, shadow: true, fade: true };
+const INSERT_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const ASSET_ID = /^[A-Za-z0-9_.-]{1,120}$/;
+/** A new insert for an image, starting at `at` seconds (the preview's playhead), with the defaults. */
+export function newReelsInsert(assetId: string, at = 0, id = `ins_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`): ReelsInsert {
+  return { id, assetId, start: Math.round(Math.max(0, Math.min(180, at)) * 10) / 10, ...REELS_INSERT_DEFAULTS };
+}
+/** The config's inserts, an empty list when it has none. */
+export const reelsInserts = (config: ReelsCardConfig): ReelsInsert[] => (Array.isArray(config?.inserts) ? config.inserts as ReelsInsert[] : []);
+const finite = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+/** Why an insert cannot be used, or null. `duration` is the video's, when known. */
+export function validateReelsInsert(input: unknown, index: number, duration?: number): string | null {
+  const name = `Sisipan gambar ${index + 1}`;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return `${name}: tidak valid.`;
+  const i = input as Record<string, unknown>;
+  if (typeof i.id !== "string" || !INSERT_ID.test(i.id)) return `${name}: id tidak valid.`;
+  if (typeof i.assetId !== "string" || !ASSET_ID.test(i.assetId)) return `${name}: pilih gambar dari aset konten ini.`;
+  if (!finite(i.start, 0, 180)) return `${name}: mulai harus 0–180 detik.`;
+  if (i.duration !== null && (!finite(i.duration, 0.1, 180))) return `${name}: durasi harus 0,1–180 detik, atau sampai akhir video.`;
+  if (!finite(i.width, 80, 1080)) return `${name}: lebar harus 80–1080 px.`;
+  if (i.height !== null && !finite(i.height, 80, 1920)) return `${name}: tinggi harus 80–1920 px, atau mengikuti gambar.`;
+  if (!finite(i.x, -1080, 1080) || !finite(i.y, -1920, 1920)) return `${name}: posisi di luar jangkauan.`;
+  if (!finite(i.radius, 0, 200)) return `${name}: radius harus 0–200 px.`;
+  if (typeof i.shadow !== "boolean" || typeof i.fade !== "boolean") return `${name}: nilai tidak valid.`;
+  const x = i.x as number, y = i.y as number, w = i.width as number, h = (i.height as number | null) ?? 80;
+  if (x + w < 80 || x > 1000 || y + h < 80 || y > 1840) return `${name}: keluar dari kanvas. Geser gambarnya kembali.`;
+  if (duration !== undefined && (i.start as number) >= duration) return `${name}: mulai harus sebelum akhir video.`;
+  return null;
+}
+/** When the insert leaves the screen: its end, or the video's. */
+export const reelsInsertEnd = (insert: Pick<ReelsInsert, "start" | "duration">, duration = Infinity) => (insert.duration === null ? duration : Math.min(duration, insert.start + insert.duration));
+export function reelsInsertShown(insert: Pick<ReelsInsert, "start" | "duration">, time: number, duration = Infinity): boolean {
+  return time >= insert.start && time < reelsInsertEnd(insert, duration);
+}
+
 /** Defaults under the config; with a brand, the default category is "<brand category>, Music". */
 const mergeReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig =>
   ({ ...REELS_CARD_DEFAULTS, ...(brand ? { category: brandCategory(brand, "Music") } : {}), ...config });
@@ -110,6 +169,18 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
   if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== REELS_CARD_SLUG) return "Reels Card menggunakan ukuran tetap 1080 × 1920 (9:16).";
   if (cardLeft(c) < 0 || cardLeft(c) + c.cardWidth > 1080 || c.cardPadding * 2 + 100 > c.cardWidth) return "Kartu keluar dari kanvas. Kurangi lebar, padding, atau geseran horizontal.";
   if (duration !== undefined && c.cardVisible && c.cardStartSeconds >= duration) return "Mulai kartu harus sebelum akhir video.";
+  if (c.inserts !== undefined) {
+    if (!Array.isArray(c.inserts)) return "Sisipan gambar tidak valid.";
+    if (c.inserts.length > REELS_INSERT_MAX) return `Maksimal ${REELS_INSERT_MAX} sisipan gambar.`;
+    const ids = new Set<string>();
+    for (const [index, insert] of (c.inserts as unknown[]).entries()) {
+      const issue = validateReelsInsert(insert, index, duration);
+      if (issue) return issue;
+      const id = (insert as ReelsInsert).id;
+      if (ids.has(id)) return `Sisipan gambar ${index + 1}: id ganda.`;
+      ids.add(id);
+    }
+  }
   return null;
 }
 
@@ -122,8 +193,8 @@ export function reelsCardShown(config: ReelsCardConfig, time: number, duration =
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
 const rgba = (hex: string, opacity: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
 const justify = (a: string) => a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center";
-/** The workspace brand's logos and footer (brandRenderAssets), plus this output's uploads. */
-export type ReelsCardAssets = BrandRenderAssets;
+/** The workspace brand's logos and footer (brandRenderAssets), plus this output's uploads and the inserts' images (asset id → src). */
+export type ReelsCardAssets = BrandRenderAssets & { insertImages?: Record<string, string> };
 /** No brand: no logos or social footer. Pass brandRenderAssets(workspaceBrand) to draw them. */
 export const REELS_CARD_ASSETS: ReelsCardAssets = brandRenderAssets();
 
@@ -132,11 +203,15 @@ export const REELS_CARD_ASSETS: ReelsCardAssets = brandRenderAssets();
  * `options.hitTargets` (editor preview only): data-preview-task on the card's parts (badge, title,
  * subtitle, credit, footer) so a click there opens that panel; the render never sets it.
  */
-export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "logo" | "card" = "all", assets: ReelsCardAssets = REELS_CARD_ASSETS, options: { hitTargets?: boolean } = {}): string {
+/** Layers: "all", "logo", "card", "inserts" (every insert) or "insert:<id>" (one insert alone). */
+export type ReelsCardLayer = "all" | "logo" | "card" | "inserts" | `insert:${string}`;
+export function renderReelsCardHtml(config: ReelsCardConfig, layer: ReelsCardLayer = "all", assets: ReelsCardAssets = REELS_CARD_ASSETS, options: { hitTargets?: boolean } = {}): string {
   const c = resolveReelsCard(config);
   const hit = (task: string) => (options.hitTargets ? ` data-preview-task="${task}"` : "");
   const validation = validateReelsCard(c);
   if (validation) throw new Error(validation);
+  const insertsShown = layer === "all" || layer === "inserts" ? reelsInserts(c) : layer.startsWith("insert:") ? reelsInserts(c).filter((insert) => insert.id === layer.slice(7)) : [];
+  const inserts = insertsShown.map((insert) => reelsInsertHtml(insert, assets.insertImages?.[insert.assetId], hit("sisipan"))).join("");
   const img = (src: string, style = "") => `<img src="${esc(src)}" style="display:block;object-fit:contain;max-width:100%;${style}" alt="">`;
   const customLogo = assets.customLogo || c.customLogoUrl;
   const logos = c.logoType === "custom" ? (customLogo ? [customLogo] : []) : brandLogos(assets, c.logoType).map((logo) => logo.src);
@@ -158,7 +233,17 @@ export function renderReelsCardHtml(config: ReelsCardConfig, layer: "all" | "log
     ${c.showSubtitle && c.subtitle ? `<div${hit("teks")} style="font:${c.subtitleWeight} ${c.subtitleSize}px/${c.subtitleLineHeight} '${c.subtitleFont}';text-align:${c.subtitleAlign};color:${c.subtitleColor}">${esc(c.subtitle)}</div>` : ""}
     ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px">${credit}${footerHtml}</div>` : ""}
   </section>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${layer !== "card" ? logo : ""}${layer !== "logo" ? card : ""}</body></html>`;
+  const showLogo = layer === "all" || layer === "logo", showCard = layer === "all" || layer === "card";
+  return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${showLogo ? logo : ""}${inserts}${showCard ? card : ""}</body></html>`;
+}
+
+/** One insert: the photo in its box (rounded, shadowed), or a dashed note when its image is not there. */
+function reelsInsertHtml(insert: ReelsInsert, src: string | undefined, hit = ""): string {
+  const box = `position:absolute;left:${insert.x}px;top:${insert.y}px;width:${insert.width}px;${insert.height !== null ? `height:${insert.height}px;` : ""}border-radius:${insert.radius}px;overflow:hidden;${insert.shadow ? "box-shadow:0 18px 48px #0006;" : ""}`;
+  const inner = src
+    ? `<img src="${esc(src)}" alt="" style="display:block;width:100%;${insert.height !== null ? "height:100%;object-fit:cover;" : "height:auto;"}">`
+    : `<div style="display:grid;place-items:center;height:${insert.height ?? Math.round(insert.width * 0.75)}px;padding:24px;border:6px dashed #fff8;border-radius:inherit;background:#0008;color:#fff;font:600 32px Inter,Arial,sans-serif;text-align:center">Gambar tidak ditemukan</div>`;
+  return `<div id="reels-insert-${esc(insert.id)}" class="reels-insert" data-insert="${esc(insert.id)}"${hit} style="${box}">${inner}</div>`;
 }
 
 /**
@@ -217,5 +302,16 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
     ? `[base]split[foreground][back];[back]${blurBackdropFilter(c.blurIntensity)}[bg]`
     : `[base]null[foreground];color=c=${c.mediaBg.replace("#", "0x")}:s=1080x1920:r=30:d=${duration}[bg]`;
   const end = c.cardDurationSeconds === null ? duration : Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds);
-  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];[branded][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible ? `gte(t,${c.cardStartSeconds})*lt(t,${end})` : "0"}'[out]`;
+  // Inserts: inputs 3… (looped PNGs, one per insert, in config order), each shown between its seconds, fading when asked.
+  const n = (v: number) => String(Math.round(v * 1000) / 1000);
+  let last = "branded";
+  const insertGraph = reelsInserts(c).map((insert, index) => {
+    const start = insert.start, stop = reelsInsertEnd(insert, duration);
+    const fadeOut = Math.max(start, stop - REELS_INSERT_FADE);
+    const fade = insert.fade ? `,fade=t=in:st=${n(start)}:d=${n(REELS_INSERT_FADE)}:alpha=1,fade=t=out:st=${n(fadeOut)}:d=${n(Math.max(0.01, stop - fadeOut))}:alpha=1` : "";
+    const from = last;
+    last = `ins${index}`;
+    return `[${3 + index}:v]format=rgba${fade}[insimg${index}];[${from}][insimg${index}]overlay=0:0:eof_action=repeat:enable='gte(t,${n(start)})*lt(t,${n(stop)})'[${last}]`;
+  }).join(";");
+  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible ? `gte(t,${c.cardStartSeconds})*lt(t,${end})` : "0"}'[out]`;
 }

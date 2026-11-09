@@ -26,6 +26,8 @@ import {
   type CaptionVariantsReport,
   type StoredCaptionVariant,
   type VerifiedFacts,
+  type WorkKindId,
+  type WorkKindPreset,
 } from "@mokusocial/caption-engine";
 import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile, workspaceCaptionRules } from "@mokusocial/content-engine";
 import { JobType, type CaptionGenerationInput } from "@mokusocial/shared";
@@ -58,6 +60,8 @@ export interface CaptionGenerationContext {
   /** Tipe konten and the workspace's style rules (banned phrases, approved examples). */
   contentType?: ContentTypeId | null;
   typePreset?: ContentTypePreset | null;
+  /** Jenis karya presets with the workspace's edits (how music, game, … captions are written). */
+  kindPresets?: Record<WorkKindId, WorkKindPreset> | null;
   styleRules?: CaptionStyleRules | null;
 }
 
@@ -136,6 +140,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       sourcePost: loaded.sourcePost ?? null,
       contentOrigin: loaded.contentOrigin ?? null,
       typePreset: loaded.typePreset ?? null,
+      kindPresets: loaded.kindPresets ?? null,
       styleRules: loaded.styleRules ?? null,
       useAI: true,
       profile,
@@ -182,6 +187,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
         webQueries: report.webGrounding?.queries,
         tags: report.tags,
         category: report.category,
+        workKind: report.workKind ?? null,
         provider: ai.provider,
         // The backup model when the main one was busy.
         model: report.model ?? ai.model,
@@ -326,6 +332,7 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
         contentOrigin: contentOriginFromMetadata(metadataRows)?.origin ?? null,
         contentType: type,
         typePreset: type ? captionRules.presets[type] : null,
+        kindPresets: captionRules.kinds,
         styleRules: captionRules.rules,
       };
     },

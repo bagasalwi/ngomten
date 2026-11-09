@@ -8,6 +8,7 @@
   import { workspaceHeight } from "$lib/workspace-height";
   import { REELS_CARD_DEFAULTS, TWEET_THEMES, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
+  import ReelsInsertsPanel from "./ReelsInsertsPanel.svelte";
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@mokusocial/template-engine";
@@ -1300,6 +1301,9 @@
             </label>
             <p class="text-muted-foreground text-xs">Atau geser video, kartu, dan logo langsung di preview.</p>
           </section>
+          <!-- Sisipan gambar: photos over the video at chosen seconds (their images are the content's assets). -->
+          <ReelsInsertsPanel value={config} contentId={content?.id || ""} assets={allAssets.filter((a) => a.type === "image" && !isRenderedRole(a.role))} duration={Number(currentAsset?.duration) || 0}
+            on:change={e => { config = e.detail; triggerAutoSave(); }} on:asset={e => { addedAssets = [...addedAssets.filter((a) => a.id !== e.detail.id), e.detail]; }} />
           <ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
@@ -1642,7 +1646,7 @@
 
 
         {#if isReelsCard(config.layoutStyle)}
-          <ReelsCardPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <ReelsCardPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLayout(config.layoutStyle)}

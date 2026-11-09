@@ -4,9 +4,11 @@
  * The main tags are decided by policy from the resolved entityType only. AI output (genreStatus,
  * hashtags, headline) is never consulted, so a model writing "Genre/Status: Film / ..." for an
  * anime cannot change the tag. The first tag is the workspace brand's category (its "always"
- * tag, e.g. Mokultur's "Know Your Culture"); without one the kind of work comes first.
+ * tag, e.g. Mokultur's "Know Your Culture"); then the kind's badge (work-kinds.ts: Anime, Film,
+ * Series, Music, Game; a person, an event and a general topic add none).
  */
 import type { CaptionEntityType, VerifiedFacts } from "@mokusocial/shared";
+import { DEFAULT_WORK_KINDS } from "./work-kinds";
 
 export type CaptionTag = string;
 
@@ -16,8 +18,8 @@ export function buildCaptionTags(entityType?: CaptionEntityType | null, facts?: 
     tags.push("Short Anime");
     return tags;
   }
-  if (entityType === "anime") tags.push("Anime");
-  if (entityType === "film") tags.push("Film");
+  const badge = entityType ? DEFAULT_WORK_KINDS[entityType]?.badge : null;
+  if (badge) tags.push(badge);
   return tags;
 }
 

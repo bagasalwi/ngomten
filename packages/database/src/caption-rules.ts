@@ -10,6 +10,8 @@ import { appSettings } from "./schema";
  */
 const CONTENT_TYPES_KEY = (workspaceId: string) => `content_types:${workspaceId}`;
 const CAPTION_RULES_KEY = (workspaceId: string) => `caption_rules:${workspaceId}`;
+/** `work_kinds:<workspaceId>`: edits to the Jenis karya presets (caption-engine/work-kinds.ts): guidance and filler hashtags per kind. */
+const WORK_KINDS_KEY = (workspaceId: string) => `work_kinds:${workspaceId}`;
 
 async function readSetting(key: string): Promise<unknown> {
   const [row] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
@@ -27,6 +29,8 @@ async function writeSetting(key: string, value: Record<string, any>, description
 export const readContentTypePresets = (workspaceId: string) => readSetting(CONTENT_TYPES_KEY(workspaceId));
 export const writeContentTypePresets = (workspaceId: string, value: Record<string, any>) => writeSetting(CONTENT_TYPES_KEY(workspaceId), value, "Tipe konten presets of a workspace");
 export const readCaptionRules = (workspaceId: string) => readSetting(CAPTION_RULES_KEY(workspaceId));
+export const readWorkKindPresets = (workspaceId: string) => readSetting(WORK_KINDS_KEY(workspaceId));
+export const writeWorkKindPresets = (workspaceId: string, value: Record<string, any>) => writeSetting(WORK_KINDS_KEY(workspaceId), value, "Jenis karya presets of a workspace");
 export const writeCaptionRules = (workspaceId: string, value: Record<string, any>) => writeSetting(CAPTION_RULES_KEY(workspaceId), value, "Caption style rules and approved examples of a workspace");
 
 /** `workspace_prefs:<workspaceId>`: small per-workspace switches (primaryActionAfterRender, …). */

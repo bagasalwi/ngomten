@@ -305,6 +305,12 @@ export interface CaptionGenerationInput {
   /** Tipe konten (caption-engine/content-types.ts): the headline pattern and caption rules of Berita / Reupload / Fan–AI. */
   typePreset?: { id: string; label: string; headline: string; caption: string; requiresOrigin: boolean } | null;
   /**
+   * Jenis karya presets (caption-engine/work-kinds.ts) with the workspace's edits: how a caption
+   * is written for music, game, series, a person, an event or a general topic, and the filler
+   * hashtags of each kind. Without them the engine's defaults apply.
+   */
+  kindPresets?: Record<string, { guidance?: string; hashtags?: string[] }> | null;
+  /**
    * Caption style rules (caption-engine/style-rules.ts): banned phrases, approved examples, the
    * editorial bans per Tipe konten (editorial-rules.ts) and copyright presets per franchise.
    * Without them the editorial bans still apply with their defaults (all on).
@@ -318,7 +324,12 @@ export interface CaptionGenerationInput {
 }
 
 // Verified caption facts (grounding layer)
-export type CaptionEntityType = "anime" | "film" | "person" | "studio" | "company" | "event" | "general";
+/**
+ * What a content is about (Identitas → metadata `entity_type`; caption-engine/work-kinds.ts):
+ * a work (anime, film, series, music, game), a person, an event, or a general topic. Anime and
+ * film carry the caption's data block (Anime/Film, Studio, Genre/Status, Release); the others do not.
+ */
+export type CaptionEntityType = "anime" | "film" | "series" | "music" | "game" | "person" | "studio" | "company" | "event" | "general";
 export type CaptionFactSource =
   | "manual" | "content_metadata" | "knowledge_base" | "jikan"
   /** Low-confidence web research candidate (never reaches MIN_FACT_CONFIDENCE). */

@@ -1,0 +1,175 @@
+<script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { ui } from "$lib/ui-classes";
+  import { createEventDispatcher } from "svelte";
+  import { REELS_INSERT_MAX, newReelsInsert, reelsInserts, resolveReelsCard, validateReelsInsert, type ReelsInsert } from "@mokusocial/template-engine";
+  import { uploadContentAsset } from "$lib/upload";
+  import { uploadLimitError } from "$lib/upload-limits";
+  import { insertIdOf, insertPartId, reelsCardSelection, reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
+  import Icon from "./Icon.svelte";
+
+  /**
+   * Sisipan gambar of a Reels Card: photos of the content shown over the video from one second to
+   * another (a screenshot of the post, a poster, a face). Each row edits one insert's seconds, size
+   * and look; the position is dragged in the preview (or typed under X / Y). "Tambah gambar" picks
+   * one of the content's images or uploads a new one. Emits `change` (config) and `asset` (a new
+   * media row, for the editor's list).
+   */
+  export let value: Record<string, any>;
+  export let contentId: string;
+  /** The content's images (render files excluded). */
+  export let assets: any[] = [];
+  /** The video's length in seconds, when known (0 = unknown). */
+  export let duration = 0;
+  const dispatch = createEventDispatcher<{ change: Record<string, any>; asset: any }>();
+  $: c = resolveReelsCard(value);
+  $: inserts = reelsInserts(c);
+  $: images = assets.filter((asset) => asset.type === "image");
+  $: selectedId = insertIdOf($reelsCardSelection);
+  /** The picker is open to add an insert (true) or to replace the image of one (its id). */
+  let picking: boolean | string = false;
+  let uploading = false;
+  let message = "";
+
+  const assetOf = (id: string) => images.find((asset) => asset.id === id);
+  const thumb = (asset: any) => (asset?.storageKey ? `/api/storage/${asset.storageKey}` : "");
+  const seconds = (v: number) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
+  const num = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
+
+  function commit(next: ReelsInsert[]) { dispatch("change", { ...value, inserts: next }); }
+  function update(id: string, patch: Partial<ReelsInsert>) { commit(inserts.map((insert) => (insert.id === id ? { ...insert, ...patch } : insert))); }
+  function choose(asset: any) {
+    if (typeof picking === "string") {
+      update(picking, { assetId: asset.id });
+      picking = false;
+      return;
+    }
+    if (inserts.length >= REELS_INSERT_MAX) return;
+    const insert = newReelsInsert(asset.id, $reelsPreviewTime);
+    commit([...inserts, insert]);
+    picking = false;
+    reelsCardSelection.set(insertPartId(insert.id));
+    reelsPreviewSeek.set(insert.start);
+  }
+  function remove(id: string) {
+    commit(inserts.filter((insert) => insert.id !== id));
+    if (selectedId === id) reelsCardSelection.set(null);
+  }
+  /** Earlier in the list draws under a later one; "Ke depan" moves an insert one step later. */
+  function reorder(id: string, direction: 1 | -1) {
+    const index = inserts.findIndex((insert) => insert.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= inserts.length) return;
+    const next = [...inserts];
+    [next[index], next[target]] = [next[target], next[index]];
+    commit(next);
+  }
+  function see(insert: ReelsInsert) {
+    reelsCardSelection.set(insertPartId(insert.id));
+    reelsPreviewSeek.set(insert.start);
+  }
+  async function upload(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    message = "";
+    uploading = true;
+    try {
+      const body = await uploadContentAsset(contentId, file, { failure: "Gambar gagal diunggah.", limits: (ready) => uploadLimitError([ready]) });
+      dispatch("asset", body.asset);
+      choose(body.asset);
+      message = body.reused ? "Gambar ini sudah ada di konten, dipakai sebagai sisipan." : "Gambar terunggah.";
+    } catch (error) {
+      message = error instanceof Error ? error.message : "Gambar gagal diunggah.";
+    } finally {
+      uploading = false;
+      input.value = "";
+    }
+  }
+</script>
+
+<section class="ins-section" data-task="sisipan" aria-labelledby="reels-inserts-heading">
+  <div class="ins-heading"><h3 id="reels-inserts-heading">Sisipan gambar</h3><span class="text-muted-foreground text-xs tabular-nums">{inserts.length}/{REELS_INSERT_MAX}</span></div>
+  <p class="text-muted-foreground text-xs">Foto yang muncul di atas video pada detik tertentu: tangkapan layar postingan, poster, atau wajah. Geser dan ubah ukurannya langsung di preview; detiknya di sini.</p>
+
+  {#each inserts as insert, index (insert.id)}
+    {@const asset = assetOf(insert.assetId)}
+    {@const issue = validateReelsInsert(insert, index, duration || undefined)}
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <article class="insert-row" class:is-selected={selectedId === insert.id} data-testid="insert-row" on:focusin={() => reelsCardSelection.set(insertPartId(insert.id))}>
+      <div class="insert-row__head">
+        {#if asset}<img src={thumb(asset)} alt="" class="insert-row__thumb" loading="lazy" />{:else}<span class="insert-row__thumb insert-row__thumb--missing"><Icon name="image" size={16} /></span>{/if}
+        <div class="min-w-0 flex-1">
+          <strong class="block truncate text-sm">{asset?.originalFilename || (asset ? "Gambar" : "Gambar tidak ada di konten ini")}</strong>
+          <span class="text-muted-foreground text-xs tabular-nums">Detik {seconds(insert.start)}{insert.duration === null ? " sampai akhir" : ` – ${seconds(insert.start + insert.duration)}`} · {insert.width} px</span>
+        </div>
+        <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} title="Lihat di preview" on:click={() => see(insert)}><Icon name="eye" size={13} />Lihat</button>
+      </div>
+      <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+        <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class={ui.input} min="0" max="180" step="0.1" value={insert.start} on:input={(e) => update(insert.id, { start: seconds(num(e)) })} /></label></div>
+        <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class={ui.input} min="0.1" max="180" step="0.1" disabled={insert.duration === null} value={insert.duration ?? 3} on:input={(e) => update(insert.id, { duration: seconds(num(e)) })} /></label></div>
+        <label class="ins-check col-span-12"><input type="checkbox" checked={insert.duration === null} on:change={(e) => update(insert.id, { duration: e.currentTarget.checked ? null : 3 })} />Sampai akhir video</label>
+        <div class="col-span-6"><label class="ins-label">Lebar (px)<input type="number" class={ui.input} min="80" max="1080" step="10" value={insert.width} on:input={(e) => update(insert.id, { width: Math.round(num(e)) })} /></label></div>
+        <div class="col-span-6"><label class="ins-label">Tinggi (px)<input type="number" class={ui.input} min="80" max="1920" step="10" disabled={insert.height === null} value={insert.height ?? Math.round(insert.width * 0.75)} on:input={(e) => update(insert.id, { height: Math.round(num(e)) })} /></label></div>
+        <label class="ins-check col-span-12"><input type="checkbox" checked={insert.height === null} on:change={(e) => update(insert.id, { height: e.currentTarget.checked ? null : Math.round(insert.width * 0.75) })} />Tinggi mengikuti gambar</label>
+        <details class="ins-details col-span-12" data-task-adv>
+          <summary>Posisi &amp; gaya</summary>
+          <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+            <div class="col-span-6"><label class="ins-label">Geser horizontal (px)<input type="number" class={ui.input} min="-1080" max="1080" step="10" value={insert.x} on:input={(e) => update(insert.id, { x: Math.round(num(e)) })} /></label></div>
+            <div class="col-span-6"><label class="ins-label">Jarak atas (px)<input type="number" class={ui.input} min="-1920" max="1920" step="10" value={insert.y} on:input={(e) => update(insert.id, { y: Math.round(num(e)) })} /></label></div>
+            <div class="col-span-6"><label class="ins-label">Radius (px)<input type="number" class={ui.input} min="0" max="200" step="2" value={insert.radius} on:input={(e) => update(insert.id, { radius: Math.round(num(e)) })} /></label></div>
+            <label class="ins-check col-span-6"><input type="checkbox" checked={insert.shadow} on:change={(e) => update(insert.id, { shadow: e.currentTarget.checked })} />Bayangan</label>
+            <label class="ins-check col-span-12"><input type="checkbox" checked={insert.fade} on:change={(e) => update(insert.id, { fade: e.currentTarget.checked })} />Muncul dan hilang memudar</label>
+          </div>
+        </details>
+      </div>
+      {#if issue}<p class="text-destructive text-xs" role="alert">{issue}</p>{/if}
+      <div class="insert-row__actions">
+        <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => (picking = insert.id)}>Ganti gambar</button>
+        {#if inserts.length > 1}
+          <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={index === 0} title="Digambar di bawah sisipan sebelumnya" on:click={() => reorder(insert.id, -1)}>Ke belakang</button>
+          <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={index === inserts.length - 1} title="Digambar di atas sisipan berikutnya" on:click={() => reorder(insert.id, 1)}>Ke depan</button>
+        {/if}
+        <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "ms-auto text-destructive" })} data-testid="remove-insert" on:click={() => remove(insert.id)}><Icon name="trash" size={13} />Hapus</button>
+      </div>
+    </article>
+  {/each}
+
+  {#if picking !== false}
+    <div class="insert-picker" role="group" aria-labelledby="insert-picker-heading">
+      <div class="ins-heading"><h4 id="insert-picker-heading" class="text-sm font-semibold">{typeof picking === "string" ? "Ganti dengan" : "Pilih gambar"}</h4><button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => (picking = false)}>Batal</button></div>
+      {#if images.length}
+        <div class="asset-choices">
+          {#each images as asset (asset.id)}
+            <button type="button" class="choice" data-testid="insert-choice" on:click={() => choose(asset)}>
+              <img src={thumb(asset)} alt="" class="choice__thumb" loading="lazy" />
+              <span class="min-w-0 flex-1"><strong>{asset.originalFilename || asset.id}</strong><small>{asset.width ? `${asset.width}×${asset.height}` : "Gambar"}</small></span>
+            </button>
+          {/each}
+        </div>
+      {:else}<p class="text-muted-foreground text-xs">Belum ada gambar di konten ini. Unggah satu di bawah.</p>{/if}
+      <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0 justify-self-start" })}>
+        <Icon name="upload" size={14} />{uploading ? "Mengunggah…" : "Unggah gambar"}
+        <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" disabled={uploading} on:change={upload} />
+      </label>
+    </div>
+  {:else}
+    <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} data-testid="add-insert" disabled={inserts.length >= REELS_INSERT_MAX} on:click={() => (picking = true)}>
+      <Icon name="plus" size={14} />Tambah gambar
+    </button>
+  {/if}
+  {#if message}<p class="text-muted-foreground text-xs" role="status">{message}</p>{/if}
+  {#if inserts.length >= REELS_INSERT_MAX}<p class="text-muted-foreground text-xs">Sudah {REELS_INSERT_MAX} sisipan, yang paling banyak untuk satu reel.</p>{/if}
+</section>
+
+<style>
+  .insert-row { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--border); border-radius: .75rem; }
+  .insert-row.is-selected { border-color: color-mix(in oklab, var(--primary) 60%, var(--border)); box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent); }
+  .insert-row__head { display: flex; align-items: center; gap: .6rem; }
+  .insert-row__thumb { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .5rem; object-fit: cover; background: var(--muted); }
+  .insert-row__thumb--missing { display: grid; place-items: center; color: var(--muted-foreground); border: 1px dashed var(--border); }
+  .insert-row__actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .insert-picker { display: grid; gap: .6rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
+  .asset-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .choice__thumb { flex: none; width: 2.25rem; height: 2.25rem; border-radius: .4rem; object-fit: cover; background: var(--muted); }
+</style>

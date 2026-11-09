@@ -4,12 +4,12 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, validateReelsCard, cardLeft } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, type ReelsInsert } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
-  import { REELS_CARD_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, onCanvas, reelsCardSelection, type ReelsCardPart } from "$lib/card-reels-edit";
+  import { REELS_CARD_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, insertIdOf, insertPartId, insertSizeSpec, mediaAspectOf, onCanvas, reelsCardSelection, reelsPreviewSeek, reelsPreviewTime, type ReelsCardPart } from "$lib/card-reels-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -18,6 +18,8 @@
   import VideoBackdrop from "./VideoBackdrop.svelte";
   export let config: Record<string, any>;
   export let asset: any = null;
+  /** The content's media: the inserts' images are looked up here. */
+  export let assets: any[] = [];
   export let showSafeZone = false;
   const dispatch = createEventDispatcher();
   let iframe: HTMLIFrameElement;
@@ -35,7 +37,10 @@
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
   $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
   $: validationIssue = validateReelsCard(c, duration);
-  $: html = validationIssue ? "" : renderReelsCardHtml(c, "all", brandRenderAssets($workspaceBrand), { hitTargets: true });
+  // Sisipan gambar: the content's images by asset id, drawn by the same HTML the render captures.
+  $: inserts = reelsInserts(c) as ReelsInsert[];
+  $: insertImages = Object.fromEntries((assets || []).filter((item) => item?.type === "image" && item.storageKey).map((item) => [item.id, `/api/storage/${item.storageKey}`]));
+  $: html = validationIssue ? "" : renderReelsCardHtml(c, "all", { ...brandRenderAssets($workspaceBrand), insertImages }, { hitTargets: true });
   // The frame keeps its document (liveDocument); the attribute only carries the first one.
   let srcdoc: string | undefined;
   $: if (srcdoc === undefined) srcdoc = html;
@@ -43,16 +48,23 @@
   $: dispatch('validation', issue);
   $: visible = reelsCardShown(c, time, duration);
   $: if (iframe && visible !== undefined) setCardVisibility(visible);
+  $: insertShown = Object.fromEntries(inserts.map((insert) => [insert.id, reelsInsertShown(insert, time, duration)]));
+  $: if (iframe && insertShown) setInsertVisibility();
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
   // Preview sound follows this device; the rendered file always keeps its audio.
   $: if (video) video.muted = $previewMuted;
+  // The Sisipan gambar panel: "Lihat" shows an insert's first second; a new insert starts at the playhead.
+  $: if ($reelsPreviewSeek !== null) { seek($reelsPreviewSeek); reelsPreviewSeek.set(null); }
+  $: reelsPreviewTime.set(time);
 
   // Dragging: live values while a pointer is down, committed to config on release.
-  type DragKind = "card" | "logo" | "media";
-  let drag: { kind: DragKind; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; moved: boolean } | null = null;
+  type DragKind = "card" | "logo" | "media" | "insert";
+  let drag: { kind: DragKind; id?: string; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; moved: boolean } | null = null;
   let live: Record<string, number> = {};
-  let cardBox: { left: number; top: number; width: number; height: number } | null = null;
-  let logoBox: { left: number; top: number; width: number; height: number } | null = null;
+  type Box = { left: number; top: number; width: number; height: number };
+  let cardBox: Box | null = null;
+  let logoBox: Box | null = null;
+  let insertBoxes: Record<string, Box> = {};
   // The video box as ffmpeg draws it (fit or fill a canvas box times the scale, centred, offset; not
   // cropped to that box). Media width / height comes from the file once it loads.
   let mediaAspect = 0;
@@ -64,8 +76,27 @@
     const card = iframe?.contentDocument?.getElementById('reels-card');
     if (card) card.style.visibility = show ? 'visible' : 'hidden';
   }
-  function box(el: HTMLElement | null | undefined) {
-    if (!el || !el.children.length) return null;
+  /** Each insert at this second: fading ones change opacity (as the render does), the others switch. */
+  function setInsertVisibility() {
+    const doc = iframe?.contentDocument;
+    if (!doc) return;
+    for (const insert of inserts) {
+      const el = doc.getElementById(`reels-insert-${insert.id}`);
+      if (!el) continue;
+      const shown = insertShown[insert.id];
+      if (insert.fade) {
+        el.style.transition = playing ? `opacity ${REELS_INSERT_FADE}s linear` : "none";
+        el.style.visibility = "visible";
+        el.style.opacity = shown ? "1" : "0";
+      } else {
+        el.style.transition = "none";
+        el.style.opacity = "1";
+        el.style.visibility = shown ? "visible" : "hidden";
+      }
+    }
+  }
+  function box(el: Element | null | undefined, requireChildren = true) {
+    if (!el || (requireChildren && !el.children.length)) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, width: r.width, height: r.height };
   }
@@ -73,6 +104,12 @@
     const doc = iframe?.contentDocument;
     cardBox = box(doc?.getElementById('reels-card'));
     logoBox = box(doc?.getElementById('reels-logo'));
+    const boxes: Record<string, Box> = {};
+    for (const insert of inserts) {
+      const b = box(doc?.getElementById(`reels-insert-${insert.id}`), false);
+      if (b) boxes[insert.id] = b;
+    }
+    insertBoxes = boxes;
   }
   async function loaded() {
     const doc = iframe.contentDocument;
@@ -85,6 +122,7 @@
       if (doc !== iframe.contentDocument) return;
       layoutIssue = reelsCardOverflow(doc) || '';
       setCardVisibility(reelsCardShown(c, time, duration));
+      setInsertVisibility();
       measure();
     } catch { layoutIssue = 'Logo, footer, atau font gagal dimuat. Periksa gambar branding.'; }
   }
@@ -105,20 +143,30 @@
   const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)));
   /** Snap to the canvas centre line when within a few export pixels. */
   const SNAP = 14;
+  const insertOf = (id: string | undefined) => inserts.find((insert) => insert.id === id);
+  /** Writes one insert's fields into the config (the inserts list stays in order). */
+  function commitInsert(id: string, patch: Partial<ReelsInsert>) {
+    dispatch('change', { ...config, inserts: inserts.map((insert) => (insert.id === id ? { ...insert, ...patch } : insert)) });
+  }
+  /** An insert stays at least 80 px on the canvas (validateReelsInsert). */
+  const insertRange = (insert: ReelsInsert) => ({ minX: 80 - insert.width, maxX: 1000, minY: 80 - (insert.height ?? insertBoxes[insert.id]?.height ?? 80), maxY: 1840 });
 
-  function startDrag(event: PointerEvent, kind: DragKind) {
+  function startDrag(event: PointerEvent, kind: DragKind, id?: string) {
     if (event.button !== 0 || !stage) return;
     // A press on the video selects it; outside the drawn video (the backdrop) it clears the selection.
     // The panel follows on release (pressTask), so a click on the card's title opens Judul.
     if (kind === "media") select(inside(event, mediaVisible) ? "media" : null, false);
-    else select(kind, false);
-    // Touch on the video area scrolls the page; only the card and logo grab touch.
+    else if (kind === "insert" && id) select(insertPartId(id), false);
+    else select(kind as ReelsCardPart, false);
+    // Touch on the video area scrolls the page; only the card, logo and inserts grab touch.
     if (kind === "media" && event.pointerType === "touch") { pressTask(event, kind, false); return; }
     const rect = stage.getBoundingClientRect();
+    const insert = kind === "insert" ? insertOf(id) : undefined;
     const from: Record<string, number> = kind === "card" ? { cardX: c.cardX, cardBottom: c.cardBottom }
       : kind === "logo" ? { logoX: c.logoX, logoTop: c.logoTop }
+      : kind === "insert" ? { x: insert?.x ?? 0, y: insert?.y ?? 0 }
       : { mediaOffsetX: c.mediaOffsetX, mediaOffsetY: c.mediaOffsetY };
-    drag = { kind, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from, moved: false };
+    drag = { kind, id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     event.preventDefault();
   }
@@ -149,6 +197,18 @@
       const logo = doc?.getElementById('reels-logo');
       if (logo) { logo.style.left = `${base + logoX}px`; logo.style.top = `${logoTop}px`; }
       logoBox = { ...logoBox, left: base + logoX, top: logoTop };
+    } else if (drag.kind === "insert" && drag.id) {
+      const insert = insertOf(drag.id);
+      const b = insertBoxes[drag.id];
+      if (!insert || !b) return;
+      const range = insertRange(insert);
+      let x = clamp(drag.from.x + dx, range.minX, range.maxX);
+      let y = clamp(drag.from.y + dy, range.minY, range.maxY);
+      if (Math.abs(x + insert.width / 2 - 540) < SNAP) x = Math.round(540 - insert.width / 2);
+      live = { x, y };
+      const el = doc?.getElementById(`reels-insert-${drag.id}`);
+      if (el) { el.style.left = `${x}px`; el.style.top = `${y}px`; }
+      insertBoxes = { ...insertBoxes, [drag.id]: { ...b, left: x, top: y } };
     } else if (drag.kind === "media") {
       let mediaOffsetX = clamp(drag.from.mediaOffsetX + dx, -1080, 1080);
       let mediaOffsetY = clamp(drag.from.mediaOffsetY + dy, -1920, 1920);
@@ -164,11 +224,14 @@
     const next = live;
     drag = null;
     live = {};
-    if (moved) dispatch('change', { ...config, ...next });
+    if (moved) {
+      if (pressed.kind === "insert" && pressed.id) commitInsert(pressed.id, { x: next.x, y: next.y });
+      else dispatch('change', { ...config, ...next });
+    }
     if (event.type === "pointerup") pressTask(event, pressed.kind, pressed.moved);
   }
   /** Arrow keys nudge the focused layer: 10 px, or 1 px with Alt. */
-  function nudge(event: KeyboardEvent, kind: DragKind) {
+  function nudge(event: KeyboardEvent, kind: DragKind, id?: string) {
     const step = event.altKey ? 1 : 10;
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!dir) return;
@@ -185,27 +248,39 @@
       dispatch('change', { ...config,
         logoX: clamp(c.logoX + dx, Math.max(-500, -base), Math.min(500, 1080 - width - base)),
         logoTop: clamp(c.logoTop + dy, 0, Math.min(1700, 1920 - (logoBox?.height || 0))) });
+    } else if (kind === "insert" && id) {
+      const insert = insertOf(id);
+      if (!insert) return;
+      const range = insertRange(insert);
+      commitInsert(id, { x: clamp(insert.x + dx, range.minX, range.maxX), y: clamp(insert.y + dy, range.minY, range.maxY) });
     }
   }
 
   // Selection + resize: click an element (or focus its inspector field) to select it, then drag a
   // corner handle, use −/+ in the bar under the preview, or press + / − on the focused element.
-  // Sizes are the config keys the inspector edits (card width, logo width, video scale).
+  // Sizes are the config keys the inspector edits (card width, logo width, video scale, an insert's width).
   $: selected = $reelsCardSelection;
+  $: selectedInsert = insertOf(insertIdOf(selected) ?? undefined);
   $: logoAspect = logoBox && logoBox.width > 0 ? logoBox.height / logoBox.width : 0;
-  $: specFor = (part: ReelsCardPart): SizeSpec => cardReelsSizeSpec(REELS_CARD_SIZES, c, part, logoAspect);
+  $: specFor = (part: ReelsCardPart): SizeSpec => {
+    const insert = insertOf(insertIdOf(part) ?? undefined);
+    return insert ? insertSizeSpec(insert) : cardReelsSizeSpec(REELS_CARD_SIZES, c, part as "card" | "logo" | "media", logoAspect);
+  };
+  /** The current size of a part: the insert's width, else the config key. */
+  const sizeOf = (part: ReelsCardPart, spec: SizeSpec) => { const insert = insertOf(insertIdOf(part) ?? undefined); return insert ? insert.width : Number(c[spec.key]); };
   $: selSpec = selected ? specFor(selected) : null;
-  $: selValue = selSpec ? Number(live[selSpec.key] ?? c[selSpec.key]) : 0;
+  $: selValue = selSpec && selected ? Number(live[selSpec.key] ?? sizeOf(selected, selSpec)) : 0;
   $: mediaVisible = asset ? onCanvas(mediaBox) : null;
-  $: selBox = selected === "card" ? (visible ? cardBox : null) : selected === "logo" ? logoBox : selected === "media" ? mediaVisible : null;
+  $: selBox = selected === "card" ? (visible ? cardBox : null) : selected === "logo" ? logoBox : selected === "media" ? mediaVisible
+    : selectedInsert ? (insertShown[selectedInsert.id] ? insertBoxes[selectedInsert.id] ?? null : null) : null;
   const select = (part: ReelsCardPart | null, request = true) => { reelsCardSelection.set(part); if (part && request) requestPartTask(stage, part); };
   /**
    * The panel for a press: a click opens what is drawn under the pointer (the card's title, badge,
    * credit…), a drag the dragged layer's task; the backdrop outside the video opens nothing.
    */
   const pressTask = (event: PointerEvent, kind: DragKind, moved: boolean) =>
-    requestTaskAt(stage, moved ? [] : [iframe], event, kind !== "media" || $reelsCardSelection === "media" ? kind : "");
-  const inside = (event: PointerEvent, b: { left: number; top: number; width: number; height: number } | null) => {
+    requestTaskAt(stage, moved ? [] : [iframe], event, kind === "insert" ? "insert" : kind !== "media" || $reelsCardSelection === "media" ? kind : "");
+  const inside = (event: PointerEvent, b: Box | null) => {
     if (!b || !stage) return false;
     const rect = stage.getBoundingClientRect(), k = 1080 / rect.width;
     const x = (event.clientX - rect.left) * k, y = (event.clientY - rect.top) * k;
@@ -215,7 +290,11 @@
   /** Write a size straight into the overlay document so the preview follows the pointer, then re-measure. */
   function applyLiveSize(part: ReelsCardPart, value: number) {
     const doc = iframe?.contentDocument;
-    if (part === "card") {
+    const insertId = insertIdOf(part);
+    if (insertId) {
+      const el = doc?.getElementById(`reels-insert-${insertId}`);
+      if (el) el.style.width = `${value}px`;
+    } else if (part === "card") {
       const el = doc?.getElementById('reels-card');
       if (el) { el.style.width = `${value}px`; el.style.left = `${cardLeft({ ...c, cardWidth: value })}px`; }
     } else if (part === "logo") {
@@ -228,7 +307,7 @@
   let resize: (CornerResize & { part: ReelsCardPart; spec: SizeSpec }) | null = null;
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !stage || !selected || !selSpec || !selBox) return;
-    resize = { ...cornerResizeStart(event, stage, selBox, Number(c[selSpec.key])), part: selected, spec: selSpec };
+    resize = { ...cornerResizeStart(event, stage, selBox, sizeOf(selected, selSpec)), part: selected, spec: selSpec };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -242,15 +321,22 @@
   function endResize(event: PointerEvent) {
     if (!resize || event.pointerId !== resize.pointerId) return;
     const next = live;
+    const part = resize.part;
     resize = null;
     live = {};
-    if (Object.keys(next).length) dispatch("change", { ...config, ...next });
+    if (!Object.keys(next).length) return;
+    const insertId = insertIdOf(part);
+    if (insertId) commitInsert(insertId, { width: next.width });
+    else dispatch("change", { ...config, ...next });
   }
   /** −/+ in the selection bar and the + / − keys on a focused element. */
   function stepSize(part: ReelsCardPart, direction: 1 | -1) {
     const spec = specFor(part);
-    const next = cardReelsStepValue(spec, Number(c[spec.key]), direction);
-    if (next !== null) dispatch("change", { ...config, [spec.key]: next });
+    const next = cardReelsStepValue(spec, sizeOf(part, spec), direction);
+    if (next === null) return;
+    const insertId = insertIdOf(part);
+    if (insertId) commitInsert(insertId, { width: next });
+    else dispatch("change", { ...config, [spec.key]: next });
   }
   function keySize(event: KeyboardEvent, part: ReelsCardPart) {
     const direction = sizeKeyDirection(event);
@@ -304,7 +390,7 @@
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video atau foto untuk Reels</div>{/if}
     </div>
-    <iframe bind:this={iframe} title="Preview Reels Card" sandbox="allow-same-origin" {srcdoc} use:liveDocument={{ html, onupdate: () => { setCardVisibility(visible); loaded(); } }} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
+    <iframe bind:this={iframe} title="Preview Reels Card" sandbox="allow-same-origin" {srcdoc} use:liveDocument={{ html, onupdate: () => { setCardVisibility(visible); setInsertVisibility(); loaded(); } }} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
     {#if asset}
       <!-- svelte-ignore a11y-no-static-element-interactions -->
       <div class="drag-media" class:is-dragging={drag?.kind === 'media'} title="Geser untuk memindahkan video"
@@ -315,6 +401,15 @@
         style="left:{logoBox.left}px;top:{logoBox.top}px;width:{logoBox.width}px;height:{logoBox.height}px"
         on:pointerdown={e => startDrag(e, 'logo')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'logo'); keySize(e, 'logo'); }} on:focus={() => select('logo')}></button>
     {/if}
+    {#each inserts as insert (insert.id)}
+      {#if insertBoxes[insert.id] && insertShown[insert.id] && !validationIssue}
+        <button type="button" class="drag-layer drag-layer--insert" data-testid="insert-layer" class:is-dragging={drag?.kind === 'insert' && drag?.id === insert.id} class:is-selected={selected === insertPartId(insert.id)} aria-label="Geser sisipan gambar. Panah untuk memindahkan, + atau − untuk mengubah lebar."
+          style="left:{insertBoxes[insert.id].left}px;top:{insertBoxes[insert.id].top}px;width:{insertBoxes[insert.id].width}px;height:{insertBoxes[insert.id].height}px;border-radius:{insert.radius}px"
+          on:pointerdown={e => startDrag(e, 'insert', insert.id)} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'insert', insert.id); keySize(e, insertPartId(insert.id)); }} on:focus={() => select(insertPartId(insert.id))}>
+          <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser gambar</span>
+        </button>
+      {/if}
+    {/each}
     {#if cardBox && visible && !validationIssue}
       <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'card'} class:is-selected={selected === 'card'} aria-label="Geser kartu. Panah untuk memindahkan, + atau − untuk mengubah lebar."
         style="left:{cardBox.left}px;top:{cardBox.top}px;width:{cardBox.width}px;height:{cardBox.height}px;border-radius:{c.cardRadius}px"
@@ -322,7 +417,7 @@
         <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser kartu</span>
       </button>
     {/if}
-    {#if drag?.moved && (drag.kind === 'card' || drag.kind === 'logo')}<div class="center-guide" aria-hidden="true"></div>{/if}
+    {#if drag?.moved && (drag.kind === 'card' || drag.kind === 'logo' || drag.kind === 'insert')}<div class="center-guide" aria-hidden="true"></div>{/if}
     {#if selected && selBox && !validationIssue && !drag?.moved}
       <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={!!resize} halo
         onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
@@ -345,7 +440,7 @@
   </div>
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
-      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
+      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : selectedInsert && !insertShown[selectedInsert.id] ? `Sisipan muncul di detik ${selectedInsert.start}` : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
   {/if}
   {#if issue}<p role="alert" class="text-destructive text-sm mb-0">{issue}</p>{/if}
 

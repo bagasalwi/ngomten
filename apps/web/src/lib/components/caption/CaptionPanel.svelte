@@ -8,6 +8,7 @@
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@mokusocial/caption-engine/src/content-types";
+  import { DEFAULT_WORK_KINDS, type WorkKindId } from "@mokusocial/caption-engine/src/work-kinds";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
@@ -83,7 +84,7 @@
     lastStatus = status;
   });
 
-  const identityTypeLabel: Record<string, string> ={ anime: "Anime", film: "Film", general: "Berita / topik umum" };
+  const identityTypeLabel: Record<string, string> = Object.fromEntries(Object.values(DEFAULT_WORK_KINDS).map((kind) => [kind.id, kind.label]));
   // AI and fan content show it on the folded card too (resmi does not need saying).
   const contentOriginLabel = $derived(panel.origin && panel.origin !== "resmi" ? CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.label ?? "" : "");
   const contentTypeLabel = $derived(panel.contentType ? DEFAULT_CONTENT_TYPES[panel.contentType].label : "");
@@ -102,6 +103,8 @@
     : []);
   const savedNotes = $derived(panel.savedStyle?.notes ? (panel.savedStyle.notes.length > 80 ? `${panel.savedStyle.notes.slice(0, 80)}…` : panel.savedStyle.notes) : "");
   const captionMeta = $derived((currentCaption?.generationMetadata || null) as any);
+  // The kind the current caption was written as when Identitas did not say (detected from the texts).
+  const detectedKind = $derived(captionMeta?.workKind?.source === "detected" && !panel.identity.title?.trim() ? DEFAULT_WORK_KINDS[captionMeta.workKind.id as WorkKindId]?.label ?? "" : "");
   // A content's first caption: three options were written and one kept automatically (the worker's autoPick).
   const autoPick = $derived(captionMeta?.autoPick ? { reason: String(captionMeta.autoPick.reason || "").trim() } : null);
   const fromOption = $derived(captionMeta?.variant
@@ -120,7 +123,7 @@
     return originLabel[status || ""]?.label || "Tidak terverifikasi";
   }
   const factRows = $derived(captionMeta?.metadataProvenance
-    ? ([["title", "Anime/Film"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
+    ? ([["title", "Judul karya"], ["studio", "Studio"], ["genreStatus", "Genre/Status"], ["release", "Release"], ["copyright", "Hak cipta"]] as const).map(([key, label]) => {
         const p = captionMeta.metadataProvenance[key] || {};
         const value = key === "copyright" ? String(p.value || "").split(" | ").join(", ") : p.value;
         // An unknown field is left out of the caption (no "Tidak terverifikasi" line).
@@ -172,11 +175,12 @@
     <details class="details-card identity-card group" bind:open={panel.identityOpen}>
       <summary>
         <Icon name="chevron-right" size={15} class="shrink-0 transition-transform group-open:rotate-90" />
-        <span class="identity-card__label">Identitas Anime / Film</span>
+        <span class="identity-card__label">Identitas karya</span>
         <span class="identity-card__summary" class:is-empty={!panel.identity.title?.trim()}>{identitySummary}</span>
       </summary>
       <div class="grid gap-4 px-3 pb-3">
         <WorkIdentityFields bind:value={panel.identity} legend={false} disabled={panel.identitySaving || panel.generating} />
+        {#if detectedKind}<p class="text-muted-foreground mt-2 text-xs" data-testid="detected-kind">Caption terakhir ditulis sebagai <strong class="text-foreground font-medium">{detectedKind}</strong>, ditebak dari teksnya. Isi Identitas bila keliru.</p>{/if}
         <!-- Tipe konten: the headline pattern, caption rules and the design's tagline (presets on Profil caption). -->
         <div class="grid gap-1.5">
           <Label for="caption-type">Tipe konten</Label>

@@ -42,7 +42,8 @@ describe("Tipe konten", () => {
     const brand = { category: "Know Your Culture" };
     expect(configForIdentity({ category: "Know Your Culture" }, "anime", brand)).toEqual({ category: "Know Your Culture, Anime" });
     expect(configForIdentity({ category: "Know Your Culture, Anime" }, "film", brand)).toEqual({ category: "Know Your Culture, Film" });
-    expect(configForIdentity({ category: "Know Your Culture, Series" }, "anime", brand)).toBeNull();
+    // "Series" is the series kind's badge now (a default); a category someone typed stays.
+    expect(configForIdentity({ category: "Know Your Culture, Edisi Khusus" }, "anime", brand)).toBeNull();
     expect(configForIdentity({ category: "Know Your Culture, Anime" }, "anime", brand)).toBeNull();
   });
 });

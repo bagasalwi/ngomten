@@ -13,6 +13,6 @@ export const load: PageServerLoad = async ({ locals }) => {
     .orderBy(asc(schema.captionProfiles.createdAt), asc(schema.captionProfiles.id));
   // "Ingat gaya ini": the caption panel's remembered tones, length and notes (shown and editable here).
   // Tipe konten presets and the style rules (banned phrases, approved examples), per workspace.
-  const { presets, rules } = await workspaceCaptionRules(workspace.id);
-  return { profiles, captionStyle: await loadCaptionStyle(workspace.id), presets, rules, defaultBanned: [...DEFAULT_BANNED_PHRASES] };
+  const { presets, kinds, rules } = await workspaceCaptionRules(workspace.id);
+  return { profiles, captionStyle: await loadCaptionStyle(workspace.id), presets, kinds, rules, defaultBanned: [...DEFAULT_BANNED_PHRASES] };
 };

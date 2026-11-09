@@ -56,8 +56,15 @@ import {
   type EditorialVariantRecord,
 } from "./editorial-rules";
 import { matchFranchiseCopyright, type FranchiseCopyright } from "./franchise-copyright";
+import { DEFAULT_WORK_KINDS, kindHasDataBlock, resolveWorkKind, workKindInstruction, workKindPreset, type WorkKindId } from "./work-kinds";
 
 export type { CaptionAiConfig };
+
+/** The context a caption is written from when the content has none (neutral: not every content is an anime). */
+const DEFAULT_CONTEXT = "Kabar budaya pop terbaru";
+/** Hashtags per caption: five is the house rule; up to eight when a kind asks for more (an artist's Japanese name, a campaign tag). */
+export const HASHTAG_MIN = 5;
+export const HASHTAG_MAX = 8;
 export * from "./facts";
 export * from "./research";
 export * from "./tags";
@@ -71,6 +78,7 @@ export * from "./content-types";
 export * from "./style-rules";
 export * from "./editorial-rules";
 export * from "./franchise-copyright";
+export * from "./work-kinds";
 
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
@@ -310,7 +318,7 @@ export function parseWebGrounding(data: any): WebGrounding | undefined {
  * Strict validator for a structured caption. `disclaimer` is the profile's closing line; when
  * given, the caption must carry exactly that line.
  */
-export function validateStructuredCaption(caption: StructuredCaption, options: { disclaimer?: string | null } = {}): ValidationResult {
+export function validateStructuredCaption(caption: StructuredCaption, options: { disclaimer?: string | null; kind?: WorkKindId | null } = {}): ValidationResult {
   const errors: string[] = [];
 
   // 1. Headline
@@ -331,8 +339,8 @@ export function validateStructuredCaption(caption: StructuredCaption, options: {
     errors.push("Body must not contain forbidden phrase 'Secara Analitis'");
   }
 
-  // 4. Metadata
-  if (!caption.metadata.title) {
+  // 4. Metadata (the data block belongs to anime and film; the other kinds have none)
+  if (!caption.metadata.title && kindHasDataBlock(options.kind)) {
     errors.push("Metadata title is required");
   }
 
@@ -353,9 +361,10 @@ export function validateStructuredCaption(caption: StructuredCaption, options: {
     );
   }
 
-  // 6. Hashtags: Exactly 5, all lowercase
-  if (!Array.isArray(caption.hashtags) || caption.hashtags.length !== 5) {
-    errors.push(`Must have exactly 5 hashtags (found ${caption.hashtags?.length || 0})`);
+  // 6. Hashtags: 5 to 8 (five is the house rule; a music or game caption may add the artist's
+  // Japanese name or a campaign tag), all lowercase, no spaces. Japanese and Korean letters are fine.
+  if (!Array.isArray(caption.hashtags) || caption.hashtags.length < HASHTAG_MIN || caption.hashtags.length > HASHTAG_MAX) {
+    errors.push(`Must have ${HASHTAG_MIN} to ${HASHTAG_MAX} hashtags (found ${caption.hashtags?.length || 0})`);
   }
   if (Array.isArray(caption.hashtags)) {
     for (const tag of caption.hashtags) {
@@ -487,6 +496,8 @@ export interface CaptionGenerationReport {
   tags: CaptionTag[];
   /** `tags` joined in template category format, e.g. "Know Your Culture, Anime". */
   category: string;
+  /** The kind the caption was written as (work-kinds.ts): from Identitas, or guessed from the texts. */
+  workKind?: { id: WorkKindId; source: "identity" | "detected" } | null;
   /** The editorial bans in force, the retries they caused and what was taken out (editorial-rules.ts). */
   editorial?: EditorialReport;
 }
@@ -537,6 +548,8 @@ export interface MetadataFillOptions {
   franchises?: readonly FranchiseCopyright[];
   /** Other names of the work (Identitas, the title hint) a preset or a web result may match. */
   workTitles?: Array<string | null | undefined>;
+  /** The kind the caption is written as; kinds without a data block get no metadata lines at all. */
+  kind?: WorkKindId | null;
 }
 
 /** First source URL of a grounded segment containing `value`, or undefined when no segment backs it.
@@ -603,8 +616,15 @@ export function enforceVerifiedMetadata(
   const warnings: FactWarning[] = [];
   const web = fill.webGrounding;
   const nonWork = facts.entityType && !WORK_ENTITY_TYPES.includes(facts.entityType) && facts.entityType !== "general";
+  // Music, game, series, a person, an event, a general topic: the caption has no data block, so
+  // every metadata line stays empty whatever the model wrote (Identitas' title is the subject, not "Anime/Film").
+  const noBlock = fill.kind !== undefined && !kindHasDataBlock(fill.kind);
   const provenance = {} as MetadataProvenance;
   const pick = (field: MetadataField, modelValue?: string): string => {
+    if (noBlock) {
+      provenance[field] = { status: "editorial_fallback", value: "", source: "omitted" };
+      return "";
+    }
     const verified = usableFact(facts[field]);
     const mv = modelValue?.trim();
     if (verified) {
@@ -778,19 +798,22 @@ export class CaptionEngine {
   private async prepareGeneration(input: CaptionGenerationInput) {
     const context = input.context || input.sourceText || "";
     const grounding = [context, input.sourceText ?? ""].join("\n");
-    const kbHit = await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "");
-    const hinted = input.titleHint ? await metadataResolver.resolveFacts(input.titleHint) : null;
+    // Jenis karya: Identitas first, else the texts' guess (a concert is music, not an anime to look up on MyAnimeList).
+    const work = resolveWorkKind(input.verifiedFacts?.entityType ?? null, input.titleHint, input.fallbackTitle, context, input.sourceText);
+    const dataBlock = kindHasDataBlock(work.kind);
+    const kbHit = dataBlock ? await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "") : null;
+    const hinted = dataBlock && input.titleHint ? await metadataResolver.resolveFacts(input.titleHint) : null;
     // Tier 2b: KB/Jikan lookup on the input title (content title / query). Jikan is title-scored,
     // so a news-style headline simply misses instead of matching a random show.
     const inputTitle = sanitizeInputTitle(input.fallbackTitle);
     const missingAny = (f: VerifiedFacts) => !usableFact(f.title) || !usableFact(f.studio) || !usableFact(f.genreStatus) || !usableFact(f.release);
     let facts = mergeFacts(input.verifiedFacts, hinted, kbHit);
-    if (inputTitle && missingAny(facts) && normalizeTitle(inputTitle) !== normalizeTitle(input.titleHint ?? "")) {
+    if (dataBlock && inputTitle && missingAny(facts) && normalizeTitle(inputTitle) !== normalizeTitle(input.titleHint ?? "")) {
       facts = mergeFacts(facts, await metadataResolver.resolveFacts(inputTitle));
     }
 
     // Tier 3: web research for still-empty fields (anime/film only, explicit titles only).
-    const isWork = !facts.entityType || WORK_ENTITY_TYPES.includes(facts.entityType);
+    const isWork = dataBlock && (!facts.entityType || WORK_ENTITY_TYPES.includes(facts.entityType));
     const researchTitle = usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? inputTitle;
     const needsResearch = !usableFact(facts.studio) || !usableFact(facts.genreStatus) || !usableFact(facts.release);
     let research: ResearchSummary | undefined;
@@ -813,10 +836,13 @@ export class CaptionEngine {
     }
 
     const editorialFallback = buildEditorialFallback(facts.entityType, researchTitle);
-    const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback, franchises, workTitles: [hintTitle] };
+    const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback, franchises, workTitles: [hintTitle], kind: work.kind };
+    // The badge follows the kind (a detected music news gets "Music" too; Identitas can change it).
+    const badgeKind = work.kind ?? facts.entityType;
     const extras = {
       research, researchFacts, editorialFallback,
-      tags: buildCaptionTags(facts.entityType, facts, input.brandCategory), category: formatCaptionCategory(facts.entityType, facts, input.brandCategory),
+      tags: buildCaptionTags(badgeKind, facts, input.brandCategory), category: formatCaptionCategory(badgeKind, facts, input.brandCategory),
+      workKind: work.kind ? { id: work.kind, source: work.source! } : null,
     };
     const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
     return { grounding, facts, fill, extras, useAI, editorial: editorialCheckFor(input) };
@@ -825,8 +851,9 @@ export class CaptionEngine {
   /** One option from the AI's text: parsed, notes and English disclaimer out, metadata and copyright checked. */
   private checkedCaption(text: string, input: CaptionGenerationInput, facts: VerifiedFacts, grounding: string, fill: MetadataFillOptions, web: WebGrounding | undefined) {
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
-    const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
-    const parsed = this.withoutNotes(this.parseAICaption(text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), input);
+    const context = input.context || input.sourceText || DEFAULT_CONTEXT;
+    const kind = workKindPreset(fill.kind, input.kindPresets);
+    const parsed = this.withoutNotes(this.parseAICaption(text, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag, kindTags: kind?.hashtags, dataBlock: kindHasDataBlock(fill.kind) }), input);
     const checked = enforceVerifiedMetadata(parsed, facts, grounding, { ...fill, webGrounding: web });
     // A copyright suggestion that names an account ("© @akun") is never offered (Aturan redaksi).
     const editorial = editorialCheckFor(input);
@@ -1068,7 +1095,7 @@ export class CaptionEngine {
     const ai = await this.requestAIText(input, facts, fill, { editorial: editorialCheckFor(input) });
     if (!ai) return null;
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
-    const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
+    const context = input.context || input.sourceText || DEFAULT_CONTEXT;
     return { caption: this.parseAICaption(ai.content, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), webGrounding: ai.webGrounding };
   }
 
@@ -1103,11 +1130,15 @@ export class CaptionEngine {
 
     if (!apiKey) { if (extra.outcome) extra.outcome.failure = "error"; return null; }
 
-    const context = input.context || input.sourceText || "Karya anime populer dan eksplorasi narasi kultur";
+    const context = input.context || input.sourceText || DEFAULT_CONTEXT;
     const notes = [...new Set([input.additionalInstruction, input.customNotes].map((n) => n?.trim()).filter(Boolean))];
+    // Jenis karya: how this kind's caption is written, and whether it carries the data block.
+    const kind = fill.kind ?? facts.entityType ?? null;
+    const kindPreset = workKindPreset(kind, input.kindPresets);
+    const dataBlock = kindHasDataBlock(kind);
 
     // Every model: search first through the proxy, so facts come with sources.
-    const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? sliceText(context, 160), facts.entityType === "film" ? "film" : facts.entityType === "anime" ? "anime" : ""].filter(Boolean).join(" ");
+    const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? sliceText(context, 160), kind ? DEFAULT_WORK_KINDS[kind]?.searchHint ?? "" : ""].filter(Boolean).join(" ");
     // A retry reuses the first call's search (null: none ran or none found).
     const searched = extra.searched !== undefined ? extra.searched ?? undefined
       : searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
@@ -1125,9 +1156,11 @@ export class CaptionEngine {
       input.sourcePost ? "" : originInstruction(input.contentOrigin),
       // Tipe konten: the headline pattern and caption rules of Berita / Reupload adegan / Fan–AI.
       contentTypeInstruction(input.typePreset as ContentTypePreset | null | undefined),
-      formatFactsForPrompt(facts, { withEditorialBlock: !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched }),
+      // Jenis karya: music, game, series, a person, an event or a topic are written their own way, without the data block.
+      workKindInstruction(kindPreset),
+      formatFactsForPrompt(facts, { withEditorialBlock: dataBlock && !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched, dataBlock }),
       searched ? formatSearchResultsForPrompt(searched) : "",
-      !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
+      dataBlock && !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
       // Instructions, never caption text: withoutNoteEcho takes out any sentence that repeats them.
       notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",
       styleLine,
@@ -1181,7 +1214,7 @@ export class CaptionEngine {
     }
   }
 
-  private parseAICaption(raw: string, fallbackContext: string, options: { disclaimer: string; hashtag?: string }): StructuredCaption {
+  private parseAICaption(raw: string, fallbackContext: string, options: { disclaimer: string; hashtag?: string; kindTags?: string[]; dataBlock?: boolean }): StructuredCaption {
     const cleaned = normalizeCaptionText(raw.replace(/<think>[\s\S]*?<\/think>/gi, ""));
 
     // 1. Headline: the "## " line, else a short single-line first paragraph.
@@ -1195,15 +1228,17 @@ export class CaptionEngine {
     }
     if (!headline) headline = "KABAR KULTUR TERKINI";
 
-    // 2. Hashtags: exactly 5 lowercase
-    const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(/(?:^|\s)#[a-zA-Z0-9_]+/g) || [];
+    // 2. Hashtags: 5 to 8, lowercase; Japanese and Korean letters count (#ミレイ for an artist's name).
+    const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(/(?:^|\s)#[\p{L}\p{N}_]+/gu) || [];
     let hashtags = [...new Set(rawTags.map((t) => t.trim().toLowerCase()))];
-    // Filler when the model wrote fewer than 5: the workspace's own tag third (Mokultur: #mokultur).
-    const defaults = options.hashtag ? ["#anime", "#popculture", options.hashtag, "#kulturpop", "#update"] : ["#anime", "#popculture", "#kulturpop", "#update", "#berita"];
+    // Filler when the model wrote fewer than 5: the kind's tags (music: #jpop #musikjepang …), then
+    // the workspace's own tag (Mokultur: #mokultur), then the house tags.
+    const kindTags = options.kindTags?.length ? options.kindTags : ["#anime", "#popculture"];
+    const defaults = [...kindTags.slice(0, 2), ...(options.hashtag ? [options.hashtag] : []), ...kindTags.slice(2), "#popculture", "#kulturpop", "#update", "#berita"];
     for (const d of defaults) {
-      if (!hashtags.includes(d) && hashtags.length < 5) hashtags.push(d);
+      if (!hashtags.includes(d) && hashtags.length < HASHTAG_MIN) hashtags.push(d);
     }
-    hashtags = hashtags.slice(0, 5);
+    hashtags = hashtags.slice(0, HASHTAG_MAX);
 
     // 3. Metadata fields: anchored to line start so a "Studio:" mentioned mid-body never matches.
     const titleMatch = cleaned.match(/^Anime\/Film:\s*([^\n]+)/im);
@@ -1231,15 +1266,17 @@ export class CaptionEngine {
     const engagement = afterMeta[afterMeta.length - 1]
       || "Bagaimana pandanganmu tentang perkembangan ini? Tulis pendapatmu di kolom komentar.";
 
+    // A kind without a data block (music, game, …) keeps none of the lines the model may still have written.
+    const block = options.dataBlock !== false;
     const result: StructuredCaption = {
       headline: normalizeCaptionText(headline),
       hook: normalizeCaptionText(hook),
       body: normalizeCaptionText(body),
       metadata: {
-        title: titleMatch?.[1].trim() ?? "",
-        studio: studioMatch?.[1].trim() ?? "",
-        genreStatus: genreMatch?.[1].trim() ?? "",
-        release: releaseMatch?.[1].trim() ?? "",
+        title: block ? titleMatch?.[1].trim() ?? "" : "",
+        studio: block ? studioMatch?.[1].trim() ?? "" : "",
+        genreStatus: block ? genreMatch?.[1].trim() ?? "" : "",
+        release: block ? releaseMatch?.[1].trim() ?? "" : "",
       },
       engagement: normalizeCaptionText(engagement),
       copyright: copyrightLines.map((c) => normalizeCaptionText(c.trim())),
@@ -1281,36 +1318,34 @@ export class CaptionEngine {
     return `Kalau kamu pertama kali menonton ${title}, adegan atau momen mana yang paling membekas di ingatanmu?`;
   }
 
-  private generateHashtags(title: string, customNotes?: string, workspaceTag?: string): string[] {
+  private generateHashtags(title: string, customNotes?: string, workspaceTag?: string, kindTags: string[] = ["#animeclassic", "#filmanime"]): string[] {
     const cleanTitle = title
       .toLowerCase()
-      .replace(/[^a-z0-9]/g, "")
+      .replace(/[^\p{L}\p{N}]/gu, "")
       .slice(0, 15);
 
-    const tags = [
-      `#${cleanTitle || "anime"}`,
-      "#animeclassic",
-      "#filmanime",
-      "#popculture",
-      workspaceTag || "#update",
-    ];
-
-    // Ensure exactly 5, lowercase
-    return tags.slice(0, 5);
+    const tags: string[] = [];
+    for (const tag of [`#${cleanTitle || "kulturpop"}`, ...kindTags, "#popculture", workspaceTag || "#update", "#kulturpop", "#berita"]) {
+      if (tag && !tags.includes(tag) && tags.length < HASHTAG_MIN) tags.push(tag);
+    }
+    return tags;
   }
 
   /** Deterministic synthesis path (used when AI generation is disabled or fails).
    *  Subject is taken only from verified facts, never guessed from free-form context. */
   private generateDeterministic(input: CaptionGenerationInput, facts: VerifiedFacts): StructuredCaption {
-    const context = input.context || input.sourceText || "Karya anime klasik dan eksplorasi identitas diri";
+    const context = input.context || input.sourceText || DEFAULT_CONTEXT;
     const subjectTitle = usableFact(facts.title) ?? "karya ini";
     const customNotes = input.customNotes || input.additionalInstruction || "";
+    const work = resolveWorkKind(facts.entityType ?? null, input.titleHint, input.fallbackTitle, context, input.sourceText);
+    const kind = workKindPreset(work.kind, input.kindPresets);
+    const dataBlock = kindHasDataBlock(work.kind);
 
     const headline = this.generateHeadline(subjectTitle, context, customNotes);
     const hook = this.generateHook(subjectTitle, context, customNotes);
     const body = this.generateBody(subjectTitle, context, customNotes);
     const engagement = this.generateEngagement(subjectTitle, customNotes);
-    const hashtags = this.generateHashtags(subjectTitle, customNotes, input.brandHashtag);
+    const hashtags = this.generateHashtags(subjectTitle, customNotes, input.brandHashtag, kind?.hashtags);
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
 
     const result: StructuredCaption = {
@@ -1318,10 +1353,10 @@ export class CaptionEngine {
       hook: normalizeCaptionText(hook),
       body: normalizeCaptionText(body),
       metadata: {
-        title: usableFact(facts.title) ?? "",
-        studio: usableFact(facts.studio) ?? "",
-        genreStatus: usableFact(facts.genreStatus) ?? "",
-        release: usableFact(facts.release) ?? "",
+        title: dataBlock ? usableFact(facts.title) ?? "" : "",
+        studio: dataBlock ? usableFact(facts.studio) ?? "" : "",
+        genreStatus: dataBlock ? usableFact(facts.genreStatus) ?? "" : "",
+        release: dataBlock ? usableFact(facts.release) ?? "" : "",
       },
       engagement: normalizeCaptionText(engagement),
       copyright: (facts.copyright ?? []).map((c) => c.value).map(normalizeCaptionText),
@@ -1332,7 +1367,7 @@ export class CaptionEngine {
 
     result.renderedCaption = renderStructuredCaption(result);
 
-    const val = validateStructuredCaption(result, { disclaimer: profile.disclaimer });
+    const val = validateStructuredCaption(result, { disclaimer: profile.disclaimer, kind: work.kind });
     if (!val.isValid) {
       console.warn("Caption generated with validation notices:", val.errors);
     }

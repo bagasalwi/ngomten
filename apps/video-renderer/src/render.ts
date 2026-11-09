@@ -287,6 +287,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
     let layoutCapture: MusicLayoutCapture | null = null;
     let reelsCapture: ReelsDesignCapture | null = null;
+    // Reels Card: one transparent PNG per Sisipan gambar, inputs 3… of the encode.
+    let reelsInsertPngs: string[] = [];
     let layersCapture: LayersReelCapture | null = null;
     let cleanCapture: CleanReelCapture | null = null;
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
@@ -296,7 +298,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     if (isReelsCard(layoutStyle)) {
       const lease = await acquireRenderBrowser();
       try {
-        await captureReelsCard(lease.browser, config, storage, tmpOverlayPng, tmpCardPng, brandFiles);
+        reelsInsertPngs = await captureReelsCard(lease.browser, config, storage, tmpOverlayPng, tmpCardPng, brandFiles, { insertsDir: tmpDir, ownedAssets });
       } finally {
         await lease.release();
       }
@@ -370,7 +372,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       let args: string[] = ["-y"];
 
       if (isReelsCard(layoutStyle)) {
-        args = reelsCardFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpCardPng, tmpOut, config, mediaDuration, exportCrf, exportPreset);
+        args = reelsCardFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpCardPng, tmpOut, config, mediaDuration, exportCrf, exportPreset, reelsInsertPngs);
       } else if (isMusicLyrics(layoutStyle)) {
         args = await prepareMusicLyricsRender({ input: tmpMediaInput!, isVideo: isVideoMedia, overlay: tmpOverlayPng, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset });
       } else if (isMusicLayout(layoutStyle)) {

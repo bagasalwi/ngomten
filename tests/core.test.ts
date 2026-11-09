@@ -70,7 +70,7 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
     expect(val.isValid).toBe(false);
     expect(val.errors.some((e) => e.includes("Secara Analitis"))).toBe(true);
     expect(val.errors.some((e) => e.includes("Disclaimer must exactly match"))).toBe(true);
-    expect(val.errors.some((e) => e.includes("exactly 5 hashtags"))).toBe(true);
+    expect(val.errors.some((e) => e.includes("5 to 8 hashtags"))).toBe(true);
     expect(val.errors.some((e) => e.includes("all lowercase"))).toBe(true);
   });
 

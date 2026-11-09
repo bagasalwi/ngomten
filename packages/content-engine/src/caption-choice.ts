@@ -117,7 +117,7 @@ export async function chooseGenerationVariant(input: {
     renderedContent: caption.renderedCaption,
     generationMetadata: {
       trigger: request.trigger,
-      validation: validateStructuredCaption(caption, { disclaimer: report.disclaimer ?? caption.disclaimer }),
+      validation: validateStructuredCaption(caption, { disclaimer: report.disclaimer ?? caption.disclaimer, kind: report.workKind?.id ?? null }),
       factsUsed: report.factsUsed,
       factWarnings: variant.warnings ?? [],
       usedAI: report.usedAI,
@@ -132,6 +132,8 @@ export async function chooseGenerationVariant(input: {
       model: report.model,
       tags: report.tags,
       category: report.category,
+      // Jenis karya the options were written as (Identitas, or detected from the texts).
+      workKind: report.workKind ?? null,
       // Which run and option this version came from, and the style it was asked in.
       generationId: row.id,
       variant: { index, angle: variant.angle, of: variants.length },

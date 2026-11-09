@@ -57,3 +57,29 @@ test("actual MP4 preserves branding/audio and removes the card at frame 150", as
     console.log(`Reels export fixtures: ${directory}`);
   } finally { await browser.close(); }
 }, 180000);
+
+test("an insert is drawn only between its seconds, under the card and over the logo", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-insert-"));
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
+  try {
+    // A red 400×300 photo as the content's image, served by the capture's storage route.
+    const photo = join(directory, "photo.png");
+    await run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0xff0000:s=400x300:d=1", "-frames:v", "1", photo]);
+    const storage = { exists: async (key: string) => key === "photo.png", get: async () => readFile(photo), getAbsoluteFilePath: () => photo } as any;
+    const insert = { id: "ins_a", assetId: "ast_photo", start: 2, duration: 2, x: 100, y: 300, width: 600, height: null, radius: 0, shadow: false, fade: false };
+    const config = resolveReelsCard({ headline: "Sisipan", source: "© Test", cardVisible: false, mediaFit: "contain", inserts: [insert] }, MOKULTUR);
+    const brand = await mokulturFileAssets();
+    const logo = join(directory, "logo.png"), card = join(directory, "card.png"), still = join(directory, "still.png"), output = join(directory, "insert.mp4");
+    await run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x224466:s=1080x1920:d=1", "-frames:v", "1", still]);
+    const inserts = await captureReelsCard(browser, config, storage, logo, card, brand, { insertsDir: directory, ownedAssets: [{ id: "ast_photo", type: "image", storageKey: "photo.png" }] });
+    expect(inserts).toEqual([join(directory, "insert-0.png")]);
+    await run(["ffmpeg", "-filter_complex_threads", "2", ...reelsCardFfmpegArgs(still, false, logo, card, output, config, 6, 28, "ultrafast", inserts)]);
+    // The photo's middle (x 400, y 525 ≈ 300 + 450/2): red at 3 s, the canvas colour at 1 s and 5 s.
+    for (const [second, red] of [[1, false], [3, true], [5, false]] as const) {
+      const pixels = await run(["ffmpeg", "-v", "error", "-ss", String(second), "-i", output, "-vf", "crop=2:2:400:525", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
+      expect(pixels[0] > 180 && pixels[2] < 80).toBe(red);
+    }
+    // An image that is not the content's stops the render before ffmpeg.
+    await expect(captureReelsCard(browser, config, storage, logo, card, brand, { insertsDir: directory, ownedAssets: [] })).rejects.toThrow("Gambar sisipan tidak ditemukan");
+  } finally { await browser.close(); }
+}, 180000);

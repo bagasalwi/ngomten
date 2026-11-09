@@ -4,6 +4,7 @@
   import { toast } from "svelte-sonner";
   import { assembleCaptionSystemPrompt } from "@mokusocial/caption-engine";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
+  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS, type WorkKindId } from "@mokusocial/caption-engine/src/work-kinds";
   import { EDITORIAL_MAX_RETRIES, EDITORIAL_RULES, defaultEditorialSwitches, type EditorialSwitches } from "@mokusocial/caption-engine/src/editorial-rules";
   import type { FranchiseCopyright } from "@mokusocial/caption-engine/src/franchise-copyright";
   import { Switch } from "$lib/components/ui/switch/index.js";
@@ -133,6 +134,20 @@
   // --- Tipe konten presets and style rules (app_settings, /api/caption-rules) ---
   const presetDraft = $state<Record<ContentTypeId, { headline: string; caption: string; tagline: string | null; category: string | null }>>(untrack(() => Object.fromEntries(CONTENT_TYPE_IDS.map((id) => [id, { headline: data.presets[id].headline, caption: data.presets[id].caption, tagline: data.presets[id].tagline, category: data.presets[id].category }])) as any));
   let presetsBusy = $state(false);
+  // Jenis karya (work-kinds.ts): how a caption is written per kind and its filler hashtags, per workspace.
+  const kindDraft = $state<Record<WorkKindId, { guidance: string; hashtags: string }>>(untrack(() => Object.fromEntries(WORK_KIND_IDS.map((id) => [id, { guidance: data.kinds[id].guidance, hashtags: data.kinds[id].hashtags.join(" ") }])) as any));
+  let kindsBusy = $state(false);
+  async function saveKinds() {
+    kindsBusy = true;
+    try {
+      const body = await request("/api/caption-rules", "PUT", { kinds: kindDraft });
+      for (const id of WORK_KIND_IDS) kindDraft[id] = { guidance: body.kinds[id].guidance, hashtags: body.kinds[id].hashtags.join(" ") };
+      toast.success("Preset jenis karya tersimpan.");
+    } catch (err: any) { toast.error(err.message || "Preset jenis karya gagal disimpan."); } finally { kindsBusy = false; }
+  }
+  function resetKind(id: WorkKindId) {
+    kindDraft[id] = { guidance: DEFAULT_WORK_KINDS[id].guidance, hashtags: DEFAULT_WORK_KINDS[id].hashtags.join(" ") };
+  }
   async function savePresets() {
     presetsBusy = true;
     try {
@@ -282,6 +297,29 @@
         </fieldset>
       {/each}
       <div class="flex justify-end"><Button size="sm" onclick={savePresets} disabled={presetsBusy}>{presetsBusy ? "Menyimpan…" : "Simpan preset"}</Button></div>
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="kinds-heading">
+    <Card.Header>
+      <Card.Title id="kinds-heading">Jenis karya</Card.Title>
+      <Card.Description>Dipilih di Caption → Identitas (atau ditebak dari teks bila kosong). Tiap jenis mengatur cara caption ditulis dan hashtag pengisi; blok data karya (Anime/Film, Studio, Genre/Status, Release) hanya untuk Anime dan Film. Badge kedua desain ikut jenisnya (Anime, Film, Series, Music, Game).</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-4">
+      {#each WORK_KIND_IDS as id (id)}
+        <fieldset class="grid gap-3 rounded-lg border p-3 sm:grid-cols-12" data-testid={`kind-${id}`}>
+          <legend class="px-1 text-sm font-semibold">{DEFAULT_WORK_KINDS[id].label}</legend>
+          <p class="text-muted-foreground -mt-1 text-xs sm:col-span-12">{DEFAULT_WORK_KINDS[id].hint}{DEFAULT_WORK_KINDS[id].dataBlock ? " · dengan blok data karya" : " · tanpa blok data karya"}{DEFAULT_WORK_KINDS[id].badge ? ` · badge ${DEFAULT_WORK_KINDS[id].badge}` : ""}</p>
+          <div class="grid gap-1.5 sm:col-span-8"><Label for={`kind-${id}-guidance`}>Cara menulis caption (instruksi untuk AI)</Label><Textarea id={`kind-${id}-guidance`} rows={4} bind:value={kindDraft[id].guidance} /></div>
+          <div class="grid gap-1.5 sm:col-span-4">
+            <Label for={`kind-${id}-hashtags`}>Hashtag pengisi</Label>
+            <Input id={`kind-${id}-hashtags`} bind:value={kindDraft[id].hashtags} placeholder="#jpop #musikjepang" />
+            <span class="text-muted-foreground text-xs">Dipakai bila AI menulis kurang dari 5 hashtag. Pisahkan dengan spasi.</span>
+          </div>
+          <div class="flex items-end justify-end sm:col-span-12"><Button variant="ghost" size="sm" onclick={() => resetKind(id)}>Kembalikan bawaan</Button></div>
+        </fieldset>
+      {/each}
+      <div class="flex justify-end"><Button size="sm" onclick={saveKinds} disabled={kindsBusy}>{kindsBusy ? "Menyimpan…" : "Simpan jenis karya"}</Button></div>
     </Card.Content>
   </Card.Root>
 

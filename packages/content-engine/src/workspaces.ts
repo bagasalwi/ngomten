@@ -4,8 +4,8 @@
  * contents.workspace_id; template defaults come from workspace_templates.
  */
 import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@mokusocial/database";
-import { readCaptionRules, readContentTypePresets } from "@mokusocial/database";
-import { mergeContentTypePresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset } from "@mokusocial/caption-engine";
+import { readCaptionRules, readContentTypePresets, readWorkKindPresets } from "@mokusocial/database";
+import { mergeContentTypePresets, mergeWorkKindPresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset, type WorkKindId, type WorkKindPreset } from "@mokusocial/caption-engine";
 import { normalizeBrand, type WorkspaceBrand } from "@mokusocial/template-engine";
 import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@mokusocial/caption-engine";
 import { and, eq } from "drizzle-orm";
@@ -33,13 +33,13 @@ export async function workspaceBrandForOutput(outputId: string, database = db): 
  * starter profile when it has none (profileRow null). Provider settings are not part of it.
  */
 /**
- * The workspace's Tipe konten presets and caption style rules (app_settings, no migration):
- * the engine's defaults with the workspace's edits on top.
+ * The workspace's Tipe konten presets, Jenis karya presets and caption style rules (app_settings,
+ * no migration): the engine's defaults with the workspace's edits on top.
  */
-export async function workspaceCaptionRules(workspaceId: string | null | undefined): Promise<{ presets: Record<ContentTypeId, ContentTypePreset>; rules: CaptionStyleRules }> {
-  if (!workspaceId) return { presets: mergeContentTypePresets(null), rules: normalizeStyleRules(null) };
-  const [presets, rules] = await Promise.all([readContentTypePresets(workspaceId).catch(() => null), readCaptionRules(workspaceId).catch(() => null)]);
-  return { presets: mergeContentTypePresets(presets), rules: normalizeStyleRules(rules) };
+export async function workspaceCaptionRules(workspaceId: string | null | undefined): Promise<{ presets: Record<ContentTypeId, ContentTypePreset>; kinds: Record<WorkKindId, WorkKindPreset>; rules: CaptionStyleRules }> {
+  if (!workspaceId) return { presets: mergeContentTypePresets(null), kinds: mergeWorkKindPresets(null), rules: normalizeStyleRules(null) };
+  const [presets, kinds, rules] = await Promise.all([readContentTypePresets(workspaceId).catch(() => null), readWorkKindPresets(workspaceId).catch(() => null), readCaptionRules(workspaceId).catch(() => null)]);
+  return { presets: mergeContentTypePresets(presets), kinds: mergeWorkKindPresets(kinds), rules: normalizeStyleRules(rules) };
 }
 
 export async function workspaceCaptionProfile(workspaceId: string | null | undefined, database = db): Promise<{ profile: CaptionProfileInput; profileRow: CaptionProfileRow | null }> {

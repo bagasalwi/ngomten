@@ -31,6 +31,7 @@ const TASK_SELECTORS: Array<[string, string]> = [
   ["#reels-logo,#music-logo,#ml-logo,#rd-logo,#hl-logos", "logo"],
   ["#rf-footer,#ml-footer,#hl-footer", "footer"],
   ["#reels-card,#music-card,#rf-card,#ml-player", "kartu"],
+  [".reels-insert", "sisipan"],
   ["#ml-record", "media"],
 ];
 
