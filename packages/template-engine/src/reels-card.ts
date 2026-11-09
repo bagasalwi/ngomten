@@ -65,6 +65,8 @@ export const REELS_CARD_DEFAULTS = {
   // Potong video (9 Nov 2026): the part of the source video the reel uses, in the video's own
   // seconds; null end = to the video's end. Card and insert seconds are the video's too.
   mediaTrimStart: 0, mediaTrimEnd: null as number | null,
+  // Waktu logo (9 Nov 2026): the logo row shows from logoStartSeconds for logoDurationSeconds (null = to the end), fading when asked.
+  logoStartSeconds: 0, logoDurationSeconds: null as number | null, logoFade: false,
   // "tweet": the card is a post from X (its account, text and counts; headline = the tweet's text).
   cardStyle: "editorial", tweetTheme: "light", tweetStats: true,
 };
@@ -177,6 +179,9 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
     if (typeof c[key] !== "number" || !Number.isFinite(c[key]) || c[key] < min || c[key] > max) return `${key}: nilai harus ${min}–${max}.`;
   }
   if (c.cardDurationSeconds !== null && (typeof c.cardDurationSeconds !== "number" || !Number.isFinite(c.cardDurationSeconds) || c.cardDurationSeconds <= 0 || c.cardDurationSeconds > 180)) return "Durasi kartu harus lebih dari 0 dan maksimal 180 detik.";
+  if (typeof c.logoStartSeconds !== "number" || !Number.isFinite(c.logoStartSeconds) || c.logoStartSeconds < 0 || c.logoStartSeconds > 180) return "Mulai logo harus 0–180 detik.";
+  if (c.logoDurationSeconds !== null && (typeof c.logoDurationSeconds !== "number" || !Number.isFinite(c.logoDurationSeconds) || c.logoDurationSeconds <= 0 || c.logoDurationSeconds > 180)) return "Durasi logo harus lebih dari 0 dan maksimal 180 detik.";
+  if (typeof c.logoFade !== "boolean") return "logoFade: nilai tidak valid.";
   for (const key of ["cardVisible", "showSubtitle"]) if (typeof c[key] !== "boolean") return `${key}: nilai tidak valid.`;
   for (const key of ["categoryBg", "categoryColor", "headlineColor", "subtitleColor"]) if (!/^#[\da-f]{6}$/i.test(c[key])) return `${key}: warna tidak valid.`;
   for (const [key, values] of Object.entries({ mediaFit: ["cover", "contain", "blur-backdrop"], logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"], logoPosition: align, footerType: ["official-socials", "logo-single", "text", "custom", "none"] })) if (!values.includes(c[key])) return `${key}: pilihan tidak valid.`;
@@ -194,6 +199,7 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
   // The card and the inserts must start inside the kept part of the video.
   const keptEnd = duration !== undefined ? reelsCardRange(c, duration).end : undefined;
   if (keptEnd !== undefined && c.cardVisible && c.cardStartSeconds >= keptEnd) return "Mulai kartu harus sebelum akhir video.";
+  if (keptEnd !== undefined && c.logoType !== "none" && c.logoStartSeconds >= keptEnd) return "Mulai logo harus sebelum akhir video.";
   if (c.inserts !== undefined) {
     if (!Array.isArray(c.inserts)) return "Sisipan gambar tidak valid.";
     if (c.inserts.length > REELS_INSERT_MAX) return `Maksimal ${REELS_INSERT_MAX} sisipan gambar.`;
@@ -214,6 +220,15 @@ export function reelsCardShown(config: ReelsCardConfig, time: number, duration =
   const end = c.cardDurationSeconds === null ? duration : Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds);
   return c.cardVisible && time >= c.cardStartSeconds && time < end;
 }
+/** The logo row at `time` (video seconds): there is one, and its window holds the second. */
+export function reelsLogoShown(config: ReelsCardConfig, time: number, duration = Infinity): boolean {
+  const c = resolveReelsCard(config);
+  if (c.logoType === "none") return false;
+  const end = c.logoDurationSeconds === null ? duration : Math.min(duration, c.logoStartSeconds + c.logoDurationSeconds);
+  return time >= c.logoStartSeconds && time < end;
+}
+/** The logo row is timed: it does not span the whole reel (so the render needs a window). */
+export const reelsLogoTimed = (config: ReelsCardConfig) => { const c = resolveReelsCard(config); return c.logoType !== "none" && (c.logoStartSeconds > 0 || c.logoDurationSeconds !== null); };
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
 const rgba = (hex: string, opacity: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
@@ -334,8 +349,15 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
     : `[base]null[foreground];color=c=${c.mediaBg.replace("#", "0x")}:s=1080x1920:r=30:d=${duration}[bg]`;
   const cardStart = Math.max(0, c.cardStartSeconds - trim);
   const end = c.cardDurationSeconds === null ? duration : Math.max(cardStart, Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds - trim));
-  // Inserts: inputs 3… (looped PNGs, one per insert, in config order), each shown between its seconds, fading when asked.
   const n = (v: number) => String(Math.round(v * 1000) / 1000);
+  // The logo row: the whole reel as before, or its window (with a fade when asked: then input 1 is looped, see reelsCardFfmpegArgs).
+  const logoStart = Math.max(0, c.logoStartSeconds - trim);
+  const logoEnd = c.logoDurationSeconds === null ? duration : Math.max(logoStart, Math.min(duration, c.logoStartSeconds + c.logoDurationSeconds - trim));
+  const logoTimed = c.logoType !== "none" && (logoStart > 0 || logoEnd < duration);
+  const logoFadeOut = Math.max(logoStart, logoEnd - REELS_INSERT_FADE);
+  const logoFade = logoTimed && c.logoFade ? `,fade=t=in:st=${n(logoStart)}:d=${n(REELS_INSERT_FADE)}:alpha=1,fade=t=out:st=${n(logoFadeOut)}:d=${n(Math.max(0.01, logoEnd - logoFadeOut))}:alpha=1` : "";
+  const logoLayer = `${logoFade ? `[1:v]format=rgba${logoFade}[logoimg];[media][logoimg]` : "[media][1:v]"}overlay=0:0:eof_action=repeat${logoTimed ? `:enable='${logoEnd > logoStart ? `gte(t,${n(logoStart)})*lt(t,${n(logoEnd)})` : "0"}'` : ""}[branded]`;
+  // Inserts: inputs 3… (looped PNGs, one per insert, in config order), each shown between its seconds, fading when asked.
   let last = "branded";
   const insertGraph = reelsInserts(c).map((insert, index) => {
     const start = Math.max(0, insert.start - trim), stop = Math.max(start, reelsInsertEnd({ start: insert.start - trim, duration: insert.duration }, duration));
@@ -345,5 +367,5 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
     last = `ins${index}`;
     return `[${3 + index}:v]format=rgba${fade}[insimg${index}];[${from}][insimg${index}]overlay=0:0:eof_action=repeat:enable='gte(t,${n(start)})*lt(t,${n(stop)})'[${last}]`;
   }).join(";");
-  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible && end > cardStart ? `gte(t,${n(cardStart)})*lt(t,${n(end)})` : "0"}'[out]`;
+  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];${logoLayer};${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible && end > cardStart ? `gte(t,${n(cardStart)})*lt(t,${n(end)})` : "0"}'[out]`;
 }

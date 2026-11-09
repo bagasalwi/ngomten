@@ -118,6 +118,14 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   -d '{"config":{"mediaTrimStart":2,"mediaTrimEnd":9.5}}' "$MOKU/outputs/$OUTPUT_ID"
 ```
 
+### Waktu logo di Reels Card
+Logo di atas video tampil sepanjang reel kecuali diberi waktu: `config.logoStartSeconds` (detik video, default 0),
+`config.logoDurationSeconds` (detik, atau `null` = sampai akhir), `config.logoFade` (muncul/hilang memudar 0,35 detik).
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"config":{"logoStartSeconds":0,"logoDurationSeconds":3,"logoFade":true}}' "$MOKU/outputs/$OUTPUT_ID"
+```
+
 ### Ubah teks output (headline, kategori, sumber, tagline)
 ```bash
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

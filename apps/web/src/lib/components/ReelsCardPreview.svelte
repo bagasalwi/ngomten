@@ -4,7 +4,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, type ReelsInsert } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, reelsLogoShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, type ReelsInsert } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
@@ -54,6 +54,9 @@
   $: dispatch('validation', issue);
   $: visible = reelsCardShown(c, time, duration);
   $: if (iframe && visible !== undefined) setCardVisibility(visible);
+  // Waktu logo: the logo row shows in its window (fading when asked, as the render does).
+  $: logoVisible = reelsLogoShown(c, time, duration);
+  $: if (iframe && logoVisible !== undefined) setLogoVisibility(logoVisible);
   $: insertShown = Object.fromEntries(inserts.map((insert) => [insert.id, reelsInsertShown(insert, time, duration)]));
   $: if (iframe && insertShown) setInsertVisibility();
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
@@ -81,6 +84,19 @@
   function setCardVisibility(show: boolean) {
     const card = iframe?.contentDocument?.getElementById('reels-card');
     if (card) card.style.visibility = show ? 'visible' : 'hidden';
+  }
+  function setLogoVisibility(show: boolean) {
+    const logo = iframe?.contentDocument?.getElementById('reels-logo');
+    if (!logo) return;
+    if (c.logoFade) {
+      logo.style.transition = playing ? `opacity ${REELS_INSERT_FADE}s linear` : "none";
+      logo.style.visibility = "visible";
+      logo.style.opacity = show ? "1" : "0";
+    } else {
+      logo.style.transition = "none";
+      logo.style.opacity = "1";
+      logo.style.visibility = show ? "visible" : "hidden";
+    }
   }
   /** Each insert at this second: fading ones change opacity (as the render does), the others switch. */
   function setInsertVisibility() {
@@ -128,6 +144,7 @@
       if (doc !== iframe.contentDocument) return;
       layoutIssue = reelsCardOverflow(doc) || '';
       setCardVisibility(reelsCardShown(c, time, duration));
+      setLogoVisibility(reelsLogoShown(c, time, duration));
       setInsertVisibility();
       measure();
     } catch { layoutIssue = 'Logo, footer, atau font gagal dimuat. Periksa gambar branding.'; }
@@ -277,7 +294,7 @@
   $: selSpec = selected ? specFor(selected) : null;
   $: selValue = selSpec && selected ? Number(live[selSpec.key] ?? sizeOf(selected, selSpec)) : 0;
   $: mediaVisible = asset ? onCanvas(mediaBox) : null;
-  $: selBox = selected === "card" ? (visible ? cardBox : null) : selected === "logo" ? logoBox : selected === "media" ? mediaVisible
+  $: selBox = selected === "card" ? (visible ? cardBox : null) : selected === "logo" ? (logoVisible ? logoBox : null) : selected === "media" ? mediaVisible
     : selectedInsert ? (insertShown[selectedInsert.id] ? insertBoxes[selectedInsert.id] ?? null : null) : null;
   const select = (part: ReelsCardPart | null, request = true) => { reelsCardSelection.set(part); if (part && request) requestPartTask(stage, part); };
   /**
@@ -396,13 +413,13 @@
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video atau foto untuk Reels</div>{/if}
     </div>
-    <iframe bind:this={iframe} title="Preview Reels Card" sandbox="allow-same-origin" {srcdoc} use:liveDocument={{ html, onupdate: () => { setCardVisibility(visible); setInsertVisibility(); loaded(); } }} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
+    <iframe bind:this={iframe} title="Preview Reels Card" sandbox="allow-same-origin" {srcdoc} use:liveDocument={{ html, onupdate: () => { setCardVisibility(visible); setLogoVisibility(logoVisible); setInsertVisibility(); loaded(); } }} on:load={loaded} style="position:absolute;inset:0;width:1080px;height:1920px;border:0;pointer-events:none"></iframe>
     {#if asset}
       <!-- svelte-ignore a11y-no-static-element-interactions -->
       <div class="drag-media" class:is-dragging={drag?.kind === 'media'} title="Geser untuk memindahkan video"
         on:pointerdown={e => startDrag(e, 'media')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></div>
     {/if}
-    {#if logoBox && !validationIssue}
+    {#if logoBox && logoVisible && !validationIssue}
       <button type="button" class="drag-layer" class:is-dragging={drag?.kind === 'logo'} class:is-selected={selected === 'logo'} aria-label="Geser logo. Panah untuk memindahkan, + atau − untuk mengubah ukuran."
         style="left:{logoBox.left}px;top:{logoBox.top}px;width:{logoBox.width}px;height:{logoBox.height}px"
         on:pointerdown={e => startDrag(e, 'logo')} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={e => { nudge(e, 'logo'); keySize(e, 'logo'); }} on:focus={() => select('logo')}></button>
@@ -450,7 +467,7 @@
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
-      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : selectedInsert && !insertShown[selectedInsert.id] ? `Sisipan muncul di detik ${selectedInsert.start}` : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
+      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : selected === 'logo' && !logoVisible ? `Logo muncul di detik ${c.logoStartSeconds}` : selectedInsert && !insertShown[selectedInsert.id] ? `Sisipan muncul di detik ${selectedInsert.start}` : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
   {/if}
   {#if issue}<p role="alert" class="text-destructive text-sm mb-0">{issue}</p>{/if}
 

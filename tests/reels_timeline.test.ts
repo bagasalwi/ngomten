@@ -26,17 +26,20 @@ describe("Reels Card timeline", () => {
   test("clips: the card first, then the inserts in draw order, open ends at the video's end", () => {
     const clips = reelsTimelineClips(config, 10, assets);
     expect(clips.map((clip) => [clip.id, clip.kind, clip.label, clip.start, clip.end, clip.openEnd])).toEqual([
-      ["card", "card", "Kartu", 0, 5, false], ["ins_a", "insert", "poster.png", 2, 5, false], ["ins_b", "insert", "Gambar 2", 6, 10, true],
+      ["card", "card", "Kartu", 0, 5, false], ["logo", "logo", "Logo", 0, 10, true], ["ins_a", "insert", "poster.png", 2, 5, false], ["ins_b", "insert", "Gambar 2", 6, 10, true],
     ]);
-    expect(clips[1].thumb).toBe("/api/storage/a.png");
-    expect(reelsTimelineClips({ ...config, cardVisible: false }, 10).map((clip) => clip.id)).toEqual(["ins_a", "ins_b"]);
+    expect(clips[2].thumb).toBe("/api/storage/a.png");
+    expect(reelsTimelineClips({ ...config, cardVisible: false, logoType: "none" }, 10).map((clip) => clip.id)).toEqual(["ins_a", "ins_b"]);
+    // Waktu logo: a timed logo row; its timing is written to the logo's seconds.
+    expect(reelsTimelineClips({ logoStartSeconds: 1, logoDurationSeconds: 2, cardVisible: false }, 10)).toEqual([{ id: "logo", kind: "logo", label: "Logo", start: 1, end: 3, openEnd: false }]);
+    expect(applyClipTiming({}, "logo", { start: 2, duration: null })).toEqual({ logoStartSeconds: 2, logoDurationSeconds: null });
     // A clip past the video's end is cut at the end.
     expect(reelsTimelineClips({ cardStartSeconds: 8, cardDurationSeconds: 5 }, 10)[0].end).toBe(10);
   });
 
   test("moving keeps the length, stays inside the video and snaps to the nearer edge", () => {
     const clips = reelsTimelineClips(config, 10, assets);
-    const a = clips[1];
+    const a = clips[2];
     expect(moveClip(a, 1.04, 10)).toEqual({ start: 3, duration: 3 });
     expect(moveClip(a, -5, 10)).toEqual({ start: 0, duration: 3 });
     expect(moveClip(a, 9, 10)).toEqual({ start: 7, duration: 3 });
@@ -46,13 +49,13 @@ describe("Reels Card timeline", () => {
     expect(moveClip(a, 3.9, 10, snaps, 0.2)).toEqual({ start: 6, duration: 3 });
     expect(moveClip(a, 0.15, 10, snaps, 0.2)).toEqual({ start: 2, duration: 3 });
     // An open-ended clip only moves its start.
-    expect(moveClip(clips[2], -2, 10)).toEqual({ start: 4, duration: null });
-    expect(moveClip(clips[2], 10, 10)).toEqual({ start: 9.9, duration: null });
+    expect(moveClip(clips[3], -2, 10)).toEqual({ start: 4, duration: null });
+    expect(moveClip(clips[3], 10, 10)).toEqual({ start: 9.9, duration: null });
   });
 
   test("trimming: the start keeps the end, the end at the video's end means sampai akhir", () => {
     const clips = reelsTimelineClips(config, 10, assets);
-    const a = clips[1];
+    const a = clips[2];
     expect(trimStart(a, 1, 10)).toEqual({ start: 3, duration: 2 });
     expect(trimStart(a, 5, 10)).toEqual({ start: 4.9, duration: 0.1 });
     expect(trimStart(a, -3, 10)).toEqual({ start: 0, duration: 5 });
@@ -61,8 +64,8 @@ describe("Reels Card timeline", () => {
     expect(trimEnd(a, 5, 10)).toEqual({ start: 2, duration: null });
     expect(trimEnd(a, 4.9, 10, [10], 0.2)).toEqual({ start: 2, duration: null });
     // An open end stays open when its start is trimmed; trimming its end closes it.
-    expect(trimStart(clips[2], 1, 10)).toEqual({ start: 7, duration: null });
-    expect(trimEnd(clips[2], -2, 10)).toEqual({ start: 6, duration: 2 });
+    expect(trimStart(clips[3], 1, 10)).toEqual({ start: 7, duration: null });
+    expect(trimEnd(clips[3], -2, 10)).toEqual({ start: 6, duration: 2 });
     expect(snapTime(4.95, [5, 0], 0.1)).toBe(5);
     expect(snapTime(4.5, [5, 0], 0.1)).toBe(4.5);
   });
@@ -76,7 +79,7 @@ describe("Reels Card timeline", () => {
 });
 
 describe("Potong video on the timeline", () => {
-  const clips = reelsTimelineClips({ cardStartSeconds: 3, cardDurationSeconds: 2, inserts: [] }, 8);
+  const clips = reelsTimelineClips({ cardStartSeconds: 3, cardDurationSeconds: 2, inserts: [], logoType: "none" }, 8);
   test("clips cannot be dragged before the kept part", () => {
     expect(moveClip(clips[0], -5, 8, [], 0, 2)).toEqual({ start: 2, duration: 2 });
     expect(trimStart(clips[0], -5, 8, [], 0, 2)).toEqual({ start: 2, duration: 3 });

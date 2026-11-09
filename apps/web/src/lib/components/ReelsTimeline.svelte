@@ -37,7 +37,8 @@
   let liveRange: { start: number; end: number } | null = null;
   /** The clip under the pointer while it is dragged (drawn instead of the config's). */
   let live: { id: string; start: number; end: number } | null = null;
-  const partOf = (clip: TimelineClip): ReelsCardPart => (clip.kind === "card" ? "card" : insertPartId(clip.id));
+  const partOf = (clip: TimelineClip): ReelsCardPart => (clip.kind === "card" ? "card" : clip.kind === "logo" ? "logo" : insertPartId(clip.id));
+  const rowName = (clip: TimelineClip) => (clip.kind === "card" ? "Kartu" : clip.kind === "logo" ? "Logo" : "Gambar");
   $: drawn = clips.map((clip) => {
     const c = live && live.id === clip.id ? { ...clip, start: live.start, end: live.end } : clip;
     const left = Math.round(c.start * pxPerSec);
@@ -140,7 +141,7 @@
 <div class="rc-tl" data-testid="reels-timeline" role="group" aria-label="Timeline">
   <div class="rc-tl__names" aria-hidden="true">
     <span class="rc-tl__name rc-tl__name--ruler">{seconds(time)} dtk</span>
-    {#each clips as clip (clip.id)}<span class="rc-tl__name" title={clip.label}>{clip.kind === "card" ? "Kartu" : "Gambar"}</span>{/each}
+    {#each clips as clip (clip.id)}<span class="rc-tl__name" title={clip.label}>{rowName(clip)}</span>{/each}
     {#if !clips.length && !range}<span class="rc-tl__name">—</span>{/if}
     {#if range}<span class="rc-tl__name">Video</span>{/if}
   </div>
@@ -152,14 +153,14 @@
       </div>
       {#each drawn as { clip, c, left, width: clipWidth, part } (clip.id)}
         <div class="rc-tl__track" data-kind={clip.kind}>
-          <button type="button" class="rc-tl__clip" class:is-card={clip.kind === "card"} class:is-selected={selected === part} class:is-live={live?.id === clip.id} class:is-open={c.openEnd}
+          <button type="button" class="rc-tl__clip" class:is-card={clip.kind === "card"} class:is-logo={clip.kind === "logo"} class:is-selected={selected === part} class:is-live={live?.id === clip.id} class:is-open={c.openEnd}
             data-testid="timeline-clip" data-clip={clip.id} style="left:{left}px;width:{clipWidth}px"
-            aria-label="{clip.kind === 'card' ? 'Kartu' : `Sisipan ${clip.label}`}, detik {seconds(c.start)} sampai {c.openEnd ? 'akhir video' : seconds(c.end)}. Panah menggeser, Alt + panah mengubah durasi."
+            aria-label="{clip.kind === 'card' ? 'Kartu' : clip.kind === 'logo' ? 'Logo' : `Sisipan ${clip.label}`}, detik {seconds(c.start)} sampai {c.openEnd ? 'akhir video' : seconds(c.end)}. Panah menggeser, Alt + panah mengubah durasi."
             title="{clip.label}: {seconds(c.start)} – {c.openEnd ? 'akhir' : seconds(c.end)} dtk"
             on:pointerdown={(e) => startDrag(e, clip, "move")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={(e) => keyClip(e, clip)}>
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <span class="rc-tl__handle rc-tl__handle--l" on:pointerdown={(e) => startDrag(e, clip, "start")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></span>
-            {#if clip.thumb}<img class="rc-tl__thumb" src={clip.thumb} alt="" loading="lazy" />{:else if clip.kind === "card"}<Icon name="rectangle-horizontal" size={12} />{/if}
+            {#if clip.thumb}<img class="rc-tl__thumb" src={clip.thumb} alt="" loading="lazy" />{:else if clip.kind === "card"}<Icon name="rectangle-horizontal" size={12} />{:else if clip.kind === "logo"}<Icon name="stamp" size={12} />{/if}
             <span class="rc-tl__label">{clip.label}</span>
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <span class="rc-tl__handle rc-tl__handle--r" class:has-icon={c.openEnd} on:pointerdown={(e) => startDrag(e, clip, "end")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}>{#if c.openEnd}<Icon name="chevron-right" size={10} />{/if}</span>
@@ -208,6 +209,7 @@
     font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: grab; touch-action: none;
   }
   .rc-tl__clip.is-card { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+  .rc-tl__clip.is-logo { background: color-mix(in oklab, var(--foreground) 10%, var(--card)); }
   .rc-tl__clip--video { cursor: default; background: color-mix(in oklab, var(--primary) 18%, var(--card)); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
   .rc-tl__handle--video { width: .7rem; cursor: ew-resize; }
   .rc-tl__handle--video::before { height: 70%; opacity: .8; }

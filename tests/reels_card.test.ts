@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { reelsCardFfmpegArgs } from "../apps/video-renderer/src/reels-card";
-import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, reelsCardRange, reelsCardOutputDuration, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
+import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, reelsCardRange, reelsCardOutputDuration, reelsLogoShown, reelsLogoTimed, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
 
 describe("Reels Card configuration", () => {
   test("registers a distinct fixed portrait video and isolates saved defaults", () => {
@@ -152,5 +152,33 @@ describe("Potong video (trim)", () => {
     expect(args[args.indexOf("-t") + 1]).toBe("5");
     expect(reelsCardFfmpegArgs("in.png", false, "logo.png", "card.png", "out.mp4", config, 5, 23, "veryfast")).not.toContain("-ss");
     expect(reelsCardFfmpegArgs("in.mp4", true, "logo.png", "card.png", "out.mp4", {}, 10, 23, "veryfast")).not.toContain("-ss");
+  });
+});
+
+describe("Waktu logo", () => {
+  test("validation and the window: the whole reel by default, else its seconds", () => {
+    expect(validateReelsCard({ logoStartSeconds: 2, logoDurationSeconds: 3, logoFade: true })).toBeNull();
+    for (const bad of [{ logoStartSeconds: -1 }, { logoStartSeconds: "2" }, { logoDurationSeconds: 0 }, { logoDurationSeconds: 200 }, { logoFade: "yes" }]) expect(validateReelsCard(bad)).not.toBeNull();
+    expect(validateReelsCard({ logoStartSeconds: 10 }, 10)).toContain("Mulai logo");
+    expect(validateReelsCard({ logoStartSeconds: 10, logoType: "none" }, 10)).toBeNull();
+    expect([0, 5, 9.9].map((t) => reelsLogoShown({}, t, 10))).toEqual([true, true, true]);
+    expect([1.9, 2, 4.99, 5].map((t) => reelsLogoShown({ logoStartSeconds: 2, logoDurationSeconds: 3 }, t, 10))).toEqual([false, true, true, false]);
+    expect(reelsLogoShown({ logoType: "none" }, 0, 10)).toBe(false);
+    expect([reelsLogoTimed({}), reelsLogoTimed({ logoStartSeconds: 1 }), reelsLogoTimed({ logoDurationSeconds: 3 }), reelsLogoTimed({ logoStartSeconds: 1, logoType: "none" })]).toEqual([false, true, true, false]);
+  });
+
+  test("filter: an untimed logo overlays as before; a timed one gets a window, a fading one a looped input", () => {
+    expect(reelsCardVideoFilter({}, 10)).toContain("[media][1:v]overlay=0:0:eof_action=repeat[branded]");
+    expect(reelsCardVideoFilter({ logoStartSeconds: 2, logoDurationSeconds: 3 }, 10)).toContain("[media][1:v]overlay=0:0:eof_action=repeat:enable='gte(t,2)*lt(t,5)'[branded]");
+    expect(reelsCardVideoFilter({ logoDurationSeconds: 4, mediaTrimStart: 1 }, 9)).toContain("enable='gte(t,0)*lt(t,3)'[branded]");
+    const fading = reelsCardVideoFilter({ logoStartSeconds: 2, logoDurationSeconds: 3, logoFade: true }, 10);
+    expect(fading).toContain("[1:v]format=rgba,fade=t=in:st=2:d=0.35:alpha=1,fade=t=out:st=4.65:d=0.35:alpha=1[logoimg];[media][logoimg]overlay=0:0:eof_action=repeat:enable='gte(t,2)*lt(t,5)'[branded]");
+    const args = reelsCardFfmpegArgs("in.mp4", true, "logo.png", "card.png", "out.mp4", { logoStartSeconds: 2, logoDurationSeconds: 3, logoFade: true }, 10, 23, "veryfast");
+    // The logo PNG is looped (after the video input, before the logo; resource limits add -threads before each -i).
+    expect(args.filter((a) => a === "-loop")).toHaveLength(1);
+    expect(args.indexOf("-loop")).toBeGreaterThan(args.indexOf("in.mp4"));
+    expect(args.indexOf("-loop")).toBeLessThan(args.indexOf("logo.png"));
+    const plain = reelsCardFfmpegArgs("in.mp4", true, "logo.png", "card.png", "out.mp4", { logoStartSeconds: 2, logoDurationSeconds: 3 }, 10, 23, "veryfast");
+    expect(plain.filter((a) => a === "-loop")).toHaveLength(0);
   });
 });

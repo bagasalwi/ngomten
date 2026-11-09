@@ -2,7 +2,7 @@ import path from "node:path";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
 import type { StorageProvider } from "@mokusocial/storage";
-import { renderReelsCardHtml, reelsCardOverflow, reelsCardVideoFilter, reelsInserts, resolveEditorialAsset, validateReelsCard, type BrandRenderAssets, type ReelsCardConfig, type ReelsCardAssets } from "@mokusocial/template-engine";
+import { renderReelsCardHtml, reelsCardOverflow, reelsCardVideoFilter, reelsInserts, reelsLogoTimed, resolveEditorialAsset, resolveReelsCard, validateReelsCard, type BrandRenderAssets, type ReelsCardConfig, type ReelsCardAssets } from "@mokusocial/template-engine";
 import { renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 
 /** An image of the content a Sisipan gambar may show (the render checks the asset belongs to the content). */
@@ -87,8 +87,10 @@ export async function captureReelsCard(
  */
 export function reelsCardFfmpegArgs(input: string, isVideo: boolean, logo: string, card: string, output: string, config: ReelsCardConfig, duration: number, crf: number, preset: string, inserts: string[] = []): string[] {
   const trim = isVideo ? Math.max(0, Number(config.mediaTrimStart) || 0) : 0;
+  // A fading timed logo needs frames over time: its PNG is looped (the filter's fade reads the stream's clock).
+  const logoLoop = reelsLogoTimed(config) && resolveReelsCard(config).logoFade;
   const args = ["-y", ...(isVideo ? (trim > 0 ? ["-ss", String(Math.round(trim * 1000) / 1000)] : []) : ["-loop", "1", "-framerate", "30"]), "-i", input,
-    "-i", logo, "-i", card];
+    ...(logoLoop ? ["-loop", "1", "-framerate", "30"] : []), "-i", logo, "-i", card];
   for (const file of inserts) args.push("-loop", "1", "-framerate", "30", "-i", file);
   if (!isVideo) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");
   args.push("-filter_complex", reelsCardVideoFilter(config, duration), "-map", "[out]", "-map", isVideo ? "0:a?" : `${3 + inserts.length}:a`,

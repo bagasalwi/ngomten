@@ -8,9 +8,9 @@ import { reelsInserts, resolveReelsCard, type ReelsCardConfig, type ReelsInsert 
  * "sampai akhir video" (duration null in the config).
  */
 export interface TimelineClip {
-  /** "card", or the insert's id. */
+  /** "card", "logo", or the insert's id. */
   id: string;
-  kind: "card" | "insert";
+  kind: "card" | "logo" | "insert";
   label: string;
   start: number;
   end: number;
@@ -50,12 +50,13 @@ export function tickLabel(seconds: number): string {
   return Number.isInteger(seconds) ? String(seconds) : String(seconds).replace(".", ",");
 }
 
-/** The clips of a Reels Card: the card (when shown) first, then the inserts in draw order. */
+/** The clips of a Reels Card: the card (when shown), the logo row (when there is one), then the inserts in draw order. */
 export function reelsTimelineClips(config: ReelsCardConfig, duration: number, assets: Array<{ id: string; storageKey?: string; originalFilename?: string | null }> = []): TimelineClip[] {
   const c = resolveReelsCard(config);
   const clips: TimelineClip[] = [];
   const end = (start: number, length: number | null) => (length === null ? duration : Math.min(duration, start + length));
   if (c.cardVisible) clips.push({ id: "card", kind: "card", label: "Kartu", start: c.cardStartSeconds, end: end(c.cardStartSeconds, c.cardDurationSeconds), openEnd: c.cardDurationSeconds === null });
+  if (c.logoType !== "none") clips.push({ id: "logo", kind: "logo", label: "Logo", start: c.logoStartSeconds, end: end(c.logoStartSeconds, c.logoDurationSeconds), openEnd: c.logoDurationSeconds === null });
   for (const [index, insert] of reelsInserts(c).entries()) {
     const asset = assets.find((item) => item.id === insert.assetId);
     clips.push({
@@ -140,8 +141,9 @@ export function trimVideo(range: { start: number; end: number }, edge: "start" |
   return { mediaTrimStart: round1(range.start), mediaTrimEnd: end >= sourceDuration - 1e-9 ? null : round1(end) };
 }
 
-/** The config with one clip's timing written: the card's seconds, or the insert's. */
+/** The config with one clip's timing written: the card's seconds, the logo's, or the insert's. */
 export function applyClipTiming(config: ReelsCardConfig, clipId: string, next: ClipTiming): ReelsCardConfig {
   if (clipId === "card") return { ...config, cardStartSeconds: next.start, cardDurationSeconds: next.duration };
+  if (clipId === "logo") return { ...config, logoStartSeconds: next.start, logoDurationSeconds: next.duration };
   return { ...config, inserts: reelsInserts(config).map((insert: ReelsInsert) => (insert.id === clipId ? { ...insert, start: next.start, duration: next.duration } : insert)) };
 }

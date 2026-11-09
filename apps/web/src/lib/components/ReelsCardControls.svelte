@@ -6,7 +6,7 @@
   import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   export let value: Record<string, any>;
-  export let section: "style" | "media" | "timing" = "style";
+  export let section: "style" | "media" | "timing" | "logo-timing" = "style";
   const dispatch = createEventDispatcher();
   $: config = resolveReelsCard(value);
   // Horizontal media offset lives with size and position in the editor's "Bingkai video" section.
@@ -16,8 +16,21 @@
 </script>
 
 <!-- Focusing a field selects the element it sizes in the preview (the card for timing and text groups). -->
-<div class="ins-section" data-task={section === "timing" ? "kartu" : undefined} on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); }}>
-  {#if section === "timing"}
+<div class="ins-section" data-task={section === "timing" ? "kartu" : section === "logo-timing" ? "logo" : undefined} on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); if (section === "logo-timing") reelsCardSelection.set("logo"); }}>
+  {#if section === "logo-timing"}
+    {@const whole = config.logoStartSeconds === 0 && config.logoDurationSeconds === null}
+    <div class="ins-heading"><h3>Waktu logo</h3></div>
+    <label class="ins-check"><input type="checkbox" checked={whole} data-testid="logo-whole" disabled={config.logoType === "none"} on:change={e => dispatch("change", { ...value, logoStartSeconds: 0, logoDurationSeconds: e.currentTarget.checked ? null : 3 })} />Logo tampil sepanjang video</label>
+    {#if !whole}
+      <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+        <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class="{ui.input}" min="0" max="180" step="0.1" value={config.logoStartSeconds} data-testid="logo-start" on:input={e => update('logoStartSeconds', e.currentTarget.valueAsNumber)} /></label></div>
+        <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class="{ui.input}" min="0.1" max="180" step="0.1" disabled={config.logoDurationSeconds === null} value={config.logoDurationSeconds ?? 3} on:input={e => update('logoDurationSeconds', e.currentTarget.valueAsNumber)} /></label></div>
+      </div>
+      <label class="ins-check"><input type="checkbox" checked={config.logoDurationSeconds === null} on:change={e => update('logoDurationSeconds', e.currentTarget.checked ? null : 3)} />Sampai akhir video</label>
+      <label class="ins-check"><input type="checkbox" checked={config.logoFade} on:change={e => update('logoFade', e.currentTarget.checked)} />Muncul dan hilang memudar</label>
+    {/if}
+    <p class="text-muted-foreground text-xs">{config.logoType === "none" ? "Pilih logo dulu di atas." : "Waktunya juga bisa digeser di timeline, baris Logo."}</p>
+  {:else if section === "timing"}
     <div class="ins-heading"><h3>Waktu kartu</h3></div>
     <label class="ins-check"><input type="checkbox" checked={config.cardVisible} on:change={e => update('cardVisible', e.currentTarget.checked)} />Tampilkan kartu</label>
     <div class="grid grid-cols-12 gap-x-2 gap-y-2">

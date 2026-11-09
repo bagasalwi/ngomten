@@ -113,3 +113,27 @@ test("Potong video: the reel is the kept part of the video, the card at its vide
     expect(await cardAt(3.5)).toBeLessThan(120);
   } finally { await browser.close(); }
 }, 180000);
+
+test("Waktu logo: a timed logo is on screen only in its window, fading when asked", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-logo-"));
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
+  try {
+    const still = join(directory, "still.png");
+    await run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x224466:s=1080x1920:d=1", "-frames:v", "1", still]);
+    const config = resolveReelsCard({ headline: "Logo", source: "© Test", cardVisible: false, mediaFit: "contain", logoStartSeconds: 2, logoDurationSeconds: 1, logoFade: true }, MOKULTUR);
+    const brand = await mokulturFileAssets();
+    const logo = join(directory, "logo.png"), card = join(directory, "card.png"), output = join(directory, "logo.mp4");
+    await captureReelsCard(browser, config, {} as any, logo, card, brand);
+    await run(["ffmpeg", "-filter_complex_threads", "2", ...reelsCardFfmpegArgs(still, false, logo, card, output, config, 4, 28, "ultrafast")]);
+    // Pixels in the logo row (y 110–165, x 430–650) that differ from the canvas colour.
+    const logoPixels = async (second: number) => {
+      const pixels = await run(["ffmpeg", "-v", "error", "-ss", String(second), "-i", output, "-vf", "crop=220:56:430:110", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
+      let count = 0;
+      for (let i = 0; i + 2 < pixels.length; i += 3) if (Math.abs(pixels[i] - 34) > 25 || Math.abs(pixels[i + 1] - 68) > 25 || Math.abs(pixels[i + 2] - 102) > 25) count++;
+      return count;
+    };
+    expect(await logoPixels(1)).toBeLessThan(20);
+    expect(await logoPixels(2.5)).toBeGreaterThan(50);
+    expect(await logoPixels(3.5)).toBeLessThan(20);
+  } finally { await browser.close(); }
+}, 180000);

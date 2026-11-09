@@ -1269,6 +1269,7 @@
       <div class="ins-stack reels-media-panel" hidden={activeToolTab !== "media"}>
         {#if isReelsCard(config.layoutStyle)}
           <ReelsCardControls value={config} section="timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <ReelsCardControls value={config} section="logo-timing" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <section class="ins-section" data-task="media" data-task-adv on:focusin={() => reelsCardSelection.set("media")}>
             <div class="ins-heading">
               <h3>Bingkai video</h3>
