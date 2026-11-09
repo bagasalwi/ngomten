@@ -1,10 +1,13 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, onMount } from "svelte";
+  import { toast } from "svelte-sonner";
   import { REELS_INSERT_MAX, newReelsInsert, reelsInserts, resolveReelsCard, validateReelsInsert, type ReelsInsert } from "@mokusocial/template-engine";
   import { uploadContentAsset } from "$lib/upload";
   import { uploadLimitError } from "$lib/upload-limits";
+  import { transferImages } from "$lib/image-slots";
+  import { requestPartTask } from "$lib/editor-tasks";
   import { insertIdOf, insertPartId, reelsCardSelection, reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import Icon from "./Icon.svelte";
 
@@ -12,8 +15,10 @@
    * Sisipan gambar of a Reels Card: photos of the content shown over the video from one second to
    * another (a screenshot of the post, a poster, a face). Each row edits one insert's seconds, size
    * and look; the position is dragged in the preview (or typed under X / Y). "Tambah gambar" picks
-   * one of the content's images or uploads a new one. Emits `change` (config) and `asset` (a new
-   * media row, for the editor's list).
+   * one of the content's images or uploads a new one; an image pasted with Ctrl+V anywhere in the
+   * editor (no text field focused, no dialog open) or taken with "Tempel gambar" (the clipboard
+   * permission) becomes an insert too. Emits `change` (config) and `asset` (a new media row, for
+   * the editor's list).
    */
   export let value: Record<string, any>;
   export let contentId: string;
@@ -30,6 +35,28 @@
   let picking: boolean | string = false;
   let uploading = false;
   let message = "";
+  let section: HTMLElement;
+  /** "Tempel gambar": the browser can hand over the clipboard's image (Chrome, Safari; asks once). */
+  let canReadClipboard = false;
+  onMount(() => {
+    canReadClipboard = typeof navigator !== "undefined" && typeof navigator.clipboard?.read === "function";
+    // Ctrl+V / ⌘V with an image: not in a text field (that paste is the field's), not while a
+    // dialog is open (ImagePicker takes its own), nothing else once handled.
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || inserts.length >= REELS_INSERT_MAX && typeof picking !== "string") return;
+      const target = event.target as HTMLElement | null;
+      if (isTextField(target) || isTextField(document.activeElement as HTMLElement | null)) return;
+      if (document.querySelector('dialog[open], [role="dialog"]')) return;
+      const files = transferImages(event.clipboardData);
+      if (!files.length) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void addFile(files[0], "clipboard");
+    };
+    window.addEventListener("paste", onPaste, true);
+    return () => window.removeEventListener("paste", onPaste, true);
+  });
+  const isTextField = (el: HTMLElement | null) => !!el && (el.tagName === "TEXTAREA" || el.isContentEditable || (el.tagName === "INPUT" && !["checkbox", "radio", "file", "range", "button", "submit"].includes((el as HTMLInputElement).type)));
 
   const assetOf = (id: string) => images.find((asset) => asset.id === id);
   const thumb = (asset: any) => (asset?.storageKey ? `/api/storage/${asset.storageKey}` : "");
@@ -71,26 +98,58 @@
   async function upload(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) return;
+    input.value = "";
+    if (file) await addFile(file, "file");
+  }
+  /**
+   * A file becomes an asset of the content and then an insert (or the replacement image while the
+   * picker asks for one). A pasted image has no name of its own: it is called tempel-<time>.
+   */
+  async function addFile(file: File, source: "file" | "clipboard") {
+    if (uploading) return;
+    const named = source === "clipboard" && (!file.name || /^(image|blob)\.(png|jpe?g|webp|gif)$/i.test(file.name))
+      ? new File([file], `tempel-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${(file.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: file.type })
+      : file;
     message = "";
     uploading = true;
     try {
-      const body = await uploadContentAsset(contentId, file, { failure: "Gambar gagal diunggah.", limits: (ready) => uploadLimitError([ready]) });
+      const body = await uploadContentAsset(contentId, named, { failure: "Gambar gagal diunggah.", limits: (ready) => uploadLimitError([ready]) });
       dispatch("asset", body.asset);
+      const replacing = typeof picking === "string";
       choose(body.asset);
-      message = body.reused ? "Gambar ini sudah ada di konten, dipakai sebagai sisipan." : "Gambar terunggah.";
+      // A paste from another task: show this one, so the new insert's row is in view.
+      if (source === "clipboard") requestPartTask(section, "insert");
+      const where = replacing ? "dipakai sebagai gambar pengganti" : `jadi sisipan di detik ${seconds($reelsPreviewTime)}`;
+      message = source === "clipboard" ? `Gambar dari clipboard ${where}.` : body.reused ? "Gambar ini sudah ada di konten, dipakai sebagai sisipan." : "Gambar terunggah.";
+      if (source === "clipboard") toast.success(message);
     } catch (error) {
       message = error instanceof Error ? error.message : "Gambar gagal diunggah.";
+      if (source === "clipboard") toast.error(message);
     } finally {
       uploading = false;
-      input.value = "";
+    }
+  }
+  /** "Tempel gambar": the clipboard's image through the permission dialog (phones have no Ctrl+V). */
+  async function pasteFromClipboard() {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        await addFile(new File([blob], "image.png", { type }), "clipboard");
+        return;
+      }
+      message = "Tidak ada gambar di clipboard. Salin gambarnya dulu (atau tangkap layar), lalu coba lagi.";
+    } catch {
+      message = "Clipboard tidak bisa dibaca di sini. Tekan Ctrl+V di editor, atau unggah gambarnya.";
     }
   }
 </script>
 
-<section class="ins-section" data-task="sisipan" aria-labelledby="reels-inserts-heading">
+<section class="ins-section" data-task="sisipan" aria-labelledby="reels-inserts-heading" bind:this={section}>
   <div class="ins-heading"><h3 id="reels-inserts-heading">Sisipan gambar</h3><span class="text-muted-foreground text-xs tabular-nums">{inserts.length}/{REELS_INSERT_MAX}</span></div>
-  <p class="text-muted-foreground text-xs">Foto yang muncul di atas video pada detik tertentu: tangkapan layar postingan, poster, atau wajah. Geser dan ubah ukurannya langsung di preview; detiknya di sini.</p>
+  <p class="text-muted-foreground text-xs">Foto yang muncul di atas video pada detik tertentu: tangkapan layar postingan, poster, atau wajah. Geser dan ubah ukurannya langsung di preview; detiknya di sini. Gambar yang ditempel dengan <kbd class="kbd">Ctrl</kbd>+<kbd class="kbd">V</kbd> langsung jadi sisipan di detik playhead.</p>
 
   {#each inserts as insert, index (insert.id)}
     {@const asset = assetOf(insert.assetId)}
@@ -148,15 +207,26 @@
           {/each}
         </div>
       {:else}<p class="text-muted-foreground text-xs">Belum ada gambar di konten ini. Unggah satu di bawah.</p>{/if}
-      <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0 justify-self-start" })}>
-        <Icon name="upload" size={14} />{uploading ? "Mengunggah…" : "Unggah gambar"}
-        <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" disabled={uploading} on:change={upload} />
-      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class={buttonVariants({ variant: "outline", size: "sm", class: "mb-0" })}>
+          <Icon name="upload" size={14} />{uploading ? "Mengunggah…" : "Unggah gambar"}
+          <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" disabled={uploading} on:change={upload} />
+        </label>
+        {#if canReadClipboard}
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="paste-insert" disabled={uploading} on:click={pasteFromClipboard}><Icon name="clipboard-paste" size={14} />Tempel gambar</button>
+        {/if}
+        <span class="text-muted-foreground text-xs">Atau tekan Ctrl+V.</span>
+      </div>
     </div>
   {:else}
-    <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} data-testid="add-insert" disabled={inserts.length >= REELS_INSERT_MAX} on:click={() => (picking = true)}>
-      <Icon name="plus" size={14} />Tambah gambar
-    </button>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="add-insert" disabled={inserts.length >= REELS_INSERT_MAX} on:click={() => (picking = true)}>
+        <Icon name="plus" size={14} />Tambah gambar
+      </button>
+      {#if canReadClipboard && inserts.length < REELS_INSERT_MAX}
+        <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} data-testid="paste-insert" disabled={uploading} on:click={pasteFromClipboard}><Icon name="clipboard-paste" size={14} />{uploading ? "Mengunggah…" : "Tempel gambar"}</button>
+      {/if}
+    </div>
   {/if}
   {#if message}<p class="text-muted-foreground text-xs" role="status">{message}</p>{/if}
   {#if inserts.length >= REELS_INSERT_MAX}<p class="text-muted-foreground text-xs">Sudah {REELS_INSERT_MAX} sisipan, yang paling banyak untuk satu reel.</p>{/if}
@@ -170,6 +240,7 @@
   .insert-row__thumb--missing { display: grid; place-items: center; color: var(--muted-foreground); border: 1px dashed var(--border); }
   .insert-row__actions { display: flex; flex-wrap: wrap; gap: .25rem; }
   .insert-picker { display: grid; gap: .6rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
+  .kbd { padding: 0 .3rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: .3rem; background: var(--muted); font: 600 .7rem/1.4 ui-monospace, monospace; color: var(--foreground); }
   .asset-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .choice__thumb { flex: none; width: 2.25rem; height: 2.25rem; border-radius: .4rem; object-fit: cover; background: var(--muted); }
 </style>

@@ -487,8 +487,11 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Lihat (seeks the preview to its start), Mulai / Durasi + "Sampai akhir video", Lebar / Tinggi +
   "Tinggi mengikuti gambar", then Posisi & gaya as Opsi lanjutan (X / Y, Radius, Bayangan, "Muncul dan
   hilang memudar"), Ganti gambar, Ke belakang / Ke depan (draw order) and Hapus. "Tambah gambar" opens
-  a picker of the content's images (`.choice` rows with a thumbnail) and "Unggah gambar"; a new insert
-  starts at the preview's playhead, 720 px wide, and is selected. In the preview an insert is a drag
+  a picker of the content's images (`.choice` rows with a thumbnail), "Unggah gambar" and "Tempel gambar"
+  (clipboard permission; shown where the browser can read it); an image pasted with Ctrl+V anywhere in
+  the Reels Card editor (no text field focused, no dialog open) is uploaded as `tempel-<time>.png`
+  and becomes an insert, a toast says so and the Sisipan task opens. A new insert starts at the
+  preview's playhead, 720 px wide, and is selected. In the preview an insert is a drag
   layer like the card (arrow keys nudge, + / − and the corner handle change its width, the selection
   bar reads "Sisipan"); fading inserts cross-fade while playing. At most 10 per reel; a missing image
   draws a dashed "Gambar tidak ditemukan" box and blocks the render.
