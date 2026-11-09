@@ -182,3 +182,23 @@ describe("Waktu logo", () => {
     expect(plain.filter((a) => a === "-loop")).toHaveLength(0);
   });
 });
+
+describe("Sisipan gambar: fokus dan masuk dari bawah", () => {
+  const insert = { id: "ins_a", assetId: "ast_1", start: 2, duration: 3, x: 180, y: 520, width: 720, height: 540, radius: 32, shadow: true, fade: true };
+  test("focus and slide are optional and checked; the photo is cropped around its focus", () => {
+    expect(validateReelsCard({ inserts: [{ ...insert, focusX: 20, focusY: 80, slide: true }] })).toBeNull();
+    expect(validateReelsCard({ inserts: [{ ...insert, focusX: 120 }] })).toContain("fokus");
+    expect(validateReelsCard({ inserts: [{ ...insert, slide: "yes" }] })).not.toBeNull();
+    const html = renderReelsCardHtml({ inserts: [{ ...insert, focusX: 20, focusY: 80 }] }, "inserts", { ...REELS_CARD_ASSETS, insertImages: { ast_1: "/api/storage/a.png" } });
+    expect(html).toContain("object-fit:cover;object-position:20% 80%;");
+    expect(renderReelsCardHtml({ inserts: [insert] }, "inserts", { ...REELS_CARD_ASSETS, insertImages: { ast_1: "/api/storage/a.png" } })).toContain("object-position:50% 50%;");
+    expect(renderReelsCardHtml({ inserts: [{ ...insert, height: null }] }, "inserts", { ...REELS_CARD_ASSETS, insertImages: { ast_1: "/api/storage/a.png" } })).not.toContain("object-position");
+  });
+  test("filter: a sliding insert rides up over the fade time, from 60 px below", () => {
+    const filter = reelsCardVideoFilter({ inserts: [{ ...insert, slide: true }] }, 10);
+    expect(filter).toContain("overlay=0:'if(lt(t,2.35),60*(1-(t-2)/0.35),0)':eof_action=repeat:enable='gte(t,2)*lt(t,5)'[ins0]");
+    expect(reelsCardVideoFilter({ inserts: [insert] }, 10)).toContain("overlay=0:0:eof_action=repeat:enable='gte(t,2)*lt(t,5)'[ins0]");
+    // Trimmed start shifts the slide too.
+    expect(reelsCardVideoFilter({ mediaTrimStart: 1, inserts: [{ ...insert, slide: true }] }, 9)).toContain("if(lt(t,1.35),60*(1-(t-1)/0.35),0)");
+  });
+});

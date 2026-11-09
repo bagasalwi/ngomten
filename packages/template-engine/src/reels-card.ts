@@ -94,9 +94,16 @@ export interface ReelsInsert {
   shadow: boolean;
   /** Fades in and out (REELS_INSERT_FADE seconds). */
   fade: boolean;
+  /** Where a cropped photo (height set) is centred, in % (CSS object-position); 50/50 when absent. */
+  focusX?: number;
+  focusY?: number;
+  /** Comes in from below (REELS_INSERT_SLIDE px over the fade time). */
+  slide?: boolean;
 }
 export const REELS_INSERT_MAX = 10;
 export const REELS_INSERT_FADE = 0.35;
+/** How far a sliding insert travels (export px). */
+export const REELS_INSERT_SLIDE = 60;
 export const REELS_INSERT_DEFAULTS = { duration: 3 as number | null, x: 180, y: 520, width: 720, height: null as number | null, radius: 32, shadow: true, fade: true };
 const INSERT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const ASSET_ID = /^[A-Za-z0-9_.-]{1,120}$/;
@@ -121,6 +128,8 @@ export function validateReelsInsert(input: unknown, index: number, duration?: nu
   if (!finite(i.x, -1080, 1080) || !finite(i.y, -1920, 1920)) return `${name}: posisi di luar jangkauan.`;
   if (!finite(i.radius, 0, 200)) return `${name}: radius harus 0–200 px.`;
   if (typeof i.shadow !== "boolean" || typeof i.fade !== "boolean") return `${name}: nilai tidak valid.`;
+  if ((i.focusX !== undefined && !finite(i.focusX, 0, 100)) || (i.focusY !== undefined && !finite(i.focusY, 0, 100))) return `${name}: fokus gambar harus 0–100.`;
+  if (i.slide !== undefined && typeof i.slide !== "boolean") return `${name}: nilai tidak valid.`;
   const x = i.x as number, y = i.y as number, w = i.width as number, h = (i.height as number | null) ?? 80;
   if (x + w < 80 || x > 1000 || y + h < 80 || y > 1840) return `${name}: keluar dari kanvas. Geser gambarnya kembali.`;
   if (duration !== undefined && (i.start as number) >= duration) return `${name}: mulai harus sebelum akhir video.`;
@@ -281,7 +290,7 @@ export function renderReelsCardHtml(config: ReelsCardConfig, layer: ReelsCardLay
 function reelsInsertHtml(insert: ReelsInsert, src: string | undefined, hit = ""): string {
   const box = `position:absolute;left:${insert.x}px;top:${insert.y}px;width:${insert.width}px;${insert.height !== null ? `height:${insert.height}px;` : ""}border-radius:${insert.radius}px;overflow:hidden;${insert.shadow ? "box-shadow:0 18px 48px #0006;" : ""}`;
   const inner = src
-    ? `<img src="${esc(src)}" alt="" style="display:block;width:100%;${insert.height !== null ? "height:100%;object-fit:cover;" : "height:auto;"}">`
+    ? `<img src="${esc(src)}" alt="" style="display:block;width:100%;${insert.height !== null ? `height:100%;object-fit:cover;object-position:${insert.focusX ?? 50}% ${insert.focusY ?? 50}%;` : "height:auto;"}">`
     : `<div style="display:grid;place-items:center;height:${insert.height ?? Math.round(insert.width * 0.75)}px;padding:24px;border:6px dashed #fff8;border-radius:inherit;background:#0008;color:#fff;font:600 32px Inter,Arial,sans-serif;text-align:center">Gambar tidak ditemukan</div>`;
   return `<div id="reels-insert-${esc(insert.id)}" class="reels-insert" data-insert="${esc(insert.id)}"${hit} style="${box}">${inner}</div>`;
 }
@@ -363,9 +372,11 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
     const start = Math.max(0, insert.start - trim), stop = Math.max(start, reelsInsertEnd({ start: insert.start - trim, duration: insert.duration }, duration));
     const fadeOut = Math.max(start, stop - REELS_INSERT_FADE);
     const fade = insert.fade ? `,fade=t=in:st=${n(start)}:d=${n(REELS_INSERT_FADE)}:alpha=1,fade=t=out:st=${n(fadeOut)}:d=${n(Math.max(0.01, stop - fadeOut))}:alpha=1` : "";
+    // Masuk dari bawah: the whole transparent frame rides up over the fade time (y → 0).
+    const y = insert.slide ? `'if(lt(t,${n(start + REELS_INSERT_FADE)}),${REELS_INSERT_SLIDE}*(1-(t-${n(start)})/${n(REELS_INSERT_FADE)}),0)'` : "0";
     const from = last;
     last = `ins${index}`;
-    return `[${3 + index}:v]format=rgba${fade}[insimg${index}];[${from}][insimg${index}]overlay=0:0:eof_action=repeat:enable='gte(t,${n(start)})*lt(t,${n(stop)})'[${last}]`;
+    return `[${3 + index}:v]format=rgba${fade}[insimg${index}];[${from}][insimg${index}]overlay=0:${y}:eof_action=repeat:enable='gte(t,${n(start)})*lt(t,${n(stop)})'[${last}]`;
   }).join(";");
   return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];${logoLayer};${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible && end > cardStart ? `gte(t,${n(cardStart)})*lt(t,${n(end)})` : "0"}'[out]`;
 }

@@ -4,7 +4,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, reelsLogoShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, type ReelsInsert } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, reelsLogoShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, REELS_INSERT_SLIDE, type ReelsInsert } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
@@ -106,10 +106,12 @@
       const el = doc.getElementById(`reels-insert-${insert.id}`);
       if (!el) continue;
       const shown = insertShown[insert.id];
-      if (insert.fade) {
-        el.style.transition = playing ? `opacity ${REELS_INSERT_FADE}s linear` : "none";
+      // Masuk dari bawah: the box rides up as it appears (the render moves the whole frame the same way).
+      el.style.transform = insert.slide && !shown ? `translateY(${REELS_INSERT_SLIDE}px)` : "";
+      if (insert.fade || insert.slide) {
+        el.style.transition = playing ? `opacity ${REELS_INSERT_FADE}s linear, transform ${REELS_INSERT_FADE}s ease-out` : "none";
         el.style.visibility = "visible";
-        el.style.opacity = shown ? "1" : "0";
+        el.style.opacity = shown ? "1" : insert.fade ? "0" : "0";
       } else {
         el.style.transition = "none";
         el.style.opacity = "1";

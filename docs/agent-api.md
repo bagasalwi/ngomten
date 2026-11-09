@@ -107,7 +107,9 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   "$MOKU/outputs/$OUTPUT_ID"
 ```
 `assetId` harus gambar milik konten ini (lihat `GET /api/content/$ID`, daftar `assets`; unggah lewat `POST /api/content/$ID/assets`).
-`duration: null` berarti sampai akhir video; `height: null` mengikuti rasio gambar (angka = dipotong cover). Satuan piksel ekspor 1080 × 1920.
+`duration: null` berarti sampai akhir video; `height: null` mengikuti rasio gambar (angka = dipotong cover, dengan `focusX`/`focusY`
+0–100 sebagai titik fokus potongan, bawaan 50/50). `fade` memudar saat muncul/hilang, `slide: true` masuk dari bawah (60 px selama
+0,35 detik). Satuan piksel ekspor 1080 × 1920.
 
 ### Potong video di Reels Card
 `config.mediaTrimStart` (detik, default 0) dan `config.mediaTrimEnd` (detik, atau `null` = sampai akhir) memilih bagian video

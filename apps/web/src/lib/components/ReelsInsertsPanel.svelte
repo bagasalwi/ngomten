@@ -3,7 +3,8 @@
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onMount } from "svelte";
   import { toast } from "svelte-sonner";
-  import { REELS_INSERT_MAX, newReelsInsert, reelsInserts, resolveReelsCard, validateReelsInsert, type ReelsInsert } from "@mokusocial/template-engine";
+  import { REELS_CAPTION_ZONE, REELS_INSERT_MAX, newReelsInsert, reelsInserts, resolveReelsCard, validateReelsInsert, type ReelsInsert } from "@mokusocial/template-engine";
+  import FocusPad from "./editor/FocusPad.svelte";
   import { uploadContentAsset } from "$lib/upload";
   import { uploadLimitError } from "$lib/upload-limits";
   import { transferImages } from "$lib/image-slots";
@@ -81,6 +82,24 @@
   function remove(id: string) {
     commit(inserts.filter((insert) => insert.id !== id));
     if (selectedId === id) reelsCardSelection.set(null);
+  }
+  /** A copy right after the original, starting where it ends (or at its start when it runs to the end). */
+  function duplicate(insert: ReelsInsert) {
+    if (inserts.length >= REELS_INSERT_MAX) return;
+    const copy: ReelsInsert = { ...insert, id: newReelsInsert(insert.assetId).id, start: insert.duration === null ? insert.start : Math.min(180, Math.round((insert.start + insert.duration) * 10) / 10) };
+    const index = inserts.findIndex((item) => item.id === insert.id);
+    commit([...inserts.slice(0, index + 1), copy, ...inserts.slice(index + 1)]);
+    reelsCardSelection.set(insertPartId(copy.id));
+    reelsPreviewSeek.set(copy.start);
+  }
+  /** The drawn height: the set one, else from the image's ratio (3:4 when unknown). */
+  const drawnHeight = (insert: ReelsInsert) => insert.height ?? Math.round(insert.width / (assetOf(insert.assetId)?.width && assetOf(insert.assetId)?.height ? assetOf(insert.assetId).width / assetOf(insert.assetId).height : 4 / 3));
+  /** Posisi cepat: clear of the logo row at the top and of the caption zone at the bottom; 40 px from the sides. */
+  function place(insert: ReelsInsert, where: "left" | "center" | "right" | "top" | "middle" | "bottom") {
+    const h = drawnHeight(insert);
+    const patch = where === "left" ? { x: 40 } : where === "right" ? { x: 1080 - 40 - insert.width } : where === "center" ? { x: Math.round((1080 - insert.width) / 2) }
+      : where === "top" ? { y: 260 } : where === "middle" ? { y: Math.round((1920 - h) / 2) } : { y: Math.max(260, 1920 - REELS_CAPTION_ZONE - 40 - h) };
+    update(insert.id, patch);
   }
   /** Earlier in the list draws under a later one; "Ke depan" moves an insert one step later. */
   function reorder(id: string, direction: 1 | -1) {
@@ -171,6 +190,21 @@
         <div class="col-span-6"><label class="ins-label">Lebar (px)<input type="number" class={ui.input} min="80" max="1080" step="10" value={insert.width} on:input={(e) => update(insert.id, { width: Math.round(num(e)) })} /></label></div>
         <div class="col-span-6"><label class="ins-label">Tinggi (px)<input type="number" class={ui.input} min="80" max="1920" step="10" disabled={insert.height === null} value={insert.height ?? Math.round(insert.width * 0.75)} on:input={(e) => update(insert.id, { height: Math.round(num(e)) })} /></label></div>
         <label class="ins-check col-span-12"><input type="checkbox" checked={insert.height === null} on:change={(e) => update(insert.id, { height: e.currentTarget.checked ? null : Math.round(insert.width * 0.75) })} />Tinggi mengikuti gambar</label>
+        <div class="col-span-12 ins-label">
+          <span id="insert-place-{insert.id}">Posisi cepat</span>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="insert-place-{insert.id}">
+            <div class="seg" role="group" aria-label="Horizontal">
+              <button type="button" data-testid="place-left" on:click={() => place(insert, "left")}>Kiri</button>
+              <button type="button" data-testid="place-center" on:click={() => place(insert, "center")}>Tengah</button>
+              <button type="button" data-testid="place-right" on:click={() => place(insert, "right")}>Kanan</button>
+            </div>
+            <div class="seg" role="group" aria-label="Vertikal">
+              <button type="button" data-testid="place-top" on:click={() => place(insert, "top")}>Atas</button>
+              <button type="button" data-testid="place-middle" on:click={() => place(insert, "middle")}>Tengah</button>
+              <button type="button" data-testid="place-bottom" on:click={() => place(insert, "bottom")}>Bawah</button>
+            </div>
+          </div>
+        </div>
         <details class="ins-details col-span-12" data-task-adv>
           <summary>Posisi &amp; gaya</summary>
           <div class="grid grid-cols-12 gap-x-2 gap-y-2">
@@ -178,12 +212,19 @@
             <div class="col-span-6"><label class="ins-label">Jarak atas (px)<input type="number" class={ui.input} min="-1920" max="1920" step="10" value={insert.y} on:input={(e) => update(insert.id, { y: Math.round(num(e)) })} /></label></div>
             <div class="col-span-6"><label class="ins-label">Radius (px)<input type="number" class={ui.input} min="0" max="200" step="2" value={insert.radius} on:input={(e) => update(insert.id, { radius: Math.round(num(e)) })} /></label></div>
             <label class="ins-check col-span-6"><input type="checkbox" checked={insert.shadow} on:change={(e) => update(insert.id, { shadow: e.currentTarget.checked })} />Bayangan</label>
-            <label class="ins-check col-span-12"><input type="checkbox" checked={insert.fade} on:change={(e) => update(insert.id, { fade: e.currentTarget.checked })} />Muncul dan hilang memudar</label>
+            <label class="ins-check col-span-6"><input type="checkbox" checked={insert.fade} on:change={(e) => update(insert.id, { fade: e.currentTarget.checked })} />Memudar</label>
+            <label class="ins-check col-span-6"><input type="checkbox" checked={insert.slide ?? false} data-testid="insert-slide" on:change={(e) => update(insert.id, { slide: e.currentTarget.checked })} />Masuk dari bawah</label>
+            {#if insert.height !== null && asset}
+              <div class="col-span-12" data-testid="insert-focus">
+                <FocusPad src={thumb(asset)} x={insert.focusX ?? 50} y={insert.focusY ?? 50} aspect={insert.width / insert.height} label="Fokus gambar (bagian yang dipertahankan saat dipotong)" onChange={(v) => update(insert.id, { focusX: v.x, focusY: v.y })} />
+              </div>
+            {/if}
           </div>
         </details>
       </div>
       {#if issue}<p class="text-destructive text-xs" role="alert">{issue}</p>{/if}
       <div class="insert-row__actions">
+        <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} data-testid="duplicate-insert" disabled={inserts.length >= REELS_INSERT_MAX} title="Salinan dengan waktu, ukuran dan posisi yang sama, mulai saat yang ini selesai" on:click={() => duplicate(insert)}><Icon name="copy" size={13} />Duplikat</button>
         <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => (picking = insert.id)}>Ganti gambar</button>
         {#if inserts.length > 1}
           <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={index === 0} title="Digambar di bawah sisipan sebelumnya" on:click={() => reorder(insert.id, -1)}>Ke belakang</button>

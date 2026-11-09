@@ -66,7 +66,8 @@ test("an insert is drawn only between its seconds, under the card and over the l
     const photo = join(directory, "photo.png");
     await run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0xff0000:s=400x300:d=1", "-frames:v", "1", photo]);
     const storage = { exists: async (key: string) => key === "photo.png", get: async () => readFile(photo), getAbsoluteFilePath: () => photo } as any;
-    const insert = { id: "ins_a", assetId: "ast_photo", start: 2, duration: 2, x: 100, y: 300, width: 600, height: null, radius: 0, shadow: false, fade: false };
+    // Masuk dari bawah too: the slide expression must parse in a real encode (the photo has settled by 3 s).
+    const insert = { id: "ins_a", assetId: "ast_photo", start: 2, duration: 2, x: 100, y: 300, width: 600, height: null, radius: 0, shadow: false, fade: false, slide: true };
     const config = resolveReelsCard({ headline: "Sisipan", source: "© Test", cardVisible: false, mediaFit: "contain", inserts: [insert] }, MOKULTUR);
     const brand = await mokulturFileAssets();
     const logo = join(directory, "logo.png"), card = join(directory, "card.png"), still = join(directory, "still.png"), output = join(directory, "insert.mp4");
