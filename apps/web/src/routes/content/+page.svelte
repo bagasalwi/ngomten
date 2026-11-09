@@ -23,6 +23,7 @@
   import { workflowStageLabel } from "$lib/workflow";
   import { freshnessMessage, type DownloadFreshness } from "$lib/downloads";
   import { DATE_FIELDS, DATE_FIELD_LABEL, DATE_FIELD_SHORT, DATE_PRESETS, DATE_PRESET_LABEL, DOWNLOAD_FILTERS, DOWNLOAD_FILTER_HINT, DOWNLOAD_FILTER_LABEL, dateFilterLabel, dateParams, downloadParam, isDatePreset, type DateField, type DateFilter, type DownloadFilterKey } from "$lib/content-filters";
+  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from "@mokusocial/caption-engine/src/work-kinds";
 
   let { data } = $props();
 
@@ -89,19 +90,20 @@
     });
   });
 
-  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.downloaded !== "all" || Boolean(data.date) || Boolean(data.q));
+  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || Boolean(data.date) || Boolean(data.q));
   const visibleItems = $derived(contentItems.filter((content) => !hiddenIds.has(content.id)));
   const allLoadedSelected = $derived(visibleItems.length > 0 && visibleItems.every((content) => selectedIds.has(content.id)));
   const selectedDownloadable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length));
   const bulkDownloadHref = $derived(`/api/content/download?ids=${selectedDownloadable.map((content) => encodeURIComponent(content.id)).join(",")}`);
 
-  type Filters = { stage: string; kind: string; sort: string; q: string; downloaded: string; date: DateFilter | null; dateBy: string };
+  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; date: DateFilter | null; dateBy: string };
   /** The list's query string: the page URL, Muat lagi, and Tandai semua use the same filters. */
   function listParams(change: Partial<Filters> = {}) {
-    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, date: data.date, dateBy: data.dateBy, ...change };
+    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, date: data.date, dateBy: data.dateBy, ...change };
     const params = new URLSearchParams();
     if (next.stage !== "all") params.set("stage", next.stage);
     if (next.kind !== "all") params.set("kind", next.kind);
+    if (next.work !== "all") params.set("work", next.work);
     if (next.downloaded !== "all") params.set("downloaded", downloadParam(next.downloaded as DownloadFilterKey));
     for (const [key, value] of Object.entries(dateParams(next.date))) params.set(key, value);
     // Kept without a date too, so "Hitung dari" can be chosen before the days.
@@ -128,7 +130,7 @@
 
   function clearFilters() {
     searchTerm = "";
-    void goto(listUrl({ stage: "all", kind: "all", downloaded: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
+    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
   }
 
   // --- Tanggal: presets, picked days, and which day counts (made, rendered, downloaded). ---
@@ -161,7 +163,7 @@
   ] : []);
   /** A shortcut is a whole view: it clears the other filters (its count is workspace-wide). */
   const shortcutUrl = (shortcut: (typeof shortcuts)[number]) =>
-    listUrl({ stage: "all", kind: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
+    listUrl({ stage: "all", kind: "all", work: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
 
   function setView(next: "table" | "grid") {
     view = next;
@@ -534,6 +536,20 @@
         <DropdownMenu.Label>Jenis output</DropdownMenu.Label>
         <DropdownMenu.RadioGroup value={data.kind} onValueChange={(value) => filterTo({ kind: value })}>
           {#each kindOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+
+    <!-- Jenis karya: Identitas, or the kind the captions were written as (anime, film, musik, game…). -->
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger data-testid="filter-work" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.work !== "all" && "border-solid") })}>
+        <Icon name="tag" size={15} />{data.work === "all" ? "Karya" : DEFAULT_WORK_KINDS[data.work as keyof typeof DEFAULT_WORK_KINDS]?.label ?? data.work}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" class="w-52">
+        <DropdownMenu.Label>Jenis karya</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={data.work} onValueChange={(value) => filterTo({ work: value })}>
+          <DropdownMenu.RadioItem value="all">Semua karya</DropdownMenu.RadioItem>
+          {#each WORK_KIND_IDS as id (id)}<DropdownMenu.RadioItem value={id}>{DEFAULT_WORK_KINDS[id].label}</DropdownMenu.RadioItem>{/each}
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
     </DropdownMenu.Root>

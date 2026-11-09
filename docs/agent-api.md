@@ -91,6 +91,10 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 ```
 `title` berupa teks mengunci nama; `"title": null` membuat nama mengikuti headline lagi.
 `workIdentity.entityType` (Jenis karya): `anime`, `film`, `series`, `music`, `game`, `person`, `event`, atau `general`.
+Daftar konten bisa disaring per jenis: `GET /api/content?work=music` (Identitas yang menentukan; tanpa Identitas, jenis yang
+ditebak saat caption dibuat). Saat sebuah pilihan caption dipakai, badge kedua desain mengikuti jenisnya (Music, Game, Series)
+selama kategorinya masih bawaan, dan jenis tebakan diingat (metadata `entity_type` sumber `detected`, bukan fakta). Contoh yang
+disetujui ("Tandai contoh bagus") ikut menyimpan jenisnya, sehingga caption musik meniru contoh musik lebih dulu.
 Hanya `anime` dan `film` yang membawa blok data karya (Anime/Film, Studio, Genre/Status, Release) di caption; jenis lain
 ditulis sebagai kabar (pembuka inti kabar, fakta, penutup hangat, ajakan) tanpa blok itu, dan badge kedua desain
 mengikuti jenisnya (Anime, Film, Series, Music, Game). Tanpa Identitas, jenisnya ditebak dari judul dan teks sumber

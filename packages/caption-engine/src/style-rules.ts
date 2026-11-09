@@ -1,4 +1,5 @@
 import type { StructuredCaption } from "@mokusocial/shared";
+import { isWorkKindId, type WorkKindId } from "./work-kinds";
 import type { ContentTypeId } from "./content-types";
 import { normalizeEditorialSwitches, type EditorialSwitches } from "./editorial-rules";
 import { normalizeFranchises, type FranchiseCopyright } from "./franchise-copyright";
@@ -31,6 +32,8 @@ export const DEFAULT_BANNED_PHRASES: readonly string[] = [
 export interface CaptionExample {
   id: string;
   type: ContentTypeId | null;
+  /** Jenis karya the caption was written as (music, game, …), when known: music captions learn from music examples. */
+  kind?: WorkKindId | null;
   headline: string;
   /** The rendered caption as approved (trimmed for the prompt). */
   caption: string;
@@ -62,6 +65,7 @@ export function normalizeStyleRules(stored: unknown): CaptionStyleRules {
     .map((item: any) => ({
       id: String(item.id || `ex_${Math.random().toString(36).slice(2, 8)}`),
       type: ["news", "reupload", "fan"].includes(item.type) ? item.type : null,
+      ...(isWorkKindId(item.kind) ? { kind: item.kind } : {}),
       headline: String(item.headline ?? "").trim().slice(0, 200),
       caption: String(item.caption).trim().slice(0, 2200),
       addedAt: typeof item.addedAt === "string" ? item.addedAt : new Date(0).toISOString(),
@@ -71,25 +75,27 @@ export function normalizeStyleRules(stored: unknown): CaptionStyleRules {
   return { banned, examples, editorial: normalizeEditorialSwitches(value.editorial), franchises: normalizeFranchises(value.franchises) };
 }
 
-/** Up to `count` examples: the content's type first, newest first. */
-export function pickExamples(examples: CaptionExample[], type: ContentTypeId | null | undefined, count = 3): CaptionExample[] {
+/**
+ * Up to `count` examples, newest first within each rank: the content's type and kind, then its
+ * kind, then its type, then the rest (a music news learns from music captions before anime ones).
+ */
+export function pickExamples(examples: CaptionExample[], type: ContentTypeId | null | undefined, count = 3, kind?: WorkKindId | null): CaptionExample[] {
   const newest = [...examples].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  const same = newest.filter((example) => type && example.type === type);
-  const rest = newest.filter((example) => !same.includes(example));
-  return [...same, ...rest].slice(0, count);
+  const rank = (example: CaptionExample) => (type && example.type === type && kind && example.kind === kind ? 0 : kind && example.kind === kind ? 1 : type && example.type === type ? 2 : 3);
+  return newest.map((example, index) => ({ example, index, rank: rank(example) })).sort((a, b) => a.rank - b.rank || a.index - b.index).map((item) => item.example).slice(0, count);
 }
 
 /** The prompt block: what not to write, and the approved examples to take the voice from. */
-export function formatStyleRulesForPrompt(rules: CaptionStyleRules | null | undefined, type: ContentTypeId | null | undefined, options: { emojiAllowed?: boolean } = {}): string {
+export function formatStyleRulesForPrompt(rules: CaptionStyleRules | null | undefined, type: ContentTypeId | null | undefined, options: { emojiAllowed?: boolean; kind?: WorkKindId | null } = {}): string {
   if (!rules) return "";
   const lines: string[] = [];
   if (rules.banned.length) lines.push(`Jangan menulis frasa ini atau variannya: ${rules.banned.map((phrase) => `"${phrase}"`).join(", ")}.`);
   lines.push(options.emojiAllowed ? "Emoji secukupnya, maksimal satu per bagian." : "Tanpa emoji.");
   lines.push("Tanpa penafian atau kalimat berbahasa Inggris di luar nama karya. Tanpa kata sifat pengisi (\"epik\", \"keren banget\") yang tidak menambah informasi.");
-  const examples = pickExamples(rules.examples, type);
+  const examples = pickExamples(rules.examples, type, 3, options.kind);
   if (examples.length) {
     lines.push("Contoh caption yang disetujui redaksi (tiru nada, susunan dan panjangnya; JANGAN menyalin isinya):");
-    examples.forEach((example, index) => lines.push(`--- Contoh ${index + 1}${example.type ? ` (${example.type})` : ""} ---\n${example.caption.slice(0, EXAMPLE_CHARS)}`));
+    examples.forEach((example, index) => lines.push(`--- Contoh ${index + 1}${example.type || example.kind ? ` (${[example.type, example.kind].filter(Boolean).join(", ")})` : ""} ---\n${example.caption.slice(0, EXAMPLE_CHARS)}`));
   }
   return ["Aturan gaya redaksi:", ...lines].join("\n");
 }

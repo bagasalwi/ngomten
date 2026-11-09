@@ -1,4 +1,5 @@
 import { db, schema } from "@mokusocial/database";
+import { isWorkKindId, type WorkKindId } from "@mokusocial/caption-engine";
 import { and, asc, desc, eq, exists, getTableColumns, gt, gte, inArray, isNull, lt, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { WorkflowStage } from "$lib/workflow";
 import { thumbnailAssetIds } from "./content-thumbnails";
@@ -38,6 +39,8 @@ export interface ContentListQuery {
   workspaceId: string;
   stage?: StageFilter;
   kind?: KindFilter;
+  /** Jenis karya (Identitas, or the kind the captions were written as): anime, film, music, game… */
+  work?: WorkKindId | null;
   sort?: SortOrder;
   q?: string;
   /**
@@ -96,6 +99,7 @@ export function parseListFilters(params: URLSearchParams, workspaceId: string, n
       workspaceId,
       stage: parseStage(params.get("stage")),
       kind: parseKind(params.get("kind")),
+      work: isWorkKindId(params.get("work")) ? (params.get("work") as WorkKindId) : null,
       sort: parseSort(params.get("sort")),
       q: params.get("q") || "",
       downloaded: parseDownloaded(params.get("downloaded")),
@@ -150,7 +154,7 @@ function dateCondition(bounds: { start: Date | null; end: Date | null }, field: 
 }
 
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", sort = "newest", q = "", downloaded, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
+export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
   // Deleted contents live in Tempat sampah only (0045).
   const inWorkspace = and(eq(schema.contents.workspaceId, workspaceId), trash ? sql`${schema.contents.deletedAt} is not null` : sql`${schema.contents.deletedAt} is null`);
   const term = q.trim().slice(0, 120);
@@ -198,6 +202,9 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     else 'generated' end`;
   const downloadCondition = downloadedCondition(downloaded);
   const onDate = date ? dateCondition(dateBounds(date), dateBy) : undefined;
+  // Jenis karya: Identitas (a manual entity_type row) decides; without one, the kind a caption run detected.
+  const ofWork = work ? sql`exists (select 1 from ${schema.contentMetadata} m where m.content_id = ${schema.contents.id} and m.\`key\` = 'entity_type' and m.value = ${work}
+    and (coalesce(m.source_name, '') <> 'detected' or not exists (select 1 from ${schema.contentMetadata} m2 where m2.content_id = ${schema.contents.id} and m2.\`key\` = 'entity_type' and coalesce(m2.source_name, '') <> 'detected')))` : undefined;
   // pipelineStage in SQL, in the same order as $lib/pipeline's pipelineStage().
   const status = sql`lower(coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft'))`;
   const hasCaption = sql`exists (select 1 from ${schema.captions} c where c.content_id = ${schema.contents.id})`;
@@ -237,13 +244,13 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
       outputCount: outputCount.mapWith(Number).as("outputCount"),
       renderedCount: renderedCount.mapWith(Number).as("renderedCount"),
     }).from(schema.contents).leftJoin(outputTotals, join)
-      .where(and(inWorkspace, search, bySource, ofKind, downloadCondition, onDate, pipelineCondition, afterCursor, stage === "all" ? undefined : eq(workflowStage, stage)))
+      .where(and(inWorkspace, search, bySource, ofKind, ofWork, downloadCondition, onDate, pipelineCondition, afterCursor, stage === "all" ? undefined : eq(workflowStage, stage)))
       .orderBy(...(sort === "oldest" ? [asc(schema.contents.createdAt), asc(schema.contents.id)]
         : sort === "updated" ? [desc(schema.contents.updatedAt), desc(schema.contents.id)]
         : [desc(schema.contents.createdAt), desc(schema.contents.id)]))
       .limit(safeLimit).offset(safeOffset),
     counts: db.select({ stage: workflowStage.as("stage"), total: sql<number>`count(*)`.mapWith(Number).as("total") })
-      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, bySource, ofKind, downloadCondition, onDate, pipelineCondition)).groupBy(workflowStage),
+      .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, bySource, ofKind, ofWork, downloadCondition, onDate, pipelineCondition)).groupBy(workflowStage),
   };
 }
 

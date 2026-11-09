@@ -5,7 +5,8 @@ import {
 } from "../packages/caption-engine/src/work-kinds";
 import { buildCaptionTags, formatCaptionCategory } from "../packages/caption-engine/src/tags";
 import { enforceVerifiedMetadata, HASHTAG_MAX, HASHTAG_MIN, captionEngine, validateStructuredCaption } from "../packages/caption-engine/src";
-import { factsFromMetadataRows, formatFactsForPrompt } from "../packages/caption-engine/src/facts";
+import { factsFromMetadataRows, formatFactsForPrompt, looksLikeFilename, sanitizeInputTitle } from "../packages/caption-engine/src/facts";
+import { formatStyleRulesForPrompt, normalizeStyleRules, pickExamples } from "../packages/caption-engine/src/style-rules";
 import { renderStructuredCaption } from "../packages/caption-engine/src/render";
 import { configForIdentity } from "../packages/content-engine/src/content-type";
 import { WorkIdentitySchema, workIdentityFromMetadata, workIdentityValues } from "../packages/shared/src/work-identity";
@@ -112,5 +113,33 @@ describe("jenis karya", () => {
     expect(configForIdentity({ category: "Know Your Culture, Music" }, "person", brand)).toEqual({ category: "Know Your Culture" });
     expect(configForIdentity({ category: "Know Your Culture, Music" }, "music", brand)).toBeNull();
     expect(configForIdentity({ category: "Edisi Khusus" }, "music", brand)).toBeNull();
+  });
+});
+
+describe("Jenis karya, lanjutan (9 Nov follow-ups)", () => {
+  test("a file's name never becomes the work's title", () => {
+    for (const name of ["snapgram.io_geet44kcq8r9", "IMG_2041", "Screenshot 2026-11-09 at 10.12.33", "video.mp4", "WhatsApp Image 2026-11-09", "VID-20261109-WA0003", "a8f3k2m9x1q7z4"]) {
+      expect(looksLikeFilename(name)).toBe(true);
+      expect(sanitizeInputTitle(name)).toBeUndefined();
+    }
+    for (const title of ["Another", "Bleach", "Frieren: Beyond Journey's End", "milet", "Your Name", "Oshi no Ko 2", "K-On!", "Mob Psycho 100", "86 Eighty-Six", "5 Centimeters per Second", "Perfect Blue (1997)"]) {
+      expect(looksLikeFilename(title)).toBe(false);
+      expect(sanitizeInputTitle(title)).toBe(title.replaceAll("—", ","));
+    }
+  });
+
+  test("approved examples carry the kind and are picked by type and kind first", () => {
+    const stored = { examples: [
+      { id: "e1", type: "news", kind: "anime", caption: "anime news", addedAt: "2026-11-01T00:00:00Z" },
+      { id: "e2", type: "reupload", kind: "music", caption: "music reupload", addedAt: "2026-11-02T00:00:00Z" },
+      { id: "e3", type: "news", kind: "music", caption: "music news", addedAt: "2026-11-03T00:00:00Z" },
+      { id: "e4", type: "news", kind: "bogus", caption: "no kind", addedAt: "2026-11-04T00:00:00Z" },
+    ] };
+    const rules = normalizeStyleRules(stored);
+    expect(rules.examples.map((example) => example.kind ?? null)).toEqual(["anime", "music", "music", null]);
+    expect(pickExamples(rules.examples, "news", 3, "music").map((example) => example.id)).toEqual(["e3", "e2", "e4"]);
+    expect(pickExamples(rules.examples, "news", 3, "anime").map((example) => example.id)).toEqual(["e1", "e4", "e3"]);
+    expect(pickExamples(rules.examples, "news", 3).map((example) => example.id)).toEqual(["e4", "e3", "e1"]);
+    expect(formatStyleRulesForPrompt(rules, "news", { kind: "music" })).toContain("--- Contoh 1 (news, music) ---\nmusic news");
   });
 });

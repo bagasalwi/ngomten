@@ -1165,7 +1165,7 @@ export class CaptionEngine {
       notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",
       styleLine,
       // Banned phrases, emoji only for a jenaka tone, approved examples of this type as the voice.
-      formatStyleRulesForPrompt(styleRules, (input.typePreset?.id as ContentTypeId | undefined) ?? null, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka") }),
+      formatStyleRulesForPrompt(styleRules, (input.typePreset?.id as ContentTypeId | undefined) ?? null, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka"), kind }),
       // No @akun, "unggahan", replies or post date (per Tipe konten; above the context and the post).
       formatEditorialRulesForPrompt(editorial),
       variants > 1 ? buildVariantsInstruction(variants, extra.retry?.angles) : angleLine,

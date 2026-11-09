@@ -17,6 +17,8 @@ import {
 } from "@mokusocial/caption-engine";
 import { captionSyncedConfig } from "./caption-sync";
 import { aiTitleUpdate, syncContentTitle } from "./content-title";
+import { applyIdentityBadge, suggestWorkKind } from "./content-type";
+import { workspaceBrand, workspaceIdForContent } from "./workspaces";
 
 type CaptionRow = typeof schema.captions.$inferInsert;
 export type CaptionGenerationRow = typeof schema.captionGenerations.$inferSelect;
@@ -152,5 +154,18 @@ export async function chooseGenerationVariant(input: {
       .set({ status: "chosen", chosenIndex: index, chosenCaptionId: captionRow.id, updatedAt: new Date() })
       .where(eq(schema.captionGenerations.id, row.id));
   });
+  // Jenis karya (9 Nov 2026): the designs' second badge follows the kind the caption was written as
+  // while the category is still a default (Music, Game, Series…), and a guessed kind is remembered
+  // for Konten's filter. Best effort: the caption is saved either way.
+  const workKind = report.workKind as { id?: string; source?: string } | null | undefined;
+  if (workKind?.id) {
+    try {
+      if (workKind.source === "detected") await suggestWorkKind(content.id, workKind.id as any);
+      const workspaceId = await workspaceIdForContent(content.id);
+      if (workspaceId) await applyIdentityBadge(content.id, workKind.id, await workspaceBrand(workspaceId));
+    } catch (cause) {
+      console.warn("[caption-choice] work kind not applied to the designs:", cause);
+    }
+  }
   return captionRow;
 }

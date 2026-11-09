@@ -56,6 +56,12 @@ function fixture() {
     CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT, active_render_id TEXT);
     CREATE TABLE renders (id TEXT, output_id TEXT, status TEXT, completed_at TEXT);
     CREATE TABLE content_downloads (id TEXT, content_id TEXT, output_id TEXT, render_id TEXT, channel TEXT, downloaded_at TEXT);
+    CREATE TABLE content_metadata (id TEXT, content_id TEXT, category TEXT, \`key\` TEXT, value TEXT, source_name TEXT, confidence REAL, verified_at TEXT, created_at TEXT);
+    -- Jenis karya: a (Identitas: music), b (a caption run detected game), c (detected music, but Identitas says anime: Identitas wins).
+    INSERT INTO content_metadata VALUES ('m_a','a','editorial','entity_type','music','manual',1,'2026-11-07 00:00:00','2026-11-07 00:00:00'),
+      ('m_b','b','editorial','entity_type','game','detected',0.6,NULL,'2026-11-06 00:00:00'),
+      ('m_c1','c','editorial','entity_type','music','detected',0.6,NULL,'2026-11-05 00:00:00'),
+      ('m_c2','c','editorial','entity_type','anime','manual',1,'2026-11-06 00:00:00','2026-11-06 00:00:00');
     -- Times are UTC, as drizzle stores them. Today in WIB is 2026-11-06 17:00 – 2026-11-07 17:00 UTC.
     INSERT INTO contents (id, workspace_id, content_status, created_at) VALUES
       ('a','ws_a','generated','2026-11-07 01:00:00'), ('b','ws_a','generated','2026-11-06 16:30:00'),
@@ -114,6 +120,17 @@ describe("Konten SQL: Tanggal and Unduhan", () => {
       expect(total(sqlite, { downloaded: false })).toBe(3);
       expect(listing.parseDownloaded("ready")).toBe("ready");
       expect(listing.parseDownloaded("stale")).toBe("stale");
+    } finally { sqlite.close(); }
+  });
+  it("Jenis karya: Identitas decides, else the kind a caption run detected", () => {
+    const sqlite = fixture();
+    try {
+      expect(ids(sqlite, { work: "music" })).toEqual(["a"]);
+      expect(ids(sqlite, { work: "game" })).toEqual(["b"]);
+      expect(ids(sqlite, { work: "anime" })).toEqual(["c"]);
+      expect(total(sqlite, { work: "film" })).toBe(0);
+      expect(listing.parseListFilters(new URLSearchParams("work=music"), "ws_a", NOW).query.work).toBe("music");
+      expect(listing.parseListFilters(new URLSearchParams("work=lagu"), "ws_a", NOW).query.work).toBeNull();
     } finally { sqlite.close(); }
   });
   it("shortcut counts: made, rendered and downloaded today, and everything still to download", () => {

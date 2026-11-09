@@ -203,7 +203,24 @@ export function sanitizeInputTitle(raw?: string | null): string | undefined {
   if (!t || t.length > 120 || isPlaceholder(t) || isEditorialFallbackValue(t)) return undefined;
   // The import's own label ("X Post 2117…", "YouTube Video abc") is not a work's title.
   if (/^(?:X Post|YouTube Video|TikTok Video|Facebook Video)\s+\S+$/i.test(t)) return undefined;
+  if (looksLikeFilename(t)) return undefined;
   return t.replaceAll("—", ",");
+}
+
+/**
+ * A file's name is not a title: "snapgram.io_geet44kcq8r9", "IMG_2041", "Screenshot 2026-11-09",
+ * "video.mp4", "WhatsApp Image 2026-11-09 at 10.12.33" (9 Nov 2026: one reached "Anime/Film:").
+ */
+export function looksLikeFilename(value: string): boolean {
+  const t = value.trim();
+  if (!t) return false;
+  if (/\.(mp4|mov|m4v|webm|mkv|avi|png|jpe?g|webp|gif|heic|heif|bmp|svg)$/i.test(t)) return true;
+  if (/^(?:IMG|VID|DSC|DSCN|MVI|PXL|MOV|DCIM|Screenshot|Screen Shot|Snapchat|WhatsApp (?:Image|Video))[ _-]?\d/i.test(t)) return true;
+  // One token, a site-like or underscored prefix and a random tail of letters and digits.
+  if (/^[a-z0-9.-]+_[a-z0-9]{6,}$/i.test(t) && /\d/.test(t) && /[a-z]/i.test(t)) return true;
+  // One token at least 12 long that mixes letters with four or more digits (download hashes).
+  if (/^\S{12,}$/.test(t) && /[a-z]/i.test(t) && (t.match(/\d/g) || []).length >= 4 && !/^[A-Z][a-z]+\d{1,4}$/.test(t)) return true;
+  return false;
 }
 
 /**

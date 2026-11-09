@@ -34,6 +34,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
     stage, kind, sort, q, downloaded, view, trash,
     date: date ?? null,
     dateBy: dateBy ?? "created",
+    work: query.work ?? "all",
     shortcuts,
     /** WIB day the page was made on: the date dialog's latest day and the labels' year. */
     today: wibDay(),

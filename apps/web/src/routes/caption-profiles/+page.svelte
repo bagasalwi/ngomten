@@ -347,6 +347,7 @@
               <li class="bg-muted/50 grid gap-1 rounded-lg border p-3 text-sm">
                 <div class="flex flex-wrap items-center gap-2">
                   {#if example.type}<Badge variant="secondary">{DEFAULT_CONTENT_TYPES[example.type as ContentTypeId]?.label ?? example.type}</Badge>{/if}
+                  {#if example.kind}<Badge variant="outline">{DEFAULT_WORK_KINDS[example.kind as WorkKindId]?.label ?? example.kind}</Badge>{/if}
                   <span class="min-w-0 truncate font-medium">{example.headline || "(tanpa judul)"}</span>
                   <Button variant="ghost" size="sm" class="ms-auto" onclick={() => removeExample(example.id)}>Hapus</Button>
                 </div>
