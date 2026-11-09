@@ -10,7 +10,7 @@
 // workspace's content pages are requested inside that workspace, with one editor page per output
 // template and /content/new in each of its start modes.
 import { db, schema } from "@mokusocial/database";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { createSessionToken } from "../src/lib/server/auth";
 
 const BASE = (process.env.SMOKE_URL || "http://127.0.0.1:3006").replace(/\/$/, "");
@@ -32,11 +32,12 @@ const visits: Array<{ workspaceId: string; path: string }> = [];
 let templatesCovered = 0;
 for (const workspace of workspaces) {
   const contents = await db.select({ id: schema.contents.id }).from(schema.contents)
-    .where(eq(schema.contents.workspaceId, workspace.id)).orderBy(desc(schema.contents.createdAt)).limit(CONTENT_PAGES);
+        // Contents in Tempat sampah answer 404 on purpose: only live ones are pages to check.
+    .where(and(eq(schema.contents.workspaceId, workspace.id), isNull(schema.contents.deletedAt))).orderBy(desc(schema.contents.createdAt)).limit(CONTENT_PAGES);
   // One editor page per template in use, so every studio (reels, music, carousel, single image…) renders.
   const outputs = await db.select({ id: schema.contentOutputs.id, contentId: schema.contentOutputs.contentId, templateId: schema.contentOutputs.templateId })
     .from(schema.contentOutputs).innerJoin(schema.contents, eq(schema.contents.id, schema.contentOutputs.contentId))
-    .where(eq(schema.contents.workspaceId, workspace.id)).orderBy(desc(schema.contentOutputs.updatedAt)).limit(500);
+    .where(and(eq(schema.contents.workspaceId, workspace.id), isNull(schema.contents.deletedAt))).orderBy(desc(schema.contentOutputs.updatedAt)).limit(500);
   const perTemplate = new Map<string, { id: string; contentId: string }>();
   for (const output of outputs) if (!perTemplate.has(output.templateId || "none")) perTemplate.set(output.templateId || "none", output);
   templatesCovered += perTemplate.size;
