@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import { insertPartId, type ReelsCardPart } from "$lib/card-reels-edit";
-  import { applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
+  import { applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
   import Icon from "./Icon.svelte";
 
   /**
@@ -12,7 +12,10 @@
    * scrolls when the video is long. Emits `seek` (seconds), `change` (config) and `select` (part).
    */
   export let config: Record<string, any>;
-  export let duration = 0;
+  /** The source video's length (the ruler runs over all of it). */
+  export let sourceDuration = 0;
+  /** Potong video: the kept part of a video (null for a still): the video track and the dimmed cut parts. */
+  export let range: { start: number; end: number; duration: number } | null = null;
   export let time = 0;
   export let assets: any[] = [];
   export let selected: ReelsCardPart | null = null;
@@ -21,11 +24,17 @@
 
   let scroller: HTMLDivElement;
   let width = 0;
-  $: pxPerSec = timelineScale(Math.max(0, width - 2), duration);
-  $: innerWidth = Math.max(width, Math.ceil(duration * pxPerSec));
+  $: duration = range ? range.end : sourceDuration;
+  $: keptStart = range ? range.start : 0;
+  $: pxPerSec = timelineScale(Math.max(0, width - 2), sourceDuration);
+  $: innerWidth = Math.max(width, Math.ceil(sourceDuration * pxPerSec));
   // Positions are computed in reactive statements (not helper closures), so a new scale redraws everything.
-  $: tickMarks = timelineTicks(duration, pxPerSec).ticks.map((t) => ({ t, left: Math.round(t * pxPerSec), label: tickLabel(t) }));
+  $: tickMarks = timelineTicks(sourceDuration, pxPerSec).ticks.map((t) => ({ t, left: Math.round(t * pxPerSec), label: tickLabel(t) }));
   $: clips = reelsTimelineClips(config, duration, assets);
+  // The video track (Potong video): the kept part as a clip, the cut parts dimmed over every track.
+  $: videoClip = range ? (liveRange ?? range) : null;
+  $: cut = videoClip ? { left: Math.round(videoClip.start * pxPerSec), right: Math.round(videoClip.end * pxPerSec) } : null;
+  let liveRange: { start: number; end: number } | null = null;
   /** The clip under the pointer while it is dragged (drawn instead of the config's). */
   let live: { id: string; start: number; end: number } | null = null;
   const partOf = (clip: TimelineClip): ReelsCardPart => (clip.kind === "card" ? "card" : insertPartId(clip.id));
@@ -41,7 +50,7 @@
   let scrubbing = false;
   const timeAt = (clientX: number) => {
     const rect = scroller.getBoundingClientRect();
-    return Math.max(0, Math.min(duration, (clientX - rect.left + scroller.scrollLeft) / pxPerSec));
+    return Math.max(0, Math.min(sourceDuration, (clientX - rect.left + scroller.scrollLeft) / pxPerSec));
   };
   function startScrub(event: PointerEvent) {
     if (event.button !== 0 || !(event.target instanceof Element) || event.target.closest(".rc-tl__clip")) return;
@@ -70,9 +79,9 @@
     if (!drag.moved && Math.abs(dx) < 3) return;
     drag.moved = true;
     const dt = dx / pxPerSec;
-    const snaps = snapCandidates(clips, drag.clip.id, duration, pxPerSec);
-    const next = drag.mode === "move" ? moveClip(drag.clip, dt, duration, snaps, tolerance())
-      : drag.mode === "start" ? trimStart(drag.clip, dt, duration, snaps, tolerance())
+    const snaps = snapCandidates(clips, drag.clip.id, duration, pxPerSec, [keptStart]);
+    const next = drag.mode === "move" ? moveClip(drag.clip, dt, duration, snaps, tolerance(), keptStart)
+      : drag.mode === "start" ? trimStart(drag.clip, dt, duration, snaps, tolerance(), keptStart)
       : trimEnd(drag.clip, dt, duration, snaps, tolerance());
     drag.next = next;
     live = { id: drag.clip.id, start: next.start, end: next.duration === null ? duration : Math.min(duration, next.start + next.duration) };
@@ -84,6 +93,32 @@
     live = null;
     if (moved && next) dispatch("change", applyClipTiming(config, clip.id, next));
     else if (event.type === "pointerup") dispatch("select", partOf(clip));
+  }
+  // The video track's ends: Potong video, dragged like a clip's edges (the body only selects the video).
+  let videoDrag: { edge: "start" | "end"; pointerId: number; x0: number; moved: boolean; next: { mediaTrimStart: number; mediaTrimEnd: number | null } | null } | null = null;
+  function startVideoDrag(event: PointerEvent, edge: "start" | "end") {
+    if (event.button !== 0 || !range) return;
+    videoDrag = { edge, pointerId: event.pointerId, x0: event.clientX, moved: false, next: null };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    event.stopPropagation();
+    event.preventDefault();
+  }
+  function moveVideoDrag(event: PointerEvent) {
+    if (!videoDrag || !range || event.pointerId !== videoDrag.pointerId) return;
+    const dx = event.clientX - videoDrag.x0;
+    if (!videoDrag.moved && Math.abs(dx) < 3) return;
+    videoDrag.moved = true;
+    const snaps = snapCandidates(clips, "", sourceDuration, pxPerSec);
+    const next = trimVideo(range, videoDrag.edge, dx / pxPerSec, sourceDuration, snaps, tolerance());
+    videoDrag.next = next;
+    liveRange = { start: next.mediaTrimStart, end: next.mediaTrimEnd ?? sourceDuration };
+  }
+  function endVideoDrag(event: PointerEvent) {
+    if (!videoDrag || event.pointerId !== videoDrag.pointerId) return;
+    const { moved, next } = videoDrag;
+    videoDrag = null;
+    liveRange = null;
+    if (moved && next) dispatch("change", { ...config, ...next });
   }
   /** Arrow keys move a focused clip by 0,1 s (Shift: 1 s); with Alt they trim its end instead. */
   function keyClip(event: KeyboardEvent, clip: TimelineClip) {
@@ -106,7 +141,8 @@
   <div class="rc-tl__names" aria-hidden="true">
     <span class="rc-tl__name rc-tl__name--ruler">{seconds(time)} dtk</span>
     {#each clips as clip (clip.id)}<span class="rc-tl__name" title={clip.label}>{clip.kind === "card" ? "Kartu" : "Gambar"}</span>{/each}
-    {#if !clips.length}<span class="rc-tl__name">—</span>{/if}
+    {#if !clips.length && !range}<span class="rc-tl__name">—</span>{/if}
+    {#if range}<span class="rc-tl__name">Video</span>{/if}
   </div>
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div class="rc-tl__scroll" bind:this={scroller} bind:clientWidth={width} on:pointerdown={startScrub} on:pointermove={moveScrub} on:pointerup={endScrub} on:pointercancel={endScrub}>
@@ -130,7 +166,22 @@
           </button>
         </div>
       {/each}
-      {#if !clips.length}<div class="rc-tl__track rc-tl__track--empty">Kartu disembunyikan dan belum ada sisipan gambar.</div>{/if}
+      {#if !clips.length && !range}<div class="rc-tl__track rc-tl__track--empty">Kartu disembunyikan dan belum ada sisipan gambar.</div>{/if}
+      {#if range && videoClip && cut}
+        <div class="rc-tl__track rc-tl__track--video" data-kind="video">
+          <!-- svelte-ignore a11y-no-static-element-interactions -->
+          <div class="rc-tl__clip rc-tl__clip--video" class:is-selected={selected === "media"} class:is-live={!!liveRange} data-testid="timeline-video" style="left:{cut.left}px;width:{Math.max(14, cut.right - cut.left)}px"
+            title="Video yang dipakai: {seconds(videoClip.start)} – {seconds(videoClip.end)} dtk" on:pointerdown={(e) => { e.stopPropagation(); if (e.button === 0) dispatch("select", "media"); }}>
+            <!-- svelte-ignore a11y-no-static-element-interactions -->
+            <span class="rc-tl__handle rc-tl__handle--l rc-tl__handle--video" data-testid="timeline-video-start" title="Potong dari sini" on:pointerdown={(e) => startVideoDrag(e, "start")} on:pointermove={moveVideoDrag} on:pointerup={endVideoDrag} on:pointercancel={endVideoDrag}></span>
+            <Icon name="film" size={12} /><span class="rc-tl__label">Video · {seconds(videoClip.end - videoClip.start)} dtk</span>
+            <!-- svelte-ignore a11y-no-static-element-interactions -->
+            <span class="rc-tl__handle rc-tl__handle--r rc-tl__handle--video" data-testid="timeline-video-end" title="Potong sampai sini" on:pointerdown={(e) => startVideoDrag(e, "end")} on:pointermove={moveVideoDrag} on:pointerup={endVideoDrag} on:pointercancel={endVideoDrag}></span>
+          </div>
+        </div>
+        {#if cut.left > 0}<div class="rc-tl__cut" style="left:0;width:{cut.left}px" aria-hidden="true"></div>{/if}
+        {#if cut.right < innerWidth}<div class="rc-tl__cut" style="left:{cut.right}px;right:0" aria-hidden="true"></div>{/if}
+      {/if}
       <div class="rc-tl__playhead" style="left:{playheadLeft}px" aria-hidden="true"></div>
     </div>
   </div>
@@ -157,6 +208,11 @@
     font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: grab; touch-action: none;
   }
   .rc-tl__clip.is-card { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+  .rc-tl__clip--video { cursor: default; background: color-mix(in oklab, var(--primary) 18%, var(--card)); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+  .rc-tl__handle--video { width: .7rem; cursor: ew-resize; }
+  .rc-tl__handle--video::before { height: 70%; opacity: .8; }
+  /* The cut parts of the video (Potong video) over every track; the ruler stays readable. */
+  .rc-tl__cut { position: absolute; top: 1.75rem; bottom: 0; background: color-mix(in oklab, var(--muted-foreground) 22%, transparent); pointer-events: none; }
   .rc-tl__clip.is-live { cursor: grabbing; }
   .rc-tl__clip.is-selected { outline: 2px solid var(--foreground); outline-offset: 1px; }
   .rc-tl__clip:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
@@ -174,6 +230,8 @@
   /* Touch: taller rows and wider edges to grab. */
   @media (hover: none) {
     .rc-tl__names, .rc-tl__inner { grid-auto-rows: 2.1rem; }
+    .rc-tl__cut { top: 2.1rem; }
     .rc-tl__handle { width: .9rem; }
+    .rc-tl__handle--video { width: 1.1rem; }
   }
 </style>

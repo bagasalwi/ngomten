@@ -67,9 +67,9 @@ export function reelsTimelineClips(config: ReelsCardConfig, duration: number, as
   return clips;
 }
 
-/** Times a dragged edge sticks to: the video's ends, whole seconds when there is room, the other clips' edges. */
-export function snapCandidates(clips: TimelineClip[], exceptId: string, duration: number, pxPerSec: number): number[] {
-  const times = new Set<number>([0, round1(duration)]);
+/** Times a dragged edge sticks to: the video's ends (and the kept part's), whole seconds when there is room, the other clips' edges. */
+export function snapCandidates(clips: TimelineClip[], exceptId: string, duration: number, pxPerSec: number, extra: number[] = []): number[] {
+  const times = new Set<number>([0, round1(duration), ...extra.map(round1)]);
   const every = pxPerSec >= 30 ? 1 : 5;
   for (let t = every; t < duration; t += every) times.add(t);
   for (const clip of clips) if (clip.id !== exceptId) { times.add(round1(clip.start)); times.add(round1(clip.end)); }
@@ -94,26 +94,26 @@ const timing = (start: number, end: number, duration: number, open: boolean): Cl
  * The clip moved by `dt` seconds: its length kept (an open-ended clip keeps its end at the video's
  * end), inside the video, its start or end snapped to whichever candidate is nearer.
  */
-export function moveClip(clip: TimelineClip, dt: number, duration: number, snaps: number[] = [], tolerance = 0): ClipTiming {
+export function moveClip(clip: TimelineClip, dt: number, duration: number, snaps: number[] = [], tolerance = 0, minStart = 0): ClipTiming {
   const len = clip.openEnd ? null : length(clip);
-  const maxStart = Math.max(0, duration - (len ?? TIMELINE_MIN_LENGTH));
-  let start = clamp(clip.start + dt, 0, maxStart);
+  const maxStart = Math.max(minStart, duration - (len ?? TIMELINE_MIN_LENGTH));
+  let start = clamp(clip.start + dt, minStart, maxStart);
   if (tolerance > 0 && snaps.length) {
     const snappedStart = snapTime(start, snaps, tolerance);
     const end = len === null ? duration : start + len;
     const snappedEnd = snapTime(end, snaps, tolerance);
     if (snappedStart !== start && (snappedEnd === end || Math.abs(snappedStart - start) <= Math.abs(snappedEnd - end))) start = snappedStart;
     else if (snappedEnd !== end) start = snappedEnd - (len ?? 0);
-    start = clamp(start, 0, maxStart);
+    start = clamp(start, minStart, maxStart);
   }
   return { start: round1(start), duration: len === null ? null : round1(len) };
 }
 
 /** The clip's start dragged by `dt`: the end stays (an open end stays open). */
-export function trimStart(clip: TimelineClip, dt: number, duration: number, snaps: number[] = [], tolerance = 0): ClipTiming {
+export function trimStart(clip: TimelineClip, dt: number, duration: number, snaps: number[] = [], tolerance = 0, minStart = 0): ClipTiming {
   const end = clip.openEnd ? duration : clip.end;
-  let start = clamp(clip.start + dt, 0, end - TIMELINE_MIN_LENGTH);
-  if (tolerance > 0) start = clamp(snapTime(start, snaps, tolerance), 0, end - TIMELINE_MIN_LENGTH);
+  let start = clamp(clip.start + dt, minStart, end - TIMELINE_MIN_LENGTH);
+  if (tolerance > 0) start = clamp(snapTime(start, snaps, tolerance), minStart, end - TIMELINE_MIN_LENGTH);
   return clip.openEnd ? { start: round1(start), duration: null } : timing(start, end, duration, false);
 }
 
@@ -122,6 +122,22 @@ export function trimEnd(clip: TimelineClip, dt: number, duration: number, snaps:
   let end = clamp(clip.end + dt, clip.start + TIMELINE_MIN_LENGTH, duration);
   if (tolerance > 0) end = clamp(snapTime(end, snaps, tolerance), clip.start + TIMELINE_MIN_LENGTH, duration);
   return timing(clip.start, end, duration, false);
+}
+
+/**
+ * Potong video dragged on the video track: the kept part's start or end, in the video's seconds
+ * (REELS_TRIM_MIN apart at least; an end at the video's end means "to the end", null).
+ */
+export function trimVideo(range: { start: number; end: number }, edge: "start" | "end", dt: number, sourceDuration: number, snaps: number[] = [], tolerance = 0): { mediaTrimStart: number; mediaTrimEnd: number | null } {
+  const min = 0.5;
+  if (edge === "start") {
+    let start = clamp(range.start + dt, 0, range.end - min);
+    if (tolerance > 0) start = clamp(snapTime(start, snaps, tolerance), 0, range.end - min);
+    return { mediaTrimStart: round1(start), mediaTrimEnd: range.end >= sourceDuration - 1e-9 ? null : round1(range.end) };
+  }
+  let end = clamp(range.end + dt, range.start + min, sourceDuration);
+  if (tolerance > 0) end = clamp(snapTime(end, snaps, tolerance), range.start + min, sourceDuration);
+  return { mediaTrimStart: round1(range.start), mediaTrimEnd: end >= sourceDuration - 1e-9 ? null : round1(end) };
 }
 
 /** The config with one clip's timing written: the card's seconds, or the insert's. */

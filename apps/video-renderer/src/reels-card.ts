@@ -80,9 +80,14 @@ export async function captureReelsCard(
   }
 }
 
-/** Inputs: 0 the media, 1 the logo PNG, 2 the card PNG, 3… one looped PNG per insert; a silent track last for a still. */
+/**
+ * Inputs: 0 the media (a video seeks to mediaTrimStart first: Potong video), 1 the logo PNG, 2 the
+ * card PNG, 3… one looped PNG per insert; a silent track last for a still. `duration` is the reel's
+ * length (reelsCardOutputDuration).
+ */
 export function reelsCardFfmpegArgs(input: string, isVideo: boolean, logo: string, card: string, output: string, config: ReelsCardConfig, duration: number, crf: number, preset: string, inserts: string[] = []): string[] {
-  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30"]), "-i", input,
+  const trim = isVideo ? Math.max(0, Number(config.mediaTrimStart) || 0) : 0;
+  const args = ["-y", ...(isVideo ? (trim > 0 ? ["-ss", String(Math.round(trim * 1000) / 1000)] : []) : ["-loop", "1", "-framerate", "30"]), "-i", input,
     "-i", logo, "-i", card];
   for (const file of inserts) args.push("-loop", "1", "-framerate", "30", "-i", file);
   if (!isVideo) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");

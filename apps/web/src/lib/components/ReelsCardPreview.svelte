@@ -4,7 +4,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, type ReelsInsert } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, type ReelsInsert } from "@mokusocial/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
@@ -36,8 +36,13 @@
   const workspaceBrand = useWorkspaceBrand();
   $: c = resolveReelsCard(config, $workspaceBrand);
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
-  $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
-  $: validationIssue = validateReelsCard(c, duration);
+  // Times are the video's own seconds. Potong video keeps [range.start, range.end): playback loops
+  // inside it and the card and inserts end with it; `duration` is that end (what "sampai akhir" means).
+  $: sourceDuration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
+  $: range = isVideo ? reelsCardRange(c, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration };
+  $: duration = range.end;
+  $: validationIssue = validateReelsCard(c, sourceDuration);
+  $: if (isVideo && time < range.start - 0.05 && !playing) seek(range.start);
   // Sisipan gambar: the content's images by asset id, drawn by the same HTML the render captures.
   $: inserts = reelsInserts(c) as ReelsInsert[];
   $: insertImages = Object.fromEntries((assets || []).filter((item) => item?.type === "image" && item.storageKey).map((item) => [item.id, `/api/storage/${item.storageKey}`]));
@@ -128,7 +133,7 @@
     } catch { layoutIssue = 'Logo, footer, atau font gagal dimuat. Periksa gambar branding.'; }
   }
   function seek(next: number) {
-    time = Math.max(0, Math.min(next, duration));
+    time = Math.max(range.start, Math.min(next, duration));
     if (video) video.currentTime = time;
   }
   async function toggle() {
@@ -356,7 +361,7 @@
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
-          if (time >= duration) seek(0);
+          if (time >= duration) seek(range.start);
         } else time = (time + (now - last) / 1000) % duration;
       }
       last = now;
@@ -386,7 +391,7 @@
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle}
-            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
+            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(range.start); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
             on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video atau foto untuk Reels</div>{/if}
@@ -436,12 +441,12 @@
       </button>
     {/if}
     <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
-    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
-    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
+    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min={range.start} max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
+    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk{#if isVideo && range.duration < sourceDuration - 0.05}{" · hasil "}{range.duration.toFixed(1)}{/if}<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
   {#if asset && !validationIssue}
     <!-- The timeline: the card and the inserts as clips; scrubbing, moving and trimming write the same seconds the panels edit. -->
-    <ReelsTimeline {config} {duration} {time} {assets} {selected} {playing} on:seek={e => seek(e.detail)} on:change={e => dispatch('change', e.detail)} on:select={e => select(e.detail)} />
+    <ReelsTimeline {config} {sourceDuration} range={isVideo ? range : null} {time} {assets} {selected} {playing} on:seek={e => seek(e.detail)} on:change={e => dispatch('change', e.detail)} on:select={e => select(e.detail)} />
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}

@@ -109,6 +109,15 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 `assetId` harus gambar milik konten ini (lihat `GET /api/content/$ID`, daftar `assets`; unggah lewat `POST /api/content/$ID/assets`).
 `duration: null` berarti sampai akhir video; `height: null` mengikuti rasio gambar (angka = dipotong cover). Satuan piksel ekspor 1080 × 1920.
 
+### Potong video di Reels Card
+`config.mediaTrimStart` (detik, default 0) dan `config.mediaTrimEnd` (detik, atau `null` = sampai akhir) memilih bagian video
+yang dipakai; hasil render = bagian itu saja (paling pendek 0,5 detik). Detik kartu (`cardStartSeconds`) dan sisipan tetap
+detik video aslinya, jadi memotong tidak menggeser apa pun.
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"config":{"mediaTrimStart":2,"mediaTrimEnd":9.5}}' "$MOKU/outputs/$OUTPUT_ID"
+```
+
 ### Ubah teks output (headline, kategori, sumber, tagline)
 ```bash
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

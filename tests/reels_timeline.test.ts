@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  TIMELINE_SCALE, applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart,
+  TIMELINE_SCALE, applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo,
 } from "../apps/web/src/lib/reels-timeline";
 
 /** The Reels Card timeline's maths (9 Nov 2026): clips from the config, moving and trimming with snaps. */
@@ -72,5 +72,24 @@ describe("Reels Card timeline", () => {
     const next = applyClipTiming(config, "ins_b", { start: 4, duration: 2 });
     expect(next.inserts.map((insert: any) => [insert.id, insert.start, insert.duration])).toEqual([["ins_a", 2, 3], ["ins_b", 4, 2]]);
     expect(next.inserts[1]).toMatchObject({ assetId: "ast_2", width: 720 });
+  });
+});
+
+describe("Potong video on the timeline", () => {
+  const clips = reelsTimelineClips({ cardStartSeconds: 3, cardDurationSeconds: 2, inserts: [] }, 8);
+  test("clips cannot be dragged before the kept part", () => {
+    expect(moveClip(clips[0], -5, 8, [], 0, 2)).toEqual({ start: 2, duration: 2 });
+    expect(trimStart(clips[0], -5, 8, [], 0, 2)).toEqual({ start: 2, duration: 3 });
+    expect(snapCandidates(clips, "x", 8, 40, [2])).toContain(2);
+  });
+  test("the video track's ends: half a second apart at least, an end at the video's end means to the end", () => {
+    const range = { start: 2, end: 7 };
+    expect(trimVideo(range, "start", 1, 10)).toEqual({ mediaTrimStart: 3, mediaTrimEnd: 7 });
+    expect(trimVideo(range, "start", 9, 10)).toEqual({ mediaTrimStart: 6.5, mediaTrimEnd: 7 });
+    expect(trimVideo(range, "start", -5, 10)).toEqual({ mediaTrimStart: 0, mediaTrimEnd: 7 });
+    expect(trimVideo(range, "end", 5, 10)).toEqual({ mediaTrimStart: 2, mediaTrimEnd: null });
+    expect(trimVideo(range, "end", 2.9, 10, [10], 0.2)).toEqual({ mediaTrimStart: 2, mediaTrimEnd: null });
+    expect(trimVideo(range, "end", -9, 10)).toEqual({ mediaTrimStart: 2, mediaTrimEnd: 2.5 });
+    expect(trimVideo({ start: 0, end: 10 }, "end", -1.96, 10, [8], 0.1)).toEqual({ mediaTrimStart: 0, mediaTrimEnd: 8 });
   });
 });

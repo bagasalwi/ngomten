@@ -95,6 +95,8 @@ export interface ApplySubtitlesContext {
   contentId: string;
   /** Media asset the output renders; its ready speech transcript is used when no edited lines exist. */
   assetId?: string | null;
+  /** Where the rendered video starts in the source (Potong video, Reels Card): lines shift by it. */
+  sourceStartSeconds?: number;
   loadTranscriptLines?: (contentId: string, assetId?: string | null) => Promise<TimedLine[] | null>;
 }
 
@@ -115,7 +117,7 @@ export async function applySubtitles(args: string[], config: Record<string, any>
   if (!subtitles?.enabled) return args;
   let lines = sanitizeSubtitleLines(subtitles.lines);
   if (!lines.length) lines = sanitizeSubtitleLines(await (ctx.loadTranscriptLines ?? loadReadySpeechLines)(ctx.contentId, ctx.assetId));
-  lines = subtitleLinesForOutput(lines, subtitles.offsetSeconds);
+  lines = subtitleLinesForOutput(lines, subtitles.offsetSeconds, ctx.sourceStartSeconds ?? 0);
   if (!lines.length) {
     console.warn(`[subtitles] Subtitle aktif tetapi belum ada baris untuk konten ${ctx.contentId}; render tanpa subtitle.`);
     return args;

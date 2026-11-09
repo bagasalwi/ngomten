@@ -4,7 +4,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureReelsCard, reelsCardFfmpegArgs } from "../apps/video-renderer/src/reels-card";
-import { resolveReelsCard } from "../packages/template-engine/src";
+import { resolveReelsCard, reelsCardOutputDuration } from "../packages/template-engine/src";
 import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
 const { chromium } = createRequire(new URL("../apps/video-renderer/package.json", import.meta.url))("playwright");
 
@@ -81,5 +81,35 @@ test("an insert is drawn only between its seconds, under the card and over the l
     }
     // An image that is not the content's stops the render before ffmpeg.
     await expect(captureReelsCard(browser, config, storage, logo, card, brand, { insertsDir: directory, ownedAssets: [] })).rejects.toThrow("Gambar sisipan tidak ditemukan");
+  } finally { await browser.close(); }
+}, 180000);
+
+test("Potong video: the reel is the kept part of the video, the card at its video second", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-trim-"));
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
+  try {
+    // A 10 s video: red for 5 s, then blue. Kept part 4–8 s, the card at video second 6 for 1 s (output 2–3).
+    const input = join(directory, "input.mp4");
+    await run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0xff0000:s=1080x1920:r=30:d=5", "-f", "lavfi", "-i", "color=c=0x0000ff:s=1080x1920:r=30:d=5", "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", input]);
+    const config = resolveReelsCard({ headline: "Potongan", source: "© Test", mediaFit: "cover", mediaTrimStart: 4, mediaTrimEnd: 8, cardStartSeconds: 6, cardDurationSeconds: 1 }, MOKULTUR);
+    const brand = await mokulturFileAssets();
+    const logo = join(directory, "logo.png"), card = join(directory, "card.png"), output = join(directory, "trim.mp4");
+    await captureReelsCard(browser, config, {} as any, logo, card, brand);
+    const outDuration = reelsCardOutputDuration(config, 10);
+    expect(outDuration).toBe(4);
+    await run(["ffmpeg", "-filter_complex_threads", "2", ...reelsCardFfmpegArgs(input, true, logo, card, output, config, outDuration, 28, "ultrafast")]);
+    const metadata = JSON.parse((await run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", output])).toString());
+    expect(Number(metadata.format.duration)).toBeCloseTo(4, 1);
+    const pixel = async (second: number, x: number, y: number) => [...(await run(["ffmpeg", "-v", "error", "-ss", String(second), "-i", output, "-vf", `crop=2:2:${x}:${y}`, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"])).subarray(0, 3)];
+    const top = (s: number) => pixel(s, 540, 200);
+    // Output 0.5 s = video 4.5 s (red); output 2 s = video 6 s (blue).
+    const early = await top(0.5), late = await top(2);
+    expect(early[0] > 180 && early[2] < 80).toBe(true);
+    expect(late[2] > 180 && late[0] < 80).toBe(true);
+    // The card (white) is on screen between output 2 and 3 s only.
+    const cardAt = async (s: number) => Math.min(...(await pixel(s, 40, 1500)));
+    expect(await cardAt(1.5)).toBeLessThan(120);
+    expect(await cardAt(2.5)).toBeGreaterThan(235);
+    expect(await cardAt(3.5)).toBeLessThan(120);
   } finally { await browser.close(); }
 }, 180000);

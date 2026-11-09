@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
+import { reelsCardFfmpegArgs } from "../apps/video-renderer/src/reels-card";
+import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, reelsCardRange, reelsCardOutputDuration, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
 
 describe("Reels Card configuration", () => {
   test("registers a distinct fixed portrait video and isolates saved defaults", () => {
@@ -109,5 +110,47 @@ describe("Sisipan gambar (timed image inserts)", () => {
     expect(filter).toContain("[4:v]format=rgba[insimg1];[ins0][insimg1]overlay=0:0:eof_action=repeat:enable='gte(t,6)*lt(t,10)'[ins1]");
     expect(filter).toContain("[ins1][2:v]overlay=0:0:eof_action=repeat:enable='gte(t,0)*lt(t,5)'[out]");
     expect(reelsCardVideoFilter({}, 10)).toContain("[branded][2:v]overlay");
+  });
+});
+
+describe("Potong video (trim)", () => {
+  test("range: the kept part of the video, never shorter than half a second or past the video", () => {
+    expect(reelsCardRange({}, 10)).toEqual({ start: 0, end: 10, duration: 10 });
+    expect(reelsCardRange({ mediaTrimStart: 2, mediaTrimEnd: 7 }, 10)).toEqual({ start: 2, end: 7, duration: 5 });
+    expect(reelsCardRange({ mediaTrimStart: 2, mediaTrimEnd: 12 }, 10)).toEqual({ start: 2, end: 10, duration: 8 });
+    expect(reelsCardRange({ mediaTrimStart: 9.8 }, 10)).toEqual({ start: 9.5, end: 10, duration: 0.5 });
+    expect(reelsCardOutputDuration({ mediaTrimStart: 1.5, mediaTrimEnd: null }, 10)).toBe(8.5);
+  });
+
+  test("validation: trims in range, the card and the inserts inside the kept part", () => {
+    expect(validateReelsCard({ mediaTrimStart: 2, mediaTrimEnd: 7 }, 10)).toBeNull();
+    expect(validateReelsCard({ mediaTrimStart: -1 })).toContain("Potong video");
+    expect(validateReelsCard({ mediaTrimEnd: 2, mediaTrimStart: 1.8 })).toContain("Potong video");
+    expect(validateReelsCard({ mediaTrimEnd: "7" })).toContain("Potong video");
+    expect(validateReelsCard({ mediaTrimStart: 9.8 }, 10)).toContain("terlalu dekat");
+    // The card may start before the kept part (it shows from the first frame), not after its end.
+    expect(validateReelsCard({ mediaTrimStart: 2, mediaTrimEnd: 7, cardStartSeconds: 0 }, 10)).toBeNull();
+    expect(validateReelsCard({ mediaTrimStart: 2, mediaTrimEnd: 7, cardStartSeconds: 7 }, 10)).toContain("akhir video");
+    expect(validateReelsCard({ mediaTrimEnd: 7, inserts: [{ id: "a", assetId: "x", start: 8, duration: 1, x: 0, y: 0, width: 400, height: null, radius: 0, shadow: false, fade: false }] }, 10)).toContain("sebelum akhir video");
+  });
+
+  test("filter and ffmpeg args: windows shift by the trimmed start, the input seeks to it", () => {
+    // Video 10 s trimmed to 2–7 (output 5 s): card at video second 4 for 2 s → output 2–4; an insert from 1 s shows from the start for its remaining second.
+    const config = { mediaTrimStart: 2, mediaTrimEnd: 7, cardStartSeconds: 4, cardDurationSeconds: 2, inserts: [{ id: "a", assetId: "x", start: 1, duration: 2, x: 0, y: 0, width: 400, height: null, radius: 0, shadow: false, fade: false }] };
+    const filter = reelsCardVideoFilter(config, 5);
+    expect(filter).toContain("[2:v]overlay=0:0:eof_action=repeat:enable='gte(t,2)*lt(t,4)'[out]");
+    expect(filter).toContain("enable='gte(t,0)*lt(t,1)'[ins0]");
+    // "Sampai akhir" ends with the kept part.
+    expect(reelsCardVideoFilter({ mediaTrimStart: 2, cardStartSeconds: 3, cardDurationSeconds: null }, 8)).toContain("gte(t,1)*lt(t,8)");
+    // A card that ends before the kept part never shows.
+    expect(reelsCardVideoFilter({ mediaTrimStart: 5, cardStartSeconds: 0, cardDurationSeconds: 2 }, 5)).toContain("enable='0'");
+    const args = reelsCardFfmpegArgs("in.mp4", true, "logo.png", "card.png", "out.mp4", config, 5, 23, "veryfast");
+    const seek = args.indexOf("-ss");
+    expect(seek).toBeGreaterThan(-1);
+    expect(args[seek + 1]).toBe("2");
+    expect(seek).toBeLessThan(args.indexOf("-i"));
+    expect(args[args.indexOf("-t") + 1]).toBe("5");
+    expect(reelsCardFfmpegArgs("in.png", false, "logo.png", "card.png", "out.mp4", config, 5, 23, "veryfast")).not.toContain("-ss");
+    expect(reelsCardFfmpegArgs("in.mp4", true, "logo.png", "card.png", "out.mp4", {}, 10, 23, "veryfast")).not.toContain("-ss");
   });
 });

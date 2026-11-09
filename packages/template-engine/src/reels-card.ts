@@ -62,6 +62,9 @@ export const REELS_CARD_DEFAULTS = {
   subtitleColor: "#475569", showSubtitle: false, mediaFit: "cover", mediaScale: 1, mediaOffsetY: 0, blurIntensity: 20,
   logoType: "dual", logoPosition: "center", logoScale: 1, badgeScale: 1, watermarkScale: 1, footerType: "official-socials",
   cardVisible: true, cardStartSeconds: 0, cardDurationSeconds: 5 as number | null,
+  // Potong video (9 Nov 2026): the part of the source video the reel uses, in the video's own
+  // seconds; null end = to the video's end. Card and insert seconds are the video's too.
+  mediaTrimStart: 0, mediaTrimEnd: null as number | null,
   // "tweet": the card is a post from X (its account, text and counts; headline = the tweet's text).
   cardStyle: "editorial", tweetTheme: "light", tweetStats: true,
 };
@@ -127,6 +130,23 @@ export function reelsInsertShown(insert: Pick<ReelsInsert, "start" | "duration">
   return time >= insert.start && time < reelsInsertEnd(insert, duration);
 }
 
+/** The shortest kept part of a video (seconds). */
+export const REELS_TRIM_MIN = 0.5;
+/**
+ * The part of the source video the reel uses (Potong video), in the video's seconds: from
+ * mediaTrimStart to mediaTrimEnd (or the video's end), never shorter than REELS_TRIM_MIN and never
+ * past the video. `sourceDuration` is the video's length when known (a still uses mediaDuration).
+ */
+export function reelsCardRange(config: ReelsCardConfig, sourceDuration: number): { start: number; end: number; duration: number } {
+  const c = mergeReelsCard(config);
+  const total = Number.isFinite(sourceDuration) && sourceDuration > 0 ? sourceDuration : 0;
+  const start = Math.max(0, Math.min(Number(c.mediaTrimStart) || 0, Math.max(0, total - REELS_TRIM_MIN)));
+  const end = Math.max(start + REELS_TRIM_MIN, Math.min(total, c.mediaTrimEnd === null || c.mediaTrimEnd === undefined ? total : Number(c.mediaTrimEnd)));
+  return { start, end: total ? Math.min(total, end) : end, duration: Math.max(0, (total ? Math.min(total, end) : end) - start) };
+}
+/** The rendered reel's length: the kept part of the video. */
+export const reelsCardOutputDuration = (config: ReelsCardConfig, sourceDuration: number) => reelsCardRange(config, sourceDuration).duration;
+
 /** Defaults under the config; with a brand, the default category is "<brand category>, Music". */
 const mergeReelsCard = (config: ReelsCardConfig = {}, brand?: WorkspaceBrand): ReelsCardConfig =>
   ({ ...REELS_CARD_DEFAULTS, ...(brand ? { category: brandCategory(brand, "Music") } : {}), ...config });
@@ -168,13 +188,18 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
   for (const key of REELS_TWEET_KEYS) if (key !== "tweetAvatar" && c[key] !== undefined && (typeof c[key] !== "string" || c[key].length > 200)) return `${key}: teks tidak valid.`;
   if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== REELS_CARD_SLUG) return "Reels Card menggunakan ukuran tetap 1080 × 1920 (9:16).";
   if (cardLeft(c) < 0 || cardLeft(c) + c.cardWidth > 1080 || c.cardPadding * 2 + 100 > c.cardWidth) return "Kartu keluar dari kanvas. Kurangi lebar, padding, atau geseran horizontal.";
-  if (duration !== undefined && c.cardVisible && c.cardStartSeconds >= duration) return "Mulai kartu harus sebelum akhir video.";
+  if (typeof c.mediaTrimStart !== "number" || !Number.isFinite(c.mediaTrimStart) || c.mediaTrimStart < 0 || c.mediaTrimStart > 180 - REELS_TRIM_MIN) return `Potong video: mulai harus 0–${180 - REELS_TRIM_MIN} detik.`;
+  if (c.mediaTrimEnd !== null && (typeof c.mediaTrimEnd !== "number" || !Number.isFinite(c.mediaTrimEnd) || c.mediaTrimEnd > 180 || c.mediaTrimEnd < c.mediaTrimStart + REELS_TRIM_MIN)) return `Potong video: akhir harus paling sedikit ${REELS_TRIM_MIN} detik setelah mulai, maksimal 180 detik.`;
+  if (duration !== undefined && c.mediaTrimStart > duration - REELS_TRIM_MIN) return "Potong video: mulai terlalu dekat dengan akhir video.";
+  // The card and the inserts must start inside the kept part of the video.
+  const keptEnd = duration !== undefined ? reelsCardRange(c, duration).end : undefined;
+  if (keptEnd !== undefined && c.cardVisible && c.cardStartSeconds >= keptEnd) return "Mulai kartu harus sebelum akhir video.";
   if (c.inserts !== undefined) {
     if (!Array.isArray(c.inserts)) return "Sisipan gambar tidak valid.";
     if (c.inserts.length > REELS_INSERT_MAX) return `Maksimal ${REELS_INSERT_MAX} sisipan gambar.`;
     const ids = new Set<string>();
     for (const [index, insert] of (c.inserts as unknown[]).entries()) {
-      const issue = validateReelsInsert(insert, index, duration);
+      const issue = validateReelsInsert(insert, index, keptEnd);
       if (issue) return issue;
       const id = (insert as ReelsInsert).id;
       if (ids.has(id)) return `Sisipan gambar ${index + 1}: id ganda.`;
@@ -292,26 +317,33 @@ export function reelsCardOverflow(doc: Document): string | null {
 }
 
 /** Matches CSS object-fit followed by scale + translation about the canvas center. */
+/**
+ * `duration` is the rendered reel's length (the kept part of the video). Card and insert seconds
+ * are the video's: a trimmed start shifts their windows by mediaTrimStart (what starts before the
+ * kept part shows from the first frame for what is left of it).
+ */
 export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number): string {
   const c = resolveReelsCard(config);
-  const validation = validateReelsCard(c, duration);
+  const trim = Number(c.mediaTrimStart) || 0;
+  const validation = validateReelsCard(c, duration + trim);
   if (validation) throw new Error(validation);
   const fit = c.mediaFit === "cover" ? "increase" : "decrease";
   const sizeW = Math.round(1080 * c.mediaScale / 2) * 2, sizeH = Math.round(1920 * c.mediaScale / 2) * 2;
   const bg = c.mediaFit === "blur-backdrop"
     ? `[base]split[foreground][back];[back]${blurBackdropFilter(c.blurIntensity)}[bg]`
     : `[base]null[foreground];color=c=${c.mediaBg.replace("#", "0x")}:s=1080x1920:r=30:d=${duration}[bg]`;
-  const end = c.cardDurationSeconds === null ? duration : Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds);
+  const cardStart = Math.max(0, c.cardStartSeconds - trim);
+  const end = c.cardDurationSeconds === null ? duration : Math.max(cardStart, Math.min(duration, c.cardStartSeconds + c.cardDurationSeconds - trim));
   // Inserts: inputs 3… (looped PNGs, one per insert, in config order), each shown between its seconds, fading when asked.
   const n = (v: number) => String(Math.round(v * 1000) / 1000);
   let last = "branded";
   const insertGraph = reelsInserts(c).map((insert, index) => {
-    const start = insert.start, stop = reelsInsertEnd(insert, duration);
+    const start = Math.max(0, insert.start - trim), stop = Math.max(start, reelsInsertEnd({ start: insert.start - trim, duration: insert.duration }, duration));
     const fadeOut = Math.max(start, stop - REELS_INSERT_FADE);
     const fade = insert.fade ? `,fade=t=in:st=${n(start)}:d=${n(REELS_INSERT_FADE)}:alpha=1,fade=t=out:st=${n(fadeOut)}:d=${n(Math.max(0.01, stop - fadeOut))}:alpha=1` : "";
     const from = last;
     last = `ins${index}`;
     return `[${3 + index}:v]format=rgba${fade}[insimg${index}];[${from}][insimg${index}]overlay=0:0:eof_action=repeat:enable='gte(t,${n(start)})*lt(t,${n(stop)})'[${last}]`;
   }).join(";");
-  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible ? `gte(t,${c.cardStartSeconds})*lt(t,${end})` : "0"}'[out]`;
+  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];[media][1:v]overlay=0:0:eof_action=repeat[branded];${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible && end > cardStart ? `gte(t,${n(cardStart)})*lt(t,${n(end)})` : "0"}'[out]`;
 }

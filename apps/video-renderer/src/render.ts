@@ -1,4 +1,5 @@
 import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
+import { reelsCardRange } from "@mokusocial/template-engine";
 import { isReelsCard, resolveReelsCard, validateReelsCard, isMusicLyrics, resolveMusicLyrics, validateMusicLyrics } from "@mokusocial/template-engine";
 import { captureMusicLyrics, musicLyricsDuration, prepareMusicLyricsRender } from "./music-lyrics";
 import { isMusicLayout, resolveMusicLayout, validateMusicLayout } from "@mokusocial/template-engine";
@@ -220,6 +221,12 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       } else mediaDuration = config.mediaDuration;
       const issue = validateReelsCard(config, mediaDuration);
       if (issue) throw new Error(issue);
+      // Potong video: the reel is the kept part of the video (card and insert seconds are the video's).
+      if (isVideoMedia) {
+        const range = reelsCardRange(config, mediaDuration);
+        reelsSourceStart = range.start;
+        mediaDuration = range.duration;
+      }
     }
     if (isMusicLyrics(layoutStyle)) {
       if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
@@ -287,8 +294,9 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
     let layoutCapture: MusicLayoutCapture | null = null;
     let reelsCapture: ReelsDesignCapture | null = null;
-    // Reels Card: one transparent PNG per Sisipan gambar, inputs 3… of the encode.
+    // Reels Card: one transparent PNG per Sisipan gambar, inputs 3… of the encode; where its video starts (Potong video).
     let reelsInsertPngs: string[] = [];
+    let reelsSourceStart = 0;
     let layersCapture: LayersReelCapture | null = null;
     let cleanCapture: CleanReelCapture | null = null;
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
@@ -543,7 +551,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       }
 
       // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
-      if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id });
+      if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id, sourceStartSeconds: reelsSourceStart });
       const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
       const totalSeconds = encodedSeconds(encodeArgs, mediaDuration);
       // A render node (the Mokusocial render app) may encode it with the very same command; else here.
