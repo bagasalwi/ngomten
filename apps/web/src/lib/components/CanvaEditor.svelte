@@ -1652,7 +1652,9 @@
 
 
         {#if isReelsCard(config.layoutStyle)}
-          <ReelsCardPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <ReelsCardPreview {config} asset={currentAsset} assets={allAssets} contentId={content?.id || ""} subtitles={subtitleLines} subtitleBlock={subtitleBlock(config.subtitles)} {showSafeZone}
+            on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }}
+            on:subtitles={e => { config.subtitles = e.detail; triggerAutoSave(); }} on:subtitlefocus={e => (pinnedSubtitle = e.detail)} />
         {:else if isMusicLyrics(config.layoutStyle)}
           <MusicLyricsPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLayout(config.layoutStyle)}

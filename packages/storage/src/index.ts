@@ -319,6 +319,10 @@ export const StoragePath = {
   thumbnail(contentId: string, filename: string): string {
     return `content/${contentId}/thumbnails/${filename}`;
   },
+  /** The audio peaks of a source video (the editor's timeline), computed once per asset. */
+  waveform(contentId: string, assetId: string): string {
+    return `content/${contentId}/waveforms/${assetId}.json`;
+  },
 };
 
 // Singleton factory

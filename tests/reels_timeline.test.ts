@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  TIMELINE_SCALE, applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo,
+  TIMELINE_SCALE, applyClipTiming, applyTimedLineTiming, clipRow, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timedLineClips, timedLineIndex, timelineRows, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo,
 } from "../apps/web/src/lib/reels-timeline";
 
 /** The Reels Card timeline's maths (9 Nov 2026): clips from the config, moving and trimming with snaps. */
@@ -31,7 +31,8 @@ describe("Reels Card timeline", () => {
     expect(clips[2].thumb).toBe("/api/storage/a.png");
     expect(reelsTimelineClips({ ...config, cardVisible: false, logoType: "none" }, 10).map((clip) => clip.id)).toEqual(["ins_a", "ins_b"]);
     // Waktu logo: a timed logo row; its timing is written to the logo's seconds.
-    expect(reelsTimelineClips({ logoStartSeconds: 1, logoDurationSeconds: 2, cardVisible: false }, 10)).toEqual([{ id: "logo", kind: "logo", label: "Logo", start: 1, end: 3, openEnd: false }]);
+    expect(reelsTimelineClips({ logoStartSeconds: 1, logoDurationSeconds: 2, cardVisible: false }, 10)).toEqual([{ id: "logo", kind: "logo", part: "logo", label: "Logo", start: 1, end: 3, openEnd: false }]);
+    expect(reelsTimelineClips(config, 10, assets).map((clip) => clip.part)).toEqual(["card", "logo", "insert:ins_a", "insert:ins_b"]);
     expect(applyClipTiming({}, "logo", { start: 2, duration: null })).toEqual({ logoStartSeconds: 2, logoDurationSeconds: null });
     // A clip past the video's end is cut at the end.
     expect(reelsTimelineClips({ cardStartSeconds: 8, cardDurationSeconds: 5 }, 10)[0].end).toBe(10);
@@ -94,5 +95,30 @@ describe("Potong video on the timeline", () => {
     expect(trimVideo(range, "end", 2.9, 10, [10], 0.2)).toEqual({ mediaTrimStart: 2, mediaTrimEnd: null });
     expect(trimVideo(range, "end", -9, 10)).toEqual({ mediaTrimStart: 2, mediaTrimEnd: 2.5 });
     expect(trimVideo({ start: 0, end: 10 }, "end", -1.96, 10, [8], 0.1)).toEqual({ mediaTrimStart: 0, mediaTrimEnd: 8 });
+  });
+});
+
+describe("timed-text rows and the waveform helpers", () => {
+  test("subtitle and lyric lines become clips on one row, shifted by the offset and cut at the end", () => {
+    const lines = [{ start: 0.5, end: 2, text: "Halo  dunia" }, { start: 2, end: 4.5, text: "" }, { start: 9.8, end: 12, text: "late" }, { start: 11, end: 12, text: "gone" }];
+    const clips = timedLineClips(lines, "subtitle", 10, 0.2);
+    // A line that starts at or after the video's end is not drawn.
+    expect(clips.map((clip) => [clip.id, clip.row, clip.part, clip.label, clip.start, clip.end])).toEqual([
+      ["sub:0", "subtitle", "subtitle:0", "Halo dunia", 0.7, 2.2], ["sub:1", "subtitle", "subtitle:1", "Baris 2", 2.2, 4.7],
+    ]);
+    expect(timedLineClips([{ start: 9.95, end: 12, text: "edge" }], "subtitle", 10).map((clip) => [clip.start, clip.end])).toEqual([[9.95, 10.05]]);
+    expect(timedLineClips(lines, "lyric", 10)[0]).toMatchObject({ id: "lyric:0", kind: "lyric", row: "lyric", part: "lyric:0" });
+    expect([timedLineIndex("sub:3"), timedLineIndex("lyric:12"), timedLineIndex("card"), timedLineIndex("insert:a")]).toEqual([3, 12, null, null]);
+    // Rows: the card and logo alone, every subtitle together.
+    const rows = timelineRows([...reelsTimelineClips({ inserts: [] }, 10), ...clips]);
+    expect(rows.map((row) => [row.row, row.kind, row.clips.length])).toEqual([["card", "card", 1], ["logo", "logo", 1], ["subtitle", "subtitle", 2]]);
+    expect(clipRow({ id: "x", kind: "insert", label: "", start: 0, end: 1, openEnd: false })).toBe("x");
+  });
+  test("a dragged line writes its own start and end back in source time", () => {
+    const lines = [{ start: 0.5, end: 2, text: "a", words: [{ text: "a", start: 0.5, end: 2 }] }, { start: 2, end: 4.5, text: "b" }];
+    const next = applyTimedLineTiming(lines, 1, { start: 3.2, duration: 1.5 }, 0.2);
+    expect(next[1]).toEqual({ start: 3, end: 4.5, text: "b" });
+    expect(next[0]).toBe(lines[0]);
+    expect(applyTimedLineTiming(lines, 0, { start: 0, duration: null })[0]).toMatchObject({ start: 0, end: 0.1 });
   });
 });

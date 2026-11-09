@@ -8,9 +8,13 @@ import { reelsInserts, resolveReelsCard, type ReelsCardConfig, type ReelsInsert 
  * "sampai akhir video" (duration null in the config).
  */
 export interface TimelineClip {
-  /** "card", "logo", or the insert's id. */
+  /** "card", "logo", the insert's id, "sub:<n>" for a subtitle line, "lyric:<n>" for a lyric line. */
   id: string;
-  kind: "card" | "logo" | "insert";
+  kind: "card" | "logo" | "insert" | "subtitle" | "lyric";
+  /** Clips that share a row (every subtitle line on one "Subtitle" row); the id when absent. */
+  row?: string;
+  /** What selecting the clip selects in the editor (card-reels-edit parts; "subtitle:<n>", "lyric:<n>"). */
+  part?: string;
   label: string;
   start: number;
   end: number;
@@ -55,17 +59,49 @@ export function reelsTimelineClips(config: ReelsCardConfig, duration: number, as
   const c = resolveReelsCard(config);
   const clips: TimelineClip[] = [];
   const end = (start: number, length: number | null) => (length === null ? duration : Math.min(duration, start + length));
-  if (c.cardVisible) clips.push({ id: "card", kind: "card", label: "Kartu", start: c.cardStartSeconds, end: end(c.cardStartSeconds, c.cardDurationSeconds), openEnd: c.cardDurationSeconds === null });
-  if (c.logoType !== "none") clips.push({ id: "logo", kind: "logo", label: "Logo", start: c.logoStartSeconds, end: end(c.logoStartSeconds, c.logoDurationSeconds), openEnd: c.logoDurationSeconds === null });
+  if (c.cardVisible) clips.push({ id: "card", kind: "card", part: "card", label: "Kartu", start: c.cardStartSeconds, end: end(c.cardStartSeconds, c.cardDurationSeconds), openEnd: c.cardDurationSeconds === null });
+  if (c.logoType !== "none") clips.push({ id: "logo", kind: "logo", part: "logo", label: "Logo", start: c.logoStartSeconds, end: end(c.logoStartSeconds, c.logoDurationSeconds), openEnd: c.logoDurationSeconds === null });
   for (const [index, insert] of reelsInserts(c).entries()) {
     const asset = assets.find((item) => item.id === insert.assetId);
     clips.push({
-      id: insert.id, kind: "insert", label: asset?.originalFilename || `Gambar ${index + 1}`,
+      id: insert.id, kind: "insert", part: `insert:${insert.id}`, label: asset?.originalFilename || `Gambar ${index + 1}`,
       start: insert.start, end: end(insert.start, insert.duration), openEnd: insert.duration === null,
       thumb: asset?.storageKey ? `/api/storage/${asset.storageKey}` : undefined,
     });
   }
   return clips;
+}
+
+/** The row a clip is drawn on. */
+export const clipRow = (clip: TimelineClip) => clip.row ?? clip.id;
+/** The rows in order of first appearance, each with its clips. */
+export function timelineRows(clips: TimelineClip[]): Array<{ row: string; kind: TimelineClip["kind"]; clips: TimelineClip[] }> {
+  const rows: Array<{ row: string; kind: TimelineClip["kind"]; clips: TimelineClip[] }> = [];
+  for (const clip of clips) {
+    const row = clipRow(clip);
+    const found = rows.find((item) => item.row === row);
+    if (found) found.clips.push(clip);
+    else rows.push({ row, kind: clip.kind, clips: [clip] });
+  }
+  return rows;
+}
+
+/** Timed text lines (subtitles, lyrics) as clips on one row, shown at line time + offset, cut at the video's end. */
+export function timedLineClips(lines: Array<{ start: number; end: number; text: string }>, kind: "subtitle" | "lyric", duration: number, offset = 0): TimelineClip[] {
+  const row = kind;
+  return lines.map((line, index) => {
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const start = r2(Math.max(0, line.start + offset)), end = r2(Math.min(duration, line.end + offset));
+    return { id: `${kind === "subtitle" ? "sub" : "lyric"}:${index}`, kind, row, part: `${kind}:${index}`, label: line.text.replace(/\s+/g, " ").trim() || `Baris ${index + 1}`, start, end: r2(Math.max(start + TIMELINE_MIN_LENGTH, end)), openEnd: false };
+  }).filter((clip) => clip.start < duration);
+}
+/** The line index of a timed-text clip id ("sub:3" → 3), or null. */
+export const timedLineIndex = (clipId: string): number | null => { const m = /^(?:sub|lyric):(\d+)$/.exec(clipId); return m ? Number(m[1]) : null; };
+/** The lines with one line's timing written (clip time − offset, start before end, two decimals). */
+export function applyTimedLineTiming<T extends { start: number; end: number }>(lines: T[], index: number, next: ClipTiming, offset = 0): T[] {
+  const start = Math.max(0, Math.round((next.start - offset) * 100) / 100);
+  const end = Math.round((start + Math.max(TIMELINE_MIN_LENGTH, next.duration ?? TIMELINE_MIN_LENGTH)) * 100) / 100;
+  return lines.map((line, i) => (i === index ? { ...line, start, end } : line));
 }
 
 /** Times a dragged edge sticks to: the video's ends (and the kept part's), whole seconds when there is room, the other clips' edges. */

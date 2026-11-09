@@ -15,12 +15,20 @@
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
+  import { applyClipTiming, applyTimedLineTiming, reelsTimelineClips, timedLineClips, timedLineIndex, type ClipTiming } from "$lib/reels-timeline";
+  import type { TimedLine } from "@mokusocial/shared";
+  import type { SubtitleBlock } from "$lib/subtitles";
   import Icon from "./Icon.svelte";
   import VideoBackdrop from "./VideoBackdrop.svelte";
   export let config: Record<string, any>;
   export let asset: any = null;
   /** The content's media: the inserts' images are looked up here. */
   export let assets: any[] = [];
+  /** The content (for the video's audio wave). */
+  export let contentId = "";
+  /** Auto subtitles: the resolved lines (edited copy or transcript) and the output's block; a Subtitle row on the timeline. */
+  export let subtitles: TimedLine[] = [];
+  export let subtitleBlock: SubtitleBlock | null = null;
   export let showSafeZone = false;
   const dispatch = createEventDispatcher();
   let iframe: HTMLIFrameElement;
@@ -65,6 +73,51 @@
   // The Sisipan gambar panel: "Lihat" shows an insert's first second; a new insert starts at the playhead.
   $: if ($reelsPreviewSeek !== null) { seek($reelsPreviewSeek); reelsPreviewSeek.set(null); }
   $: reelsPreviewTime.set(time);
+
+  // The timeline's clips: the card, the logo, the inserts, and the subtitle lines when subtitles are on.
+  $: subtitleOffset = subtitleBlock?.offsetSeconds ?? 0;
+  $: timelineClips = [
+    ...reelsTimelineClips(config, duration, assets),
+    ...(subtitleBlock?.enabled && subtitles.length ? timedLineClips(subtitles, "subtitle", duration, subtitleOffset) : []),
+  ];
+  function onTiming(event: CustomEvent<{ id: string; timing: ClipTiming }>) {
+    const { id, timing } = event.detail;
+    const line = timedLineIndex(id);
+    if (line !== null && subtitleBlock) {
+      // A dragged subtitle line: the edited copy of the lines (the transcript stays as it is).
+      dispatch("subtitles", { ...subtitleBlock, lines: applyTimedLineTiming(subtitles, line, timing, subtitleOffset) });
+      return;
+    }
+    dispatch("change", applyClipTiming(config, id, timing));
+  }
+  function onTimelineSelect(event: CustomEvent<string>) {
+    const part = event.detail;
+    const line = timedLineIndex(part.replace(/^subtitle:/, "sub:"));
+    if (part.startsWith("subtitle:") && line !== null) {
+      // A subtitle line: pinned in the preview (while paused) and its task opened.
+      dispatch("subtitlefocus", subtitles[line] ?? null);
+      seek(Math.max(range.start, (subtitles[line]?.start ?? 0) + subtitleOffset));
+      requestPartTask(stage, part);
+      return;
+    }
+    select(part as ReelsCardPart);
+  }
+  // The video's audio wave for the Video row, fetched once per video and kept while the asset stays.
+  let peaks: number[] | null = null, peaksStep = 0.05, peaksFor = "";
+  $: if (isVideo && asset?.id && contentId && peaksFor !== asset.id) loadPeaks(asset.id);
+  $: if (!isVideo) { peaks = null; peaksFor = ""; }
+  async function loadPeaks(assetId: string) {
+    peaksFor = assetId;
+    peaks = null;
+    try {
+      const res = await fetch(`/api/content/${encodeURIComponent(contentId)}/assets/${encodeURIComponent(assetId)}/waveform`);
+      if (!res.ok) return;
+      const body = await res.json();
+      if (peaksFor !== assetId) return;
+      peaks = Array.isArray(body?.peaks) ? body.peaks : null;
+      peaksStep = Number(body?.step) > 0 ? Number(body.step) : 0.05;
+    } catch { /* no wave: the row is drawn plain */ }
+  }
 
   // Dragging: live values while a pointer is down, committed to config on release.
   type DragKind = "card" | "logo" | "media" | "insert";
@@ -465,7 +518,8 @@
   </div>
   {#if asset && !validationIssue}
     <!-- The timeline: the card and the inserts as clips; scrubbing, moving and trimming write the same seconds the panels edit. -->
-    <ReelsTimeline {config} {sourceDuration} range={isVideo ? range : null} {time} {assets} {selected} {playing} on:seek={e => seek(e.detail)} on:change={e => dispatch('change', e.detail)} on:select={e => select(e.detail)} />
+    <ReelsTimeline clips={timelineClips} {sourceDuration} range={isVideo ? range : null} {peaks} {peaksStep} {time} {selected} {playing}
+      on:seek={e => seek(e.detail)} on:timing={onTiming} on:trim={e => dispatch('change', { ...config, ...e.detail })} on:select={onTimelineSelect} />
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}

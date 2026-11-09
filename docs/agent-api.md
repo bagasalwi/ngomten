@@ -132,6 +132,10 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   -d '{"config":{"logoStartSeconds":0,"logoDurationSeconds":3,"logoFade":true}}' "$MOKU/outputs/$OUTPUT_ID"
 ```
 
+### Gelombang suara sebuah video
+`GET /api/content/$ID/assets/$ASSET_ID/waveform` → `{ version: 1, step: 0.05, duration, peaks: number[] }` (0–1 per 50 ms; kosong
+untuk video tanpa suara). Dihitung sekali lalu disimpan; dipakai timeline editor.
+
 ### Ubah teks output (headline, kategori, sumber, tagline)
 ```bash
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

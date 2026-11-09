@@ -1,27 +1,32 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { insertPartId, type ReelsCardPart } from "$lib/card-reels-edit";
-  import { applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
+  import { clipRow, moveClip, snapCandidates, tickLabel, timelineRows, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
   import Icon from "./Icon.svelte";
 
   /**
-   * The timeline under the Reels Card preview, as a video editor draws it: a ruler of seconds with
-   * the playhead, one track for the card and one per Sisipan gambar. A clip's body drags its start,
-   * its edges trim it (snapping to whole seconds, the other clips and the video's ends), a tap
-   * selects it and opens its panel; the ruler scrubs. The strip fits the video when it can and
-   * scrolls when the video is long. Emits `seek` (seconds), `change` (config) and `select` (part).
+   * The timeline under a reel's preview, as a video editor draws it: a ruler of seconds with the
+   * playhead, then one row per layer (the card, the logo, each Sisipan gambar, every subtitle line
+   * on one row, every lyric line on one row) and, for a video, the Video row with the kept part
+   * (Potong video) and its audio wave. A clip's body drags its start, its edges trim it (snapping to
+   * whole seconds, the other clips and the video's ends), a tap selects it; the ruler scrubs. The
+   * strip fits the video when it can and scrolls when the video is long. The parent builds the clips
+   * (reels-timeline.ts) and writes the timings back. Emits `seek` (seconds), `timing` ({ id, timing }),
+   * `trim` ({ mediaTrimStart, mediaTrimEnd }) and `select` (the clip's part, or "media").
    */
-  export let config: Record<string, any>;
+  export let clips: TimelineClip[] = [];
   /** The source video's length (the ruler runs over all of it). */
   export let sourceDuration = 0;
-  /** Potong video: the kept part of a video (null for a still): the video track and the dimmed cut parts. */
+  /** Potong video: the kept part of a video (null for a still): the Video row and the dimmed cut parts. */
   export let range: { start: number; end: number; duration: number } | null = null;
+  /** The audio peaks of the video (0–1 per `peaksStep` seconds), drawn on the Video row; null = none. */
+  export let peaks: number[] | null = null;
+  export let peaksStep = 0.05;
   export let time = 0;
-  export let assets: any[] = [];
-  export let selected: ReelsCardPart | null = null;
+  export let selected: string | null = null;
   export let playing = false;
-  const dispatch = createEventDispatcher<{ seek: number; change: Record<string, any>; select: ReelsCardPart }>();
+  const dispatch = createEventDispatcher<{ seek: number; timing: { id: string; timing: ClipTiming }; trim: { mediaTrimStart: number; mediaTrimEnd: number | null }; select: string }>();
 
+  const ROW_NAMES: Record<TimelineClip["kind"], string> = { card: "Kartu", logo: "Logo", insert: "Gambar", subtitle: "Subtitle", lyric: "Lirik" };
   let scroller: HTMLDivElement;
   let width = 0;
   $: duration = range ? range.end : sourceDuration;
@@ -30,24 +35,40 @@
   $: innerWidth = Math.max(width, Math.ceil(sourceDuration * pxPerSec));
   // Positions are computed in reactive statements (not helper closures), so a new scale redraws everything.
   $: tickMarks = timelineTicks(sourceDuration, pxPerSec).ticks.map((t) => ({ t, left: Math.round(t * pxPerSec), label: tickLabel(t) }));
-  $: clips = reelsTimelineClips(config, duration, assets);
-  // The video track (Potong video): the kept part as a clip, the cut parts dimmed over every track.
-  $: videoClip = range ? (liveRange ?? range) : null;
-  $: cut = videoClip ? { left: Math.round(videoClip.start * pxPerSec), right: Math.round(videoClip.end * pxPerSec) } : null;
-  let liveRange: { start: number; end: number } | null = null;
-  /** The clip under the pointer while it is dragged (drawn instead of the config's). */
+  /** The clip under the pointer while it is dragged (drawn instead of the parent's). */
   let live: { id: string; start: number; end: number } | null = null;
-  const partOf = (clip: TimelineClip): ReelsCardPart => (clip.kind === "card" ? "card" : clip.kind === "logo" ? "logo" : insertPartId(clip.id));
-  const rowName = (clip: TimelineClip) => (clip.kind === "card" ? "Kartu" : clip.kind === "logo" ? "Logo" : "Gambar");
-  $: drawn = clips.map((clip) => {
-    const c = live && live.id === clip.id ? { ...clip, start: live.start, end: live.end } : clip;
-    const left = Math.round(c.start * pxPerSec);
-    return { clip, c, left, width: Math.max(14, Math.round(c.end * pxPerSec) - left), part: partOf(clip) };
-  });
+  $: rows = timelineRows(clips).map((row) => ({
+    ...row,
+    drawn: row.clips.map((clip) => {
+      const c = live && live.id === clip.id ? { ...clip, start: live.start, end: live.end } : clip;
+      const left = Math.round(c.start * pxPerSec);
+      return { clip, c, left, width: Math.max(14, Math.round(c.end * pxPerSec) - left), part: clip.part ?? clip.id };
+    }),
+  }));
   $: playheadLeft = Math.round(time * pxPerSec);
   const seconds = (v: number) => (Math.round(v * 10) / 10).toFixed(1).replace(".0", "").replace(".", ",");
+  // The Video row (Potong video): the kept part as a clip, the cut parts dimmed over every row, the wave behind.
+  let liveRange: { start: number; end: number } | null = null;
+  $: videoClip = range ? (liveRange ?? range) : null;
+  $: cut = videoClip ? { left: Math.round(videoClip.start * pxPerSec), right: Math.round(videoClip.end * pxPerSec) } : null;
+  /** The wave as one SVG path: a bar per pixel column (the loudest peak in that column), mirrored around the middle. */
+  $: wavePath = wavePathFor(peaks, peaksStep, pxPerSec, sourceDuration);
+  function wavePathFor(values: number[] | null, step: number, scale: number, length: number): string {
+    if (!values?.length || !(scale > 0) || !(step > 0)) return "";
+    const columns = Math.max(1, Math.round(length * scale));
+    const perColumn = 1 / scale / step;
+    let d = "";
+    for (let x = 0; x < columns; x++) {
+      const from = Math.floor(x * perColumn), to = Math.max(from + 1, Math.floor((x + 1) * perColumn));
+      let loudest = 0;
+      for (let i = from; i < to && i < values.length; i++) if (values[i] > loudest) loudest = values[i];
+      const h = Math.max(0.5, loudest * 12);
+      d += `M${x + 0.5} ${14 - h}V${14 + h}`;
+    }
+    return d;
+  }
 
-  // Scrubbing: a press on the ruler or an empty part of a track moves the playhead.
+  // Scrubbing: a press on the ruler or an empty part of a row moves the playhead.
   let scrubbing = false;
   const timeAt = (clientX: number) => {
     const rect = scroller.getBoundingClientRect();
@@ -80,22 +101,25 @@
     if (!drag.moved && Math.abs(dx) < 3) return;
     drag.moved = true;
     const dt = dx / pxPerSec;
-    const snaps = snapCandidates(clips, drag.clip.id, duration, pxPerSec, [keptStart]);
-    const next = drag.mode === "move" ? moveClip(drag.clip, dt, duration, snaps, tolerance(), keptStart)
-      : drag.mode === "start" ? trimStart(drag.clip, dt, duration, snaps, tolerance(), keptStart)
-      : trimEnd(drag.clip, dt, duration, snaps, tolerance());
+    // Timed text (subtitles, lyrics) snaps only to its own neighbours and the seconds, not to every layer.
+    const dragged = drag.clip;
+    const others = dragged.kind === "subtitle" || dragged.kind === "lyric" ? clips.filter((clip) => clipRow(clip) === clipRow(dragged)) : clips;
+    const snaps = snapCandidates(others, dragged.id, duration, pxPerSec, [keptStart]);
+    const next = drag.mode === "move" ? moveClip(dragged, dt, duration, snaps, tolerance(), keptStart)
+      : drag.mode === "start" ? trimStart(dragged, dt, duration, snaps, tolerance(), keptStart)
+      : trimEnd(dragged, dt, duration, snaps, tolerance());
     drag.next = next;
-    live = { id: drag.clip.id, start: next.start, end: next.duration === null ? duration : Math.min(duration, next.start + next.duration) };
+    live = { id: dragged.id, start: next.start, end: next.duration === null ? duration : Math.min(duration, next.start + next.duration) };
   }
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const { clip, moved, next } = drag;
     drag = null;
     live = null;
-    if (moved && next) dispatch("change", applyClipTiming(config, clip.id, next));
-    else if (event.type === "pointerup") dispatch("select", partOf(clip));
+    if (moved && next) dispatch("timing", { id: clip.id, timing: next });
+    else if (event.type === "pointerup") dispatch("select", clip.part ?? clip.id);
   }
-  // The video track's ends: Potong video, dragged like a clip's edges (the body only selects the video).
+  // The Video row's ends: Potong video, dragged like a clip's edges (the body only selects the video).
   let videoDrag: { edge: "start" | "end"; pointerId: number; x0: number; moved: boolean; next: { mediaTrimStart: number; mediaTrimEnd: number | null } | null } | null = null;
   function startVideoDrag(event: PointerEvent, edge: "start" | "end") {
     if (event.button !== 0 || !range) return;
@@ -119,7 +143,7 @@
     const { moved, next } = videoDrag;
     videoDrag = null;
     liveRange = null;
-    if (moved && next) dispatch("change", { ...config, ...next });
+    if (moved && next) dispatch("trim", next);
   }
   /** Arrow keys move a focused clip by 0,1 s (Shift: 1 s); with Alt they trim its end instead. */
   function keyClip(event: KeyboardEvent, clip: TimelineClip) {
@@ -127,7 +151,7 @@
     if (!dir) return;
     event.preventDefault();
     const dt = dir * (event.shiftKey ? 1 : 0.1);
-    dispatch("change", applyClipTiming(config, clip.id, event.altKey ? trimEnd(clip, dt, duration) : moveClip(clip, dt, duration)));
+    dispatch("timing", { id: clip.id, timing: event.altKey ? trimEnd(clip, dt, duration) : moveClip(clip, dt, duration, [], 0, keptStart) });
   }
 
   // The playhead stays in view while the video plays and the strip is wider than its box.
@@ -136,13 +160,14 @@
     if (left < scroller.scrollLeft + 24) scroller.scrollLeft = Math.max(0, left - 24);
     else if (left > scroller.scrollLeft + width - 24) scroller.scrollLeft = left - width + 24;
   }
+  const kindLabel = (clip: TimelineClip) => (clip.kind === "card" ? "Kartu" : clip.kind === "logo" ? "Logo" : clip.kind === "subtitle" ? `Subtitle "${clip.label}"` : clip.kind === "lyric" ? `Lirik "${clip.label}"` : `Sisipan ${clip.label}`);
 </script>
 
 <div class="rc-tl" data-testid="reels-timeline" role="group" aria-label="Timeline">
   <div class="rc-tl__names" aria-hidden="true">
     <span class="rc-tl__name rc-tl__name--ruler">{seconds(time)} dtk</span>
-    {#each clips as clip (clip.id)}<span class="rc-tl__name" title={clip.label}>{rowName(clip)}</span>{/each}
-    {#if !clips.length && !range}<span class="rc-tl__name">—</span>{/if}
+    {#each rows as row (row.row)}<span class="rc-tl__name" title={row.clips.length === 1 ? row.clips[0].label : `${row.clips.length} baris`}>{ROW_NAMES[row.kind]}{row.clips.length > 1 && row.kind !== "insert" ? ` ${row.clips.length}` : ""}</span>{/each}
+    {#if !rows.length && !range}<span class="rc-tl__name">—</span>{/if}
     {#if range}<span class="rc-tl__name">Video</span>{/if}
   </div>
   <!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -151,25 +176,28 @@
       <div class="rc-tl__ruler" aria-hidden="true">
         {#each tickMarks as mark (mark.t)}<span class="rc-tl__tick" style="left:{mark.left}px"><i></i>{mark.label}</span>{/each}
       </div>
-      {#each drawn as { clip, c, left, width: clipWidth, part } (clip.id)}
-        <div class="rc-tl__track" data-kind={clip.kind}>
-          <button type="button" class="rc-tl__clip" class:is-card={clip.kind === "card"} class:is-logo={clip.kind === "logo"} class:is-selected={selected === part} class:is-live={live?.id === clip.id} class:is-open={c.openEnd}
-            data-testid="timeline-clip" data-clip={clip.id} style="left:{left}px;width:{clipWidth}px"
-            aria-label="{clip.kind === 'card' ? 'Kartu' : clip.kind === 'logo' ? 'Logo' : `Sisipan ${clip.label}`}, detik {seconds(c.start)} sampai {c.openEnd ? 'akhir video' : seconds(c.end)}. Panah menggeser, Alt + panah mengubah durasi."
-            title="{clip.label}: {seconds(c.start)} – {c.openEnd ? 'akhir' : seconds(c.end)} dtk"
-            on:pointerdown={(e) => startDrag(e, clip, "move")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={(e) => keyClip(e, clip)}>
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <span class="rc-tl__handle rc-tl__handle--l" on:pointerdown={(e) => startDrag(e, clip, "start")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></span>
-            {#if clip.thumb}<img class="rc-tl__thumb" src={clip.thumb} alt="" loading="lazy" />{:else if clip.kind === "card"}<Icon name="rectangle-horizontal" size={12} />{:else if clip.kind === "logo"}<Icon name="stamp" size={12} />{/if}
-            <span class="rc-tl__label">{clip.label}</span>
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <span class="rc-tl__handle rc-tl__handle--r" class:has-icon={c.openEnd} on:pointerdown={(e) => startDrag(e, clip, "end")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}>{#if c.openEnd}<Icon name="chevron-right" size={10} />{/if}</span>
-          </button>
+      {#each rows as row (row.row)}
+        <div class="rc-tl__track" data-kind={row.kind} data-row={row.row}>
+          {#each row.drawn as { clip, c, left, width: clipWidth, part } (clip.id)}
+            <button type="button" class="rc-tl__clip" class:is-card={clip.kind === "card"} class:is-logo={clip.kind === "logo"} class:is-text={clip.kind === "subtitle" || clip.kind === "lyric"} class:is-selected={selected === part} class:is-live={live?.id === clip.id} class:is-open={c.openEnd}
+              data-testid="timeline-clip" data-clip={clip.id} style="left:{left}px;width:{clipWidth}px"
+              aria-label="{kindLabel(clip)}, detik {seconds(c.start)} sampai {c.openEnd ? 'akhir video' : seconds(c.end)}. Panah menggeser, Alt + panah mengubah durasi."
+              title="{clip.label}: {seconds(c.start)} – {c.openEnd ? 'akhir' : seconds(c.end)} dtk"
+              on:pointerdown={(e) => startDrag(e, clip, "move")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={(e) => keyClip(e, clip)}>
+              <!-- svelte-ignore a11y-no-static-element-interactions -->
+              <span class="rc-tl__handle rc-tl__handle--l" on:pointerdown={(e) => startDrag(e, clip, "start")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></span>
+              {#if clip.thumb}<img class="rc-tl__thumb" src={clip.thumb} alt="" loading="lazy" />{:else if clip.kind === "card"}<Icon name="rectangle-horizontal" size={12} />{:else if clip.kind === "logo"}<Icon name="stamp" size={12} />{/if}
+              <span class="rc-tl__label">{clip.label}</span>
+              <!-- svelte-ignore a11y-no-static-element-interactions -->
+              <span class="rc-tl__handle rc-tl__handle--r" class:has-icon={c.openEnd} on:pointerdown={(e) => startDrag(e, clip, "end")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}>{#if c.openEnd}<Icon name="chevron-right" size={10} />{/if}</span>
+            </button>
+          {/each}
         </div>
       {/each}
-      {#if !clips.length && !range}<div class="rc-tl__track rc-tl__track--empty">Kartu disembunyikan dan belum ada sisipan gambar.</div>{/if}
+      {#if !rows.length && !range}<div class="rc-tl__track rc-tl__track--empty">Belum ada lapisan berwaktu di reel ini.</div>{/if}
       {#if range && videoClip && cut}
         <div class="rc-tl__track rc-tl__track--video" data-kind="video">
+          {#if wavePath}<svg class="rc-tl__wave" viewBox="0 0 {innerWidth} 28" preserveAspectRatio="none" aria-hidden="true" data-testid="timeline-wave"><path d={wavePath} /></svg>{/if}
           <!-- svelte-ignore a11y-no-static-element-interactions -->
           <div class="rc-tl__clip rc-tl__clip--video" class:is-selected={selected === "media"} class:is-live={!!liveRange} data-testid="timeline-video" style="left:{cut.left}px;width:{Math.max(14, cut.right - cut.left)}px"
             title="Video yang dipakai: {seconds(videoClip.start)} – {seconds(videoClip.end)} dtk" on:pointerdown={(e) => { e.stopPropagation(); if (e.button === 0) dispatch("select", "media"); }}>
@@ -190,7 +218,7 @@
 
 <style>
   /* A sibling of the scaled preview in the preview panel: it keeps its height (the preview shrinks), and
-     with many tracks it scrolls vertically as a whole (names and clips together). */
+     with many rows it scrolls vertically as a whole (names and clips together). */
   .rc-tl { display: grid; flex-shrink: 0; grid-template-columns: 3.4rem minmax(0, 1fr); width: 100%; max-height: 11.5rem; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: .6875rem; user-select: none; }
   .rc-tl__names { display: grid; grid-auto-rows: 1.75rem; border-right: 1px solid var(--border); }
   .rc-tl__name { display: flex; align-items: center; padding-inline: .45rem; overflow: hidden; color: var(--muted-foreground); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
@@ -210,11 +238,13 @@
   }
   .rc-tl__clip.is-card { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
   .rc-tl__clip.is-logo { background: color-mix(in oklab, var(--foreground) 10%, var(--card)); }
+  .rc-tl__clip.is-text { padding-inline: .4rem; font-weight: 500; background: color-mix(in oklab, var(--primary) 10%, var(--card)); }
   .rc-tl__clip--video { cursor: default; background: color-mix(in oklab, var(--primary) 18%, var(--card)); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
   .rc-tl__handle--video { width: .7rem; cursor: ew-resize; }
   .rc-tl__handle--video::before { height: 70%; opacity: .8; }
-  /* The cut parts of the video (Potong video) over every track; the ruler stays readable. */
-  .rc-tl__cut { position: absolute; top: 1.75rem; bottom: 0; background: color-mix(in oklab, var(--muted-foreground) 22%, transparent); pointer-events: none; }
+  /* The audio wave behind the Video row's clip, over the whole video. */
+  .rc-tl__wave { position: absolute; inset: 0; width: 100%; height: 100%; color: color-mix(in oklab, var(--foreground) 55%, transparent); pointer-events: none; }
+  .rc-tl__wave path { stroke: currentColor; stroke-width: 1; fill: none; }
   .rc-tl__clip.is-live { cursor: grabbing; }
   .rc-tl__clip.is-selected { outline: 2px solid var(--foreground); outline-offset: 1px; }
   .rc-tl__clip:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
@@ -227,6 +257,8 @@
   .rc-tl__handle::before { content: ""; width: 2px; height: 55%; border-radius: 1px; background: currentColor; opacity: .35; }
   .rc-tl__handle--r.has-icon::before { display: none; }
   .rc-tl__clip:hover .rc-tl__handle::before, .rc-tl__clip.is-selected .rc-tl__handle::before { opacity: .8; }
+  /* The cut parts of the video (Potong video) over every row; the ruler stays readable. */
+  .rc-tl__cut { position: absolute; top: 1.75rem; bottom: 0; background: color-mix(in oklab, var(--muted-foreground) 22%, transparent); pointer-events: none; }
   .rc-tl__playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--primary); pointer-events: none; }
   .rc-tl__playhead::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top: 6px solid var(--primary); }
   /* Touch: taller rows and wider edges to grab. */

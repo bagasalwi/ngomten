@@ -60,8 +60,9 @@ const PART_TASKS: Record<string, EditorTaskId> = {
   footer: "footer",
   insert: "sisipan",
 };
-/** A Reels Card insert selects as "insert:<id>" (card-reels-edit.ts). */
-export const taskForPart = (id: string, label = ""): EditorTaskId | undefined => PART_TASKS[id] ?? (id.startsWith("insert:") ? "sisipan" : undefined) ?? taskForGroup(label);
+/** A Reels Card insert selects as "insert:<id>" (card-reels-edit.ts); a subtitle or lyric line on the timeline as "subtitle:<n>" / "lyric:<n>". */
+export const taskForPart = (id: string, label = ""): EditorTaskId | undefined =>
+  PART_TASKS[id] ?? (id.startsWith("insert:") ? "sisipan" : id.startsWith("subtitle:") ? "subtitle" : id.startsWith("lyric:") ? "lirik" : undefined) ?? taskForGroup(label);
 export const isEditorTaskId = (value: unknown): value is EditorTaskId => typeof value === "string" && EDITOR_TASKS.some((task) => task.id === value);
 
 /** A preview element was selected: StudioShell shows its task's panel (when the editor has it). */
