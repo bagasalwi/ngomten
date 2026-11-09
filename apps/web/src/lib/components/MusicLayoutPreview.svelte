@@ -11,6 +11,8 @@
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
+  import ReelsTimeline from "./ReelsTimeline.svelte";
+  import { applyTimedLineTiming, timedLineClips, timedLineIndex, type ClipTiming } from "$lib/reels-timeline";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, type Box, type CornerResize } from "$lib/element-edit";
@@ -93,6 +95,20 @@
   $: musicPlayhead.set(time);
   $: if ($musicSeek !== null) { seek($musicSeek); musicSeek.set(null); }
   $: if ((asset?.id || "") !== previousAsset) { previousAsset = asset?.id || ""; time = 0; playing = false; measuredDuration = 0; mediaIssue = ""; }
+  // The timeline: every lyric line as a clip on one Lirik row (shown at line time + offset; edits write the lines).
+  $: rawLines = (Array.isArray(config.lyrics?.lines) ? config.lyrics.lines : []) as Array<{ start: number; end: number; text: string }>;
+  $: lyricClips = timedLineClips(rawLines, "lyric", duration, Number(base.lyricsOffsetSeconds) || 0);
+  function onLyricTiming(event: CustomEvent<{ id: string; timing: ClipTiming }>) {
+    const index = timedLineIndex(event.detail.id);
+    if (index === null) return;
+    dispatch("change", { ...config, lyrics: { ...(config.lyrics || { status: "ready" }), lines: applyTimedLineTiming(rawLines, index, event.detail.timing, Number(base.lyricsOffsetSeconds) || 0), edited: true } });
+  }
+  function onLyricSelect(event: CustomEvent<string>) {
+    const index = timedLineIndex(event.detail);
+    if (index === null) return;
+    seek(Math.max(0, (rawLines[index]?.start ?? 0) + (Number(base.lyricsOffsetSeconds) || 0)));
+    requestPartTask(stage, event.detail);
+  }
   $: if (video) video.muted = $previewMuted;
 
   // ------------------------------------------------------------------ parts and boxes
@@ -364,6 +380,9 @@
   <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={(e) => seek(e.currentTarget.valueAsNumber)} /></label>
   <output class="playback-bar__time">{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk</output>
 </div>
+{#if asset && !validationIssue && rawLines.length}
+  <ReelsTimeline clips={lyricClips} sourceDuration={duration} range={null} {time} selected={null} {playing} on:seek={(e) => seek(e.detail)} on:timing={onLyricTiming} on:select={onLyricSelect} />
+{/if}
 {#if selected && selSpec}
   <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
     onStep={(d) => selected && stepSize(selected, d)} onDone={() => select(null)} />

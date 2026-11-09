@@ -239,7 +239,9 @@
   .rc-tl__clip.is-card { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
   .rc-tl__clip.is-logo { background: color-mix(in oklab, var(--foreground) 10%, var(--card)); }
   .rc-tl__clip.is-text { padding-inline: .4rem; font-weight: 500; background: color-mix(in oklab, var(--primary) 10%, var(--card)); }
-  .rc-tl__clip--video { cursor: default; background: color-mix(in oklab, var(--primary) 18%, var(--card)); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+  /* Translucent, so the wave behind shows through the kept part too. */
+  .rc-tl__clip--video { cursor: default; background: color-mix(in oklab, var(--primary) 22%, transparent); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+  .rc-tl__clip--video .rc-tl__label { text-shadow: 0 0 3px var(--card), 0 0 3px var(--card); }
   .rc-tl__handle--video { width: .7rem; cursor: ew-resize; }
   .rc-tl__handle--video::before { height: 70%; opacity: .8; }
   /* The audio wave behind the Video row's clip, over the whole video. */
