@@ -14,6 +14,7 @@
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
+  import ReelsTimeline from "./ReelsTimeline.svelte";
   import Icon from "./Icon.svelte";
   import VideoBackdrop from "./VideoBackdrop.svelte";
   export let config: Record<string, any>;
@@ -438,6 +439,10 @@
     <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
     <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
   </div>
+  {#if asset && !validationIssue}
+    <!-- The timeline: the card and the inserts as clips; scrubbing, moving and trimming write the same seconds the panels edit. -->
+    <ReelsTimeline {config} {duration} {time} {assets} {selected} {playing} on:seek={e => seek(e.detail)} on:change={e => dispatch('change', e.detail)} on:select={e => select(e.detail)} />
+  {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
       hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : selectedInsert && !insertShown[selectedInsert.id] ? `Sisipan muncul di detik ${selectedInsert.start}` : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />

@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+import {
+  TIMELINE_SCALE, applyClipTiming, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timelineScale, timelineTicks, trimEnd, trimStart,
+} from "../apps/web/src/lib/reels-timeline";
+
+/** The Reels Card timeline's maths (9 Nov 2026): clips from the config, moving and trimming with snaps. */
+
+const insertA = { id: "ins_a", assetId: "ast_1", start: 2, duration: 3, x: 180, y: 520, width: 720, height: null, radius: 32, shadow: true, fade: true };
+const insertB = { ...insertA, id: "ins_b", assetId: "ast_2", start: 6, duration: null };
+const config = { cardStartSeconds: 0, cardDurationSeconds: 5, inserts: [insertA, insertB] };
+const assets = [{ id: "ast_1", storageKey: "a.png", originalFilename: "poster.png" }, { id: "ast_2", storageKey: "b.png" }];
+
+describe("Reels Card timeline", () => {
+  test("scale fits the video between 36 and 140 px per second; ticks keep labels 44 px apart", () => {
+    expect(timelineScale(400, 10)).toBe(40);
+    expect(timelineScale(400, 2)).toBe(TIMELINE_SCALE.max);
+    expect(timelineScale(400, 180)).toBe(TIMELINE_SCALE.min);
+    expect(timelineScale(0, 10)).toBe(TIMELINE_SCALE.max);
+    expect(timelineTicks(10, 40)).toEqual({ step: 2, ticks: [0, 2, 4, 6, 8, 10] });
+    expect(timelineTicks(3, 140).ticks).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
+    expect(timelineTicks(180, 36).step).toBe(2);
+    expect(timelineTicks(7.5, 50).ticks).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect([tickLabel(2), tickLabel(2.5), tickLabel(65), tickLabel(120)]).toEqual(["2", "2,5", "1:05", "2:00"]);
+  });
+
+  test("clips: the card first, then the inserts in draw order, open ends at the video's end", () => {
+    const clips = reelsTimelineClips(config, 10, assets);
+    expect(clips.map((clip) => [clip.id, clip.kind, clip.label, clip.start, clip.end, clip.openEnd])).toEqual([
+      ["card", "card", "Kartu", 0, 5, false], ["ins_a", "insert", "poster.png", 2, 5, false], ["ins_b", "insert", "Gambar 2", 6, 10, true],
+    ]);
+    expect(clips[1].thumb).toBe("/api/storage/a.png");
+    expect(reelsTimelineClips({ ...config, cardVisible: false }, 10).map((clip) => clip.id)).toEqual(["ins_a", "ins_b"]);
+    // A clip past the video's end is cut at the end.
+    expect(reelsTimelineClips({ cardStartSeconds: 8, cardDurationSeconds: 5 }, 10)[0].end).toBe(10);
+  });
+
+  test("moving keeps the length, stays inside the video and snaps to the nearer edge", () => {
+    const clips = reelsTimelineClips(config, 10, assets);
+    const a = clips[1];
+    expect(moveClip(a, 1.04, 10)).toEqual({ start: 3, duration: 3 });
+    expect(moveClip(a, -5, 10)).toEqual({ start: 0, duration: 3 });
+    expect(moveClip(a, 9, 10)).toEqual({ start: 7, duration: 3 });
+    // Snaps: the start to ins_b's start (6) when within tolerance; the end to the card's end (5).
+    const snaps = snapCandidates(clips, a.id, 10, 40);
+    expect(snaps).toEqual(expect.arrayContaining([0, 10, 1, 9, 5, 6]));
+    expect(moveClip(a, 3.9, 10, snaps, 0.2)).toEqual({ start: 6, duration: 3 });
+    expect(moveClip(a, 0.15, 10, snaps, 0.2)).toEqual({ start: 2, duration: 3 });
+    // An open-ended clip only moves its start.
+    expect(moveClip(clips[2], -2, 10)).toEqual({ start: 4, duration: null });
+    expect(moveClip(clips[2], 10, 10)).toEqual({ start: 9.9, duration: null });
+  });
+
+  test("trimming: the start keeps the end, the end at the video's end means sampai akhir", () => {
+    const clips = reelsTimelineClips(config, 10, assets);
+    const a = clips[1];
+    expect(trimStart(a, 1, 10)).toEqual({ start: 3, duration: 2 });
+    expect(trimStart(a, 5, 10)).toEqual({ start: 4.9, duration: 0.1 });
+    expect(trimStart(a, -3, 10)).toEqual({ start: 0, duration: 5 });
+    expect(trimEnd(a, 2, 10)).toEqual({ start: 2, duration: 5 });
+    expect(trimEnd(a, -5, 10)).toEqual({ start: 2, duration: 0.1 });
+    expect(trimEnd(a, 5, 10)).toEqual({ start: 2, duration: null });
+    expect(trimEnd(a, 4.9, 10, [10], 0.2)).toEqual({ start: 2, duration: null });
+    // An open end stays open when its start is trimmed; trimming its end closes it.
+    expect(trimStart(clips[2], 1, 10)).toEqual({ start: 7, duration: null });
+    expect(trimEnd(clips[2], -2, 10)).toEqual({ start: 6, duration: 2 });
+    expect(snapTime(4.95, [5, 0], 0.1)).toBe(5);
+    expect(snapTime(4.5, [5, 0], 0.1)).toBe(4.5);
+  });
+
+  test("the timing is written to the card's seconds or the insert's fields", () => {
+    expect(applyClipTiming(config, "card", { start: 1.5, duration: null })).toMatchObject({ cardStartSeconds: 1.5, cardDurationSeconds: null });
+    const next = applyClipTiming(config, "ins_b", { start: 4, duration: 2 });
+    expect(next.inserts.map((insert: any) => [insert.id, insert.start, insert.duration])).toEqual([["ins_a", 2, 3], ["ins_b", 4, 2]]);
+    expect(next.inserts[1]).toMatchObject({ assetId: "ast_2", width: 720 });
+  });
+});
