@@ -193,6 +193,9 @@ function documentHtml(emphasisMode: string, autoFit: boolean, theme: (typeof MOK
     logoPosition === "right" ? `.logo{left:auto!important;right:${u(80)}}` : "",
     Number.isFinite(Number(style.mediaRadius)) && style.mediaRadius !== null && style.mediaRadius !== "" ? `.pgrid .pic{border-radius:${u(Math.max(0, Math.min(100, Number(style.mediaRadius))))}}` : "",
     style.mediaFit === "contain" ? `.pic img{object-fit:contain}` : "",
+    // Without the kuning block a **word** takes its text's colour (kertas ink, white on the event photo),
+    // unless the page picks an emphasis colour.
+    style.headline?.emphasisBackgroundEnabled === false ? `.hl strong,.hl em{color:inherit}` : "",
     // Moving the tag, the credit or the pictures out of the text box must not clip them.
     (["category", "source", "media"] as const).some((part) => { const at = elementOffset(style, part); return at.x || at.y; }) ? `.fitbox{overflow:visible}` : "",
   ].filter(Boolean).join("\n");

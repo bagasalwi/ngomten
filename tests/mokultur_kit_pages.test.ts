@@ -84,6 +84,13 @@ describe("Mokultur kit: the extra pages in its own look", () => {
     expect(ulasan.match(/<img class="logo" src="([^"]+)"/)?.[1]).toBe(berita.match(/<img class="logo" src="([^"]+)"/)?.[1]);
   });
 
+  it("keeps an emphasised word readable when the kuning block is off", () => {
+    const off = renderImageSlideHtml({ design: "mokultur-kit", slideType: "eventCover", content: { heading: "Nama **Event**" }, images: { primary: "/e.jpg" }, style: { ...style, headline: { emphasisBackgroundEnabled: false } } } as any);
+    expect(off).toContain(".hl strong,.hl em{color:inherit}");
+    expect(off).toContain("background:none!important");
+    expect(draw("eventCover", { heading: "Nama **Event**" }, { primary: "/e.jpg" })).not.toContain("color:inherit}");
+  });
+
   it("gives the editor each page's own type as defaults", () => {
     expect(mokulturKitPageTextDefaults(style, "berita", "eventCover").headline).toMatchObject({ fontSize: MOKULTUR_KIT_PAGE_TITLE.eventCover.px, fontWeight: 900, color: "#FFFFFA" });
     expect(mokulturKitPageTextDefaults(style, "berita", "product").headline).toMatchObject({ fontSize: 64, fontWeight: 800, color: kertas.ink });
