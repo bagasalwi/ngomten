@@ -484,7 +484,8 @@
     input: currentSlide ? editorialInput({ id: `preview-${page.id || "main"}`, templateSlideType: "cover", content: { ...currentSlide.content, layerPage: page.id }, styleOverrides: {} }) : null,
   })) : addSlideOpen ? addSlideLayouts.map((layout) => ({
     type: layout.type, label: layout.label, description: layout.description, group: layout.group,
-    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: previewSeed(layout.seed(currentSlide.content || {}), layout.type), styleOverrides: currentSlide.styleOverrides || {} }) : null,
+    // Each picture shows the look the new page will get (newPageLook), not the open page's own sizes and colours.
+    input: design && currentSlide ? editorialInput({ id: `preview-${layout.type}`, templateSlideType: layout.type, content: previewSeed(layout.seed(currentSlide.content || {}), layout.type), styleOverrides: newPageLook(currentSlide.styleOverrides) ?? (currentSlide.styleOverrides || {}) }) : null,
   })) : [];
 
   /** Gallery pictures only: sample words where the new page starts empty, so each layout reads as itself. */
@@ -526,6 +527,11 @@
     }
     return look;
   }
+  /** The page style a page added after the open one starts with (null: none, the template's look). */
+  function newPageLook(styleOverrides: Record<string, any> | undefined): Record<string, any> | null {
+    if (!styleOverrides) return null;
+    return isClean ? lookForOtherPage(styleOverrides) : isMokulturKit ? kitLookForNewPage(styleOverrides) : null;
+  }
   async function handleAddSlide(slideType: string) {
     const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);
     addingSlide = true;
@@ -543,9 +549,7 @@
       // Kutipan + Gambar and Judul Foto: the new page starts with the open page's look (logo, colours,
       // frames, corners), without its title size and element positions. The Mokultur kit: its page
       // choices and fonts (kitLookForNewPage), since its text sizes and colours suit one kind of page.
-      const look = isClean && currentSlide?.styleOverrides ? lookForOtherPage(currentSlide.styleOverrides)
-        : isMokulturKit && currentSlide?.styleOverrides ? kitLookForNewPage(currentSlide.styleOverrides)
-        : null;
+      const look = newPageLook(currentSlide?.styleOverrides);
       if (look && Object.keys(look).length) await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
       addSlideOpen = false;
       await invalidateAll();
