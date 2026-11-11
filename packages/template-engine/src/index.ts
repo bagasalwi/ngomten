@@ -10,6 +10,7 @@ export * from "./ngobrolin";
 import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
 import { CLEAN_REELS_ID, CLEAN_REELS_SLUG } from "./clean-reels";
 export * from "./mokultur-kit";
+export * from "./mokultur-kit-pages";
 import { MOKULTUR_KIT_TEMPLATE_DEFINITIONS } from "./mokultur-kit";
 export * from "./clean";
 export * from "./extra-page-types";

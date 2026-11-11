@@ -4,6 +4,7 @@ import { renderQuoteCardHtml } from "./quote-card";
 import { renderTweetCardHtml } from "./tweet-card";
 import { NGOBROLIN_LAYOUTS, renderNgobrolinHtml, type NgobrolinLayout } from "./ngobrolin";
 import { renderMokulturKitHtml } from "./mokultur-kit";
+import { renderMokulturKitPageHtml } from "./mokultur-kit-pages";
 import { renderCleanHtml } from "./clean";
 import { renderNgobrolinPageHtml } from "./ngobrolin-pages";
 import { isExtraPageType } from "./extra-page-types";
@@ -130,6 +131,23 @@ function renderSlideDocument(input: ImageSlideInput): string {
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
       secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY), itemPhoto: c.nkPhoto, numberText: text(c.nkNumber), extra: text(c.nkExtra),
       slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
+    });
+  }
+
+  // The Mokultur brand kit: the extra pages (picture pages, Produk, event pages) in its own look.
+  if (design === "mokultur-kit" && isExtraPageType(input.slideType)) {
+    return renderMokulturKitPageHtml({
+      slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
+      photos: [
+        { url: images.primary, x: num(c.cropX), y: num(c.cropY), zoom: num(c.cropZoom) },
+        { url: images.secondary, x: num(c.secondaryCropX), y: num(c.secondaryCropY), zoom: num(c.secondaryCropZoom) },
+        { url: images.tertiary, x: num(c.tertiaryCropX), y: num(c.tertiaryCropY), zoom: num(c.tertiaryCropZoom) },
+        { url: images.quaternary, x: num(c.quaternaryCropX), y: num(c.quaternaryCropY), zoom: num(c.quaternaryCropZoom) },
+      ],
+      photoSplit: num(c.photoSplit), photoArrange: typeof c.photoArrange === "string" ? c.photoArrange : undefined, productInfo: text(c.productInfo),
+      event: { date: text(c.eventDate), place: text(c.eventPlace), label: text(c.momentLabel), handle: text(c.handle), stats: Array.isArray(c.stats) ? c.stats : [] },
+      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
+      logoUrl, logoAltUrl: input.logoAltUrl, brand, fontOrigin,
     });
   }
 

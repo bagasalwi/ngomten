@@ -1,4 +1,4 @@
-import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
@@ -6,6 +6,7 @@ import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { MOKULTUR_LOGO_PUTIH, MOKULTUR_LOGO_UTAMA } from "./mokultur-kit-logos";
 import { RUBRIK_NAME_MAX, designOverrideCss, mediaSizeOf } from "./design-overrides";
 import { editorialFontCss } from "./editorial-style";
+import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
 
 /**
  * The Mokultur brand kit's templates (see mokultur-kit-templates.ts for the source and rules):
@@ -34,7 +35,11 @@ export const MOKULTUR_KIT_TEMPLATE_DEFINITIONS = MOKULTUR_KIT_TEMPLATES.map((tem
   name: template.name,
   dimensions: { ...template.dimensions },
   // The badge is a score, an episode number or a tag label here: new pages start without one.
-  slideTypes: Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, type]) => [key, { ...type, defaultContent: { ...(type.defaultContent || {}), ...("badge" in (type.defaultContent || {}) ? { badge: "" } : {}) } }])) as typeof IMAGE_BASE_SLIDE_TYPES,
+  slideTypes: {
+    ...Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, type]) => [key, { ...type, defaultContent: { ...(type.defaultContent || {}), ...("badge" in (type.defaultContent || {}) ? { badge: "" } : {}) } }])) as typeof IMAGE_BASE_SLIDE_TYPES,
+    // Its claim card (quote) and CTA page (closing), then the extra pages; the Reels cover stays one page.
+    ...(template.layout === "reels" ? {} : { quote: CLASSIC_PAGE_SLIDE_TYPES.quote, closing: CLASSIC_PAGE_SLIDE_TYPES.closing, ...EXTRA_PAGE_SLIDE_TYPES }),
+  },
 }));
 
 export interface MokulturKitInput {
@@ -300,3 +305,6 @@ export function mokulturKitTextDefaults(style: Record<string, any> | undefined, 
     backgroundColor: theme.surface,
   };
 }
+
+// --- Shared with the extra pages (mokultur-kit-pages.ts) -----------------------------------------
+export { THEMES as MOKULTUR_KIT_THEMES, logoHtml as mokulturKitLogoHtml, sourceLine as mokulturKitSourceLine };

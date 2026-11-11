@@ -41,7 +41,7 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, mokulturKitLayoutFor, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@mokusocial/template-engine";
+  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, mokulturKitLayoutFor, mokulturKitPageTextDefaults, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@mokusocial/template-engine";
   import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@mokusocial/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
@@ -87,9 +87,9 @@
   $: cleanLayout = isClean ? cleanLayoutFor(output?.templateId) : undefined;
   $: cleanFields = cleanLayout ? CLEAN_FIELD_LABELS[cleanLayout] : undefined;
   // Their picture pages ("Gambar saja", "Teks + gambar"): pictures sharing the page by a split.
-  // Pages Kutipan + Gambar, Judul Foto and Ngobrolin Kultur add from "Tambah halaman" (extra-page-types.ts),
-  // each drawn in its design's own look; the controls below are the same for both.
-  $: extraPages = isClean || isNgobrolin;
+  // Pages Kutipan + Gambar, Judul Foto, Ngobrolin Kultur and the Mokultur kit add from "Tambah halaman"
+  // (extra-page-types.ts), each drawn in its design's own look; the controls below are the same for all.
+  $: extraPages = isClean || isNgobrolin || isMokulturKit;
   $: extraPageType = extraPages && isExtraPageType(currentSlide?.templateSlideType) ? currentSlide.templateSlideType : null;
   $: cleanPhotoPage = extraPages && isCleanPhotoPage(currentSlide?.templateSlideType) ? currentSlide.templateSlideType as CleanPhotoPage : null;
   /** The picture keys a clean picture page fills, in order (an emptied middle one closes up). */
@@ -128,7 +128,9 @@
     return JSON.parse(JSON.stringify(page)) as Record<string, any>;
   })() : null;
   $: ownLookDefaults = ownLookStyle
-    ? isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined, currentSlide?.templateSlideType) : mokulturKitTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
+    ? isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined, currentSlide?.templateSlideType)
+      : extraPageType ? mokulturKitPageTextDefaults(ownLookStyle, mkLayout || "berita", extraPageType)
+      : mokulturKitTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
     : null;
   /** The style the design controls edit: the stored page style for the kit and clean designs. */
   $: pageControls = ownLookStyle || currentEditorialControls;
@@ -507,6 +509,23 @@
     };
   }
 
+  /**
+   * What a new Mokultur kit page takes from the open one: theme, rubrik, logo, emphasis, corners, the
+   * rubrik tag as styled, and each text's font and emphasis (not its size or colour: a Berita cover's
+   * white title on a photo would vanish on a kertas page).
+   */
+  const KIT_PAGE_KEYS = ["mkTheme", "mkRubrik", "mkRubrikName", "mkLogo", "mkEmphasis", "categoryVisible", "backgroundColor", "logoVisible", "logoScale", "logoPosition", "mediaRadius", "mediaFit", "category"];
+  // Not the emphasis colour either: a yellow word chosen for a photo is unreadable on kertas.
+  const KIT_TEXT_KEYS = ["fontFamily", "emphasisBackgroundEnabled", "emphasisBackgroundColor", "emphasisWeight"];
+  function kitLookForNewPage(styleOverrides: Record<string, any>): Record<string, any> {
+    const from: Record<string, any> = JSON.parse(JSON.stringify(styleOverrides || {}));
+    const look: Record<string, any> = Object.fromEntries(KIT_PAGE_KEYS.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]));
+    for (const part of ["headline", "summary", "source"]) {
+      const kept = Object.fromEntries(KIT_TEXT_KEYS.filter((key) => from[part]?.[key] !== undefined).map((key) => [key, from[part][key]]));
+      if (Object.keys(kept).length) look[part] = kept;
+    }
+    return look;
+  }
   async function handleAddSlide(slideType: string) {
     const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);
     addingSlide = true;
@@ -522,8 +541,11 @@
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Halaman belum bisa ditambahkan. Coba lagi.");
       const { slide } = await res.json();
       // Kutipan + Gambar and Judul Foto: the new page starts with the open page's look (logo, colours,
-      // frames, corners), without its title size and element positions.
-      const look = isClean && currentSlide?.styleOverrides ? lookForOtherPage(currentSlide.styleOverrides) : null;
+      // frames, corners), without its title size and element positions. The Mokultur kit: its page
+      // choices and fonts (kitLookForNewPage), since its text sizes and colours suit one kind of page.
+      const look = isClean && currentSlide?.styleOverrides ? lookForOtherPage(currentSlide.styleOverrides)
+        : isMokulturKit && currentSlide?.styleOverrides ? kitLookForNewPage(currentSlide.styleOverrides)
+        : null;
       if (look && Object.keys(look).length) await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
       addSlideOpen = false;
       await invalidateAll();
@@ -719,9 +741,12 @@
     const photo = currentLayerPage?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
     if (photo) return photo.w / photo.h;
     if (cleanPhotoPage) {
-      // The picture's cell in the page's grid (an empty slot takes the next cell); Ngobrolin's pictures run full bleed.
+      // The picture's cell in the page's grid (an empty slot takes the next cell); Ngobrolin's pictures run
+      // full bleed, the Mokultur kit's fill the page under its logo (mokultur-kit-pages.ts).
+      const titled = Boolean(String(currentSlide?.content?.heading || "").trim());
       const area = isNgobrolin
-        ? { width: cleanPhotoPage === "textPhotos" ? 920 : 1080, height: cleanPhotoPage === "photos" || (cleanPhotoPage === "eventRecap" && !String(currentSlide?.content?.heading || "").trim()) ? 1440 : 1000 }
+        ? { width: cleanPhotoPage === "textPhotos" ? 920 : 1080, height: cleanPhotoPage === "photos" || (cleanPhotoPage === "eventRecap" && !titled) ? 1440 : 1000 }
+        : isMokulturKit ? { width: 910, height: cleanPhotoPage === "photos" || !titled ? 1040 : cleanPhotoPage === "eventRecap" ? 900 : 940 }
         : cleanPhotoArea(cleanPhotoPage);
       const at = cleanPhotoFilled.indexOf(key as (typeof CLEAN_PHOTO_KEYS)[number]);
       const count = at < 0 ? Math.min(cleanPhotoFilled.length + 1, CLEAN_PHOTO_LIMIT[cleanPhotoPage]) : cleanPhotoCount;
@@ -729,11 +754,11 @@
       return cell ? (area.width * cell.w) / (area.height * cell.h) : 4 / 5;
     }
     // "Produk" and the event pages: the photo over the texts, full bleed or beside them (export px).
-    if (cleanProductPage) return isNgobrolin ? 1080 / 900 : 908 / 700;
-    if (cleanEventPage === "eventCover") return isNgobrolin ? 1080 / 1440 : 908 / 640;
-    if (cleanEventPage === "eventMoment") return isNgobrolin ? 1080 / 900 : 908 / 760;
-    // Sorotan: Ngobrolin's speech bubble (its body, without the tail), Kutipan's portrait column.
-    if (cleanEventPage === "eventSpotlight") return isNgobrolin ? 760 / 570 : 486 / 1000;
+    if (cleanProductPage) return isNgobrolin ? 1080 / 900 : isMokulturKit ? 910 / 680 : 908 / 700;
+    if (cleanEventPage === "eventCover") return isNgobrolin || isMokulturKit ? 1080 / 1440 : 908 / 640;
+    if (cleanEventPage === "eventMoment") return isNgobrolin ? 1080 / 900 : isMokulturKit ? 920 / 700 : 908 / 760;
+    // Sorotan: Ngobrolin's speech bubble (its body, without the tail), the kit's and Kutipan's portrait column.
+    if (cleanEventPage === "eventSpotlight") return isNgobrolin ? 760 / 570 : isMokulturKit ? 448 / 1040 : 486 / 1000;
     if (nkFoto) return ngobrolinPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
@@ -756,7 +781,9 @@
     textOnly: [], closing: [],
   };
   // Older Editorial V1 quote/closing slides keep the design's own photo; gallery pages are marked pageLayout.
-  $: pagePhotos = currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
+  // The Mokultur kit's claim card and CTA page draw no photo.
+  $: pagePhotos = currentSlide && isMokulturKit && ["quote", "closing"].includes(currentSlide.templateSlideType) ? []
+    : currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
     ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
   // Builder designs: one slot per image their photo layers show.
   $: layerSlotDefs = currentLayerPage ? (["image", "secondaryImage"] as const).filter((key) => currentLayerPage!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
@@ -1380,12 +1407,13 @@
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
                 value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
-              {#if nkFoto !== "carousel-foto"}
+              <!-- The Mokultur kit's claim card shows only the quote and one line under it. -->
+              {#if nkFoto !== "carousel-foto" && !isMokulturKit}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
                 <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="{ui.input}" />
               </label>
               {/if}
-              <label for="slide-field-9" class="ins-label" data-task="teks">{nkFoto === "carousel-foto" ? "Pembuka" : "Konteks / judul karya"}
+              <label for="slide-field-9" class="ins-label" data-task="teks">{nkFoto === "carousel-foto" ? "Pembuka" : isMokulturKit ? "Pembicara / konteks (opsional)" : "Konteks / judul karya"}
                 <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} placeholder={nkFoto === "carousel-foto" ? "Tahukah kamu?" : ""} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
