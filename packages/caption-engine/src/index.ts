@@ -57,6 +57,7 @@ import {
 } from "./editorial-rules";
 import { matchFranchiseCopyright, type FranchiseCopyright } from "./franchise-copyright";
 import { DEFAULT_WORK_KINDS, kindHasDataBlock, resolveWorkKind, workKindInstruction, workKindPreset, type WorkKindId } from "./work-kinds";
+import { withReferenceTitle, writtenWorkKind } from "./reference";
 
 export type { CaptionAiConfig };
 
@@ -79,6 +80,8 @@ export * from "./style-rules";
 export * from "./editorial-rules";
 export * from "./franchise-copyright";
 export * from "./work-kinds";
+export * from "./modes";
+export * from "./reference";
 
 
 function kb(value: string, sourceUrl?: string): VerifiedFact {
@@ -782,6 +785,16 @@ function anglePrompt(label: string): string {
 /**
  * Main Caption Engine implementation with provider-neutral AI integration
  */
+/**
+ * Jenis karya of a generation: Identitas first, then the kind the reference names outright
+ * ("Game: …", Anime "…"), else the guess from the texts' words.
+ */
+function workOf(identity: VerifiedFacts["entityType"] | null | undefined, input: CaptionGenerationInput, context: string): ReturnType<typeof resolveWorkKind> {
+  const written = identity ? null : writtenWorkKind(context);
+  if (written) return { kind: written, source: "detected" };
+  return resolveWorkKind((identity ?? null) as WorkKindId | null, input.titleHint, input.fallbackTitle, context, input.sourceText);
+}
+
 export class CaptionEngine {
   /** Returns only the alias that is explicitly recognized in the KB; never a loose guess from free text. */
   private detectKnownTitle(text: string): string | null {
@@ -798,8 +811,8 @@ export class CaptionEngine {
   private async prepareGeneration(input: CaptionGenerationInput) {
     const context = input.context || input.sourceText || "";
     const grounding = [context, input.sourceText ?? ""].join("\n");
-    // Jenis karya: Identitas first, else the texts' guess (a concert is music, not an anime to look up on MyAnimeList).
-    const work = resolveWorkKind(input.verifiedFacts?.entityType ?? null, input.titleHint, input.fallbackTitle, context, input.sourceText);
+    // Jenis karya: Identitas first, then what the reference names, else the texts' guess (a concert is music, not an anime to look up on MyAnimeList).
+    const work = workOf(input.verifiedFacts?.entityType ?? null, input, context);
     const dataBlock = kindHasDataBlock(work.kind);
     const kbHit = dataBlock ? await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "") : null;
     const hinted = dataBlock && input.titleHint ? await metadataResolver.resolveFacts(input.titleHint) : null;
@@ -872,7 +885,9 @@ export class CaptionEngine {
     return { ...disclaimer.caption, renderedCaption: renderStructuredCaption(disclaimer.caption) };
   }
 
-  async generateDetailed(input: CaptionGenerationInput): Promise<CaptionGenerationReport> {
+  async generateDetailed(rawInput: CaptionGenerationInput): Promise<CaptionGenerationReport> {
+    // A work named in the reference ("Anime: Frieren") is the title hint when Identitas gave none.
+    const input = withReferenceTitle(rawInput);
     const { grounding, facts, fill, extras, useAI, editorial } = await this.prepareGeneration(input);
     if (useAI) {
       const ai = await this.requestAIText(input, facts, fill, { editorial });
@@ -898,7 +913,8 @@ export class CaptionEngine {
    * search as for a single caption. Without an AI answer: one template option, usedAI false.
    * `onStage` reports "facts" (lookups and search), "writing" (the AI call) and "checking".
    */
-  async generateVariants(input: CaptionGenerationInput, options: CaptionVariantsOptions = {}): Promise<CaptionVariantsReport> {
+  async generateVariants(rawInput: CaptionGenerationInput, options: CaptionVariantsOptions = {}): Promise<CaptionVariantsReport> {
+    const input = withReferenceTitle(rawInput);
     const count = Math.min(Math.max(Math.round(options.count ?? 3), 1), 5);
     const stage = async (value: CaptionVariantStage) => { try { await options.onStage?.(value); } catch { /* progress is best effort */ } };
     await stage("facts");
@@ -1337,7 +1353,7 @@ export class CaptionEngine {
     const context = input.context || input.sourceText || DEFAULT_CONTEXT;
     const subjectTitle = usableFact(facts.title) ?? "karya ini";
     const customNotes = input.customNotes || input.additionalInstruction || "";
-    const work = resolveWorkKind(facts.entityType ?? null, input.titleHint, input.fallbackTitle, context, input.sourceText);
+    const work = workOf(facts.entityType ?? null, input, context);
     const kind = workKindPreset(work.kind, input.kindPresets);
     const dataBlock = kindHasDataBlock(work.kind);
 

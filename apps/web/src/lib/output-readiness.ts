@@ -62,7 +62,7 @@ export function publishReadiness(output: OutputLike | null | undefined, slides: 
     issues.push({ field: "caption", task: "caption", message: `Caption belum menyebut bahwa ini ${ORIGIN_WORDS[origin.origin]}.` });
   }
   if (origin.origin === "tidak_jelas" || (origin.fromPost && !origin.confirmed)) {
-    issues.push({ field: "origin", task: "caption", blocking: false, message: "Asal konten belum dipastikan (resmi, fan made, atau AI). Pastikan di Caption → Identitas sebelum dipublikasikan." });
+    issues.push({ field: "origin", task: "caption", blocking: false, message: "Asal konten belum dipastikan (resmi, fan made, atau AI). Pastikan di Caption → Opsi lain sebelum dipublikasikan." });
   }
   return issues;
 }

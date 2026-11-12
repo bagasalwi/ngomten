@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { useFakeDb } from "./helpers/fake-db";
 import { workspaceLocals } from "./helpers/workspace-locals";
 import { MOKULTUR_CAPTION_PROFILE, MOKULTUR_DISCLAIMER } from "./helpers/mokultur-caption";
-import { renderStructuredCaption, captionEngine, EDITORIAL_PRIMARY_INSTRUCTION, sanitizeStructuredCaption } from "../packages/caption-engine/src";
+import { renderStructuredCaption, captionEngine, CAPTION_MODES, DEFAULT_CONTENT_TYPES, EDITORIAL_PRIMARY_INSTRUCTION, sanitizeStructuredCaption } from "../packages/caption-engine/src";
 import { generationProgress, pollGeneration, requestJson } from "../apps/web/src/lib/caption-generation";
 
 /**
@@ -223,6 +223,34 @@ describe("worker: caption.generate with a generationId (AI mocked)", () => {
     expect(user).toContain("Sebut versi 4K");
     expect(user).toContain(EDITORIAL_PRIMARY_INSTRUCTION);
     expect(user).toContain("Nada: hangat");
+  });
+
+  test("a mode alone writes with its preset; \"Tipe: …\" in the reference wins over the stored type for this run", async () => {
+    const bodies: any[] = [];
+    globalThis.fetch = (async (input: any, init?: any) => {
+      if (String(input).endsWith("/chat/completions")) {
+        bodies.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ choices: [{ message: { content: THREE } }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }) as typeof fetch;
+    const generation = { id: "capgen_1", contentId: "cnt_1", status: "queued", input: { context: "Tipe: reupload\nMomen Mima di atas panggung.", mode: "berita" } };
+    const { deps: injected } = deps({
+      load: async () => ({
+        generation, content: CONTENT, workspaceSlug: "mokultur", profile: MOKULTUR_CAPTION_PROFILE, profileRow: null, brandCategory: "Know Your Culture", storedFacts: {},
+        contentType: "news", typePreset: DEFAULT_CONTENT_TYPES.news, typePresets: DEFAULT_CONTENT_TYPES,
+      }),
+    });
+    expect(await mods.worker.runCaptionGeneration("capgen_1", injected)).toBe("done");
+    const user = bodies[0].messages[1].content as string;
+    // Mode Berita: its tone, length and note.
+    expect(user).toContain("Nada: informatif dan padat");
+    expect(user).toContain("Panjang: singkat");
+    expect(user).toContain(CAPTION_MODES.berita.style.notes);
+    expect(user).not.toContain(EDITORIAL_PRIMARY_INSTRUCTION);
+    // The reference says reupload: that type's caption rule, not the stored Berita's.
+    expect(user).toContain(DEFAULT_CONTENT_TYPES.reupload.caption);
+    expect(user).not.toContain(DEFAULT_CONTENT_TYPES.news.caption);
   });
 
   test("a failure is written in Indonesian (inputs stay on the run) and the job fails too", async () => {

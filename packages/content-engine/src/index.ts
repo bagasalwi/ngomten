@@ -12,6 +12,7 @@ import {
   isVideoPlatformDisabled,
   DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@mokusocial/shared";
+import { identityWithReference } from "@mokusocial/caption-engine/src/reference";
 import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
@@ -226,7 +227,9 @@ export class ContentEngine {
   }) {
     if (!input.workspaceId) throw new Error("workspaceId is required to create content");
     requireUploadContext(input);
-    const identity = input.workIdentity ? WorkIdentitySchema.parse(input.workIdentity) : undefined;
+    // A labelled line in the reference or the pasted text ("Anime: Frieren") is the Identitas when none was filled.
+    const given = identityWithReference(input.workIdentity, input.context, input.sourceText);
+    const identity = given ? WorkIdentitySchema.parse(given) : undefined;
     const sourceKey = input.sourceKey || buildSourceKey(input);
     const sameSource = and(eq(schema.contents.workspaceId, input.workspaceId), eq(schema.contents.sourceKey, sourceKey));
 

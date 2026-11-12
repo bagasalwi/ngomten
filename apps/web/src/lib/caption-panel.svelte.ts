@@ -1,16 +1,18 @@
 /**
- * The caption panel's state for one content: the work identity, the form (konteks, gaya), the
- * "Buat 3 pilihan" run and its poll, and an edit in progress. The editor shows the panel only
+ * The caption panel's state for one content: the form (referensi, mode, and under "Opsi lain" the
+ * gaya and the work identity), the "Buat 3 pilihan" run and its poll, and an edit in progress. The editor shows the panel only
  * while its Caption task is open, so the state lives here (one per content, browser only) and
  * survives switching tasks; a run that finishes while the panel is closed says so in a toast.
  */
 import { browser } from "$app/environment";
 import { goto } from "$app/navigation";
 import { toast } from "svelte-sonner";
-import { workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
+import { isWorkIdentityType, workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
 import { contentOriginFromMetadata, contextFromSourcePost, sourcePostFromMetadata, suggestContentOrigin, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
 import { contentTypeFromMetadata, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
-import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, isEmptyCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
+import { normalizeCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
+import { captionModeOf, captionModeSetup, panelCaptionSetup, type CaptionModeId } from "@mokusocial/caption-engine/src/modes";
+import { identityWithReference, readReference, type ReferenceReading } from "@mokusocial/caption-engine/src/reference";
 import { isOpenGeneration, type CaptionGenerationView } from "@mokusocial/caption-engine/src/generation";
 import { captionFields, captionFromFields, captionFromStored, parseRenderedCaption, type CaptionFieldKey, type CaptionFields, type RewritablePart } from "@mokusocial/caption-engine/src/parts";
 import { normalizeCaptionText } from "@mokusocial/caption-engine/src/render";
@@ -44,7 +46,8 @@ export class CaptionPanelState {
   readonly contentId: string;
 
   identity = $state<WorkIdentity>({ title: "", entityType: "anime", season: "" });
-  identityOpen = $state(true);
+  /** "Opsi lain" (gaya, identitas, tipe, asal, kata pemicu): folded until opened. */
+  optionsOpen = $state(false);
   identitySaving = $state(false);
   identityMessage = $state("");
   identityError = $state(false);
@@ -67,8 +70,10 @@ export class CaptionPanelState {
   trigger = $state("");
   editorialPrimary = $state(false);
   style = $state<CaptionStyle>({ tones: [], length: "", notes: "" });
-  savedStyle = $state<CaptionStyle | null>(null);
-  styleBusy = $state(false);
+  /** Mode caption: the preset the gaya and "utamakan referensi" equal right now; null once changed in Opsi lain. */
+  mode = $derived<CaptionModeId | null>(captionModeOf(this.style, this.editorialPrimary));
+  /** What the reference itself says about the work ("Anime: Frieren", "Tipe: berita"). */
+  reading = $derived<ReferenceReading>(readReference(this.context));
 
   generation = $state<CaptionGenerationView | null>(null);
   starting = $state(false);
@@ -101,17 +106,16 @@ export class CaptionPanelState {
     this.originSuggestion = suggestContentOrigin(this.sourcePost);
     this.contentType = contentTypeFromMetadata((init.metadata || []) as any) ?? "";
     this.#savedType = this.contentType;
-    // "Identitas Anime / Film" starts folded once a title is known.
-    this.identityOpen = !this.identity.title;
-    this.savedStyle = init.savedStyle ? normalizeCaptionStyle(init.savedStyle) : null;
     this.generation = init.generation;
-    // A failed run gives the person's inputs back; otherwise the content and the remembered style.
+    // A failed run gives the person's inputs back; otherwise the content's own.
     const failed = init.generation?.status === "failed" ? init.generation.input : null;
-    // An imported post fills the context the first time (editable): its account, text and the video's source.
+    // An imported post fills the reference the first time (editable): its account, text and the video's source.
     this.context = failed?.context || init.context || contextFromSourcePost(this.sourcePost);
     this.trigger = failed?.trigger || init.trigger;
-    this.editorialPrimary = failed?.editorialPrimary ?? false;
-    this.style = normalizeCaptionStyle(failed && !isEmptyCaptionStyle(failed.style) ? failed.style : this.savedStyle ?? EMPTY_CAPTION_STYLE);
+    // The mode (or own gaya) of the content's last run; else the workspace's gaya; else the mode of its Tipe konten.
+    const setup = panelCaptionSetup({ last: init.generation?.input ?? null, savedStyle: init.savedStyle ? normalizeCaptionStyle(init.savedStyle) : null, contentType: this.contentType || null });
+    this.editorialPrimary = setup.editorialPrimary;
+    this.style = setup.style;
     if (browser && isOpenGeneration(init.generation?.status)) void this.poll();
   }
 
@@ -120,8 +124,6 @@ export class CaptionPanelState {
   /** The try, the place in the queue and the estimate, under the stage line. */
   get progressDetails(): string[] { return generationDetails(this.generation); }
   get errorMessage(): string { return this.requestError || (this.generation?.status === "failed" ? this.generation.error || "" : ""); }
-  get styleIsSaved(): boolean { return !!this.savedStyle && sameCaptionStyle(this.style, this.savedStyle); }
-  get canRememberStyle(): boolean { return !isEmptyCaptionStyle(this.style) && !this.styleIsSaved; }
   get dirty(): boolean {
     const edit = this.edit;
     if (!edit) return false;
@@ -173,11 +175,15 @@ export class CaptionPanelState {
     this.requestError = "";
     this.starting = true;
     try {
+      // A labelled line in the reference ("Anime: Frieren", "Tipe: berita") fills an empty Identitas and the Tipe konten.
+      const read = identityWithReference(this.identity, this.context);
+      if (read && read !== this.identity && isWorkIdentityType(read.entityType)) this.identity = { title: read.title, entityType: read.entityType, season: "" };
+      if (this.reading.contentType) this.contentType = this.reading.contentType;
       // The identity is saved first: the worker reads it as the work's facts.
       if (!(await this.saveIdentity())) return;
       const { generation } = await requestJson<{ generation: CaptionGenerationView }>(`/api/content/${this.contentId}/captions/generations`, {
         method: "POST",
-        body: { context: this.context, trigger: this.trigger, editorialPrimary: this.editorialPrimary, style: this.style },
+        body: { context: this.context, trigger: this.trigger, editorialPrimary: this.editorialPrimary, style: this.style, ...(this.mode ? { mode: this.mode } : {}) },
       }, "Pembuatan caption belum bisa dimulai. Coba lagi.");
       this.generation = generation;
     } catch (error) {
@@ -261,38 +267,13 @@ export class CaptionPanelState {
     }
   }
 
-  // --- Gaya ----------------------------------------------------------------------------------
+  // --- Mode ----------------------------------------------------------------------------------
 
-  async rememberStyle() {
-    if (this.styleBusy) return;
-    this.styleBusy = true;
-    try {
-      const { style } = await requestJson<{ style: CaptionStyle | null }>("/api/caption-style", { method: "PUT", body: this.style }, "Gaya caption gagal disimpan. Coba lagi.");
-      this.savedStyle = style;
-      toast.success("Gaya diingat. Caption berikutnya di workspace ini mulai dari gaya ini.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gaya caption gagal disimpan. Coba lagi.");
-    } finally {
-      this.styleBusy = false;
-    }
-  }
-
-  async forgetStyle() {
-    if (this.styleBusy) return;
-    this.styleBusy = true;
-    try {
-      await requestJson("/api/caption-style", { method: "DELETE" }, "Gaya caption gagal dihapus. Coba lagi.");
-      this.savedStyle = null;
-      toast.success("Gaya tersimpan dihapus. Caption berikutnya mulai dari profil caption.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gaya caption gagal dihapus. Coba lagi.");
-    } finally {
-      this.styleBusy = false;
-    }
-  }
-
-  useSavedStyle() {
-    if (this.savedStyle) this.style = normalizeCaptionStyle(this.savedStyle);
+  /** A mode button: its gaya and "utamakan referensi" replace what Opsi lain holds. */
+  pickMode(mode: CaptionModeId) {
+    const setup = captionModeSetup(mode);
+    this.style = setup.style;
+    this.editorialPrimary = setup.editorialPrimary;
   }
 
   // --- Ubah per bagian -------------------------------------------------------------------------

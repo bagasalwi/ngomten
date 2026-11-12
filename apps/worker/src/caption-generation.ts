@@ -9,6 +9,7 @@ import {
   workspaceHashtag,
   normalizeGenerationRequest,
   normalizeCaptionStyle,
+  readReference,
   EDITORIAL_PRIMARY_INSTRUCTION,
   CAPTION_GENERATION_ATTEMPTS,
   CAPTION_RETRY_DELAYS_MS,
@@ -60,6 +61,8 @@ export interface CaptionGenerationContext {
   /** Tipe konten and the workspace's style rules (banned phrases, approved examples). */
   contentType?: ContentTypeId | null;
   typePreset?: ContentTypePreset | null;
+  /** Every Tipe konten preset of the workspace: "Tipe: …" written in the reference picks from them. */
+  typePresets?: Record<ContentTypeId, ContentTypePreset> | null;
   /** Jenis karya presets with the workspace's edits (how music, game, … captions are written). */
   kindPresets?: Record<WorkKindId, WorkKindPreset> | null;
   styleRules?: CaptionStyleRules | null;
@@ -128,8 +131,11 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     const request = normalizeGenerationRequest(generation.input);
     const ai = await deps.aiConfig();
     const verifiedFacts = mergeFacts(parseManualFacts(request.verifiedFacts), loaded.storedFacts);
+    const context = request.context || content.context || content.sourceText || content.title || "";
+    // "Tipe: reupload" written in the reference wins over the content's stored Tipe konten for this run.
+    const writtenType = readReference(context).contentType;
     const generationInput: CaptionGenerationInput = {
-      context: request.context || content.context || content.sourceText || content.title || "",
+      context,
       trigger: request.trigger || profile.trigger || "",
       sourceText: content.sourceText || undefined,
       additionalInstruction: request.editorialPrimary ? EDITORIAL_PRIMARY_INSTRUCTION : undefined,
@@ -139,7 +145,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       fallbackTitle: content.title || undefined,
       sourcePost: loaded.sourcePost ?? null,
       contentOrigin: loaded.contentOrigin ?? null,
-      typePreset: loaded.typePreset ?? null,
+      typePreset: (writtenType && loaded.typePresets?.[writtenType]) || loaded.typePreset || null,
       kindPresets: loaded.kindPresets ?? null,
       styleRules: loaded.styleRules ?? null,
       useAI: true,
@@ -332,6 +338,7 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
         contentOrigin: contentOriginFromMetadata(metadataRows)?.origin ?? null,
         contentType: type,
         typePreset: type ? captionRules.presets[type] : null,
+        typePresets: captionRules.presets,
         kindPresets: captionRules.kinds,
         styleRules: captionRules.rules,
       };

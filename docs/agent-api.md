@@ -148,8 +148,9 @@ dikunci. Output yang sudah dirender kembali ke `ready`. Untuk carousel, teks hal
 
 ### Caption
 ```bash
-# Buat 3 pilihan (antre di worker)
-curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}' "$MOKU/content/$ID/caption-jobs"
+# Buat 3 pilihan (antre di worker). mode: berita | informatif | referensi
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"mode":"berita","context":"Anime: Frieren\nSeason 2 tayang Januari 2027."}' "$MOKU/content/$ID/caption-jobs"
 # Pantau sampai status "ready"
 curl -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/caption-jobs/$JOB_ID"
 # Pakai pilihan ke-n (mulai 1)
@@ -162,6 +163,20 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 ```
 Bagian: `headline, hook, body, metadata {title, studio, genreStatus, release}, engagement,
 copyright [], hashtags [], disclaimer`. Caption terbaru = caption aktif.
+
+**Mode caption** (`mode`, opsional): `berita` (kabar singkat, informatif), `informatif` (menjelaskan
+apa yang terjadi, santai dan singkat), `referensi` (caption mengikuti isi, nada, dan panjang
+`context`). Mode membawa gaya bawaannya; `style {tones, length, notes}` dan `editorialPrimary`
+yang ikut dikirim menggantikannya. Tanpa `mode` dan `style`, caption ditulis dengan gaya profil.
+Caption pertama (saat konten dibuat) memakai `referensi` bila `context` diisi; bila kosong, gaya
+tersimpan workspace, lalu mode tipe kontennya (`berita` untuk `news`, `informatif` untuk lainnya).
+
+**Referensi menyebut karyanya** (`context`, atau teks post yang diimpor): baris berlabel seperti
+`Anime: Frieren`, `Film: …`, `Serial: …`, `Game: …`, `Lagu: …`, `Tokoh: …`, `Event: …` disimpan
+sebagai Identitas bila belum diisi (judulnya dicari faktanya, jenisnya mengatur cara caption
+ditulis dan badge desain). `Tipe: berita | reupload | fan` mengatur tipe konten untuk caption itu.
+Judul berkutip di samping kata jenisnya (`Anime "Bocchi The Rock"`) hanya dipakai sebagai petunjuk
+pencarian fakta, tidak disimpan.
 
 ### Tandai final
 ```bash

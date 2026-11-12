@@ -1,8 +1,9 @@
-import { contentTypeFromMetadata, taglineForContentType, withoutUnverifiedClaims } from "@mokusocial/caption-engine";
+import { contentTypeFromMetadata, taglineForContentType, withoutUnverifiedClaims, firstCaptionSetup, readReference, referenceIdentity, EDITORIAL_PRIMARY_INSTRUCTION } from "@mokusocial/caption-engine";
 import { contentOriginFromMetadata, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
 import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
+import { isWorkIdentityType } from "@mokusocial/shared/src/work-identity";
 import { parseTweetUrl, sourceAdapters } from "@mokusocial/source-adapters";
 import { mediaProcessingService, VideoImportRejection } from "@mokusocial/media-processing";
 import { sweepBrowserPreviews } from "./browser-preview";
@@ -17,7 +18,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { aiTitleUpdate, purgeTrash, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { aiTitleUpdate, purgeTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -404,16 +405,30 @@ export class JobWorker {
             // The content's workspace caption style; provider settings stay global.
             const { profile, profileRow } = await workspaceCaptionProfile(content.workspaceId);
             const workspaceSlug = (await db.select({ slug: schema.workspaces.slug }).from(schema.workspaces).where(eq(schema.workspaces.id, content.workspaceId)).limit(1))[0]?.slug;
+            // A labelled line in the imported text ("Anime: Frieren") becomes the Identitas when none is filled.
+            if (!typeRows.some((row) => row.key === "title")) {
+              const readIdentity = referenceIdentity(editorialContext);
+              if (readIdentity && isWorkIdentityType(readIdentity.entityType)) {
+                await contentEngine.saveWorkIdentity(contentId, { title: readIdentity.title, entityType: readIdentity.entityType, season: "" }).catch((cause) => console.warn("[JobWorker] Identity from the reference not saved", cause));
+              }
+            }
             const autoCaptionMetadataRows = await db
               .select()
               .from(schema.contentMetadata)
               .where(eq(schema.contentMetadata.contentId, contentId));
             const autoCaptionFacts = factsFromMetadataRows(autoCaptionMetadataRows);
-            // Written like "Buat 3 pilihan" (three angles, the workspace's remembered style), then the
-            // option that fits the content best becomes the caption; the other two wait in the panel.
-            const captionStyle = await workspaceCaptionStyle(content.workspaceId);
+            // Written like "Buat 3 pilihan" (three angles), then the option that fits the content best
+            // becomes the caption; the other two wait in the panel. Its direction (12 Nov 2026): a
+            // reference typed at Buat konten is followed; else the workspace's remembered style; else
+            // the mode of the Tipe konten (Berita for news, Informatif otherwise).
+            const firstSetup = firstCaptionSetup({ hasReference: Boolean(content.context?.trim()), savedStyle: await workspaceCaptionStyle(content.workspaceId), contentType: autoType });
+            const captionStyle = firstSetup.style;
+            const firstInput = { context: editorialContext || "", trigger: profile.trigger || "", editorialPrimary: firstSetup.editorialPrimary, style: captionStyle, ...(firstSetup.mode ? { mode: firstSetup.mode } : {}) };
+            // "Tipe: reupload" written in the reference wins over the stored type for the caption rules.
+            const writtenType = readReference(editorialContext).contentType;
             const auto = await bestOfThreeCaption({
               context: editorialContext,
+              additionalInstruction: firstSetup.editorialPrimary ? EDITORIAL_PRIMARY_INSTRUCTION : undefined,
               trigger: profile.trigger || undefined,
               sourceText: sourceResult.text || content.sourceText || undefined,
               verifiedFacts: autoCaptionFacts,
@@ -422,7 +437,9 @@ export class JobWorker {
               // The imported post (account, the video's source account, replies) and the content's origin.
               sourcePost: sourcePostFromMetadata(autoCaptionMetadataRows),
               contentOrigin: contentOriginFromMetadata(autoCaptionMetadataRows)?.origin ?? null,
-              typePreset: autoTypePreset,
+              typePreset: (writtenType && captionRules.presets[writtenType]) || autoTypePreset,
+              // Jenis karya with the workspace's edits (how music, game, … captions are written).
+              kindPresets: captionRules.kinds,
               styleRules: captionRules.rules,
               useAI: true,
               profile,
@@ -446,13 +463,16 @@ export class JobWorker {
               // A run queued 20 s later retries by itself and applies its best option; the editor
               // shows it in the caption panel meanwhile.
               const { queueFirstCaptionRetry } = await import("./caption-generation");
-              await queueFirstCaptionRetry({ contentId, workspaceId: content.workspaceId, input: { context: editorialContext || "", trigger: profile.trigger || "", editorialPrimary: false, style: captionStyle }, failure: autoReport.aiFailure, status: autoReport.aiStatus });
+              await queueFirstCaptionRetry({ contentId, workspaceId: content.workspaceId, input: firstInput, failure: autoReport.aiFailure, status: autoReport.aiStatus });
               throw new Error(`AI belum menjawab (${autoReport.aiFailure ?? "tanpa jawaban"}); caption dicoba lagi otomatis.`);
             }
             const chosen = auto.variants[auto.chosenIndex];
             // Sentences the claim check could not back stay out of the caption (the option keeps them).
             generatedCaption = withoutUnverifiedClaims(chosen.caption, chosen.warnings);
-            captionEntityType = autoReport.facts.entityType;
+            // The kind the texts point to (music, game, …) sets the design's second badge like Identitas
+            // would, and is remembered as a guess for Konten's Karya filter.
+            captionEntityType = autoReport.workKind?.id ?? autoReport.facts.entityType;
+            if (autoReport.workKind?.source === "detected") await suggestWorkKind(contentId, autoReport.workKind.id).catch(() => false);
             const captionId = `cap_${Date.now()}_auto`;
             const generationId = autoReport.usedAI && auto.variants.length > 1 ? `capgen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` : null;
             await db.insert(schema.captions).values({
@@ -477,6 +497,8 @@ export class JobWorker {
                 copyrightSuggestions: chosen.copyrightSuggestions,
                 tags: autoReport.tags,
                 category: autoReport.category,
+                // The kind it was written as when Identitas did not say (the panel names it).
+                workKind: autoReport.workKind ?? null,
                 // Editorial bans: how often this option was written again and what was taken out.
                 ...(chosen.editorial ? { editorial: chosen.editorial } : {}),
                 // Which option of the three this is, and why it was kept (the panel shows both).
@@ -485,6 +507,7 @@ export class JobWorker {
                   variant: { index: auto.chosenIndex, angle: chosen.angle, of: auto.variants.length },
                   autoPick: { reason: auto.pick.reason, byAI: auto.pick.usedAI },
                   style: captionStyle,
+                  ...(firstSetup.mode ? { mode: firstSetup.mode } : {}),
                 } : {}),
               },
               createdBy: "usr_auto",
@@ -498,12 +521,12 @@ export class JobWorker {
                 jobId: null,
                 status: "chosen",
                 stage: null,
-                input: { context: editorialContext || "", trigger: profile.trigger || "", editorialPrimary: false, style: captionStyle },
+                input: firstInput,
                 variants: auto.variants as unknown as Record<string, any>[],
                 report: {
                   usedAI: autoReport.usedAI, factsUsed: autoReport.facts, researchFacts: autoReport.researchFacts, research: autoReport.research,
                   editorialFallback: autoReport.editorialFallback, webSources: autoReport.webGrounding?.sources, webQueries: autoReport.webGrounding?.queries,
-                  tags: autoReport.tags, category: autoReport.category, provider: aiConfig.provider, model: autoReport.model ?? aiConfig.model,
+                  tags: autoReport.tags, category: autoReport.category, workKind: autoReport.workKind ?? null, provider: aiConfig.provider, model: autoReport.model ?? aiConfig.model,
                   profileId: profileRow?.id ?? null, profileVersion: profileRow?.version ?? null, disclaimer: profile.disclaimer ?? "",
                   autoPick: auto.pick,
                   ...(autoReport.editorial ? { editorial: autoReport.editorial } : {}),

@@ -24,6 +24,8 @@
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@mokusocial/shared";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, isContentTypeId, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
+  import { CAPTION_MODES, captionModeForType } from "@mokusocial/caption-engine/src/modes";
+  import { describeReading, readReference } from "@mokusocial/caption-engine/src/reference";
   import { looksLikeArticle } from "$lib/article-link";
   import { forgetSourceParts, postWithRetry, prepareSourceFiles, sourceFilesInParts, uploadSourceParts, UploadError, UPLOAD_MESSAGES } from "$lib/upload";
   import { answerMessage, retryableStatus } from "$lib/upload/plan";
@@ -84,6 +86,10 @@
   let contentType = $state<ContentTypeId>("news");
   $effect(() => { try { const saved = localStorage.getItem(TYPE_MEMORY); if (isContentTypeId(saved)) contentType = saved; } catch { /* no storage */ } });
   function pickType(type: ContentTypeId) { contentType = type; try { localStorage.setItem(TYPE_MEMORY, type); } catch { /* no storage */ } }
+  // Referensi: what the text itself names ("Anime: Frieren", "Tipe: berita"). A typed tipe selects
+  // the Tipe konten for this content (the remembered choice stays as it was).
+  const readingLine = $derived(describeReading(readReference(context)));
+  function readTypedType(text: string) { const typed = readReference(text).contentType; if (typed) contentType = typed; }
   let sourceFiles = $state<File[]>([]);
   let previewUrls = $state<string[]>([]);
   let imageMode = $state<"single" | "carousel">("single");
@@ -395,11 +401,16 @@
       {#if mode && mode !== "template"}
         <div class="grid gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <Label for="context">Tentang apa?</Label>
+            <Label for="context">Referensi</Label>
             <span class="text-muted-foreground text-xs">Opsional</span>
           </div>
-          <Textarea id="context" bind:value={context} rows={3} placeholder="Misal: Michael Shannon kembali jadi Zod. Sudut pandang dan fokus cerita untuk AI…" class="min-h-20" />
-          <p class="text-muted-foreground text-xs">{mode === "upload" ? "Kosongkan untuk langsung mendesain; caption dibuat nanti dari editor." : "Membantu AI menulis caption dan judul."}</p>
+          <Textarea id="context" bind:value={context} oninput={(event) => readTypedType(event.currentTarget.value)} rows={3} placeholder={"Tulis atau tempel bahan caption dan judul.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} class="min-h-24" />
+          <!-- What the first caption is written with: a reference is followed; else the mode of the Tipe konten. -->
+          <p class="text-muted-foreground text-xs" data-testid="reference-hint">
+            {#if context.trim()}Caption pertama mengikuti teks ini (mode {CAPTION_MODES.referensi.label}).{readingLine ? ` ${readingLine}.` : ""}
+            {:else if mode === "upload"}Kosongkan untuk langsung mendesain; caption dibuat nanti dari editor.
+            {:else}Kosong: caption pertama ditulis dari sumbernya dengan mode {CAPTION_MODES[captionModeForType(contentType)].label}. Mode bisa diganti di Caption.{/if}
+          </p>
         </div>
 
         {#if mode === "url" || mode === "text" || mode === "upload"}
@@ -410,7 +421,7 @@
                 <button type="button" aria-pressed={contentType === id} onclick={() => pickType(id)}>{DEFAULT_CONTENT_TYPES[id].label}</button>
               {/each}
             </div>
-            <p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[contentType].hint} Mengatur pola judul, tagline desain, dan aturan caption; bisa diubah lagi di Caption → Identitas.</p>
+            <p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[contentType].hint} Mengatur pola judul, tagline desain, dan aturan caption; bisa diubah lagi di Caption → Opsi lain.</p>
           </fieldset>
         {/if}
 

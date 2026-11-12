@@ -58,11 +58,11 @@
 
           <div class="grid gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <Label for="share-context">Tentang apa?</Label>
+              <Label for="share-context">Referensi</Label>
               <span class="text-muted-foreground text-xs">Opsional</span>
             </div>
-            <Textarea id="share-context" name="context" rows={3} value={form?.context ?? ""} placeholder="Misal: Michael Shannon kembali jadi Zod. Sudut pandang dan fokus cerita untuk AI…" class="min-h-20" />
-            <p class="text-muted-foreground text-xs">Membantu AI menulis caption dan judul.</p>
+            <Textarea id="share-context" name="context" rows={3} value={form?.context ?? ""} placeholder={"Tulis atau tempel bahan caption dan judul.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} class="min-h-24" />
+            <p class="text-muted-foreground text-xs">Diisi: caption pertama mengikuti teks ini. Kosong: caption ditulis dari sumbernya.</p>
           </div>
 
           {#if data.groups.length}

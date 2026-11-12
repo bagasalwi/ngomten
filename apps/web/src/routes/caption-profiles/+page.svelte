@@ -97,7 +97,7 @@
     }
   }
 
-  // Gaya awal di editor (caption_style_defaults): the same store as the editor's "Ingat gaya ini".
+  // Gaya awal di editor (caption_style_defaults): what a first caption and the caption panel start with in place of the type's mode.
   let savedStyle = $state<CaptionStyle | null>(untrack(() => data.captionStyle ?? null));
   let styleDraft = $state<CaptionStyle>(normalizeCaptionStyle(untrack(() => data.captionStyle ?? EMPTY_CAPTION_STYLE)));
   let styleBusy = $state(false);
@@ -261,7 +261,7 @@
   <Card.Root>
     <Card.Header>
       <Card.Title>Gaya awal di editor</Card.Title>
-      <Card.Description>Nada, panjang, dan catatan yang sudah terisi saat anggota membuat caption. Anggota bisa menggantinya dari editor dengan “Ingat gaya ini”. Prompt profil tidak berubah.</Card.Description>
+      <Card.Description>Nada, panjang, dan catatan untuk caption pertama dan isian awal di editor, menggantikan mode bawaan tipe konten (Berita untuk berita, Informatif untuk lainnya). Kosongkan agar mode itu yang dipakai. Prompt profil tidak berubah.</Card.Description>
     </Card.Header>
     <Card.Content>
       <CaptionStyleFields bind:style={styleDraft} idPrefix="profile-style" disabled={styleBusy}>
@@ -279,7 +279,7 @@
   <Card.Root role="region" aria-labelledby="types-heading">
     <Card.Header>
       <Card.Title id="types-heading">Tipe konten</Card.Title>
-      <Card.Description>Dipilih saat Buat konten (Berita, Reupload adegan, Fan / AI) dan bisa diubah di Caption → Identitas. Tiap tipe mengatur pola judul, aturan caption, dan tagline desain; badge kedua (Anime / Film) ikut Identitas.</Card.Description>
+      <Card.Description>Dipilih saat Buat konten (Berita, Reupload adegan, Fan / AI) dan bisa diubah di Caption → Opsi lain, atau ditulis di Referensi (“Tipe: berita”). Tiap tipe mengatur pola judul, aturan caption, dan tagline desain; badge kedua (Anime / Film) ikut Identitas.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-4">
       {#each CONTENT_TYPE_IDS as id (id)}
@@ -303,7 +303,7 @@
   <Card.Root role="region" aria-labelledby="kinds-heading">
     <Card.Header>
       <Card.Title id="kinds-heading">Jenis karya</Card.Title>
-      <Card.Description>Dipilih di Caption → Identitas (atau ditebak dari teks bila kosong). Tiap jenis mengatur cara caption ditulis dan hashtag pengisi; blok data karya (Anime/Film, Studio, Genre/Status, Release) hanya untuk Anime dan Film. Badge kedua desain ikut jenisnya (Anime, Film, Series, Music, Game).</Card.Description>
+      <Card.Description>Ditulis di Referensi (“Anime: Frieren”), dipilih di Caption → Opsi lain, atau ditebak dari teks bila kosong. Tiap jenis mengatur cara caption ditulis dan hashtag pengisi; blok data karya (Anime/Film, Studio, Genre/Status, Release) hanya untuk Anime dan Film. Badge kedua desain ikut jenisnya (Anime, Film, Series, Music, Game).</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-4">
       {#each WORK_KIND_IDS as id (id)}

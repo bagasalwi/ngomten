@@ -1,14 +1,17 @@
 <script lang="ts">
   /**
    * The content's caption panel (the editor's Caption task, or beside "Belum ada output"):
-   * Identitas, Konteks, Gaya → "Buat 3 pilihan" (the worker writes three options; the panel polls
-   * with "Mencari fakta…", "Menulis 3 pilihan…") → "Pilih caption" cards with "Pakai yang ini" →
-   * the current version with "Ubah per bagian" → Sumber fakta. State: CaptionPanelState.
+   * Referensi → Mode (Berita · Informatif · Ikuti referensi) → "Buat 3 pilihan" (the worker writes
+   * three options; the panel polls with "Mencari fakta…", "Menulis 3 pilihan…") → "Pilih caption"
+   * cards with "Pakai yang ini" → the current version with "Ubah per bagian" → Sumber fakta. Gaya,
+   * Identitas, Tipe and Asal konten sit folded under "Opsi lain". State: CaptionPanelState.
    */
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@mokusocial/caption-engine/src/content-types";
-  import { DEFAULT_WORK_KINDS, type WorkKindId } from "@mokusocial/caption-engine/src/work-kinds";
+  import { DEFAULT_WORK_KINDS } from "@mokusocial/caption-engine/src/work-kinds";
+  import { CAPTION_MODE_IDS, CAPTION_MODES } from "@mokusocial/caption-engine/src/modes";
+  import { describeReading } from "@mokusocial/caption-engine/src/reference";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
@@ -88,9 +91,13 @@
   // AI and fan content show it on the folded card too (resmi does not need saying).
   const contentOriginLabel = $derived(panel.origin && panel.origin !== "resmi" ? CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.label ?? "" : "");
   const contentTypeLabel = $derived(panel.contentType ? DEFAULT_CONTENT_TYPES[panel.contentType].label : "");
-  const identitySummary = $derived(panel.identity.title?.trim()
-    ? [panel.identity.title.trim(), identityTypeLabel[panel.identity.entityType] || "", panel.identity.season || "", contentTypeLabel, contentOriginLabel].filter(Boolean).join(" · ")
-    : "Belum diisi");
+  const identityLine = $derived(panel.identity.title?.trim()
+    ? [panel.identity.title.trim(), identityTypeLabel[panel.identity.entityType] || "", panel.identity.season || ""].filter(Boolean).join(" · ")
+    : "");
+  // Folded "Opsi lain" still says what is set in it.
+  const optionsSummary = $derived([identityLine, contentTypeLabel, contentOriginLabel, panel.mode ? "" : "Gaya disesuaikan"].filter(Boolean).join(" · ") || "Gaya, identitas karya, tipe dan asal konten");
+  // Under the reference: Identitas when it is filled (it wins), else what the text itself names.
+  const readingLine = $derived(identityLine ? `Identitas karya: ${identityLine}` : describeReading(panel.reading));
 
   const currentCaption = $derived(captions[activeCaptionIndex] || null);
   const editing = $derived(!!panel.edit && panel.edit.captionId === currentCaption?.id);
@@ -101,10 +108,7 @@
   const otherOptions = $derived(generation?.status === "chosen"
     ? generation.variants.map((variant: StoredCaptionVariant, index: number) => ({ variant, index })).filter((item) => item.index !== generation.chosenIndex)
     : []);
-  const savedNotes = $derived(panel.savedStyle?.notes ? (panel.savedStyle.notes.length > 80 ? `${panel.savedStyle.notes.slice(0, 80)}…` : panel.savedStyle.notes) : "");
   const captionMeta = $derived((currentCaption?.generationMetadata || null) as any);
-  // The kind the current caption was written as when Identitas did not say (detected from the texts).
-  const detectedKind = $derived(captionMeta?.workKind?.source === "detected" && !panel.identity.title?.trim() ? DEFAULT_WORK_KINDS[captionMeta.workKind.id as WorkKindId]?.label ?? "" : "");
   // A content's first caption: three options were written and one kept automatically (the worker's autoPick).
   const autoPick = $derived(captionMeta?.autoPick ? { reason: String(captionMeta.autoPick.reason || "").trim() } : null);
   const fromOption = $derived(captionMeta?.variant
@@ -168,86 +172,77 @@
     <div class="editor-card__head">
       <div>
         <h2 id="caption-engine-heading">Buat caption dengan AI</h2>
-        <p class="text-muted-foreground mt-1 text-xs">AI menulis 3 pilihan dari konteks dan gaya di bawah. Pilih satu, lalu ubah per bagian bila perlu.</p>
+        <p class="text-muted-foreground mt-1 text-xs">Tulis referensi, pilih mode, lalu AI menulis 3 pilihan untuk dipilih.</p>
       </div>
     </div>
-
-    <details class="details-card identity-card group" bind:open={panel.identityOpen}>
-      <summary>
-        <Icon name="chevron-right" size={15} class="shrink-0 transition-transform group-open:rotate-90" />
-        <span class="identity-card__label">Identitas karya</span>
-        <span class="identity-card__summary" class:is-empty={!panel.identity.title?.trim()}>{identitySummary}</span>
-      </summary>
-      <div class="grid gap-4 px-3 pb-3">
-        <WorkIdentityFields bind:value={panel.identity} legend={false} disabled={panel.identitySaving || panel.generating} />
-        {#if detectedKind}<p class="text-muted-foreground mt-2 text-xs" data-testid="detected-kind">Caption terakhir ditulis sebagai <strong class="text-foreground font-medium">{detectedKind}</strong>, ditebak dari teksnya. Isi Identitas bila keliru.</p>{/if}
-        <!-- Tipe konten: the headline pattern, caption rules and the design's tagline (presets on Profil caption). -->
-        <div class="grid gap-1.5">
-          <Label for="caption-type">Tipe konten</Label>
-          <NativeSelect.Root id="caption-type" bind:value={panel.contentType} disabled={panel.identitySaving || panel.generating} data-testid="caption-type">
-            <NativeSelect.Option value="">Pilih tipe konten…</NativeSelect.Option>
-            {#each CONTENT_TYPE_IDS as id (id)}<NativeSelect.Option value={id}>{DEFAULT_CONTENT_TYPES[id].label}</NativeSelect.Option>{/each}
-          </NativeSelect.Root>
-          {#if panel.contentType}<p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[panel.contentType].hint}</p>{/if}
-        </div>
-        <!-- Asal konten: AI and fan content must say so in the headline and caption; "Tidak jelas" warns before posting. -->
-        <div class="grid gap-1.5">
-          <Label for="caption-origin">Asal konten</Label>
-          <NativeSelect.Root id="caption-origin" bind:value={panel.origin} disabled={panel.identitySaving || panel.generating} data-testid="caption-origin">
-            <NativeSelect.Option value="">Pilih asal konten…</NativeSelect.Option>
-            {#each CONTENT_ORIGINS as option (option.id)}<NativeSelect.Option value={option.id}>{option.label}</NativeSelect.Option>{/each}
-          </NativeSelect.Root>
-          {#if panel.originSuggestion && panel.originSuggestion.origin !== panel.origin}
-            <p class="text-xs"><span class="text-muted-foreground">Saran dari post: <strong class="text-foreground">{CONTENT_ORIGINS.find((option) => option.id === panel.originSuggestion?.origin)?.label}</strong>. {panel.originSuggestion.reason}</span>
-              <Button variant="link" size="sm" class="h-auto p-0 ps-1 text-xs" onclick={() => { if (panel.originSuggestion) panel.origin = panel.originSuggestion.origin; }}>Pakai</Button></p>
-          {:else if panel.origin}
-            <p class="text-muted-foreground text-xs">{CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.hint}{panel.originConfirmed ? "" : " Simpan identitas untuk memastikan."}</p>
-          {/if}
-        </div>
-        <div class="flex flex-wrap items-center gap-4">
-          <Button variant="outline" size="sm" onclick={async () => { if (await panel.saveIdentity()) await onRefresh?.(); }} disabled={panel.identitySaving || panel.generating}>{panel.identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
-          {#if panel.identityMessage}<p class={panel.identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{panel.identityMessage}</p>{/if}
-        </div>
-      </div>
-    </details>
 
     <div class="grid gap-2">
-      <Label for="caption-context">Konteks &amp; sudut pandang editorial</Label>
-      <Textarea id="caption-context" rows={3} bind:value={panel.context} placeholder="Contoh: sudut pandang pemberitaan, analisis fenomena, konteks audiens…" />
+      <Label for="caption-context">Referensi</Label>
+      <Textarea id="caption-context" rows={4} bind:value={panel.context} placeholder={"Tulis atau tempel bahan caption.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} />
+      <p class="text-muted-foreground text-xs" data-testid="caption-reading">{readingLine || "Nama karya dan tipe konten boleh ditulis di sini, misalnya “Anime: Frieren” atau “Tipe: berita”."}</p>
     </div>
-    <div class="flex items-center gap-2"><Checkbox id="caption-editorial-primary" bind:checked={panel.editorialPrimary} /><Label for="caption-editorial-primary" class="font-normal">Utamakan konteks ini sebagai arah caption</Label></div>
 
-    <CaptionStyleFields bind:style={panel.style} hint="Berlaku untuk ketiga pilihan; fakta tetap dari sumber.">
-      {#snippet footer()}
-        <div class="bg-muted/40 grid gap-2 rounded-lg border px-3 py-2.5" aria-live="polite">
-          {#if panel.savedStyle}
-            <p class="text-xs"><span class="font-medium">Gaya tersimpan:</span> <span class="text-muted-foreground">{describeCaptionStyle(panel.savedStyle)}{savedNotes ? ` · “${savedNotes}”` : ""}</span></p>
-          {:else}
-            <p class="text-muted-foreground text-xs">“Ingat gaya ini” menjadikan nada, panjang, dan catatan di atas sebagai awal setiap caption baru di workspace ini.</p>
-          {/if}
-          <div class="flex flex-wrap items-center gap-2">
-            {#if panel.canRememberStyle}
-              <Button variant="outline" size="sm" disabled={panel.styleBusy} onclick={() => panel.rememberStyle()}>{panel.savedStyle ? "Ingat gaya ini (ganti)" : "Ingat gaya ini"}</Button>
-            {/if}
-            {#if panel.styleIsSaved}
-              <span class="inline-flex items-center gap-1 text-xs font-medium"><Icon name="check" size={13} />Gaya ini yang diingat</span>
-            {:else if panel.savedStyle}
-              <Button variant="ghost" size="sm" onclick={() => panel.useSavedStyle()}>Pakai gaya tersimpan</Button>
-            {/if}
-            {#if panel.savedStyle}
-              <Button variant="ghost" size="sm" class="ms-auto" disabled={panel.styleBusy} onclick={() => panel.forgetStyle()}>Lupakan</Button>
+    <div class="grid gap-2">
+      <span id="caption-mode-label" class="text-sm font-medium">Mode</span>
+      <div class="seg" role="group" aria-labelledby="caption-mode-label" data-testid="caption-mode">
+        {#each CAPTION_MODE_IDS as id (id)}
+          <button type="button" aria-pressed={panel.mode === id} disabled={panel.generating} onclick={() => panel.pickMode(id)}>{CAPTION_MODES[id].label}</button>
+        {/each}
+      </div>
+      <p class="text-muted-foreground text-xs" data-testid="caption-mode-hint">{panel.mode ? CAPTION_MODES[panel.mode].hint : `Gaya disesuaikan di Opsi lain (${describeCaptionStyle(panel.style)}). Pilih mode untuk kembali ke bawaannya.`}</p>
+    </div>
+
+    <!-- What the post says about its origin (an uploader's "Yep" to "Is this ai?") is offered here, not hidden in Opsi lain. -->
+    {#if panel.originSuggestion && panel.originSuggestion.origin !== panel.origin}
+      <p class="text-xs" data-testid="caption-origin-suggestion"><span class="text-muted-foreground">Saran asal konten dari post: <strong class="text-foreground">{CONTENT_ORIGINS.find((option) => option.id === panel.originSuggestion?.origin)?.label}</strong>. {panel.originSuggestion.reason}</span>
+        <Button variant="link" size="sm" class="h-auto p-0 ps-1 text-xs" onclick={() => { if (panel.originSuggestion) panel.origin = panel.originSuggestion.origin; }}>Pakai</Button></p>
+    {/if}
+
+    <details class="details-card identity-card group" bind:open={panel.optionsOpen} data-testid="caption-options">
+      <summary>
+        <Icon name="chevron-right" size={15} class="shrink-0 transition-transform group-open:rotate-90" />
+        <span class="identity-card__label">Opsi lain</span>
+        <span class="identity-card__summary">{optionsSummary}</span>
+      </summary>
+      <div class="grid gap-5 px-3 pb-3">
+        <div class="grid gap-3">
+          <CaptionStyleFields bind:style={panel.style} hint="Isi mode yang dipilih. Mengubahnya membuat mode menjadi “disesuaikan”; fakta tetap dari sumber." />
+          <div class="flex items-center gap-2"><Checkbox id="caption-editorial-primary" bind:checked={panel.editorialPrimary} /><Label for="caption-editorial-primary" class="font-normal">Utamakan referensi sebagai arah caption</Label></div>
+        </div>
+
+        <div class="grid gap-4 border-t pt-4">
+          <WorkIdentityFields bind:value={panel.identity} disabled={panel.identitySaving || panel.generating} />
+          <!-- Tipe konten: the headline pattern, caption rules and the design's tagline (presets on Profil caption). -->
+          <div class="grid gap-1.5">
+            <Label for="caption-type">Tipe konten</Label>
+            <NativeSelect.Root id="caption-type" bind:value={panel.contentType} disabled={panel.identitySaving || panel.generating} data-testid="caption-type">
+              <NativeSelect.Option value="">Pilih tipe konten…</NativeSelect.Option>
+              {#each CONTENT_TYPE_IDS as id (id)}<NativeSelect.Option value={id}>{DEFAULT_CONTENT_TYPES[id].label}</NativeSelect.Option>{/each}
+            </NativeSelect.Root>
+            {#if panel.contentType}<p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[panel.contentType].hint}</p>{/if}
+          </div>
+          <!-- Asal konten: AI and fan content must say so in the headline and caption; "Tidak jelas" warns before posting. -->
+          <div class="grid gap-1.5">
+            <Label for="caption-origin">Asal konten</Label>
+            <NativeSelect.Root id="caption-origin" bind:value={panel.origin} disabled={panel.identitySaving || panel.generating} data-testid="caption-origin">
+              <NativeSelect.Option value="">Pilih asal konten…</NativeSelect.Option>
+              {#each CONTENT_ORIGINS as option (option.id)}<NativeSelect.Option value={option.id}>{option.label}</NativeSelect.Option>{/each}
+            </NativeSelect.Root>
+            {#if panel.origin}
+              <p class="text-muted-foreground text-xs">{CONTENT_ORIGINS.find((option) => option.id === panel.origin)?.hint}{panel.originConfirmed ? "" : " Simpan identitas untuk memastikan."}</p>
             {/if}
           </div>
+          <div class="flex flex-wrap items-center gap-4">
+            <Button variant="outline" size="sm" onclick={async () => { if (await panel.saveIdentity()) await onRefresh?.(); }} disabled={panel.identitySaving || panel.generating}>{panel.identitySaving ? "Menyimpan…" : "Simpan identitas"}</Button>
+            {#if panel.identityMessage}<p class={panel.identityError ? "text-destructive text-xs" : "text-muted-foreground text-xs"} role="status">{panel.identityMessage}</p>{/if}
+          </div>
         </div>
-      {/snippet}
-    </CaptionStyleFields>
 
-    <details class="details-card group">
-      <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Lanjutan</summary>
-      <div class="grid gap-2 px-3 pb-3">
-        <Label for="caption-trigger">Kata pemicu caption</Label>
-        <Input id="caption-trigger" bind:value={panel.trigger} />
-        <span class="text-muted-foreground text-xs">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
+        <div class="grid gap-2 border-t pt-4">
+          <Label for="caption-trigger">Kata pemicu caption</Label>
+          <Input id="caption-trigger" bind:value={panel.trigger} />
+          <span class="text-muted-foreground text-xs">Penanda yang dipakai sistem untuk memulai caption. Huruf besar dan kecil dianggap sama.</span>
+        </div>
       </div>
     </details>
 
@@ -422,9 +417,8 @@
   .details-card { border: 1px solid var(--border); border-radius: .75rem; }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
   .details-card > summary::-webkit-details-marker { display: none; }
-  /* Identitas Anime / Film: the summary line names the work, so a folded card still says what is set. */
+  /* Opsi lain: the summary line names what is set in it, so the folded card still says so. */
   .identity-card > summary { flex-wrap: wrap; row-gap: 0; padding-block: .5rem; }
   .identity-card__summary { flex-basis: 100%; min-width: 0; padding-left: 1.4rem; overflow: hidden; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-  .identity-card__summary.is-empty { font-style: italic; }
   .identity-card[open] .identity-card__summary { display: none; }
 </style>

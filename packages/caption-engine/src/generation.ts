@@ -1,5 +1,6 @@
 import type { StructuredCaption } from "@mokusocial/shared";
-import { normalizeCaptionStyle, type CaptionStyle } from "./style";
+import { isEmptyCaptionStyle, normalizeCaptionStyle, type CaptionStyle } from "./style";
+import { CAPTION_MODES, isCaptionModeId, type CaptionModeId } from "./modes";
 import type { EditorialVariantRecord } from "./editorial-rules";
 
 /**
@@ -32,6 +33,8 @@ export interface CaptionGenerationRequest {
   trigger: string;
   editorialPrimary: boolean;
   style: CaptionStyle;
+  /** Mode caption (Berita / Informatif / Ikuti referensi) the run was started with; absent for a style of the person's own. */
+  mode?: CaptionModeId;
   /** Manual facts in the parseManualFacts shape (optional). */
   verifiedFacts?: unknown;
 }
@@ -45,11 +48,15 @@ export function normalizeGenerationRequest(raw: unknown): CaptionGenerationReque
   // The old form sent customNotes beside the context; it is the style's notes now.
   const style = normalizeCaptionStyle(input.style ?? { notes: input.customNotes });
   if (!style.notes && typeof input.customNotes === "string") style.notes = normalizeCaptionStyle({ notes: input.customNotes }).notes;
+  // A mode sent alone (the agent API, an old row) brings its preset; a style sent with it is the person's own.
+  const mode = isCaptionModeId(input.mode) ? input.mode : null;
+  const preset = mode && isEmptyCaptionStyle(style) ? CAPTION_MODES[mode] : null;
   return {
     context: typeof input.context === "string" ? input.context.replace(/\r\n?/g, "\n").trim().slice(0, CAPTION_CONTEXT_MAX) : "",
     trigger: typeof input.trigger === "string" ? input.trigger.replace(/\s+/g, " ").trim().slice(0, 300) : "",
-    editorialPrimary: input.editorialPrimary === true,
-    style,
+    editorialPrimary: typeof input.editorialPrimary === "boolean" ? input.editorialPrimary : preset?.editorialPrimary ?? false,
+    style: preset ? normalizeCaptionStyle(preset.style) : style,
+    ...(mode ? { mode } : {}),
     ...(input.verifiedFacts && typeof input.verifiedFacts === "object" ? { verifiedFacts: input.verifiedFacts } : {}),
   };
 }

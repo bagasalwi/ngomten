@@ -228,7 +228,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.waitForTimeout(100); expect(requests.at(-1).workIdentity.title).toBe('Another');
     await page.getByRole('button',{name:/^Gambar atau video/}).click();
     await page.getByLabel('File dari perangkat').setInputFiles({name:'source.mp4',mimeType:'video/mp4',buffer:Buffer.from('fixture')});
-    await page.getByLabel('Tentang apa?').fill('Konteks untuk video');
+    await page.getByLabel('Referensi').fill('Konteks untuk video');
     await page.getByRole('button',{name:'Mulai',exact:true}).click();
     await page.waitForTimeout(100); expect(requests.at(-1)).toContain('"title":"Another"');
     await page.screenshot({path:'docs/validation/editor-workspace/create-mobile.png',fullPage:true});
