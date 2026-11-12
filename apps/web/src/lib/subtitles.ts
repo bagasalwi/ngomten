@@ -37,6 +37,25 @@ export function editLineText(line: TimedLine, text: string): TimedLine {
   return { ...rest, text };
 }
 
+/**
+ * A new subtitle row at the playhead (12 Nov 2026; it used to go after the last row): `time` is
+ * the video's second, the rows' own seconds are before "Geser semua waktu" (`offsetSeconds`).
+ * Inside a row it starts when that row ends; it is two seconds long but never runs into the next
+ * row. Without a playhead (`null`) it follows the last row. Returns the rows and the new one's place.
+ */
+export function insertSubtitleLine(lines: TimedLine[], time: number | null, offsetSeconds = 0, text = "Teks subtitle"): { lines: TimedLine[]; index: number } {
+  const tenth = (value: number) => Math.max(0, Math.round(value * 10) / 10);
+  const last = lines[lines.length - 1];
+  let start = time === null || !Number.isFinite(time) ? (last ? tenth(last.end) : 0) : tenth(time - offsetSeconds);
+  const inside = lines.find((line) => start >= line.start && start < line.end);
+  if (inside) start = tenth(inside.end);
+  const later = lines.findIndex((line) => line.start > start);
+  const index = later < 0 ? lines.length : later;
+  const next = lines[index];
+  const end = next ? Math.max(Math.min(tenth(start + 2), next.start), tenth(start + 0.5)) : tenth(start + 2);
+  return { lines: [...lines.slice(0, index), { start, end, text }, ...lines.slice(index)], index };
+}
+
 export function roundTime(seconds: number): number {
   return Math.max(0, Math.round(seconds * 100) / 100);
 }

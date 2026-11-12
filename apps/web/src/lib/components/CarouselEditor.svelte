@@ -267,6 +267,14 @@
   $: nkTitleDefault = isNgobrolin && nkLayout && currentSlide ? ngobrolinHeadlineSize(nkLayout, currentSlide.templateSlideType, nkItemPhoto) : 0;
   $: nkTitleStyle = { ...(output?.config?.editorialStyle?.headline || {}), ...(currentSlide?.styleOverrides?.headline || {}) };
   $: nkTitleSize = nkTitleDefault ? { value: ngobrolinTitlePx({ headline: nkTitleStyle }, nkTitleDefault), min: Math.round(nkTitleDefault * 0.5), max: Math.round(nkTitleDefault * 1.5), auto: nkTitleStyle.autoFit !== false } : undefined;
+  // Every other design: the title's size is up front too (it was a px field under Opsi lanjutan,
+  // where it stays for exact values). The page's headline style over the design's own defaults.
+  $: plainTitle = design && !isNgobrolin && !isLayers && currentSlide ? { ...((ownLookDefaults as any)?.headline || {}), ...((pageControls as any)?.headline || {}) } : null;
+  $: titleSize = nkTitleSize ?? (plainTitle && Number(plainTitle.fontSize) > 0
+    ? { value: Math.round(Number(plainTitle.fontSize)), min: 24, max: 140, step: 2, auto: plainTitle.autoFit !== false }
+    : undefined);
+  // The cover's title field: where its typography is offered (the same rule as its Opsi lanjutan).
+  $: coverTitleSize = nkTitleSize ?? (design && !isLayers && (!ownTitleType || ownLookCustom) ? titleSize : undefined);
   function setNkTitle(patch: Record<string, unknown>) {
     if (!currentSlide) return;
     const styleOverrides = currentSlide.styleOverrides || {};
@@ -1429,7 +1437,7 @@
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
                 ideas={slideIndex === 0 ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 advanced={design && !isLayers && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
+                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
               />
               <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
               {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={quoteMarksOn} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
@@ -1505,7 +1513,7 @@
               <TitleField id="slide-photos-text" label={currentSlide.templateSlideType === "eventRecap" ? "Judul (opsional)" : "Teks di atas gambar"} rows={currentSlide.templateSlideType === "eventRecap" ? 2 : 3} maxLength={currentSlide.templateSlideType === "eventRecap" ? 110 : 220}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint={currentSlide.templateSlideType === "eventRecap" ? "Contoh: Malam terakhir **Kultur Fest**. Kosongkan supaya fotonya lebih besar; kredit fotografer di Sumber." : "Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."}
-                advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
             {:else if cleanEventPage}
               {#if cleanEventPage === "eventMoment"}
                 <label for="slide-event-label" class="ins-label" data-task="kategori">Label momen
@@ -1515,7 +1523,7 @@
                 <TitleField id="slide-event-text" label="Cerita momen" rows={3} maxLength={200}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                   emphasis="huruf tebal" hint="Satu atau dua kalimat. Tulis **kata** untuk menebalkan."
-                  advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                  advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               {:else}
                 <label for="slide-event-badge" class="ins-label" data-task="kategori">{cleanEventPage === "eventCover" ? "Label di foto" : "Label (opsional)"}
                   <input id="slide-event-badge" type="text" maxlength="40" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={cleanEventPage === "eventCover" ? "Liputan" : cleanEventPage === "eventSpotlight" ? "Cosplayer" : "Hari 1"} class="{ui.input}" />
@@ -1524,7 +1532,7 @@
                 <TitleField id="slide-event-name" label={cleanEventPage === "eventCover" ? "Nama event" : cleanEventPage === "eventSpotlight" ? "Nama" : "Judul"} rows={2} maxLength={cleanEventPage === "eventSpotlight" ? 60 : 110}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                   emphasis="huruf tebal" hint={cleanEventPage === "eventCover" ? "Contoh: Kultur Fest 2026: **Tiga Hari** Penuh Cosplay." : cleanEventPage === "eventStats" ? "Contoh: Hari pertama dalam **angka**." : cleanEventPage === "eventRundown" ? "Contoh: Rundown **Minggu**." : "Nama panggung atau nama asli."}
-                  advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                  advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
                 {#if cleanEventPage === "eventCover"}
                   <label for="slide-event-date" class="ins-label" data-task="teks">Tanggal
                     <input id="slide-event-date" type="text" maxlength="60" value={currentSlide.content.eventDate || ""} on:input={(event) => updateSlideField("eventDate", event.currentTarget.value)} placeholder="1–3 November 2026" class="{ui.input}" />
@@ -1571,7 +1579,7 @@
               <TitleField id="slide-product-name" label="Nama produk" rows={2} maxLength={90}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint="Contoh: Figure Ichigo Kurosaki 1/7."
-                advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <label for="slide-product-desc" class="ins-label" data-task="teks">Deskripsi singkat
                 <textarea id="slide-product-desc" rows="3" maxlength="240" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder="Satu atau dua kalimat: ukuran, bahan, isi paket." class="{ui.textarea}"></textarea>
                 <span class="text-muted-foreground text-xs">Makin panjang deskripsinya, makin kecil fotonya.</span>

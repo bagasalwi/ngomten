@@ -8,7 +8,7 @@
   import { needsTidy, tidyTimedLines } from "@mokusocial/shared/src/timed-tidy";
   import Icon from "$lib/components/Icon.svelte";
   import HexColorControl from "./HexColorControl.svelte";
-  import { editLineText, roundTime, subtitleBlock, subtitleStyle, type SubtitleBlock } from "$lib/subtitles";
+  import { editLineText, roundTime, subtitleBlock, subtitleStyle, type SubtitleBlock , insertSubtitleLine , activeSubtitleLine } from "$lib/subtitles";
 
   /** Raw `config.subtitles` of the output (may be undefined). */
   export let value: any;
@@ -18,6 +18,10 @@
   export let isVideo = true;
   /** Resolved lines (edited copy, else the ready transcript); bind it to drive the preview overlay. */
   export let lines: TimedLine[] = [];
+  /** The preview's playhead in the video's seconds (null where the preview does not report it): the row being shown is marked and followed, and a new row starts there. */
+  export let time: number | null = null;
+  /** Moves the preview's playhead ("Putar dari sini"); null hides the button. */
+  export let onSeek: ((seconds: number) => void) | null = null;
 
   const dispatch = createEventDispatcher<{ change: SubtitleBlock; focusline: TimedLine | null }>();
   const LANGUAGES = [
@@ -165,9 +169,15 @@
     dispatch("focusline", null);
   }
   function addLine() {
-    const last = lines[lines.length - 1];
-    const start = last ? roundTime(last.end) : 0;
-    emit({ lines: [...lines, { start, end: roundTime(start + 2), text: "Teks subtitle" }] });
+    // At the playhead when the preview reports one (as lyric rows do), else after the last row.
+    emit({ lines: insertSubtitleLine(lines, time, block.offsetSeconds).lines });
+  }
+  // The row on screen now: marked, and kept in view while the person is not editing in the list.
+  let list: HTMLOListElement;
+  $: activeIndex = time === null ? -1 : lines.indexOf(activeSubtitleLine(lines, time, block.offsetSeconds) as TimedLine);
+  $: if (list && activeIndex >= 0 && !list.contains(document.activeElement)) {
+    const row = list.children[activeIndex] as HTMLElement | undefined;
+    if (row) list.scrollTo({ top: Math.max(0, row.offsetTop - list.offsetTop - list.clientHeight / 2 + row.clientHeight / 2), behavior: "smooth" });
   }
   function nudge(delta: number) {
     emit({ offsetSeconds: Math.round((block.offsetSeconds + delta) * 10) / 10 });
@@ -236,20 +246,21 @@
         </div>
       </div>
 
-      <ol class="subtitle-lines" aria-label="Baris subtitle">
+      <ol class="subtitle-lines" aria-label="Baris subtitle" bind:this={list}>
         {#each lines as line, index (index)}
-          <li class="subtitle-line" on:focusin={() => dispatch("focusline", line)}>
+          <li class="subtitle-line" aria-current={index === activeIndex ? "true" : undefined} on:focusin={() => dispatch("focusline", line)}>
             <div class="subtitle-line__times">
               <label><span class="sr-only">Mulai baris {index + 1} (detik)</span><input type="number" class="{ui.input} tabular-nums" min="0" step="0.1" value={line.start} on:change={e => setTime(index, "start", e.currentTarget.valueAsNumber)} /></label>
               <span aria-hidden="true">–</span>
               <label><span class="sr-only">Selesai baris {index + 1} (detik)</span><input type="number" class="{ui.input} tabular-nums" min="0" step="0.1" value={line.end} on:change={e => setTime(index, "end", e.currentTarget.valueAsNumber)} /></label>
+              {#if onSeek}<button type="button" class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Putar dari baris {index + 1}" title="Putar dari sini" on:click={() => onSeek?.(Math.max(0, line.start + block.offsetSeconds))}><Icon name="play" size={14} /></button>{/if}
               <button type="button" class={buttonVariants({ variant: "ghost", size: "icon", class: "subtitle-line__remove" })} aria-label="Hapus baris {index + 1}" title="Hapus baris" on:click={() => removeLine(index)}><Icon name="trash" size={14} /></button>
             </div>
             <textarea class="{ui.textarea}" rows="2" aria-label="Teks baris {index + 1}" value={line.text} on:change={e => setText(index, e.currentTarget.value)}></textarea>
           </li>
         {/each}
       </ol>
-      <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "self-start" })} on:click={addLine}><Icon name="plus" size={14} class="me-1" />Tambah baris</button>
+      <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "self-start" })} on:click={addLine} title={time === null ? "Baris baru setelah baris terakhir" : "Baris baru di posisi putar"}><Icon name="plus" size={14} class="me-1" />{time === null ? "Tambah baris" : "Tambah baris di posisi putar"}</button>
 
       <details class="ins-details" open>
         <summary>Gaya subtitle</summary>
@@ -319,4 +330,6 @@
   .subtitle-line textarea { resize: vertical; }
   .subtitle-line__remove:hover, .subtitle-line__remove:focus-visible { color: var(--destructive); }
   @media (max-width: 575px) { .subtitle-generate { grid-template-columns: minmax(0, 1fr); } }
+  /* The row on screen now (the preview's playhead is inside it). */
+  .subtitle-line[aria-current="true"] { box-shadow: inset 3px 0 0 var(--foreground); padding-left: .5rem; }
 </style>

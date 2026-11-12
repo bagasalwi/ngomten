@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ImageSearch from "./editor/ImageSearch.svelte";
+  import { findWebImages, importWebImage } from "$lib/image-search";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onMount } from "svelte";
@@ -36,6 +38,17 @@
   let picking: boolean | string = false;
   let uploading = false;
   let message = "";
+  /** "Cari gambar dengan AI" is open in the picker. */
+  let searching = false;
+  const webSearch = {
+    find: (query: string | null) => findWebImages(contentId, { query: query || undefined, title: String(value?.headline || ""), subtitle: String(value?.source || "") }),
+    use: async (image: import("@mokusocial/shared").FoundImage) => {
+      const asset = await importWebImage(contentId, image);
+      dispatch("asset", asset);
+      choose(asset);
+      message = "Gambar dari web dipakai sebagai sisipan.";
+    },
+  };
   let section: HTMLElement;
   /** "Tempel gambar": the browser can hand over the clipboard's image (Chrome, Safari; asks once). */
   let canReadClipboard = false;
@@ -238,6 +251,10 @@
   {#if picking !== false}
     <div class="insert-picker" role="group" aria-labelledby="insert-picker-heading">
       <div class="ins-heading"><h4 id="insert-picker-heading" class="text-sm font-semibold">{typeof picking === "string" ? "Ganti dengan" : "Pilih gambar"}</h4><button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => (picking = false)}>Batal</button></div>
+      {#if searching}
+        <!-- "Cari gambar dengan AI": the picked picture joins the content and becomes the insert (or the replacement). -->
+        <ImageSearch search={webSearch} onBack={() => (searching = false)} onTaken={() => (searching = false)} />
+      {:else}
       {#if images.length}
         <div class="asset-choices">
           {#each images as asset (asset.id)}
@@ -256,8 +273,10 @@
         {#if canReadClipboard}
           <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="paste-insert" disabled={uploading} on:click={pasteFromClipboard}><Icon name="clipboard-paste" size={14} />Tempel gambar</button>
         {/if}
+        <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="insert-search" disabled={uploading || !contentId} on:click={() => (searching = true)}><Icon name="sparkles" size={14} />Cari gambar dengan AI</button>
         <span class="text-muted-foreground text-xs">Atau tekan Ctrl+V.</span>
       </div>
+      {/if}
     </div>
   {:else}
     <div class="flex flex-wrap items-center gap-2">

@@ -148,7 +148,7 @@ Dari 222 render, 16 gagal, semuanya karena bug hari ini yang sudah diperbaiki.
 
 Ukuran: K = kecil (jam), S = sedang (satu sampai dua hari), B = besar (beberapa hari).
 
-Status per 12 November 2026 malam: 13 butir selesai, 5 sebagian, 14 belum; nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu.
+Status per 13 November 2026 dini hari: 16 butir selesai, 3 sebagian (3, 21, 30), 13 belum; nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu.
 
 ### A. Perbaikan cepat
 
@@ -171,11 +171,11 @@ Status per 12 November 2026 malam: 13 butir selesai, 5 sebagian, 14 belum; nomor
 | # | Rekomendasi | Ukuran | Status |
 |---|---|---|---|
 | 12 | Satu pola ukuran (slider dengan nilai yang bisa diketik) untuk judul, kategori, sumber, logo, dan footer | S | Belum |
-| 13 | Photo: ukuran dan warna judul tampil di depan; Opsi lanjutan mengingat keadaannya | S | Sebagian: Opsi lanjutan diingat per tugas; ukuran dan warna judul photo di depan belum |
+| 13 | Photo: ukuran dan warna judul tampil di depan; Opsi lanjutan mengingat keadaannya | S | Selesai untuk ukuran (slider di depan di cover photo, Opsi lanjutan diingat); chip warna judul belum |
 | 14 | Satu blok logo dan footer; Reels Card mendapat pilihan logo, footer, dan warna badge | S | Belum |
 | 15 | Satu model waktu Mulai–Selesai dan satu format angka | S | Belum |
-| 16 | Satu pemilih gambar dengan Cari gambar di sisipan Reels, cover, foto inset, dan Ranking | S | Sebagian: foto inset Reels dan baris Ranking sudah punya Cari gambar; sisipan Reels dan cover belum |
-| 17 | Subtitle disamakan dengan lirik; klik klip menggulir ke barisnya | S | Belum |
+| 16 | Satu pemilih gambar dengan Cari gambar di sisipan Reels, cover, foto inset, dan Ranking | S | Selesai (foto inset, baris Ranking, sisipan Reels, dan cover; sumbernya ikut ke caption) |
+| 17 | Subtitle disamakan dengan lirik; klik klip menggulir ke barisnya | S | Selesai untuk Reels Card dan Classic White (baris aktif ditandai dan digulir, Putar dari sini, tambah baris di posisi putar) |
 | 18 | Petunjuk `**kata**` menyebut efeknya di tiap kolom | K | Tidak diubah: petunjuk tiap kolom sudah menyebut efeknya |
 
 ### C. Percepatan kerja

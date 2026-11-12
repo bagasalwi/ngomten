@@ -7,7 +7,7 @@ import { eq, asc, desc } from "drizzle-orm";
 import { isCleanReel, validateCleanReel } from "@mokusocial/template-engine";
 import { IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@mokusocial/template-engine";
 import { validateCoverConfig } from "@mokusocial/shared";
-import { isTemplateEnabledInWorkspace, syncContentTitle } from "@mokusocial/content-engine";
+import { isTemplateEnabledInWorkspace, syncContentTitle, syncImageCredit } from "@mokusocial/content-engine";
 import { TRACKED_OUTPUT_FIELDS, changedFields, recordChange } from "$lib/server/audit-trail";
 import { actorOf } from "$lib/server/actor";
 
@@ -61,6 +61,9 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 
 /** The fields an editor may change; ids, ownership and render state are server-managed. */
 const EDITABLE_OUTPUT_FIELDS = ["config", "templateId", "name"] as const;
+
+/** The images a config holds (asset ids in its slots), to tell when an output's pictures changed. */
+const configImages = (config: unknown) => (JSON.stringify(config ?? {}).match(/ast_[A-Za-z0-9_]+/g) ?? []).sort().join(" ");
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const { workspace } = requireWorkspace(locals);
@@ -189,7 +192,23 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
       .catch((cause) => console.warn("[outputs] change not recorded:", cause));
   }
 
-  return json({ output: updated });
+  // "Sumber gambar": when the pictures this output uses changed (an insert, a cover, an inset), the
+  // current caption credits the web pictures the designs use now (Cari gambar; image-credit.ts).
+  let creditedCaption: unknown = null;
+  if (body.config && configImages(existing.config) !== configImages(nextValues.config)) {
+    const credit = await syncImageCredit(existing.contentId).catch((cause) => { console.warn("[outputs] image credit not synced:", cause); return null; });
+    if (credit) {
+      creditedCaption = credit.caption;
+      await recordChange({
+        contentId: existing.contentId, eventType: "caption.text_changed", target: `caption:${credit.caption.id}`, actor: actorOf(locals), extra: { captionId: credit.caption.id, reason: "image-credit" },
+        before: { renderedContent: credit.before.renderedContent, structuredContent: credit.before.structuredContent },
+        after: { renderedContent: credit.caption.renderedContent, structuredContent: credit.caption.structuredContent },
+      }).catch((cause) => console.warn("[outputs] caption change not recorded:", cause));
+    }
+  }
+
+  // `caption`: the current caption, when this save changed its "Sumber gambar" line.
+  return json({ output: updated, ...(creditedCaption ? { caption: creditedCaption } : {}) });
 };
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {

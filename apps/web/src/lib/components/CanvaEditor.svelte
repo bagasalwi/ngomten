@@ -1639,6 +1639,7 @@
         <!-- Music Lyrics shows lyrics as its own timed text; auto subtitles are for every other layout. -->
         {#if !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle)}
           <SubtitleControls value={config.subtitles} contentId={content.id} assetId={currentAsset?.id ?? null} {isVideo} bind:lines={subtitleLines}
+            time={isReelsCard(config.layoutStyle) || isClassicWhite ? $reelsPreviewTime : null} onSeek={isReelsCard(config.layoutStyle) || isClassicWhite ? (seconds) => reelsPreviewSeek.set(seconds) : null}
             on:change={e => { config.subtitles = e.detail; triggerAutoSave(); }} on:focusline={e => (pinnedSubtitle = e.detail)} />
         {/if}
 

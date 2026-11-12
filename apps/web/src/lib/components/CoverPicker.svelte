@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ImageSearch from "./editor/ImageSearch.svelte";
+  import { findWebImages, importWebImage } from "$lib/image-search";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
@@ -138,6 +140,17 @@
     }
   }
 
+  /** "Cari gambar dengan AI" for the cover: the picked picture joins the content and becomes the cover. */
+  let searching = false;
+  const webSearch = {
+    find: (query: string | null) => findWebImages(contentId, { query: query || undefined, title: contentTitle }),
+    use: async (image: import("@mokusocial/shared").FoundImage) => {
+      const asset = await importWebImage(contentId, image);
+      uploaded = asset;
+      pendingUploadMode = false;
+      dispatch("change", { mode: "upload", assetId: asset.id });
+    },
+  };
   function chooseAsset(event: Event) {
     const assetId = (event.currentTarget as HTMLSelectElement).value;
     if (assetId) { pendingUploadMode = false; dispatch("change", { mode: "upload", assetId }); }
@@ -236,6 +249,11 @@
               {#each imageAssets as asset (asset.id)}<option value={asset.id}>{asset.originalFilename || asset.id}</option>{/each}
             </select>
           </label>
+        {/if}
+        {#if searching}
+          <ImageSearch search={webSearch} onBack={() => (searching = false)} onTaken={() => (searching = false)} />
+        {:else if contentId}
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} data-testid="cover-search" disabled={isUploading} on:click={() => (searching = true)}><Icon name="sparkles" size={14} />Cari gambar dengan AI</button>
         {/if}
         <p class="text-muted-foreground text-xs">Gambar dipotong ke 9:16 dari tengah.</p>
         {#if uploadError}<p class="text-destructive text-xs" role="alert">{uploadError}</p>{/if}
