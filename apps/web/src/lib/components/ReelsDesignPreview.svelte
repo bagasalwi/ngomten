@@ -321,7 +321,7 @@
               on:loadedmetadata={(e) => { if (clip.id === "a") measuredA = e.currentTarget.duration; else measuredB = e.currentTarget.duration; syncMedia(time, playing); }}
               on:error={() => (mediaIssue = "Media gagal dimuat.")}></video>
           {:else}<img src={mediaSrc(media)} alt={clip.id === "a" ? "Media A" : "Media B"} style={reelsClipMediaStyle(clip)} on:error={() => (mediaIssue = "Media gagal dimuat.")} />{/if}
-        {:else}<div class="rd-empty">{clip.id === "b" ? "Pilih media B di Media & Gaya" : "Pilih media untuk Reels"}</div>{/if}
+        {:else}<div class="rd-empty">{clip.id === "b" ? "Pilih media B di Lainnya" : "Pilih media untuk Reels"}</div>{/if}
         {#if dim > 0}<div class="rd-dim" style="background:rgba(0,0,0,{dim})"></div>{/if}
       </div>
     {/each}

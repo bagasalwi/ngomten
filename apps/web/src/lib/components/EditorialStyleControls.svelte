@@ -18,6 +18,10 @@
   export let showDecorations = false;
   export let showSourceInput = true;
   export let showLogo = true;
+  /** "Tampilkan logo": off where the design's own Logo choice already has "Tanpa logo" (Kutipan, Judul Foto). */
+  export let showLogoToggle = true;
+  /** "Posisi logo": off where the design has its own (Kutipan Card, Tweet). */
+  export let showLogoPosition = true;
   /** Classic White header: which brand logos, and the carousel icon. */
   export let classicHeader = false;
   /** Single image: typography for the "Oleh <nama>" byline. */
@@ -126,7 +130,7 @@
       {/if}
       {#if showDecorations}
         <div class="col-span-12">
-          <label class="ins-check"><input type="checkbox" checked={headline.emphasisBackgroundEnabled} on:change={e => setStyle('headline','emphasisBackgroundEnabled',e.currentTarget.checked)} />Background kotak pada penekanan</label>
+          <label class="ins-check"><input type="checkbox" checked={headline.emphasisBackgroundEnabled} on:change={e => setStyle('headline','emphasisBackgroundEnabled',e.currentTarget.checked)} />Latar kotak pada penekanan</label>
         </div>
         {#if headline.emphasisBackgroundEnabled}
           <div class="col-span-12"><HexColorControl label="Warna background penekanan" value={headline.emphasisBackgroundColor} on:change={e => setStyle('headline','emphasisBackgroundColor',e.detail)} /></div>
@@ -151,8 +155,8 @@
           <summary>Lanjutan · jarak baris &amp; huruf</summary>
           <div>
             <label class="ins-label">
-              <span class="ins-label-row"><span>Line height</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(headline.lineHeight).toFixed(2)}</span></span>
-              <input type="range" class="{ui.range}" min="0.8" max="2" step="0.05" value={headline.lineHeight} aria-label="Line height judul" on:input={(event) => setStyle("headline", "lineHeight", Number(event.currentTarget.value))} />
+              <span class="ins-label-row"><span>Jarak baris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(headline.lineHeight).toFixed(2)}</span></span>
+              <input type="range" class="{ui.range}" min="0.8" max="2" step="0.05" value={headline.lineHeight} aria-label="Jarak baris judul" on:input={(event) => setStyle("headline", "lineHeight", Number(event.currentTarget.value))} />
             </label>
             {#if showDecorations}
               <label class="ins-label">Jarak antarbaris (+/− px)
@@ -332,14 +336,18 @@
           <input type="range" class="{ui.range}" min="0.4" max="1.8" step="0.05" value={value.logoScale ?? 1} aria-label="Ukuran logo" on:input={(event) => setTop("logoScale", Number(event.currentTarget.value))} />
         </label>
       </div>
+      {#if showLogoPosition}
       <div class="col-span-6" data-task="logo" data-task-adv>
         <label class="ins-label">Posisi logo
           <select class="{ui.select}" value={value.logoPosition || "left"} aria-label="Posisi logo" on:change={(event) => setTop("logoPosition", event.currentTarget.value)}>{#if showByline}<option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>{:else}<option value="left">Kiri atas</option><option value="center">Tengah atas</option><option value="right">Kanan atas</option>{/if}</select>
         </label>
       </div>
+      {/if}
+      {#if showLogoToggle}
       <div class="col-span-6 flex items-end" data-task="logo">
         <label class="ins-check"><input type="checkbox" checked={value.logoVisible !== false} on:change={(event) => setTop("logoVisible", event.currentTarget.checked)} />Tampilkan logo</label>
       </div>
+      {/if}
       {#if classicHeader}
         <div class="col-span-6" data-task="logo">
           <label class="ins-label">Logo

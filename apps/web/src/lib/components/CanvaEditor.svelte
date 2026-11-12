@@ -40,6 +40,7 @@
   import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
+  import { confirmAction } from "$lib/confirm.svelte";
   import { sourceRequest } from "$lib/source-suggestion";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages } from "$lib/picker-images";
@@ -829,7 +830,7 @@
     if (!videoEl) return;
     if (videoEl.paused) {
       try { await videoEl.play(); isPlaying = true; }
-      catch { playbackError = "File video tidak ditemukan atau tidak bisa diputar. Periksa media di tab Sumber."; }
+      catch { playbackError = "File video tidak ditemukan atau tidak bisa diputar. Periksa media di Gambar / Video."; }
     } else {
       videoEl.pause();
       isPlaying = false;
@@ -977,7 +978,7 @@
 
   async function saveAsDefault() {
     if (!onSaveDefault || !activeTemplateId) return;
-    if (!window.confirm("Simpan desain saat ini sebagai default template untuk output baru?")) return;
+    if (!(await confirmAction({ title: "Jadikan default template?", description: "Desain ini dipakai untuk konten baru yang memakai template ini.", confirmLabel: "Simpan default" }))) return;
     isSavingDefault = true;
     defaultSaveError = "";
     defaultSaveSuccess = false;
@@ -1091,7 +1092,7 @@
         <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Tutup pesan" on:click={() => (playbackError = "")}><Icon name="close" size={14} /></button>
       </div>
     {/if}
-    {#if defaultSaveSuccess}<p role="status" class="studio-notice" data-tone="success">Default template tersimpan untuk output baru.</p>{/if}
+    {#if defaultSaveSuccess}<p role="status" class="studio-notice" data-tone="success">Default template tersimpan untuk konten baru.</p>{/if}
     {#if defaultSaveError}<p role="alert" class="studio-notice" data-tone="error">{defaultSaveError}</p>{/if}
     {#if upgradeMessage}<p role="status" class="studio-notice">{upgradeMessage}</p>{/if}
     <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToVideo} />
@@ -1342,7 +1343,7 @@
           <input bind:this={mediaInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" on:change={uploadMainMedia} />
           {#if mediaMessage}<p class="text-muted-foreground text-xs" role="status">{mediaMessage}</p>{/if}
           {#if sourceAssets.length === 0}
-            <p class="text-muted-foreground text-xs">Belum ada media. Unggah video atau gambar di sini, atau tambahkan link di tab Sumber.</p>
+            <p class="text-muted-foreground text-xs">Belum ada media. Unggah video atau gambar di sini.</p>
           {:else}
             <div class="asset-choices">
               {#each sourceAssets as a}
@@ -1823,7 +1824,7 @@
               <div class="mb-3 text-slate-500">
                 <Icon name="film" size={36} />
               </div>
-              <span class="text-xs">Belum ada media. Tambahkan di tab Sumber.</span>
+              <span class="text-xs">Belum ada media. Tambahkan di Gambar / Video.</span>
             </div>
           {/if}
         {/if}
@@ -2248,11 +2249,10 @@
   .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--muted); color: var(--foreground); }
   .badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
-  /* Phones: one row of playback buttons; the scrubber needs a wider screen. */
+  /* Phones: one row of playback buttons and the scrubber; the time readout needs a wider screen. */
   @media (max-width: 767px) {
     .reels-ruler span { display: none; }
     .reels-play-row,
-    :global(.canva-preview-panel .playback-bar__range),
     :global(.canva-preview-panel .playback-bar__time) { display: none; }
   }
 

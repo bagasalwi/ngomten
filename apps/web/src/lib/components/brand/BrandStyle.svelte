@@ -208,7 +208,7 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div class="grid gap-0.5">
         <h2 id="brand-kits-title" class="text-base font-semibold">Brand kit</h2>
-        <p class="text-muted-foreground text-sm">Paket gaya siap pakai. Yang <strong class="text-foreground font-medium">default</strong> otomatis dipakai output baru; output lain bisa memilih dari menu editor.</p>
+        <p class="text-muted-foreground text-sm">Paket gaya siap pakai. Yang <strong class="text-foreground font-medium">default</strong> otomatis dipakai konten baru; konten lain bisa memilih dari menu editor.</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onclick={fromPalette}><Icon name="sparkles" size={15} />Dari palet brand</Button>
@@ -351,7 +351,7 @@
 
             <div class="flex items-start gap-2">
               <Checkbox id="brand-kit-default" bind:checked={isDefault} class="mt-0.5" />
-              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk setiap output baru (kecuali Music). Output yang sudah ada tidak berubah.</span></Label>
+              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk setiap konten baru (kecuali Music). Output yang sudah ada tidak berubah.</span></Label>
             </div>
           </div>
 

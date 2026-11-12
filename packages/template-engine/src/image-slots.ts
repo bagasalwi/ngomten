@@ -26,6 +26,8 @@ export const IMAGE_SLOT_MESSAGE = "mokusocial:image-slot";
 export const IMAGE_SLOT_COMMAND = "mokusocial:image-slot-command";
 /** The placeholder text in an empty slot. */
 export const IMAGE_SLOT_PLACEHOLDER = "Klik atau Ctrl+V untuk menempel gambar";
+/** The same on a touch screen (no Ctrl+V, no click); the frame shows the one that fits the device. */
+export const IMAGE_SLOT_PLACEHOLDER_TOUCH = "Ketuk untuk memilih gambar";
 
 /** "image": a content image; "logo" and "footer": branding uploads (title logo, custom footer). */
 export type ImageSlotKind = "image" | "logo" | "footer";
@@ -76,7 +78,7 @@ export type ImageSlotPlaceholderSize = "lg" | "md";
 /** The placeholder for an empty slot (fills its positioned parent), or "" outside the editor preview. */
 export function imageSlotPlaceholder(enabled: boolean | undefined, style = "", size: ImageSlotPlaceholderSize = "md"): string {
   if (!enabled) return "";
-  return `<div class="ms-slot-ph${size === "lg" ? " ms-slot-ph--lg" : ""}" aria-hidden="true"${style ? ` style="${escAttr(style)}"` : ""}>${ICON_IMAGE}<span>${IMAGE_SLOT_PLACEHOLDER}</span></div>`;
+  return `<div class="ms-slot-ph${size === "lg" ? " ms-slot-ph--lg" : ""}" aria-hidden="true"${style ? ` style="${escAttr(style)}"` : ""}>${ICON_IMAGE}<span class="ms-ph-fine">${IMAGE_SLOT_PLACEHOLDER}</span><span class="ms-ph-touch">${IMAGE_SLOT_PLACEHOLDER_TOUCH}</span></div>`;
 }
 
 /**
@@ -97,6 +99,9 @@ export function imageSlotAddRow(buttons: string, style: string): string {
 const SLOT_CSS = `[data-slot]{cursor:pointer}[data-slot]:hover:not(:has([data-slot]:hover)),[data-slot].ms-slot-over{outline:.45cqw dashed rgba(255,255,255,.95);outline-offset:-.9cqw;box-shadow:inset 0 0 0 1.35cqw rgba(17,17,15,.28)}`
   + `.ms-slot-ph{position:absolute;display:flex;align-items:center;justify-content:center;gap:.55em;padding:.6em .9em;border:.3cqw dashed rgba(255,255,255,.85);border-radius:1.4cqw;background:rgba(10,14,24,.66);color:#fff;font:700 3cqw/1.2 Inter,Arial,sans-serif;text-align:left;text-wrap:balance;overflow:hidden;pointer-events:none;z-index:1}.ms-slot-ph svg{flex:none;width:2.1em;height:2.1em}`
   + `.ms-slot-ph--lg{flex-direction:column;gap:.7em;padding:1em 1.4em;font-size:3.9cqw;text-align:center;border-width:.4cqw}.ms-slot-ph--lg svg{width:3em;height:3em}.ms-slot-ph--lg span{max-width:16em}`
+  // A large placeholder sits in the upper third of its slot, clear of a title drawn low on the photo.
+  + `.ms-slot-ph--lg::before{content:"";flex:1 1 0}.ms-slot-ph--lg::after{content:"";flex:2 1 0}`
+  + `.ms-ph-touch{display:none}@media (hover:none) and (pointer:coarse){.ms-ph-fine{display:none}.ms-ph-touch{display:inline}}`
   + `.ms-slot-adds{position:absolute;z-index:3;display:flex;flex-wrap:wrap;gap:1.2cqw;pointer-events:none}`
   + `.ms-slot-add{display:inline-flex;align-items:center;gap:.45em;min-height:2.6em;padding:.5em 1em;border:.3cqw dashed rgba(255,255,255,.95);border-radius:99em;background:rgba(10,14,24,.78);color:#fff;font:700 3.3cqw/1 Inter,Arial,sans-serif;white-space:nowrap;pointer-events:auto;box-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.3)}.ms-slot-add svg{flex:none}`;
 

@@ -117,7 +117,11 @@
       : [...(imageTask ? [{ id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false }] : []), { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" }]),
     ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
     ...(captionTask ? [captionTask] : []),
-    { id: "lainnya", label: "Lainnya", hint: captionTask ? "Pengaturan sisanya" : hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" },
+    // Lainnya is offered only when it holds something: settings no task claims, or the caption
+    // where the page gives no Caption task (an empty Lainnya was a dead end in five templates).
+    ...(hasOther || (!captionTask && chrome?.onCaption) || taskView === "lainnya"
+      ? [{ id: "lainnya", label: "Lainnya", hint: captionTask ? "Pengaturan sisanya" : hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" }]
+      : []),
   ].filter((task) => task.id);
   /** The desktop rail as shadcn sidebar groups: the editor's tasks by group, then Pengaturan. */
   $: railGroups = [
@@ -205,7 +209,8 @@
       const next = EDITOR_TASKS.map((task) => task.id).filter((id) => found.has(id));
       if (next.join() !== present.join()) present = next;
     }
-    hasOther = hasLooseBlocks(body, outermost(tagged));
+    // The template view replaces the sections: what Lainnya holds is kept from the design view.
+    if (!inTemplateView) hasOther = hasLooseBlocks(body, outermost(tagged));
     if (!filterKey) { shown = { basic: 0, adv: 0 }; return; }
     if (filterKey === "lainnya") {
       const hidden = new Set<Element>(outermost(tagged));
@@ -232,10 +237,14 @@
       if (open && el.hasAttribute("data-task-adv") && el instanceof HTMLDetailsElement && !el.open) el.open = true;
     }
   }
-  /** True when some block is outside every marked one (what Lainnya would show). */
+  /** True when some block, or a lone control, is outside every marked one (what Lainnya would show). */
   function hasLooseBlocks(body: HTMLElement, marked: Element[]) {
     const blocks = body.querySelectorAll(".ins-section, .ins-details, .esc-section, .esc-group");
-    return [...blocks].some((el) => !marked.some((m) => m.contains(el) || el.contains(m)) && !el.closest("[data-task-ui]"));
+    if ([...blocks].some((el) => !marked.some((m) => m.contains(el) || el.contains(m)) && !el.closest("[data-task-ui]"))) return true;
+    // A control no block and no task claims (a button under a section) still needs its place.
+    const controls = body.querySelectorAll("button, select, textarea, input:not([type=file]):not([type=hidden])");
+    // One in a heading does not count: Lainnya hides headings left without content (hideEmpty).
+    return [...controls].some((el) => !marked.some((m) => m.contains(el)) && !el.closest("[data-task-ui], .ins-heading"));
   }
   /** Hides containers whose element children are all hidden (headings alone do not count). */
   function hideEmpty(root: Element, hidden: Set<Element>) {
@@ -535,7 +544,8 @@
     .studio.is-tasks .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 7.5rem); }
     .studio.is-tasks .studio-inspector { display: none; }
     .studio.is-tasks .studio-inspector.is-sheet-open {
-      display: flex; position: fixed; right: 0; bottom: calc(4.25rem + env(safe-area-inset-bottom)); left: 0; z-index: 44; max-height: 56dvh;
+      /* Half the screen at most: the design being edited stays readable above the sheet. */
+      display: flex; position: fixed; right: 0; bottom: calc(4.25rem + env(safe-area-inset-bottom)); left: 0; z-index: 44; max-height: 50dvh;
       border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -12px 32px rgb(0 0 0 / .14);
     }
     .studio.is-tasks .studio-inspector.is-sheet-open .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -543,6 +553,8 @@
     .studio-sheet-head__title { margin: 0; font-size: 1rem; font-weight: 700; }
     /* With a sheet open the preview shrinks into the space above it. */
     .studio.is-tasks.is-sheet .studio-preview, .studio.is-tasks.is-sheet .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: max(8rem, calc(100dvh - var(--app-topbar-height, 3.5rem) - 4.25rem - env(safe-area-inset-bottom) - var(--sheet-h, 44dvh) - 1rem)); }
+    /* With a sheet open the preview's own header (render state, ratio, page name) gives its room to the design. */
+    .studio.is-tasks.is-sheet .studio-preview :global(:is(.reels-preview-heading, .carousel-preview-heading)) { display: none; }
     /* The filmstrip would sit under the sheet anyway; the preview takes its room. */
     .studio.is-tasks.is-sheet .studio-stage :global(.carousel-filmstrip) { display: none; }
     .studio.is-tasks .studio-bottombar {

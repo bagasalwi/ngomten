@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
-  IMAGE_SLOT_COMMAND, IMAGE_SLOT_MESSAGE, IMAGE_SLOT_PLACEHOLDER, defaultRankingContent, imageSlotAttrs, imageSlotHead, imageSlotPlaceholder,
+  IMAGE_SLOT_COMMAND, IMAGE_SLOT_MESSAGE, IMAGE_SLOT_PLACEHOLDER, IMAGE_SLOT_PLACEHOLDER_TOUCH, defaultRankingContent, imageSlotAttrs, imageSlotHead, imageSlotPlaceholder,
   isImageSlotId, parseRankingSlot, rankingSlotId, readImageSlotMessage, renderImageSlideHtml, renderRankingListHtml,
 } from "../packages/template-engine/src";
 
@@ -40,6 +40,13 @@ describe("image slot helpers", () => {
     expect(() => imageSlotAttrs(true, { id: 'x" onclick="1', label: "", empty: true })).toThrow();
     expect(imageSlotPlaceholder(true)).toContain(IMAGE_SLOT_PLACEHOLDER);
     expect(IMAGE_SLOT_PLACEHOLDER).toBe("Klik atau Ctrl+V untuk menempel gambar");
+    // Phones have no Ctrl+V and no click: the same placeholder carries the touch wording, and the
+    // frame shows the one that fits the device (12 Nov 2026).
+    expect(IMAGE_SLOT_PLACEHOLDER_TOUCH).toBe("Ketuk untuk memilih gambar");
+    expect(imageSlotPlaceholder(true)).toContain(`<span class="ms-ph-fine">${IMAGE_SLOT_PLACEHOLDER}</span><span class="ms-ph-touch">${IMAGE_SLOT_PLACEHOLDER_TOUCH}</span>`);
+    expect(imageSlotHead(true)).toContain("@media (hover:none) and (pointer:coarse){.ms-ph-fine{display:none}.ms-ph-touch{display:inline}}");
+    // A large placeholder sits in the upper third of its slot, clear of a title drawn low on the photo.
+    expect(imageSlotHead(true)).toContain(".ms-slot-ph--lg::before{content:\"\";flex:1 1 0}.ms-slot-ph--lg::after{content:\"\";flex:2 1 0}");
     expect(imageSlotHead(true)).toContain("<script data-image-slots>");
     expect(imageSlotHead(true)).toContain(IMAGE_SLOT_COMMAND);
   });

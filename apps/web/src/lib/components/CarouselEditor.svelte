@@ -29,6 +29,7 @@
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
+  import { confirmAction } from "$lib/confirm.svelte";
   import { sourceRequest } from "$lib/source-suggestion";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages, cropKeys } from "$lib/picker-images";
@@ -427,7 +428,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: nextContent }),
       });
-      if (!response.ok) throw new Error("Gagal menyimpan isi slide");
+      if (!response.ok) throw new Error("Gagal menyimpan isi halaman");
       // The save changed the caption's "Sumber gambar" line (a web picture was put in or taken out).
       const saved = await response.json().catch(() => null);
       if (saved?.caption?.id) data = { ...data, captions: (data.captions || []).map((caption: any) => caption.id === saved.caption.id ? saved.caption : caption) };
@@ -579,7 +580,11 @@
   async function handleDeleteSlide(slideId: string) {
     if (deletingSlideId || currentSlides.length <= 1) return;
     const index = currentSlides.findIndex((slide: any) => slide.id === slideId);
-    if (!window.confirm(`Hapus halaman ${index + 1}? Isi dan gaya halaman ini tidak bisa dikembalikan.`)) return;
+    if (index < 0) return;
+    // Undo over confirm (DESIGN.md, Destructive actions): the page goes at once and the toast's
+    // Urungkan brings it back where it was, with its text, pictures and look.
+    const removed = { templateSlideType: currentSlides[index].templateSlideType, content: { ...(currentSlides[index].content || {}) }, styleOverrides: { ...(currentSlides[index].styleOverrides || {}) } };
+    const previousId = index > 0 ? currentSlides[index - 1].id : "";
     deletingSlideId = slideId;
     notice = "";
     try {
@@ -587,14 +592,44 @@
       const res = await fetch(`/api/slides/${slideId}`, { method: "DELETE" });
       if (!res.ok) {
         const result = await res.json().catch(() => ({}));
-        throw new Error(result.error || "Slide gagal dihapus. Coba lagi.");
+        throw new Error(result.error || "Halaman gagal dihapus. Coba lagi.");
       }
       await invalidateAll();
+      toast(`Halaman ${index + 1} dihapus`, { action: { label: "Urungkan", onClick: () => { void restoreSlide(removed, previousId); } } });
     } catch (error) {
-      notice = error instanceof Error ? error.message : "Slide gagal dihapus. Coba lagi.";
+      notice = error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.";
     } finally {
       deletingSlideId = "";
     }
+  }
+
+  /** Urungkan after a delete: the page is added again after the page it followed (or first). */
+  async function restoreSlide(removed: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }, previousId: string) {
+    const json = { "Content-Type": "application/json" };
+    try {
+      const response = await fetch(`/api/outputs/${output.id}/slides`, { method: "POST", headers: json, body: JSON.stringify({ templateSlideType: removed.templateSlideType, content: removed.content, ...(previousId ? { insertAfterSlideId: previousId } : {}) }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.slide?.id) throw new Error(payload?.message || payload?.error || "Halaman tidak bisa dikembalikan.");
+      if (Object.keys(removed.styleOverrides).length) await fetch(`/api/slides/${payload.slide.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ styleOverrides: removed.styleOverrides }) });
+      // It was the first page: there is nothing to insert it after, so it moves to the front.
+      if (!previousId) {
+        await fetch(`/api/outputs/${output.id}/slides/reorder`, { method: "POST", headers: json, body: JSON.stringify({ slideIds: [payload.slide.id, ...currentSlides.map((slide: any) => slide.id).filter((id: string) => id !== payload.slide.id)] }) });
+      }
+      await invalidateAll();
+      toast("Halaman dikembalikan.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Halaman tidak bisa dikembalikan.");
+    }
+  }
+
+  /** Saves pages' own looks (styleOverrides) and shows them at once. */
+  async function setPageStyles(pages: Array<{ id: string; styleOverrides: Record<string, any> }>) {
+    for (const page of pages) {
+      const response = await fetch(`/api/slides/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: page.styleOverrides }) });
+      if (!response.ok) throw new Error("Gaya halaman gagal disimpan.");
+    }
+    const next = new Map(pages.map((page) => [page.id, page.styleOverrides]));
+    if (next.size) data = { ...data, slides: (data.slides || []).map((slide: any) => (next.has(slide.id) ? { ...slide, styleOverrides: next.get(slide.id) } : slide)) };
   }
 
   async function handleMoveSlide(index: number, direction: "up" | "down") {
@@ -632,11 +667,18 @@
     );
 
     const before = { config: JSON.parse(JSON.stringify(currentConfig)), templateId: output.templateId, name: output.name };
+    // Each page's own look belongs to the template it was made in (its layout keys would even keep
+    // the old layout): the pages start from the new template, and Kembalikan puts their look back.
+    const pageStyles: Array<{ id: string; styleOverrides: Record<string, any> }> = currentSlides.filter((slide: any) => Object.keys(slide.styleOverrides || {}).length)
+      .map((slide: any) => ({ id: slide.id as string, styleOverrides: JSON.parse(JSON.stringify(slide.styleOverrides)) as Record<string, any> }));
+    let stylesCleared = false;
     isChangingCarouselTemplate = true;
     carouselTemplateMessage = "";
     carouselTemplateError = false;
     try {
       await slideContentSave;
+      await setPageStyles(pageStyles.map(({ id }) => ({ id, styleOverrides: {} })));
+      stylesCleared = true;
       // A builder design: the server copies the document from the workspace's template.
       if (layerTemplateId) await onSaveOutputConfig({ ...preservedConfig, imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId, autoGenerated: false }, LAYERS_TEMPLATE_ID, nextOutputName);
       else await onSaveOutputConfig({
@@ -646,12 +688,14 @@
         imageTemplateId: nextTemplateId,
         autoGenerated: false,
       }, nextTemplateId, nextOutputName);
-      carouselTemplateMessage = `Template diubah ke ${template.label}. Isi slide tetap tersimpan.`;
+      carouselTemplateMessage = `Template diubah ke ${template.label}. Isi halaman tetap tersimpan.`;
       toast(`Template diganti ke ${template.label}`, {
         description: "Teks dan gambar tetap. Gaya mengikuti template baru.",
-        action: { label: "Kembalikan", onClick: () => { void onSaveOutputConfig(before.config, before.templateId, before.name).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
+        action: { label: "Kembalikan", onClick: () => { void onSaveOutputConfig(before.config, before.templateId, before.name).then(() => setPageStyles(pageStyles)).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
       });
     } catch (error) {
+      // The switch did not happen: the pages keep the look they had.
+      if (stylesCleared) await setPageStyles(pageStyles).catch(() => undefined);
       carouselTemplateError = true;
       carouselTemplateMessage = error instanceof Error ? error.message : "Gagal mengganti template.";
     } finally {
@@ -679,7 +723,7 @@
   let carouselDefaultMessage = "";
   async function saveCarouselDefault() {
     if (!output?.templateId || !currentSlide) return;
-    if (!window.confirm("Simpan gaya carousel ini sebagai default template untuk output baru?")) return;
+    if (!(await confirmAction({ title: "Jadikan default template?", description: "Gaya halaman ini dipakai untuk konten baru yang memakai template ini.", confirmLabel: "Simpan default" }))) return;
     isSavingCarouselDefault = true;
     carouselDefaultMessage = "";
     try {
@@ -692,7 +736,7 @@
         ...(variantId ? { variantId } : {}),
         editorialStyle: { ...(config.editorialStyle || {}), ...(nestedStyle || {}), ...pageStyle },
       });
-      carouselDefaultMessage = "Default template tersimpan untuk output baru.";
+      carouselDefaultMessage = "Default template tersimpan untuk konten baru.";
     } catch (error) {
       carouselDefaultMessage = error instanceof Error ? error.message : "Gagal menyimpan default carousel.";
     } finally {
@@ -1622,7 +1666,7 @@
 
       <div class="ins-stack carousel-media-controls" hidden={activePanel !== "design"}>
         {#if isRanking}
-          <p class="text-muted-foreground text-xs mb-0">Gambar setiap baris dipilih di tab Teks, pada daftar baris.</p>
+          <p class="text-muted-foreground text-xs mb-0">Gambar setiap baris dipilih di Judul, pada daftar baris.</p>
           <RankingStyleControls value={rankingStyle} brand={$workspaceBrand} rowCount={Array.isArray(currentSlide.content.rows) ? currentSlide.content.rows.length : 4}
             on:change={(event) => handleUpdateSlideStyle({ ...(currentSlide.styleOverrides || {}), ...event.detail })} />
         {:else}
@@ -1659,7 +1703,7 @@
             {:else}
               {#if nkItemPhoto}
                 <div class="ins-label">
-                  <span id="nk-item-photo">Susunan foto</span>
+                  <span id="nk-item-photo">Susunan gambar</span>
                   <div class="seg" role="group" aria-labelledby="nk-item-photo">
                     {#each Object.entries(NGOBROLIN_ITEM_PHOTOS) as [id, name] (id)}
                       <button type="button" aria-pressed={nkItemPhoto === id} on:click={() => setSlideContent({ nkPhoto: id as NgobrolinItemPhoto })}>{name}</button>
@@ -1735,12 +1779,13 @@
             showSummary={true}
             summaryFont={true}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
+            showLogoToggle={!isClean}
             showFooter={false}
             adaptiveHeadline={false}
             on:change={(event) => handleUpdateSlideStyle(event.detail)}
           />
           {#if currentSlides.length > 1}
-            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "mt-3 w-full" })} disabled={applyingBranding} on:click={applyLookToAll}>
+            <button type="button" data-task="warna" class={buttonVariants({ variant: "outline", size: "sm", class: "mt-3 w-full" })} disabled={applyingBranding} on:click={applyLookToAll}>
               <Icon name="copy" size={14} />{applyingBranding ? "Menerapkan…" : "Terapkan gaya ini ke semua halaman"}
             </button>
           {/if}
@@ -1758,13 +1803,14 @@
             showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images" && !isQuoteCard && !isTweetCard}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
             classicHeader={design === "classic" && currentSlide.templateSlideType !== "fullImage"}
+            showLogoPosition={!isQuoteCard && !isTweetCard}
             showByline={isSingleImage}
             showFooter={currentSlide.templateSlideType !== "fullImage"}
             adaptiveHeadline={false}
             on:change={(event) => handleUpdateSlideStyle(event.detail)}
           />
           {#if currentSlide.templateSlideType !== "fullImage" && currentSlides.length > 1}
-            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "mt-3 w-full" })} disabled={applyingBranding} on:click={applyBrandingToAll}>
+            <button type="button" data-task="logo footer" class={buttonVariants({ variant: "outline", size: "sm", class: "mt-3 w-full" })} disabled={applyingBranding} on:click={applyBrandingToAll}>
               <Icon name="copy" size={14} />{applyingBranding ? "Menerapkan…" : "Terapkan logo & footer ke semua halaman"}
             </button>
           {/if}

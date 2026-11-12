@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { outputBaseName as baseNameOf } from "$lib/output-name";
 
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
   import { blockingIssues, publishReadiness, type ReadinessIssue } from "$lib/output-readiness";
@@ -135,12 +136,8 @@
   }
 
 
-  function outputBaseName(output: any): string {
-    const imageTemplate = IMAGE_DESIGNS.find((definition) => definition.id === output?.templateId);
-    if (!imageTemplate || !/^(Gambar Tunggal|Carousel): /.test(output?.name || "")) return output?.name || "";
-    const modeLabel = output?.config?.imageMode === "single" ? "Gambar Tunggal" : "Carousel";
-    return `${modeLabel}: ${imageTemplate.name}`;
-  }
+  /** An output's name, following the template it uses now when the name is an automatic one ($lib/output-name). */
+  const outputBaseName = (output: any): string => baseNameOf(output, templates);
 
 
   function outputMeta(output: any, slides: any[] = []): string {
@@ -779,7 +776,17 @@
     </Alert.Root>
   {/if}
 
-  {#if currentOutput && !isAutoProcessing && publishIssues.length}
+  {#if currentOutput && !isAutoProcessing && publishIssues.length && !publishBlocking.length}
+    <!--
+      Only things to check (nothing blocks Publikasikan): one line, so the editor keeps its height.
+      As a full Alert this sat over almost every content and pushed the editor down.
+    -->
+    <div class="text-muted-foreground flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1 text-sm" role="note" data-testid="output-readiness">
+      <Icon name="info" size={14} class="shrink-0" />
+      <span class="min-w-0 flex-1 truncate" title={publishIssues.map((issue) => issue.message).join(" ")}><span class="text-foreground font-medium">Periksa sebelum dipublikasikan:</span> {publishIssues[0].message}{publishIssues.length > 1 ? ` (+${publishIssues.length - 1} lagi)` : ""}</span>
+      <Button variant="ghost" size="sm" class="h-8 shrink-0 max-sm:h-11" onclick={() => openIssue(publishIssues[0])}>{ISSUE_ACTIONS[publishIssues[0].task]}</Button>
+    </div>
+  {:else if currentOutput && !isAutoProcessing && publishIssues.length}
     <!-- What is still missing before Render / Publikasikan, each with the panel that fixes it. -->
     <Alert.Root data-testid="output-readiness">
       <Icon name="info" />

@@ -131,7 +131,7 @@
         {/if}
         {#if onRadius}
           <label class="ins-label">
-            <span class="ins-label-row"><span>Sudut foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{radius}px</span></span>
+            <span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{radius}px</span></span>
             <input type="range" class={ui.range} min="0" max="80" step="2" value={radius} oninput={(event) => onRadius(Number(event.currentTarget.value))} />
           </label>
         {/if}

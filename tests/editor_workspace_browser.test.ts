@@ -126,9 +126,9 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     expect(fixture.slides[1].styleOverrides.headline.fontFamily).toBe('barlow-condensed');
     expect(fixture.slides[1].styleOverrides.headline.fontWeight).toBe(700);
-    await page.getByLabel('Background kotak pada penekanan',{exact:true}).check();
+    await page.getByLabel('Latar kotak pada penekanan',{exact:true}).check();
     await page.locator('summary').filter({hasText:'Lanjutan · jarak baris'}).click();
-    expect(Number(await page.getByLabel('Line height judul',{exact:true}).getAttribute('min'))).toBe(0.8);
+    expect(Number(await page.getByLabel('Jarak baris judul',{exact:true}).getAttribute('min'))).toBe(0.8);
     await page.getByLabel('Jarak antarbaris',{exact:true}).fill('-12');
 
     await page.getByLabel('Warna background penekanan',{exact:true}).fill('#ffe000');
@@ -180,7 +180,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByRole('button',{name:'Pindahkan halaman 3 sebelumnya',exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card')[1]?.classList.contains('is-selected'));
     expect(fixture.slides.find((s:any)=>s.id==='duplicate').position).toBe(2);
-    // Deleting asks for confirmation, from the menu or from the selected card.
+    // Deleting needs no confirmation (a toast offers Urungkan), from the menu or from the selected card.
     page.on('dialog', (dialog: any) => dialog.accept());
     await page.getByRole('button',{name:'Opsi carousel',exact:true}).click();
     await page.getByRole('menuitem',{name:'Hapus halaman ini'}).click();

@@ -34,7 +34,7 @@
 </section>
 
 <section class="ins-section rk-style" data-task="judul" data-task-adv aria-labelledby="rk-style-header">
-  <div class="ins-heading"><h3 id="rk-style-header">Header</h3></div>
+  <div class="ins-heading"><h3 id="rk-style-header">Kepala daftar</h3></div>
   <div class="ins-label" role="group" aria-labelledby="rk-style-logos">
     <span id="rk-style-logos">Logo brand</span>
     <div class="seg" role="group" aria-labelledby="rk-style-logos">

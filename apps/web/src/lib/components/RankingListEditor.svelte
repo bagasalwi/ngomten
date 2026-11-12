@@ -408,7 +408,7 @@
                 </div>
               {:else}
                 <div class="rk-logo">
-                  <button type="button" class="rk-logo__preview" aria-label={`Pilih slot logo baris ${place + 1} untuk ditempel`} aria-pressed={slots ? activeSlot?.index === index && activeSlot.part === "logo" : undefined} disabled={disabled || !slots} on:click={() => selectSlot(index, "logo")}>{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${place + 1}`} />{:else}<Icon name="image" size={18} />{/if}</button>
+                  <button type="button" class="rk-logo__preview" aria-label={`Pilih logo baris ${place + 1} untuk ditempel`} aria-pressed={slots ? activeSlot?.index === index && activeSlot.part === "logo" : undefined} disabled={disabled || !slots} on:click={() => selectSlot(index, "logo")}>{#if urlOf(row.titleLogo)}<img src={urlOf(row.titleLogo)} alt={`Logo judul baris ${place + 1}`} />{:else}<Icon name="image" size={18} />{/if}</button>
                   <label class={buttonVariants({ variant: "outline", class: "rk-logo__upload" })}>
                     <Icon name={logoBusy === index ? "refresh" : "upload"} size={15} />{logoBusy === index ? "Mengunggah…" : row.titleLogo ? "Ganti logo" : "Unggah logo"}
                     <input type="file" class="sr-only" accept="image/png,image/webp,image/svg+xml" disabled={disabled || logoBusy >= 0} on:change={(event) => uploadLogo(event, index)} />
@@ -450,7 +450,7 @@
     <input bind:this={logoPickInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/webp,image/svg+xml" on:change={(event) => { const index = logoPickRow; logoPickRow = -1; void uploadLogo(event, index); }} />
     {#if logoError && logoBusy < 0 && compact}<p class="text-destructive text-xs" role="alert">{logoError}</p>{/if}
     <button type="button" class={buttonVariants({ variant: "outline", class: "rk-add" })} disabled={disabled || rows.length >= maxRows} on:click={add}><Icon name="plus" size={14} />Tambah baris</button>
-    {#if rows.length >= maxRows}<p class="text-muted-foreground text-xs mb-0">{maxRows === 6 ? "Maksimal 6 baris di format 4:5. Pilih 9:16 di Media & Gaya untuk 8 baris." : `Maksimal ${maxRows} baris.`}</p>{/if}
+    {#if rows.length >= maxRows}<p class="text-muted-foreground text-xs mb-0">{maxRows === 6 ? "Maksimal 6 baris di format 4:5. Pilih 9:16 di Lainnya → Format untuk 8 baris." : `Maksimal ${maxRows} baris.`}</p>{/if}
   </section>
 </div>
 
