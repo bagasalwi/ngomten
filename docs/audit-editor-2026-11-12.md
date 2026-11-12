@@ -148,59 +148,61 @@ Dari 222 render, 16 gagal, semuanya karena bug hari ini yang sudah diperbaiki.
 
 Ukuran: K = kecil (jam), S = sedang (satu sampai dua hari), B = besar (beberapa hari).
 
+Status per 12 November 2026 malam: 12 butir selesai, 5 sebagian, 15 belum; nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu. Berikutnya: nomor 19.
+
 ### A. Perbaikan cepat
 
-| # | Rekomendasi | Ukuran |
-|---|---|---|
-| 1 | Ponsel: pratinjau Reels tetap terlihat saat panel terbuka, dan garis waktu putar ditampilkan | S |
-| 2 | Ponsel: placeholder gambar tidak menimpa judul dan memakai kata "Ketuk" | K |
-| 3 | Sembunyikan "Lainnya" yang kosong; pindahkan kontrol tanpa penanda ke tugasnya | K |
-| 4 | Reels Card: Kiri/Tengah/Kanan, dan kolom angka kosong tidak menghentikan simpan | K |
-| 5 | Keterangan header mengikuti template yang dipakai | K |
-| 6 | Rapikan istilah dan teks usang | K |
-| 7 | Satu cara menyembunyikan logo; hapus "Posisi logo" ganda | K |
-| 8 | Hapus halaman memakai dialog aplikasi dan bisa diurungkan | K |
-| 9 | Ganti template mereset gaya per halaman, atau pesannya diubah | K |
-| 10 | Satu angka batas aman bawah untuk penggaris dan peringatan kartu | K |
-| 11 | Banner asal konten menjadi chip di header | K |
+| # | Rekomendasi | Ukuran | Status |
+|---|---|---|---|
+| 1 | Ponsel: pratinjau Reels tetap terlihat saat panel terbuka, dan garis waktu putar ditampilkan | S | Selesai |
+| 2 | Ponsel: placeholder gambar tidak menimpa judul dan memakai kata "Ketuk" | K | Selesai |
+| 3 | Sembunyikan "Lainnya" yang kosong; pindahkan kontrol tanpa penanda ke tugasnya | K | Sebagian: Lainnya yang kosong disembunyikan dan dua tombol "Terapkan ke semua halaman" punya tugasnya; kontrol Perbandingan, pemutar Musik, dan Ranking masih di Lainnya |
+| 4 | Reels Card: Kiri/Tengah/Kanan, dan kolom angka kosong tidak menghentikan simpan | K | Selesai |
+| 5 | Keterangan header mengikuti template yang dipakai | K | Selesai |
+| 6 | Rapikan istilah dan teks usang | K | Selesai |
+| 7 | Satu cara menyembunyikan logo; hapus "Posisi logo" ganda | K | Selesai |
+| 8 | Hapus halaman memakai dialog aplikasi dan bisa diurungkan | K | Selesai |
+| 9 | Ganti template mereset gaya per halaman, atau pesannya diubah | K | Selesai (gaya per halaman direset; Kembalikan memulihkannya) |
+| 10 | Satu angka batas aman bawah untuk penggaris dan peringatan kartu | K | Selesai: penggaris dan peringatan memakai 420 px. Kartu default (245 px) masih kena peringatan; menunggu keputusan |
+| 11 | Banner asal konten menjadi chip di header | K | Selesai |
 
 ### B. Konsistensi kontrol
 
-| # | Rekomendasi | Ukuran |
-|---|---|---|
-| 12 | Satu pola ukuran (slider dengan nilai yang bisa diketik) untuk judul, kategori, sumber, logo, dan footer | S |
-| 13 | Photo: ukuran dan warna judul tampil di depan; Opsi lanjutan mengingat keadaannya | S |
-| 14 | Satu blok logo dan footer; Reels Card mendapat pilihan logo, footer, dan warna badge | S |
-| 15 | Satu model waktu Mulai–Selesai dan satu format angka | S |
-| 16 | Satu pemilih gambar dengan Cari gambar di sisipan Reels, cover, foto inset, dan Ranking | S |
-| 17 | Subtitle disamakan dengan lirik; klik klip menggulir ke barisnya | S |
-| 18 | Petunjuk `**kata**` menyebut efeknya di tiap kolom | K |
+| # | Rekomendasi | Ukuran | Status |
+|---|---|---|---|
+| 12 | Satu pola ukuran (slider dengan nilai yang bisa diketik) untuk judul, kategori, sumber, logo, dan footer | S | Belum |
+| 13 | Photo: ukuran dan warna judul tampil di depan; Opsi lanjutan mengingat keadaannya | S | Sebagian: Opsi lanjutan diingat per tugas; ukuran dan warna judul photo di depan belum |
+| 14 | Satu blok logo dan footer; Reels Card mendapat pilihan logo, footer, dan warna badge | S | Belum |
+| 15 | Satu model waktu Mulai–Selesai dan satu format angka | S | Belum |
+| 16 | Satu pemilih gambar dengan Cari gambar di sisipan Reels, cover, foto inset, dan Ranking | S | Sebagian: foto inset Reels dan baris Ranking sudah punya Cari gambar; sisipan Reels dan cover belum |
+| 17 | Subtitle disamakan dengan lirik; klik klip menggulir ke barisnya | S | Belum |
+| 18 | Petunjuk `**kata**` menyebut efeknya di tiap kolom | K | Tidak diubah: petunjuk tiap kolom sudah menyebut efeknya |
 
 ### C. Percepatan kerja
 
-| # | Rekomendasi | Ukuran |
-|---|---|---|
-| 19 | Potong video dan timeline di Classic White Reels | B |
-| 20 | Pintasan keyboard editor (Spasi, J/K/L, panah per frame, Ctrl+B, Delete) dan daftarnya di bantuan | S |
-| 21 | Klik teks di pratinjau langsung memfokuskan kolomnya; ketik di pratinjau sebagai langkah berikutnya | S |
-| 22 | Judul, Sumber, dan Kategori dalam satu panel ringkas | S |
-| 23 | Halaman: seret untuk mengurutkan, pilih beberapa, salin gaya, terapkan ke semua dengan Urungkan | S |
-| 24 | Putar hasil render di editor; batalkan render; render beberapa konten sekaligus dari daftar Konten | S |
-| 25 | Duplikat output ke rasio lain (9:16 ke 4:5) | S |
-| 26 | Preset: gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan | S |
-| 27 | Audio: volume atau bisukan video sumber, fade, musik latar | B |
-| 28 | Timeline: snap ke posisi putar, zoom, belah klip, beberapa klip | B |
-| 29 | Panduan area aman TikTok | K |
-| 30 | Cari gambar: konteks dari halaman isi; kunci pencarian gambar khusus untuk hasil HD yang lebih stabil | K |
+| # | Rekomendasi | Ukuran | Status |
+|---|---|---|---|
+| 19 | Potong video dan timeline di Classic White Reels | B | Belum (berikutnya) |
+| 20 | Pintasan keyboard editor (Spasi, J/K/L, panah per frame, Ctrl+B, Delete) dan daftarnya di bantuan | S | Selesai (Spasi/K, panah, J/L, Home, Ctrl+B; Delete untuk klip belum) |
+| 21 | Klik teks di pratinjau langsung memfokuskan kolomnya; ketik di pratinjau sebagai langkah berikutnya | S | Sebagian: klik teks di pratinjau memfokuskan kolomnya; mengetik langsung di pratinjau belum |
+| 22 | Judul, Sumber, dan Kategori dalam satu panel ringkas | S | Selesai untuk Reels (panel Judul memuat Kategori dan Sumber) |
+| 23 | Halaman: seret untuk mengurutkan, pilih beberapa, salin gaya, terapkan ke semua dengan Urungkan | S | Belum |
+| 24 | Putar hasil render di editor; batalkan render; render beberapa konten sekaligus dari daftar Konten | S | Belum |
+| 25 | Duplikat output ke rasio lain (9:16 ke 4:5) | S | Belum |
+| 26 | Preset: gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan | S | Belum |
+| 27 | Audio: volume atau bisukan video sumber, fade, musik latar | B | Belum |
+| 28 | Timeline: snap ke posisi putar, zoom, belah klip, beberapa klip | B | Belum |
+| 29 | Panduan area aman TikTok | K | Belum |
+| 30 | Cari gambar: konteks dari halaman isi; kunci pencarian gambar khusus untuk hasil HD yang lebih stabil | K | Sebagian: pencarian membaca judul dan isi halaman isi; kunci pencarian gambar khusus belum |
 
 ### D. Fondasi kode
 
-| # | Rekomendasi | Ukuran |
-|---|---|---|
-| 31 | Kontrol tiap template dideklarasikan sebagai daftar kolom, menggantikan rantai `if` per template | B |
-| 32 | Satu bilah putar, satu timeline, dan satu lapisan seret untuk semua pratinjau | B |
-| 33 | Satu antrean simpan untuk photo; render selalu menyimpan dulu; Urungkan mencakup halaman dan template | S |
-| 34 | Komponen lama dipindah ke runes saat disentuh | bertahap |
+| # | Rekomendasi | Ukuran | Status |
+|---|---|---|---|
+| 31 | Kontrol tiap template dideklarasikan sebagai daftar kolom, menggantikan rantai `if` per template | B | Belum |
+| 32 | Satu bilah putar, satu timeline, dan satu lapisan seret untuk semua pratinjau | B | Belum |
+| 33 | Satu antrean simpan untuk photo; render selalu menyimpan dulu; Urungkan mencakup halaman dan template | S | Belum |
+| 34 | Komponen lama dipindah ke runes saat disentuh | bertahap | Berjalan saat komponen disentuh |
 
 Kelompok D membuat kelompok B dan C murah: sekarang satu kontrol baru harus ditulis di 5 sampai 13
 tempat (CanvaEditor 2.272 baris, CarouselEditor 1.858 baris, lima pratinjau yang masing-masing

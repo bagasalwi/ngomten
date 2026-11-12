@@ -139,6 +139,7 @@
     aria-describedby={`${id}-meta`}
     {value}
     oninput={(event) => onChange(event.currentTarget.value)}
+    onkeydown={(event) => { if (boldButton && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b") { event.preventDefault(); bold(); } }}
   ></textarea>
   <div class="flex gap-3 text-xs" id={`${id}-meta`}>
     <span class="text-muted-foreground flex-1">{hint || (boldButton ? `Pilih kata lalu Tebalkan, atau tulis **kata**: jadi ${emphasis}.` : "")}</span>

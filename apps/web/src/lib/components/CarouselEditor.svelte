@@ -1043,8 +1043,19 @@
 
   // "Cari gambar dengan AI": pictures from the web for the open page (its title and the line under
   // it are what the AI reads first). The picked one joins the content's images and fills the slot.
+  /** The open page's first filled text among `keys` (a cover has title/subtitle, an isi page heading/body, a quote page quote/author). */
+  const pageWords = (keys: string[]) => String(keys.map((key) => currentSlide?.content?.[key]).find((value) => typeof value === "string" && value.trim()) || "");
+  /** The same for Ranking's rows: the picked picture joins the content (the row takes it). */
+  const rankingSearch = {
+    find: (query: string | null) => findWebImages(output.contentId, { query: query || undefined, title: pageWords(["title", "listTitle"]) }),
+    take: async (image: FoundImage) => {
+      const asset = await importWebImage(output.contentId, image);
+      data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+      return asset;
+    },
+  };
   const imageSearch = {
-    find: (query: string | null) => findWebImages(output.contentId, { query: query || undefined, title: String(currentSlide?.content?.title || ""), subtitle: String(currentSlide?.content?.subtitle || "") }),
+    find: (query: string | null) => findWebImages(output.contentId, { query: query || undefined, title: pageWords(["title", "heading", "quote", "headline"]), subtitle: pageWords(["subtitle", "body", "source", "author"]) }),
     use: async (image: FoundImage) => {
       const asset = await importWebImage(output.contentId, image);
       data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
@@ -1373,7 +1384,7 @@
       <div class="inspector-panels">
         <div class="ins-stack carousel-text-fields" hidden={activePanel !== "text"}>
           {#if isRanking}
-            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} slots={slotController}
+            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} webImages={rankingSearch} slots={slotController}
               on:change={(event) => { currentSlide.content = event.detail; void handleUpdateSlideContent(); }} />
           {:else}
           {#if isLayers && layerPages.length > 1}

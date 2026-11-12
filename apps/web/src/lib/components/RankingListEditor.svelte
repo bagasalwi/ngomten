@@ -34,6 +34,8 @@
   export let disabled = false;
   /** Uploads a content image and returns its asset (the page adds it to its assets). */
   export let uploadImage: ((file: File) => Promise<any>) | null = null;
+  /** "Cari gambar dengan AI" for a row's picture: find pictures, and take one into the content (returns the asset). */
+  export let webImages: { find: (query: string | null) => Promise<{ query: string; byAI: boolean; images: import("@mokusocial/shared").FoundImage[]; message?: string }>; take: (image: import("@mokusocial/shared").FoundImage) => Promise<any> } | null = null;
   /** Shows the header fields (the full editor); easy mode has its own title and subtitle fields. */
   export let showHeader = true;
   /** The preview's image slots (rows.<index>.still / .logo), or null. */
@@ -461,6 +463,7 @@
   selectedId={pickerRowData?.image || ""}
   onPick={(assetId) => { if (pickerRow >= 0) patchRow(pickerRow, { image: assetId, cropX: 50, cropY: 50, zoom: 1 }); }}
   onUpload={uploadStill}
+  search={webImages ? { find: webImages.find, use: async (image) => { const rowId = rows[pickerRow]?.id; const asset = await webImages.take(image); patchRowById(rowId, { image: asset.id, cropX: 50, cropY: 50, zoom: 1 }); } } : null}
   onRemove={() => { if (pickerRow >= 0) patchRow(pickerRow, { image: "" }); }}
   crop={pickerRowData?.image ? { x: pickerRowData.cropX, y: pickerRowData.cropY, zoom: pickerRowData.zoom } : null}
   onCrop={(value) => { if (pickerRow >= 0) patchRow(pickerRow, { cropX: value.x, cropY: value.y, zoom: value.zoom ?? 1 }); }}

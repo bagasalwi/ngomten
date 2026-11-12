@@ -41,6 +41,8 @@
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
+  import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
+  import { findWebImages, importWebImage } from "$lib/image-search";
   import { sourceRequest } from "$lib/source-suggestion";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages } from "$lib/picker-images";
@@ -440,6 +442,13 @@
     const body = await uploadContentAsset(content.id, file, { failure: "Gambar gagal diunggah." });
     addedAssets = [...addedAssets.filter((a) => a.id !== body.asset.id), body.asset];
     config.secondaryImage = body.asset.id;
+    triggerAutoSave();
+  }
+  /** "Cari gambar dengan AI" in the inset picker: the picked picture joins the content and fills the inset. */
+  async function useWebInset(image: import("@mokusocial/shared").FoundImage) {
+    const asset = await importWebImage(content.id, image);
+    addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset];
+    config.secondaryImage = asset.id;
     triggerAutoSave();
   }
   $: allAssets = [...(assets || []), ...addedAssets.filter((added) => !(assets || []).some((a) => a.id === added.id))];
@@ -866,6 +875,12 @@
   }
   /** Keys on the editor (not in a field or a dialog): Ctrl+Z / Ctrl+Shift+Z undo / redo the design. */
   function onEditorKey(event: KeyboardEvent) {
+    // Playback: Space or K, the arrows, J and L, Home ($lib/editor-keys). Not over a dialog.
+    const playback = playbackKey(event, keyTargetOf(event.target));
+    if (playback && !document.querySelector("[role='dialog'], [role='alertdialog']")) {
+      const stage = document.querySelector(".canva-preview-panel");
+      if (stage && applyPlaybackKey(stage, playback)) { event.preventDefault(); return; }
+    }
     if (!outsideTextInput(event)) return;
     const change = historyKey(event);
     if (change) { event.preventDefault(); applyConfigHistory(change); }
@@ -1220,13 +1235,14 @@
         </section>
 
         {#if !isTweetCardStyle}
-        <section class="ins-section" data-task="kategori" on:focusin={() => selectClassic("badge")}>
+        <!-- Kategori and Sumber also show under Judul: the three texts changed on almost every reel (206 of 228 edits in a month) are one panel. -->
+        <section class="ins-section" data-task="kategori judul" on:focusin={() => selectClassic("badge")}>
           <div class="ins-heading">
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
           </div>
           <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder={`Contoh: ${brandCategory(liveBrand, "Anime")}`} class="{ui.input} font-semibold" />
-          <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Media &amp; Gaya.</p>
+          <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Kategori → Opsi lanjutan.</p>
         </section>
 
         <section class="ins-section" data-task="teks" on:focusin={() => selectClassic("headline")}>
@@ -1236,7 +1252,7 @@
           {/if}
         </section>
 
-        <section class="ins-section" data-task="sumber" on:focusin={() => selectClassic("source")}>
+        <section class="ins-section" data-task="sumber judul" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
             <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" data-testid="output-source" />
@@ -2220,6 +2236,7 @@
   selectedId={config.secondaryImage || ""}
   onPick={(assetId) => { config.secondaryImage = assetId; triggerAutoSave(); }}
   onUpload={uploadInset}
+  search={content?.id ? { find: (query) => findWebImages(content.id, { query: query || undefined, title: String(config.headline || ""), subtitle: String(config.source || "") }), use: useWebInset } : null}
   onRemove={() => { config.secondaryImage = ""; triggerAutoSave(); }}
   removeLabel="Tanpa inset"
   crop={config.secondaryImage ? { x: Number(config.secondaryCropX ?? 50), y: Number(config.secondaryCropY ?? 50) } : null}

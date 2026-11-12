@@ -173,6 +173,11 @@
   $: sheetTitle = inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : taskView === "caption" ? "Caption" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
   /** "Opsi lanjutan" per task, open or closed for this visit. */
   let advOpen: Record<string, boolean> = {};
+  // Remembered on this device: someone who works with a task's advanced settings finds them open.
+  const ADV_KEY = "mokusocial:studio-adv";
+  onMount(() => {
+    try { advOpen = { ...JSON.parse(localStorage.getItem(ADV_KEY) || "{}"), ...advOpen }; } catch { /* private mode or a broken value: start closed */ }
+  });
   /** What the current task shows: plain blocks, "Opsi lanjutan" blocks, and whether Lainnya has anything. */
   let shown = { basic: 0, adv: 0 };
   let hasOther = false;
@@ -270,6 +275,7 @@
   $: if (typeof window !== "undefined" && inspectorBody) filterKey, advOpen, inTemplateView, scheduleFilter();
   function toggleAdv() {
     advOpen = { ...advOpen, [filterKey]: !advOpen[filterKey] };
+    try { localStorage.setItem(ADV_KEY, JSON.stringify(advOpen)); } catch { /* not kept */ }
     if (advOpen[filterKey]) inspectorBody?.querySelectorAll<HTMLDetailsElement>("details[data-task-adv][data-task-match]").forEach((el) => (el.open = true));
   }
   let inspectorBody: HTMLElement;
@@ -313,6 +319,12 @@
     panelFlash = true;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (panelFlash = false), 700);
+    // The text clicked in the preview is ready to type in (not on phones: the keyboard would
+    // cover the sheet before the person has seen it).
+    if (!isPhone()) requestAnimationFrame(() => requestAnimationFrame(() => {
+      const field = inspectorBody?.querySelector<HTMLElement>("[data-task-match] textarea, [data-task-match] input[type=text], [data-task-match] input:not([type])");
+      if (field && field.getClientRects().length) field.focus({ preventScroll: true });
+    }));
   }
   let panelFlash = false;
   let flashTimer: ReturnType<typeof setTimeout>;

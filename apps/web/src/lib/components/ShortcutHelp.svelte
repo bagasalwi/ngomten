@@ -3,12 +3,14 @@
   import { Kbd } from "$lib/components/ui/kbd/index.js";
   import { page } from "$app/stores";
   import { GLOBAL_SHORTCUTS, QUICK_ACTIONS } from "$lib/shortcuts";
+  import { EDITOR_SHORTCUTS } from "$lib/editor-keys";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
   // Antrian proses (J) is the App Admin's page.
   const sections = $derived([
     { title: "Di mana saja", rows: GLOBAL_SHORTCUTS },
+    { title: "Di editor Reels", rows: EDITOR_SHORTCUTS },
     { title: "Di Dashboard dan Konten", rows: QUICK_ACTIONS.filter((action) => action.id !== "queue" || $page.data?.isAppAdmin).map((action) => ({ label: action.label, keys: [action.key.toUpperCase()] })) },
   ]);
 </script>
