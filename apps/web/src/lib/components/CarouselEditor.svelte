@@ -321,7 +321,7 @@
       data = { ...data, slides: (data.slides || []).map((item: any) => item.id === slide.id ? { ...item, content: slide.content, styleOverrides: slide.styleOverrides } : item) };
       lastKnown.set(slide.id, snapshotOf(slide));
       slideSaveStatus = "saving";
-      const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: slide.content, styleOverrides: slide.styleOverrides }) });
+      const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: slide.content, styleOverrides: slide.styleOverrides }) });
       if (!response.ok) throw new Error();
       markOutputEdited();
       slideSaveStatus = "saved";
@@ -403,9 +403,34 @@
   let slideContentSave: Promise<unknown> = Promise.resolve();
   let slideSaveRevision = 0;
 
-  /** Resolves once queued slide edits are stored. The page awaits it before rendering. */
-  export function pendingSave() {
-    return slideContentSave.catch(() => undefined);
+  /** Page saves that did not reach the server (by address); a later save of the same page clears it. */
+  const unsaved = new Set<string>();
+  /**
+   * The one queue for this editor's writes (pages, their looks, the output's design): each runs after
+   * the one before it, so they are stored in the order they were made and a render waits for all of them.
+   */
+  function queued<T>(task: () => Promise<T>, key = ""): Promise<T> {
+    const run = slideContentSave.catch(() => undefined).then(task);
+    slideContentSave = run;
+    if (key) void run.then(() => unsaved.delete(key), () => unsaved.add(key));
+    return run;
+  }
+  /** A write to the server, through the queue. A page PATCH that fails is remembered until that page is saved or deleted. */
+  function send(url: string, init: RequestInit): Promise<Response> {
+    const run = queued(() => fetch(url, init));
+    const page = init.method === "PATCH" || init.method === "DELETE";
+    if (page) void run.then((response) => { if (response.ok) unsaved.delete(url); else if (init.method === "PATCH") unsaved.add(url); }, () => { if (init.method === "PATCH") unsaved.add(url); });
+    return run;
+  }
+  const saveConfig = (...args: Parameters<typeof onSaveOutputConfig>) => queued(() => onSaveOutputConfig(...args));
+
+  /**
+   * Resolves once every queued write is done: true when all of it is stored, false when a page's
+   * last save failed (the page then refuses to render what is not on the server).
+   */
+  export async function pendingSave(): Promise<boolean> {
+    await slideContentSave.catch(() => undefined);
+    return unsaved.size === 0;
   }
 
   /** The server moves a rendered output back to "ready" on every slide edit; mirror it so the stale state shows immediately. */
@@ -430,7 +455,7 @@
     data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, content: nextContent } : slide) };
     const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
-    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+    slideContentSave = queued(async () => {
       const response = await fetch(`/api/slides/${slideId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -440,7 +465,7 @@
       // The save changed the caption's "Sumber gambar" line (a web picture was put in or taken out).
       const saved = await response.json().catch(() => null);
       if (saved?.caption?.id) data = { ...data, captions: (data.captions || []).map((caption: any) => caption.id === saved.caption.id ? saved.caption : caption) };
-    });
+    }, `/api/slides/${slideId}`);
     try {
       await slideContentSave;
       markOutputEdited();
@@ -459,13 +484,13 @@
     const patch = structuredClone(styleOverrides);
     const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
-    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+    slideContentSave = queued(async () => {
       const response = await fetch(`/api/slides/${slideId}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ styleOverrides: patch }),
       });
       if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
-    });
+    }, `/api/slides/${slideId}`);
     try { await slideContentSave; markOutputEdited(); if (revision === slideSaveRevision) slideSaveStatus = "saved"; }
     catch { if (revision === slideSaveRevision) slideSaveStatus = "error"; }
   }
@@ -550,7 +575,7 @@
     const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);
     addingSlide = true;
     try {
-      const res = await fetch(`/api/outputs/${output.id}/slides`, {
+      const res = await send(`/api/outputs/${output.id}/slides`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(slideType.startsWith("layer:")
@@ -564,7 +589,7 @@
       // frames, corners), without its title size and element positions. The Mokultur kit: its page
       // choices and fonts (kitLookForNewPage), since its text sizes and colours suit one kind of page.
       const look = newPageLook(currentSlide?.styleOverrides);
-      if (look && Object.keys(look).length) await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
+      if (look && Object.keys(look).length) await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
       addSlideOpen = false;
       await invalidateAll();
       selectedSlideId = slide.id;
@@ -576,7 +601,7 @@
   }
 
   async function handleDuplicateSlide(slideId: string) {
-    const res = await fetch(`/api/slides/${slideId}/duplicate`, { method: "POST" });
+    const res = await send(`/api/slides/${slideId}/duplicate`, { method: "POST" });
     if (res.ok) {
       const { slide } = await res.json();
       await invalidateAll();
@@ -597,7 +622,7 @@
     notice = "";
     try {
       await slideContentSave;
-      const res = await fetch(`/api/slides/${slideId}`, { method: "DELETE" });
+      const res = await send(`/api/slides/${slideId}`, { method: "DELETE" });
       if (!res.ok) {
         const result = await res.json().catch(() => ({}));
         throw new Error(result.error || "Halaman gagal dihapus. Coba lagi.");
@@ -615,13 +640,13 @@
   async function restoreSlide(removed: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }, previousId: string) {
     const json = { "Content-Type": "application/json" };
     try {
-      const response = await fetch(`/api/outputs/${output.id}/slides`, { method: "POST", headers: json, body: JSON.stringify({ templateSlideType: removed.templateSlideType, content: removed.content, ...(previousId ? { insertAfterSlideId: previousId } : {}) }) });
+      const response = await send(`/api/outputs/${output.id}/slides`, { method: "POST", headers: json, body: JSON.stringify({ templateSlideType: removed.templateSlideType, content: removed.content, ...(previousId ? { insertAfterSlideId: previousId } : {}) }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload?.slide?.id) throw new Error(payload?.message || payload?.error || "Halaman tidak bisa dikembalikan.");
-      if (Object.keys(removed.styleOverrides).length) await fetch(`/api/slides/${payload.slide.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ styleOverrides: removed.styleOverrides }) });
+      if (Object.keys(removed.styleOverrides).length) await send(`/api/slides/${payload.slide.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ styleOverrides: removed.styleOverrides }) });
       // It was the first page: there is nothing to insert it after, so it moves to the front.
       if (!previousId) {
-        await fetch(`/api/outputs/${output.id}/slides/reorder`, { method: "POST", headers: json, body: JSON.stringify({ slideIds: [payload.slide.id, ...currentSlides.map((slide: any) => slide.id).filter((id: string) => id !== payload.slide.id)] }) });
+        await send(`/api/outputs/${output.id}/slides/reorder`, { method: "POST", headers: json, body: JSON.stringify({ slideIds: [payload.slide.id, ...currentSlides.map((slide: any) => slide.id).filter((id: string) => id !== payload.slide.id)] }) });
       }
       await invalidateAll();
       toast("Halaman dikembalikan.");
@@ -633,7 +658,7 @@
   /** Saves pages' own looks (styleOverrides) and shows them at once. */
   async function setPageStyles(pages: Array<{ id: string; styleOverrides: Record<string, any> }>) {
     for (const page of pages) {
-      const response = await fetch(`/api/slides/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: page.styleOverrides }) });
+      const response = await send(`/api/slides/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: page.styleOverrides }) });
       if (!response.ok) throw new Error("Gaya halaman gagal disimpan.");
     }
     const next = new Map(pages.map((page) => [page.id, page.styleOverrides]));
@@ -645,7 +670,7 @@
     const targetIdx = direction === "up" ? index - 1 : index + 1;
     if (targetIdx < 0 || targetIdx >= newSlides.length) return;
     [newSlides[index], newSlides[targetIdx]] = [newSlides[targetIdx], newSlides[index]];
-    await fetch(`/api/outputs/${output.id}/slides/reorder`, {
+    await send(`/api/outputs/${output.id}/slides/reorder`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slideIds: newSlides.map((s: any) => s.id) }),
@@ -688,8 +713,8 @@
       await setPageStyles(pageStyles.map(({ id }) => ({ id, styleOverrides: {} })));
       stylesCleared = true;
       // A builder design: the server copies the document from the workspace's template.
-      if (layerTemplateId) await onSaveOutputConfig({ ...preservedConfig, imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId, autoGenerated: false }, LAYERS_TEMPLATE_ID, nextOutputName);
-      else await onSaveOutputConfig({
+      if (layerTemplateId) await saveConfig({ ...preservedConfig, imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId, autoGenerated: false }, LAYERS_TEMPLATE_ID, nextOutputName);
+      else await saveConfig({
         ...getBuiltInTemplateDefaults(nextTemplateId),
         ...(template.defaultConfig || {}),
         ...preservedConfig,
@@ -699,7 +724,7 @@
       carouselTemplateMessage = `Template diubah ke ${template.label}. Isi halaman tetap tersimpan.`;
       toast(`Template diganti ke ${template.label}`, {
         description: "Teks dan gambar tetap. Gaya mengikuti template baru.",
-        action: { label: "Kembalikan", onClick: () => { void onSaveOutputConfig(before.config, before.templateId, before.name).then(() => setPageStyles(pageStyles)).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
+        action: { label: "Kembalikan", onClick: () => { void saveConfig(before.config, before.templateId, before.name).then(() => setPageStyles(pageStyles)).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
       });
     } catch (error) {
       // The switch did not happen: the pages keep the look they had.
@@ -718,7 +743,7 @@
     refreshingLayer = true;
     try {
       await slideContentSave;
-      await onSaveOutputConfig({ ...(output.config || {}), refreshLayerDoc: true }, LAYERS_TEMPLATE_ID);
+      await saveConfig({ ...(output.config || {}), refreshLayerDoc: true }, LAYERS_TEMPLATE_ID);
       toast("Desain diperbarui ke versi terbaru template.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Desain gagal diperbarui.");
@@ -756,7 +781,7 @@
   let brandKitPicker: BrandKitApply;
   async function saveSlideStyles(styles: Map<string, any>) {
     data = { ...data, slides: (data.slides || []).map((slide: any) => styles.has(slide.id) ? { ...slide, styleOverrides: styles.get(slide.id) } : slide) };
-    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+    slideContentSave = queued(async () => {
       for (const [slideId, styleOverrides] of styles) {
         const response = await fetch(`/api/slides/${slideId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
         if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
@@ -773,11 +798,11 @@
     const before = new Map<string, any>(pages.map((slide: any) => [slide.id, slide.styleOverrides]));
     const after = new Map<string, any>(pages.map((slide: any) => [slide.id, applyBrandKitToSlideStyle(beforeConfig.editorialStyle, slide.styleOverrides, kit.config, design)]));
     await saveSlideStyles(after);
-    await onSaveOutputConfig(afterConfig);
+    await saveConfig(afterConfig);
     return async () => {
       const current = new Map<string, any>(currentSlides.filter((slide: any) => after.has(slide.id)).map((slide: any) => [slide.id, revertBrandKit(slide.styleOverrides || {}, before.get(slide.id), after.get(slide.id))]));
       await saveSlideStyles(current);
-      await onSaveOutputConfig(revertBrandKit(output.config || {}, beforeConfig, afterConfig));
+      await saveConfig(revertBrandKit(output.config || {}, beforeConfig, afterConfig));
     };
   }
 
@@ -907,7 +932,7 @@
         const same = slide.templateSlideType === currentSlide.templateSlideType;
         const own = slide.styleOverrides || {};
         const styleOverrides = same ? { ...look } : { ...lookElsewhere, ...(own.elementOffsets ? { elementOffsets: own.elementOffsets } : {}), headline: { ...(lookElsewhere.headline || {}), ...(own.headline?.fontSize !== undefined ? { fontSize: own.headline.fontSize } : {}), ...(own.headline?.autoFit !== undefined ? { autoFit: own.headline.autoFit } : {}) } };
-        const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
+        const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
         if (!response.ok) throw new Error("Gaya belum tersimpan di semua halaman. Coba lagi.");
         updated.set(slide.id, styleOverrides);
       }
@@ -931,7 +956,7 @@
       const updated = new Map<string, any>();
       for (const slide of others) {
         const styleOverrides = { ...(slide.styleOverrides || {}), ...picked };
-        const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
+        const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
         if (!response.ok) throw new Error("Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
         updated.set(slide.id, styleOverrides);
       }
@@ -957,7 +982,7 @@
       const updated = new Map<string, any>();
       for (const slide of currentSlides.filter((item: any) => slideTakesSource(item) && item.content?.source !== value)) {
         const content = { ...(slide.content || {}), source: value };
-        const response = await fetch(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
+        const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
         if (!response.ok) throw new Error("Sumber belum tersimpan di semua halaman. Coba lagi.");
         previous.set(slide.id, slide.content || {});
         updated.set(slide.id, content);
@@ -977,7 +1002,7 @@
   async function restoreSources(previous: Map<string, any>) {
     try {
       for (const [id, content] of previous) {
-        const response = await fetch(`/api/slides/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
+        const response = await send(`/api/slides/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
         if (!response.ok) throw new Error();
       }
       data = { ...data, slides: (data.slides || []).map((slide: any) => previous.has(slide.id) ? { ...slide, content: previous.get(slide.id) } : slide) };
@@ -1093,10 +1118,10 @@
     data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, ...patch } : slide) };
     const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
-    slideContentSave = slideContentSave.catch(() => undefined).then(async () => {
+    slideContentSave = queued(async () => {
       const response = await fetch(`/api/slides/${slideId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
       if (!response.ok) throw new Error("Gambar sudah terunggah, tetapi halaman belum tersimpan. Coba lagi.");
-    });
+    }, `/api/slides/${slideId}`);
     try {
       await slideContentSave;
       markOutputEdited();

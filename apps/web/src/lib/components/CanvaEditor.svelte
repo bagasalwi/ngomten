@@ -884,26 +884,31 @@
 
   let saveTimeout: any = null;
   // --- Undo / redo: the output's config as it was before each saved change (typing shares one point) ---
-  const configHistory = new EditHistory<Record<string, any>>();
+  // A point is the config with its template: undoing a template switch brings the template back too
+  // (the old settings were once saved under the new template).
+  type DesignPoint = { config: Record<string, any>; templateId: string };
+  const configHistory = new EditHistory<DesignPoint>();
   const configHistoryState = configHistory.state;
   let configKnown = "";
   let applyingConfigHistory = false;
-  onMount(() => { configKnown = JSON.stringify(config); });
+  const designPoint = (): string => JSON.stringify({ config, templateId: activeTemplateId });
+  onMount(() => { configKnown = designPoint(); });
   function trackConfig() {
-    const now = JSON.stringify(config);
+    const now = designPoint();
     if (!configKnown) { configKnown = now; return; }
     if (now === configKnown) return;
     if (!applyingConfigHistory) configHistory.record(JSON.parse(configKnown));
     configKnown = now;
   }
   function applyConfigHistory(direction: "undo" | "redo") {
-    const current = () => JSON.parse(JSON.stringify(config));
+    const current = (): DesignPoint => JSON.parse(designPoint());
     const target = direction === "undo" ? configHistory.undo(current) : configHistory.redo(current);
     if (!target) return;
     applyingConfigHistory = true;
     try {
-      config = { ...target };
-      configKnown = JSON.stringify(config);
+      config = { ...target.config };
+      activeTemplateId = target.templateId || activeTemplateId;
+      configKnown = designPoint();
       triggerAutoSave();
     } finally {
       applyingConfigHistory = false;
@@ -936,33 +941,35 @@
     triggerAutoSave();
   }
 
+  /** What stops this design from being saved (or, with forRender, rendered), else "". */
+  function designIssue(forRender = false): string {
+    const style = config.layoutStyle;
+    if (isReelsCard(style)) return validateReelsCard(config) || "";
+    if (isMusicLyrics(style)) return validateMusicLyrics(config, forRender ? { forRender: true } : undefined) || "";
+    if (isMusicLayout(style)) return validateMusicLayout(config, forRender ? { forRender: true } : undefined) || "";
+    if (isHighlight(style)) return validateHighlight(config) || "";
+    if (isReelsDesign(style)) return validateReelsDesign(config, forRender ? { forRender: true } : undefined) || "";
+    return "";
+  }
+  /** The save that is on its way to the server, if any: a render waits for it. */
+  let saveInFlight: Promise<void> | null = null;
+  /** Stores the design as it is now. Saves run one after another, so the last one sent is the last one stored. */
+  function saveNow(): Promise<void> {
+    clearTimeout(saveTimeout);
+    const run = (saveInFlight ?? Promise.resolve()).catch(() => undefined).then(() => onSave(config, activeTemplateId));
+    const tracked = run.finally(() => { if (saveInFlight === tracked) saveInFlight = null; });
+    saveInFlight = tracked;
+    return tracked;
+  }
   function triggerAutoSave() {
     clearTimeout(saveTimeout);
     trackConfig();
-    if (isReelsCard(config.layoutStyle)) {
-      saveError = validateReelsCard(config) || "";
-      if (saveError) return;
-    }
-    if (isMusicLyrics(config.layoutStyle)) {
-      saveError = validateMusicLyrics(config) || "";
-      if (saveError) return;
-    }
-    if (isMusicLayout(config.layoutStyle)) {
-      saveError = validateMusicLayout(config) || "";
-      if (saveError) return;
-    }
-    if (isHighlight(config.layoutStyle)) {
-      saveError = validateHighlight(config) || "";
-      if (saveError) return;
-    }
-    if (isReelsDesign(config.layoutStyle)) {
-      saveError = validateReelsDesign(config) || "";
-      if (saveError) return;
-    }
+    saveError = designIssue();
+    if (saveError) return;
     saveTimeout = setTimeout(async () => {
       isSaving = true;
       try {
-        await onSave(config, activeTemplateId);
+        await saveNow();
         saveError = "";
         saveSuccess = true;
         setTimeout(() => (saveSuccess = false), 2000);
@@ -987,43 +994,21 @@
     return () => { config = revertBrandKit(config, before, after); triggerAutoSave(); };
   }
 
-  /** Saves pending edits, then renders. Exported so the mobile dock can call it. */
+  /**
+   * Saves the design as it is on screen, then renders: every layout, so a render never runs on the
+   * settings from before the last change (Classic White, the news layouts and Kutipan used to render
+   * without saving first). Exported so the mobile dock can call it.
+   */
   export async function renderSavedOutput() {
-    if (isReelsCard(config.layoutStyle)) {
-      const issue = validateReelsCard(config) || cardPreviewIssue;
-      if (issue) { saveError = issue; return; }
-      clearTimeout(saveTimeout);
-      try { await onSave(config, activeTemplateId); saveError = ""; }
-      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
-    }
-    if (isMusicLayout(config.layoutStyle)) {
-      const issue = validateMusicLayout(config, { forRender: true }) || cardPreviewIssue;
-      if (issue) { saveError = issue; return; }
-      clearTimeout(saveTimeout);
-      try { await onSave(config, activeTemplateId); saveError = ""; }
-      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
-    }
-    if (isMusicLyrics(config.layoutStyle)) {
-      const issue = validateMusicLyrics(config, { forRender: true }) || cardPreviewIssue;
-      if (issue) { saveError = issue; return; }
-      clearTimeout(saveTimeout);
-      try { await onSave(config, activeTemplateId); saveError = ""; }
-      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
-    }
-    if (isHighlight(config.layoutStyle)) {
-      const issue = validateHighlight(config) || cardPreviewIssue;
-      if (issue) { saveError = issue; return; }
-      clearTimeout(saveTimeout);
-      try { await onSave(config, activeTemplateId); saveError = ""; }
-      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
-    }
-    if (isReelsDesign(config.layoutStyle)) {
-      const issue = validateReelsDesign(config, { forRender: true }) || cardPreviewIssue;
-      if (issue) { saveError = issue; return; }
-      clearTimeout(saveTimeout);
-      try { await onSave(config, activeTemplateId); saveError = ""; }
-      catch (error) { saveError = error instanceof Error ? error.message : "Simpan gagal."; return; }
-    }
+    // The preview's own finding counts for the designs whose preview reports one (it may be left over from another design).
+    const style = config.layoutStyle;
+    const previewReports = isReelsCard(style) || isMusicLyrics(style) || isMusicLayout(style) || isHighlight(style) || isReelsDesign(style);
+    const issue = designIssue(true) || (previewReports ? cardPreviewIssue : "");
+    if (issue) { saveError = issue; return; }
+    isSaving = true;
+    try { await saveNow(); saveError = ""; }
+    catch (error) { saveError = error instanceof Error ? error.message : "Perubahan belum tersimpan, jadi render belum dimulai. Coba lagi."; return; }
+    finally { isSaving = false; }
     await onRender();
   }
 
@@ -1198,9 +1183,9 @@
       <div class="inspector-panels">
       <div class="ins-stack" hidden={activeToolTab !== "content"}>
         {#if isMusicLyrics(config.layoutStyle)}
-          <MusicLyricsPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <MusicLyricsPanel value={config} outputId={output?.id} save={saveNow} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isMusicLayout(config.layoutStyle)}
-          <MusicLayoutPanel value={config} outputId={output?.id} save={() => { clearTimeout(saveTimeout); return onSave(config, activeTemplateId); }} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+          <MusicLayoutPanel value={config} outputId={output?.id} save={saveNow} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isCleanReel(config.layoutStyle)}

@@ -13,7 +13,8 @@ import { blurBackdropFilter } from "@mokusocial/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
 import { captureCleanReel, cleanReelFfmpegArgs, type CleanReelCapture } from "./clean-reel";
 import { isCleanReel, resolveCleanReel, validateCleanReel } from "@mokusocial/template-engine";
-import { runRenderProcess } from "./process";
+import { RenderCancelledError, runRenderProcess } from "./process";
+import { watchRenderCancel } from "./render-cancel";
 import { encodeOnRenderNode } from "./render-nodes";
 import { getLibassFontsDir } from "./libass-fonts";
 import { copyStoredMediaToFile } from "./source-file";
@@ -53,6 +54,8 @@ export interface RenderVideoResult {
   outputId: string;
   storageKey: string;
   url: string;
+  /** The person stopped it ("Batalkan render"): nothing was stored. */
+  cancelled?: boolean;
 }
 
 async function resolveImageAsDataUri(imageUrlOrKey: string, storage: any): Promise<string> {
@@ -173,6 +176,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   let mediaDuration = 5;
   // Potong video (Reels Card; Classic White and the news layouts): where the kept part starts in the source video (set when the media is probed).
   let reelsSourceStart = 0;
+  // "Batalkan render" in the editor: the row is closed as cancelled and the encode below stops.
+  const cancel = watchRenderCancel(renderId);
 
   try {
     // 3. Find source media asset for content
@@ -571,8 +576,10 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         tmpDir, output: tmpOut, renderId, outputId, duration: totalSeconds, fontsDir: await getLibassFontsDir(),
         externals: [tmpMediaInput ? { path: tmpMediaInput, as: "media" } : null, reelsSecondaryInput ? { path: reelsSecondaryInput, as: "secondary" } : null].filter((item): item is { path: string; as: string } => Boolean(item)),
       });
-      if (!byNode) await runRenderProcess("ffmpeg", encodeArgs, { onProgress: renderProgressReporter(renderId, totalSeconds) });
+      if (!byNode) await runRenderProcess("ffmpeg", encodeArgs, { onProgress: renderProgressReporter(renderId, totalSeconds), signal: cancel.signal });
     }
+    // Stopped while a render node encoded it, or just as the encode ended: nothing is stored.
+    if (await cancel.cancelled()) throw new RenderCancelledError();
 
     const storageKey = StoragePath.videoOutput(output.contentId, outputId, version, "mp4");
     await storage.putFile(storageKey, tmpOut, "video/mp4");
@@ -626,6 +633,12 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       url: storage.getUrl(storageKey),
     };
   } catch (err: any) {
+    // The web app already closed the row and gave the output its status back: the job ends quietly
+    // (no "failed", no retry, no "Render gagal" notification).
+    if (err instanceof RenderCancelledError || await cancel.cancelled()) {
+      console.log(`[render] ${renderId} dibatalkan oleh pengguna.`);
+      return { renderId, outputId, storageKey: "", url: "", cancelled: true };
+    }
     await db
       .update(schema.renders)
       .set({
@@ -641,6 +654,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
 
     throw err;
   } finally {
+    cancel.stop();
     await removeDir(tmpDir).catch(() => {});
   }
 }

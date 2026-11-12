@@ -4,7 +4,7 @@
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
   import { blockingIssues, publishReadiness, type ReadinessIssue } from "$lib/output-readiness";
   import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
-  import { IMAGE_DESIGNS, isReelsCoverTemplate, type LayerDoc } from "@mokusocial/template-engine";
+  import { IMAGE_DESIGNS, isReelsCoverTemplate, otherRatio, type LayerDoc, type OutputRatio } from "@mokusocial/template-engine";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
   import { toast } from "svelte-sonner";
@@ -17,6 +17,7 @@
   import OutputPrimaryAction from "$lib/components/OutputPrimaryAction.svelte";
   import PublishDialog from "$lib/components/publish/PublishDialog.svelte";
   import ShareRenderDialog from "$lib/components/publish/ShareRenderDialog.svelte";
+  import RenderResultDialog from "$lib/components/RenderResultDialog.svelte";
   import MarkPostedDialog from "$lib/components/publish/MarkPostedDialog.svelte";
   import PublicationBadge from "$lib/components/publish/PublicationBadge.svelte";
   import DownloadsDialog from "$lib/components/publish/DownloadsDialog.svelte";
@@ -80,6 +81,12 @@
           renderStatusMessage = renderedOutput.status === "rendered"
             ? ""
             : `Render ${renderedOutput.type === "video" ? "video" : "carousel"} gagal. Coba render lagi; kalau tetap gagal, hubungi admin.`;
+          serverRenderOutputId = null;
+          isRendering = false;
+          renderingOutputId = "";
+        } else if (renderedOutput && renderedOutput.status !== "rendering") {
+          // Stopped somewhere else (Batalkan in another tab, or by an agent): nothing is running any more.
+          renderStatusMessage = "";
           serverRenderOutputId = null;
           isRendering = false;
           renderingOutputId = "";
@@ -252,14 +259,20 @@
   let renderingOutputId = $state("");
   let renderStatusMessage = $state("");
   let renderHeartbeatTimer: number | undefined;
-  let serverRenderOutputId: string | null = null;
+  let serverRenderOutputId: string | null = $state(null);
+  // Hasil render: the finished file opened in the editor (the video plays, images are shown).
+  let resultOpen = $state(false);
   let pendingClientRender: { manifest: ClientRenderManifest; artifacts: Blob[] } | null = $state(null);
 
   /** One entry point for every render button: saves pending edits first. */
   async function runRender() {
     if (!currentOutput || isRendering) return;
     if (currentOutput.type === "video" && canvaEditor) return canvaEditor.renderSavedOutput();
-    if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
+    // Photo: every queued save first; a page that could not be saved is never rendered as it was before.
+    if (currentOutput.type === "carousel" && carouselEditor && !(await carouselEditor.pendingSave())) {
+      toast.error("Perubahan terakhir belum tersimpan, jadi render belum dimulai. Periksa koneksi, ubah lagi halaman itu, lalu render.");
+      return;
+    }
     return handleRenderOutput();
   }
 
@@ -330,6 +343,24 @@
       }
       isRendering = keepServerRender;
       if (!keepServerRender) renderingOutputId = "";
+    }
+  }
+
+  /** Batalkan: stops the video render the server is working on (or takes it off the queue). */
+  async function cancelServerRender() {
+    const outputId = serverRenderOutputId;
+    if (!outputId) return;
+    try {
+      const response = await fetch(`/api/outputs/${outputId}/render`, { method: "DELETE" });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Render belum bisa dibatalkan.");
+      serverRenderOutputId = null;
+      isRendering = false;
+      renderingOutputId = "";
+      renderStatusMessage = "";
+      toast("Render dibatalkan. Desain tidak berubah.");
+      await refreshContentState();
+    } catch (error: any) {
+      toast.error(error?.message || "Render belum bisa dibatalkan. Coba lagi.");
     }
   }
 
@@ -484,6 +515,22 @@
     }
   }
 
+  /** Duplikat output: the same design, texts and pages as a second output; `ratio` puts it in the design's other frame. */
+  async function duplicateCurrentOutput(ratio?: OutputRatio) {
+    if (!currentOutput) return;
+    try {
+      // The copy is made from what is stored: pending edits go first.
+      if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
+      const response = await fetch(`/api/outputs/${currentOutput.id}/duplicate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ratio ? { ratio } : {}) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || result.message || "Output belum bisa diduplikat. Coba lagi.");
+      await invalidateAll();
+      selectedOutputId = result.output.id;
+      toast.success(`"${result.output.name}" dibuat`, { description: ratio ? `Salinan ${ratio}. Periksa posisinya, lalu render.` : "Salinan belum dirender. Ubah sesuka Anda; output asli tidak ikut berubah." });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Output belum bisa diduplikat. Coba lagi.");
+    }
+  }
   /** The full-page editor shows the caption as a task in its rail, so the design stays in view. */
   function openCaption() {
     if (fullEditor) document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: "caption" }));
@@ -566,6 +613,12 @@
       : `slide-${String(index + 1).padStart(2, "0")}.png`);
     return { href: `/api/storage/${asset.storageKey}?download=1&filename=${encodeURIComponent(filename)}`, filename };
   }));
+  /** The same files to look at in the editor (Hasil render), not as downloads. */
+  let currentResultFiles = $derived(currentRenderAssets.map((asset, index) => ({ src: `/api/storage/${asset.storageKey}`, name: currentRenderFiles[index]?.filename || "" })));
+  /** The frame the selected output's design can also be rendered in (most designs: none). */
+  let currentOtherRatio = $derived(currentOutput ? otherRatio(currentOutput, (data.slides || []).filter((slide: any) => slide.outputId === currentOutput.id).sort((a: any, b: any) => a.position - b.position)[0]?.styleOverrides) : null);
+  /** Batalkan is offered for a video the server is rendering. */
+  let cancelRender = $derived(serverRenderOutputId && serverRenderOutputId === currentOutput?.id && currentOutput?.type === "video" ? cancelServerRender : undefined);
   let currentCoverAsset = $derived(currentOutput?.type === "video" && currentRenderAssets[0]
     ? assets.find((asset) => asset.outputId === currentOutput.id && asset.role === "cover" && asset.renderId === currentRenderAssets[0].renderId)
     : null);
@@ -664,6 +717,8 @@
           ? { label: "Batalkan tanda final", icon: "x-circle", testid: "uncurate", onSelect: () => void setCurated(false) }
           : { label: "Tandai final", icon: "check-circle", testid: "curate", onSelect: () => void setCurated(true) },
         { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
+        ...(currentOutput ? [{ label: "Duplikat output", icon: "copy", testid: "duplicate-output", onSelect: () => void duplicateCurrentOutput() }] : []),
+        ...(currentOutput && currentOtherRatio ? [{ label: `Duplikat sebagai ${currentOtherRatio}`, icon: "copy", testid: "duplicate-output-ratio", onSelect: () => void duplicateCurrentOutput(currentOtherRatio!) }] : []),
         ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
         { label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
         { label: "Ringkasan konten", icon: "info", onSelect: () => (infoDialog = "overview") },
@@ -828,7 +883,7 @@
           onSaveTemplateDefault={handleSaveTemplateDefault}
         >
           <svelte:fragment slot="action">
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} onCancel={cancelRender} onPreview={currentResultFiles.length ? () => (resultOpen = true) : undefined} previewLabel="Lihat hasil" downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
           </svelte:fragment>
         </CarouselEditor>
       {/key}
@@ -856,7 +911,7 @@
           onDownloadPendingRender={downloadPendingRender}
         >
           <svelte:fragment slot="action" let:render>
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} onCancel={cancelRender} onPreview={currentResultFiles.length ? () => (resultOpen = true) : undefined} previewLabel="Putar hasil" downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
           </svelte:fragment>
         </CanvaEditor>
       {/key}
@@ -897,6 +952,9 @@
   </Dialog.Content>
 </Dialog.Root>
 
+{#if currentOutput && currentResultFiles.length}
+  <RenderResultDialog bind:open={resultOpen} kind={currentOutput.type === "video" ? "video" : "images"} files={currentResultFiles} outdated={currentRenderState === "stale"} />
+{/if}
 <DownloadsDialog bind:open={downloadsOpen} contentId={content.id} downloads={allDownloads} outputNames={outputLabels} onChange={setDownloads} />
 
 {#if currentOutput}

@@ -379,6 +379,59 @@
     });
     if (confirmed) await markDownloaded({ query: listParams().toString() });
   }
+  // --- Render terpilih: the server renders every output of the checked contents that is not rendered yet ---
+  let bulkRendering = $state(false);
+  /** Contents whose render was started from this list: shown as "Merender…" until the list sees them rendered. */
+  let renderingIds = $state(new Set<string>());
+  let renderWatch: ReturnType<typeof setInterval> | undefined;
+  let renderWatchUntil = 0;
+  /** Still being rendered, as far as this list knows: started here and neither rendered nor failed yet. */
+  const stillRendering = (content: { id: string; stage: string; pipelineStage?: string }) => renderingIds.has(content.id) && content.stage !== "rendered" && content.pipelineStage !== "failed";
+  const stageLabelOf = (content: any) => (stillRendering(content) ? "Merender…" : stageLabel[content.stage] || content.stage);
+  const stageToneOf = (content: any) => (stillRendering(content) ? "info" : stageTone(content.stage));
+  function watchRenders() {
+    renderWatchUntil = Date.now() + 30 * 60_000;
+    if (renderWatch) return;
+    renderWatch = setInterval(async () => {
+      await invalidateAll();
+      const pending = new Set([...renderingIds].filter((id) => { const item = itemOf(id); return item && stillRendering(item); }));
+      renderingIds = pending;
+      if (!pending.size || Date.now() > renderWatchUntil) { clearInterval(renderWatch); renderWatch = undefined; renderingIds = new Set(); }
+    }, 5000);
+  }
+  async function renderSelected() {
+    const ids = [...selectedIds].slice(0, 100);
+    if (!ids.length || bulkRendering) return;
+    bulkRendering = true;
+    try {
+      const response = await fetch("/api/content/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, action: "render" }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || result.error || "Render belum bisa dimulai. Coba lagi.");
+      const rows = (result.results || []) as Array<{ id: string; ok: boolean; started?: unknown[]; skipped?: Array<{ reason: string }> }>;
+      const started = rows.filter((row) => row.started?.length);
+      const outputsStarted = started.reduce((sum, row) => sum + (row.started?.length || 0), 0);
+      const reasons = new Map<string, number>();
+      for (const row of rows) for (const skip of row.skipped || []) reasons.set(skip.reason, (reasons.get(skip.reason) || 0) + 1);
+      const noOutput = rows.filter((row) => row.ok && !row.started?.length && !row.skipped?.length).length;
+      if (noOutput) reasons.set("belum punya output", noOutput);
+      const failed = rows.filter((row) => !row.ok).length;
+      if (failed) reasons.set("gagal dimulai", failed);
+      const skippedText = [...reasons].map(([reason, count]) => `${count} ${reason}`).join(", ");
+      if (!outputsStarted) {
+        toast(`Tidak ada yang perlu dirender${skippedText ? `: ${skippedText}` : ""}.`);
+      } else {
+        toast.success(`${outputsStarted} render dimulai`, { description: [skippedText ? `Dilewati: ${skippedText}.` : "", "Server merender satu per satu; daftar ini memperbarui tahapnya sendiri."].filter(Boolean).join(" "), duration: 10_000 });
+        renderingIds = new Set([...renderingIds, ...started.map((row) => row.id)]);
+        watchRenders();
+        selectedIds = new Set();
+      }
+      await invalidateAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Render belum bisa dimulai. Coba lagi.");
+    } finally {
+      bulkRendering = false;
+    }
+  }
   const selectedMarkable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length && !content.downloaded));
   /** "Diunduh", amber when the file is no longer what the output renders now. */
   const downloadedTone = (downloaded: NonNullable<Downloaded>) => (downloaded.freshness === "current" || downloaded.freshness === "unknown" ? "success" : "warning");
@@ -394,7 +447,7 @@
     const watch = () => { observer.disconnect(); if (loadMoreSentinel) observer.observe(loadMoreSentinel); };
     watch();
     const unsubscribe = page.subscribe(() => queueMicrotask(watch));
-    return () => { observer.disconnect(); unsubscribe(); clearTimeout(searchTimer); };
+    return () => { observer.disconnect(); unsubscribe(); clearTimeout(searchTimer); clearInterval(renderWatch); };
   });
 </script>
 
@@ -655,7 +708,7 @@
     <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk konten terpilih">
       <span class="font-medium tabular-nums">{selectedIds.size} dipilih</span>
       <Button variant="ghost" size="sm" onclick={() => (selectedIds = new Set())}>Batal</Button>
-      <span class="ms-auto flex items-center gap-2">
+      <span class="ms-auto flex flex-wrap items-center gap-2">
         {#if data.trash}
           <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
           {#if data.canPurge}<Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
@@ -672,6 +725,9 @@
           <Button variant="outline" size="sm" disabled title="Belum ada yang dirender di pilihan ini"><Icon name="download" size={15} />Download</Button>
         {/if}
         {#if !data.trash}
+          <Button variant="outline" size="sm" data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected()} title="Merender semua output yang belum dirender di konten terpilih, di server">
+            <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render
+          </Button>
           <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void deleteContents([...selectedIds])}>
             <Icon name="trash" size={15} />Hapus
           </Button>
@@ -728,7 +784,7 @@
                 <span class="text-muted-foreground grid size-full place-items-center"><ContentThumb sourceType={content.sourceType || ""} /></span>
               {/if}
               <span class="absolute bottom-2 left-2 flex flex-wrap gap-1">
-                <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} class="bg-background/90 backdrop-blur" />
+                <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class="bg-background/90 backdrop-blur" />
                 {#if live}<StatusBadge tone={live.tone} label={live.label} class="bg-background/90 backdrop-blur" />{/if}
                 {#if content.downloaded}{@render downloadedBadge(content.downloaded, "bg-background/90 backdrop-blur")}{/if}
               </span>
@@ -780,14 +836,14 @@
                       <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
                     </span>
                     <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:hidden">
-                      <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />
+                      <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} />
                       {@render downloadState(content)}
                       <span class="capitalize">{content.sourceType}</span>
                       <span aria-hidden="true">·</span>
                       <time datetime={when.toISOString()}>{formatDate(when)}</time>
                     </span>
                     <span class="text-muted-foreground flex items-center gap-1.5 text-xs max-sm:hidden lg:hidden">
-                      <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} class="md:hidden" />
+                      <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class="md:hidden" />
                       <time datetime={when.toISOString()}>{formatDate(when)}</time>
                     </span>
                   </span>
@@ -795,7 +851,7 @@
               </Table.Cell>
               <Table.Cell class="max-md:hidden">
                 <span class="grid justify-items-start gap-1">
-                  <StatusBadge tone={stageTone(content.stage)} label={stageLabel[content.stage] || content.stage} />
+                  <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} />
                   <!-- Below xl the Unduhan / publikasi column is hidden: the download state shows here. -->
                   {#if content.downloaded || waitingDownload(content)}<span class="xl:hidden">{@render downloadState(content)}</span>{/if}
                 </span>

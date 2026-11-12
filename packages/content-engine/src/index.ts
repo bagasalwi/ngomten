@@ -24,6 +24,8 @@ export * from "./source-drafts-topics";
 export * from "./image-slots";
 export * from "./workspaces";
 export * from "./render-leases";
+export * from "./render-cancel";
+export * from "./output-copy";
 export * from "./caption-sync";
 export * from "./caption-choice";
 export * from "./image-credit";

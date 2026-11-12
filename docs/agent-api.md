@@ -212,6 +212,22 @@ curl -H "Authorization: Bearer $TOKEN" "$MOKU/content/$ID/outputs/$OUTPUT_ID"   
 Pantau sampai `output.status` = `rendered` (atau `failed`). Saat `rendered`, `download.href`
 menunjuk ke file render aktif.
 
+Membatalkan render video yang sedang berjalan atau masih antre (izin `render`):
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$MOKU/outputs/$OUTPUT_ID/render"
+# → { "cancelled": "running" | "queued" | "none", "status": "ready" }
+```
+Render yang sedang di-encode berhenti dalam beberapa detik; output kembali ke `ready` dan desainnya
+tidak berubah.
+
+### Duplikat output
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}' "$MOKU/outputs/$OUTPUT_ID/duplicate"
+# Ke ukuran lain, untuk desain yang dirender di dua ukuran (Kutipan + Gambar Reel, Ranking List)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"ratio":"4:5"}' "$MOKU/outputs/$OUTPUT_ID/duplicate"
+```
+Salinan berisi desain, teks, dan halaman yang sama, belum dirender, di konten yang sama.
+
 ### Unduh dan catat unduhan
 ```bash
 # Mengunduh lewat link ini otomatis tercatat (channel api)

@@ -2,9 +2,9 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { enqueueServerRender } from "$lib/server/agent-api";
-import { actorOf } from "$lib/server/actor";
+import { actorDetails, actorOf } from "$lib/server/actor";
 import { db, schema } from "@mokusocial/database";
-import { contentEngine, workspaceBrand } from "@mokusocial/content-engine";
+import { cancelServerRender, contentEngine, workspaceBrand } from "@mokusocial/content-engine";
 import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/shared";
 import { eq, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -124,4 +124,24 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
     leaseExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
   });
   return json({ mode: "client", message: "Client render ready", renderId, outputId: output.id, manifest });
+};
+
+/**
+ * "Batalkan render": stops this output's server render (a video). A render waiting in the queue is
+ * taken off it; one being encoded stops within a few seconds. `cancelled` says which it was
+ * ("queued", "running", or "none" when nothing was rendering); the output is back to "ready".
+ */
+export const DELETE: RequestHandler = async ({ params, locals }) => {
+  const { workspace } = requireWorkspace(locals);
+  await outputInWorkspace(params.id, workspace.id);
+  const [output] = await db.select({ id: schema.contentOutputs.id, type: schema.contentOutputs.type, contentId: schema.contentOutputs.contentId })
+    .from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
+  if (!output) throw error(404, "Output not found");
+  if (output.type !== ContentType.VIDEO) return json({ error: "Hanya render video yang bisa dibatalkan." }, { status: 400 });
+  const cancelled = await cancelServerRender(output.id);
+  if (cancelled !== "none") {
+    const actor = actorOf(locals);
+    await contentEngine.logAudit("output.render_cancelled", "content", output.contentId, actor.userId, { outputId: output.id, was: cancelled, ...actorDetails(actor) });
+  }
+  return json({ outputId: output.id, cancelled, status: "ready" });
 };

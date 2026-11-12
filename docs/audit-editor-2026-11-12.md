@@ -148,7 +148,7 @@ Dari 222 render, 16 gagal, semuanya karena bug hari ini yang sudah diperbaiki.
 
 Ukuran: K = kecil (jam), S = sedang (satu sampai dua hari), B = besar (beberapa hari).
 
-Status per 13 November 2026 dini hari: 16 butir selesai, 3 sebagian (3, 21, 30), 13 belum; nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu.
+Status per 13 November 2026 (setelah tahap 5): 17 butir selesai, 5 sebagian (3, 21, 25, 30, 33), 11 belum (12, 14, 15, 23, 26, 27, 28, 29, 31, 32, dan butir baru 35); nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu.
 
 ### A. Perbaikan cepat
 
@@ -187,13 +187,14 @@ Status per 13 November 2026 dini hari: 16 butir selesai, 3 sebagian (3, 21, 30),
 | 21 | Klik teks di pratinjau langsung memfokuskan kolomnya; ketik di pratinjau sebagai langkah berikutnya | S | Sebagian: klik teks di pratinjau memfokuskan kolomnya; mengetik langsung di pratinjau belum |
 | 22 | Judul, Sumber, dan Kategori dalam satu panel ringkas | S | Selesai untuk Reels (panel Judul memuat Kategori dan Sumber) |
 | 23 | Halaman: seret untuk mengurutkan, pilih beberapa, salin gaya, terapkan ke semua dengan Urungkan | S | Belum |
-| 24 | Putar hasil render di editor; batalkan render; render beberapa konten sekaligus dari daftar Konten | S | Belum |
-| 25 | Duplikat output ke rasio lain (9:16 ke 4:5) | S | Belum |
+| 24 | Putar hasil render di editor; batalkan render; render beberapa konten sekaligus dari daftar Konten | S | Selesai: "Putar hasil" / "Lihat hasil" membuka file render di editor; "Batalkan" menghentikan render video di server; tombol "Render" untuk konten terpilih di daftar Konten |
+| 25 | Duplikat output ke rasio lain (9:16 ke 4:5) | S | Sebagian: "Duplikat output" untuk semua desain; "Duplikat sebagai 4:5 / 9:16" hanya untuk Kutipan + Gambar Reel dan Ranking List. Classic White dan Reels berita selalu dirender 9:16 walau editor menawarkan 4:5 dan 1:1 (temuan baru, belum diperbaiki) |
 | 26 | Preset: gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan | S | Belum |
 | 27 | Audio: volume atau bisukan video sumber, fade, musik latar | B | Belum |
 | 28 | Timeline: snap ke posisi putar, zoom, belah klip, beberapa klip | B | Belum |
 | 29 | Panduan area aman TikTok | K | Belum |
 | 30 | Cari gambar: konteks dari halaman isi; kunci pencarian gambar khusus untuk hasil HD yang lebih stabil | K | Sebagian: pencarian membaca judul dan isi halaman isi; kunci pencarian gambar khusus belum |
+| 35 | Classic White dan Reels berita benar-benar dirender 4:5 dan 1:1 (sekarang tombol rasio hanya mengubah pratinjau; hasil render selalu 1080 × 1920). Ditemukan 13 November saat mengerjakan butir 25; belum ada output produksi yang memakainya | S | Belum |
 
 ### D. Fondasi kode
 
@@ -201,7 +202,7 @@ Status per 13 November 2026 dini hari: 16 butir selesai, 3 sebagian (3, 21, 30),
 |---|---|---|---|
 | 31 | Kontrol tiap template dideklarasikan sebagai daftar kolom, menggantikan rantai `if` per template | B | Belum |
 | 32 | Satu bilah putar, satu timeline, dan satu lapisan seret untuk semua pratinjau | B | Belum |
-| 33 | Satu antrean simpan untuk photo; render selalu menyimpan dulu; Urungkan mencakup halaman dan template | S | Belum |
+| 33 | Satu antrean simpan untuk photo; render selalu menyimpan dulu; Urungkan mencakup halaman dan template | S | Sebagian: render selalu menyimpan dulu di semua desain Reels; satu antrean simpan untuk photo dan render ditolak bila ada halaman yang gagal tersimpan; Urungkan di Reels kini mengembalikan template. Urungkan untuk tambah / hapus / urut halaman masih lewat notifikasi, belum lewat Ctrl+Z |
 | 34 | Komponen lama dipindah ke runes saat disentuh | bertahap | Berjalan saat komponen disentuh |
 
 Kelompok D membuat kelompok B dan C murah: sekarang satu kontrol baru harus ditulis di 5 sampai 13

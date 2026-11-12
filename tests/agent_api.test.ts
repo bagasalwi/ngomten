@@ -50,6 +50,9 @@ describe("token scopes", () => {
     expect(tokens.requiredScope("POST", "/api/outputs/out_1/render")).toBe("render");
     expect(tokens.requiredScope("DELETE", "/api/content/cnt_1")).toBe("delete");
     expect(tokens.requiredScope("DELETE", "/api/content/cnt_1/captions/generations/g1")).toBe("content:write");
+    // Batalkan render: stopping a render needs the same permission as starting one.
+    expect(tokens.requiredScope("DELETE", "/api/outputs/out_1/render")).toBe("render");
+    expect(tokens.requiredScope("POST", "/api/outputs/out_1/duplicate")).toBe("content:write");
     expect(tokens.requiredScope("POST", "/api/outputs/out_1/publish")).toBe("publish");
     expect(tokens.requiredScope("GET", "/api/outputs/out_1/publish")).toBe("publish");
     expect(tokens.requiredScope("POST", "/api/api-tokens")).toBeNull();

@@ -5,7 +5,12 @@ import { forThisMachine, spawnTool, toolPath, type MediaTool } from "@mokusocial
  * With `onProgress`, ffmpeg reports its position (`-progress pipe:1`, every 2 s) and the callback gets
  * the seconds of output written so far; stdout is then read for that only, never kept.
  */
-type RenderProcessOptions = { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void; niceness?: number };
+type RenderProcessOptions = { timeoutMs?: number; maxStdoutBytes?: number; onProgress?: (seconds: number) => void; niceness?: number; signal?: AbortSignal };
+
+/** The person stopped the render ("Batalkan render"): not a failure, nothing to retry. */
+export class RenderCancelledError extends Error {
+  constructor() { super("Render dibatalkan."); this.name = "RenderCancelledError"; }
+}
 
 /**
  * An ffmpeg encode runs on this machine's GPU encoder when it has one (VIDEO_ENCODER, Mokusocial
@@ -17,6 +22,7 @@ export async function runRenderProcess(command: string, args: string[], options:
   try {
     return await runProcess(command, local, options);
   } catch (error) {
+    if (error instanceof RenderCancelledError) throw error;
     console.warn(`[render] GPU encode failed, encoding with x264: ${error instanceof Error ? error.message.slice(-300) : error}`);
     return runProcess(command, args, options);
   }
@@ -26,6 +32,7 @@ function runProcess(command: string, args: string[], options: RenderProcessOptio
   const configuredTimeout = Number(process.env.RENDER_PROCESS_TIMEOUT_MS ?? 30 * 60_000);
   const timeoutMs = options.timeoutMs ?? (Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 30 * 60_000);
   return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) { reject(new RenderCancelledError()); return; }
     const onProgress = options.onProgress;
     // "ffmpeg" / "ffprobe" resolve through the platform layer (FFMPEG_PATH, the desktop app's copy, PATH).
     const binary = command === "ffmpeg" || command === "ffprobe" ? toolPath(command as MediaTool) : command;
@@ -41,6 +48,9 @@ function runProcess(command: string, args: string[], options: RenderProcessOptio
     };
     const timeout = setTimeout(() => stop("timed out"), timeoutMs);
     timeout.unref?.();
+    // Stopped by the person: the process is killed and the caller gets RenderCancelledError.
+    const onAbort = () => { failure ??= new RenderCancelledError(); proc.kill("SIGKILL"); };
+    options.signal?.addEventListener("abort", onAbort, { once: true });
     proc.stdout!.on("data", chunk => {
       if (onProgress) {
         // key=value lines; out_time_us is the output position in microseconds.
@@ -57,9 +67,10 @@ function runProcess(command: string, args: string[], options: RenderProcessOptio
       else stdout += chunk.toString();
     });
     proc.stderr!.on("data", chunk => { stderr = (stderr + chunk.toString()).slice(-16_000); });
-    proc.on("error", error => { clearTimeout(timeout); reject(error); });
+    proc.on("error", error => { clearTimeout(timeout); options.signal?.removeEventListener("abort", onAbort); reject(error); });
     proc.on("close", code => {
       clearTimeout(timeout);
+      options.signal?.removeEventListener("abort", onAbort);
       if (failure) reject(failure);
       else if (code !== 0) reject(new Error(`${command} failed with code ${code}: ${stderr}`));
       else resolve(stdout);

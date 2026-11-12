@@ -114,7 +114,8 @@ export function requiredScope(method: string, pathname: string): ApiScope | null
   if (PUBLISH_PATHS.some((pattern) => pattern.test(path))) return "publish";
   if (verb === "GET" || verb === "HEAD") return "content:read";
   // Deleting a content, an output or a page needs "delete"; other DELETEs (discarding caption options) are edits.
-  if (verb === "DELETE") return /^\/api\/(content|outputs|slides)\/[^/]+$/.test(path) ? "delete" : "content:write";
+  // Starting and stopping a render (DELETE …/render is "Batalkan render") both need "render".
   if (RENDER_PATHS.some((pattern) => pattern.test(path))) return "render";
+  if (verb === "DELETE") return /^\/api\/(content|outputs|slides)\/[^/]+$/.test(path) ? "delete" : "content:write";
   return "content:write";
 }
