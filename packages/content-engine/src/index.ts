@@ -26,6 +26,7 @@ export * from "./workspaces";
 export * from "./render-leases";
 export * from "./caption-sync";
 export * from "./caption-choice";
+export * from "./image-credit";
 export * from "./content-type";
 export * from "./weekly-releases";
 export * from "./content-title";

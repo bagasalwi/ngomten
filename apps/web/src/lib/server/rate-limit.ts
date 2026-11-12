@@ -67,6 +67,10 @@ export const LIMITS = {
   aiAssist: { windowMs: 60 * 60_000, max: 40 },
   /** Instagram music search: 30 per 10 minutes per person (each is an Instagram request). */
   musicSearch: { windowMs: 10 * 60_000, max: 30 },
+  /** "Cari gambar": 60 searches per hour per person (each is one web search, the first also one AI call). */
+  imageSearch: { windowMs: 60 * 60_000, max: 60 },
+  /** Pictures taken from a search into a content: 120 per hour per person. */
+  imageImport: { windowMs: 60 * 60_000, max: 120 },
 } satisfies Record<string, RateLimit>;
 
 /** The editor's AI helpers, per person and helper: an Indonesian message once the hour is used up, else null. */

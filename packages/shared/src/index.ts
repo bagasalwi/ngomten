@@ -8,6 +8,7 @@ export * from "./timed-text";
 export * from "./timed-tidy";
 export * from "./output-cover";
 export * from "./site-name";
+export * from "./image-search";
 export * from "./content-brief";
 export * from "./ai-chat";
 export * from "./well-formed";

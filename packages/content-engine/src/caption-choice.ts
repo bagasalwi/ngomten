@@ -16,6 +16,7 @@ import {
   type StoredCaptionVariant,
 } from "@mokusocial/caption-engine";
 import { captionSyncedConfig } from "./caption-sync";
+import { creditCaptionRow } from "./image-credit";
 import { aiTitleUpdate, syncContentTitle } from "./content-title";
 import { applyIdentityBadge, suggestWorkKind } from "./content-type";
 import { workspaceBrand, workspaceIdForContent } from "./workspaces";
@@ -46,6 +47,8 @@ export async function saveCurrentCaption(
   sync: { headline?: string | null; copyright?: string | null },
   afterInsert?: (tx: typeof db) => Promise<void>,
 ): Promise<void> {
+  // "Sumber gambar": the caption credits the web pictures the designs already use (image-credit.ts).
+  await creditCaptionRow(content.id, caption).catch((cause) => console.warn("[caption-choice] image credit not added:", cause));
   // One transaction: a failure after the caption is written must not leave it behind, or every
   // retry adds another copy of the same caption.
   await db.transaction(async (tx) => {

@@ -118,6 +118,23 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 0–100 sebagai titik fokus potongan, bawaan 50/50). `fade` memudar saat muncul/hilang, `slide: true` masuk dari bawah (60 px selama
 0,35 detik). Satuan piksel ekspor 1080 × 1920.
 
+### Cari gambar di web
+```bash
+# Gambar untuk sebuah halaman. Tanpa "query", AI menyusun kata kuncinya dari title/subtitle halaman dan isi konten.
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"query":"Batman #134 2023 Bruce Wayne loses hand comic panel"}' "$MOKU/content/$ID/image-search"
+# → { query, byAI, images: [{ id, url, description, pageUrl, pageTitle, site }] }
+# Ambil satu gambar ke konten (server mengunduhnya; maksimal 20 MB; JPG, PNG, atau WebP)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url":"https://…/gambar.jpg","pageUrl":"https://…/artikel","title":"Judul halaman"}' "$MOKU/content/$ID/assets/web"
+# → 201 { asset, reused }. Pasang di halaman: PATCH /api/slides/:slideId {"content":{…,"image":"<asset.id>"}}
+```
+`description` adalah apa yang dilihat AI mesin pencari di gambar itu. Situs yang menolak unduhan otomatis dijawab 422
+dengan pesan; Mokusocial tidak menyamar sebagai browser. Begitu gambar dari web dipakai di sebuah halaman, caption
+aktif mendapat baris `Sumber gambar: <situs>` sebagai baris Hak cipta terakhir (jawaban PATCH slide membawa `caption`
+bila baris itu berubah). Baris itu mengikuti gambar yang dipakai; setelah diubah atau dihapus manual, ia dibiarkan
+sampai gambar web lain dipakai. Batas: 60 pencarian dan 120 pengambilan gambar per jam per orang.
+
 ### Potong video di Reels Card
 `config.mediaTrimStart` (detik, default 0) dan `config.mediaTrimEnd` (detik, atau `null` = sampai akhir) memilih bagian video
 yang dipakai; hasil render = bagian itu saja (paling pendek 0,5 detik). Detik kartu (`cardStartSeconds`) dan sisipan tetap

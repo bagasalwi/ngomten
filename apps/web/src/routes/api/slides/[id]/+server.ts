@@ -2,11 +2,14 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireWorkspace, slideInWorkspace } from "$lib/server/workspace";
 import { db, schema } from "@mokusocial/database";
-import { contentEngine, syncContentTitle } from "@mokusocial/content-engine";
+import { contentEngine, syncContentTitle, syncImageCredit } from "@mokusocial/content-engine";
 import { TRACKED_SLIDE_FIELDS, changedFields, recordChange } from "$lib/server/audit-trail";
 import { actorOf } from "$lib/server/actor";
 import { eq } from "drizzle-orm";
 import { RANKING_LIST_ID, validateEditorialStyleOverrides, validateRankingContent, validateSlideImageReferences } from "@mokusocial/template-engine";
+
+/** The images a page holds (asset ids in its slots), to tell when its pictures changed. */
+const pageImages = (content: unknown) => (JSON.stringify(content ?? {}).match(/ast_[A-Za-z0-9_]+/g) ?? []).sort().join(" ");
 
 /** The fields an editor may change; the slide's output and position are server-managed. */
 const EDITABLE_SLIDE_FIELDS = ["content", "styleOverrides", "templateSlideType"] as const;
@@ -48,6 +51,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .update(schema.contentOutputs)
     .set({ status: "ready", updatedAt: new Date() })
     .where(eq(schema.contentOutputs.id, existing.outputId));
+  let creditedCaption: unknown = null;
   // A carousel's first page headline names the content (unless renamed, 0045), and its texts are
   // recorded with their values before and after (Riwayat aktivitas).
   if (body.content !== undefined) {
@@ -57,6 +61,19 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
       const change = changedFields(existing.content, body.content, TRACKED_SLIDE_FIELDS);
       if (change) await recordChange({ contentId: owner.contentId, eventType: "slide.fields_changed", target: `slide:${params.id}`, actor: actorOf(locals), ...change, extra: { outputId: existing.outputId, slideId: params.id } })
         .catch((cause) => console.warn("[slides] change not recorded:", cause));
+      // "Sumber gambar": when the page's pictures changed, the current caption credits the web
+      // pictures the designs use now (Cari gambar; content-engine/image-credit.ts).
+      if (pageImages(existing.content) !== pageImages(body.content)) {
+        const credit = await syncImageCredit(owner.contentId).catch((cause) => { console.warn("[slides] image credit not synced:", cause); return null; });
+        if (credit) {
+          creditedCaption = credit.caption;
+          await recordChange({
+            contentId: owner.contentId, eventType: "caption.text_changed", target: `caption:${credit.caption.id}`, actor: actorOf(locals), extra: { captionId: credit.caption.id, reason: "image-credit" },
+            before: { renderedContent: credit.before.renderedContent, structuredContent: credit.before.structuredContent },
+            after: { renderedContent: credit.caption.renderedContent, structuredContent: credit.caption.structuredContent },
+          }).catch((cause) => console.warn("[slides] caption change not recorded:", cause));
+        }
+      }
     }
   }
 
@@ -65,7 +82,8 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .from(schema.carouselSlides)
     .where(eq(schema.carouselSlides.id, params.id));
 
-  return json({ slide: updated });
+  // `caption`: the current caption, when this save changed its "Sumber gambar" line.
+  return json({ slide: updated, ...(creditedCaption ? { caption: creditedCaption } : {}) });
 };
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {

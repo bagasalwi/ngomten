@@ -20,6 +20,8 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
+  import { findWebImages, importWebImage } from "$lib/image-search";
+  import type { FoundImage } from "@mokusocial/shared";
   import TitleField from "./editor/TitleField.svelte";
   import { titleIdeasFor } from "$lib/title-ideas";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
@@ -426,6 +428,9 @@
         body: JSON.stringify({ content: nextContent }),
       });
       if (!response.ok) throw new Error("Gagal menyimpan isi slide");
+      // The save changed the caption's "Sumber gambar" line (a web picture was put in or taken out).
+      const saved = await response.json().catch(() => null);
+      if (saved?.caption?.id) data = { ...data, captions: (data.captions || []).map((caption: any) => caption.id === saved.caption.id ? saved.caption : caption) };
     });
     try {
       await slideContentSave;
@@ -991,6 +996,17 @@
     data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
     await pickAsset(asset.id);
   }
+
+  // "Cari gambar dengan AI": pictures from the web for the open page (its title and the line under
+  // it are what the AI reads first). The picked one joins the content's images and fills the slot.
+  const imageSearch = {
+    find: (query: string | null) => findWebImages(output.contentId, { query: query || undefined, title: String(currentSlide?.content?.title || ""), subtitle: String(currentSlide?.content?.subtitle || "") }),
+    use: async (image: FoundImage) => {
+      const asset = await importWebImage(output.contentId, image);
+      data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+      await pickAsset(asset.id);
+    },
+  };
 
   function cropPickerAsset(value: { x: number; y: number }) {
     if (!currentSlide) return;
@@ -1779,6 +1795,7 @@
   onCrop={cropPickerAsset}
   cropAspect={slotAspect(assetPickerSlot)}
   emptyText="Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini."
+  search={imageSearch}
 />
 
 <style>

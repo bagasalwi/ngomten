@@ -1,4 +1,6 @@
 import type { StructuredCaption } from "@mokusocial/shared";
+// By path: the shared index also holds server-only modules, and this file runs in the browser.
+import { isImageCreditLine } from "@mokusocial/shared/src/image-credit";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { cleanEditorialViolations, findEditorialViolations, formatEditorialRetryNote, type EditorialCheck } from "./editorial-rules";
 
@@ -197,7 +199,8 @@ export function parseRenderedCaption(rendered: string, base?: Partial<Structured
         metadata[field] = value.trim() === "TBA" ? "" : value.trim();
       }
       seenMetadata = true;
-    } else if (lines.every((item) => item.startsWith("©"))) {
+    } else if (lines.every((item) => item.startsWith("©") || isImageCreditLine(item))) {
+      // "Sumber gambar: …" (a picture found with Cari gambar) is kept with the hak cipta lines.
       copyright.push(...lines);
     } else if (knownDisclaimer && block === knownDisclaimer) {
       foundDisclaimer = block;
