@@ -66,6 +66,13 @@ const DEFAULT_CONTEXT = "Kabar budaya pop terbaru";
 /** Hashtags per caption: five is the house rule; up to eight when a kind asks for more (an artist's Japanese name, a campaign tag). */
 export const HASHTAG_MIN = 5;
 export const HASHTAG_MAX = 8;
+/** A "#word" in the model's text. One that goes on with a hyphen ("#C-56") is an issue code, not a tag. */
+const HASHTAG_IN_TEXT = /(?:^|\s)#[\p{L}\p{N}_]+(?![\p{L}\p{N}_-])/gu;
+/**
+ * A hashtag has a letter and at least two characters: "#36", "#0" and "#c" are a comic's issue
+ * numbers the body mentions ("The Amazing Spider-Man #36"), which used to lead the tags (12 Nov 2026).
+ */
+export const isHashtag = (tag: string): boolean => /^#[\p{L}\p{N}_]{2,}$/u.test(tag) && /\p{L}/u.test(tag);
 export * from "./facts";
 export * from "./research";
 export * from "./tags";
@@ -848,7 +855,11 @@ export class CaptionEngine {
       if (preset) facts = { ...facts, copyright: [{ value: preset.copyright, source: "franchise_preset", confidence: 1 }] };
     }
 
-    const editorialFallback = buildEditorialFallback(facts.entityType, researchTitle);
+    // The data block's title when no source knows the work: the one Identitas or the reference
+    // names (the hint). The content's own name is not one: it is a headline, a template's or a
+    // file's name (12 Nov 2026: 39 captions in three weeks, none named a work). It stays a query
+    // for the lookups above, and is written when one of them or the source text confirms it.
+    const editorialFallback = buildEditorialFallback(facts.entityType, usableFact(facts.title) ?? hintTitle);
     const fill: MetadataFillOptions = { research: researchFacts, fallback: editorialFallback, franchises, workTitles: [hintTitle], kind: work.kind };
     // The badge follows the kind (a detected music news gets "Music" too; Identitas can change it).
     const badgeKind = work.kind ?? facts.entityType;
@@ -1245,8 +1256,8 @@ export class CaptionEngine {
     if (!headline) headline = "KABAR KULTUR TERKINI";
 
     // 2. Hashtags: 5 to 8, lowercase; Japanese and Korean letters count (#ミレイ for an artist's name).
-    const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(/(?:^|\s)#[\p{L}\p{N}_]+/gu) || [];
-    let hashtags = [...new Set(rawTags.map((t) => t.trim().toLowerCase()))];
+    const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(HASHTAG_IN_TEXT) || [];
+    let hashtags = [...new Set(rawTags.map((t) => t.trim().toLowerCase()))].filter(isHashtag);
     // Filler when the model wrote fewer than 5: the kind's tags (music: #jpop #musikjepang …), then
     // the workspace's own tag (Mokultur: #mokultur), then the house tags.
     const kindTags = options.kindTags?.length ? options.kindTags : ["#anime", "#popculture"];

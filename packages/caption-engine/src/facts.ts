@@ -224,10 +224,11 @@ export function looksLikeFilename(value: string): boolean {
 }
 
 /**
- * What a caption writes for fields no source fills: the input title (the content's title or query)
- * when there is one, and nothing else. Unknown studio, genre, release and copyright are left out of
- * the caption (the renderer drops empty data lines) instead of "Tidak terverifikasi" or "Belum
- * diumumkan", which read as statements about the work (7 Nov 2026).
+ * What a caption writes for fields no source fills: the input title (the work Identitas or the
+ * reference names; the engine does not pass the content's own name, which is a headline or a
+ * template's name, 12 Nov 2026) when there is one, and nothing else. Unknown studio, genre, release
+ * and copyright are left out of the caption (the renderer drops empty data lines) instead of
+ * "Tidak terverifikasi" or "Belum diumumkan", which read as statements about the work (7 Nov 2026).
  */
 export function buildEditorialFallback(_entityType?: EntityType, inputTitle?: string | null): EditorialFallback {
   const title = sanitizeInputTitle(inputTitle);

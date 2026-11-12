@@ -101,6 +101,9 @@ mengikuti jenisnya (Anime, Film, Series, Music, Game). Tanpa Identitas, jenisnya
 (konser/tur → music, PS5/Steam → game, …) untuk prompt saja; hasilnya tercatat di `generationMetadata.workKind`
 (`{ id, source: "identity" | "detected" }`). Preset per jenis (cara menulis, hashtag pengisi) diubah di Profil caption
 atau `PUT /api/caption-rules` dengan `{"kinds":{"music":{"guidance":"…","hashtags":["#jpop"]}}}`.
+Baris `Anime/Film:` hanya ditulis bila judul karyanya diketahui dari Identitas, referensi, pencarian, atau teks
+sumber; nama konten sendiri (headline, nama template) tidak pernah dipakai sebagai judul karya. Nomor edisi yang
+disebut di body (`#36`, `#C-56`) bukan hashtag: hashtag harus punya huruf dan minimal dua karakter.
 
 ### Sisipan gambar di Reels Card
 Reels Card (`layoutStyle` `mokultur-reels-card`) bisa menampilkan foto di atas video pada detik tertentu:
