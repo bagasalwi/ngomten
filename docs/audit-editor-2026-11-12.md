@@ -148,7 +148,7 @@ Dari 222 render, 16 gagal, semuanya karena bug hari ini yang sudah diperbaiki.
 
 Ukuran: K = kecil (jam), S = sedang (satu sampai dua hari), B = besar (beberapa hari).
 
-Status per 12 November 2026 malam: 12 butir selesai, 5 sebagian, 15 belum; nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu. Berikutnya: nomor 19.
+Status per 12 November 2026 malam: 13 butir selesai, 5 sebagian, 14 belum; nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu.
 
 ### A. Perbaikan cepat
 
@@ -182,7 +182,7 @@ Status per 12 November 2026 malam: 12 butir selesai, 5 sebagian, 15 belum; nomor
 
 | # | Rekomendasi | Ukuran | Status |
 |---|---|---|---|
-| 19 | Potong video dan timeline di Classic White Reels | B | Belum (berikutnya) |
+| 19 | Potong video dan timeline di Classic White Reels | B | Selesai (render potongan diuji di produksi: 7,5 detik sesuai) |
 | 20 | Pintasan keyboard editor (Spasi, J/K/L, panah per frame, Ctrl+B, Delete) dan daftarnya di bantuan | S | Selesai (Spasi/K, panah, J/L, Home, Ctrl+B; Delete untuk klip belum) |
 | 21 | Klik teks di pratinjau langsung memfokuskan kolomnya; ketik di pratinjau sebagai langkah berikutnya | S | Sebagian: klik teks di pratinjau memfokuskan kolomnya; mengetik langsung di pratinjau belum |
 | 22 | Judul, Sumber, dan Kategori dalam satu panel ringkas | S | Selesai untuk Reels (panel Judul memuat Kategori dan Sumber) |
