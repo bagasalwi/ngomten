@@ -1,5 +1,5 @@
 import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
-import { reelsCardRange } from "@mokusocial/template-engine";
+import { reelsCardRange, videoTrimInputArgs, videoTrimOutputArgs, videoTrimRange } from "@mokusocial/template-engine";
 import { isReelsCard, resolveReelsCard, validateReelsCard, isMusicLyrics, resolveMusicLyrics, validateMusicLyrics } from "@mokusocial/template-engine";
 import { captureMusicLyrics, musicLyricsDuration, prepareMusicLyricsRender } from "./music-lyrics";
 import { isMusicLayout, resolveMusicLayout, validateMusicLayout } from "@mokusocial/template-engine";
@@ -171,7 +171,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   let reelsSecondaryInput: string | null = null;
   let isVideoMedia = false;
   let mediaDuration = 5;
-  // Reels Card Potong video: where the kept part starts in the source video (set when the media is probed).
+  // Potong video (Reels Card; Classic White and the news layouts): where the kept part starts in the source video (set when the media is probed).
   let reelsSourceStart = 0;
 
   try {
@@ -396,8 +396,18 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         args = reelsDesignFfmpegArgs({ input: tmpMediaInput!, secondary: reelsSecondaryInput }, reelsCapture!, tmpOut, config, reelsPlan!, exportCrf, exportPreset);
       } else if (tmpMediaInput) {
         if (isVideoMedia) {
+          // Potong video (Classic White and the news layouts): the kept part of the source video.
+          // An untrimmed video adds no option, so its command stays what it always was.
+          let trim = videoTrimRange(null, 0);
+          if (Number(rawConfig.mediaTrimStart) > 0 || typeof rawConfig.mediaTrimEnd === "number") {
+            const trimProbe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", tmpMediaInput!], { timeoutMs: 30_000 }));
+            const sourceDuration = Number(trimProbe.streams?.[0]?.duration || trimProbe.format?.duration);
+            trim = videoTrimRange(rawConfig, Number.isFinite(sourceDuration) ? sourceDuration : 0);
+            // Subtitle times are the source video's: they shift with the cut, like Reels Card's.
+            if (trim.trimmed) { reelsSourceStart = trim.start; mediaDuration = trim.duration; }
+          }
           // Input 0: Video
-          args.push("-i", tmpMediaInput);
+          args.push(...videoTrimInputArgs(trim), "-i", tmpMediaInput);
           // Input 1: Transparent Overlay
           args.push("-i", tmpOverlayPng);
 
@@ -449,6 +459,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
             "aac",
             "-b:a",
             "192k",
+            ...videoTrimOutputArgs(trim),
             "-shortest",
             "-movflags",
             "+faststart",

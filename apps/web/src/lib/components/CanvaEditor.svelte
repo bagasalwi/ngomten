@@ -12,6 +12,9 @@
   import ReelsTrimControls from "./ReelsTrimControls.svelte";
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
+  import ReelsTimeline from "./ReelsTimeline.svelte";
+  import { videoTrimRange } from "@mokusocial/template-engine";
+  import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@mokusocial/template-engine";
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
   import MusicLyricsControls from "./MusicLyricsControls.svelte";
@@ -600,6 +603,39 @@
   let cwLive: Record<string, number> = {};
   $: cw = { ...config, ...cwLive };
   $: isClassicWhite = config.layoutStyle === "mokultur-white";
+  // --- Potong video in Classic White (12 Nov 2026): the kept part of the source video. The preview
+  // plays only that part, the timeline under it drags its ends, the render cuts the same seconds.
+  $: classicRange = isClassicWhite && isVideo && classicDuration > 0 ? videoTrimRange(config, classicDuration) : null;
+  function onClassicTime() {
+    if (!videoEl) return;
+    // Playback stays inside the kept part (and loops there, as the whole video does).
+    if (classicRange?.trimmed && (videoEl.currentTime >= classicRange.end || videoEl.currentTime < classicRange.start - 0.05)) videoEl.currentTime = classicRange.start;
+    classicTime = videoEl.currentTime || 0;
+  }
+  function seekClassic(seconds: number) {
+    if (videoEl) videoEl.currentTime = seconds;
+    classicTime = seconds;
+  }
+  // A new cut while paused: the playhead moves into it.
+  $: if (videoEl && classicRange?.trimmed && videoEl.paused && videoEl.readyState >= 1 && (videoEl.currentTime < classicRange.start - 0.05 || videoEl.currentTime > classicRange.end + 0.05)) seekClassic(classicRange.start);
+  // The trim panel's "Mulai di sini", "Akhiri di sini" and "Lihat" read and move this playhead.
+  $: if (isClassicWhite) reelsPreviewTime.set(classicTime);
+  $: if (isClassicWhite && $reelsPreviewSeek !== null) { seekClassic($reelsPreviewSeek); reelsPreviewSeek.set(null); }
+  // The video's audio wave for the timeline, fetched once per video.
+  let classicPeaks: number[] | null = null, classicPeaksStep = 0.05, classicPeaksFor = "";
+  $: if (isClassicWhite && isVideo && currentAsset?.id && content?.id && classicPeaksFor !== currentAsset.id) loadClassicPeaks(currentAsset.id);
+  async function loadClassicPeaks(assetId: string) {
+    classicPeaksFor = assetId;
+    classicPeaks = null;
+    try {
+      const res = await fetch(`/api/content/${encodeURIComponent(content.id)}/assets/${encodeURIComponent(assetId)}/waveform`);
+      if (!res.ok) return;
+      const body = await res.json();
+      if (classicPeaksFor !== assetId) return;
+      classicPeaks = Array.isArray(body?.peaks) ? body.peaks : null;
+      classicPeaksStep = Number(body?.step) > 0 ? Number(body.step) : 0.05;
+    } catch { /* no wave: the row is drawn plain */ }
+  }
   $: if (!isClassicWhite && Object.keys(cwLive).length) cwLive = {};
   $: cwMedia = classicWhiteMediaBox(cw);
   $: cwSelected = isClassicWhite ? $classicWhiteSelection : null;
@@ -1386,6 +1422,11 @@
           {/if}
         </section>
 
+        <!-- Potong video (Classic White): the part of the source video the reel uses. -->
+        {#if isClassicWhite && isVideo && currentAsset}
+          <ReelsTrimControls card={false} value={config} duration={classicDuration || Number(currentAsset?.duration) || 0} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {/if}
+
         <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? playableVideoSrc(currentAsset) : ""} duration={currentAsset?.duration || 0} contentId={content?.id || ""}
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           coverTemplates={coverTemplates} sourceAsset={currentAsset ? { id: currentAsset.id, type: currentAsset.type } : null} contentTitle={content?.title || ""}
@@ -1772,7 +1813,7 @@
                   controls={false}
                   loop
                   on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
-                  on:timeupdate={() => classicTime = videoEl?.currentTime || 0}
+                  on:timeupdate={onClassicTime}
                   on:seeked={() => classicTime = videoEl?.currentTime || 0}
                   on:play={() => (isPlaying = true)}
                   on:pause={() => (isPlaying = false)}
@@ -2214,11 +2255,16 @@
         <div class="classic-scrubber playback-bar">
           <button type="button" on:click={togglePlayVideo} class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={isPlaying ? "Pause" : "Putar Video"} title={isPlaying ? "Pause" : "Putar video"}><Icon name={isPlaying ? "pause" : "play"} size={14} /></button>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Awal video" title="Kembali ke awal video" on:click={() => { if (videoEl) videoEl.currentTime = 0; classicTime = 0; }}><Icon name="refresh" size={14} /></button>
-          <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => { if (videoEl) videoEl.currentTime = e.currentTarget.valueAsNumber; classicTime = e.currentTarget.valueAsNumber; }} /></label>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Awal video" title="Kembali ke awal video" on:click={() => seekClassic(classicRange?.start ?? 0)}><Icon name="refresh" size={14} /></button>
+          <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min={classicRange?.start ?? 0} max={classicRange?.end || classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => seekClassic(e.currentTarget.valueAsNumber)} /></label>
           <!-- Before the video's length is known it says so, not "0.0 / 0.0". -->
-          <output class="playback-bar__time" aria-live="polite">{#if classicDuration > 0}{classicTime.toFixed(1)} / {classicDuration.toFixed(1)} dtk{:else}Memuat video…{/if}</output>
+          <output class="playback-bar__time" aria-live="polite">{#if classicDuration > 0}{Math.max(0, classicTime - (classicRange?.start ?? 0)).toFixed(1)} / {(classicRange?.duration ?? classicDuration).toFixed(1)} dtk{:else}Memuat video…{/if}</output>
         </div>
+        {#if classicRange}
+          <!-- The timeline: the Video row with the kept part and the audio wave; its ends drag the cut. -->
+          <ReelsTimeline clips={[]} sourceDuration={classicDuration} range={classicRange} peaks={classicPeaks} peaksStep={classicPeaksStep} time={classicTime} selected={null} playing={isPlaying}
+            on:seek={(e) => seekClassic(e.detail)} on:trim={(e) => { config = { ...config, ...e.detail }; triggerAutoSave(); }} />
+        {/if}
       {/if}
       {#if cwSelected && cwSelSpec}
         <SelectionBar label={cwSelSpec.label} value={displaySize(cwSelSpec, cwSelValue)} atMin={cwSelValue <= cwSelSpec.min} atMax={cwSelValue >= cwSelSpec.max}

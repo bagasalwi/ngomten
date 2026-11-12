@@ -8,7 +8,7 @@
   import Icon from "./Icon.svelte";
 
   /**
-   * Potong video of a Reels Card: the part of the source video the reel uses, in the video's own
+   * Potong video of a Reels Card or a Classic White reel: the part of the source video the reel uses, in the video's own
    * seconds (Dari / Sampai, or "Sampai akhir video"). "Mulai di sini" / "Akhiri di sini" take the
    * preview's playhead; the video track of the timeline drags the same ends. Card and insert
    * seconds stay the video's, so trimming never moves them. Emits `change` (config).
@@ -16,6 +16,8 @@
   export let value: Record<string, any>;
   /** The source video's length in seconds (0 = unknown, the controls wait). */
   export let duration = 0;
+  /** Reels Card (a card and inserts timed in the video's seconds); false for Classic White, which has neither. */
+  export let card = true;
   const dispatch = createEventDispatcher<{ change: Record<string, any> }>();
   $: c = resolveReelsCard(value);
   $: range = reelsCardRange(c, duration);
@@ -50,7 +52,7 @@
       {#if trimmed}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} data-testid="trim-reset" on:click={() => update({ mediaTrimStart: 0, mediaTrimEnd: null })}><Icon name="refresh" size={13} />Pakai seluruh video</button>{/if}
       <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} title="Lihat awal potongan" on:click={() => reelsPreviewSeek.set(range.start)}><Icon name="eye" size={13} />Lihat</button>
     </div>
-    <p class="text-muted-foreground text-xs">Bagian yang dibuang tampak redup di timeline; tarik ujung klip video di sana untuk memotong. Detik kartu dan sisipan tetap mengikuti detik video.</p>
+    <p class="text-muted-foreground text-xs">Bagian yang dibuang tampak redup di timeline; tarik ujung klip video di sana untuk memotong. {card ? "Detik kartu dan sisipan tetap mengikuti detik video." : "Subtitle ikut bergeser mengikuti potongan."}</p>
   {:else}
     <p class="text-muted-foreground text-xs">Potong video tersedia setelah durasi video terbaca (pilih video sebagai media utama).</p>
   {/if}

@@ -22,6 +22,7 @@ import { MOKULTUR_TWEET_CARD } from "./tweet-card";
 export * from "./cinema-images";
 import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
+export * from "./video-trim";
 export * from "./timed-text";
 export * from "./music-lyrics";
 export * from "./lyrics-fonts";
