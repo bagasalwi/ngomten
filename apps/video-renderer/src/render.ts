@@ -171,6 +171,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   let reelsSecondaryInput: string | null = null;
   let isVideoMedia = false;
   let mediaDuration = 5;
+  // Reels Card Potong video: where the kept part starts in the source video (set when the media is probed).
+  let reelsSourceStart = 0;
 
   try {
     // 3. Find source media asset for content
@@ -294,9 +296,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     // 4. Generate Pixel-Perfect Transparent Overlay PNG using Playwright
     let layoutCapture: MusicLayoutCapture | null = null;
     let reelsCapture: ReelsDesignCapture | null = null;
-    // Reels Card: one transparent PNG per Sisipan gambar, inputs 3… of the encode; where its video starts (Potong video).
+    // Reels Card: one transparent PNG per Sisipan gambar, inputs 3… of the encode.
     let reelsInsertPngs: string[] = [];
-    let reelsSourceStart = 0;
     let layersCapture: LayersReelCapture | null = null;
     let cleanCapture: CleanReelCapture | null = null;
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
