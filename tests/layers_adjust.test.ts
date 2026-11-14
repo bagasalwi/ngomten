@@ -158,3 +158,132 @@ describe("sizes grow downward, and a summary can be switched off", () => {
     expect(layersReelContent({ subtitle: "Ringkasan", showSubtitle: false }).subtitle).toBe("");
   });
 });
+
+describe("a picture or video made taller: its sides stay, what is below follows", () => {
+  const quote = (extra: ReturnType<typeof makeLayer>[] = []) => doc([
+    makeLayer("backdrop", { x: 0, y: 0, w: 1080, h: 1920 }, "wall"),
+    makeLayer("glass", { group: "Kartu", x: 76, y: 360, w: 928, h: 1120 }, "g"),
+    makeLayer("video", { group: "Kartu", x: 126, y: 410, w: 828, h: 466, radius: 44 }, "v"),
+    makeLayer("text", { group: "Kartu", text: "“", x: 126, y: 910, w: 160, h: 96, size: 190 }, "q"),
+    makeLayer("text", { group: "Kartu", bind: "title", x: 126, y: 1006, w: 828, h: 318, size: 70 }, "t"),
+    makeLayer("text", { group: "Kartu", bind: "source", x: 126, y: 1354, w: 828, h: 44, size: 34 }, "s"),
+    makeLayer("glass", { group: "Logo", x: 370, y: 210, w: 340, h: 96 }, "cap"),
+    makeLayer("logo", { group: "Logo", x: 400, y: 236, w: 280, h: 44 }, "l"),
+    ...extra,
+  ], "9:16");
+  const box = (d: LayerDoc, id: string) => { const l = d.layers.find((item) => item.id === id)!; return [l.x, l.y, l.w, l.h]; };
+
+  test("the video grows downward only: same sides, same top, same corners and type sizes", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const next = stretchLayer(quote(), "", "v", 699);
+    expect(box(next, "v")).toEqual([126, 410, 828, 699]);
+    expect(next.layers.find((l) => l.id === "v")!.radius).toBe(44);
+    expect(next.layers.find((l) => l.id === "t")!.size).toBe(70);
+  });
+  test("the texts under it move down by what it grew, and the card it sits on grows by the same", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const next = stretchLayer(quote(), "", "v", 699);
+    expect(box(next, "q")).toEqual([126, 1143, 160, 96]);
+    expect(box(next, "t")).toEqual([126, 1239, 828, 318]);
+    expect(box(next, "s")).toEqual([126, 1587, 828, 44]);
+    expect(box(next, "g")).toEqual([76, 360, 928, 1353]);
+  });
+  test("what is above it and what covers the canvas stay where they are", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const next = stretchLayer(quote(), "", "v", 699);
+    expect(box(next, "cap")).toEqual([370, 210, 340, 96]);
+    expect(box(next, "l")).toEqual([400, 236, 280, 44]);
+    expect(box(next, "wall")).toEqual([0, 0, 1080, 1920]);
+  });
+  test("made shorter, everything under it comes up and the card shrinks", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const next = stretchLayer(quote(), "", "v", 233);
+    expect(box(next, "v")).toEqual([126, 410, 828, 233]);
+    expect(box(next, "t")).toEqual([126, 773, 828, 318]);
+    expect(box(next, "g")).toEqual([76, 360, 928, 887]);
+  });
+  test("a part under the card moves down with the card's lower edge", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const next = stretchLayer(quote([makeLayer("text", { group: "Bawah", text: "Catatan", x: 126, y: 1520, w: 828, h: 60 }, "note")]), "", "v", 566);
+    expect(box(next, "note")).toEqual([126, 1620, 828, 60]);
+  });
+  test("what lies on the video keeps its place against the nearer edge: low on it moves down, high on it stays", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const next = stretchLayer(quote([
+      makeLayer("badge", { group: "Kartu", x: 150, y: 430, w: 200, h: 60 }, "high"),
+      makeLayer("badge", { group: "Kartu", x: 150, y: 796, w: 200, h: 60 }, "low"),
+    ]), "", "v", 566);
+    expect(box(next, "high")).toEqual([150, 430, 200, 60]);
+    expect(box(next, "low")).toEqual([150, 896, 200, 60]);
+  });
+  test("nothing is pushed out of the frame: it grows only as far as there is room below", async () => {
+    const { layerStretchRoom, stretchLayer } = await import("../packages/template-engine/src");
+    const tight = quote([makeLayer("footer", { group: "Bawah", x: 0, y: 1800, w: 1080, h: 60 }, "f")]);
+    expect(layerStretchRoom(quote(), "", "v")).toBe(440);
+    expect(layerStretchRoom(tight, "", "v")).toBe(60);
+    const next = stretchLayer(tight, "", "v", 699);
+    expect(box(next, "v")).toEqual([126, 410, 828, 526]);
+    expect(box(next, "f")).toEqual([0, 1860, 1080, 60]);
+    expect(box(next, "g")).toEqual([76, 360, 928, 1180]);
+  });
+  test("a card beside it is left alone", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const two = doc([
+      makeLayer("glass", { group: "Kiri", x: 56, y: 300, w: 471, h: 700 }, "lg"),
+      makeLayer("image", { group: "Kiri", x: 86, y: 330, w: 411, h: 300 }, "lp"),
+      makeLayer("text", { group: "Kiri", text: "Kiri", x: 86, y: 660, w: 411, h: 300 }, "lt"),
+      makeLayer("glass", { group: "Kanan", x: 553, y: 300, w: 471, h: 700 }, "rg"),
+      makeLayer("image", { group: "Kanan", bind: "secondaryImage", x: 583, y: 330, w: 411, h: 300 }, "rp"),
+      makeLayer("text", { group: "Kanan", text: "Kanan", x: 583, y: 660, w: 411, h: 300 }, "rt"),
+    ]);
+    const next = stretchLayer(two, "", "lp", 400);
+    expect(box(next, "lg")).toEqual([56, 300, 471, 800]);
+    expect(box(next, "lt")).toEqual([86, 760, 411, 300]);
+    expect(box(next, "rg")).toEqual([553, 300, 471, 700]);
+    expect(box(next, "rp")).toEqual([583, 330, 411, 300]);
+    expect(box(next, "rt")).toEqual([583, 660, 411, 300]);
+  });
+  test("a shadow or frame set a little off the picture grows with it instead of sliding away", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const panel = doc([
+      makeLayer("rect", { group: "Panel", name: "Bayangan", x: 78, y: 308, w: 960, h: 740 }, "shadow"),
+      makeLayer("video", { group: "Panel", x: 60, y: 290, w: 960, h: 740 }, "v"),
+      makeLayer("rect", { group: "Panel", name: "Garis", x: 60, y: 290, w: 960, h: 740 }, "line"),
+    ], "9:16");
+    const next = stretchLayer(panel, "", "v", 840);
+    expect(box(next, "shadow")).toEqual([78, 308, 960, 840]);
+    expect(box(next, "line")).toEqual([60, 290, 960, 840]);
+  });
+  test("another part that lies low on the video moves down as a whole, never split", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const player = doc([
+      makeLayer("video", { group: "Sampul", x: 90, y: 340, w: 900, h: 900 }, "v"),
+      makeLayer("glass", { group: "Pemutar", x: 56, y: 1150, w: 968, h: 330 }, "bar"),
+      makeLayer("text", { group: "Pemutar", bind: "title", x: 108, y: 1184, w: 864, h: 112 }, "t"),
+      makeLayer("text", { group: "Pemutar", bind: "subtitle", x: 108, y: 1300, w: 864, h: 40 }, "s"),
+      makeLayer("logo", { group: "Logo", x: 400, y: 236, w: 280, h: 44 }, "l"),
+    ], "9:16");
+    const next = stretchLayer(player, "", "v", 1000);
+    expect([box(next, "bar")[1], box(next, "t")[1], box(next, "s")[1]]).toEqual([1250, 1284, 1400]);
+    expect(box(next, "bar")[3]).toBe(330);
+    expect(box(next, "l")).toEqual([400, 236, 280, 44]);
+  });
+  test("a design without named parts behaves the same: the pane under the video is found by position", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const plain = doc([
+      makeLayer("glass", { x: 76, y: 360, w: 928, h: 1120 }, "g"),
+      makeLayer("video", { x: 126, y: 410, w: 828, h: 466 }, "v"),
+      makeLayer("text", { bind: "title", x: 126, y: 1006, w: 828, h: 318 }, "t"),
+    ], "9:16");
+    const next = stretchLayer(plain, "", "v", 566);
+    expect(box(next, "g")).toEqual([76, 360, 928, 1220]);
+    expect(box(next, "t")).toEqual([126, 1106, 828, 318]);
+  });
+  test("the original document is never changed, and an unknown layer changes nothing", async () => {
+    const { stretchLayer } = await import("../packages/template-engine/src");
+    const original = quote(), before = JSON.stringify(original);
+    stretchLayer(original, "", "v", 699);
+    expect(JSON.stringify(original)).toBe(before);
+    expect(stretchLayer(original, "", "nope", 699)).toBe(original);
+  });
+});

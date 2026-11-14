@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layersOfTask, moveLayers, partOfLayer, patchLayers, scaleLayers,
+    LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerStretchRoom, layersOfTask, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
     type Layer, type LayerDoc,
   } from "@mokusocial/template-engine";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
@@ -29,14 +29,33 @@
   const layers = $derived(layersOfTask(doc, pageId, task));
   const baseLayers = $derived(base ? layerDocPage(base, pageId).layers : []);
   /** Sizes as first seen, for designs without a template to compare with (a plain cache: reading it must not redraw). */
-  const firstSeen = new Map<string, number>();
-  const baseWidth = (l: Layer) => {
-    const original = baseLayers.find((item) => item.id === l.id && item.type === l.type)?.w;
-    if (original) return original;
-    if (!firstSeen.has(l.id)) firstSeen.set(l.id, l.w);
+  const firstSeen = new Map<string, { w: number; h: number; radius: number }>();
+  const baseBox = (l: Layer) => {
+    const original = baseLayers.find((item) => item.id === l.id && item.type === l.type);
+    if (original && original.w > 0 && original.h > 0) return original;
+    if (!firstSeen.has(l.id)) firstSeen.set(l.id, { w: l.w, h: l.h, radius: l.radius });
     return firstSeen.get(l.id)!;
   };
-  const percent = (l: Layer) => Math.round((l.w / baseWidth(l)) * 100);
+  /**
+   * A photo or the video in a box of its own is sized by its height alone (Tinggi); every other
+   * element, and a picture that fills the frame, as a whole (Ukuran).
+   */
+  const isMedia = (l: Layer) => (l.type === "video" || l.type === "image") && !(l.w >= size.width * .95 && l.h >= size.height * .95);
+  /**
+   * The document with a photo or video that was once enlarged as a whole (wider than its place in
+   * the card) put back to the template's width and corners, so its height can be set from there.
+   */
+  const settled = (l: Layer): LayerDoc => {
+    const b = baseBox(l);
+    if (l.w === b.w || Math.abs((l.w / l.h) / (b.w / b.h) - 1) > .03) return doc;
+    return patchLayers(doc, pageId, [l.id], { x: Math.round(l.x + (l.w - b.w) / 2), w: b.w, h: b.h, radius: b.radius });
+  };
+  const percent = (l: Layer) => Math.round(isMedia(l) ? (l.h / baseBox(l).h) * 100 : (l.w / baseBox(l).w) * 100);
+  /** How far Tinggi can go: 150%, or less where what is below the picture would leave the frame. */
+  const tallest = (l: Layer) => {
+    const from = settled(l), now = layerDocPage(from, pageId).layers.find((item) => item.id === l.id) ?? l;
+    return Math.max(50, Math.min(150, Math.floor(((now.h + layerStretchRoom(from, pageId, l.id)) / baseBox(l).h) * 100)));
+  };
 
   /**
    * Which element's block is open: what the person opened or closed by hand since the last click
@@ -50,9 +69,11 @@
   const idsFor = (l: Layer) => (l.type === "glass" && !alone[l.id] ? partOfLayer(doc, pageId, l.id) : [l.id]);
   const withContent = (l: Layer) => l.type === "glass" && partOfLayer(doc, pageId, l.id).length > 1;
 
-  // Ukuran keeps the element's top edge and its middle: it grows downward, as the video does in Classic White.
+  // Ukuran keeps the element's top edge and its middle: it grows downward. Tinggi (photos, the video) changes
+  // the height alone, as the video box does in Classic White: the texts under it and its card follow.
   const move = (l: Layer, axis: "x" | "y", to: number) => onchange(moveLayers(doc, pageId, idsFor(l), axis === "x" ? to - l.x : 0, axis === "y" ? to - l.y : 0));
-  const resize = (l: Layer, to: number) => { const target = (baseWidth(l) * to) / 100; if (l.w > 0 && target > 0) onchange(scaleLayers(doc, pageId, idsFor(l), target / l.w, "top")); };
+  const resize = (l: Layer, to: number) => { const target = (baseBox(l).w * to) / 100; if (l.w > 0 && target > 0) onchange(scaleLayers(doc, pageId, idsFor(l), target / l.w, "top")); };
+  const stretch = (l: Layer, to: number) => { const next = stretchLayer(settled(l), pageId, l.id, (baseBox(l).h * to) / 100); if (next !== doc) onchange(next); };
   const patch = (l: Layer, change: Partial<Layer>) => onchange(patchLayers(doc, pageId, [l.id], change));
   const hex = (value: string, fallback: string) => (/^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : fallback);
   const dark = (fill: string) => { const v = hex(fill, "#FFFFFF"); return (parseInt(v.slice(1, 3), 16) * 299 + parseInt(v.slice(3, 5), 16) * 587 + parseInt(v.slice(5, 7), 16) * 114) / 255000 < .45; };
@@ -75,7 +96,14 @@
               <span class="ins-label-row"><span>Kiri / kanan</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(l.x)} px</span></span>
               <input type="range" class={ui.range} min={-Math.round(l.w / 2)} max={Math.round(size.width - l.w / 2)} step="2" value={l.x} oninput={(e) => move(l, "x", number(e))} aria-label="Kiri / kanan {l.name}" />
             </label>
-            {#if l.type !== "text"}
+            {#if isMedia(l)}
+              {@const most = tallest(l)}
+              <label class="ins-label">
+                <span class="ins-label-row"><span>Tinggi</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{percent(l)}%</span></span>
+                <input type="range" class={ui.range} min="50" max={most} step="1" value={Math.min(most, Math.max(50, percent(l)))} oninput={(e) => stretch(l, number(e))} aria-label="Tinggi {l.name}" />
+              </label>
+              <p class={ui.hint}>Bertambah ke bawah, lebarnya tetap. Teks dan kartu di bawahnya ikut turun.{most < 150 ? ` Batasnya ${most}%: lebih dari itu, isi di bawahnya keluar dari bingkai. Naikkan kartunya dulu kalau perlu lebih tinggi.` : ""}</p>
+            {:else if l.type !== "text"}
               <label class="ins-label">
                 <span class="ins-label-row"><span>Ukuran</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{percent(l)}%</span></span>
                 <input type="range" class={ui.range} min="50" max="150" step="1" value={Math.min(150, Math.max(50, percent(l)))} oninput={(e) => resize(l, number(e))} aria-label="Ukuran {l.name}" />

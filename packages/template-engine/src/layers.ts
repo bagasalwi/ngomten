@@ -402,6 +402,64 @@ export function partOfLayer(doc: LayerDoc, pageId: unknown, layerId: string): st
   return layerGroups(doc, pageId).find((g) => g.ids.includes(layerId))?.ids ?? [layerId];
 }
 
+/**
+ * What a change of one layer's height takes along (`stretchLayer`). Within the layer's part: a
+ * pane or shape behind or around it (one that spans most of its height) grows with it, what
+ * starts below it moves, and what lies on it keeps its place against the nearer edge (low on it
+ * moves, high on it stays). Other parts move as a whole: those that start on its lower half, and,
+ * when the part's lower edge moves, all that start below its middle. Layers that cover the canvas never do.
+ */
+function stretchPlan(doc: LayerDoc, pageId: unknown, layerId: string): { target: Layer; grow: Set<string>; shift: Set<string>; room: number } | null {
+  const size = layerDocSize(doc);
+  const layers = layerDocPage(doc, pageId).layers;
+  const target = layers.find((l) => l.id === layerId);
+  if (!target) return null;
+  const covers = (l: Layer) => l.type === "backdrop" || (l.w >= size.width * .95 && l.h >= size.height * .95);
+  const parts = layerGroups(doc, pageId);
+  const own = new Set(parts.find((g) => g.ids.includes(layerId))?.ids ?? [layerId]);
+  const top = target.y, bottom = target.y + target.h, middle = top + target.h / 2, centre = target.x + target.w / 2;
+  const grow = new Set<string>(), shift = new Set<string>();
+  const others = layers.filter((l) => l.id !== layerId && !covers(l));
+  for (const l of others.filter((item) => own.has(item.id))) {
+    const shared = Math.min(bottom, l.y + l.h) - Math.max(top, l.y);
+    if (l.y >= bottom - 1) shift.add(l.id);
+    else if (["glass", "rect", "ellipse", "image"].includes(l.type) && shared >= target.h * .8 && l.x <= centre && l.x + l.w >= centre) grow.add(l.id);
+    else if (shared > 0 && l.y + l.h / 2 > middle) shift.add(l.id);
+  }
+  const members = layers.filter((l) => l.id === layerId || (own.has(l.id) && !covers(l)));
+  const partBottom = Math.max(...members.map((l) => l.y + l.h));
+  const edgeMoves = members.some((l) => l.y + l.h >= partBottom - 1 && (l.id === layerId || grow.has(l.id) || shift.has(l.id)));
+  // The other parts, each as a whole, and the loose layers that belong to none.
+  const grouped = new Set(parts.flatMap((g) => g.ids));
+  const units = [...parts.filter((g) => !g.ids.includes(layerId)).map((g) => g.ids), ...others.filter((l) => !grouped.has(l.id) && !own.has(l.id)).map((l) => [l.id])];
+  for (const ids of units) {
+    const unit = others.filter((l) => ids.includes(l.id));
+    if (!unit.length) continue;
+    const start = Math.min(...unit.map((l) => l.y));
+    if (start > middle && (edgeMoves || start < bottom)) for (const l of unit) shift.add(l.id);
+  }
+  const lowest = Math.max(bottom, ...others.filter((l) => grow.has(l.id) || shift.has(l.id)).map((l) => l.y + l.h));
+  return { target, grow, shift, room: Math.max(0, Math.round(size.height - lowest)) };
+}
+/** How much taller (export px) a layer can become before something it takes along would leave the frame. */
+export const layerStretchRoom = (doc: LayerDoc, pageId: unknown, layerId: string): number => stretchPlan(doc, pageId, layerId)?.room ?? 0;
+/**
+ * Gives a picture or video another height from its top edge, the way Classic White's video box
+ * does: its sides, corners and top stay, the texts under it move by what it gained, and the card
+ * it sits on gains the same. It grows only as far as nothing it takes along leaves the frame.
+ */
+export function stretchLayer(doc: LayerDoc, pageId: unknown, layerId: string, height: number): LayerDoc {
+  const plan = stretchPlan(doc, pageId, layerId);
+  if (!plan || !Number.isFinite(height)) return doc;
+  const wanted = Math.max(1, Math.round(height)) - plan.target.h;
+  const delta = wanted > 0 ? Math.min(wanted, plan.room) : wanted;
+  if (!delta) return doc;
+  return withPageLayers(doc, pageId, (l) => {
+    if (l.id === layerId || plan.grow.has(l.id)) return { ...l, h: Math.max(1, l.h + delta) };
+    return plan.shift.has(l.id) ? { ...l, y: l.y + delta } : l;
+  });
+}
+
 /** Scales a part around its own centre: boxes, type sizes, corners, paddings, outlines and shadows together. */
 export const scaleLayerGroup = (doc: LayerDoc, pageId: unknown, key: string, factor: number, anchor: "center" | "top" = "center"): LayerDoc => scaleLayers(doc, pageId, groupIds(doc, pageId, key), factor, anchor);
 
