@@ -4,7 +4,7 @@ import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusi
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
 import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_LAYOUT_FIELDS, MUSIC_OUTPUT_KEYS, isMusicLayout, validateMusicLayout } from "./music-layouts";
 import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_DESIGN_FIELDS, REELS_OUTPUT_KEYS, isReelsDesign, validateReelsDesign } from "./reels-designs";
-import { CLEAN_REEL_DEFAULTS } from "./clean-reels";
+import { CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS } from "./clean-reels";
 import { CLASSIC_WHITE_LAYOUT_KEYS, validateClassicWhiteLayout } from "./classic-white-reels";
 import { brandTemplateDefaults, type WorkspaceBrand } from "./brand";
 import { dropUnsafeColors } from "./css-safety";
@@ -234,7 +234,7 @@ export function validateTemplateDefaultConfig(input: unknown): string | null {
   const enumFields: Record<string, string[]> = {
     aspectRatio: ["9:16", "4:5", "1:1"],
     mediaFit: ["contain", "cover", "blur-backdrop"],
-    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "mokultur-highlight", ...MUSIC_LAYOUTS.map((layout) => layout.slug), ...REELS_DESIGNS.map((design) => design.slug), "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
+    layoutStyle: ["mokultur-reels-card", "mokultur-music-lyrics", "mokultur-highlight", ...MUSIC_LAYOUTS.map((layout) => layout.slug), ...REELS_DESIGNS.map((design) => design.slug), CLEAN_REELS_SLUG, "headline-top", "breaking-bottom", "split", "cinematic", "mokultur-white", "pop-culture-spotlight", "culture-collage"],
     logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"],
     logoPosition: ["left", "center", "right"],
     footerType: ["official-socials", "logo-single", "text", "custom", "none"],

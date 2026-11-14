@@ -805,10 +805,20 @@
   let carouselDefaultMessage = "";
   async function saveCarouselDefault() {
     if (!output?.templateId || !currentSlide) return;
-    if (!(await confirmAction({ title: "Jadikan default template?", description: "Gaya halaman ini dipakai untuk konten baru yang memakai template ini.", confirmLabel: "Simpan default" }))) return;
+    // A builder design is saved as the builder template it came from (the page decides where: templateDefaultTarget).
+    const description = isLayers && layerSource
+      ? `Desain konten ini disimpan sebagai template “${layerSource.name}”. Konten baru yang memakai template itu mengikuti desain ini; konten yang sudah ada tidak berubah.`
+      : "Gaya halaman ini dipakai untuk konten baru yang memakai template ini.";
+    if (!(await confirmAction({ title: "Jadikan default template?", description, confirmLabel: "Simpan default" }))) return;
     isSavingCarouselDefault = true;
     carouselDefaultMessage = "";
     try {
+      if (isLayers) {
+        await pendingSave();
+        await onSaveTemplateDefault(output.templateId, { ...(output.config || {}), layerDoc: layerDoc ?? output.config?.layerDoc });
+        carouselDefaultMessage = "Default template tersimpan untuk konten baru.";
+        return;
+      }
       // Page styles live on the slide as editorial keys (headline, byline, backgroundColor…);
       // the template default only keeps them under editorialStyle, so nest them there.
       const { variantId, editorialStyle: nestedStyle, ...pageStyle } = currentSlide.styleOverrides || {};
@@ -1275,8 +1285,8 @@
       {:else}
       <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
       {/if}
-      {#if userRole === "admin" && !isLayers}
-        {#if !singlePage}<hr />{/if}
+      {#if userRole === "admin" && (!isLayers || layerSource)}
+        {#if !singlePage || isLayers}<hr />{/if}
         <button type="button" role="menuitem" disabled={isSavingCarouselDefault} on:click={saveCarouselDefault}><Icon name="templates" size={16} />{isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
       {/if}
     </MoreMenu>

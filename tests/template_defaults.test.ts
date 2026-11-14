@@ -30,6 +30,12 @@ describe("template design defaults", () => {
     expect(pickTemplateDefaultConfig({ headline: "content", headlineSize: 52 })).toEqual({ headlineSize: 52 });
   });
 
+  test("every reel style can be saved as a default, the Kutipan + Gambar reel too", () => {
+    expect(validateTemplateDefaultConfig({ layoutStyle: "mokultur-kutipan-reels" })).toBeNull();
+    expect(validateTemplateDefaultConfig(resolveTemplateConfig("mokultur-kutipan-reels"))).toBeNull();
+    expect(validateTemplateDefaultConfig({ layoutStyle: "no-such-style" })).toContain("layoutStyle");
+  });
+
   test("rejects unsafe default values", () => {
     expect(validateTemplateDefaultConfig({ cardBg: "red" })).toContain("cardBg");
     expect(validateTemplateDefaultConfig({ mediaFit: "stretch" })).toContain("mediaFit");

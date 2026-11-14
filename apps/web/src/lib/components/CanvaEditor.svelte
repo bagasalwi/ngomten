@@ -1047,7 +1047,11 @@
 
   async function saveAsDefault() {
     if (!onSaveDefault || !activeTemplateId) return;
-    if (!(await confirmAction({ title: "Jadikan default template?", description: "Desain ini dipakai untuk konten baru yang memakai template ini.", confirmLabel: "Simpan default" }))) return;
+    // A builder design is saved as the builder template it came from (the page decides where: templateDefaultTarget).
+    const description = layersReel && layersReelSource
+      ? `Desain konten ini disimpan sebagai template “${layersReelSource.name}”. Konten baru yang memakai template itu mengikuti desain ini; konten yang sudah ada tidak berubah.`
+      : "Desain ini dipakai untuk konten baru yang memakai template ini.";
+    if (!(await confirmAction({ title: "Jadikan default template?", description, confirmLabel: "Simpan default" }))) return;
     isSavingDefault = true;
     defaultSaveError = "";
     defaultSaveSuccess = false;

@@ -5,6 +5,7 @@
   import { blockingIssues, publishReadiness, type ReadinessIssue } from "$lib/output-readiness";
   import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
   import { IMAGE_DESIGNS, isReelsCoverTemplate, otherRatio, type LayerDoc, type OutputRatio } from "@mokusocial/template-engine";
+  import { templateDefaultTarget } from "$lib/template-default-target";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
   import { toast } from "svelte-sonner";
@@ -229,12 +230,14 @@
     await invalidateAll();
   }
 
+  // A design from the bank saves its settings as the template's default; a builder design saves
+  // this content's own design as the builder template it came from (templateDefaultTarget).
   async function handleSaveTemplateDefault(templateId: string, config: any) {
-    const response = await fetch(`/api/templates/${templateId}/default-config`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config }),
-    });
+    const target = templateDefaultTarget(templateId, config, data.layerTemplates || []);
+    if (target.kind === "error") throw new Error(target.error);
+    const response = target.kind === "layer"
+      ? await fetch(`/api/layer-templates/${target.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: target.name, doc: target.doc }) })
+      : await fetch(`/api/templates/${target.id}/default-config`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: target.config }) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Default template gagal disimpan.");
     await invalidateAll();
