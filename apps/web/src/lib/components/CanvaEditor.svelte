@@ -41,7 +41,7 @@
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
   import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
-  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
@@ -403,7 +403,11 @@
   }
   if (isLayersReel(output?.templateId) || isLayersReel(output?.config?.layoutStyle)) {
     // Template builder reels: their copy of the design, its photos and the video's focus point.
-    const keys = ["layerTemplateId", "layerTemplateName", "layerDoc", "width", "height", "image", "secondaryImage", "imageCropX", "imageCropY", "secondaryImageCropX", "secondaryImageCropY", "mediaFocusX", "mediaFocusY", "mediaDuration"];
+    // Everything listed here is sent back on every save (the server stores the config as sent), so a
+    // key missing from this list would be lost the first time the reel is saved after a reload:
+    // the design's own texts (extra1 … extra8), its third photo, and the mark of a changed design.
+    const keys = ["layerTemplateId", "layerTemplateName", "layerDoc", "layerDocEdited", "width", "height", "image", "secondaryImage", "tertiaryImage", "imageCropX", "imageCropY", "secondaryImageCropX", "secondaryImageCropY", "tertiaryImageCropX", "tertiaryImageCropY", "mediaFocusX", "mediaFocusY", "mediaDuration",
+      ...Object.keys(output?.config || {}).filter(isExtraBinding)];
     config = { ...config, ...Object.fromEntries(keys.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])) };
   }
   let cardPreviewIssue = "";
