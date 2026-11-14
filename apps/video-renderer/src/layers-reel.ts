@@ -2,7 +2,7 @@ import path from "node:path";
 import type { Browser } from "playwright";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import {
-  layersReelEffects, layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
+  isExtraBinding, layersReelEffects, layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
   resolveEditorialAsset, type BrandRenderAssets, type LayerDoc,
 } from "@mokusocial/template-engine";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
@@ -28,6 +28,9 @@ export function layersReelContent(config: Record<string, any>): Record<string, u
   return {
     title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "",
     cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY,
+    tertiaryCropX: config.tertiaryImageCropX, tertiaryCropY: config.tertiaryImageCropY,
+    // The design's own texts (Teks tambahan): config.extra1 … extra8.
+    ...Object.fromEntries(Object.entries(config).filter(([key]) => isExtraBinding(key))),
   };
 }
 
@@ -41,7 +44,7 @@ export async function captureLayersReel(
     return asset ? renderAssetUrl(asset.storageKey) : undefined;
   };
   const base = {
-    doc, content: layersReelContent(config), images: { primary: image(config.image), secondary: image(config.secondaryImage) },
+    doc, content: layersReelContent(config), images: { primary: image(config.image), secondary: image(config.secondaryImage), tertiary: image(config.tertiaryImage) },
     brand: brand.brand, logoUrl: brand.primaryLogo, logoAltUrl: brand.secondaryLogo, footerUrl: brand.socialFooter, fontOrigin: RENDER_ASSET_ORIGIN,
   };
   const files: LayersReelCapture = { under: path.join(dir, "layers-under.png"), over: path.join(dir, "layers-over.png"), doc };

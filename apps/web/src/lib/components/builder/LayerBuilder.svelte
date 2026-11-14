@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import {
-    EDITORIAL_FONT_OPTIONS, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
+    LAYER_FONT_OPTIONS, LAYER_PATTERNS, LAYER_SHAPES, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
     brandEditorialInput, layerDocSize, linkEmbeddedFonts, makeLayer, renderLayersHtml,
     type Layer, type LayerDoc, type LayerFormat, type LayerType,
   } from "@mokusocial/template-engine";
@@ -79,7 +79,7 @@
   const previewHtml = $derived(withLiveBody(linkEmbeddedFonts(renderLayersHtml({
     doc: $state.snapshot(doc) as LayerDoc,
     content: { layerPage: pageId, title: sample.title, subtitle: sample.subtitle, badge: sample.badge, source: sample.source },
-    images: sample.photo < 0 ? {} : { primary: photos[sample.photo], secondary: photos[1 - sample.photo] },
+    images: sample.photo < 0 ? {} : { primary: photos[sample.photo], secondary: photos[1 - sample.photo], tertiary: photos[sample.photo] },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
   }))));
   // The attribute keeps the first document; liveDocument brings later ones into the frame.
@@ -376,7 +376,7 @@
 
   // ------------------------------------------------------------------ panels
   let leftTab: "add" | "layers" | "data" = $state("add");
-  const FONT_CHOICES = EDITORIAL_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }));
+  const FONT_CHOICES = LAYER_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }));
   const WEIGHTS = [[400, "Regular"], [500, "Medium"], [600, "Semibold"], [700, "Bold"], [800, "Extra bold"], [900, "Black"]] as const;
   const TOOLS: Array<{ group: string; items: Array<{ label: string; icon: string; type: LayerType; over?: Partial<Layer> }> }> = [
     { group: "Bentuk", items: [
@@ -742,6 +742,30 @@
             {/if}
             {#if sel.type === "text"}
               <label class="field"><span class="field__row">Padding<output>{sel.pad}px</output></span><input type="range" class={ui.range} min="0" max="120" step="2" value={sel.pad} oninput={(e) => set("pad", numberValue(e))} /></label>
+            {/if}
+            {#if sel.type === "rect"}
+              <label class="field">Bentuk
+                <select class={ui.select} value={sel.shape} onchange={(e) => { set("shape", e.currentTarget.value as Layer["shape"]); commit(); }}>
+                  {#each Object.entries(LAYER_SHAPES) as [id, label] (id)}<option value={id}>{label}</option>{/each}
+                </select>
+              </label>
+            {/if}
+            {#if sel.type === "rect" || sel.type === "ellipse"}
+              <label class="field">Pola
+                <select class={ui.select} value={sel.pattern} onchange={(e) => { set("pattern", e.currentTarget.value as Layer["pattern"]); commit(); }}>
+                  {#each Object.entries(LAYER_PATTERNS).filter(([id]) => id !== "chroma") as [id, label] (id)}<option value={id}>{label}</option>{/each}
+                </select>
+              </label>
+              <label class="field"><span class="field__row">Bayangan tegas<output>{sel.hard}px</output></span><input type="range" class={ui.range} min="0" max="40" value={sel.hard} oninput={(e) => set("hard", numberValue(e))} /></label>
+            {/if}
+            {#if sel.type === "text"}
+              <label class="field">Stabilo di kata tebal
+                <span class="colorrow">
+                  <input type="color" class={ui.color} value={sel.mark === "transparent" ? "#ffe02e" : sel.mark.slice(0, 7)} oninput={(e) => set("mark", e.currentTarget.value)} />
+                  {#if sel.mark !== "transparent"}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} onclick={() => { set("mark", "transparent"); commit(); }}>Tanpa stabilo</button>{/if}
+                </span>
+              </label>
+              <label class="check">Tepi warna (gaya layar video)<input type="checkbox" role="switch" class={ui.switch} checked={sel.pattern === "chroma"} onchange={(e) => { set("pattern", e.currentTarget.checked ? "chroma" : ""); commit(); }} /></label>
             {/if}
             {#if sel.type === "glass"}
               <label class="field"><span class="field__row">Bayangan<output>{sel.shadow}px</output></span><input type="range" class={ui.range} min="0" max="120" value={sel.shadow} oninput={(e) => set("shadow", numberValue(e))} /></label>

@@ -1,5 +1,5 @@
 /**
- * Adds the "Kaca" designs (packages/template-engine/src/glass-presets.ts) to a workspace as
+ * Adds the ready designs (Kaca and Kreatif: packages/template-engine/src/design-presets.ts) to a workspace as
  * templates of its own (Template → Template buatan), one for Reels and one for a post each.
  * A template whose name already exists in the workspace is left alone, so running it again
  * adds only what is missing. With --replace, a template of the same name gets the current design
@@ -9,7 +9,7 @@
  *   bun --env-file=.env scripts/install-glass-templates.ts [--replace] <workspace id> [<workspace id> …]
  */
 import { db, schema } from "../packages/database/src";
-import { GLASS_FORMATS, GLASS_PRESETS, normalizeLayerDoc } from "../packages/template-engine/src";
+import { DESIGN_PRESETS, GLASS_FORMATS, normalizeLayerDoc } from "../packages/template-engine/src";
 import { eq } from "drizzle-orm";
 
 const replace = process.argv.includes("--replace");
@@ -21,7 +21,7 @@ for (const workspaceId of workspaces) {
   const rows = await db.select({ id: schema.layerTemplates.id, name: schema.layerTemplates.name }).from(schema.layerTemplates).where(eq(schema.layerTemplates.workspaceId, workspaceId));
   const existing = new Set(rows.map((row) => row.name));
   let added = 0, replaced = 0;
-  for (const preset of GLASS_PRESETS) for (const { format, label } of GLASS_FORMATS) {
+  for (const preset of DESIGN_PRESETS) for (const { format, label } of GLASS_FORMATS) {
     const name = `${preset.name} (${label})`;
     const parsed = normalizeLayerDoc(preset.make(format));
     if ("error" in parsed) throw new Error(`${name}: ${parsed.error}`);

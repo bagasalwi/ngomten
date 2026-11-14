@@ -122,6 +122,7 @@ export function buildLayerOutputInput(input: {
       content: {
         badge: "KULTUR", title: index === 0 ? input.title : "", subtitle: index === 0 ? "" : input.summary, source: "",
         image: input.sourceAssetIds[index] || "", secondaryImage: carousel ? "" : input.sourceAssetIds[1] || "",
+        tertiaryImage: carousel ? "" : input.sourceAssetIds[2] || "",
         cropX: 50, cropY: 50, ...(page.id ? { layerPage: page.id } : {}),
       },
     };
@@ -156,7 +157,7 @@ export function buildLayerReelOutputInput(input: { contentId: string; template: 
 /** Image ids a request may use: a single image keeps only what its template can hold. */
 export function sourceIdsForRequest(request: OutputRequest, sourceAssetIds: string[]): string[] {
   if (request.format !== "single") return sourceAssetIds;
-  const maximum = isLayerChoice(request.templateId) ? 2 : IMAGE_DESIGNS.find((template) => template.id === request.templateId)?.maxSingleSources || 1;
+  const maximum = isLayerChoice(request.templateId) ? 3 : IMAGE_DESIGNS.find((template) => template.id === request.templateId)?.maxSingleSources || 1;
   return sourceAssetIds.slice(0, maximum);
 }
 

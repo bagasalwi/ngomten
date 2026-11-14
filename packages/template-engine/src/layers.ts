@@ -1,6 +1,6 @@
 import { categoryLabels } from "./category-badges";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
-import { editorialFontCss, EDITORIAL_FONT_OPTIONS, withOptionalFonts } from "./editorial-style";
+import { DISPLAY_FONT_OPTIONS, editorialFontCss, EDITORIAL_FONT_OPTIONS, withOptionalFonts } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos, brandSocialFooterHtml, type WorkspaceBrand } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import type { TemplateDefinition } from "./index";
@@ -49,12 +49,31 @@ export type LayerFormat = keyof typeof LAYER_FORMATS;
 export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer", "video", "glass", "backdrop"] as const;
 export type LayerType = (typeof LAYER_TYPES)[number];
 /** What a text layer shows: its own text, or a field of the content. */
-export const TEXT_BINDINGS = { "": "Teks bebas", title: "Judul konten", subtitle: "Ringkasan", source: "Sumber / hak cipta", handle: "Akun sosial" } as const;
+export const TEXT_BINDINGS = {
+  "": "Teks bebas", title: "Judul konten", subtitle: "Ringkasan", source: "Sumber / hak cipta", handle: "Akun sosial",
+  // Texts of the design's own that each content fills in (a list's rows, a date, a label). The
+  // layer's name is the field's label in the editors and its text is the sample shown until then.
+  extra1: "Teks tambahan 1", extra2: "Teks tambahan 2", extra3: "Teks tambahan 3", extra4: "Teks tambahan 4", extra5: "Teks tambahan 5", extra6: "Teks tambahan 6",
+  extra7: "Teks tambahan 7", extra8: "Teks tambahan 8",
+} as const;
 export type TextBinding = keyof typeof TEXT_BINDINGS;
 /** The slide image a photo layer shows. */
-export const MEDIA_BINDINGS = { image: "Gambar utama", secondaryImage: "Gambar kedua" } as const;
+export const MEDIA_BINDINGS = { image: "Gambar utama", secondaryImage: "Gambar kedua", tertiaryImage: "Gambar ketiga" } as const;
+/** The content key of each picture's focus point (percent). */
+const MEDIA_CROP: Record<keyof typeof MEDIA_BINDINGS, [string, string]> = { image: ["cropX", "cropY"], secondaryImage: ["secondaryCropX", "secondaryCropY"], tertiaryImage: ["tertiaryCropX", "tertiaryCropY"] };
+export const isExtraBinding = (bind: string): boolean => /^extra[1-8]$/.test(bind);
 export type MediaBinding = keyof typeof MEDIA_BINDINGS;
-export const LAYER_FONT_IDS = EDITORIAL_FONT_OPTIONS.map((font) => font.id);
+/** The builder's fonts: the editorial ones and the display faces. */
+export const LAYER_FONT_OPTIONS: ReadonlyArray<{ id: string; label: string; value: string }> = [...EDITORIAL_FONT_OPTIONS, ...DISPLAY_FONT_OPTIONS];
+export const LAYER_FONT_IDS = LAYER_FONT_OPTIONS.map((font) => font.id);
+/** How a box is cut: a comic burst, a torn paper strip, a speech bubble with its tail, a chat bubble. */
+export const LAYER_SHAPES = { "": "Kotak biasa", burst: "Ledakan", torn: "Sobekan kertas", bubble: "Balon kata", "chat-in": "Balon pesan masuk", "chat-out": "Balon pesan keluar" } as const;
+export type LayerShape = keyof typeof LAYER_SHAPES;
+/** A drawn surface over the fill (a text takes "chroma" only). */
+export const LAYER_PATTERNS = {
+  "": "Polos", halftone: "Titik komik", scanlines: "Garis layar", vignette: "Tepi gelap", tracking: "Gangguan pita", foil: "Foil pelangi", paper: "Serat kertas", bands: "Pita tiga warna", chroma: "Tepi warna (teks)",
+} as const;
+export type LayerPattern = keyof typeof LAYER_PATTERNS;
 export type Align = "left" | "center" | "right";
 
 export interface Layer {
@@ -74,6 +93,8 @@ export interface Layer {
   variant: "dual" | "mokultur" | "ngobrolin";
   // glass (blur of what is behind it, strength of its tint) and backdrop (blur, darkening)
   blur: number; tint: number; dim: number;
+  // creative: the box's cut and drawn surface, a solid offset shadow (px), the marker behind emphasised words
+  shape: LayerShape; pattern: LayerPattern; hard: number; mark: string;
 }
 /** A carousel page design after the first; the first page is the document's own background and layers. */
 export interface LayerPage {
@@ -130,6 +151,7 @@ const BASE: Omit<Layer, "id" | "type" | "name"> = {
   align: "left", valign: "top", lh: 1.15, ls: 0, upper: false, autoFit: false, pad: 0, gap: 12, padX: 14,
   media: "image", fit: "cover", fx: 50, fy: 50, variant: "dual",
   blur: 0, tint: 0, dim: 0,
+  shape: "", pattern: "", hard: 0, mark: "transparent",
 };
 export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video", glass: "Kaca", backdrop: "Latar buram" };
 
@@ -205,6 +227,8 @@ function normalizeLayers(list: unknown[], height: number, seen: Set<string>): { 
       fx: num(item.fx, 50, 0, 100), fy: num(item.fy, 50, 0, 100),
       variant: pick(item.variant, ["dual", "mokultur", "ngobrolin"] as const, "dual"),
       blur: num(item.blur, d.blur, 0, 200), tint: num(item.tint, d.tint, 0, 1), dim: num(item.dim, d.dim, 0, 1),
+      shape: pick(item.shape, Object.keys(LAYER_SHAPES) as LayerShape[], ""), pattern: pick(item.pattern, Object.keys(LAYER_PATTERNS) as LayerPattern[], ""),
+      hard: num(item.hard, 0, 0, 60), mark: color(item.mark, "transparent"),
     });
   }
   return { layers };
@@ -231,7 +255,7 @@ export interface LayersRenderInput {
   doc: LayerDoc;
   /** The slide content: title, subtitle, badge, source, cropX/cropY, secondaryCropX/Y. */
   content: Record<string, any>;
-  images: { primary?: string; secondary?: string };
+  images: { primary?: string; secondary?: string; tertiary?: string };
   brand?: WorkspaceBrand;
   logoUrl?: string;
   logoAltUrl?: string;
@@ -256,7 +280,7 @@ export interface LayersRenderInput {
 
 /** The editor panel a layer's content comes from; "" for design-only layers (shapes, free text). */
 export function layerPreviewTask(l: Layer): string {
-  if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "subtitle" ? "teks" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "";
+  if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "subtitle" || isExtraBinding(l.bind) ? "teks" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "";
   return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "image" || l.type === "video" || l.type === "backdrop" ? "media" : "";
 }
 
@@ -375,14 +399,28 @@ export function reelBoxFilter(box: { x: number; y: number; w: number; h: number;
 
 /** 1080 px canvas units as container widths, so the design scales with its frame. */
 const u = (px: number) => `${+(px / 10.8).toFixed(4)}cqw`;
-const fontStack = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+const fontStack = (id: string) => LAYER_FONT_OPTIONS.find((font) => font.id === id)?.value || LAYER_FONT_OPTIONS[0].value;
 const flex = (align: string) => (align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start");
 
 /** The text a layer shows for this content. */
 export function layerText(layer: Layer, content: Record<string, any>, brand: WorkspaceBrand = EMPTY_BRAND): string {
   if (layer.bind === "handle") return brand.instagram || "";
+  // A text of the design's own: what this content says, else the design's sample text.
+  if (isExtraBinding(layer.bind)) return String(content[layer.bind] ?? "").trim() ? String(content[layer.bind]) : layer.text;
   if (layer.bind) return String(content[layer.bind] ?? "");
   return layer.text;
+}
+
+/** The design's own texts a page asks each content for: once per binding, in layer order. */
+export function layerDocExtraFields(doc: LayerDoc, pageId?: unknown): Array<{ bind: TextBinding; label: string; sample: string }> {
+  const seen = new Set<string>();
+  const fields: Array<{ bind: TextBinding; label: string; sample: string }> = [];
+  for (const l of layerDocPage(doc, pageId).layers) {
+    if (l.type !== "text" || l.hidden || !isExtraBinding(l.bind) || seen.has(l.bind)) continue;
+    seen.add(l.bind);
+    fields.push({ bind: l.bind, label: l.name || TEXT_BINDINGS[l.bind], sample: l.text });
+  }
+  return fields;
 }
 
 export function renderLayersHtml(input: LayersRenderInput): string {
@@ -424,6 +462,9 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 </style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`);
 }
 
+const BURST_PATH = "polygon(50% 0,59% 14%,73% 5%,76% 21%,93% 18%,88% 34%,100% 42%,89% 53%,98% 66%,83% 70%,84% 87%,68% 83%,61% 98%,50% 86%,39% 98%,32% 83%,16% 87%,17% 70%,2% 66%,11% 53%,0 42%,12% 34%,7% 18%,24% 21%,27% 5%,41% 14%)";
+const TORN_PATH = "polygon(0 4%,4% 0,9% 3%,15% 0,22% 4%,29% 1%,36% 4%,44% 0,52% 3%,60% 0,68% 4%,76% 1%,84% 4%,91% 0,96% 3%,100% 1%,100% 96%,96% 100%,90% 97%,83% 100%,75% 96%,67% 100%,59% 97%,51% 100%,43% 96%,35% 100%,27% 97%,19% 100%,11% 96%,5% 100%,0 97%)";
+
 /** The glass layers as white boxes on black: where ffmpeg puts the blurred video (Reels). */
 function glassMaskHtml(panes: Layer[], size: { width: number; height: number }): string {
   const boxes = panes.map((l) => `<div class="ly" style="${[...layerBox({ ...l, opacity: 1 }), `border-radius:${u(l.radius)}`, "background:#fff"].join(";")}"></div>`).join("");
@@ -446,18 +487,52 @@ function layerBox(l: Layer): string[] {
 
 function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, slots: SlideSlots): string {
   const box = layerBox(l);
+  // The surface: the fill, or a pattern drawn over it.
+  const surface = (): string | null => {
+    const fill = l.fill === "transparent" ? "transparent" : l.fill;
+    switch (l.pattern) {
+      case "halftone": return `radial-gradient(circle,rgba(17,17,17,.2) ${u(2.4)},transparent ${u(2.9)}) 0 0/${u(22)} ${u(22)},${fill}`;
+      case "scanlines": return `repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 ${u(3)},transparent ${u(3)} ${u(7)}),${fill}`;
+      case "vignette": return `radial-gradient(120% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.62) 100%),${fill}`;
+      case "tracking": return `repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 ${u(3)},rgba(120,220,255,.3) ${u(3)} ${u(9)},transparent ${u(9)} ${u(17)})`;
+      case "foil": return "linear-gradient(135deg,#FFE86A,#FF9BD2 22%,#9BE7FF 44%,#B6FFB0 62%,#FFE86A 80%,#C9A7FF)";
+      case "paper": return `radial-gradient(circle at 20% 30%,rgba(255,255,255,.35),transparent 40%),radial-gradient(circle at 80% 75%,rgba(120,90,40,.18),transparent 45%),repeating-linear-gradient(0deg,rgba(90,70,30,.05) 0 ${u(2)},transparent ${u(2)} ${u(5)}),${fill}`;
+      case "bands": return "linear-gradient(90deg,#17A398 0 34%,#F2B134 34% 67%,#E4572E 67% 100%)";
+      default: return l.fill === "transparent" ? null : l.fill;
+    }
+  };
   const frame = () => {
-    const out = [`border-radius:${l.type === "ellipse" ? "50%" : u(l.radius)}`];
-    if (l.fill !== "transparent") out.push(`background:${l.fill}`);
-    if (l.strokeW) out.push(`box-shadow:inset 0 0 0 ${u(l.strokeW)} ${l.stroke}`);
+    const corner = u(l.radius), small = u(12);
+    const out = [`border-radius:${l.type === "ellipse" ? "50%" : l.shape === "chat-in" ? `${corner} ${corner} ${corner} ${small}` : l.shape === "chat-out" ? `${corner} ${corner} ${small} ${corner}` : corner}`];
+    const paint = surface();
+    if (paint) out.push(`background:${paint}`);
+    const shadows: string[] = [];
+    if (l.strokeW) shadows.push(`inset 0 0 0 ${u(l.strokeW)} ${l.stroke}`);
+    // A solid offset shadow in the outline's colour (comic panels, stickers).
+    if (l.hard) shadows.push(`${u(l.hard)} ${u(l.hard)} 0 ${l.stroke}`);
+    if (shadows.length) out.push(`box-shadow:${shadows.join(",")}`);
     if (l.shadow) out.push(`filter:drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))`);
     return out;
   };
   const task = input.hitTargets ? layerPreviewTask(l) : "";
   const open = (styles: string[], extra = "") => `<div class="ly" data-layer="${esc(l.id)}"${task ? ` data-preview-task="${task}"` : ""}${extra} style="${[...box, ...styles].join(";")}">`;
   switch (l.type) {
-    case "rect": case "ellipse": case "line":
+    case "rect": case "ellipse": case "line": {
+      const paint = surface() || "transparent";
+      // Cut shapes: the cut sits on an inner box so the shadow can follow its outline.
+      if (l.type === "rect" && (l.shape === "burst" || l.shape === "torn")) {
+        const cut = l.shape === "burst" ? BURST_PATH : TORN_PATH;
+        const shadow = [l.hard ? `drop-shadow(${u(l.hard)} ${u(l.hard)} 0 ${l.stroke})` : "", l.shadow ? `drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))` : ""].filter(Boolean).join(" ");
+        return `${open(shadow ? [`filter:${shadow}`] : [])}<div style="position:absolute;inset:0;clip-path:${cut};background:${paint}"></div></div>`;
+      }
+      // Speech bubble: the outlined box and a tail at its top left (outline colour, then the fill inside it).
+      if (l.type === "rect" && l.shape === "bubble") {
+        const w = Math.max(l.strokeW, 2);
+        const tail = (size: number, left: number, top: number, colour: string) => `<div style="position:absolute;left:${u(left)};top:${u(top)};width:0;height:0;border-left:${u(size * .5)} solid transparent;border-right:${u(size * .5)} solid transparent;border-bottom:${u(size)} solid ${colour};transform:skewX(-22deg)"></div>`;
+        return `${open(frame())}${tail(78, 150, -78 + w * .5, l.stroke)}${tail(56, 150 + 11, -56 + w * 1.4, l.fill === "transparent" ? "#FFFFFF" : l.fill)}</div>`;
+      }
       return `${open(frame())}</div>`;
+    }
     case "glass": {
       // Tinted pane with a bright rim; light tints get the soft inner glow, dark ones stay flat.
       const [r, g, b] = rgbOf(l.fill);
@@ -491,10 +566,10 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
       return layerHtml({ ...l, type: "image", media: "image" }, input, brand, slots);
     case "image": {
       const primary = l.media === "image";
-      const src = primary ? input.images.primary : input.images.secondary;
+      const src = primary ? input.images.primary : l.media === "tertiaryImage" ? input.images.tertiary : input.images.secondary;
       // The editor's focus point (cropX/cropY) wins over the layer's own.
-      const fx = num(primary ? input.content.cropX : input.content.secondaryCropX, l.fx, 0, 100);
-      const fy = num(primary ? input.content.cropY : input.content.secondaryCropY, l.fy, 0, 100);
+      const fx = num(input.content[MEDIA_CROP[l.media][0]], l.fx, 0, 100);
+      const fy = num(input.content[MEDIA_CROP[l.media][1]], l.fy, 0, 100);
       const styles = [...frame(), "overflow:hidden"];
       const attrs = slideSlotAttrs(slots, l.media, MEDIA_BINDINGS[l.media], !src, { optional: !primary });
       const inner = src
@@ -506,8 +581,11 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
       const text = layerText(l, input.content, brand);
       const strong = Math.min(900, l.weight + 200);
       const tx = `justify-content:${l.valign === "center" ? "center" : l.valign === "bottom" ? "flex-end" : "flex-start"};padding:${u(l.pad)}`;
-      const type = `font-family:${fontStack(l.font)};font-size:${u(l.size)};font-weight:${l.weight};color:${l.color};text-align:${l.align};line-height:${l.lh};letter-spacing:${u(l.ls)}${l.upper ? ";text-transform:uppercase" : ""}`;
-      const html = formatEditorialText(text).replace(/<strong>/g, `<strong style="font-weight:${strong};color:${l.emph}">`);
+      const chroma = l.pattern === "chroma" ? `;text-shadow:${u(4).replace(/^0/, "")} 0 0 rgba(255,40,80,.75),-${u(4).replace(/^0/, "")} 0 0 rgba(40,220,255,.75)` : "";
+      const type = `font-family:${fontStack(l.font)};font-size:${u(l.size)};font-weight:${l.weight};color:${l.color};text-align:${l.align};line-height:${l.lh};letter-spacing:${u(l.ls)}${l.upper ? ";text-transform:uppercase" : ""}${chroma}`;
+      // The marker: a band of colour behind emphasised words, like a highlighter.
+      const marker = l.mark !== "transparent" ? `;background:linear-gradient(transparent 14%,${l.mark} 14%,${l.mark} 90%,transparent 90%);padding:0 ${u(8)}` : "";
+      const html = formatEditorialText(text).replace(/<strong>/g, `<strong style="font-weight:${strong};color:${l.emph}${marker}">`);
       const fit = l.autoFit ? ` data-fit="${Math.max(12, Math.round(l.size * .4))}"` : "";
       return `${open(frame())}<div class="tx" style="${tx}"><div${fit} style="${type}">${html}</div></div></div>`;
     }

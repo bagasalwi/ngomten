@@ -41,7 +41,7 @@
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
   import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
-  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocPages, layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isLayersReel, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
@@ -540,7 +540,9 @@
   $: layersReelSource = layersReel ? layerTemplates.find((template) => template.id === config.layerTemplateId) ?? null : null;
   $: layersReelOutdated = Boolean(layersReelSource && JSON.stringify(layersReelSource.doc) !== JSON.stringify(config.layerDoc));
   /** Photo layers of the design (besides the video), picked from this content's images. */
-  $: layersReelPhotos = layersReel && config.layerDoc ? (["image", "secondaryImage"] as const).filter((key) => (layerDocPages(config.layerDoc as LayerDoc)[0]?.layers || []).some((l: any) => l.type === "image" && !l.hidden && l.media === key)) : [];
+  // The design's own texts this reel asks for (a list's rows, a date, a label): config.extra1 … extra8.
+  $: layersReelExtras = layersReel && config.layerDoc ? (() => { const parsed = normalizeLayerDoc(config.layerDoc); return "doc" in parsed ? layerDocExtraFields(parsed.doc) : []; })() : [];
+  $: layersReelPhotos = layersReel && config.layerDoc ? (["image", "secondaryImage", "tertiaryImage"] as const).filter((key) => (layerDocPages(config.layerDoc as LayerDoc)[0]?.layers || []).some((l: any) => l.type === "image" && !l.hidden && l.media === key)) : [];
   function applyLayerReel(template: { id: string; name: string; doc: LayerDoc }) {
     const before = { config: JSON.parse(JSON.stringify(config)), templateId: activeTemplateId };
     activeTemplateId = LAYERS_REEL_TEMPLATE_ID;
@@ -1277,6 +1279,18 @@
           {/if}
         </section>
 
+        {#if layersReelExtras.length}
+          <section class="ins-section" data-task="teks">
+            <div class="ins-heading"><h3>Teks template</h3></div>
+            {#each layersReelExtras as field (field.bind)}
+              <label class="ins-label">{field.label}
+                <textarea rows="1" maxlength="200" value={config[field.bind] || ""} on:input={(e) => { config[field.bind] = e.currentTarget.value; triggerAutoSave(); }} placeholder={field.sample} class="{ui.textarea}"></textarea>
+              </label>
+            {/each}
+            <p class="text-muted-foreground text-xs">Kolom yang dikosongkan menampilkan teks contoh dari template.</p>
+          </section>
+        {/if}
+
         <section class="ins-section" data-task="sumber judul" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
@@ -1436,7 +1450,7 @@
           </section>
           {#each layersReelPhotos as key (key)}
             <section class="ins-section" data-task="media">
-              <label class="ins-label">{key === "image" ? "Foto di template" : "Foto kedua di template"}
+              <label class="ins-label">{key === "image" ? "Foto di template" : key === "secondaryImage" ? "Foto kedua di template" : "Foto ketiga di template"}
                 <select class={ui.select} value={config[key] || ""} on:change={(e) => { config[key] = e.currentTarget.value; triggerAutoSave(); }}>
                   <option value="">Tanpa foto</option>
                   {#each allAssets.filter((a) => a.type === "image" && !isRenderedRole(a.role)) as a (a.id)}<option value={a.id}>{a.originalFilename || a.id}</option>{/each}

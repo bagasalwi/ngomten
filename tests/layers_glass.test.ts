@@ -113,26 +113,107 @@ describe("glass and backdrop layers: Reels", () => {
   }, 60_000);
 });
 
-describe("Kaca presets", () => {
-  test("every preset is a valid design in both frames, and stays inside the area the apps leave free", async () => {
-    const { GLASS_PRESETS, GLASS_FORMATS, layerDocSize } = await import("../packages/template-engine/src");
-    for (const preset of GLASS_PRESETS) for (const { format } of GLASS_FORMATS) {
+describe("ready designs (Kaca and Kreatif)", () => {
+  test("every preset is a valid design in both frames, with its texts inside the area the apps leave free", async () => {
+    const { DESIGN_PRESETS, GLASS_PRESETS, GLASS_FORMATS } = await import("../packages/template-engine/src");
+    expect(DESIGN_PRESETS.map((p) => p.id)).toEqual(["lembar", "kutipan", "widget", "pemutar", "daftar", "pulau", "banding", "tanggal", "komik", "kartu", "rekaman", "obrolan", "kolase"]);
+    for (const preset of DESIGN_PRESETS) for (const { format } of GLASS_FORMATS) {
       const made = preset.make(format);
       const parsed = normalizeLayerDoc(made);
       if ("error" in parsed) throw new Error(`${preset.id} ${format}: ${parsed.error}`);
       expect(parsed.doc).toEqual(made);
-      const { height } = layerDocSize(made);
       const [top, bottom] = format === "9:16" ? [210, 1480] : [64, 1286];
-      for (const layer of made.layers) {
-        if (layer.type === "backdrop" || (layer.w === 1080 && layer.h === height)) continue;
-        expect(layer.x).toBeGreaterThanOrEqual(0);
-        expect(layer.x + layer.w).toBeLessThanOrEqual(1080);
-        expect(layer.y).toBeGreaterThanOrEqual(top);
-        expect(layer.y + layer.h).toBeLessThanOrEqual(bottom);
+      // What people read (texts, the category, logos) stays clear of the apps' own controls; decoration may bleed.
+      for (const layer of made.layers.filter((l) => ["text", "badge", "logo", "footer"].includes(l.type))) {
+        const where = `${preset.id} ${format} ${layer.name}`;
+        expect([where, layer.x >= 0 && layer.x + layer.w <= 1080]).toEqual([where, true]);
+        expect([where, layer.y >= top && layer.y + layer.h <= bottom]).toEqual([where, true]);
       }
-      // A reel has its video box; a post shows the photo there.
+      // A reel has its one video box; a post shows a photo there.
       expect(made.layers.filter((l) => l.type === "video").length).toBe(format === "9:16" ? 1 : 0);
-      expect(made.layers.some((l) => l.type === "glass")).toBe(true);
+      // No two extra texts of one design share a field by accident.
+      const extras = made.layers.filter((l) => l.type === "text" && /^extra/.test(l.bind)).map((l) => l.bind);
+      expect(new Set(extras).size).toBe(extras.length);
+      if (GLASS_PRESETS.includes(preset)) expect(made.layers.some((l) => l.type === "glass")).toBe(true);
     }
+  });
+});
+
+describe("builder texts and pictures of one's own (Teks tambahan, Gambar ketiga)", () => {
+  const doc = (): LayerDoc => ({ version: 1, format: "4:5", background: "#000000", layers: [
+    makeLayer("text", { bind: "extra1", name: "Baris 1", text: "Contoh baris", x: 0, y: 0, w: 500, h: 60 }, "e1"),
+    makeLayer("text", { bind: "extra2", name: "Baris 2", text: "", x: 0, y: 80, w: 500, h: 60 }, "e2"),
+    makeLayer("text", { bind: "extra1", name: "Baris 1 lagi", text: "x", x: 0, y: 160, w: 500, h: 60 }, "e1b"),
+    makeLayer("text", { bind: "title", x: 0, y: 240, w: 500, h: 60 }, "t"),
+    makeLayer("image", { media: "tertiaryImage", x: 0, y: 320, w: 200, h: 200 }, "i3"),
+  ] });
+  test("an extra text shows what the content says, else the design's own sample text", async () => {
+    const { layerText } = await import("../packages/template-engine/src");
+    const layer = doc().layers[0];
+    expect(layerText(layer, {})).toBe("Contoh baris");
+    expect(layerText(layer, { extra1: "  " })).toBe("Contoh baris");
+    expect(layerText(layer, { extra1: "Cover pertama" })).toBe("Cover pertama");
+  });
+  test("the editors list each extra text once, named after its layer, in the design's order", async () => {
+    const { layerDocExtraFields } = await import("../packages/template-engine/src");
+    expect(layerDocExtraFields(doc())).toEqual([{ bind: "extra1", label: "Baris 1", sample: "Contoh baris" }, { bind: "extra2", label: "Baris 2", sample: "" }]);
+  });
+  test("extra texts and the third picture survive the document check and open the right panel", async () => {
+    const { layerPreviewTask } = await import("../packages/template-engine/src");
+    const parsed = normalizeLayerDoc(doc());
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.doc.layers.map((l) => l.bind || l.media)).toEqual(["extra1", "extra2", "extra1", "title", "tertiaryImage"]);
+    expect(layerPreviewTask(parsed.doc.layers[0])).toBe("teks");
+  });
+  test("the third picture is drawn from images.tertiary with its own focus point", () => {
+    const out = renderLayersHtml({ doc: doc(), content: { tertiaryCropX: 20, tertiaryCropY: 80 }, images: { tertiary: "https://example.test/3.jpg" } });
+    expect(out).toMatch(/data-layer="i3"[^>]*><img src="https:\/\/example\.test\/3\.jpg"[^>]*object-position:20% 80%/);
+  });
+});
+
+describe("creative layers: shapes, patterns, hard shadows, marker and display fonts", () => {
+  const page = (layers: ReturnType<typeof makeLayer>[]): LayerDoc => ({ version: 1, format: "4:5", background: "#FFF6DC", layers });
+  const draw = (layers: ReturnType<typeof makeLayer>[], content: Record<string, string> = {}) => renderLayersHtml({ doc: page(layers), content, images: {} });
+  test("shape, pattern, hard shadow and marker survive the document check; unknown choices fall back", () => {
+    const parsed = normalizeLayerDoc(page([
+      makeLayer("rect", { shape: "burst", pattern: "halftone", hard: 14 }, "a"),
+      { ...makeLayer("rect", {}, "b"), shape: "blob", pattern: "glitter", hard: 999 } as any,
+      makeLayer("text", { mark: "#FFE02E", pattern: "chroma", font: "bangers" }, "c"),
+    ]));
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.doc.layers.map((l) => [l.shape, l.pattern, l.hard, l.mark, l.font])).toEqual([["burst", "halftone", 14, "transparent", "inter"], ["", "", 60, "transparent", "inter"], ["", "chroma", 0, "#FFE02E", "bangers"]]);
+  });
+  test("a hard shadow is a solid offset in the outline colour, beside the outline", () => {
+    const out = draw([makeLayer("rect", { fill: "#FFFFFF", stroke: "#111111", strokeW: 10, hard: 14, radius: 0 }, "a")]);
+    expect(out).toMatch(/data-layer="a"[^>]*box-shadow:inset 0 0 0 0\.9259cqw #111111,1\.2963cqw 1\.2963cqw 0 #111111/);
+  });
+  test("a burst and a torn strip are cut shapes whose shadow follows the cut", () => {
+    const out = draw([makeLayer("rect", { shape: "burst", fill: "#E8312B", hard: 10 }, "a"), makeLayer("rect", { shape: "torn", fill: "#FFFDF6" }, "b")]);
+    expect(out).toMatch(/data-layer="a"[^>]*filter:drop-shadow\(0\.9259cqw 0\.9259cqw 0 #000000\)[^>]*><div style="[^"]*clip-path:polygon\(50% 0/);
+    expect(out).toMatch(/data-layer="b"[^>]*><div style="[^"]*clip-path:polygon\(0 4%/);
+  });
+  test("a speech bubble has its tail, and chat bubbles one small corner", () => {
+    const out = draw([makeLayer("rect", { shape: "bubble", fill: "#FFFFFF", stroke: "#111111", strokeW: 10, radius: 70 }, "a"), makeLayer("rect", { shape: "chat-in", radius: 46 }, "b"), makeLayer("rect", { shape: "chat-out", radius: 46 }, "c")]);
+    expect(out).toMatch(/data-layer="a"[^>]*>.*?border-bottom:[\d.]+cqw solid #111111.*?border-bottom:[\d.]+cqw solid #FFFFFF/s);
+    expect(out).toMatch(/data-layer="b"[^>]*border-radius:4\.2593cqw 4\.2593cqw 4\.2593cqw 1\.1111cqw/);
+    expect(out).toMatch(/data-layer="c"[^>]*border-radius:4\.2593cqw 4\.2593cqw 1\.1111cqw 4\.2593cqw/);
+  });
+  test("patterns are drawn over the fill; the foil is its own gradient", () => {
+    const out = draw([makeLayer("rect", { pattern: "halftone", fill: "#FFE02E" }, "a"), makeLayer("rect", { pattern: "scanlines", fill: "transparent" }, "b"), makeLayer("rect", { pattern: "foil" }, "c")]);
+    expect(out).toMatch(/data-layer="a"[^>]*background:radial-gradient\(circle,rgba\(17,17,17,\.2\)[^;]*,#FFE02E/);
+    expect(out).toMatch(/data-layer="b"[^>]*background:repeating-linear-gradient\(0deg,rgba\(0,0,0,\.22\)/);
+    expect(out).toMatch(/data-layer="c"[^>]*background:linear-gradient\(135deg,#FFE86A,#FF9BD2/);
+  });
+  test("the marker paints behind emphasised words, and chroma splits a text's edges", () => {
+    const out = draw([makeLayer("text", { bind: "title", mark: "#FFE02E", pattern: "chroma", font: "vt323" }, "t")], { title: "Tahu **tidak** ini" });
+    expect(out).toMatch(/<strong style="[^"]*background:linear-gradient\(transparent 14%,#FFE02E 14%,#FFE02E 90%,transparent 90%\)/);
+    expect(out).toContain("text-shadow:.3704cqw 0 0 rgba(255,40,80,.75),-.3704cqw 0 0 rgba(40,220,255,.75)");
+  });
+  test("a display font is embedded only in a document that uses it", () => {
+    const comic = draw([makeLayer("text", { text: "Halo", font: "bangers" }, "t")]);
+    expect(comic).toContain("font-family:'Bangers'");
+    expect(comic).toContain("@font-face{font-family:'Bangers'");
+    const plain = draw([makeLayer("text", { text: "Halo" }, "t")]);
+    expect(plain).not.toContain("Bangers");
   });
 });

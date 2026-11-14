@@ -7,7 +7,7 @@
   import { previewDocumentHtml } from "$lib/preview-document";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -872,8 +872,10 @@
     : currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
     ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
   // Builder designs: one slot per image their photo layers show.
-  $: layerSlotDefs = currentLayerPage ? (["image", "secondaryImage"] as const).filter((key) => currentLayerPage!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
-    .map((key) => ({ key, label: key === "image" ? "Foto utama" : "Foto kedua", removable: key !== "image" })) : null;
+  $: layerSlotDefs = currentLayerPage ? (["image", "secondaryImage", "tertiaryImage"] as const).filter((key) => currentLayerPage!.layers.some((l) => l.type === "image" && !l.hidden && l.media === key))
+    .map((key) => ({ key, label: key === "image" ? "Foto utama" : key === "secondaryImage" ? "Foto kedua" : "Foto ketiga", removable: key !== "image" })) : null;
+  // Builder designs: the design's own texts this page asks for (a list's rows, a date, a label).
+  $: layerExtraFields = layerDoc && currentSlide ? layerDocExtraFields(layerDoc, currentSlide.content?.layerPage) : [];
   // Ngobrolin foto: Dulu vs sekarang and the two-photo item take a second photo.
   $: nkSlotDefs = !nkFoto || !currentSlide || extraPageType ? null
     : nkFoto === "dulu-sekarang" ? [{ key: "image", label: "Foto dulu (atas)" }, { key: "secondaryImage", label: "Foto sekarang (bawah)" }]
@@ -1472,6 +1474,12 @@
                   <span class="text-muted-foreground text-xs">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
                 </label>
               {/if}
+              {#each layerExtraFields as field (field.bind)}
+                <label for="slide-extra-{field.bind}" class="ins-label" data-task="teks">{field.label}
+                  <textarea id="slide-extra-{field.bind}" rows="1" maxlength="200" value={currentSlide.content[field.bind] || ""} on:input={(event) => updateSlideField(field.bind, event.currentTarget.value)} placeholder={field.sample} class="{ui.textarea}"></textarea>
+                </label>
+              {/each}
+              {#if layerExtraFields.length}<p class="text-muted-foreground text-xs" data-task="teks">Kolom yang dikosongkan menampilkan teks contoh dari template.</p>{/if}
               {#if !coverFields || coverFields.subtitle}
               <label for="slide-field-3" class="ins-label" data-task="teks">{coverFields?.subtitle || (isComposition ? "Ringkasan" : "Subjudul")}
                 <textarea id="slide-field-3" rows={mkLayout === "ulasan" ? 4 : 2} value={currentSlide.content.subtitle || ""} on:input={(event) => updateSlideField("subtitle", event.currentTarget.value)} placeholder={coverFields?.subtitlePlaceholder || ""} class="{ui.textarea}"></textarea>

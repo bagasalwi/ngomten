@@ -63,6 +63,8 @@ export * from "./brand";
 export * from "./css-safety";
 export * from "./output-frames";
 export * from "./glass-presets";
+export * from "./creative-presets";
+export * from "./design-presets";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {

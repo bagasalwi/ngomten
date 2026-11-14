@@ -2,6 +2,7 @@ import { BARLOW_CONDENSED_FONT_FACES } from "./fonts/barlow-condensed";
 import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 import { INTER_FONT_FACE } from "./fonts/inter";
 import { SPACE_GROTESK_FONT_FACE } from "./fonts/space-grotesk";
+import { DISPLAY_FONT_FACES } from "./fonts/display-fonts";
 import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
 import { linkDataFonts } from "./fonts/embedded-font-files";
 import { nunitoSansFontFaces } from "./fonts/nunito-sans";
@@ -55,6 +56,8 @@ const OPTIONAL_FACES: ReadonlyArray<[RegExp, string]> = [
   [/font-family:'Space Grotesk'/, SPACE_GROTESK_FONT_FACE],
   [/font-family:'Plus Jakarta Sans'/, PLUS_JAKARTA_SANS_FONT_FACE],
   [/font-family:Archivo\b/, ARCHIVO_FONT_FACES],
+  // The template builder's display faces (DISPLAY_FONT_OPTIONS).
+  ...Object.entries(DISPLAY_FONT_FACES).map(([family, face]): [RegExp, string] => [new RegExp(`font-family:'${family}'`), face]),
 ];
 export function withOptionalFonts(html: string): string {
   let faces = "";
@@ -71,7 +74,7 @@ export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
 export { EMBEDDED_FONTS_CORS_PATH } from "./fonts/embedded-font-files";
 /** Every face a document may embed; the route serves them by the names linkDataFonts gives. */
-const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + NGOBROLIN_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE;
+const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + NGOBROLIN_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE + Object.values(DISPLAY_FONT_FACES).join("");
 let embeddedFiles: Map<string, { type: string; base64: string }> | null = null;
 function embedded() {
   if (embeddedFiles) return embeddedFiles;
@@ -95,6 +98,18 @@ export function linkEmbeddedFonts(html: string, origin = ""): string {
 }
 
 export type EditorialFontId = (typeof EDITORIAL_FONT_OPTIONS)[number]["id"];
+/**
+ * Display faces of the template builder only (comic lettering, a poster face, a VCR screen face,
+ * handwriting, a typewriter): not offered for the editorial templates' titles or the brand kit.
+ */
+export const DISPLAY_FONT_OPTIONS = [
+  { id: "bangers", label: "Bangers (komik)", value: "'Bangers', 'Lilita One', Arial, sans-serif" },
+  { id: "anton", label: "Anton (poster)", value: "'Anton', 'Barlow Condensed', Arial, sans-serif" },
+  { id: "vt323", label: "VT323 (layar video)", value: "'VT323', 'Courier New', monospace" },
+  { id: "permanent-marker", label: "Permanent Marker (spidol)", value: "'Permanent Marker', 'Comic Sans MS', cursive" },
+  { id: "caveat", label: "Caveat (tulisan tangan)", value: "'Caveat', 'Comic Sans MS', cursive" },
+  { id: "special-elite", label: "Special Elite (mesin tik)", value: "'Special Elite', 'Courier New', monospace" },
+] as const;
 
 export interface EditorialTextStyle {
   fontFamily?: EditorialFontId;

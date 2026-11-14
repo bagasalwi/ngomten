@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { brandEditorialInput, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
+  import { brandEditorialInput, isExtraBinding, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
@@ -50,8 +50,8 @@
   const imageUrl = (ref: unknown) => { const found = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, assets); return found ? `/api/storage/${found.storageKey}` : undefined; };
   const htmlFor = (part: "under" | "over") => doc ? withLiveBody((part === "over" ? withPreviewTasks : (html: string) => html)(linkEmbeddedFonts(renderLayersHtml({
     doc, part, hitTargets: part === "over",
-    content: { title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "", cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY },
-    images: { primary: imageUrl(config.image), secondary: imageUrl(config.secondaryImage) },
+    content: { title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "", cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY , tertiaryCropX: config.tertiaryImageCropX, tertiaryCropY: config.tertiaryImageCropY, ...Object.fromEntries(Object.entries(config).filter(([key]) => isExtraBinding(key))) },
+    images: { primary: imageUrl(config.image), secondary: imageUrl(config.secondaryImage), tertiary: imageUrl(config.tertiaryImage) },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
   })))) : "";
   const underHtml = $derived(htmlFor("under"));
