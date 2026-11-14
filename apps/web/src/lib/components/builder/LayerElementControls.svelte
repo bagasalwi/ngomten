@@ -50,8 +50,9 @@
   const idsFor = (l: Layer) => (l.type === "glass" && !alone[l.id] ? partOfLayer(doc, pageId, l.id) : [l.id]);
   const withContent = (l: Layer) => l.type === "glass" && partOfLayer(doc, pageId, l.id).length > 1;
 
+  // Ukuran keeps the element's top edge and its middle: it grows downward, as the video does in Classic White.
   const move = (l: Layer, axis: "x" | "y", to: number) => onchange(moveLayers(doc, pageId, idsFor(l), axis === "x" ? to - l.x : 0, axis === "y" ? to - l.y : 0));
-  const resize = (l: Layer, to: number) => { const target = (baseWidth(l) * to) / 100; if (l.w > 0 && target > 0) onchange(scaleLayers(doc, pageId, idsFor(l), target / l.w)); };
+  const resize = (l: Layer, to: number) => { const target = (baseWidth(l) * to) / 100; if (l.w > 0 && target > 0) onchange(scaleLayers(doc, pageId, idsFor(l), target / l.w, "top")); };
   const patch = (l: Layer, change: Partial<Layer>) => onchange(patchLayers(doc, pageId, [l.id], change));
   const hex = (value: string, fallback: string) => (/^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : fallback);
   const dark = (fill: string) => { const v = hex(fill, "#FFFFFF"); return (parseInt(v.slice(1, 3), 16) * 299 + parseInt(v.slice(3, 5), 16) * 587 + parseInt(v.slice(5, 7), 16) * 114) / 255000 < .45; };

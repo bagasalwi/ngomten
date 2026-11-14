@@ -50,7 +50,7 @@
   const imageUrl = (ref: unknown) => { const found = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, assets); return found ? `/api/storage/${found.storageKey}` : undefined; };
   const htmlFor = (part: "under" | "over") => doc ? withLiveBody((part === "over" ? withPreviewTasks : (html: string) => html)(linkEmbeddedFonts(renderLayersHtml({
     doc, part, hitTargets: part === "over",
-    content: { title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "", cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY , tertiaryCropX: config.tertiaryImageCropX, tertiaryCropY: config.tertiaryImageCropY, ...Object.fromEntries(Object.entries(config).filter(([key]) => isExtraBinding(key))) },
+    content: { title: config.headline || "", badge: config.category || "", subtitle: config.showSubtitle === false ? "" : config.subtitle || "", source: config.source || "", cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY , tertiaryCropX: config.tertiaryImageCropX, tertiaryCropY: config.tertiaryImageCropY, ...Object.fromEntries(Object.entries(config).filter(([key]) => isExtraBinding(key))) },
     images: { primary: imageUrl(config.image), secondary: imageUrl(config.secondaryImage), tertiary: imageUrl(config.tertiaryImage) },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
   })))) : "";

@@ -373,15 +373,16 @@ export function moveLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<st
 export const moveLayerGroup = (doc: LayerDoc, pageId: unknown, key: string, dx: number, dy: number): LayerDoc => moveLayers(doc, pageId, groupIds(doc, pageId, key), dx, dy);
 
 /**
- * Scales layers together around the centre of the area they cover: boxes, type sizes, corners,
- * paddings, outlines and shadows. One layer scales around its own centre.
+ * Scales layers together: boxes, type sizes, corners, paddings, outlines and shadows. Around the
+ * centre of the area they cover, or with anchor "top" keeping that area's top edge and its middle
+ * (it grows downward and to both sides, the way Classic White's video does).
  */
-export function scaleLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<string>, factor: number): LayerDoc {
+export function scaleLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<string>, factor: number, anchor: "center" | "top" = "center"): LayerDoc {
   const ids = new Set(layerIds);
   const members = layerDocPage(doc, pageId).layers.filter((l) => ids.has(l.id));
   if (!members.length || !(factor > 0) || factor === 1) return doc;
   const x0 = Math.min(...members.map((l) => l.x)), y0 = Math.min(...members.map((l) => l.y));
-  const cx = (x0 + Math.max(...members.map((l) => l.x + l.w))) / 2, cy = (y0 + Math.max(...members.map((l) => l.y + l.h))) / 2;
+  const cx = (x0 + Math.max(...members.map((l) => l.x + l.w))) / 2, cy = anchor === "top" ? y0 : (y0 + Math.max(...members.map((l) => l.y + l.h))) / 2;
   const k = (value: number) => Math.round(value * factor);
   return withPageLayers(doc, pageId, (l) => (ids.has(l.id) ? {
     ...l, x: Math.round(cx + (l.x - cx) * factor), y: Math.round(cy + (l.y - cy) * factor), w: Math.max(1, k(l.w)), h: Math.max(1, k(l.h)),
@@ -402,7 +403,7 @@ export function partOfLayer(doc: LayerDoc, pageId: unknown, layerId: string): st
 }
 
 /** Scales a part around its own centre: boxes, type sizes, corners, paddings, outlines and shadows together. */
-export const scaleLayerGroup = (doc: LayerDoc, pageId: unknown, key: string, factor: number): LayerDoc => scaleLayers(doc, pageId, groupIds(doc, pageId, key), factor);
+export const scaleLayerGroup = (doc: LayerDoc, pageId: unknown, key: string, factor: number, anchor: "center" | "top" = "center"): LayerDoc => scaleLayers(doc, pageId, groupIds(doc, pageId, key), factor, anchor);
 
 /** Sets fields on the named layers of a part (a font, a colour, a pane's blur, hidden). */
 export function patchLayerGroup(doc: LayerDoc, pageId: unknown, key: string, layerIds: string[], patch: Partial<Layer>): LayerDoc {

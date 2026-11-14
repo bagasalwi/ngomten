@@ -26,7 +26,8 @@ export function layersReelDoc(config: Record<string, any>): LayerDoc {
 /** The texts and photos the layers bind to, from a video output's config. */
 export function layersReelContent(config: Record<string, any>): Record<string, unknown> {
   return {
-    title: config.headline || "", badge: config.category || "", subtitle: config.subtitle || "", source: config.source || "",
+    // "Tampilkan rangkuman" off (the editor's Teks lain panel): the summary is left out of the design.
+    title: config.headline || "", badge: config.category || "", subtitle: config.showSubtitle === false ? "" : config.subtitle || "", source: config.source || "",
     cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY,
     tertiaryCropX: config.tertiaryImageCropX, tertiaryCropY: config.tertiaryImageCropY,
     // The design's own texts (Teks tambahan): config.extra1 … extra8.

@@ -31,7 +31,8 @@
   const open = $derived(chosen !== null && (chosen === "" || groups.some((g) => g.key === chosen)) ? chosen : groups[0]?.key ?? "");
 
   const move = (g: LayerGroup, axis: "x" | "y", to: number) => onchange(moveLayerGroup(doc, pageId, g.key, axis === "x" ? to - g.box.x : 0, axis === "y" ? to - g.box.y : 0));
-  const scale = (g: LayerGroup, factor: number) => onchange(scaleLayerGroup(doc, pageId, g.key, factor));
+  // Perkecil / Perbesar keep the part's top edge and its middle: it grows downward.
+  const scale = (g: LayerGroup, factor: number) => onchange(scaleLayerGroup(doc, pageId, g.key, factor, "top"));
   const patch = (g: LayerGroup, ids: Array<string | null>, change: Partial<Layer>) => onchange(patchLayerGroup(doc, pageId, g.key, ids.filter((id): id is string => Boolean(id)), change));
   const centre = (g: LayerGroup) => onchange(moveLayerGroup(doc, pageId, g.key, Math.round((size.width - g.box.w) / 2) - g.box.x, 0));
   const hex = (value: string, fallback: string) => (/^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : fallback);

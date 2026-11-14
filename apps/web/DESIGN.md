@@ -769,12 +769,16 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   video, photos and a blurred backdrop → Gambar / Video; the title → Judul; the summary, the
   design's own texts and free texts → Teks lain; then Sumber, Kategori, Logo, Footer). Every element:
   Naik / turun, Kiri / kanan, "Tampilkan elemen ini". Non-text elements: **Ukuran** as a percentage
-  of the element's size in the template, 50–150%. A glass pane: "Kepekatan latar", Buram, Terang /
+  of the element's size in the template, 50–150%; it keeps the element's top edge and its middle,
+  so the element grows downward (as Classic White's video does), never upward into what is above
+  it. Tata letak's Perkecil / Perbesar do the same for a part. A glass pane: "Kepekatan latar", Buram, Terang /
   Gelap, Sudut, and "Geser dan ubah ukuran beserta isinya" (on by default: the card moves with what
   sits on it). Texts: Font, Ukuran huruf, Warna teks, Kata tebal, Rata. Kategori: Ukuran huruf and
   its two colours. A backdrop: Buram, Gelapkan. The block's heading is "Kartu" in Kartu and
   "Tampilan elemen" elsewhere, under the panel's own fields. Tata letak keeps the whole-part moves,
   the reset and the way into the builder.
+- "Tampilkan rangkuman" (Reels, Teks lain) decides for builder designs too: off, the summary is
+  left out of the design (`showSubtitle === false`), whatever text is stored.
 - **Edit desain konten ini** opens the template builder on that copy
   (`/content/<id>/design/<outputId>`, `LayerBuilder ownCopy`): everything the builder can change,
   with the content's own texts and pictures in the preview; the canvas size and the name are

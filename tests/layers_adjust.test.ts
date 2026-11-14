@@ -133,3 +133,28 @@ describe("one element at a time (what a click in the preview opens)", () => {
     expect(over).toMatch(/data-layer="t" data-preview-task="judul"/);
   });
 });
+
+describe("sizes grow downward, and a summary can be switched off", () => {
+  const one = () => doc([makeLayer("video", { x: 126, y: 410, w: 828, h: 466, radius: 44 }, "v"), makeLayer("glass", { x: 76, y: 360, w: 928, h: 1120 }, "g")], "9:16");
+  test("with the top anchored, a layer keeps its top edge and its middle: it grows down and to both sides", async () => {
+    const { scaleLayers } = await import("../packages/template-engine/src");
+    const video = scaleLayers(one(), "", ["v"], 1.5, "top").layers.find((l) => l.id === "v")!;
+    expect([video.x, video.y, video.w, video.h]).toEqual([-81, 410, 1242, 699]);
+    const smaller = scaleLayers(one(), "", ["v"], 0.5, "top").layers.find((l) => l.id === "v")!;
+    expect([smaller.x, smaller.y, smaller.w, smaller.h]).toEqual([333, 410, 414, 233]);
+  });
+  test("several layers scaled together keep the top of the area they cover", async () => {
+    const { scaleLayers } = await import("../packages/template-engine/src");
+    const next = scaleLayers(one(), "", ["v", "g"], 1.2, "top");
+    const glass = next.layers.find((l) => l.id === "g")!, video = next.layers.find((l) => l.id === "v")!;
+    expect([glass.y, glass.h]).toEqual([360, 1344]);
+    // 50 px under the card's top before, 60 px after.
+    expect(video.y).toBe(420);
+  });
+  test("a reel's summary is left out of the design when 'Tampilkan rangkuman' is off", async () => {
+    const { layersReelContent } = await import("../apps/video-renderer/src/layers-reel");
+    expect(layersReelContent({ subtitle: "Ringkasan", showSubtitle: true }).subtitle).toBe("Ringkasan");
+    expect(layersReelContent({ subtitle: "Ringkasan" }).subtitle).toBe("Ringkasan");
+    expect(layersReelContent({ subtitle: "Ringkasan", showSubtitle: false }).subtitle).toBe("");
+  });
+});
