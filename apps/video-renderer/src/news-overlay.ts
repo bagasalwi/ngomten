@@ -6,7 +6,7 @@
  * brand has nothing for is left out.
  */
 import {
-  classicWhiteMediaOffsetX, classicWhiteOffset, classicWhiteShiftCss, classicWhiteSourceType, isPopCultureReel, getBuiltInTemplateDefaults,
+  classicWhiteFrame, classicWhiteMediaOffsetX, classicWhiteOffset, classicWhiteShiftCss, classicWhiteSourceType, isPopCultureReel, getBuiltInTemplateDefaults,
   EMPTY_BRAND, brandAssets, brandLabel, brandLogos, brandSocialFooterHtml, dropUnsafeColors, safeCssColor, type BrandAssets, type WorkspaceBrand,
 } from "../../../packages/template-engine/src/index";
 
@@ -53,13 +53,18 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
 
   const targetW = Math.min(Math.round(1008 * mediaScale), 1050);
   const targetH = Math.min(Math.round(570 * mediaScale), 650);
-  // 360px = 120px * 3 (matching CanvaEditor 360x640 preview at 1080x1920)
-  const videoTop = 360 + Math.round(mediaOffsetY || 0);
+  // 360px = 120px * 3 (matching CanvaEditor 360x640 preview at 1080x1920); Classic White's 4:5
+  // frame starts the video higher (classicWhiteFrame).
+  const classicFrame = layoutStyle === "mokultur-white" && config.aspectRatio === "4:5" ? classicWhiteFrame(config) : null;
+  const videoTop = (classicFrame ? classicFrame.mediaTop : 360) + Math.round(mediaOffsetY || 0);
 
   // Numbers only: the size also goes into the ffmpeg graph (color=…:s=WxH).
   const size = (value: unknown, fallback: number) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : fallback);
-  const width = isPopCultureReel(layoutStyle) ? 1080 : size(config.width, 1080);
-  const height = isPopCultureReel(layoutStyle) ? 1920 : size(config.height, 1920);
+  // Rasio video in the editor: Classic White's 4:5 is rendered at 1080 × 1350 (an output's stored
+  // 1080 × 1920, copied from the template when it was made, does not win over the chosen ratio).
+  // Everything else keeps reading config.width / height exactly as before.
+  const width = isPopCultureReel(layoutStyle) ? 1080 : classicFrame ? classicFrame.width : size(config.width, 1080);
+  const height = isPopCultureReel(layoutStyle) ? 1920 : classicFrame ? classicFrame.height : size(config.height, 1920);
 
   // Classic White: elements moved or resized in the editor (all 0 / 1 for older outputs).
   const classic = layoutStyle === "mokultur-white";

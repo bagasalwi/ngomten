@@ -46,7 +46,13 @@ const DEFAULT_CONFIG = {
   showSubtitle: false, watermarkScale: 1, badgeScale: 1, mediaScale: 1.5, mediaOffsetY: 0, mediaAssetId: "fixture",
 };
 // Search margin around each rendered element: wide for the spread-out moved layout, tight for the default stack.
-const CASES = [{ name: "moved", config: CONFIG, margin: 30 }, { name: "default", config: DEFAULT_CONFIG, margin: 8 }];
+// The 4:5 frame (Rasio video): the render must be that size, match the preview and cut nothing off.
+const CASES: Array<{ name: string; config: Record<string, any>; margin: number; height?: number }> = [
+  { name: "moved", config: CONFIG, margin: 30 }, { name: "default", config: DEFAULT_CONFIG, margin: 8 },
+  { name: "feed-4x5", config: { ...DEFAULT_CONFIG, aspectRatio: "4:5", width: 1080, height: 1920 }, margin: 8, height: 1350 },
+  // Three title lines still end above the footer in the shorter frame.
+  { name: "feed-4x5-long", config: { ...DEFAULT_CONFIG, aspectRatio: "4:5", headline: "Momen puncak **Ichigo & Aizen** di TYBW yang ditunggu penggemar sejak manga tamat bertahun-tahun lalu" }, margin: 8, height: 1350 },
+];
 
 const run = async (args: string[]) => {
   const child = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" });
@@ -54,12 +60,12 @@ const run = async (args: string[]) => {
   if (code) throw new Error(`${args[0]} failed: ${err}`);
   return Buffer.from(out);
 };
-/** Any image as raw RGB at 1080 × 1920. */
-const rgb = (file: string) => run(["ffmpeg", "-v", "error", "-i", file, "-vf", "scale=1080:1920:flags=lanczos", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
+/** Any image as raw RGB at 1080 × the frame's height. */
+const rgb = (file: string, height = 1920) => run(["ffmpeg", "-v", "error", "-i", file, "-vf", `scale=1080:${height}:flags=lanczos`, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
 /** Bounding box of the pixels matching `match` inside `win`. */
-function ink(pixels: Buffer, win: Box, match: (r: number, g: number, b: number) => boolean): Box | null {
+function ink(pixels: Buffer, win: Box, match: (r: number, g: number, b: number) => boolean, frameHeight = 1920): Box | null {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let y = Math.max(0, Math.floor(win.top)); y < Math.min(1920, Math.ceil(win.top + win.height)); y++) {
+  for (let y = Math.max(0, Math.floor(win.top)); y < Math.min(frameHeight, Math.ceil(win.top + win.height)); y++) {
     for (let x = Math.max(0, Math.floor(win.left)); x < Math.min(1080, Math.ceil(win.left + win.width)); x++) {
       const i = (y * 1080 + x) * 3;
       if (match(pixels[i], pixels[i + 1], pixels[i + 2])) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -134,10 +140,12 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
       await Bun.sleep(500);
     }
     const videoBytes = await readFile(video);
-    for (const { name, config, margin } of CASES) {
+    for (const { name, config, margin, height = 1920 } of CASES) {
       // 1. Render path: the overlay HTML renderVideo() builds, captured the way it captures it, then ffmpeg.
       const render = resolveNewsRender(config, "Parity", "tmpl_mokultur_white_reels", MOKULTUR);
-      const renderContext = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+      // The frame the editor shows is the frame that is rendered (a stored 1080 × 1920 does not win over the chosen ratio).
+      expect([render.width, render.height]).toEqual([1080, height]);
+      const renderContext = await browser.newContext({ viewport: { width: 1080, height }, deviceScaleFactor: 1 });
       const renderPage = await renderContext.newPage();
       await routeRenderAssets(renderPage, { exists: async () => false } as any);
       await renderPage.setContent(generateNewsOverlayHtml({ ...newsOverlayOptions(render, "", "", await mokulturFileAssets()), fontOrigin: RENDER_ASSET_ORIGIN }), { waitUntil: "networkidle" });
@@ -172,15 +180,15 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
       await page.screenshot({ path: previewPng, clip: stageRect });
       await page.screenshot({ path: join(evidence, `${name}-editor.png`) });
       await context.close();
-      await run(["ffmpeg", "-y", "-v", "error", "-i", previewPng, "-i", framePng, "-filter_complex", "[0:v]scale=1080:1920:flags=lanczos[a];[a][1:v]hstack=inputs=2", join(evidence, `${name}-side-by-side.png`)]);
+      await run(["ffmpeg", "-y", "-v", "error", "-i", previewPng, "-i", framePng, "-filter_complex", `[0:v]scale=1080:${height}:flags=lanczos[a];[a][1:v]hstack=inputs=2`, join(evidence, `${name}-side-by-side.png`)]);
 
       // 3. Compare boxes measured in both DOMs, and the ink of each element in the preview
       // screenshot and the MP4 frame (searched around the rendered element).
-      const previewPixels = await rgb(previewPng), framePixels = await rgb(framePng);
+      const previewPixels = await rgb(previewPng, height), framePixels = await rgb(framePng, height);
       const report: Record<string, unknown> = {};
       for (const part of PARTS) {
         const window = grow(renderBoxes[part], margin);
-        const inkPreview = ink(previewPixels, window, MATCH[part]), inkRender = ink(framePixels, window, MATCH[part]);
+        const inkPreview = ink(previewPixels, window, MATCH[part], height), inkRender = ink(framePixels, window, MATCH[part], height);
         report[part] = { renderDom: renderBoxes[part], previewDom: previewBoxes[part], domDelta: delta(renderBoxes[part], previewBoxes[part]), inkRender, inkPreview, inkDelta: inkRender && inkPreview ? delta(inkRender, inkPreview) : null };
       }
       report.mediaGeometry = classicWhiteMediaBox(config);
@@ -194,6 +202,9 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
         const r = report[part] as any;
         expect(r.inkRender).not.toBeNull();
         expect(r.inkPreview).not.toBeNull();
+        // Nothing hangs out of the frame.
+        expect(r.renderDom.top).toBeGreaterThanOrEqual(0);
+        expect(r.renderDom.top + r.renderDom.height).toBeLessThanOrEqual(height);
         expect(r.domDelta).toBeLessThanOrEqual(part === "media" ? 0.5 : 4);
         // Badge text at 1/3 size rasterises ~2% narrower in the editor (row stays centred): 6 px there.
         expect(r.inkDelta).toBeLessThanOrEqual(part === "badge" ? 6 : 4);

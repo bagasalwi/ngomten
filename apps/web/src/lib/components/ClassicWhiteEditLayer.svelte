@@ -14,6 +14,8 @@
    */
   export let config: Record<string, any>;
   export let live: Record<string, number> = {};
+  /** Height of the frame being edited, in export pixels (1920, or 1350 in the 4:5 frame). */
+  export let frameHeight = 1920;
   const dispatch = createEventDispatcher<{ change: Record<string, any>; activate: void }>();
 
   let stage: HTMLDivElement;
@@ -161,8 +163,8 @@
 
 <svelte:window on:keydown={e => { if (e.key === "Escape" && selected && !resize) select(null); }} />
 
-<!-- Export coordinates (1080 × 1920) over the 360 px preview. Only the handles take pointer events. -->
-<div bind:this={stage} class="cw-stage" data-cw-stage>
+<!-- Export coordinates (1080 × the frame's height) over the 360 px preview. Only the handles take pointer events. -->
+<div bind:this={stage} class="cw-stage" data-cw-stage style="height: {frameHeight}px;">
   {#each parts as { part, label } (part)}
     {@const box = boxFor(part)}
     {#if box}

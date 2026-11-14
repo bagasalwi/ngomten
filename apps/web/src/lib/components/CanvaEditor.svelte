@@ -53,7 +53,7 @@
   import { uploadBrandingImage, uploadContentAsset } from "$lib/upload";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import SelectionBar from "./SelectionBar.svelte";
-  import { CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
+  import { CLASSIC_WHITE_FORMATS, CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteFrame, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
   import { classicWhiteMoved, classicWhiteResetPositions, classicWhiteSelection, classicWhiteShownSize, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
   import { reelsCardSelection } from "$lib/card-reels-edit";
   import { displaySize } from "$lib/element-edit";
@@ -506,12 +506,14 @@
   ];
   /**
    * The frames the current template renders (the others are disabled with the reason): Kutipan +
-   * Gambar 9:16 or 4:5, the fixed reels designs 9:16 only, the news reels all three.
+   * Gambar and Classic White 9:16 or 4:5, everything else 9:16 only.
    */
   function aspectFormats(layoutStyle: string, layers: boolean): readonly string[] {
     if (isCleanReel(layoutStyle)) return CLEAN_REEL_FORMATS;
-    if (layers || isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle)) return ["9:16"];
-    return aspectOptions.map((option) => option.value);
+    // Classic White is rendered in 9:16 and 4:5. Every other reel is rendered 9:16 only (the news
+    // reels' 4:5 and 1:1 buttons used to change the preview and nothing else).
+    if (layoutStyle === "mokultur-white" && !layers) return CLASSIC_WHITE_FORMATS;
+    return ["9:16"];
   }
   $: aspectAllowed = aspectFormats(config.layoutStyle, layersReel);
   // A ratio the template does not render (e.g. 1:1 kept from a news reel) shows as its first frame.
@@ -638,6 +640,8 @@
   }
   $: if (!isClassicWhite && Object.keys(cwLive).length) cwLive = {};
   $: cwMedia = classicWhiteMediaBox(cw);
+  // The frame being edited (9:16, or 4:5 for a feed video): the footer hangs from its bottom.
+  $: cwFrame = classicWhiteFrame(cw);
   $: cwSelected = isClassicWhite ? $classicWhiteSelection : null;
   $: cwSelSpec = cwSelected ? classicWhiteSizeSpec(cwSelected) : null;
   $: cwSelValue = cwSelected ? classicWhiteShownSize(config, cwSelected) : 0;
@@ -1473,7 +1477,7 @@
             <label class="ins-label">
               <span class="ins-label-row"><span>Posisi vertikal</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
               <!-- Classic White: the whole canvas height the video can be dragged over. -->
-              <input type="range" min={isClassicWhite ? -360 : -250} max={isClassicWhite ? 1560 - classicWhiteMediaBox(config).height : 250} step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="{ui.range}" />
+              <input type="range" min={isClassicWhite ? -360 : -250} max={isClassicWhite ? classicWhiteFrame(config).height - classicWhiteFrame(config).mediaTop - classicWhiteMediaBox(config).height : 250} step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="{ui.range}" />
             </label>
             <label class="ins-label">
               <span class="ins-label-row"><span>Ukuran video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
@@ -1941,8 +1945,8 @@
 
           <!-- Bottom Footer: the brand's social footer image (or its handles), main logo, upload or text -->
           {#if cw.footerType !== "none"}
-            <!-- 50 px above the bottom of the 1920 px canvas (the full 640 px box, not the bordered frame). -->
-            <div class="absolute z-20 flex items-end justify-center pointer-events-none text-center" data-cw-part="footer" style="left: 0; top: 0; width: 360px; height: 640px; padding-bottom: {50 / 3}px; {cwShift('footer', cw)}">
+            <!-- 50 px above the bottom of the canvas (1920 px, or 1350 px in the 4:5 frame; the full box, not the bordered frame). -->
+            <div class="absolute z-20 flex items-end justify-center pointer-events-none text-center" data-cw-part="footer" style="left: 0; top: 0; width: 360px; height: {cwFrame.height / 3}px; padding-bottom: {50 / 3}px; {cwShift('footer', cw)}">
               {#if cw.footerType === "official-socials"}
                 {#if editorBrandAssets.socialFooter}
                   <img src={editorBrandAssets.socialFooter} alt={brandHandleLine(liveBrand)} class="object-contain" style="height: {wmH}px;" />
@@ -1959,7 +1963,7 @@
             </div>
           {/if}
 
-          <ClassicWhiteEditLayer config={config} bind:live={cwLive} on:change={e => { config = e.detail; triggerAutoSave(); }} on:activate={togglePlayVideo} />
+          <ClassicWhiteEditLayer config={config} frameHeight={cwFrame.height} bind:live={cwLive} on:change={e => { config = e.detail; triggerAutoSave(); }} on:activate={togglePlayVideo} />
 
         {:else if config.layoutStyle === "breaking-bottom"}
           {@const logoH = Math.round(16 * (config.logoScale || 0.8))}

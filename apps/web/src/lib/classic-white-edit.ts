@@ -1,6 +1,6 @@
 import {
   CLASSIC_WHITE_OFFSETS, CLASSIC_WHITE_OFFSET_LIMIT, CLASSIC_WHITE_SIZES, classicWhiteMediaBox, classicWhiteMediaOffsetX,
-  classicWhiteMediaPatch, classicWhiteOffset, type ClassicWhitePart,
+  classicWhiteMediaPatch, classicWhiteOffset, type ClassicWhitePart, classicWhiteFrame,
 } from "@mokusocial/template-engine";
 import { SNAP, createSelection, sizeClamp, type Box, type SizeSpec } from "$lib/element-edit";
 
@@ -10,7 +10,7 @@ import { SNAP, createSelection, sizeClamp, type Box, type SizeSpec } from "$lib/
  */
 export const classicWhiteSelection = createSelection<ClassicWhitePart>();
 
-const CANVAS = { width: 1080, height: 1920 };
+const CANVAS = { width: 1080 };
 
 export const classicWhiteSizeSpec = (part: ClassicWhitePart): SizeSpec => {
   const s = CLASSIC_WHITE_SIZES[part];
@@ -54,7 +54,7 @@ export function classicWhiteMovePatch(config: Record<string, any>, part: Classic
     if (snap && part !== "media" && Math.abs(x) < SNAP) x = 0;
     else if (snap && part !== "media" && Math.abs(b.left + b.width / 2 + (x - from.x) - CANVAS.width / 2) < SNAP) x = from.x + (CANVAS.width / 2 - (b.left + b.width / 2));
     x = bounded(x, from.x - b.left, from.x + (CANVAS.width - b.left - b.width), from.x);
-    y = bounded(y, from.y - b.top, from.y + (CANVAS.height - b.top - b.height), from.y);
+    y = bounded(y, from.y - b.top, from.y + (classicWhiteFrame(config).height - b.top - b.height), from.y);
   }
   x = Math.max(-CLASSIC_WHITE_OFFSET_LIMIT.x, Math.min(CLASSIC_WHITE_OFFSET_LIMIT.x, x));
   y = Math.max(-CLASSIC_WHITE_OFFSET_LIMIT.y, Math.min(CLASSIC_WHITE_OFFSET_LIMIT.y, y));

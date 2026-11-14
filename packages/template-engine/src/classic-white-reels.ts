@@ -56,16 +56,27 @@ export function classicWhiteSourceType(config: Record<string, any>) {
   return { fontSize: Math.round(16 * scale), letterSpacing: Number((0.8 * scale).toFixed(2)) };
 }
 
+/** The frames Classic White is rendered in (Rasio video): 9:16 for Reels, 4:5 for a feed video. */
+export const CLASSIC_WHITE_FORMATS = ["9:16", "4:5"] as const;
+/**
+ * The canvas for the chosen frame and where the video starts on it. 4:5 (1080 × 1350) is 570 px
+ * shorter, so its video starts higher (200 instead of 360): the badge, title and source that follow
+ * the video then still end above the footer.
+ */
+export function classicWhiteFrame(config: Record<string, any> | null | undefined): { width: number; height: number; mediaTop: number } {
+  return config?.aspectRatio === "4:5" ? { width: 1080, height: 1350, mediaTop: 200 } : { width: 1080, height: 1920, mediaTop: 360 };
+}
+
 export interface ClassicWhiteBox { left: number; top: number; width: number; height: number }
 /**
  * The video frame. Same arithmetic as the renderer: width/height from mediaScale (1.5 when unset),
- * centred, top at 360 + mediaOffsetY, then mediaOffsetX, kept inside the canvas width.
+ * centred, top at 360 (200 in the 4:5 frame) + mediaOffsetY, then mediaOffsetX, kept inside the canvas width.
  */
 export function classicWhiteMediaBox(config: Record<string, any>, canvasWidth = 1080): ClassicWhiteBox {
   const scale = config?.mediaScale !== undefined ? Number(config.mediaScale) : 1.5;
   const width = Math.min(Math.round(1008 * scale), 1050);
   const height = Math.min(Math.round(570 * scale), 650);
-  const top = 360 + Math.round(config?.mediaOffsetY || 0);
+  const top = classicWhiteFrame(config).mediaTop + Math.round(config?.mediaOffsetY || 0);
   const centred = Math.round((canvasWidth - width) / 2);
   return { left: centred + classicWhiteMediaOffsetX(config, width, canvasWidth), top, width, height };
 }

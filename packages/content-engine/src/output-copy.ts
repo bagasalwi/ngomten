@@ -1,7 +1,7 @@
 /**
  * "Duplikat output": a second output of the same content with the same design, texts and pages,
- * to change without touching the first. Designs with two frames (Kutipan + Gambar as a Reel,
- * Ranking List) can be copied straight into the other frame ("Duplikat sebagai 4:5").
+ * to change without touching the first. Designs with two frames (Classic White and Kutipan +
+ * Gambar as a Reel, Ranking List) can be copied straight into the other frame ("Duplikat sebagai 4:5").
  */
 import { db, schema } from "@mokusocial/database";
 import { asc, eq } from "drizzle-orm";
@@ -29,12 +29,12 @@ export function planOutputCopy(
   options: { ratio?: OutputRatio; design?: TwoFrameDesign } = {},
 ) {
   const design = options.design ?? twoFrameDesign(source);
-  if (options.ratio && !design.cleanReel && !design.ranking) throw new Error("Desain ini hanya punya satu ukuran.");
+  if (options.ratio && !design.cleanReel && !design.classicWhite && !design.ranking) throw new Error("Desain ini hanya punya satu ukuran.");
   const config = clone(source.config || {}) as Record<string, any>;
   const pages = [...slides].sort((a, b) => a.position - b.position).map((slide, index) => ({
     position: index + 1, templateSlideType: slide.templateSlideType, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides),
   }));
-  if (options.ratio && design.cleanReel) config.aspectRatio = options.ratio;
+  if (options.ratio && (design.cleanReel || design.classicWhite)) config.aspectRatio = options.ratio;
   // Ranking List: the first page's look decides the canvas (rankingCanvasSize).
   if (options.ratio && design.ranking && pages[0]) pages[0].styleOverrides = { ...(pages[0].styleOverrides || {}), rankingFormat: options.ratio };
   return {
