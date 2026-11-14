@@ -347,7 +347,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     } else if (isLayersReel(layoutStyle)) {
       const lease = await acquireRenderBrowser();
       try {
-        layersCapture = await captureLayersReel(lease.browser, config, tmpDir, brandFiles, storage, ownedAssets);
+        layersCapture = await captureLayersReel(lease.browser, config, tmpDir, brandFiles, storage, ownedAssets, mediaDuration);
       } finally {
         await lease.release();
       }

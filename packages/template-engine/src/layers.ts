@@ -275,6 +275,14 @@ export interface LayersRenderInput {
    */
   part?: "all" | "under" | "over" | "glass";
   /**
+   * Reels with a timed card (`layersReelCard`): draw only these layers of the part, or the part
+   * without them, so the card is a picture of its own that ffmpeg switches on and off.
+   */
+  only?: string[];
+  omit?: string[];
+  /** Editor preview: layers shown faint (the card outside its time, while the video is paused). */
+  dim?: string[];
+  /**
    * Editor preview only: data-preview-task on the layers people edit outside the builder (the
    * bound title, summary, source and handle, the badge, logos, footer and photos/video), and in
    * "over" transparent stand-ins for the layers under the video, so a click there opens that panel.
@@ -507,6 +515,35 @@ export function layersReelVideoBox(doc: LayerDoc): { x: number; y: number; w: nu
   return { x: Math.round(layer.x), y: Math.round(layer.y), w: even(layer.w), h: even(layer.h), radius: Math.round(Math.min(layer.radius, layer.w / 2, layer.h / 2)), fx: layer.fx, fy: layer.fy, fit: layer.fit, fromLayer: true };
 }
 
+/**
+ * The floating card of a design reel: the part that holds the title (without a title, the largest
+ * part with glass), when every visible layer of it lies above the video. Only such a card can
+ * have a time of its own (Waktu kartu); a card the video sits in has none: [].
+ */
+export function layersReelCard(doc: LayerDoc): string[] {
+  const layers = doc.layers;
+  const videoAt = layers.findIndex((l) => l.type === "video" && !l.hidden);
+  if (videoAt < 0) return [];
+  const parts = layerGroups(doc).map((g) => layers.filter((l) => g.ids.includes(l.id) && !l.hidden)).filter((members) => members.length);
+  const area = (members: Layer[]) => Math.max(0, ...members.filter((l) => l.type === "glass").map((l) => l.w * l.h));
+  const card = parts.find((members) => members.some((l) => l.type === "text" && l.bind === "title"))
+    ?? parts.filter((members) => area(members) > 0).sort((a, b) => area(b) - area(a))[0];
+  return card && card.every((l) => layers.indexOf(l) > videoAt) ? card.map((l) => l.id) : [];
+}
+/**
+ * When the floating card shows (seconds of the video), from the output's `layerCardStart` and
+ * `layerCardDuration` (no duration: to the end). null: the whole video, which is the default.
+ */
+export function layersReelCardWindow(config: Record<string, unknown> | null | undefined, duration: number): { start: number; end: number } | null {
+  const total = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const from = Number(config?.layerCardStart), length = Number(config?.layerCardDuration);
+  const start = Math.min(total, Number.isFinite(from) && from > 0 ? from : 0);
+  const end = config?.layerCardDuration != null && Number.isFinite(length) && length > 0 ? Math.min(total, start + length) : total;
+  if (start <= 0 && end >= total) return null;
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  return { start: round(start), end: round(Math.max(start, end)) };
+}
+
 /** What ffmpeg has to make for a design reel: the blurred wallpaper of the video, and the blur under glass. */
 export interface LayersReelEffects {
   backdrop: { blur: number; dim: number } | null;
@@ -545,9 +582,20 @@ export function layersReelEffects(doc: LayerDoc): LayersReelEffects {
  * and everything is composed in YUV (no RGB round trip per frame). Blurs run at a quarter of the
  * size (a CSS blur of N px is a gaussian of sigma N), then scale back.
  */
-export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}): { graph: string; mask: boolean; glassMask: boolean } {
+export function layersReelFilter(
+  doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}, card: { ids: string[]; start: number; end: number } | null = null,
+): { graph: string; mask: boolean; glassMask: boolean; cardGlassMask: boolean; cardOver: boolean } {
   const box = layersReelVideoBox(doc);
   const fx = layersReelEffects(doc);
+  // A timed card (Waktu kartu): its panes get a glass mask of their own and its layers a picture of
+  // their own, both switched on only inside the window. Inputs then follow in this order: the box
+  // mask, the glass mask of the other panes, the card's glass mask, the card's picture.
+  const shownLayers = doc.layers.filter((l) => !l.hidden);
+  const panes = shownLayers.slice(shownLayers.findIndex((l) => l.type === "video") + 1).filter((l) => l.type === "glass" && l.blur > 0);
+  const cardPanes = card ? panes.filter((l) => card.ids.includes(l.id)) : [];
+  const glassMask = Boolean(fx.glass) && panes.length > cardPanes.length;
+  const cardGlassMask = Boolean(fx.glass) && cardPanes.length > 0;
+  const shown = card && card.end > card.start ? `gte(t,${+card.start.toFixed(3)})*lt(t,${+card.end.toFixed(3)})` : "0";
   const { width: W, height: H } = layerDocSize(doc);
   const q = (value: number) => Math.max(2, Math.round(value / 8) * 2);
   const sigma = (blur: number) => +(Math.max(1, blur) / 4).toFixed(2);
@@ -559,6 +607,8 @@ export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: u
     ? `scale=${box.w}:${box.h}:force_original_aspect_ratio=decrease,format=yuva420p,pad=${box.w}:${box.h}:(ow-iw)/2:(oh-ih)/2:color=black@0`
     : cover(box.w, box.h);
   const mask = box.radius > 0;
+  let nextInput = mask ? 4 : 3;
+  const glassIn = glassMask ? nextInput++ : -1, cardGlassIn = cardGlassMask ? nextInput++ : -1, cardOverIn = card ? nextInput++ : -1;
   const parts: string[] = [];
   const source = fx.backdrop ? "[src]" : "[0:v]";
   if (fx.backdrop) parts.push("[0:v]split=2[src][bsrc]");
@@ -576,12 +626,18 @@ export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: u
     // Only the panes' area is blurred (cut out, blurred small, scaled back), then laid back through the mask.
     const { x, y, w, h } = fx.glass.box;
     const cut = `crop=${w}:${h}:${x}:${y}`;
-    const input = mask ? 4 : 3;
-    parts.push(`[mid]split=2[m1][m2];[m2]${cut},scale=${q(w)}:${q(h)},gblur=sigma=${sigma(fx.glass.blur)},eq=saturation=1.6,scale=${w}:${h}:flags=bilinear[gb];[${input}:v]${cut},format=gray[gm];[gb][gm]alphamerge[gl];[m1][gl]overlay=${x}:${y}:format=yuv420[mid2]`);
+    const blurred = `[mid]split=2[m1][m2];[m2]${cut},scale=${q(w)}:${q(h)},gblur=sigma=${sigma(fx.glass.blur)},eq=saturation=1.6,scale=${w}:${h}:flags=bilinear`;
+    const always = `[${glassIn}:v]${cut},format=gray[gm];[gb][gm]alphamerge[gl];[m1][gl]overlay=${x}:${y}:format=yuv420`;
+    const timed = (from: string, base: string) => `[${cardGlassIn}:v]${cut},format=gray[cm];${from}[cm]alphamerge[cl];${base}[cl]overlay=${x}:${y}:format=yuv420:enable='${shown}'[mid2]`;
+    if (glassMask && cardGlassMask) parts.push(`${blurred},split=2[gb][gb2];${always}[mida];${timed("[gb2]", "[mida]")}`);
+    else if (cardGlassMask) parts.push(`${blurred}[gb];${timed("[gb]", "[m1]")}`);
+    else parts.push(`${blurred}[gb];${always}[mid2]`);
     top = "[mid2]";
   }
-  parts.push(`${top}[2:v]overlay=0:0:format=yuv420,format=yuv420p[out]`);
-  return { graph: parts.join(";"), mask, glassMask: Boolean(fx.glass) };
+  parts.push(card
+    ? `${top}[2:v]overlay=0:0:format=yuv420[rest];[rest][${cardOverIn}:v]overlay=0:0:format=yuv420:enable='${shown}',format=yuv420p[out]`
+    : `${top}[2:v]overlay=0:0:format=yuv420,format=yuv420p[out]`);
+  return { graph: parts.join(";"), mask, glassMask, cardGlassMask, cardOver: Boolean(card) };
 }
 
 /**
@@ -639,6 +695,9 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   const wallAt = videoAt >= 0 ? shown.slice(0, videoAt).findIndex((l) => l.type === "backdrop") : -1;
   if (part === "under") shown = videoAt >= 0 ? shown.slice(wallAt + 1, videoAt) : [];
   if (part === "over" || part === "glass") shown = videoAt >= 0 ? shown.slice(videoAt + 1) : shown;
+  if (input.only) shown = shown.filter((l) => input.only!.includes(l.id));
+  if (input.omit) shown = shown.filter((l) => !input.omit!.includes(l.id));
+  if (input.dim?.length) shown = shown.map((l) => (input.dim!.includes(l.id) ? { ...l, opacity: l.opacity * .35 } : l));
   if (part === "glass") return glassMaskHtml(shown.filter((l) => l.type === "glass" && l.blur > 0), size);
   const background = part === "over" || (part === "under" && wallAt >= 0) ? "transparent" : page.background;
   // Editor preview: the layers under the video, and the video box, stay clickable through the top frame.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { brandEditorialInput, isExtraBinding, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
+  import { brandEditorialInput, isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
@@ -39,6 +39,7 @@
     const visible = doc.layers.filter((l) => !l.hidden);
     return visible.slice(visible.findIndex((l) => l.type === "video") + 1).filter((l) => l.type === "glass" && l.blur > 0);
   });
+  const paneOpacity = (id: string) => (cardOut && card.includes(id) ? (cardGone ? "opacity:0;" : "opacity:.35;") : "");
   const wallStyle = $derived(effects.backdrop ? `filter:blur(${effects.backdrop.blur}px) brightness(${(1 - effects.backdrop.dim).toFixed(3)}) saturate(160%)` : "");
   let wall: HTMLVideoElement | undefined = $state();
   /** The wallpaper copy follows the video: same state, and back in step when it drifts. */
@@ -47,9 +48,19 @@
     if (Math.abs(wall.currentTime - video.currentTime) > .25) wall.currentTime = video.currentTime;
     if (video.paused !== wall.paused) { if (video.paused) wall.pause(); else void wall.play().catch(() => undefined); }
   }
+  const isVideo = $derived(asset?.type === "video" || String(asset?.mimeType || "").startsWith("video/"));
+  let video: HTMLVideoElement | undefined = $state();
+  let time = $state(0), playing = $state(false), measured = $state(0), mediaIssue = $state("");
+  const duration = $derived(isVideo ? Math.min(measured || asset?.duration || 180, 180) : Number(config.mediaDuration) || 10);
+  // Waktu kartu: outside its time the floating card is gone while the video plays, as in the render;
+  // while paused it stays, faint, so it can still be clicked and edited.
+  const card = $derived(doc ? layersReelCard(doc) : []);
+  const cardWindow = $derived(card.length ? layersReelCardWindow(config, duration) : null);
+  const cardOut = $derived(Boolean(cardWindow && !(time >= cardWindow.start && time < cardWindow.end)));
+  const cardGone = $derived(cardOut && playing);
   const imageUrl = (ref: unknown) => { const found = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, assets); return found ? `/api/storage/${found.storageKey}` : undefined; };
   const htmlFor = (part: "under" | "over") => doc ? withLiveBody((part === "over" ? withPreviewTasks : (html: string) => html)(linkEmbeddedFonts(renderLayersHtml({
-    doc, part, hitTargets: part === "over",
+    doc, part, hitTargets: part === "over", ...(part === "over" && cardOut ? (cardGone ? { omit: card } : { dim: card }) : {}),
     content: { title: config.headline || "", badge: config.category || "", subtitle: config.showSubtitle === false ? "" : config.subtitle || "", source: config.source || "", cropX: config.imageCropX, cropY: config.imageCropY, secondaryCropX: config.secondaryImageCropX, secondaryCropY: config.secondaryImageCropY , tertiaryCropX: config.tertiaryImageCropX, tertiaryCropY: config.tertiaryImageCropY, ...Object.fromEntries(Object.entries(config).filter(([key]) => isExtraBinding(key))) },
     images: { primary: imageUrl(config.image), secondary: imageUrl(config.secondaryImage), tertiary: imageUrl(config.tertiaryImage) },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
@@ -60,10 +71,6 @@
   const underSrc = untrack(() => underHtml);
   const overSrc = untrack(() => overHtml);
 
-  const isVideo = $derived(asset?.type === "video" || String(asset?.mimeType || "").startsWith("video/"));
-  let video: HTMLVideoElement | undefined = $state();
-  let time = $state(0), playing = $state(false), measured = $state(0), mediaIssue = $state("");
-  const duration = $derived(isVideo ? Math.min(measured || asset?.duration || 180, 180) : Number(config.mediaDuration) || 10);
   const issue = $derived(!doc ? "Template buatan untuk reels ini tidak ditemukan. Pilih template lagi." : doc.format !== "9:16" ? "Template buatan untuk reels harus berukuran 9:16." : mediaIssue || (!asset ? "Pilih media utama sebelum render." : ""));
   $effect(() => { onvalidation?.(issue); });
   $effect(() => { if (video) video.muted = $previewMuted; });
@@ -101,7 +108,7 @@
         {/if}
       </div>
       {#each panes as pane (pane.id)}
-        <div class="lr-pane" style="left:{pane.x}px;top:{pane.y}px;width:{pane.w}px;height:{pane.h}px;border-radius:{pane.radius}px;{pane.rot ? `transform:rotate(${pane.rot}deg);` : ""}backdrop-filter:blur({pane.blur}px) saturate(190%);-webkit-backdrop-filter:blur({pane.blur}px) saturate(190%)"></div>
+        <div class="lr-pane" style="left:{pane.x}px;top:{pane.y}px;width:{pane.w}px;height:{pane.h}px;border-radius:{pane.radius}px;{paneOpacity(pane.id)}{pane.rot ? `transform:rotate(${pane.rot}deg);` : ""}backdrop-filter:blur({pane.blur}px) saturate(190%);-webkit-backdrop-filter:blur({pane.blur}px) saturate(190%)"></div>
       {/each}
       <iframe title="Lapisan atas" class="lr-layer lr-layer--top" sandbox="allow-scripts" srcdoc={overSrc} use:liveDocument={{ html: overHtml }} use:previewTasks={true} tabindex="-1"></iframe>
     {/if}

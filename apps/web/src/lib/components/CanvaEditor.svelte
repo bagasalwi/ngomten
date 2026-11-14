@@ -41,7 +41,7 @@
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
   import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
-  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layersReelCard, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
@@ -408,7 +408,7 @@
     // Everything listed here is sent back on every save (the server stores the config as sent), so a
     // key missing from this list would be lost the first time the reel is saved after a reload:
     // the design's own texts (extra1 … extra8), its third photo, and the mark of a changed design.
-    const keys = ["layerTemplateId", "layerTemplateName", "layerDoc", "layerDocEdited", "width", "height", "image", "secondaryImage", "tertiaryImage", "imageCropX", "imageCropY", "secondaryImageCropX", "secondaryImageCropY", "tertiaryImageCropX", "tertiaryImageCropY", "mediaFocusX", "mediaFocusY", "mediaDuration",
+    const keys = ["layerTemplateId", "layerTemplateName", "layerDoc", "layerDocEdited", "width", "height", "image", "secondaryImage", "tertiaryImage", "imageCropX", "imageCropY", "secondaryImageCropX", "secondaryImageCropY", "tertiaryImageCropX", "tertiaryImageCropY", "mediaFocusX", "mediaFocusY", "mediaDuration", "layerCardStart", "layerCardDuration",
       ...Object.keys(output?.config || {}).filter(isExtraBinding)];
     config = { ...config, ...Object.fromEntries(keys.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])) };
   }
@@ -1498,6 +1498,24 @@
                   <div class="ins-heading"><h3>{elementTask === "kartu" ? "Kartu" : "Tampilan elemen"}</h3></div>
                   <p class="text-muted-foreground text-xs">Klik elemen di preview untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
                   <LayerElementControls doc={layersReelDoc} base={layersReelSource?.doc ?? null} task={elementTask} selectedId={selectedLayer.id} selectedAt={selectedLayer.at} onchange={setLayersReelDoc} />
+                  {#if elementTask === "kartu" && layersReelCard(layersReelDoc).length}
+                    <!-- Waktu kartu: the floating card's own time, with the fields Reels Card uses. -->
+                    {@const untilEnd = config.layerCardDuration == null}
+                    {@const videoLength = Number(currentAsset?.duration) || 0}
+                    <div class="grid gap-3 border-t pt-3" data-testid="card-time">
+                      <span class="ins-title">Waktu kartu</span>
+                      <div class="grid grid-cols-12 gap-3">
+                        <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class={ui.input} min="0" max="180" step="0.1" value={Number(config.layerCardStart) || 0} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) { config.layerCardStart = Math.min(180, Math.max(0, e.currentTarget.valueAsNumber)); triggerAutoSave(); } }} /></label></div>
+                        <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class={ui.input} min="0.1" max="180" step="0.1" disabled={untilEnd} value={config.layerCardDuration ?? 5} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber) && e.currentTarget.valueAsNumber > 0) { config.layerCardDuration = Math.min(180, e.currentTarget.valueAsNumber); triggerAutoSave(); } }} /></label></div>
+                      </div>
+                      <label class="ins-check"><input type="checkbox" class={ui.checkbox} checked={untilEnd} on:change={(e) => { config.layerCardDuration = e.currentTarget.checked ? null : 5; triggerAutoSave(); }} />Sampai akhir video</label>
+                      {#if videoLength && (Number(config.layerCardStart) || 0) >= videoLength}
+                        <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video ({Math.round(videoLength)} detik), jadi kartu tidak akan tampil.</p>
+                      {:else}
+                        <p class={ui.hint}>Di luar waktu ini kartu tidak tampil di video. Saat preview dijeda, kartu tetap terlihat pudar supaya bisa diklik.</p>
+                      {/if}
+                    </div>
+                  {/if}
                 </section>
               {/if}
             {/each}
