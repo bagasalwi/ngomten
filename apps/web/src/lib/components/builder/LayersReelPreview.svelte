@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { brandEditorialInput, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
+  import { brandEditorialInput, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
@@ -30,6 +30,23 @@
   const brandInput = $derived(brandEditorialInput($workspaceBrand));
   const doc = $derived.by((): LayerDoc | null => { const parsed = normalizeLayerDoc(config.layerDoc); return "doc" in parsed ? parsed.doc : null; });
   const box = $derived(doc ? layersReelVideoBox(doc) : null);
+  // Glass and the blurred wallpaper are made by ffmpeg in the render (the captures cannot see the
+  // video). Here the page does the same: a second, blurred copy of the media under everything, and
+  // a blurring pane behind each glass layer that sits above the video.
+  const effects = $derived(doc ? layersReelEffects(doc) : { backdrop: null, glass: null });
+  const panes = $derived.by(() => {
+    if (!doc || !effects.glass) return [];
+    const visible = doc.layers.filter((l) => !l.hidden);
+    return visible.slice(visible.findIndex((l) => l.type === "video") + 1).filter((l) => l.type === "glass" && l.blur > 0);
+  });
+  const wallStyle = $derived(effects.backdrop ? `filter:blur(${effects.backdrop.blur}px) brightness(${(1 - effects.backdrop.dim).toFixed(3)}) saturate(160%)` : "");
+  let wall: HTMLVideoElement | undefined = $state();
+  /** The wallpaper copy follows the video: same state, and back in step when it drifts. */
+  function followWall() {
+    if (!wall || !video) return;
+    if (Math.abs(wall.currentTime - video.currentTime) > .25) wall.currentTime = video.currentTime;
+    if (video.paused !== wall.paused) { if (video.paused) wall.pause(); else void wall.play().catch(() => undefined); }
+  }
   const imageUrl = (ref: unknown) => { const found = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, assets); return found ? `/api/storage/${found.storageKey}` : undefined; };
   const htmlFor = (part: "under" | "over") => doc ? withLiveBody((part === "over" ? withPreviewTasks : (html: string) => html)(linkEmbeddedFonts(renderLayersHtml({
     doc, part, hitTargets: part === "over",
@@ -61,14 +78,21 @@
 <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host preview-host--light">
   <div class="lr-stage">
     {#if doc}
+      {#if effects.backdrop && asset}
+        {#if isVideo}
+          <video bind:this={wall} class="lr-wall" src={playableVideoSrc(asset)} muted playsinline loop style={wallStyle} aria-hidden="true" tabindex="-1"></video>
+        {:else}
+          <img class="lr-wall" src={`/api/storage/${asset.storageKey}`} alt="" style={wallStyle} />
+        {/if}
+      {/if}
       <iframe title="Lapisan bawah" class="lr-layer" sandbox="allow-scripts" srcdoc={underSrc} use:liveDocument={{ html: underHtml }} tabindex="-1"></iframe>
       <div class="lr-media" style={mediaStyle}>
         {#if asset}
           {#if isVideo}
             <!-- svelte-ignore a11y_media_has_caption -->
             <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={fitStyle}
-              onloadedmetadata={() => { measured = video?.duration || 0; }} ontimeupdate={() => (time = video?.currentTime || 0)}
-              onplay={() => (playing = true)} onpause={() => (playing = false)} onerror={() => (mediaIssue = "Media gagal dimuat.")}></video>
+              onloadedmetadata={() => { measured = video?.duration || 0; }} ontimeupdate={() => { time = video?.currentTime || 0; followWall(); }} onseeked={followWall}
+              onplay={() => { playing = true; followWall(); }} onpause={() => { playing = false; followWall(); }} onerror={() => (mediaIssue = "Media gagal dimuat.")}></video>
           {:else}
             <img src={`/api/storage/${asset.storageKey}`} alt="Media reels" style={fitStyle} onerror={() => (mediaIssue = "Media gagal dimuat.")} />
           {/if}
@@ -76,6 +100,9 @@
           <div class="lr-empty">Pilih video</div>
         {/if}
       </div>
+      {#each panes as pane (pane.id)}
+        <div class="lr-pane" style="left:{pane.x}px;top:{pane.y}px;width:{pane.w}px;height:{pane.h}px;border-radius:{pane.radius}px;{pane.rot ? `transform:rotate(${pane.rot}deg);` : ""}backdrop-filter:blur({pane.blur}px) saturate(190%);-webkit-backdrop-filter:blur({pane.blur}px) saturate(190%)"></div>
+      {/each}
       <iframe title="Lapisan atas" class="lr-layer lr-layer--top" sandbox="allow-scripts" srcdoc={overSrc} use:liveDocument={{ html: overHtml }} use:previewTasks={true} tabindex="-1"></iframe>
     {/if}
     {#if showSafeZone}<SafeZoneOverlay />{/if}
@@ -99,5 +126,9 @@
   .lr-layer--top { pointer-events: auto; }
   .lr-media { position: absolute; overflow: hidden; background: #111; }
   .lr-media video, .lr-media img { display: block; width: 100%; height: 100%; }
+  /* The blurred wallpaper: drawn larger than the stage so the blur has no soft edge. */
+  .lr-wall { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; object-fit: cover; pointer-events: none; }
+  /* Behind a glass layer: blurs the video and the layers under it, as ffmpeg does in the render. */
+  .lr-pane { position: absolute; pointer-events: none; }
   .lr-empty { display: grid; place-items: center; width: 100%; height: 100%; color: rgb(255 255 255 / .6); font: 700 48px Inter, sans-serif; }
 </style>

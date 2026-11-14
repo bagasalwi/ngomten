@@ -1,4 +1,4 @@
-import { makeLayer, type LayerDoc } from "@mokusocial/template-engine";
+import { GLASS_FORMATS, GLASS_PRESETS, makeLayer, type LayerDoc } from "@mokusocial/template-engine";
 
 /** Starting points in the builder: a full design to adjust instead of an empty canvas. */
 export const LAYER_PRESETS: Array<{ name: string; note: string; make: () => LayerDoc }> = [
@@ -76,6 +76,8 @@ export const LAYER_PRESETS: Array<{ name: string; note: string; make: () => Laye
       makeLayer("footer", { x: 540, y: 1598, w: 464, h: 38, size: 18 }),
     ] }),
   },
+  // Kaca: the frosted-glass designs, each for Reels (9:16) and for a post (4:5).
+  ...GLASS_PRESETS.flatMap((preset) => GLASS_FORMATS.map(({ format, label }) => ({ name: `${preset.name} (${label})`, note: preset.note, make: () => preset.make(format) }))),
   {
     name: "Kosong",
     note: "Kanvas putih 4:5",

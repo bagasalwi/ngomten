@@ -46,7 +46,7 @@ export const LAYER_FORMATS = {
   "9:16": { width: 1080, height: 1920, label: "Story 9:16" },
 } as const;
 export type LayerFormat = keyof typeof LAYER_FORMATS;
-export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer", "video"] as const;
+export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer", "video", "glass", "backdrop"] as const;
 export type LayerType = (typeof LAYER_TYPES)[number];
 /** What a text layer shows: its own text, or a field of the content. */
 export const TEXT_BINDINGS = { "": "Teks bebas", title: "Judul konten", subtitle: "Ringkasan", source: "Sumber / hak cipta", handle: "Akun sosial" } as const;
@@ -72,6 +72,8 @@ export interface Layer {
   media: MediaBinding; fit: "cover" | "contain"; fx: number; fy: number;
   // logo
   variant: "dual" | "mokultur" | "ngobrolin";
+  // glass (blur of what is behind it, strength of its tint) and backdrop (blur, darkening)
+  blur: number; tint: number; dim: number;
 }
 /** A carousel page design after the first; the first page is the document's own background and layers. */
 export interface LayerPage {
@@ -116,6 +118,10 @@ export const LAYER_DEFAULTS: Record<LayerType, Partial<Layer>> = {
   footer: { w: 600, h: 34, size: 20, align: "right" },
   // Reels: where the source video goes (cut to fill the box); in images it shows the main photo.
   video: { w: 1080, h: 1080, fill: "#111111" },
+  // Kaca: a frosted pane over whatever is behind it (photo, video, other layers); `fill` is its tint.
+  glass: { w: 960, h: 420, fill: "#FFFFFF", radius: 64, blur: 46, tint: .2, shadow: 80 },
+  // Latar buram: the main photo (in Reels: the video itself) blurred and darkened, as a wallpaper.
+  backdrop: { x: 0, y: 0, w: 1080, h: 1920, fill: "#1B1B1F", blur: 60, dim: .25 },
 };
 const BASE: Omit<Layer, "id" | "type" | "name"> = {
   x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, hidden: false, locked: false,
@@ -123,8 +129,9 @@ const BASE: Omit<Layer, "id" | "type" | "name"> = {
   text: "", bind: "", font: "inter", size: 40, weight: 700, color: "#000000", emph: "#000000",
   align: "left", valign: "top", lh: 1.15, ls: 0, upper: false, autoFit: false, pad: 0, gap: 12, padX: 14,
   media: "image", fit: "cover", fx: 50, fy: 50, variant: "dual",
+  blur: 0, tint: 0, dim: 0,
 };
-export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video" };
+export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video", glass: "Kaca", backdrop: "Latar buram" };
 
 /** A new layer of `type` with its defaults, then `over`. */
 export function makeLayer(type: LayerType, over: Partial<Layer> = {}, id = `l${Math.random().toString(36).slice(2, 9)}`): Layer {
@@ -197,6 +204,7 @@ function normalizeLayers(list: unknown[], height: number, seen: Set<string>): { 
       media: pick(item.media, Object.keys(MEDIA_BINDINGS) as MediaBinding[], "image"), fit: pick(item.fit, ["cover", "contain"] as const, "cover"),
       fx: num(item.fx, 50, 0, 100), fy: num(item.fy, 50, 0, 100),
       variant: pick(item.variant, ["dual", "mokultur", "ngobrolin"] as const, "dual"),
+      blur: num(item.blur, d.blur, 0, 200), tint: num(item.tint, d.tint, 0, 1), dim: num(item.dim, d.dim, 0, 1),
     });
   }
   return { layers };
@@ -234,8 +242,10 @@ export interface LayersRenderInput {
   /**
    * Reels: "under" draws the background and the layers below the video layer, "over" the layers
    * above it on a transparent page; the video goes between them. "all" (default) draws everything.
+   * "glass" is the mask of the glass layers above the video (white on black): ffmpeg blurs the
+   * video under them, which a capture of the page cannot do.
    */
-  part?: "all" | "under" | "over";
+  part?: "all" | "under" | "over" | "glass";
   /**
    * Editor preview only: data-preview-task on the layers people edit outside the builder (the
    * bound title, summary, source and handle, the badge, logos, footer and photos/video), and in
@@ -247,7 +257,7 @@ export interface LayersRenderInput {
 /** The editor panel a layer's content comes from; "" for design-only layers (shapes, free text). */
 export function layerPreviewTask(l: Layer): string {
   if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "subtitle" ? "teks" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "";
-  return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "image" || l.type === "video" ? "media" : "";
+  return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "image" || l.type === "video" || l.type === "backdrop" ? "media" : "";
 }
 
 /** Reels built from a design: the bank row (type video) and its layout style. */
@@ -272,14 +282,47 @@ export function layersReelVideoBox(doc: LayerDoc): { x: number; y: number; w: nu
   return { x: Math.round(layer.x), y: Math.round(layer.y), w: even(layer.w), h: even(layer.h), radius: Math.round(Math.min(layer.radius, layer.w / 2, layer.h / 2)), fx: layer.fx, fy: layer.fy, fit: layer.fit, fromLayer: true };
 }
 
+/** What ffmpeg has to make for a design reel: the blurred wallpaper of the video, and the blur under glass. */
+export interface LayersReelEffects { backdrop: { blur: number; dim: number } | null; glass: { blur: number } | null }
+export function layersReelEffects(doc: LayerDoc): LayersReelEffects {
+  const visible = doc.layers.filter((l) => !l.hidden);
+  const videoAt = visible.findIndex((l) => l.type === "video");
+  // A backdrop counts below the video layer; glass counts above it (all of it when the video fills the canvas).
+  const wall = videoAt >= 0 ? visible.slice(0, videoAt).find((l) => l.type === "backdrop") : undefined;
+  const panes = visible.slice(videoAt + 1).filter((l) => l.type === "glass" && l.blur > 0);
+  return {
+    backdrop: wall ? { blur: wall.blur, dim: wall.dim } : null,
+    glass: panes.length ? { blur: Math.max(...panes.map((l) => l.blur)) } : null,
+  };
+}
+
 /**
- * ffmpeg graph for a design reel. Inputs: 0 the media, 1 the under layer, 2 the over layer,
- * 3 the rounded mask (when the box has a radius). The video is scaled to fill its box (or fit it,
- * on the under layer) around the box's focus point.
+ * ffmpeg graph for a design reel. Inputs: 0 the media, 1 the under layer, 2 the over layer, then
+ * the rounded mask of the video box (when it has a radius), then the glass mask (when glass sits
+ * above the video). A design without a backdrop or glass gets the graph it always had.
+ * Blurs run at a quarter of the size (a CSS blur of N px is a gaussian of sigma N), then scale back.
  */
-export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}): { graph: string; mask: boolean } {
+export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}): { graph: string; mask: boolean; glassMask: boolean } {
   const box = layersReelVideoBox(doc);
-  return reelBoxFilter({ ...box, fx: num(mediaFocus.x, box.fx, 0, 100), fy: num(mediaFocus.y, box.fy, 0, 100) });
+  const base = reelBoxFilter({ ...box, fx: num(mediaFocus.x, box.fx, 0, 100), fy: num(mediaFocus.y, box.fy, 0, 100) });
+  const fx = layersReelEffects(doc);
+  if (!fx.backdrop && !fx.glass) return { ...base, glassMask: false };
+  const { width: W, height: H } = layerDocSize(doc);
+  const q = (value: number) => Math.max(2, Math.round(value / 8) * 2);
+  const sigma = (blur: number) => +(Math.max(1, blur) / 4).toFixed(2);
+  let graph = base.graph;
+  if (fx.backdrop) {
+    const wall = `[bsrc]scale=${q(W)}:${q(H)}:force_original_aspect_ratio=increase,crop=${q(W)}:${q(H)},gblur=sigma=${sigma(fx.backdrop.blur)},eq=saturation=1.6,lutyuv=y=val*${+(1 - fx.backdrop.dim).toFixed(3)},scale=${W}:${H}:flags=bilinear,setsar=1,format=rgba[wall]`;
+    graph = graph
+      .replace("[0:v]", "[0:v]split=2[src][bsrc];[src]")
+      .replace("[1:v]format=rgba[under]", `${wall};[1:v]format=rgba[underp];[wall][underp]overlay=0:0:format=auto[under]`);
+  }
+  if (fx.glass) {
+    const input = base.mask ? 4 : 3;
+    const top = "[mid][2:v]overlay=0:0:format=auto,format=yuv420p[out]";
+    graph = graph.replace(top, `[mid]split=2[m1][m2];[m2]scale=${q(W)}:${q(H)},gblur=sigma=${sigma(fx.glass.blur)},eq=saturation=1.6,scale=${W}:${H}:flags=bilinear,format=rgba[gb];[${input}:v]format=gray[gm];[gb][gm]alphamerge[gl];[m1][gl]overlay=0:0:format=auto[mid2];[mid2][2:v]overlay=0:0:format=auto,format=yuv420p[out]`);
+  }
+  return { graph, mask: base.mask, glassMask: Boolean(fx.glass) };
 }
 
 /**
@@ -318,9 +361,13 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   const visible = page.layers.filter((l) => !l.hidden);
   let shown = visible;
   const videoAt = shown.findIndex((l) => l.type === "video");
-  if (part === "under") shown = videoAt >= 0 ? shown.slice(0, videoAt) : [];
-  if (part === "over") shown = videoAt >= 0 ? shown.slice(videoAt + 1) : shown;
-  const background = part === "over" ? "transparent" : page.background;
+  // Reels with a backdrop: ffmpeg lays the blurred video under everything, so the bottom capture is
+  // see-through and starts above the backdrop layer.
+  const wallAt = videoAt >= 0 ? shown.slice(0, videoAt).findIndex((l) => l.type === "backdrop") : -1;
+  if (part === "under") shown = videoAt >= 0 ? shown.slice(wallAt + 1, videoAt) : [];
+  if (part === "over" || part === "glass") shown = videoAt >= 0 ? shown.slice(videoAt + 1) : shown;
+  if (part === "glass") return glassMaskHtml(shown.filter((l) => l.type === "glass" && l.blur > 0), size);
+  const background = part === "over" || (part === "under" && wallAt >= 0) ? "transparent" : page.background;
   // Editor preview: the layers under the video, and the video box, stay clickable through the top frame.
   const standIns = input.hitTargets && part === "over" && videoAt >= 0
     ? visible.slice(0, videoAt + 1).map((l) => { const task = layerPreviewTask(l); return task ? `<div class="ly" data-preview-task="${task}" style="${layerBox(l).join(";")}"></div>` : ""; }).join("")
@@ -342,6 +389,18 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 .foot img{height:100%;max-width:100%;object-fit:contain}
 </style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`);
 }
+
+/** The glass layers as white boxes on black: where ffmpeg puts the blurred video (Reels). */
+function glassMaskHtml(panes: Layer[], size: { width: number; height: number }): string {
+  const boxes = panes.map((l) => `<div class="ly" style="${[...layerBox({ ...l, opacity: 1 }), `border-radius:${u(l.radius)}`, "background:#fff"].join(";")}"></div>`).join("");
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size}main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};overflow:hidden}.ly{position:absolute;transform-origin:50% 50%}</style></head><body><main data-design="layers-glass-mask" style="background:#000">${boxes}</main></body></html>`;
+}
+
+/** "#RRGGBB" (or with alpha) as "r,g,b" for rgba(). */
+const rgbOf = (hex: string): [number, number, number] => {
+  const value = /^#[0-9a-f]{6}/i.test(hex) ? hex : "#FFFFFF";
+  return [parseInt(value.slice(1, 3), 16), parseInt(value.slice(3, 5), 16), parseInt(value.slice(5, 7), 16)];
+};
 
 /** A layer's place, turn and opacity (export px as container widths). */
 function layerBox(l: Layer): string[] {
@@ -365,6 +424,33 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
   switch (l.type) {
     case "rect": case "ellipse": case "line":
       return `${open(frame())}</div>`;
+    case "glass": {
+      // Tinted pane with a bright rim; light tints get the soft inner glow, dark ones stay flat.
+      const [r, g, b] = rgbOf(l.fill);
+      const dark = (r * 299 + g * 587 + b * 114) / 255000 < .45;
+      const a = (k: number) => +Math.min(1, l.tint * k).toFixed(3);
+      const rim = dark
+        ? [`inset 0 ${u(2)} 0 rgba(255,255,255,.22)`, `inset 0 0 0 ${u(2)} rgba(255,255,255,.08)`]
+        : [`inset 0 ${u(2)} 0 rgba(255,255,255,.62)`, `inset 0 0 0 ${u(2)} rgba(255,255,255,.16)`, `inset 0 ${u(-26)} ${u(46)} ${u(-30)} rgba(255,255,255,.28)`, `inset 0 ${u(40)} ${u(60)} ${u(-50)} rgba(255,255,255,.35)`];
+      if (l.shadow) rim.push(`0 ${u(l.shadow * .5)} ${u(l.shadow * 1.1)} ${u(-l.shadow * .4)} rgba(0,0,0,.55)`);
+      const styles = [
+        `border-radius:${u(l.radius)}`,
+        `background:linear-gradient(140deg,rgba(${r},${g},${b},${a(1.3)}) 0%,rgba(${r},${g},${b},${a(.5)}) 42%,rgba(${r},${g},${b},${a(.8)}) 100%)`,
+        `box-shadow:${rim.join(",")}`,
+      ];
+      // In a Reel's top capture there is nothing behind the pane to blur: ffmpeg blurs the video there.
+      if (l.blur > 0 && input.part !== "over") styles.push(`backdrop-filter:blur(${u(l.blur)}) saturate(190%)`, `-webkit-backdrop-filter:blur(${u(l.blur)}) saturate(190%)`);
+      return `${open(styles)}</div>`;
+    }
+    case "backdrop": {
+      // Stills: the main photo as a blurred wallpaper (drawn larger, so the blur has no soft edge).
+      const src = input.images.primary;
+      const fx = num(input.content.cropX, l.fx, 0, 100), fy = num(input.content.cropY, l.fy, 0, 100);
+      const inner = src
+        ? `<img src="${esc(src)}" alt="" style="position:absolute;left:-12%;top:-12%;width:124%;height:124%;object-fit:cover;object-position:${fx}% ${fy}%;filter:blur(${u(l.blur)}) brightness(${+(1 - l.dim).toFixed(3)}) saturate(160%)">`
+        : "";
+      return `${open([`background:${l.fill === "transparent" ? "#1B1B1F" : l.fill}`, "overflow:hidden"])}${inner}</div>`;
+    }
     case "video":
       // In a still (builder, image outputs) the video box shows the main photo, or a marked box.
       if (!input.images.primary) return `${open([...frame(), "overflow:hidden", "display:grid", "place-items:center"])}<span style="font:700 ${u(Math.max(28, Math.min(l.w, l.h) * .08))} Inter,Arial,sans-serif;color:rgba(255,255,255,.7);letter-spacing:.08em">VIDEO</span></div>`;

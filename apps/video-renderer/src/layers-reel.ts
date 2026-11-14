@@ -2,7 +2,7 @@ import path from "node:path";
 import type { Browser } from "playwright";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import {
-  layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
+  layersReelEffects, layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
   resolveEditorialAsset, type BrandRenderAssets, type LayerDoc,
 } from "@mokusocial/template-engine";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
@@ -10,9 +10,10 @@ import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../im
 /**
  * Reels from a template builder design: the background and the layers below the video layer
  * (under), the layers above it (over) and the rounded mask of the video box, captured from the
- * same HTML the editor shows. The video goes between under and over (layersReelFilter).
+ * same HTML the editor shows. The video goes between under and over (layersReelFilter). A design
+ * with glass above the video also gets the glass mask: ffmpeg blurs the video under those panes.
  */
-export interface LayersReelCapture { under: string; over: string; mask?: string; doc: LayerDoc }
+export interface LayersReelCapture { under: string; over: string; mask?: string; glassMask?: string; doc: LayerDoc }
 
 /** The output config's design, or the reason it cannot render. */
 export function layersReelDoc(config: Record<string, any>): LayerDoc {
@@ -57,6 +58,11 @@ export async function captureLayersReel(
       await page.waitForFunction(() => document.body.dataset.layoutReady === "true", undefined, { timeout: 5000 });
       await page.screenshot({ path: part === "under" ? files.under : files.over, omitBackground: true });
     }
+    if (layersReelEffects(doc).glass) {
+      await page.setContent(renderLayersHtml({ ...base, part: "glass" }), { waitUntil: "load" });
+      files.glassMask = path.join(dir, "layers-glass.png");
+      await page.screenshot({ path: files.glassMask });
+    }
     const box = layersReelVideoBox(doc);
     if (box.radius > 0) {
       await page.setViewportSize({ width: box.w, height: box.h });
@@ -71,19 +77,21 @@ export async function captureLayersReel(
 }
 
 export function layersReelFfmpegArgs(input: string, isVideo: boolean, capture: LayersReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string): string[] {
-  const { graph, mask } = layersReelFilter(capture.doc, { x: config.mediaFocusX, y: config.mediaFocusY });
-  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, graph, output, duration, crf, preset });
+  const { graph, mask, glassMask } = layersReelFilter(capture.doc, { x: config.mediaFocusX, y: config.mediaFocusY });
+  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, glassMask: glassMask ? capture.glassMask : undefined, graph, output, duration, crf, preset });
 }
 
 /** ffmpeg arguments for a reel drawn as under layer + video in a box + over layer (+ the box's mask). */
-export function overlayReelFfmpegArgs(o: { input: string; isVideo: boolean; under: string; over: string; mask?: string; graph: string; output: string; duration: number; crf: number; preset: string }): string[] {
+export function overlayReelFfmpegArgs(o: { input: string; isVideo: boolean; under: string; over: string; mask?: string; glassMask?: string; graph: string; output: string; duration: number; crf: number; preset: string }): string[] {
   const { input, isVideo, graph, output, duration, crf, preset } = o;
   const mask = Boolean(o.mask);
   const d = String(Math.round(duration * 1000) / 1000);
   const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30", "-t", d]), "-i", input, "-i", o.under, "-i", o.over];
   if (mask) args.push("-i", o.mask!);
+  // The glass mask comes after the box mask (layersReelFilter counts its input the same way).
+  if (o.glassMask) args.push("-i", o.glassMask);
   // A still has no sound: a silent track keeps the file like every other reel.
-  const silent = isVideo ? null : mask ? 4 : 3;
+  const silent = isVideo ? null : 3 + (mask ? 1 : 0) + (o.glassMask ? 1 : 0);
   if (silent !== null) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");
   args.push("-filter_complex", graph, "-map", "[out]", "-map", silent === null ? "0:a?" : `${silent}:a`,
     "-t", d, "-c:v", "libx264", "-preset", preset, "-crf", String(crf), "-pix_fmt", "yuv420p", "-r", "30",

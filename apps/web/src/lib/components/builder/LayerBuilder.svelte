@@ -230,6 +230,14 @@
   // ------------------------------------------------------------------ actions
   function add(type: LayerType, over: Partial<Layer> = {}) {
     const l = makeLayer(type, over);
+    if (type === "backdrop") {
+      // A wallpaper: the whole canvas, behind everything.
+      Object.assign(l, { x: 0, y: 0, w: size.width, h: size.height });
+      page.layers.unshift(l);
+      selId = l.id;
+      commit();
+      return;
+    }
     if (l.w > size.width) { l.h = Math.round(l.h * (size.width / l.w)); l.w = size.width; }
     l.x = Math.round((size.width - l.w) / 2);
     l.y = Math.round((size.height - l.h) / 2);
@@ -373,6 +381,7 @@
   const TOOLS: Array<{ group: string; items: Array<{ label: string; icon: string; type: LayerType; over?: Partial<Layer> }> }> = [
     { group: "Bentuk", items: [
       { label: "Kotak", icon: "card", type: "rect" },
+      { label: "Kaca", icon: "sparkles", type: "glass" },
       { label: "Lingkaran", icon: "safe-zone", type: "ellipse", over: { fill: "#FFFFFF" } },
       { label: "Garis", icon: "minus", type: "line" },
     ] },
@@ -386,6 +395,7 @@
     { group: "Media & brand", items: [
       { label: "Foto", icon: "image", type: "image", over: { w: 700, h: 700 } },
       { label: "Video", icon: "film", type: "video", over: { w: 1080, h: 1080 } },
+      { label: "Latar buram", icon: "image", type: "backdrop" },
       { label: "Logo", icon: "stamp", type: "logo" },
       { label: "Footer", icon: "panel-bottom", type: "footer" },
     ] },
@@ -610,6 +620,27 @@
               <label class="field"><span class="field__row">Fokus horizontal<output>{sel.fx}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fx} oninput={(e) => set("fx", numberValue(e))} /></label>
               <label class="field"><span class="field__row">Fokus vertikal<output>{sel.fy}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fy} oninput={(e) => set("fy", numberValue(e))} /></label>
             </section>
+          {:else if sel.type === "glass"}
+            <section class="grid gap-3">
+              <h3 class="builder-label">Kaca</h3>
+              <p class={ui.hint}>Memburamkan apa pun di belakangnya: foto, video, dan layer lain. Taruh teks di layer di atasnya.</p>
+              <label class="field"><span class="field__row">Buram<output>{sel.blur}px</output></span><input type="range" class={ui.range} min="0" max="100" step="2" value={sel.blur} oninput={(e) => set("blur", numberValue(e))} /></label>
+              <label class="field"><span class="field__row">Kepekatan warna<output>{Math.round(sel.tint * 100)}%</output></span><input type="range" class={ui.range} min="0" max="1" step="0.02" value={sel.tint} oninput={(e) => set("tint", numberValue(e))} /></label>
+              <div class="field">Jenis kaca
+                <div class="seg" role="group" aria-label="Jenis kaca">
+                  <button type="button" aria-pressed={sel.fill.toUpperCase().startsWith("#FFFFFF")} onclick={() => { set("fill", "#FFFFFF"); set("tint", .2); commit(); }}>Terang</button>
+                  <button type="button" aria-pressed={sel.fill.toUpperCase().startsWith("#101014")} onclick={() => { set("fill", "#101014"); set("tint", .6); commit(); }}>Gelap</button>
+                </div>
+              </div>
+            </section>
+          {:else if sel.type === "backdrop"}
+            <section class="grid gap-3">
+              <h3 class="builder-label">Latar buram</h3>
+              <p class="bindchip"><Icon name="image" size={13} />Foto utama; di Reels, video itu sendiri</p>
+              <p class={ui.hint}>Menjadi latar yang diburamkan. Di Reels selalu memenuhi kanvas dan berada paling belakang; taruh di bawah layer Video.</p>
+              <label class="field"><span class="field__row">Buram<output>{sel.blur}px</output></span><input type="range" class={ui.range} min="0" max="120" step="2" value={sel.blur} oninput={(e) => set("blur", numberValue(e))} /></label>
+              <label class="field"><span class="field__row">Gelapkan<output>{Math.round(sel.dim * 100)}%</output></span><input type="range" class={ui.range} min="0" max="0.8" step="0.05" value={sel.dim} oninput={(e) => set("dim", numberValue(e))} /></label>
+            </section>
           {:else if sel.type === "badge"}
             <p class="bindchip"><Icon name="link" size={13} />Terikat ke kategori. Setiap kategori yang dipisah koma jadi badge sendiri.</p>
           {:else if sel.type === "logo"}
@@ -697,20 +728,23 @@
 
           <section class="grid gap-3">
             <h3 class="builder-label">Tampilan</h3>
-            {#if ["rect", "ellipse", "line", "image", "text", "badge", "video"].includes(sel.type)}
-              <label class="field">{sel.type === "badge" ? "Warna badge" : sel.type === "text" ? "Latar teks" : sel.type === "image" || sel.type === "video" ? "Warna saat kosong" : "Isi warna"}
+            {#if ["rect", "ellipse", "line", "image", "text", "badge", "video", "glass", "backdrop"].includes(sel.type)}
+              <label class="field">{sel.type === "glass" ? "Warna kaca" : sel.type === "backdrop" ? "Warna saat kosong" : sel.type === "badge" ? "Warna badge" : sel.type === "text" ? "Latar teks" : sel.type === "image" || sel.type === "video" ? "Warna saat kosong" : "Isi warna"}
                 <span class="colorrow">
                   <input type="color" class={ui.color} value={sel.fill === "transparent" ? "#ffffff" : sel.fill.slice(0, 7)} oninput={(e) => set("fill", e.currentTarget.value)} />
                   <input class={ui.input} value={sel.fill} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v === "transparent" || /^#[0-9a-f]{6}$/i.test(v)) set("fill", v); }} />
                 </span>
               </label>
-              {#if sel.fill !== "transparent"}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "justify-self-start" })} onclick={() => { set("fill", "transparent"); commit(); }}>Tanpa warna</button>{/if}
+              {#if sel.fill !== "transparent" && sel.type !== "glass" && sel.type !== "backdrop"}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "justify-self-start" })} onclick={() => { set("fill", "transparent"); commit(); }}>Tanpa warna</button>{/if}
             {/if}
-            {#if ["rect", "image", "text", "badge", "line", "video"].includes(sel.type)}
+            {#if ["rect", "image", "text", "badge", "line", "video", "glass"].includes(sel.type)}
               <label class="field"><span class="field__row">Sudut<output>{sel.radius}px</output></span><input type="range" class={ui.range} min="0" max={sel.type === "image" || sel.type === "video" ? 999 : 200} value={sel.radius} oninput={(e) => set("radius", numberValue(e))} /></label>
             {/if}
             {#if sel.type === "text"}
               <label class="field"><span class="field__row">Padding<output>{sel.pad}px</output></span><input type="range" class={ui.range} min="0" max="120" step="2" value={sel.pad} oninput={(e) => set("pad", numberValue(e))} /></label>
+            {/if}
+            {#if sel.type === "glass"}
+              <label class="field"><span class="field__row">Bayangan<output>{sel.shadow}px</output></span><input type="range" class={ui.range} min="0" max="120" value={sel.shadow} oninput={(e) => set("shadow", numberValue(e))} /></label>
             {/if}
             {#if ["rect", "ellipse", "image"].includes(sel.type)}
               <div class="grid2">
