@@ -282,10 +282,20 @@ export interface LayersRenderInput {
   hitTargets?: boolean;
 }
 
-/** The editor panel a layer's content comes from; "" for design-only layers (shapes, free text). */
+/**
+ * The editor panel a click on a layer opens, where that layer's own controls are: Judul, Teks lain
+ * (the summary, the design's own texts and free texts), Sumber, Footer, Kategori, Logo, Gambar /
+ * Video (photos, the video, a blurred backdrop) and Kartu (a glass pane). "" for loose decoration
+ * (shapes and lines), which is changed in the builder.
+ */
 export function layerPreviewTask(l: Layer): string {
-  if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "subtitle" || isExtraBinding(l.bind) ? "teks" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "";
-  return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "image" || l.type === "video" || l.type === "backdrop" ? "media" : "";
+  if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "teks";
+  return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "glass" ? "kartu"
+    : l.type === "image" || l.type === "video" || l.type === "backdrop" ? "media" : "";
+}
+/** The layers of a page whose controls live in one panel, in layer order (hidden ones too, so they can be shown again). */
+export function layersOfTask(doc: LayerDoc, pageId: unknown, task: string): Layer[] {
+  return layerDocPage(doc, pageId).layers.filter((l) => layerPreviewTask(l) === task);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -354,18 +364,24 @@ function withPageLayers(doc: LayerDoc, pageId: unknown, change: (layer: Layer) =
 }
 const groupIds = (doc: LayerDoc, pageId: unknown, key: string) => new Set(layerGroups(doc, pageId).find((g) => g.key === key)?.ids || []);
 
-/** Moves a part: every layer of it by the same distance (export px). */
-export function moveLayerGroup(doc: LayerDoc, pageId: unknown, key: string, dx: number, dy: number): LayerDoc {
-  const ids = groupIds(doc, pageId, key);
+/** Moves layers by the same distance (export px). */
+export function moveLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<string>, dx: number, dy: number): LayerDoc {
+  const ids = new Set(layerIds);
   return withPageLayers(doc, pageId, (l) => (ids.has(l.id) ? { ...l, x: Math.round(l.x + dx), y: Math.round(l.y + dy) } : l));
 }
+/** Moves a part: every layer of it by the same distance (export px). */
+export const moveLayerGroup = (doc: LayerDoc, pageId: unknown, key: string, dx: number, dy: number): LayerDoc => moveLayers(doc, pageId, groupIds(doc, pageId, key), dx, dy);
 
-/** Scales a part around its own centre: boxes, type sizes, corners, paddings, outlines and shadows together. */
-export function scaleLayerGroup(doc: LayerDoc, pageId: unknown, key: string, factor: number): LayerDoc {
-  const group = layerGroups(doc, pageId).find((g) => g.key === key);
-  if (!group || !(factor > 0) || factor === 1) return doc;
-  const ids = new Set(group.ids);
-  const cx = group.box.x + group.box.w / 2, cy = group.box.y + group.box.h / 2;
+/**
+ * Scales layers together around the centre of the area they cover: boxes, type sizes, corners,
+ * paddings, outlines and shadows. One layer scales around its own centre.
+ */
+export function scaleLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<string>, factor: number): LayerDoc {
+  const ids = new Set(layerIds);
+  const members = layerDocPage(doc, pageId).layers.filter((l) => ids.has(l.id));
+  if (!members.length || !(factor > 0) || factor === 1) return doc;
+  const x0 = Math.min(...members.map((l) => l.x)), y0 = Math.min(...members.map((l) => l.y));
+  const cx = (x0 + Math.max(...members.map((l) => l.x + l.w))) / 2, cy = (y0 + Math.max(...members.map((l) => l.y + l.h))) / 2;
   const k = (value: number) => Math.round(value * factor);
   return withPageLayers(doc, pageId, (l) => (ids.has(l.id) ? {
     ...l, x: Math.round(cx + (l.x - cx) * factor), y: Math.round(cy + (l.y - cy) * factor), w: Math.max(1, k(l.w)), h: Math.max(1, k(l.h)),
@@ -373,6 +389,20 @@ export function scaleLayerGroup(doc: LayerDoc, pageId: unknown, key: string, fac
     ls: +(l.ls * factor).toFixed(2),
   } : l));
 }
+
+/** Sets fields on layers of a page (a font, a colour, a pane's blur, hidden). */
+export function patchLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<string>, patch: Partial<Layer>): LayerDoc {
+  const ids = new Set(layerIds);
+  return withPageLayers(doc, pageId, (l) => (ids.has(l.id) ? { ...l, ...patch, id: l.id, type: l.type } : l));
+}
+
+/** The layers that go with one layer: its part (a card with what sits on it), or just itself. */
+export function partOfLayer(doc: LayerDoc, pageId: unknown, layerId: string): string[] {
+  return layerGroups(doc, pageId).find((g) => g.ids.includes(layerId))?.ids ?? [layerId];
+}
+
+/** Scales a part around its own centre: boxes, type sizes, corners, paddings, outlines and shadows together. */
+export const scaleLayerGroup = (doc: LayerDoc, pageId: unknown, key: string, factor: number): LayerDoc => scaleLayers(doc, pageId, groupIds(doc, pageId, key), factor);
 
 /** Sets fields on the named layers of a part (a font, a colour, a pane's blur, hidden). */
 export function patchLayerGroup(doc: LayerDoc, pageId: unknown, key: string, layerIds: string[], patch: Partial<Layer>): LayerDoc {
@@ -554,7 +584,7 @@ export function renderLayersHtml(input: LayersRenderInput): string {
   const background = part === "over" || (part === "under" && wallAt >= 0) ? "transparent" : page.background;
   // Editor preview: the layers under the video, and the video box, stay clickable through the top frame.
   const standIns = input.hitTargets && part === "over" && videoAt >= 0
-    ? visible.slice(0, videoAt + 1).map((l) => { const task = layerPreviewTask(l); return task ? `<div class="ly" data-preview-task="${task}" style="${layerBox(l).join(";")}"></div>` : ""; }).join("")
+    ? visible.slice(0, videoAt + 1).map((l) => { const task = layerPreviewTask(l); return task ? `<div class="ly" data-layer="${esc(l.id)}" data-preview-task="${task}" style="${[...layerBox(l), `border-radius:${u(l.radius)}`].join(";")}"></div>` : ""; }).join("")
     : "";
   const body = standIns + shown.map((l) => layerHtml(l, input, brand, slots)).join("");
   return withOptionalFonts(`<!doctype html><html lang="id"><head><meta charset="utf-8"><style>

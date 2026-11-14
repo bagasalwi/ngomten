@@ -763,6 +763,18 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   them: **Teks utama** (font, size, colour, colour of bold words), **Kategori** (label and text
   colour), **Kaca** (Buram, Kepekatan, Terang / Gelap). New quick controls go here, per part, with
   the same labels.
+- **Each element's controls live in its own panel**, and a click on the element in the preview
+  opens that panel with the element's block open (`LayerElementControls`; the frame posts the
+  layer's id, `PREVIEW_LAYER_EVENT`). Which panel: `layerPreviewTask` (a glass pane → **Kartu**; the
+  video, photos and a blurred backdrop → Gambar / Video; the title → Judul; the summary, the
+  design's own texts and free texts → Teks lain; then Sumber, Kategori, Logo, Footer). Every element:
+  Naik / turun, Kiri / kanan, "Tampilkan elemen ini". Non-text elements: **Ukuran** as a percentage
+  of the element's size in the template, 50–150%. A glass pane: "Kepekatan latar", Buram, Terang /
+  Gelap, Sudut, and "Geser dan ubah ukuran beserta isinya" (on by default: the card moves with what
+  sits on it). Texts: Font, Ukuran huruf, Warna teks, Kata tebal, Rata. Kategori: Ukuran huruf and
+  its two colours. A backdrop: Buram, Gelapkan. The block's heading is "Kartu" in Kartu and
+  "Tampilan elemen" elsewhere, under the panel's own fields. Tata letak keeps the whole-part moves,
+  the reset and the way into the builder.
 - **Edit desain konten ini** opens the template builder on that copy
   (`/content/<id>/design/<outputId>`, `LayerBuilder ownCopy`): everything the builder can change,
   with the content's own texts and pictures in the preview; the canvas size and the name are

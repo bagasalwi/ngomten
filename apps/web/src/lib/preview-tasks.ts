@@ -14,6 +14,8 @@ import { isEditorTaskId, taskForPart, type EditorTaskId } from "$lib/editor-task
  * title opens Judul rather than Kartu (requestTaskAt).
  */
 export const PREVIEW_TASK_MESSAGE = "mokusocial:preview-task";
+/** The DOM event that carries the id of a builder design's layer clicked in a preview (bubbles from the frame). */
+export const PREVIEW_LAYER_EVENT = "studio-layer";
 
 /** Innermost match wins (a headline inside a .brand block is the headline). */
 const TASK_SELECTORS: Array<[string, string]> = [
@@ -77,7 +79,7 @@ const SCRIPT = `<script data-preview-tasks>(()=>{const T=${JSON.stringify(PREVIE
   + `const task=t=>{for(let el=t&&t.nodeType===1?t:t&&t.parentElement;el&&el!==document.body;el=el.parentElement){if(el.closest("[data-slot]"))return null;if(el.dataset.previewTask)return{el,id:el.dataset.previewTask};for(const[s,id]of S)if(el.matches(s))return{el,id}}return null};`
   + `let hover=null;const mark=el=>{if(hover===el)return;if(hover)hover.removeAttribute("data-ms-task-hover");hover=el;if(el)el.setAttribute("data-ms-task-hover","")};`
   + `document.addEventListener("pointerover",e=>{const hit=task(e.target);mark(hit&&hit.id!=="media"&&hit.id!=="warna"?hit.el:null)});document.addEventListener("pointerleave",()=>mark(null));`
-  + `document.addEventListener("click",e=>{const hit=task(e.target);if(hit&&parent!==window)parent.postMessage({type:T,task:hit.id},"*")})})();</script>`
+  + `document.addEventListener("click",e=>{const hit=task(e.target);if(hit&&parent!==window)parent.postMessage({type:T,task:hit.id,layer:hit.el.dataset.layer||""},"*")})})();</script>`
   + `<style data-preview-tasks>[data-ms-task-hover]{cursor:pointer;outline:.3cqw dashed currentColor;outline-offset:.6cqw;border-radius:.4cqw}</style>`;
 
 /** Adds the click script to a preview document's <head>. */
@@ -92,6 +94,8 @@ export function previewTasks(iframe: HTMLIFrameElement, enabled: boolean) {
   const onMessage = (event: MessageEvent) => {
     const data = event.data;
     if (!on || event.source !== iframe.contentWindow || !data || data.type !== PREVIEW_TASK_MESSAGE || !isEditorTaskId(data.task)) return;
+    // Builder designs name the layer that was clicked: the editor opens that element's controls in the panel.
+    if (typeof data.layer === "string" && data.layer) iframe.dispatchEvent(new CustomEvent(PREVIEW_LAYER_EVENT, { bubbles: true, detail: data.layer }));
     iframe.dispatchEvent(new CustomEvent("studio-task", { bubbles: true, detail: data.task }));
   };
   window.addEventListener("message", onMessage);

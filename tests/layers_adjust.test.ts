@@ -89,3 +89,47 @@ describe("a content's own copy of a design", () => {
     expect(acceptOwnLayerDoc(reel, { ...reel, layers: reel.layers.filter((l) => l.type !== "video") })).toEqual({ error: "Layer Video tidak boleh dihapus dari desain Reels." });
   });
 });
+
+describe("one element at a time (what a click in the preview opens)", () => {
+  const kutipan = () => doc([
+    makeLayer("backdrop", { x: 0, y: 0, w: 1080, h: 1920 }, "wall"),
+    makeLayer("glass", { name: "Kartu kaca", group: "Kartu", x: 76, y: 360, w: 928, h: 1120 }, "g"),
+    makeLayer("video", { name: "Video", group: "Kartu", x: 126, y: 410, w: 828, h: 466, radius: 44 }, "v"),
+    makeLayer("text", { name: "Tanda kutip", text: "“", group: "Kartu", x: 126, y: 960, w: 160, h: 96, size: 190 }, "q"),
+    makeLayer("text", { bind: "title", group: "Kartu", x: 126, y: 1056, w: 828, h: 268, size: 70 }, "t"),
+    makeLayer("rect", { name: "Hiasan", x: 0, y: 0, w: 200, h: 10 }, "r"),
+  ], "9:16");
+  test("each kind of layer belongs to the panel its click opens: a glass pane is Kartu, a free text is Teks lain", async () => {
+    const { layerPreviewTask, layersOfTask } = await import("../packages/template-engine/src");
+    const d = kutipan();
+    expect(d.layers.map((l) => layerPreviewTask(l))).toEqual(["media", "kartu", "media", "teks", "judul", ""]);
+    expect(layersOfTask(d, "", "kartu").map((l) => l.id)).toEqual(["g"]);
+    expect(layersOfTask(d, "", "media").map((l) => l.id)).toEqual(["wall", "v"]);
+    expect(layersOfTask(d, "", "teks").map((l) => l.id)).toEqual(["q"]);
+  });
+  test("a layer scales around its own centre, alone: the video grows to 150% and the card stays", async () => {
+    const { scaleLayers } = await import("../packages/template-engine/src");
+    const next = scaleLayers(kutipan(), "", ["v"], 1.5);
+    const video = next.layers.find((l) => l.id === "v")!, card = next.layers.find((l) => l.id === "g")!;
+    expect([video.x, video.y, video.w, video.h, video.radius]).toEqual([-81, 294, 1242, 699, 66]);
+    expect([card.x, card.y, card.w, card.h]).toEqual([76, 360, 928, 1120]);
+  });
+  test("moving layers moves just those", async () => {
+    const { moveLayers } = await import("../packages/template-engine/src");
+    const next = moveLayers(kutipan(), "", ["v"], 0, 40);
+    expect(next.layers.map((l) => l.y)).toEqual([0, 360, 450, 960, 1056, 0]);
+  });
+  test("a pane's part is the pane with what sits on it, for moving the card with its content", async () => {
+    const { partOfLayer } = await import("../packages/template-engine/src");
+    expect(partOfLayer(kutipan(), "", "g")).toEqual(["g", "v", "q", "t"]);
+    expect(partOfLayer(kutipan(), "", "r")).toEqual(["r"]);
+  });
+  test("in the editor's preview every layer names itself, also the stand-ins under a reel's video", () => {
+    const { renderLayersHtml } = require("../packages/template-engine/src");
+    const over = renderLayersHtml({ doc: kutipan(), part: "over", hitTargets: true, content: { title: "Judul" }, images: {} });
+    // The card sits under the video: its stand-in carries its id and opens Kartu.
+    expect(over).toMatch(/<div class="ly" data-layer="g" data-preview-task="kartu"/);
+    expect(over).toMatch(/<div class="ly" data-layer="v" data-preview-task="media"/);
+    expect(over).toMatch(/data-layer="t" data-preview-task="judul"/);
+  });
+});

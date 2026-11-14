@@ -34,7 +34,7 @@ describe("click in the preview opens the panel task", () => {
       await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="width:400px;height:500px"></iframe>`);
       await page.evaluate(([doc, type]: [string, string]) => {
         (window as any).got = [];
-        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(e.data.task); });
+        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(`${e.data.task}:${e.data.layer}`); });
         (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
       }, [html, PREVIEW_TASK_MESSAGE]);
       const frame = page.frameLocator("#f");
@@ -106,21 +106,23 @@ describe("click in the preview opens the panel task", () => {
     // Stand-ins for the title (under the video) and the video box come first, then the badge.
     expect(over.indexOf('data-preview-task="judul"')).toBeLessThan(over.indexOf('data-preview-task="media"'));
     expect(over.indexOf('data-preview-task="media"')).toBeLessThan(over.indexOf('data-preview-task="kategori"'));
-    expect(over).not.toContain('data-layer="title"');
+    // A stand-in names its layer, so a click selects that element (its controls open in the panel).
+    expect(over).toContain('<div class="ly" data-layer="title" data-preview-task="judul"');
     const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
     try {
       const page = await browser.newPage({ viewport: { width: 400, height: 760 } });
       await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="width:360px;height:640px;border:0"></iframe>`);
       await page.evaluate(([doc, type]: [string, string]) => {
         (window as any).got = [];
-        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(e.data.task); });
+        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(`${e.data.task}:${e.data.layer}`); });
         (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
       }, [withPreviewTasks(over), PREVIEW_TASK_MESSAGE]);
       await page.waitForTimeout(300);
       // Export px → the 360 px frame (a third): the title, the video box, the badge, the free text.
       for (const [x, y] of [[300, 200], [540, 900], [200, 1440], [300, 1650]]) await page.mouse.click(x / 3, y / 3);
       await page.waitForTimeout(200);
-      expect(await page.evaluate(() => (window as any).got)).toEqual(["judul", "media", "kategori"]);
+      // Each click names the panel and the layer; a free text of the design opens Teks lain.
+      expect(await page.evaluate(() => (window as any).got)).toEqual(["judul:title", "media:video", "kategori:badge", "teks:free"]);
     } finally {
       await browser.close();
     }

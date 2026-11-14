@@ -7,7 +7,7 @@
   import { previewDocumentHtml } from "$lib/preview-document";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, layersOfTask, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -18,6 +18,8 @@
   import ScaledPreview from "./ScaledPreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
+  import LayerElementControls from "./builder/LayerElementControls.svelte";
+  import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
@@ -184,6 +186,14 @@
     layerDocFlush = run;
     layerDocTimer = setTimeout(run, 500);
   }
+  // A click on an element of the design in the preview: its panel opens (studio-task) with that element's controls open.
+  const LAYER_ELEMENT_TASKS = ["kartu", "media", "judul", "teks", "sumber", "kategori", "logo", "footer"] as const;
+  let selectedLayer = { id: "", at: 0 };
+  onMount(() => {
+    const onLayer = (event: Event) => { selectedLayer = { id: String((event as CustomEvent).detail || ""), at: selectedLayer.at + 1 }; };
+    window.addEventListener(PREVIEW_LAYER_EVENT, onLayer);
+    return () => window.removeEventListener(PREVIEW_LAYER_EVENT, onLayer);
+  });
   async function resetOwnLayerDoc() {
     if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
     clearTimeout(layerDocTimer);
@@ -1857,6 +1867,17 @@
             {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layerSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
           </section>
+          {#if layerDoc}
+            {#each LAYER_ELEMENT_TASKS as elementTask (elementTask)}
+              {#if layersOfTask(layerDoc, currentSlide?.content?.layerPage || "", elementTask).length}
+                <section class="ins-section" data-task={elementTask}>
+                  <div class="ins-heading"><h3>{elementTask === "kartu" ? "Kartu" : "Tampilan elemen"}</h3></div>
+                  <p class="text-muted-foreground text-xs">Klik elemen di preview untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
+                  <LayerElementControls doc={layerDoc} base={layerSource?.doc ?? null} pageId={currentSlide?.content?.layerPage || ""} task={elementTask} selectedId={selectedLayer.id} selectedAt={selectedLayer.at} onchange={setOwnLayerDoc} />
+                </section>
+              {/if}
+            {/each}
+          {/if}
           {#if layerDoc}
             <section class="ins-section" data-task="tataletak">
               <div class="ins-heading"><h3>Tata letak</h3></div>

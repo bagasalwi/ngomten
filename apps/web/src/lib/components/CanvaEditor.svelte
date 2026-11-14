@@ -41,7 +41,7 @@
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
   import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
-  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
@@ -53,6 +53,8 @@
   import { uploadBrandingImage, uploadContentAsset } from "$lib/upload";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
+  import LayerElementControls from "./builder/LayerElementControls.svelte";
+  import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_FORMATS, CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteFrame, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
   import { classicWhiteMoved, classicWhiteResetPositions, classicWhiteSelection, classicWhiteShownSize, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
@@ -580,6 +582,14 @@
     config = { ...config, layerDoc: next, editLayerDoc: true, layerDocEdited: true };
     triggerAutoSave();
   }
+  // A click on an element of the design in the preview: its panel opens (studio-task) with that element's controls open.
+  const LAYER_ELEMENT_TASKS = ["kartu", "media", "judul", "teks", "sumber", "kategori", "logo", "footer"] as const;
+  let selectedLayer = { id: "", at: 0 };
+  onMount(() => {
+    const onLayer = (event: Event) => { selectedLayer = { id: String((event as CustomEvent).detail || ""), at: selectedLayer.at + 1 }; };
+    window.addEventListener(PREVIEW_LAYER_EVENT, onLayer);
+    return () => window.removeEventListener(PREVIEW_LAYER_EVENT, onLayer);
+  });
   async function resetLayersReel() {
     if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Judul, kategori, sumber, dan media tetap.", confirmLabel: "Kembalikan" }))) return;
     await refreshLayersReel();
@@ -1476,6 +1486,17 @@
               </div>
               <p class="text-muted-foreground text-xs">“Edit desain konten ini” membuka semua pengaturan (seret, font, warna tiap elemen), paling nyaman di komputer.</p>
             </section>
+          {/if}
+          {#if layersReelDoc}
+            {#each LAYER_ELEMENT_TASKS as elementTask (elementTask)}
+              {#if layersOfTask(layersReelDoc, "", elementTask).length}
+                <section class="ins-section" data-task={elementTask}>
+                  <div class="ins-heading"><h3>{elementTask === "kartu" ? "Kartu" : "Tampilan elemen"}</h3></div>
+                  <p class="text-muted-foreground text-xs">Klik elemen di preview untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
+                  <LayerElementControls doc={layersReelDoc} base={layersReelSource?.doc ?? null} task={elementTask} selectedId={selectedLayer.id} selectedAt={selectedLayer.at} onchange={setLayersReelDoc} />
+                </section>
+              {/if}
+            {/each}
           {/if}
           {#each layersReelPhotos as key (key)}
             <section class="ins-section" data-task="media">

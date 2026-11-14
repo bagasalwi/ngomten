@@ -180,7 +180,9 @@ function renderSlideDocument(input: ImageSlideInput): string {
   if (design === "layers") {
     const parsed = normalizeLayerDoc(input.style?.layerDoc);
     if ("error" in parsed) return `<!doctype html><html lang="id"><body style="margin:0;display:grid;place-items:center;height:100vh;font:600 16px Inter,Arial,sans-serif;color:#6b7280;background:#f3f4f6" data-layout-ready="true">Template tidak ditemukan</body></html>`;
-    return renderLayersHtml({ doc: parsed.doc, content: c, images: { primary: images.primary, secondary: images.secondary, tertiary: images.tertiary }, brand, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, fontOrigin, imageSlots, slideId });
+    return renderLayersHtml({ doc: parsed.doc, content: c, images: { primary: images.primary, secondary: images.secondary, tertiary: images.tertiary }, brand, logoUrl, logoAltUrl: input.logoAltUrl, footerUrl, fontOrigin, imageSlots, slideId,
+      // The editor's main preview (the one that marks image slots): every layer names itself and its panel, so a click opens that element's controls.
+      hitTargets: imageSlots === true });
   }
 
   if (input.slideType === "fullImage") {
