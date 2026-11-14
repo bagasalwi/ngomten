@@ -34,7 +34,7 @@ describe("click in the preview opens the panel task", () => {
       await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="width:400px;height:500px"></iframe>`);
       await page.evaluate(([doc, type]: [string, string]) => {
         (window as any).got = [];
-        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(`${e.data.task}:${e.data.layer}`); });
+        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(e.data.task); });
         (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
       }, [html, PREVIEW_TASK_MESSAGE]);
       const frame = page.frameLocator("#f");
