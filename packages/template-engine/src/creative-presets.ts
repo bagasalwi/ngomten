@@ -31,8 +31,8 @@ function komik(format: Format): LayerDoc {
     ["rect", { name: "Bayangan panel", x: panel.x + 18, y: panel.y + 18, w: panel.w, h: panel.h, fill: INK, radius: 0, rot: turn }],
     media(f.reel, { ...panel, radius: 0, stroke: INK, strokeW: 12, rot: turn }),
     ...(f.reel ? [["rect", { name: "Garis panel", ...panel, fill: "transparent", stroke: INK, strokeW: 12, radius: 0 }] as Spec] : []),
-    ["rect", { name: "Kotak label", x: panel.x + 34, y: panel.y + 34, w: 240, h: 70, fill: YELLOW, stroke: INK, strokeW: 6, radius: 0 }],
-    ["badge", { x: panel.x + 34, y: panel.y + 34, w: 240, h: 70, font: "bangers", size: 44, weight: 400, fill: "transparent", color: INK, align: "center", padX: 0, gap: 8, upper: true }],
+    // The category as yellow caption boxes, one per label, as wide as each label needs.
+    ["badge", { x: panel.x + 34, y: panel.y + 34, w: 640, h: 70, font: "bangers", size: 44, weight: 400, fill: YELLOW, color: INK, radius: 0, padX: 26, gap: 14, upper: true }],
     ["rect", { name: "Ledakan", ...burst, shape: "burst", fill: "#E8312B", stroke: INK, hard: 10, radius: 0, rot: 9 }],
     ["text", { bind: extra(1), name: "Teks ledakan", text: "Tahukah kamu?", ...burst, font: "bangers", size: f.reel ? 58 : 52, weight: 400, lh: .95, color: WHITE, align: "center", valign: "center", pad: 46, upper: true, rot: 9, autoFit: true }],
     ["rect", { name: "Balon kata", x: 70, y: bubbleY, w: 940, h: bubbleH, shape: "bubble", fill: WHITE, stroke: INK, strokeW: 10, hard: 14, radius: 70 }],
@@ -137,8 +137,8 @@ function kolase(format: Format): LayerDoc {
     media(f.reel, { x: photo.x + 22, y: photo.y + 22, w: photo.w - 44, h: photo.h - 44, radius: 0, rot: turn }),
     ["rect", { name: "Selotip kuning", x: photo.x - 56, y: photo.y - 26, w: 230, h: 64, fill: "#FFE02EB8", radius: 0, rot: -38 }],
     ["rect", { name: "Selotip biru", x: photo.x + photo.w - 170, y: photo.y + photo.h - 44, w: 230, h: 64, fill: "#78C8FF99", radius: 0, rot: -32 }],
-    ["rect", { name: "Label timbul", x: 70, y: f.top, w: 340, h: 66, fill: "#151515", radius: 0, rot: -2, shadow: 12 }],
-    ["badge", { x: 70, y: f.top, w: 340, h: 66, font: "archivo", size: 36, weight: 800, fill: "transparent", color: WHITE, align: "center", padX: 0, gap: 8, upper: true, rot: -2 }],
+    // The category as label-maker tape, one strip per label, as wide as each label needs.
+    ["badge", { x: 70, y: f.top, w: 660, h: 66, font: "archivo", size: 36, weight: 800, fill: "#151515", color: WHITE, radius: 0, padX: 30, gap: 12, upper: true, rot: -2 }],
     ["logo", { x: 790, y: f.top + 4, w: 220, h: 54, variant: "mokultur", align: "right" }],
     ["text", { bind: extra(1), name: "Coretan tangan", text: "ini yang bikin nangis ↑", x: 430, y: photo.y + photo.h + 16, w: 580, h: 70, font: "caveat", size: 58, weight: 700, color: "#C8102E", align: "right", valign: "center", rot: -4 }],
     ["rect", { name: "Sobekan kertas", x: 50, y: stripY, w: 980, h: stripH, shape: "torn", fill: "#FFFDF6", radius: 0, rot: 1.2, shadow: 40 }],

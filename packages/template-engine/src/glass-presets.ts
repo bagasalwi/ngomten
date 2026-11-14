@@ -148,10 +148,10 @@ function pulau(format: Format): LayerDoc {
     ["logo", { x: 100, y: f.top + 36, w: 240, h: 42, variant: "mokultur", align: "left" }],
     ["text", { bind: "extra1", name: "Label kanan", text: "Baru saja", x: 560, y: f.top + 34, w: 420, h: 46, size: 28, weight: 600, color: HIGHLIGHT, align: "right", valign: "center" }],
     title({ x: 100, y: f.top + 104, w: 880, h: h - 104 - 40, size: format === "9:16" ? 64 : 56, shadow: 0 }),
-    ["glass", { name: "Keping kategori", x: 56, y: chipY, w: 360, h: 84, radius: 42, blur: 26, tint: .22, shadow: 40 }],
-    ["badge", { x: 76, y: chipY + 14, w: 320, h: 56, size: 30, weight: 600, fill: "transparent", color: WHITE, padX: 16, gap: 8, align: "center" }],
-    ["glass", { name: "Keping sumber", x: 584, y: chipY, w: 440, h: 84, radius: 42, blur: 26, tint: .22, shadow: 40 }],
-    small({ bind: "source", x: 604, y: chipY + 20, w: 400, h: 44, size: 30, weight: 550, color: WHITE, align: "center" }),
+    ["glass", { name: "Keping kategori", x: 56, y: chipY, w: 470, h: 84, radius: 42, blur: 26, tint: .22, shadow: 40 }],
+    ["badge", { x: 76, y: chipY + 14, w: 430, h: 56, size: 30, weight: 600, fill: "transparent", color: WHITE, padX: 14, gap: 4, align: "center" }],
+    ["glass", { name: "Keping sumber", x: 554, y: chipY, w: 470, h: 84, radius: 42, blur: 26, tint: .22, shadow: 40 }],
+    small({ bind: "source", x: 574, y: chipY + 20, w: 430, h: 44, size: 30, weight: 550, color: WHITE, align: "center", autoFit: true }),
   ]);
 }
 
