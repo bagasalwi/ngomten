@@ -95,6 +95,8 @@ export interface Layer {
   blur: number; tint: number; dim: number;
   // creative: the box's cut and drawn surface, a solid offset shadow (px), the marker behind emphasised words
   shape: LayerShape; pattern: LayerPattern; hard: number; mark: string;
+  /** The part of the design this layer belongs to ("Kartu", "Logo"): layers of one part move and scale together in the editors. */
+  group: string;
 }
 /** A carousel page design after the first; the first page is the document's own background and layers. */
 export interface LayerPage {
@@ -152,6 +154,7 @@ const BASE: Omit<Layer, "id" | "type" | "name"> = {
   media: "image", fit: "cover", fx: 50, fy: 50, variant: "dual",
   blur: 0, tint: 0, dim: 0,
   shape: "", pattern: "", hard: 0, mark: "transparent",
+  group: "",
 };
 export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video", glass: "Kaca", backdrop: "Latar buram" };
 
@@ -229,6 +232,7 @@ function normalizeLayers(list: unknown[], height: number, seen: Set<string>): { 
       blur: num(item.blur, d.blur, 0, 200), tint: num(item.tint, d.tint, 0, 1), dim: num(item.dim, d.dim, 0, 1),
       shape: pick(item.shape, Object.keys(LAYER_SHAPES) as LayerShape[], ""), pattern: pick(item.pattern, Object.keys(LAYER_PATTERNS) as LayerPattern[], ""),
       hard: num(item.hard, 0, 0, 60), mark: color(item.mark, "transparent"),
+      group: str(item.group, 24).trim(),
     });
   }
   return { layers };
@@ -282,6 +286,114 @@ export interface LayersRenderInput {
 export function layerPreviewTask(l: Layer): string {
   if (l.type === "text") return l.bind === "title" ? "judul" : l.bind === "subtitle" || isExtraBinding(l.bind) ? "teks" : l.bind === "source" ? "sumber" : l.bind === "handle" ? "footer" : "";
   return l.type === "badge" ? "kategori" : l.type === "logo" ? "logo" : l.type === "footer" ? "footer" : l.type === "image" || l.type === "video" || l.type === "backdrop" ? "media" : "";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parts of a design, and the changes a content may make to its own copy (Tata letak in the editors).
+
+/** A part of a page: layers that belong together, with what the editors need to offer for it. */
+export interface LayerGroup {
+  /** "g:<name>" for a named group, "a:<layer id>" for one found by position. */
+  key: string;
+  label: string;
+  ids: string[];
+  glass: string[];
+  /** The part's main text (the title if it holds it, else its largest text). */
+  mainText: string | null;
+  badge: string | null;
+  hasVideo: boolean;
+  hidden: boolean;
+  box: { x: number; y: number; w: number; h: number };
+}
+
+const CONTENT_TYPES: LayerType[] = ["text", "badge", "logo", "footer", "image", "video", "glass"];
+
+/**
+ * The parts of a page, in layer order. Layers with the same `group` name are one part. A layer
+ * without a name joins the glass pane it sits on (by its centre), so designs made before groups
+ * existed still have parts; a loose text, category, logo, picture or video is a part of its own.
+ * Layers that cover the canvas (a backdrop, a full-bleed picture) and loose decoration are no part.
+ */
+export function layerGroups(doc: LayerDoc, pageId?: unknown): LayerGroup[] {
+  const size = layerDocSize(doc);
+  const layers = layerDocPage(doc, pageId).layers;
+  const covers = (l: Layer) => l.type === "backdrop" || (l.w >= size.width * .95 && l.h >= size.height * .95);
+  const panes = layers.filter((l) => l.type === "glass" && !l.group && !covers(l));
+  const keyOf = (l: Layer): string | null => {
+    if (l.group) return `g:${l.group}`;
+    if (covers(l)) return null;
+    if (l.type === "glass") return `a:${l.id}`;
+    const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+    const pane = panes.filter((p) => cx >= p.x && cx <= p.x + p.w && cy >= p.y && cy <= p.y + p.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    if (pane) return `a:${pane.id}`;
+    return CONTENT_TYPES.includes(l.type) ? `a:${l.id}` : null;
+  };
+  const groups = new Map<string, Layer[]>();
+  for (const l of layers) { const key = keyOf(l); if (key) groups.set(key, [...(groups.get(key) || []), l]); }
+  return [...groups].map(([key, members]) => {
+    const texts = members.filter((l) => l.type === "text");
+    const main = texts.find((l) => l.bind === "title") || [...texts].sort((a, b) => b.size - a.size)[0];
+    const x = Math.min(...members.map((l) => l.x)), y = Math.min(...members.map((l) => l.y));
+    const named = key.startsWith("g:");
+    return {
+      key, label: named ? key.slice(2) : (members.find((l) => `a:${l.id}` === key) || members[0]).name,
+      ids: members.map((l) => l.id), glass: members.filter((l) => l.type === "glass").map((l) => l.id),
+      mainText: main?.id ?? null, badge: members.find((l) => l.type === "badge")?.id ?? null,
+      hasVideo: members.some((l) => l.type === "video"), hidden: members.every((l) => l.hidden),
+      box: { x, y, w: Math.max(...members.map((l) => l.x + l.w)) - x, h: Math.max(...members.map((l) => l.y + l.h)) - y },
+    };
+  });
+}
+
+/** A copy of the document with `change` applied to the layers of one page (never the original). */
+function withPageLayers(doc: LayerDoc, pageId: unknown, change: (layer: Layer) => Layer): LayerDoc {
+  const id = typeof pageId === "string" ? pageId : "";
+  const page = id ? doc.pages?.find((p) => p.id === id) : undefined;
+  if (page) return { ...doc, pages: doc.pages!.map((p) => (p === page ? { ...p, layers: p.layers.map(change) } : p)) };
+  return { ...doc, layers: doc.layers.map(change) };
+}
+const groupIds = (doc: LayerDoc, pageId: unknown, key: string) => new Set(layerGroups(doc, pageId).find((g) => g.key === key)?.ids || []);
+
+/** Moves a part: every layer of it by the same distance (export px). */
+export function moveLayerGroup(doc: LayerDoc, pageId: unknown, key: string, dx: number, dy: number): LayerDoc {
+  const ids = groupIds(doc, pageId, key);
+  return withPageLayers(doc, pageId, (l) => (ids.has(l.id) ? { ...l, x: Math.round(l.x + dx), y: Math.round(l.y + dy) } : l));
+}
+
+/** Scales a part around its own centre: boxes, type sizes, corners, paddings, outlines and shadows together. */
+export function scaleLayerGroup(doc: LayerDoc, pageId: unknown, key: string, factor: number): LayerDoc {
+  const group = layerGroups(doc, pageId).find((g) => g.key === key);
+  if (!group || !(factor > 0) || factor === 1) return doc;
+  const ids = new Set(group.ids);
+  const cx = group.box.x + group.box.w / 2, cy = group.box.y + group.box.h / 2;
+  const k = (value: number) => Math.round(value * factor);
+  return withPageLayers(doc, pageId, (l) => (ids.has(l.id) ? {
+    ...l, x: Math.round(cx + (l.x - cx) * factor), y: Math.round(cy + (l.y - cy) * factor), w: Math.max(1, k(l.w)), h: Math.max(1, k(l.h)),
+    size: Math.max(6, k(l.size)), radius: k(l.radius), pad: k(l.pad), padX: k(l.padX), gap: k(l.gap), strokeW: k(l.strokeW), hard: k(l.hard), shadow: k(l.shadow),
+    ls: +(l.ls * factor).toFixed(2),
+  } : l));
+}
+
+/** Sets fields on the named layers of a part (a font, a colour, a pane's blur, hidden). */
+export function patchLayerGroup(doc: LayerDoc, pageId: unknown, key: string, layerIds: string[], patch: Partial<Layer>): LayerDoc {
+  const ids = groupIds(doc, pageId, key);
+  const wanted = new Set(layerIds.filter((id) => ids.has(id)));
+  return withPageLayers(doc, pageId, (l) => (wanted.has(l.id) ? { ...l, ...patch, id: l.id, type: l.type } : l));
+}
+
+/**
+ * A content's own copy of a design as changed in an editor: cleaned like any document, on the
+ * same canvas as before, and a reel keeps its video layer.
+ */
+export function acceptOwnLayerDoc(current: unknown, requested: unknown): { doc: LayerDoc } | { error: string } {
+  const next = normalizeLayerDoc(requested);
+  if ("error" in next) return next;
+  const before = normalizeLayerDoc(current);
+  if ("doc" in before) {
+    if (before.doc.format !== next.doc.format) return { error: "Ukuran kanvas desain tidak bisa diubah dari sini." };
+    if (before.doc.layers.some((l) => l.type === "video") && !next.doc.layers.some((l) => l.type === "video")) return { error: "Layer Video tidak boleh dihapus dari desain Reels." };
+  }
+  return next;
 }
 
 /** Reels built from a design: the bank row (type video) and its layout style. */

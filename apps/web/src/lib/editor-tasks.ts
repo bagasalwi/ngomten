@@ -6,7 +6,7 @@
  * positions, fonts). The rail lists only the tasks the open editor marks, in this order; untagged
  * sections stay under "Lainnya".
  */
-export type EditorTaskId = "media" | "judul" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan";
+export type EditorTaskId = "media" | "judul" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "tataletak" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan";
 
 /** Rail groups, in order (shadcn sidebar groups). */
 export const EDITOR_TASK_GROUPS = ["Konten", "Media", "Brand"] as const;
@@ -23,6 +23,8 @@ export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint
   { id: "subtitle", label: "Subtitle", hint: "Teks ucapan otomatis", icon: "message", group: "Media" },
   { id: "cover", label: "Cover", hint: "Gambar sampul reels", icon: "camera", group: "Media" },
   { id: "kartu", label: "Kartu", hint: "Waktu, latar & ukuran", icon: "card", group: "Brand" },
+  // Builder designs: move, scale and restyle each part of this content's own copy of the design.
+  { id: "tataletak", label: "Tata letak", hint: "Posisi, ukuran, font, warna, kaca", icon: "move", group: "Brand" },
   { id: "warna", label: "Warna", hint: "Palet & kanvas", icon: "palette", group: "Brand" },
   { id: "logo", label: "Logo", hint: "Pilihan, ukuran & posisi", icon: "stamp", group: "Brand" },
   { id: "footer", label: "Footer", hint: "Akun sosial & watermark", icon: "panel-bottom", group: "Brand" },

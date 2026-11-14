@@ -18,11 +18,29 @@
     initialDoc,
     name = $bindable(),
     backHref = "/templates",
+    backLabel = "Template",
+    ownCopy = false,
+    initialSample = undefined,
+    extraContent = {},
+    photoUrls = undefined,
     onSave,
   }: {
     initialDoc: LayerDoc;
     name: string;
     backHref?: string;
+    backLabel?: string;
+    /**
+     * Editing one content's own copy of a design ("Edit desain konten ini"), not a template: the
+     * canvas size and the name are fixed, the starting designs are not offered, and the preview
+     * shows that content's texts and pictures.
+     */
+    ownCopy?: boolean;
+    /** The texts the preview starts with (a content's own); the builder's samples when absent. */
+    initialSample?: { title?: string; subtitle?: string; badge?: string; source?: string };
+    /** The content's own extra texts (extra1 … extra8) for the preview. */
+    extraContent?: Record<string, string>;
+    /** The content's pictures for the preview, in slot order; the sample photos when absent. */
+    photoUrls?: string[];
     /** Saves the template; resolves to an error message, or null when saved. */
     onSave: (doc: LayerDoc, name: string) => Promise<string | null>;
   } = $props();
@@ -69,17 +87,20 @@
   // ------------------------------------------------------------------ sample content
   const LONG_TITLE = "Setahun Setelah Final Arc Paling Emosional, Fans Masih Membahas Momen **Bakugo Go Beyond Plus Ultra** yang Bikin Merinding Sampai Hari Ini";
   const SHORT_TITLE = "Setahun Lalu, Bakugo **Go Beyond Plus Ultra** yang Masih Bikin Merinding";
-  let sample = $state({ title: SHORT_TITLE, subtitle: "Momen yang bikin fans kembali menonton ulang episode finalnya.", badge: "Know Your Culture, Anime", source: "Sumber: X / Twitter", photo: 0 });
+  let sample = $state(untrack(() => ({
+    title: initialSample?.title || SHORT_TITLE, subtitle: initialSample ? initialSample.subtitle || "" : "Momen yang bikin fans kembali menonton ulang episode finalnya.",
+    badge: initialSample ? initialSample.badge || "" : "Know Your Culture, Anime", source: initialSample ? initialSample.source || "" : "Sumber: X / Twitter", photo: 0,
+  })));
   let photos: string[] = $state([]);
-  onMount(() => { photos = samplePhotos(); });
+  onMount(() => { photos = photoUrls?.length ? photoUrls : samplePhotos(); });
 
   const workspaceBrand = useWorkspaceBrand();
   const brandInput = $derived(brandEditorialInput($workspaceBrand));
 
   const previewHtml = $derived(withLiveBody(linkEmbeddedFonts(renderLayersHtml({
     doc: $state.snapshot(doc) as LayerDoc,
-    content: { layerPage: pageId, title: sample.title, subtitle: sample.subtitle, badge: sample.badge, source: sample.source },
-    images: sample.photo < 0 ? {} : { primary: photos[sample.photo], secondary: photos[1 - sample.photo], tertiary: photos[sample.photo] },
+    content: { ...extraContent, layerPage: pageId, title: sample.title, subtitle: sample.subtitle, badge: sample.badge, source: sample.source },
+    images: sample.photo < 0 ? {} : { primary: photos[sample.photo], secondary: photos[1 - sample.photo], tertiary: photos[2] ?? photos[sample.photo] },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
   }))));
   // The attribute keeps the first document; liveDocument brings later ones into the frame.
@@ -410,13 +431,18 @@
 <div class="builder">
   <p class="builder-mobile-warn" role="note"><Icon name="monitor" size={16} />Template builder belum dioptimalkan untuk tampilan mobile. Buka di desktop untuk hasil terbaik.</p>
   <header class="builder-top">
-    <a href={backHref} class={buttonVariants({ variant: "ghost", size: "sm" })}><Icon name="arrow-left" size={16} />Template</a>
-    <input class="builder-name" aria-label="Nama template" maxlength="80" bind:value={name} placeholder="Nama template" />
-    <div class="seg" role="group" aria-label="Ukuran kanvas">
-      {#each Object.entries(LAYER_FORMATS) as [key, f] (key)}
-        <button type="button" aria-pressed={doc.format === key} title={`${f.width} × ${f.height}`} onclick={() => setFormat(key as LayerFormat)}>{key}</button>
-      {/each}
-    </div>
+    <a href={backHref} class={buttonVariants({ variant: "ghost", size: "sm" })}><Icon name="arrow-left" size={16} />{backLabel}</a>
+    {#if ownCopy}
+      <!-- One content's own design: its name and canvas stay as they are. -->
+      <p class="builder-own" data-testid="own-design-title"><strong>Desain konten ini</strong><span>{name} · {doc.format}. Template dan konten lain tidak ikut berubah.</span></p>
+    {:else}
+      <input class="builder-name" aria-label="Nama template" maxlength="80" bind:value={name} placeholder="Nama template" />
+      <div class="seg" role="group" aria-label="Ukuran kanvas">
+        {#each Object.entries(LAYER_FORMATS) as [key, f] (key)}
+          <button type="button" aria-pressed={doc.format === key} title={`${f.width} × ${f.height}`} onclick={() => setFormat(key as LayerFormat)}>{key}</button>
+        {/each}
+      </div>
+    {/if}
     <div class="builder-top__actions">
       {#if message}<span class={cn("text-xs font-medium", messageTone === "error" ? "text-destructive" : "text-muted-foreground")} role="status">{message}</span>{:else if dirty}<span class="text-muted-foreground text-xs">Belum disimpan</span>{/if}
       <button type="button" class={buttonVariants({ variant: "outline", size: "icon" })} aria-label="Urungkan" title="Urungkan (Ctrl+Z)" disabled={!canUndo} onclick={undo}>↶</button>
@@ -444,6 +470,7 @@
               </div>
             </section>
           {/each}
+          {#if !ownCopy}
           <section class="grid gap-2">
             <h3 class="builder-label">Mulai dari</h3>
             {#each LAYER_PRESETS as preset (preset.name)}
@@ -453,6 +480,7 @@
               </button>
             {/each}
           </section>
+          {/if}
         {:else if leftTab === "layers"}
           <p class={ui.hint}>Paling atas = paling depan. Klik untuk memilih.</p>
           <ul class="layers">
@@ -781,6 +809,15 @@
           </section>
 
           <section class="grid gap-3">
+            <h3 class="builder-label">Bagian</h3>
+            <label class="field">Nama bagian
+              <input class={ui.input} maxlength="24" value={sel.group} placeholder="Contoh: Kartu" list="builder-groups" oninput={(e) => set("group", e.currentTarget.value)} onchange={commit} />
+            </label>
+            <datalist id="builder-groups">{#each [...new Set(page.layers.map((l) => l.group).filter(Boolean))] as group (group)}<option value={group}></option>{/each}</datalist>
+            <p class={ui.hint}>Layer dengan nama bagian yang sama digeser dan diubah ukurannya bersama di editor konten (Tata letak). Kosongkan untuk layer hiasan.</p>
+          </section>
+
+          <section class="grid gap-3">
             <h3 class="builder-label">Posisi & ukuran</h3>
             <div class="grid2">
               {#each [["x", "X"], ["y", "Y"], ["w", "Lebar"], ["h", "Tinggi"], ["rot", "Putar (°)"]] as [key, label] (key)}
@@ -806,6 +843,9 @@
   .builder-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
   .builder-name { flex: 1 1 12rem; min-width: 0; max-width: 22rem; height: 2.25rem; padding: 0 .6rem; border: 1px solid transparent; border-radius: .5rem; background: transparent; color: var(--foreground); font-weight: 650; }
   .builder-name:hover, .builder-name:focus { border-color: var(--border); background: var(--muted); outline: none; }
+  .builder-own { display: grid; flex: 1 1 12rem; min-width: 0; margin: 0; line-height: 1.25; }
+  .builder-own strong { font-size: .9375rem; }
+  .builder-own span { overflow: hidden; color: var(--muted-foreground); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
   .builder-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }
   .builder-main { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 18.5rem; min-height: 0; }
   .builder-side { display: flex; min-height: 0; flex-direction: column; border-right: 1px solid var(--border); }

@@ -17,6 +17,7 @@
   import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
   import ScaledPreview from "./ScaledPreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
+  import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
@@ -158,7 +159,41 @@
   $: nkItemPhoto = nkFoto === "carousel-foto" && currentSlide?.templateSlideType === "textImage" ? ngobrolinItemPhoto(currentSlide.content?.nkPhoto, slideIndex + 1) : undefined;
   // Template builder design: its copy of the document lives in the output config.
   $: isLayers = design === "layers";
-  $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
+  // Tata letak: a change to this content's own copy of the design shows at once (the draft) and is
+  // saved a moment later; the server takes the copy only with config.editLayerDoc.
+  let layerDocDraft: LayerDoc | null = null;
+  let layerDocRevision = 0;
+  let layerDocTimer: ReturnType<typeof setTimeout> | undefined;
+  let layerDocFlush: (() => Promise<void>) | null = null;
+  function setOwnLayerDoc(next: LayerDoc) {
+    layerDocDraft = next;
+    const revision = ++layerDocRevision;
+    const run = async () => {
+      clearTimeout(layerDocTimer);
+      layerDocFlush = null;
+      try {
+        await saveConfig({ ...(output.config || {}), layerDoc: next, editLayerDoc: true }, LAYERS_TEMPLATE_ID);
+        markOutputEdited();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Perubahan desain belum tersimpan. Coba lagi.");
+      } finally {
+        if (revision === layerDocRevision) layerDocDraft = null;
+      }
+    };
+    clearTimeout(layerDocTimer);
+    layerDocFlush = run;
+    layerDocTimer = setTimeout(run, 500);
+  }
+  async function resetOwnLayerDoc() {
+    if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
+    clearTimeout(layerDocTimer);
+    layerDocFlush = null;
+    layerDocRevision += 1;
+    layerDocDraft = null;
+    await refreshLayerDesign();
+  }
+  $: previewOutput = layerDocDraft && output ? { ...output, config: { ...(output.config || {}), layerDoc: layerDocDraft } } : output;
+  $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(layerDocDraft ?? output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
   $: layerSize = layerDoc ? layerDocSize(layerDoc) : null;
   $: layerSource = isLayers ? layerTemplates.find((item) => item.id === output?.config?.layerTemplateId) ?? null : null;
   /** The saved template differs from this output's copy (it was edited after this content was made). */
@@ -353,6 +388,8 @@
   const thumbnails = createPageThumbnails();
   const thumbUrls = thumbnails.urls;
   onDestroy(() => thumbnails.destroy());
+  // A design change still waiting for its moment is saved when the editor closes.
+  onDestroy(() => { if (layerDocFlush) void layerDocFlush(); });
   $: thumbCanvas = isRanking ? { width: rankingFormat.width, height: rankingFormat.height } : layerSize ? layerSize : templateSize && templateSize.height !== 1350 ? templateSize : { width: 1080, height: 1350 };
   $: if (design && output) {
     const known = new Set(currentSlides.map((slide: any) => slide.id));
@@ -384,7 +421,7 @@
   function editorialInput(slide: any) {
     // Slide position for designs that number their slides (Ngobrolin carousel: "2/5", "01").
     const index = currentSlides.findIndex((item: any) => item.id === slide.id);
-    return { ...editorialInputFor(design!, slide, output, assets), slideNumber: index + 1, slideCount: currentSlides.length };
+    return { ...editorialInputFor(design!, slide, previewOutput, assets), slideNumber: index + 1, slideCount: currentSlides.length };
   }
 
   // --- Inspector ---
@@ -429,6 +466,8 @@
    * last save failed (the page then refuses to render what is not on the server).
    */
   export async function pendingSave(): Promise<boolean> {
+    // A design change still waiting for its moment is saved now.
+    if (layerDocFlush) await layerDocFlush();
     await slideContentSave.catch(() => undefined);
     return unsaved.size === 0;
   }
@@ -744,7 +783,7 @@
     try {
       await slideContentSave;
       await saveConfig({ ...(output.config || {}), refreshLayerDoc: true }, LAYERS_TEMPLATE_ID);
-      toast("Desain diperbarui ke versi terbaru template.");
+      toast("Desain kembali ke versi terbaru template.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Desain gagal diperbarui.");
     } finally {
@@ -1814,10 +1853,22 @@
           <!-- A builder design draws its own look: warna, huruf and posisi are edited in the template. -->
           <section class="ins-section" data-task="warna">
             <div class="ins-heading"><h3>Desain</h3></div>
-            <p class="text-muted-foreground text-xs">Warna, huruf, dan posisi elemen mengikuti template buatan “{output?.config?.layerTemplateName || "Template buatan"}”. Di sini cukup isi teks dan pilih foto.</p>
+            <p class="text-muted-foreground text-xs">Desain dari template buatan “{output?.config?.layerTemplateName || "Template buatan"}”{output?.config?.layerDocEdited ? ", sudah diubah untuk konten ini" : ""}. Posisi, ukuran, font, warna, dan kaca diatur di Tata letak.</p>
             {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layerSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
           </section>
+          {#if layerDoc}
+            <section class="ins-section" data-task="tataletak">
+              <div class="ins-heading"><h3>Tata letak</h3></div>
+              <p class="text-muted-foreground text-xs">Mengubah desain konten ini saja. Template “{output?.config?.layerTemplateName || "Template buatan"}” dan konten lain tidak ikut berubah.</p>
+              <LayerAdjustPanel doc={layerDoc} pageId={currentSlide?.content?.layerPage || ""} onchange={setOwnLayerDoc} />
+              <div class="flex flex-wrap gap-2">
+                <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/content/${output.contentId}/design/${output.id}`} data-testid="edit-own-design"><Icon name="edit" size={14} />Edit desain konten ini</a>
+                {#if output?.config?.layerDocEdited && layerSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={refreshingLayer} on:click={resetOwnLayerDoc}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
+              </div>
+              <p class="text-muted-foreground text-xs">“Edit desain konten ini” membuka semua pengaturan (seret, font, warna tiap elemen), paling nyaman di komputer.</p>
+            </section>
+          {/if}
         {:else if ownLookCustom}
         <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls

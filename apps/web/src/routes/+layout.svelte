@@ -38,7 +38,8 @@
   // The content editor is a page of its own: no sidebar, no app bar, its own header.
   const isFullEditor = $derived(isContentWorkspace);
   /** The template builder takes the whole window (no sidebar, no page padding). */
-  const isTemplateBuilder = $derived(activePathname.startsWith("/templates/builder/"));
+  // … and so does "Edit desain konten ini": the same builder on one content's own copy of a design.
+  const isTemplateBuilder = $derived(activePathname.startsWith("/templates/builder/") || /^\/content\/[^/]+\/design\/[^/]+$/.test(activePathname));
 
   type Access = "member" | "workspaceAdmin" | "appAdmin";
   // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.

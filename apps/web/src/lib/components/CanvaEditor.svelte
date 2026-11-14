@@ -52,6 +52,7 @@
   import { uploadLimitError } from "$lib/upload-limits";
   import { uploadBrandingImage, uploadContentAsset } from "$lib/upload";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
+  import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_FORMATS, CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteFrame, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
   import { classicWhiteMoved, classicWhiteResetPositions, classicWhiteSelection, classicWhiteShownSize, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
@@ -560,12 +561,24 @@
     clearTimeout(saveTimeout);
     // The server copies the template's latest version (config.refreshLayerDoc is never stored).
     try {
-      await onSave({ ...config, refreshLayerDoc: true }, activeTemplateId);
-      config = { ...config, layerDoc: layersReelSource.doc };
-      toast("Desain diperbarui ke versi terbaru template.");
+      const { editLayerDoc: _edit, layerDocEdited: _edited, ...rest } = config;
+      await onSave({ ...rest, refreshLayerDoc: true }, activeTemplateId);
+      config = { ...rest, layerDoc: layersReelSource.doc };
+      toast("Desain kembali ke versi terbaru template.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Desain gagal diperbarui.");
     }
+  }
+  // Tata letak: this content's own copy of the design, changed part by part. The server takes the
+  // copy only with config.editLayerDoc (never stored); layerDocEdited marks that it left the template's.
+  $: layersReelDoc = layersReel && config.layerDoc ? (() => { const parsed = normalizeLayerDoc(config.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
+  function setLayersReelDoc(next: LayerDoc) {
+    config = { ...config, layerDoc: next, editLayerDoc: true, layerDocEdited: true };
+    triggerAutoSave();
+  }
+  async function resetLayersReel() {
+    if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Judul, kategori, sumber, dan media tetap.", confirmLabel: "Kembalikan" }))) return;
+    await refreshLayersReel();
   }
   function exportDetailLabel(crf: number) {
     if (crf <= 18) return "Sangat tajam";
@@ -1438,7 +1451,7 @@
         {#if layersReel}
           <section class="ins-section" data-task="media" data-task-adv>
             <div class="ins-heading"><h3>Desain</h3></div>
-            <p class="text-muted-foreground text-xs">Warna, huruf, dan posisi mengikuti template buatan “{config.layerTemplateName || "Template buatan"}”. Video mengisi kotak Video di template.</p>
+            <p class="text-muted-foreground text-xs">Desain dari template buatan “{config.layerTemplateName || "Template buatan"}”{config.layerDocEdited ? ", sudah diubah untuk konten ini" : ""}. Posisi, ukuran, font, warna, dan kaca diatur di Tata letak. Video mengisi kotak Video di template.</p>
             {#if layersReelOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={refreshLayersReel}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layersReelSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layersReelSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
             {#each [["mediaFocusX", "Fokus video horizontal"], ["mediaFocusY", "Fokus video vertikal"]] as [key, label] (key)}
@@ -1448,6 +1461,18 @@
               </label>
             {/each}
           </section>
+          {#if layersReelDoc}
+            <section class="ins-section" data-task="tataletak">
+              <div class="ins-heading"><h3>Tata letak</h3></div>
+              <p class="text-muted-foreground text-xs">Mengubah desain konten ini saja. Template “{config.layerTemplateName || "Template buatan"}” dan konten lain tidak ikut berubah.</p>
+              <LayerAdjustPanel doc={layersReelDoc} onchange={setLayersReelDoc} />
+              <div class="flex flex-wrap gap-2">
+                <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/content/${content.id}/design/${output.id}`} data-testid="edit-own-design"><Icon name="edit" size={14} />Edit desain konten ini</a>
+                {#if config.layerDocEdited && layersReelSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={resetLayersReel}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
+              </div>
+              <p class="text-muted-foreground text-xs">“Edit desain konten ini” membuka semua pengaturan (seret, font, warna tiap elemen), paling nyaman di komputer.</p>
+            </section>
+          {/if}
           {#each layersReelPhotos as key (key)}
             <section class="ins-section" data-task="media">
               <label class="ins-label">{key === "image" ? "Foto di template" : key === "secondaryImage" ? "Foto kedua di template" : "Foto ketiga di template"}

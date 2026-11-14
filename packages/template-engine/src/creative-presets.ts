@@ -7,7 +7,7 @@
  * video of a reel cannot turn, so the reel versions keep photo frames straight.
  */
 import { makeLayer, type Layer, type LayerDoc } from "./layers";
-import type { GlassPreset } from "./glass-presets";
+import { part, type GlassPreset } from "./glass-presets";
 
 type Format = "9:16" | "4:5";
 type Spec = [Parameters<typeof makeLayer>[0], Partial<Layer>];
@@ -28,17 +28,25 @@ function komik(format: Format): LayerDoc {
   return build(format, "#FFF6DC", [
     ["rect", { name: "Titik komik", x: 0, y: 0, w: 1080, h: f.h, fill: "transparent", pattern: "halftone", radius: 0, opacity: .55 }],
     ["rect", { name: "Pita kuning", x: -80, y: panel.y + 330, w: 1240, h: f.reel ? 520 : 420, fill: YELLOW, stroke: INK, strokeW: 10, radius: 0, rot: -5 }],
-    ["rect", { name: "Bayangan panel", x: panel.x + 18, y: panel.y + 18, w: panel.w, h: panel.h, fill: INK, radius: 0, rot: turn }],
-    media(f.reel, { ...panel, radius: 0, stroke: INK, strokeW: 12, rot: turn }),
-    ...(f.reel ? [["rect", { name: "Garis panel", ...panel, fill: "transparent", stroke: INK, strokeW: 12, radius: 0 }] as Spec] : []),
-    // The category as yellow caption boxes, one per label, as wide as each label needs.
-    ["badge", { x: panel.x + 34, y: panel.y + 34, w: 640, h: 70, font: "bangers", size: 44, weight: 400, fill: YELLOW, color: INK, radius: 0, padX: 26, gap: 14, upper: true }],
-    ["rect", { name: "Ledakan", ...burst, shape: "burst", fill: "#E8312B", stroke: INK, hard: 10, radius: 0, rot: 9 }],
-    ["text", { bind: extra(1), name: "Teks ledakan", text: "Tahukah kamu?", ...burst, font: "bangers", size: f.reel ? 58 : 52, weight: 400, lh: .95, color: WHITE, align: "center", valign: "center", pad: 46, upper: true, rot: 9, autoFit: true }],
-    ["rect", { name: "Balon kata", x: 70, y: bubbleY, w: 940, h: bubbleH, shape: "bubble", fill: WHITE, stroke: INK, strokeW: 10, hard: 14, radius: 70 }],
-    ["text", { bind: "title", x: 122, y: bubbleY + 38, w: 836, h: bubbleH - 76, font: "bangers", size: f.reel ? 80 : 68, weight: 400, lh: 1.04, ls: 1, color: INK, emph: INK, mark: YELLOW, upper: true, valign: "center", autoFit: true }],
-    ["logo", { x: 70, y: f.bottom - 54, w: 220, h: 50, variant: "mokultur", align: "left" }],
-    ["text", { bind: "source", x: 420, y: f.bottom - 48, w: 590, h: 40, size: 30, weight: 700, color: INK, align: "right", valign: "center" }],
+    ...part("Panel", [
+      ["rect", { name: "Bayangan panel", x: panel.x + 18, y: panel.y + 18, w: panel.w, h: panel.h, fill: INK, radius: 0, rot: turn }],
+      media(f.reel, { ...panel, radius: 0, stroke: INK, strokeW: 12, rot: turn }),
+      ...(f.reel ? [["rect", { name: "Garis panel", ...panel, fill: "transparent", stroke: INK, strokeW: 12, radius: 0 }] as Spec] : []),
+      // The category as yellow caption boxes, one per label, as wide as each label needs.
+      ["badge", { x: panel.x + 34, y: panel.y + 34, w: 640, h: 70, font: "bangers", size: 44, weight: 400, fill: YELLOW, color: INK, radius: 0, padX: 26, gap: 14, upper: true }],
+    ]),
+    ...part("Ledakan", [
+      ["rect", { name: "Ledakan", ...burst, shape: "burst", fill: "#E8312B", stroke: INK, hard: 10, radius: 0, rot: 9 }],
+      ["text", { bind: extra(1), name: "Teks ledakan", text: "Tahukah kamu?", ...burst, font: "bangers", size: f.reel ? 58 : 52, weight: 400, lh: .95, color: WHITE, align: "center", valign: "center", pad: 46, upper: true, rot: 9, autoFit: true }],
+    ]),
+    ...part("Balon", [
+      ["rect", { name: "Balon kata", x: 70, y: bubbleY, w: 940, h: bubbleH, shape: "bubble", fill: WHITE, stroke: INK, strokeW: 10, hard: 14, radius: 70 }],
+      ["text", { bind: "title", x: 122, y: bubbleY + 38, w: 836, h: bubbleH - 76, font: "bangers", size: f.reel ? 80 : 68, weight: 400, lh: 1.04, ls: 1, color: INK, emph: INK, mark: YELLOW, upper: true, valign: "center", autoFit: true }],
+    ]),
+    ...part("Kaki", [
+      ["logo", { x: 70, y: f.bottom - 54, w: 220, h: 50, variant: "mokultur", align: "left" }],
+      ["text", { bind: "source", x: 420, y: f.bottom - 48, w: 590, h: 40, size: 30, weight: 700, color: INK, align: "right", valign: "center" }],
+    ]),
   ]);
 }
 
@@ -59,17 +67,19 @@ function kartu(format: Format): LayerDoc {
     ];
   };
   return build(format, "#17112F", [
-    ["rect", { name: "Tepi foil", ...card, pattern: "foil", radius: 56, shadow: 70 }],
-    ["rect", { name: "Kartu", x: card.x + 20, y: card.y + 20, w: card.w - 40, h: card.h - 40, fill: "#F6F1E4", radius: 40 }],
-    ["text", { bind: "title", name: "Nama", x, y: top, w: w - 210, h: 66, font: "archivo", size: 52, weight: 800, lh: 1, ls: -1, color: ink, emph: ink, valign: "center", autoFit: true }],
-    ["badge", { x: x + w - 200, y: top + 4, w: 200, h: 58, size: 26, weight: 700, fill: ink, color: "#FFE86A", radius: 29, padX: 24, gap: 8, align: "right" }],
-    ["rect", { name: "Bingkai gambar", x: x - 8, y: top + 82 - 8, w: w + 16, h: art + 16, fill: ink, radius: 30 }],
-    media(f.reel, { x, y: top + 82, w, h: art, radius: 22 }),
-    ...row(0, "Debut"), ...row(1, "Kreator"), ...row(2, "Asal"),
-    ["text", { bind: "subtitle", name: "Fakta", x, y: factY, w, h: baseY - factY - 16, size: f.reel ? 32 : 28, weight: 600, lh: 1.22, ls: -.4, color: ink, autoFit: true }],
-    ["logo", { x, y: baseY, w: 190, h: 40, variant: "mokultur", align: "left" }],
-    ["text", { name: "Bintang", text: "★★★★★", x: x + w / 2 - 110, y: baseY - 2, w: 220, h: 44, size: 32, weight: 700, ls: 4, color: "#E0A400", align: "center", valign: "center" }],
-    ["text", { bind: extra(7), name: "Nomor kartu", text: "No. 001", x: x + w - 200, y: baseY, w: 200, h: 40, size: 26, weight: 700, color: "#5B556F", align: "right", valign: "center" }],
+    ...part("Kartu", [
+      ["rect", { name: "Tepi foil", ...card, pattern: "foil", radius: 56, shadow: 70 }],
+      ["rect", { name: "Kartu", x: card.x + 20, y: card.y + 20, w: card.w - 40, h: card.h - 40, fill: "#F6F1E4", radius: 40 }],
+      ["text", { bind: "title", name: "Nama", x, y: top, w: w - 210, h: 66, font: "archivo", size: 52, weight: 800, lh: 1, ls: -1, color: ink, emph: ink, valign: "center", autoFit: true }],
+      ["badge", { x: x + w - 200, y: top + 4, w: 200, h: 58, size: 26, weight: 700, fill: ink, color: "#FFE86A", radius: 29, padX: 24, gap: 8, align: "right" }],
+      ["rect", { name: "Bingkai gambar", x: x - 8, y: top + 82 - 8, w: w + 16, h: art + 16, fill: ink, radius: 30 }],
+      media(f.reel, { x, y: top + 82, w, h: art, radius: 22 }),
+      ...row(0, "Debut"), ...row(1, "Kreator"), ...row(2, "Asal"),
+      ["text", { bind: "subtitle", name: "Fakta", x, y: factY, w, h: baseY - factY - 16, size: f.reel ? 32 : 28, weight: 600, lh: 1.22, ls: -.4, color: ink, autoFit: true }],
+      ["logo", { x, y: baseY, w: 190, h: 40, variant: "mokultur", align: "left" }],
+      ["text", { name: "Bintang", text: "★★★★★", x: x + w / 2 - 110, y: baseY - 2, w: 220, h: 44, size: 32, weight: 700, ls: 4, color: "#E0A400", align: "center", valign: "center" }],
+      ["text", { bind: extra(7), name: "Nomor kartu", text: "No. 001", x: x + w - 200, y: baseY, w: 200, h: 40, size: 26, weight: 700, color: "#5B556F", align: "right", valign: "center" }],
+    ]),
   ]);
 }
 
@@ -83,17 +93,21 @@ function rekaman(format: Format): LayerDoc {
     ["rect", { name: "Garis layar", x: 0, y: 0, w: 1080, h: f.h, fill: "transparent", pattern: "scanlines", radius: 0 }],
     ["rect", { name: "Tepi gelap", x: 0, y: 0, w: 1080, h: f.h, fill: "transparent", pattern: "vignette", radius: 0 }],
     ["rect", { name: "Gangguan pita", x: 0, y: Math.round(f.h * .57), w: 1080, h: 46, fill: "transparent", pattern: "tracking", radius: 0, opacity: .55 }],
-    ["ellipse", { name: "Titik REC", x: 64, y: f.top + 18, w: 34, h: 34, fill: "#FF2B3D", shadow: 18 }],
-    ["text", { name: "REC", text: "REC", x: 118, y: f.top, w: 220, h: 70, size: 70, ls: 3, ...osd }],
-    ["text", { bind: extra(1), name: "Waktu rekaman", text: "SP 0:12:36", x: 556, y: f.top, w: 460, h: 70, size: 70, ls: 3, align: "right", ...osd }],
-    ["text", { bind: extra(2), name: "Tanggal rekaman", text: "NOV 14 2026", x: 64, y: f.top + 84, w: 560, h: 56, size: 52, ls: 2, ...osd }],
-    ["rect", { name: "Label kaset", x: 70, y, w: 940, h: labelH, fill: "#F4EFE2", radius: 10, shadow: 50 }],
-    ["rect", { name: "Pita warna", x: 70, y, w: 940, h: 54, pattern: "bands", radius: 0 }],
-    ["text", { bind: extra(3), name: "Tulisan kecil", text: "MOKULTUR HOME VIDEO", x: 110, y: y + 78, w: 640, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", valign: "center" }],
-    ["text", { name: "Kode kaset", text: "E-180", x: 770, y: y + 78, w: 200, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", align: "right", valign: "center" }],
-    ["text", { bind: "title", x: 110, y: y + 120, w: 860, h: 148, font: "permanent-marker", size: 70, weight: 400, lh: 1.06, color: "#1B2CC1", emph: "#1B2CC1", valign: "center", autoFit: true }],
-    ["line", { name: "Garis label", x: 110, y: y + 276, w: 860, h: 3, radius: 0, fill: "#CFC7B3" }],
-    ["text", { bind: "subtitle", x: 110, y: y + 286, w: 860, h: 44, font: "special-elite", size: 32, weight: 400, color: "#3A362D", valign: "center", autoFit: true }],
+    ...part("Tulisan layar", [
+      ["ellipse", { name: "Titik REC", x: 64, y: f.top + 18, w: 34, h: 34, fill: "#FF2B3D", shadow: 18 }],
+      ["text", { name: "REC", text: "REC", x: 118, y: f.top, w: 220, h: 70, size: 70, ls: 3, ...osd }],
+      ["text", { bind: extra(1), name: "Waktu rekaman", text: "SP 0:12:36", x: 556, y: f.top, w: 460, h: 70, size: 70, ls: 3, align: "right", ...osd }],
+      ["text", { bind: extra(2), name: "Tanggal rekaman", text: "NOV 14 2026", x: 64, y: f.top + 84, w: 560, h: 56, size: 52, ls: 2, ...osd }],
+    ]),
+    ...part("Label", [
+      ["rect", { name: "Label kaset", x: 70, y, w: 940, h: labelH, fill: "#F4EFE2", radius: 10, shadow: 50 }],
+      ["rect", { name: "Pita warna", x: 70, y, w: 940, h: 54, pattern: "bands", radius: 0 }],
+      ["text", { bind: extra(3), name: "Tulisan kecil", text: "MOKULTUR HOME VIDEO", x: 110, y: y + 78, w: 640, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", valign: "center" }],
+      ["text", { name: "Kode kaset", text: "E-180", x: 770, y: y + 78, w: 200, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", align: "right", valign: "center" }],
+      ["text", { bind: "title", x: 110, y: y + 120, w: 860, h: 148, font: "permanent-marker", size: 70, weight: 400, lh: 1.06, color: "#1B2CC1", emph: "#1B2CC1", valign: "center", autoFit: true }],
+      ["line", { name: "Garis label", x: 110, y: y + 276, w: 860, h: 3, radius: 0, fill: "#CFC7B3" }],
+      ["text", { bind: "subtitle", x: 110, y: y + 286, w: 860, h: 44, font: "special-elite", size: 32, weight: 400, color: "#3A362D", valign: "center", autoFit: true }],
+    ]),
   ]);
 }
 
@@ -107,21 +121,25 @@ function obrolan(format: Format): LayerDoc {
   const grey = "#26252A";
   return build(format, "#000000", [
     ["backdrop", { x: 0, y: 0, w: 1080, h: f.h, blur: 70, dim: .62 }],
-    ["rect", { name: "Balon pembuka", x: 44, y: s.a[0], w: 560, h: s.a[1], shape: "chat-in", fill: grey, radius: 46 }],
-    ["text", { bind: extra(3), name: "Pesan pembuka", text: "Eh, udah lihat belum?", x: 78, y: s.a[0], w: 492, h: s.a[1], size: s.body, weight: 500, ls: -.6, color: WHITE, valign: "center", autoFit: true }],
-    ["rect", { name: "Balon judul", x: 44, y: s.big[0], w: 900, h: s.big[1], shape: "chat-in", fill: grey, radius: 46 }],
-    ["text", { bind: "title", x: 78, y: s.big[0] + 16, w: 832, h: s.big[1] - 32, size: s.bigSize, weight: 700, lh: 1.12, ls: -1.4, color: WHITE, emph: "#FFE86A", valign: "center", autoFit: true }],
-    ["rect", { name: "Balon balasan", x: 276, y: s.out[0], w: 760, h: s.out[1], shape: "chat-out", fill: "#0A84FF", radius: 46 }],
-    ["text", { bind: extra(4), name: "Balasan", text: "Serius? Yang mana paling keren?", x: 310, y: s.out[0], w: 692, h: s.out[1], size: s.body, weight: 500, ls: -.6, color: WHITE, valign: "center", autoFit: true }],
-    ["rect", { name: "Balon mengetik", x: 44, y: s.typing[0], w: 150, h: s.typing[1], shape: "chat-in", fill: grey, radius: 40 }],
-    ...[0, 1, 2].map((i): Spec => ["ellipse", { name: `Titik ${i + 1}`, x: 78 + i * 32, y: s.typing[0] + s.typing[1] / 2 - 10, w: 20, h: 20, fill: "#8E8E93", opacity: 1 - i * .25 }]),
-    ["text", { bind: extra(2), name: "Waktu", text: "Hari ini 09.41", x: 340, y: s.stamp, w: 400, h: 34, size: 26, weight: 600, color: "#8E8E93", align: "center", valign: "center" }],
-    media(f.reel, { x: 44, y: s.shot[0], w: s.shot[2], h: s.shot[1], radius: 46 }),
-    ["glass", { name: "Bilah atas", x: 0, y: 0, w: 1080, h: head, radius: 0, fill: "#1C1C1E", tint: .72, blur: 30, shadow: 0 }],
-    ["ellipse", { name: "Lingkar avatar", x: 56, y: f.top + 22, w: 104, h: 104, fill: YELLOW }],
-    ["logo", { x: 66, y: f.top + 54, w: 84, h: 40, variant: "mokultur", align: "center" }],
-    ["text", { bind: "handle", x: 186, y: f.top + 24, w: 700, h: 52, size: 40, weight: 650, ls: -.8, color: WHITE, valign: "center" }],
-    ["text", { bind: extra(1), name: "Status", text: "baru saja aktif", x: 186, y: f.top + 80, w: 700, h: 38, size: 28, weight: 500, color: "#8E8E93", valign: "center" }],
+    ...part("Percakapan", [
+      ["rect", { name: "Balon pembuka", x: 44, y: s.a[0], w: 560, h: s.a[1], shape: "chat-in", fill: grey, radius: 46 }],
+      ["text", { bind: extra(3), name: "Pesan pembuka", text: "Eh, udah lihat belum?", x: 78, y: s.a[0], w: 492, h: s.a[1], size: s.body, weight: 500, ls: -.6, color: WHITE, valign: "center", autoFit: true }],
+      ["rect", { name: "Balon judul", x: 44, y: s.big[0], w: 900, h: s.big[1], shape: "chat-in", fill: grey, radius: 46 }],
+      ["text", { bind: "title", x: 78, y: s.big[0] + 16, w: 832, h: s.big[1] - 32, size: s.bigSize, weight: 700, lh: 1.12, ls: -1.4, color: WHITE, emph: "#FFE86A", valign: "center", autoFit: true }],
+      ["rect", { name: "Balon balasan", x: 276, y: s.out[0], w: 760, h: s.out[1], shape: "chat-out", fill: "#0A84FF", radius: 46 }],
+      ["text", { bind: extra(4), name: "Balasan", text: "Serius? Yang mana paling keren?", x: 310, y: s.out[0], w: 692, h: s.out[1], size: s.body, weight: 500, ls: -.6, color: WHITE, valign: "center", autoFit: true }],
+      ["rect", { name: "Balon mengetik", x: 44, y: s.typing[0], w: 150, h: s.typing[1], shape: "chat-in", fill: grey, radius: 40 }],
+      ...[0, 1, 2].map((i): Spec => ["ellipse", { name: `Titik ${i + 1}`, x: 78 + i * 32, y: s.typing[0] + s.typing[1] / 2 - 10, w: 20, h: 20, fill: "#8E8E93", opacity: 1 - i * .25 }]),
+      ["text", { bind: extra(2), name: "Waktu", text: "Hari ini 09.41", x: 340, y: s.stamp, w: 400, h: 34, size: 26, weight: 600, color: "#8E8E93", align: "center", valign: "center" }],
+      media(f.reel, { x: 44, y: s.shot[0], w: s.shot[2], h: s.shot[1], radius: 46 }),
+    ]),
+    ...part("Bilah atas", [
+      ["glass", { name: "Bilah atas", x: 0, y: 0, w: 1080, h: head, radius: 0, fill: "#1C1C1E", tint: .72, blur: 30, shadow: 0 }],
+      ["ellipse", { name: "Lingkar avatar", x: 56, y: f.top + 22, w: 104, h: 104, fill: YELLOW }],
+      ["logo", { x: 66, y: f.top + 54, w: 84, h: 40, variant: "mokultur", align: "center" }],
+      ["text", { bind: "handle", x: 186, y: f.top + 24, w: 700, h: 52, size: 40, weight: 650, ls: -.8, color: WHITE, valign: "center" }],
+      ["text", { bind: extra(1), name: "Status", text: "baru saja aktif", x: 186, y: f.top + 80, w: 700, h: 38, size: 28, weight: 500, color: "#8E8E93", valign: "center" }],
+    ]),
   ]);
 }
 
@@ -133,18 +151,30 @@ function kolase(format: Format): LayerDoc {
   const stripH = f.reel ? 330 : 300, stripY = f.bottom - 84 - stripH;
   return build(format, "#E4D7BD", [
     ["rect", { name: "Kertas", x: 0, y: 0, w: 1080, h: f.h, fill: "#E4D7BD", pattern: "paper", radius: 0 }],
-    ["rect", { name: "Bingkai foto", ...photo, fill: WHITE, radius: 0, rot: turn, shadow: 46 }],
-    media(f.reel, { x: photo.x + 22, y: photo.y + 22, w: photo.w - 44, h: photo.h - 44, radius: 0, rot: turn }),
-    ["rect", { name: "Selotip kuning", x: photo.x - 56, y: photo.y - 26, w: 230, h: 64, fill: "#FFE02EB8", radius: 0, rot: -38 }],
-    ["rect", { name: "Selotip biru", x: photo.x + photo.w - 170, y: photo.y + photo.h - 44, w: 230, h: 64, fill: "#78C8FF99", radius: 0, rot: -32 }],
+    ...part("Foto", [
+      ["rect", { name: "Bingkai foto", ...photo, fill: WHITE, radius: 0, rot: turn, shadow: 46 }],
+      media(f.reel, { x: photo.x + 22, y: photo.y + 22, w: photo.w - 44, h: photo.h - 44, radius: 0, rot: turn }),
+      ["rect", { name: "Selotip kuning", x: photo.x - 56, y: photo.y - 26, w: 230, h: 64, fill: "#FFE02EB8", radius: 0, rot: -38 }],
+      ["rect", { name: "Selotip biru", x: photo.x + photo.w - 170, y: photo.y + photo.h - 44, w: 230, h: 64, fill: "#78C8FF99", radius: 0, rot: -32 }],
+    ]),
     // The category as label-maker tape, one strip per label, as wide as each label needs.
-    ["badge", { x: 70, y: f.top, w: 660, h: 66, font: "archivo", size: 36, weight: 800, fill: "#151515", color: WHITE, radius: 0, padX: 30, gap: 12, upper: true, rot: -2 }],
-    ["logo", { x: 790, y: f.top + 4, w: 220, h: 54, variant: "mokultur", align: "right" }],
-    ["text", { bind: extra(1), name: "Coretan tangan", text: "ini yang bikin nangis ↑", x: 430, y: photo.y + photo.h + 16, w: 580, h: 70, font: "caveat", size: 58, weight: 700, color: "#C8102E", align: "right", valign: "center", rot: -4 }],
-    ["rect", { name: "Sobekan kertas", x: 50, y: stripY, w: 980, h: stripH, shape: "torn", fill: "#FFFDF6", radius: 0, rot: 1.2, shadow: 40 }],
-    ["text", { bind: "title", x: 106, y: stripY + 46, w: 868, h: stripH - 92, font: "anton", size: f.reel ? 86 : 70, weight: 400, lh: 1.04, ls: .4, color: "#1A1A1A", emph: "#1A1A1A", mark: YELLOW, upper: true, valign: "center", autoFit: true, rot: 1.2 }],
-    ["text", { bind: "source", x: 70, y: f.bottom - 44, w: 600, h: 40, font: "special-elite", size: 30, weight: 400, color: "#4A4030", valign: "center" }],
-    ["text", { bind: "handle", x: 690, y: f.bottom - 44, w: 320, h: 40, font: "special-elite", size: 30, weight: 400, color: "#4A4030", align: "right", valign: "center" }],
+    ...part("Label", [
+      ["badge", { x: 70, y: f.top, w: 660, h: 66, font: "archivo", size: 36, weight: 800, fill: "#151515", color: WHITE, radius: 0, padX: 30, gap: 12, upper: true, rot: -2 }],
+    ]),
+    ...part("Logo", [
+      ["logo", { x: 790, y: f.top + 4, w: 220, h: 54, variant: "mokultur", align: "right" }],
+    ]),
+    ...part("Coretan", [
+      ["text", { bind: extra(1), name: "Coretan tangan", text: "ini yang bikin nangis ↑", x: 430, y: photo.y + photo.h + 16, w: 580, h: 70, font: "caveat", size: 58, weight: 700, color: "#C8102E", align: "right", valign: "center", rot: -4 }],
+    ]),
+    ...part("Judul", [
+      ["rect", { name: "Sobekan kertas", x: 50, y: stripY, w: 980, h: stripH, shape: "torn", fill: "#FFFDF6", radius: 0, rot: 1.2, shadow: 40 }],
+      ["text", { bind: "title", x: 106, y: stripY + 46, w: 868, h: stripH - 92, font: "anton", size: f.reel ? 86 : 70, weight: 400, lh: 1.04, ls: .4, color: "#1A1A1A", emph: "#1A1A1A", mark: YELLOW, upper: true, valign: "center", autoFit: true, rot: 1.2 }],
+    ]),
+    ...part("Kaki", [
+      ["text", { bind: "source", x: 70, y: f.bottom - 44, w: 600, h: 40, font: "special-elite", size: 30, weight: 400, color: "#4A4030", valign: "center" }],
+      ["text", { bind: "handle", x: 690, y: f.bottom - 44, w: 320, h: 40, font: "special-elite", size: 30, weight: 400, color: "#4A4030", align: "right", valign: "center" }],
+    ]),
   ]);
 }
 
