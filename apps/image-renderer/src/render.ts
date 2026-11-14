@@ -141,7 +141,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
               secondary: design === "spotlight" || design === "news-new" || ((design === "layers" || design === "ngobrolin" || design === "clean" || (design === "mokultur-kit" && isCleanPhotoPage(pageType))) && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
-              tertiary: design === "news-new" || (pageDesign && pageType === "grid4") || ((design === "clean" || design === "ngobrolin" || design === "mokultur-kit") && isCleanPhotoPage(pageType) && Boolean(slideData.tertiaryImage)) ? await resolveImage(slideData.tertiaryImage) : undefined,
+              tertiary: design === "news-new" || (design === "layers" && Boolean(slideData.tertiaryImage)) || (pageDesign && pageType === "grid4") || ((design === "clean" || design === "ngobrolin" || design === "mokultur-kit") && isCleanPhotoPage(pageType) && Boolean(slideData.tertiaryImage)) ? await resolveImage(slideData.tertiaryImage) : undefined,
               quaternary: (pageDesign && pageType === "grid4") || ((design === "clean" || design === "ngobrolin" || design === "mokultur-kit") && isCleanPhotoPage(pageType) && Boolean(slideData.quaternaryImage)) ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,
               rowLogos,
