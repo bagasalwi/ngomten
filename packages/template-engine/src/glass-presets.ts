@@ -89,16 +89,17 @@ function widget(format: Format): LayerDoc {
 function pemutar(format: Format): LayerDoc {
   const f = frame(format);
   const reel = format === "9:16";
-  const bar = 290, barY = f.bottom - bar;
+  const bar = 330, barY = f.bottom - bar;
   const cover = reel ? { x: 90, y: f.top + 130, w: 900, h: 900 } : { x: 190, y: f.top + 116, w: 700, h: 700 };
-  const lineY = barY + 196;
+  const lineY = barY + 226;
   return build(format, [
     ["backdrop", { x: 0, y: 0, w: 1080, h: f.h, blur: 70, dim: .3 }],
     media(format, { ...cover, radius: reel ? 72 : 60 }),
     ...logoCapsule(f.top),
     ["glass", { name: "Bilah pemutar", x: 56, y: barY, w: 968, h: bar, radius: 64 }],
-    title({ x: 108, y: barY + 40, w: 864, h: 70, size: 54, valign: "center" }),
-    small({ bind: "subtitle", x: 108, y: barY + 116, w: 864, h: 40 }),
+    // Room for two lines: a long title wraps instead of shrinking to one small line.
+    title({ x: 108, y: barY + 34, w: 864, h: 112, size: 48, valign: "center" }),
+    small({ bind: "subtitle", x: 108, y: barY + 150, w: 864, h: 40 }),
     ["line", { name: "Garis putar", x: 108, y: lineY, w: 864, h: 12, radius: 6, fill: "#FFFFFF47" }],
     ["line", { name: "Sudah diputar", x: 108, y: lineY, w: 294, h: 12, radius: 6, fill: WHITE }],
     ["ellipse", { name: "Titik putar", x: 387, y: lineY - 9, w: 30, h: 30, fill: WHITE, shadow: 10 }],

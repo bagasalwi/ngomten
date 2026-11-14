@@ -283,46 +283,80 @@ export function layersReelVideoBox(doc: LayerDoc): { x: number; y: number; w: nu
 }
 
 /** What ffmpeg has to make for a design reel: the blurred wallpaper of the video, and the blur under glass. */
-export interface LayersReelEffects { backdrop: { blur: number; dim: number } | null; glass: { blur: number } | null }
+export interface LayersReelEffects {
+  backdrop: { blur: number; dim: number } | null;
+  /** `box`: the part of the canvas the panes cover plus room for the blur (even numbers), so ffmpeg blurs only that. */
+  glass: { blur: number; box: { x: number; y: number; w: number; h: number } } | null;
+}
 export function layersReelEffects(doc: LayerDoc): LayersReelEffects {
   const visible = doc.layers.filter((l) => !l.hidden);
   const videoAt = visible.findIndex((l) => l.type === "video");
   // A backdrop counts below the video layer; glass counts above it (all of it when the video fills the canvas).
   const wall = videoAt >= 0 ? visible.slice(0, videoAt).find((l) => l.type === "backdrop") : undefined;
   const panes = visible.slice(videoAt + 1).filter((l) => l.type === "glass" && l.blur > 0);
-  return {
-    backdrop: wall ? { blur: wall.blur, dim: wall.dim } : null,
-    glass: panes.length ? { blur: Math.max(...panes.map((l) => l.blur)) } : null,
-  };
+  const size = layerDocSize(doc);
+  let glass: LayersReelEffects["glass"] = null;
+  if (panes.length) {
+    const blur = Math.max(...panes.map((l) => l.blur));
+    // A turned pane reaches outside its box: then the whole canvas. Else the panes' area and twice
+    // the blur around it, so the blur at a pane's edge still sees what lies beside it.
+    const turned = panes.some((l) => l.rot % 180 !== 0);
+    const room = Math.ceil(blur * 2);
+    const even = (value: number) => Math.floor(value / 2) * 2;
+    const x0 = turned ? 0 : Math.max(0, even(Math.min(...panes.map((l) => l.x)) - room));
+    const y0 = turned ? 0 : Math.max(0, even(Math.min(...panes.map((l) => l.y)) - room));
+    const x1 = turned ? size.width : Math.min(size.width, even(Math.max(...panes.map((l) => l.x + l.w)) + room + 1));
+    const y1 = turned ? size.height : Math.min(size.height, even(Math.max(...panes.map((l) => l.y + l.h)) + room + 1));
+    glass = { blur, box: { x: x0, y: y0, w: Math.max(2, x1 - x0), h: Math.max(2, y1 - y0) } };
+  }
+  return { backdrop: wall ? { blur: wall.blur, dim: wall.dim } : null, glass };
 }
 
 /**
  * ffmpeg graph for a design reel. Inputs: 0 the media, 1 the under layer, 2 the over layer, then
  * the rounded mask of the video box (when it has a radius), then the glass mask (when glass sits
- * above the video). A design without a backdrop or glass gets the graph it always had.
- * Blurs run at a quarter of the size (a CSS blur of N px is a gaussian of sigma N), then scale back.
+ * above the video).
+ * Built for speed on a full-canvas video: the media is cut to the box's shape before it is scaled,
+ * and everything is composed in YUV (no RGB round trip per frame). Blurs run at a quarter of the
+ * size (a CSS blur of N px is a gaussian of sigma N), then scale back.
  */
 export function layersReelFilter(doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}): { graph: string; mask: boolean; glassMask: boolean } {
   const box = layersReelVideoBox(doc);
-  const base = reelBoxFilter({ ...box, fx: num(mediaFocus.x, box.fx, 0, 100), fy: num(mediaFocus.y, box.fy, 0, 100) });
   const fx = layersReelEffects(doc);
-  if (!fx.backdrop && !fx.glass) return { ...base, glassMask: false };
   const { width: W, height: H } = layerDocSize(doc);
   const q = (value: number) => Math.max(2, Math.round(value / 8) * 2);
   const sigma = (blur: number) => +(Math.max(1, blur) / 4).toFixed(2);
-  let graph = base.graph;
+  const focus = { x: (num(mediaFocus.x, box.fx, 0, 100) / 100).toFixed(4), y: (num(mediaFocus.y, box.fy, 0, 100) / 100).toFixed(4) };
+  // Cut the source to the target's shape around the focus point, then scale: same picture as
+  // scale-then-crop, with far fewer pixels to scale.
+  const cover = (w: number, h: number, at = focus) => `crop=w='min(iw,ih*${w}/${h})':h='min(ih,iw*${h}/${w})':x='(iw-ow)*${at.x}':y='(ih-oh)*${at.y}',scale=${w}:${h}`;
+  const fit = box.fit === "contain"
+    ? `scale=${box.w}:${box.h}:force_original_aspect_ratio=decrease,format=yuva420p,pad=${box.w}:${box.h}:(ow-iw)/2:(oh-ih)/2:color=black@0`
+    : cover(box.w, box.h);
+  const mask = box.radius > 0;
+  const parts: string[] = [];
+  const source = fx.backdrop ? "[src]" : "[0:v]";
+  if (fx.backdrop) parts.push("[0:v]split=2[src][bsrc]");
+  parts.push(mask ? `${source}${fit},setsar=1[fit];[3:v]format=gray,scale=${box.w}:${box.h}[m];[fit][m]alphamerge[vid]` : `${source}${fit},setsar=1[vid]`);
   if (fx.backdrop) {
-    const wall = `[bsrc]scale=${q(W)}:${q(H)}:force_original_aspect_ratio=increase,crop=${q(W)}:${q(H)},gblur=sigma=${sigma(fx.backdrop.blur)},eq=saturation=1.6,lutyuv=y=val*${+(1 - fx.backdrop.dim).toFixed(3)},scale=${W}:${H}:flags=bilinear,setsar=1,format=rgba[wall]`;
-    graph = graph
-      .replace("[0:v]", "[0:v]split=2[src][bsrc];[src]")
-      .replace("[1:v]format=rgba[under]", `${wall};[1:v]format=rgba[underp];[wall][underp]overlay=0:0:format=auto[under]`);
+    // The wallpaper: the media itself, filling the canvas, blurred small and darkened.
+    parts.push(`[bsrc]${cover(q(W), q(H), { x: "0.5000", y: "0.5000" })},gblur=sigma=${sigma(fx.backdrop.blur)},eq=saturation=1.6,lutyuv=y=val*${+(1 - fx.backdrop.dim).toFixed(3)},scale=${W}:${H}:flags=bilinear,setsar=1[wall]`);
+    parts.push("[wall][1:v]overlay=0:0:format=yuv420[under]");
+  } else {
+    parts.push("[1:v]format=yuv420p[under]");
   }
+  parts.push(`[under][vid]overlay=${box.x}:${box.y}:format=yuv420[mid]`);
+  let top = "[mid]";
   if (fx.glass) {
-    const input = base.mask ? 4 : 3;
-    const top = "[mid][2:v]overlay=0:0:format=auto,format=yuv420p[out]";
-    graph = graph.replace(top, `[mid]split=2[m1][m2];[m2]scale=${q(W)}:${q(H)},gblur=sigma=${sigma(fx.glass.blur)},eq=saturation=1.6,scale=${W}:${H}:flags=bilinear,format=rgba[gb];[${input}:v]format=gray[gm];[gb][gm]alphamerge[gl];[m1][gl]overlay=0:0:format=auto[mid2];[mid2][2:v]overlay=0:0:format=auto,format=yuv420p[out]`);
+    // Only the panes' area is blurred (cut out, blurred small, scaled back), then laid back through the mask.
+    const { x, y, w, h } = fx.glass.box;
+    const cut = `crop=${w}:${h}:${x}:${y}`;
+    const input = mask ? 4 : 3;
+    parts.push(`[mid]split=2[m1][m2];[m2]${cut},scale=${q(w)}:${q(h)},gblur=sigma=${sigma(fx.glass.blur)},eq=saturation=1.6,scale=${w}:${h}:flags=bilinear[gb];[${input}:v]${cut},format=gray[gm];[gb][gm]alphamerge[gl];[m1][gl]overlay=${x}:${y}:format=yuv420[mid2]`);
+    top = "[mid2]";
   }
-  return { graph, mask: base.mask, glassMask: Boolean(fx.glass) };
+  parts.push(`${top}[2:v]overlay=0:0:format=yuv420,format=yuv420p[out]`);
+  return { graph: parts.join(";"), mask, glassMask: Boolean(fx.glass) };
 }
 
 /**

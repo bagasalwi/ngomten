@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  layersReelEffects, layersReelFilter, makeLayer, normalizeLayerDoc, reelBoxFilter, layersReelVideoBox, renderLayersHtml, type LayerDoc,
+  layersReelEffects, layersReelFilter, makeLayer, normalizeLayerDoc, renderLayersHtml, type LayerDoc,
 } from "../packages/template-engine/src";
 
 const reel = (layers: ReturnType<typeof makeLayer>[]): LayerDoc => ({ version: 1, format: "9:16", background: "#000000", layers });
@@ -69,25 +69,35 @@ describe("glass and backdrop layers: Reels", () => {
   });
   test("layersReelEffects reads what ffmpeg has to make", () => {
     expect(layersReelEffects(plain)).toEqual({ backdrop: null, glass: null });
-    expect(layersReelEffects(lembar)).toEqual({ backdrop: null, glass: { blur: 46 } });
-    expect(layersReelEffects(widget)).toEqual({ backdrop: { blur: 60, dim: .3 }, glass: { blur: 40 } });
+    // The pane (56,1060 968×420) with twice the blur around it, inside the canvas, on even numbers.
+    expect(layersReelEffects(lembar)).toEqual({ backdrop: null, glass: { blur: 46, box: { x: 0, y: 968, w: 1080, h: 604 } } });
+    expect(layersReelEffects(widget)).toEqual({ backdrop: { blur: 60, dim: .3 }, glass: { blur: 40, box: { x: 0, y: 830, w: 1080, h: 540 } } });
   });
-  test("a design without effects keeps the graph it always had", () => {
-    expect(layersReelFilter(plain)).toEqual({ ...reelBoxFilter(layersReelVideoBox(plain)), glassMask: false });
+  test("a turned pane is blurred over the whole canvas", () => {
+    const turned = reel([makeLayer("video", { x: 0, y: 0, w: 1080, h: 1920 }, "v"), makeLayer("glass", { x: 200, y: 600, w: 600, h: 300, rot: 12 }, "g")]);
+    expect(layersReelEffects(turned).glass?.box).toEqual({ x: 0, y: 0, w: 1080, h: 1920 });
+  });
+  test("a design without effects has no blur in its graph and asks for no glass mask", () => {
+    const { graph, mask, glassMask } = layersReelFilter(plain);
+    expect([mask, glassMask]).toEqual([false, false]);
+    expect(graph).not.toContain("gblur");
+    expect(graph).toBe("[0:v]crop=w='min(iw,ih*1080/1920)':h='min(ih,iw*1920/1080)':x='(iw-ow)*0.5000':y='(ih-oh)*0.5000',scale=1080:1920,setsar=1[vid];[1:v]format=yuv420p[under];[under][vid]overlay=0:0:format=yuv420[mid];[mid][2:v]overlay=0:0:format=yuv420,format=yuv420p[out]");
   });
   test("glass: the composite is blurred, cut to the mask and laid back before the top layer", () => {
     const { graph, mask, glassMask } = layersReelFilter(lembar);
     expect([mask, glassMask]).toEqual([false, true]);
     expect(graph).toContain("gblur=sigma=11.5");
-    expect(graph).toContain("[3:v]format=gray[gm]");
-    expect(graph).toMatch(/\[gb\]\[gm\]alphamerge\[gl\];\[m1\]\[gl\]overlay=0:0:format=auto\[mid2\];\[mid2\]\[2:v\]overlay=0:0:format=auto,format=yuv420p\[out\]$/);
+    // Only the pane's area is cut out, blurred and laid back where it came from.
+    expect(graph).toContain("[m2]crop=1080:604:0:968,scale=270:152,gblur=sigma=11.5");
+    expect(graph).toContain("[3:v]crop=1080:604:0:968,format=gray[gm]");
+    expect(graph).toMatch(/\[gb\]\[gm\]alphamerge\[gl\];\[m1\]\[gl\]overlay=0:968:format=yuv420\[mid2\];\[mid2\]\[2:v\]overlay=0:0:format=yuv420,format=yuv420p\[out\]$/);
   });
   test("backdrop + rounded video + glass: the mask inputs keep their order", () => {
     const { graph, mask, glassMask } = layersReelFilter(widget);
     expect([mask, glassMask]).toEqual([true, true]);
     expect(graph).toContain("[0:v]split=2[src][bsrc]");
     expect(graph).toContain("[3:v]format=gray,scale=968:540[m]");
-    expect(graph).toContain("[4:v]format=gray[gm]");
+    expect(graph).toContain("[4:v]crop=1080:540:0:830,format=gray[gm]");
     expect(graph).toContain("lutyuv=y=val*0.7");
   });
   test("ffmpeg accepts the graph and writes a frame of the right size", async () => {

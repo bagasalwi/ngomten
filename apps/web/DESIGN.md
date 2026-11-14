@@ -709,7 +709,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   under each glass pane above the video a blurred copy of the composite, cut to the "glass" mask
   capture (`layersReelEffects`, `layersReelFilter`). The editor's Reels preview does the same with
   a second blurred copy of the media and a blurring pane behind each glass layer
-  (`LayersReelPreview`). A design without these layers renders byte for byte as before.
+  (`LayersReelPreview`). A still without these layers renders byte for byte as before.
+- Builder Reels are composed in YUV with the media cut to its box before it is scaled, and glass
+  is blurred only over the panes' area: about 0.75× the video's length on the server (the first
+  version took 2.7× for a full-canvas video). Keep new graph steps in YUV and on the smallest area.
 - Glass under the video layer of a Reel gets no blur from ffmpeg (only tint and rim): put it over
   a Latar buram, where a second blur would not show anyway. In Reels the backdrop always fills
   the canvas and sits behind everything.

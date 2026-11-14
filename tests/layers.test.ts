@@ -138,7 +138,8 @@ describe("layer template reels", () => {
     expect(layersReelVideoBox(reel())).toMatchObject({ x: 60, y: 260, w: 962, h: 960, radius: 48, fromLayer: true });
     const { graph, mask } = layersReelFilter(reel(), { x: 20 });
     expect(mask).toBe(true);
-    expect(graph).toContain("crop=962:960:(iw-962)*0.2000");
+    // Cut to the box's shape around the focus point first, then scaled to the box.
+    expect(graph).toContain("crop=w='min(iw,ih*962/960)':h='min(ih,iw*960/962)':x='(iw-ow)*0.2000':y='(ih-oh)*0.5000',scale=962:960");
     expect(graph).toContain("overlay=60:260");
     const plain = { ...reel(), layers: [] };
     expect(layersReelVideoBox(plain)).toMatchObject({ x: 0, y: 0, w: 1080, h: 1920, fromLayer: false });
