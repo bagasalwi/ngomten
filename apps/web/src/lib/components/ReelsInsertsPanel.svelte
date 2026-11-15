@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeWindowFields from "./TimeWindowFields.svelte";
   import ImageSearch from "./editor/ImageSearch.svelte";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -197,9 +198,7 @@
         <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} title="Lihat di preview" on:click={() => see(insert)}><Icon name="eye" size={13} />Lihat</button>
       </div>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
-        <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class={ui.input} min="0" max="180" step="0.1" value={insert.start} on:input={(e) => update(insert.id, { start: seconds(num(e)) })} /></label></div>
-        <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class={ui.input} min="0.1" max="180" step="0.1" disabled={insert.duration === null} value={insert.duration ?? 3} on:input={(e) => update(insert.id, { duration: seconds(num(e)) })} /></label></div>
-        <label class="ins-check col-span-12"><input type="checkbox" checked={insert.duration === null} on:change={(e) => update(insert.id, { duration: e.currentTarget.checked ? null : 3 })} />Sampai akhir video</label>
+        <div class="col-span-12"><TimeWindowFields start={insert.start} duration={insert.duration} fallback={3} onchange={(next) => update(insert.id, { start: next.start, duration: next.duration })} /></div>
         <div class="col-span-6"><label class="ins-label">Lebar (px)<input type="number" class={ui.input} min="80" max="1080" step="10" value={insert.width} on:input={(e) => update(insert.id, { width: Math.round(num(e)) })} /></label></div>
         <div class="col-span-6"><label class="ins-label">Tinggi (px)<input type="number" class={ui.input} min="80" max="1920" step="10" disabled={insert.height === null} value={insert.height ?? Math.round(insert.width * 0.75)} on:input={(e) => update(insert.id, { height: Math.round(num(e)) })} /></label></div>
         <label class="ins-check col-span-12"><input type="checkbox" checked={insert.height === null} on:change={(e) => update(insert.id, { height: e.currentTarget.checked ? null : Math.round(insert.width * 0.75) })} />Tinggi mengikuti gambar</label>

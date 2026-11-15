@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeWindowFields from "./TimeWindowFields.svelte";
   import PlaybackBar from "./PlaybackBar.svelte";
   import ZoomControl from "./ZoomControl.svelte";
   import { previewZoom } from "$lib/preview-zoom";
@@ -1509,11 +1510,8 @@
                     {@const videoLength = Number(currentAsset?.duration) || 0}
                     <div class="grid gap-3 border-t pt-3" data-testid="card-time">
                       <span class="ins-title">Waktu kartu</span>
-                      <div class="grid grid-cols-12 gap-3">
-                        <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class={ui.input} min="0" max="180" step="0.1" value={Number(config.layerCardStart) || 0} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) { config.layerCardStart = Math.min(180, Math.max(0, e.currentTarget.valueAsNumber)); triggerAutoSave(); } }} /></label></div>
-                        <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class={ui.input} min="0.1" max="180" step="0.1" disabled={untilEnd} value={config.layerCardDuration ?? 5} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber) && e.currentTarget.valueAsNumber > 0) { config.layerCardDuration = Math.min(180, e.currentTarget.valueAsNumber); triggerAutoSave(); } }} /></label></div>
-                      </div>
-                      <label class="ins-check"><input type="checkbox" class={ui.checkbox} checked={untilEnd} on:change={(e) => { config.layerCardDuration = e.currentTarget.checked ? null : 5; triggerAutoSave(); }} />Sampai akhir video</label>
+                      <TimeWindowFields start={Number(config.layerCardStart) || 0} duration={untilEnd ? null : Number(config.layerCardDuration) || 5} fallback={5} checkboxClass={ui.checkbox}
+                        onchange={(next) => { config.layerCardStart = next.start; config.layerCardDuration = next.duration; triggerAutoSave(); }} />
                       {#if videoLength && (Number(config.layerCardStart) || 0) >= videoLength}
                         <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video ({Math.round(videoLength)} detik), jadi kartu tidak akan tampil.</p>
                       {:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeWindowFields from "./TimeWindowFields.svelte";
   import { ui } from "$lib/ui-classes";
   import HexColorControl from "./HexColorControl.svelte";
   import { createEventDispatcher } from "svelte";
@@ -25,22 +26,16 @@
     <div class="ins-heading"><h3>Waktu logo</h3></div>
     <label class="ins-check"><input type="checkbox" checked={whole} data-testid="logo-whole" disabled={config.logoType === "none"} on:change={e => dispatch("change", { ...value, logoStartSeconds: 0, logoDurationSeconds: e.currentTarget.checked ? null : 3 })} />Logo tampil sepanjang video</label>
     {#if !whole}
-      <div class="grid grid-cols-12 gap-x-2 gap-y-2">
-        <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class="{ui.input}" min="0" max="180" step="0.1" value={config.logoStartSeconds} data-testid="logo-start" on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update('logoStartSeconds', e.currentTarget.valueAsNumber); }} /></label></div>
-        <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class="{ui.input}" min="0.1" max="180" step="0.1" disabled={config.logoDurationSeconds === null} value={config.logoDurationSeconds ?? 3} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update('logoDurationSeconds', e.currentTarget.valueAsNumber); }} /></label></div>
-      </div>
-      <label class="ins-check"><input type="checkbox" checked={config.logoDurationSeconds === null} on:change={e => update('logoDurationSeconds', e.currentTarget.checked ? null : 3)} />Sampai akhir video</label>
+      <TimeWindowFields start={config.logoStartSeconds} duration={config.logoDurationSeconds} fallback={3} startTestId="logo-start"
+        onchange={(next) => dispatch("change", { ...value, logoStartSeconds: next.start, logoDurationSeconds: next.duration })} />
       <label class="ins-check"><input type="checkbox" checked={config.logoFade} on:change={e => update('logoFade', e.currentTarget.checked)} />Muncul dan hilang memudar</label>
     {/if}
     <p class="text-muted-foreground text-xs">{config.logoType === "none" ? "Pilih logo dulu di atas." : "Waktunya juga bisa digeser di timeline, baris Logo."}</p>
   {:else if section === "timing"}
     <div class="ins-heading"><h3>Waktu kartu</h3></div>
     <label class="ins-check"><input type="checkbox" checked={config.cardVisible} on:change={e => update('cardVisible', e.currentTarget.checked)} />Tampilkan kartu</label>
-    <div class="grid grid-cols-12 gap-x-2 gap-y-2">
-      <div class="col-span-6"><label class="ins-label">Mulai (detik)<input type="number" class="{ui.input}" min="0" max="180" step="0.1" value={config.cardStartSeconds} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update('cardStartSeconds', e.currentTarget.valueAsNumber); }} /></label></div>
-      <div class="col-span-6"><label class="ins-label">Durasi (detik)<input type="number" class="{ui.input}" min="0.1" max="180" step="0.1" disabled={config.cardDurationSeconds === null} value={config.cardDurationSeconds ?? 5} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update('cardDurationSeconds', e.currentTarget.valueAsNumber); }} /></label></div>
-    </div>
-    <label class="ins-check"><input type="checkbox" checked={config.cardDurationSeconds === null} on:change={e => update('cardDurationSeconds', e.currentTarget.checked ? null : 5)} />Sampai akhir video</label>
+    <TimeWindowFields start={config.cardStartSeconds} duration={config.cardDurationSeconds} fallback={5}
+      onchange={(next) => dispatch("change", { ...value, cardStartSeconds: next.start, cardDurationSeconds: next.duration })} />
     <p class="text-muted-foreground text-xs">Logo tetap terlihat setelah kartu selesai. Badge, judul, kredit, dan footer mengikuti waktu kartu.</p>
     {#if config.cardVisible && config.cardBottom < REELS_CAPTION_ZONE}
       <!-- The apps cover the bottom 420 px with the caption, account and buttons. -->

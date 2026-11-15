@@ -185,7 +185,7 @@ Status (15 November 2026):
 |---|---|---|
 | 3a | Di semua timeline: format waktu "0:07,3", zoom − / + (¼× sampai 8×, juga Ctrl + scroll), snap ke posisi putar, Delete menghapus klip sisipan, tombol lipat jadi satu baris (di ponsel terlipat sendiri bila barisnya lebih dari tiga) | Selesai |
 | 3b | Desain builder dengan kartu melayang mendapat timeline: klip Kartu yang digeser atau dipotong menulis Waktu kartu | Selesai |
-| 3c | Satu model Mulai–Selesai di panel (kartu, logo, sisipan, Waktu kartu) | Belum |
+| 3c | Satu model Mulai–Selesai di panel (kartu dan logo Reels Card, tiap sisipan gambar, Waktu kartu desain builder): isian Durasi diganti Selesai, sama dengan klip di timeline | Selesai |
 | 3d | Potong video dan baris Video di desain yang belum punya (Highlight, Kutipan + Gambar, desain builder, Reels berita / kutipan / fakta, Musik). Sekarang hanya Reels Card dan Classic White yang memotong video saat render | Belum; perlu perubahan render per desain, paling tepat digabung dengan tahap 6 |
 
 ### Tahap 4. Kanvas bebas untuk desain builder di editor konten (B)
