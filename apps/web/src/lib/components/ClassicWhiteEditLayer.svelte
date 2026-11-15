@@ -3,7 +3,9 @@
   import { requestInlineEdit } from "$lib/inline-edit";
   import { onMount, createEventDispatcher } from "svelte";
   import { CLASSIC_WHITE_SIZES, classicWhiteMediaBox, type ClassicWhitePart } from "@mokusocial/template-engine";
-  import { DRAG_THRESHOLD, nudgeStep, sizeClamp, sizeKeyDirection, union, type Box } from "$lib/element-edit";
+  import { nudgeStep, sizeClamp, sizeKeyDirection, union, type Box } from "$lib/element-edit";
+  import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
+  import CentreGuide from "./CentreGuide.svelte";
   import { classicWhiteMovePatch, classicWhiteOffsets, classicWhiteSelection, classicWhiteSize, classicWhiteSizePatch, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
   import SelectionFrame from "./SelectionFrame.svelte";
 
@@ -55,7 +57,7 @@
   const scheduleMeasure = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); }); };
 
   // Dragging.
-  let drag: { part: ClassicWhitePart; pointerId: number; x: number; y: number; scale: number; from: { x: number; y: number }; box: Box | null; moved: boolean } | null = null;
+  let drag: Pressed<{ part: ClassicWhitePart; from: { x: number; y: number }; box: Box | null }> | null = null;
   let dragged = false;
   function startDrag(event: PointerEvent, part: ClassicWhitePart) {
     if (event.button !== 0 || !stage) return;
@@ -63,17 +65,13 @@
     select(part);
     // Touch on the video scrolls the page (and a tap plays it); text and logos grab touch.
     if (part === "media" && event.pointerType === "touch") return;
-    const rect = stage.getBoundingClientRect();
-    drag = { part, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from: classicWhiteOffsets(config, part), box: boxFor(part), moved: false };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    event.preventDefault();
+    drag = pressStart(event, stage, { part, from: classicWhiteOffsets(config, part), box: boxFor(part) });
   }
   function moveDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const dx = (event.clientX - drag.x) * drag.scale, dy = (event.clientY - drag.y) * drag.scale;
-    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    drag.moved = true;
-    live = classicWhiteMovePatch(config, drag.part, drag.from, dx, dy, drag.box, true);
+    const travel = pressTravel(drag, event);
+    if (!drag || !travel) return;
+    drag = drag;
+    live = classicWhiteMovePatch(config, drag.part, drag.from, travel.dx, travel.dy, drag.box, true);
   }
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -197,7 +195,7 @@
         on:click={() => click(part)} on:keydown={e => keydown(e, part)} on:focus={() => select(part)}></button>
     {/if}
   {/each}
-  {#if drag?.moved}<div class="center-guide" aria-hidden="true"></div>{/if}
+  {#if drag?.moved && drag.part !== "media" && onCentreLine(boxFor(drag.part))}<CentreGuide />{/if}
   {#if selected && selBox && selSpec && !drag?.moved}
     <SelectionFrame box={selBox} label={CLASSIC_WHITE_SIZES[selected].label.toLowerCase()} active={!!resize}
       onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
@@ -207,7 +205,7 @@
 <style>
   /* Export pixels, shown at a third inside the 360 px preview. */
   .cw-stage { position: absolute; left: 0; top: 0; z-index: 30; width: 1080px; height: 1920px; transform: scale(0.3333333333); transform-origin: top left; pointer-events: none; }
-  /* The canvas is white: outlines and guides use ink so they stay visible on white and on neon. */
+  /* The canvas is white: outlines use ink so they stay visible on white and on neon. */
   .drag-layer {
     position: absolute; padding: 0; border: 0; background: transparent; pointer-events: auto;
     cursor: grab; touch-action: none; outline: 5px dashed transparent; outline-offset: 8px;
@@ -217,5 +215,4 @@
   .drag-layer:hover, .drag-layer:focus-visible, .drag-layer.is-dragging { outline-color: rgba(17, 17, 15, .75); }
   .drag-layer.is-selected { outline-color: transparent; }
   .drag-layer.is-dragging { cursor: grabbing; }
-  .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: rgba(17, 17, 15, .55); pointer-events: none; }
 </style>

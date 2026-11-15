@@ -24,6 +24,13 @@ const fillsFrame = (l: Pick<Layer, "w" | "h">, size: Size) => l.w >= size.width 
 /** Whether the layer can be dragged on the canvas (not the background, a full-frame picture, a hidden or a locked layer). */
 export const canvasMovable = (l: Layer, size: Size) => !l.hidden && !l.locked && l.type !== "backdrop" && !fillsFrame(l, size);
 
+/** Why a layer cannot be dragged on the canvas, in words for its user; empty for a layer that can (and for a hidden one, which is not there to pull). */
+export function canvasFixedNote(l: Layer, size: Size): string {
+  if (l.hidden || canvasMovable(l, size)) return "";
+  if (l.locked) return `${l.name} dikunci. Buka kuncinya di Urutan lapisan untuk menggesernya.`;
+  return `${l.name} mengisi seluruh bingkai, jadi tidak bisa digeser.`;
+}
+
 /** The handles a selected layer shows: height for a boxed video or photo, the two sides for a text, the corner for other things. */
 export function canvasHandles(l: Layer, size: Size): CanvasHandle[] {
   if (!canvasMovable(l, size) || l.rot) return [];

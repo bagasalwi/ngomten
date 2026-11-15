@@ -272,3 +272,43 @@ describe("a double click on a text of the preview asks for typing in place", () 
     }
   });
 });
+
+describe("a pull on a part the template places", () => {
+  test("the frame says which part was pulled, once per press; a click and an image slot say nothing", async () => {
+    const html = withPreviewTasks(`<!doctype html><html><head><title>t</title><style>body{margin:0}h1{margin:20px 0 0 30px;width:300px;height:60px}.photo{width:300px;height:100px;margin:20px 0 0 30px;background:#ccc}</style></head><body>
+      <h1 class="headline">Judul</h1><div class="photo" data-slot="main"></div></body></html>`);
+    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="position:absolute;left:0;top:0;width:400px;height:300px;border:0"></iframe>`);
+      await page.evaluate(([doc, type]: [string, string]) => {
+        (window as any).got = [];
+        addEventListener("message", (e) => { if (e.data?.type === type) (window as any).got.push(e.data.locked ? `locked:${e.data.task}` : `click:${e.data.task}`); });
+        (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
+      }, [html, PREVIEW_TASK_MESSAGE]);
+      await page.frameLocator("#f").locator("h1").waitFor();
+      // A press that travels far on the title: one note, however long the pull.
+      await page.mouse.move(60, 40);
+      await page.mouse.down();
+      await page.mouse.move(100, 44, { steps: 4 });
+      await page.mouse.move(200, 48, { steps: 4 });
+      await page.mouse.up();
+      // A click with a wobble of a few pixels is a click.
+      await page.mouse.move(60, 40);
+      await page.mouse.down();
+      await page.mouse.move(63, 41);
+      await page.mouse.up();
+      // A pull on an image slot is the slot's own business.
+      await page.mouse.move(60, 150);
+      await page.mouse.down();
+      await page.mouse.move(200, 160, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+      const got: string[] = await page.evaluate(() => (window as any).got);
+      expect(got.filter((item) => item.startsWith("locked:"))).toEqual(["locked:judul"]);
+      expect(got.filter((item) => item === "click:judul").length).toBeGreaterThanOrEqual(1);
+    } finally {
+      await browser.close();
+    }
+  });
+});

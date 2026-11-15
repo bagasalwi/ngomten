@@ -10,6 +10,7 @@
   import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
   import { INLINE_EDIT_EVENT, pickField, type InlineEditTarget } from "$lib/inline-edit";
   import InlineTextEditor from "./InlineTextEditor.svelte";
+  import { CANVAS_NOTE_EVENT } from "$lib/canvas-note";
   import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
 
   type StudioTab = { id: string; label: string };
@@ -158,7 +159,8 @@
     const root = element;
     root?.addEventListener("studio-task", onTaskRequest);
     root?.addEventListener(INLINE_EDIT_EVENT, onInlineEdit);
-    return () => { root?.removeEventListener("studio-task", onTaskRequest); root?.removeEventListener(INLINE_EDIT_EVENT, onInlineEdit); sheetObserver?.disconnect(); bodyObserver?.disconnect(); cancelAnimationFrame(scanFrame); };
+    root?.addEventListener(CANVAS_NOTE_EVENT, onCanvasNote);
+    return () => { root?.removeEventListener("studio-task", onTaskRequest); root?.removeEventListener(INLINE_EDIT_EVENT, onInlineEdit); root?.removeEventListener(CANVAS_NOTE_EVENT, onCanvasNote); clearTimeout(noteTimer); sheetObserver?.disconnect(); bodyObserver?.disconnect(); cancelAnimationFrame(scanFrame); };
   });
   /** Phones: the open sheet's height, so the preview fills exactly the space above it. */
   let sheetHeight = 0;
@@ -347,6 +349,16 @@
     const field = choice ? (choice.scope === "task" ? inTask : all)[choice.index] : null;
     inline = field ? { target, field } : null;
   }
+  // A drag the design does not allow (canvas-note.ts): a short note over the preview, gone after a few seconds.
+  let canvasNote = "";
+  let noteTimer: ReturnType<typeof setTimeout>;
+  function onCanvasNote(event: Event) {
+    const text = String((event as CustomEvent).detail || "");
+    if (!text) return;
+    canvasNote = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => (canvasNote = ""), 4000);
+  }
   let panelFlash = false;
   let flashTimer: ReturnType<typeof setTimeout>;
   let stageEl: HTMLElement;
@@ -410,6 +422,7 @@
     <div class="studio-stage" bind:this={stageEl}>
       <div class="studio-preview {previewClass}" data-preview-panel data-fit-container>
         <slot name="preview" />
+        <p class="studio-canvas-note" class:is-on={!!canvasNote} role="status" data-testid="canvas-note">{canvasNote}</p>
       </div>
       <slot name="filmstrip" />
       <slot name="results" />
@@ -466,7 +479,17 @@
   .studio-preview {
     display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
     padding: .75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--muted);
+    position: relative;
   }
+  /* The note for a drag the design does not allow: over the top of the preview, never in the way of the pointer. */
+  .studio-canvas-note {
+    position: absolute; z-index: 40; top: .75rem; left: 50%; width: max-content; max-width: calc(100% - 1.5rem); margin: 0; padding: .5rem .75rem;
+    transform: translate(-50%, -.25rem); border-radius: calc(var(--radius) * .8); background: var(--foreground); color: var(--background);
+    font-size: .8125rem; line-height: 1.35; text-align: center; text-wrap: balance; box-shadow: 0 6px 20px rgb(0 0 0 / .22);
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s;
+  }
+  .studio-canvas-note.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+  @media (prefers-reduced-motion: reduce) { .studio-canvas-note { transition: none; } }
 
   .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
   /* Phones: tabs share the width like the page tabs above them. */

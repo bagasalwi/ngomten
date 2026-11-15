@@ -1802,7 +1802,7 @@
         {:else if isHighlight(config.layoutStyle)}
           <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isCleanReel(config.layoutStyle)}
-          <CleanReelPreview {config} asset={currentAsset} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} />
+          <CleanReelPreview {config} asset={currentAsset} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} onchange={(patch) => { config = { ...config, ...patch }; triggerAutoSave(); }} />
         {:else if layersReel}
           <LayersReelPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} onchange={(patch) => { config = { ...config, ...patch }; triggerAutoSave(); }} ondocchange={setLayersReelDoc} />
         {:else if isReelsDesign(config.layoutStyle)}

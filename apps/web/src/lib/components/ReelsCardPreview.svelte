@@ -12,6 +12,9 @@
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { REELS_CARD_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, insertIdOf, insertPartId, insertSizeSpec, mediaAspectOf, onCanvas, reelsCardSelection, reelsPreviewSeek, reelsPreviewTime, type ReelsCardPart } from "$lib/card-reels-edit";
+  import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
+  import CentreGuide from "./CentreGuide.svelte";
+  import { SNAP } from "$lib/element-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -123,7 +126,7 @@
 
   // Dragging: live values while a pointer is down, committed to config on release.
   type DragKind = "card" | "logo" | "media" | "insert";
-  let drag: { kind: DragKind; id?: string; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; moved: boolean } | null = null;
+  let drag: Pressed<{ kind: DragKind; id?: string; from: Record<string, number> }> | null = null;
   let live: Record<string, number> = {};
   type Box = { left: number; top: number; width: number; height: number };
   let cardBox: Box | null = null;
@@ -222,7 +225,6 @@
 
   const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)));
   /** Snap to the canvas centre line when within a few export pixels. */
-  const SNAP = 14;
   const insertOf = (id: string | undefined) => inserts.find((insert) => insert.id === id);
   /** Writes one insert's fields into the config (the inserts list stays in order). */
   function commitInsert(id: string, patch: Partial<ReelsInsert>) {
@@ -240,22 +242,18 @@
     else select(kind as ReelsCardPart, false);
     // Touch on the video area scrolls the page; only the card, logo and inserts grab touch.
     if (kind === "media" && event.pointerType === "touch") { pressTask(event, kind, false); return; }
-    const rect = stage.getBoundingClientRect();
     const insert = kind === "insert" ? insertOf(id) : undefined;
     const from: Record<string, number> = kind === "card" ? { cardX: c.cardX, cardBottom: c.cardBottom }
       : kind === "logo" ? { logoX: c.logoX, logoTop: c.logoTop }
       : kind === "insert" ? { x: insert?.x ?? 0, y: insert?.y ?? 0 }
       : { mediaOffsetX: c.mediaOffsetX, mediaOffsetY: c.mediaOffsetY };
-    drag = { kind, id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from, moved: false };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    event.preventDefault();
+    drag = pressStart(event, stage, { kind, id, from });
   }
   function moveDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const dx = (event.clientX - drag.x) * drag.scale;
-    const dy = (event.clientY - drag.y) * drag.scale;
-    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    drag.moved = true;
+    const travel = pressTravel(drag, event);
+    if (!drag || !travel) return;
+    const { dx, dy } = travel;
+    drag = drag;
     const doc = iframe?.contentDocument;
     if (drag.kind === "card" && cardBox) {
       const base = cardLeft({ ...c, cardX: 0 });
@@ -497,7 +495,7 @@
         <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser kartu</span>
       </button>
     {/if}
-    {#if drag?.moved && (drag.kind === 'card' || drag.kind === 'logo' || drag.kind === 'insert')}<div class="center-guide" aria-hidden="true"></div>{/if}
+    {#if drag?.moved && onCentreLine(drag.kind === 'card' ? cardBox : drag.kind === 'logo' ? logoBox : drag.kind === 'insert' && drag.id ? insertBoxes[drag.id] : null)}<CentreGuide />{/if}
     {#if selected && selBox && !validationIssue && !drag?.moved}
       <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={!!resize} halo
         onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
@@ -540,7 +538,6 @@
   }
   .drag-layer:hover .drag-grip, .drag-layer:focus-visible .drag-grip { opacity: 1; }
   .drag-layer.is-dragging .drag-grip { opacity: 0; }
-  .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: #F1FF32; opacity: .7; pointer-events: none; }
   /* Touch: a small hint in the card's top-right corner, clear of the headline. */
   @media (hover: none) {
     .drag-layer { place-items: start end; }

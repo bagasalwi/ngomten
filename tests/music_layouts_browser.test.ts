@@ -168,7 +168,8 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
       await page.waitForFunction((top: number) => Math.abs(JSON.parse(localStorage.getItem("ml-config") || "{}").logoTop - top - 30) <= 2, before.logoTop);
       const media = page.getByRole("button", { name: new RegExp(`^${layout.kind === "vinyl" ? "Piringan" : layout.kind === "now-playing" ? "Sampul" : "Video"}: geser`) });
       await media.focus();
-      await page.getByRole("button", { name: /^Perkecil / }).click();
+      // The size bar's own button (the preview's zoom and the timeline have a "Perkecil …" too).
+      await page.getByRole("toolbar", { name: /^Ukuran / }).getByRole("button", { name: /^Perkecil / }).click();
       await page.waitForFunction((width: number) => JSON.parse(localStorage.getItem("ml-config") || "{}").boxWidth === width - 10, before.boxWidth);
       await page.getByRole("button", { name: "Selesai" }).click();
 

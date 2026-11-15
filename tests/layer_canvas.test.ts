@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { makeLayer, type LayerDoc } from "../packages/template-engine/src";
-import { canvasHandles, canvasMovable, dragLayer, layerEditText, nearestSnap, resizeLayer, snapTargets } from "../apps/web/src/lib/layer-canvas";
+import { canvasFixedNote, canvasHandles, canvasMovable, dragLayer, layerEditText, nearestSnap, resizeLayer, snapTargets } from "../apps/web/src/lib/layer-canvas";
 
 const SIZE = { width: 1080, height: 1920 };
 const doc = (layers: ReturnType<typeof makeLayer>[]): LayerDoc => ({ version: 1, format: "9:16", background: "#000000", layers });
@@ -250,5 +250,19 @@ describe("the layer list of a builder design", () => {
     const locked = { ...d, layers: d.layers.map((l) => (l.id === "logo" ? { ...l, locked: true } : l)) };
     expect(dragLayer(locked, "", "logo", 40, 40, { threshold: 0 }).doc).toBe(locked);
     expect(canvasHandles(at(locked, "logo"), SIZE)).toEqual([]);
+  });
+});
+
+describe("the canvas of a builder design: why an element stays where it is", () => {
+  test("a locked layer points at the layer list", () => {
+    const d = sheet();
+    const locked = { ...at(d, "logo"), locked: true };
+    expect(canvasFixedNote(locked, SIZE)).toBe("Logo dikunci. Buka kuncinya di Urutan lapisan untuk menggesernya.");
+  });
+  test("a layer that fills the frame says so", () => {
+    expect(canvasFixedNote(at(sheet(), "v"), SIZE)).toBe("Video mengisi seluruh bingkai, jadi tidak bisa digeser.");
+  });
+  test("a layer that can move has no note", () => {
+    expect(canvasFixedNote(at(sheet(), "logo"), SIZE)).toBe("");
   });
 });

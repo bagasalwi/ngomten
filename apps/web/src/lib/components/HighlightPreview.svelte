@@ -10,6 +10,8 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
+  import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
+  import CentreGuide from "./CentreGuide.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -43,7 +45,7 @@
 
   // Dragging: live values while a pointer is down, committed to config on release.
   type DragKind = "logo" | "headline" | "label" | "media";
-  let drag: { kind: DragKind; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; box: Box | null; moved: boolean } | null = null;
+  let drag: Pressed<{ kind: DragKind; from: Record<string, number>; box: Box | null }> | null = null;
   let live: Record<string, number> = {};
   let boxes: Record<"logo" | "headline" | "label", Box | null> = { logo: null, headline: null, label: null };
   $: mediaX = live.mediaOffsetX ?? c.mediaOffsetX;
@@ -121,18 +123,14 @@
     if (event.button !== 0 || !stage) return;
     // Touch on the video area scrolls the page; only the text layers and logos grab touch.
     if (kind === "media" && event.pointerType === "touch") return;
-    const rect = stage.getBoundingClientRect();
-    drag = { kind, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from: fromValues(kind), box: kind === "media" ? null : boxes[kind], moved: false };
+    drag = pressStart(event, stage, { kind, from: fromValues(kind), box: kind === "media" ? null : boxes[kind] });
     select(kind);
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    event.preventDefault();
   }
   function moveDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const dx = (event.clientX - drag.x) * drag.scale;
-    const dy = (event.clientY - drag.y) * drag.scale;
-    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    drag.moved = true;
+    const travel = pressTravel(drag, event);
+    if (!drag || !travel) return;
+    const { dx, dy } = travel;
+    drag = drag;
     live = position(drag.kind, drag.from, dx, dy, drag.box, true);
     const doc = iframe?.contentDocument;
     const shift = (id: string, kind: "logo" | "headline" | "label", left: number, top: number, offsetX: number, offsetY: number) => {
@@ -273,7 +271,7 @@
           {/if}
         {/each}
       {/if}
-      {#if drag?.moved && drag.kind !== 'label'}<div class="center-guide" aria-hidden="true"></div>{/if}
+      {#if drag?.moved && (drag.kind === 'logo' || drag.kind === 'headline') && onCentreLine(boxes[drag.kind])}<CentreGuide />{/if}
       {#if selected && selBox && !validationIssue && !drag?.moved}
         <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={resize?.mode === 'corner'}
           edge={selected === 'media' ? { left: 540, label: "Ubah tinggi bingkai video: tarik ke atas atau ke bawah" } : null}
@@ -299,7 +297,7 @@
   .hl-overlay { position: absolute; inset: 0; width: 1080px; height: 1920px; border: 0; pointer-events: none; }
   .drag-media { position: absolute; left: 0; width: 1080px; cursor: grab; touch-action: auto; }
   .drag-media.is-dragging { cursor: grabbing; }
-  /* The canvas is light: outlines and guides use ink so they stay visible on white and on neon. */
+  /* The canvas is light: outlines use ink so they stay visible on white and on neon. */
   .drag-layer {
     position: absolute; padding: 0; border: 0; background: transparent;
     cursor: grab; touch-action: none; outline: 5px dashed transparent; outline-offset: 8px;
@@ -307,5 +305,4 @@
   }
   .drag-layer:hover, .drag-layer:focus-visible, .drag-layer.is-dragging { outline-color: rgba(17, 17, 15, .75); }
   .drag-layer.is-dragging { cursor: grabbing; }
-  .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: rgba(17, 17, 15, .55); pointer-events: none; }
 </style>

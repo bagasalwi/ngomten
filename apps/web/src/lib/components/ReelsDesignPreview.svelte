@@ -14,6 +14,9 @@
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, union, type Box, type CornerResize } from "$lib/element-edit";
   import { cardReelsStepValue } from "$lib/card-reels-edit";
   import { reelsClipMediaStyle, reelsClips, reelsDesignDragPatch, reelsDesignEdgePatch, reelsDesignParts, reelsDesignSelection, reelsDesignSizePatch, reelsPartSizeSpec } from "$lib/reels-design-edit";
+  import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
+  import CentreGuide from "./CentreGuide.svelte";
+  import { axisNote, sayOnce } from "$lib/canvas-note";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -48,7 +51,7 @@
   let previousMedia = "";
   /** Values of a drag or resize in progress (committed on release). */
   let live: Record<string, number> = {};
-  let drag: { part: ReelsDesignPart; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; moved: boolean; shift: [number, number] } | null = null;
+  let drag: Pressed<{ part: ReelsDesignPart; from: Record<string, number>; shift: [number, number]; noted?: boolean }> | null = null;
 
   const isVideoAsset = (item: any) => item?.type === "video" || Boolean(item?.mimeType?.startsWith("video/"));
   $: base = resolveReelsDesign(config, undefined, $workspaceBrand);
@@ -184,18 +187,16 @@
     // The panel follows on release (pressTask), so a click on the quote's credit opens Sumber.
     select(part.id, false);
     if (part.clip && event.pointerType === "touch") { pressTask(event, part, false); return; }
-    const rect = stage.getBoundingClientRect();
     const from: Record<string, number> = {};
     for (const key of [part.x, part.y]) if (key) from[key] = Number(base[key]);
-    drag = { part, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from, moved: false, shift: [0, 0] };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    event.preventDefault();
+    drag = pressStart(event, stage, { part, from, shift: [0, 0] as [number, number] });
   }
   function moveDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const dx = (event.clientX - drag.x) * drag.scale, dy = (event.clientY - drag.y) * drag.scale;
-    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    drag.moved = true;
+    const travel = pressTravel(drag, event);
+    if (!drag || !travel) return;
+    const { dx, dy } = travel;
+    drag = drag;
+    sayOnce(stage, drag, axisNote(drag.part.label, { x: !!drag.part.x, y: !!drag.part.y }, dx, dy));
     live = reelsDesignDragPatch(kind, drag.part, drag.from, dx, dy);
     if (drag.part.element) {
       // Overlay parts follow in their own document; the overlay re-renders on release.
@@ -341,6 +342,7 @@
           </button>
         {/if}
       {/each}
+      {#if drag?.moved && drag.part.x && onCentreLine(partBox(drag.part, c, elementBoxes, drag))}<CentreGuide />{/if}
       {#if selected && selBox && !drag?.moved}
         <SelectionFrame box={selBox} label={selected.label.toLowerCase()} active={!!resize} halo={kind !== "facts"}
           edge={selected.edge ? { left: selBox.left + selBox.width / 2, label: selected.edge.label } : null}

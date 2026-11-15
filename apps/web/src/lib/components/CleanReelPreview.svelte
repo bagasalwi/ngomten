@@ -7,6 +7,10 @@
   import { playableVideoSrc } from "$lib/playable-video";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
+  import { axisNote, sayOnce } from "$lib/canvas-note";
+  import { cleanReelMovePatch, cleanReelTop } from "$lib/clean-reel-edit";
+  import { nudgeStep } from "$lib/element-edit";
+  import { pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
 
@@ -15,13 +19,57 @@
    * video in its box, then the logo, quote, frame, caption and credit (the same HTML the render captures).
    * 9:16 or 4:5 (cleanReelFrame). Clicking the quote, badge, logo, caption, credit, video or page
    * opens its panel (preview-tasks; the render HTML has no click targets).
+   * With `onchange`, the video box is dragged up and down (the one position this design has; the
+   * template places the rest). The patch is saved on release.
    */
-  let { config, asset = null, showSafeZone = false, onvalidation }: {
+  let { config: saved, asset = null, showSafeZone = false, onvalidation, onchange }: {
     config: Record<string, any>;
     asset?: any;
     showSafeZone?: boolean;
     onvalidation?: (issue: string) => void;
+    onchange?: (patch: Record<string, number>) => void;
   } = $props();
+
+  // The box's position while it is dragged; the design is drawn with it, the editor gets it on release.
+  let live: Record<string, number> = $state({});
+  const config = $derived({ ...saved, ...live });
+  let stage: HTMLDivElement | undefined = $state();
+  let drag: Pressed<{ from: number; noted?: boolean }> | null = $state(null);
+  let dragged = false, raf = 0, next: Record<string, number> | null = null;
+  function startDrag(event: PointerEvent) {
+    dragged = false;
+    // A finger on the video scrolls the page (and a tap opens Media), as in the other reels.
+    if (event.button !== 0 || !stage || event.pointerType === "touch") return;
+    drag = pressStart(event, stage, { from: cleanReelTop(saved) });
+  }
+  function moveDrag(event: PointerEvent) {
+    const travel = pressTravel(drag, event);
+    if (!drag || !travel) return;
+    sayOnce(stage, drag, axisNote("Video", { y: true }, travel.dx, travel.dy));
+    next = cleanReelMovePatch(saved, drag.from, travel.dy);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (next && drag) live = next; });
+  }
+  function endDrag(event: PointerEvent) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const moved = drag.moved, patch = next;
+    dragged = moved;
+    drag = null;
+    next = null;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (moved && patch && event.type === "pointerup") onchange?.(patch);
+    live = {};
+  }
+  /** A press that did not drag opens Media, as a click on the video always did. */
+  function openMedia(event: MouseEvent) {
+    if (!dragged) event.currentTarget?.dispatchEvent(new CustomEvent("studio-task", { bubbles: true, detail: "media" }));
+    dragged = false;
+  }
+  function nudge(event: KeyboardEvent) {
+    const step = nudgeStep(event);
+    if (!step || !step[1]) return;
+    event.preventDefault();
+    onchange?.(cleanReelMovePatch(saved, cleanReelTop(saved), step[1]));
+  }
 
   const workspaceBrand = useWorkspaceBrand();
   const brandInput = $derived(brandEditorialInput($workspaceBrand));
@@ -48,7 +96,7 @@
 </script>
 
 <ScaledPreview baseWidth={360} ratio={`${frame.width} / ${frame.height}`} fitPanel={true} class="canva-preview-canvas preview-host preview-host--light">
-  <div class="cr-stage" style:height="{frame.height}px" style:background={resolved.backgroundColor}>
+  <div bind:this={stage} class="cr-stage" style:height="{frame.height}px" style:background={resolved.backgroundColor}>
     <div class="cr-media" style={mediaStyle}>
       {#if asset}
         {#if isVideo}
@@ -64,6 +112,11 @@
       {/if}
     </div>
     <iframe title="Teks dan logo" class="cr-layer" style:height="{frame.height}px" sandbox="allow-scripts" srcdoc={overSrc} use:liveDocument={{ html: overHtml }} use:previewTasks={true} tabindex="-1"></iframe>
+    {#if onchange && asset}
+      <button type="button" class="cr-drag" class:is-dragging={drag?.moved} data-testid="clean-reel-video" aria-label="Video: geser naik atau turun, atau tekan panah atas dan bawah"
+        style="left:{box.x}px;top:{box.y}px;width:{box.w}px;height:{box.h}px;border-radius:{box.radius}px"
+        onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag} onclick={openMedia} onkeydown={nudge}></button>
+    {/if}
     {#if showSafeZone && frame.height === 1920}<SafeZoneOverlay />{/if}
   </div>
 </ScaledPreview>
@@ -79,5 +132,9 @@
   .cr-layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; border: 0; color-scheme: normal; background: transparent; }
   .cr-media { position: absolute; overflow: hidden; background: #E9E7E1; }
   .cr-media video, .cr-media img { display: block; width: 100%; height: 100%; }
+  /* The video box takes the press: drag it up or down; a click opens Media. A finger scrolls the page. */
+  .cr-drag { position: absolute; padding: 0; border: 0; background: transparent; cursor: grab; outline: 6px dashed transparent; outline-offset: 6px; transition: outline-color 120ms ease; }
+  .cr-drag:hover, .cr-drag:focus-visible, .cr-drag.is-dragging { outline-color: rgba(17, 17, 15, .75); }
+  .cr-drag.is-dragging { cursor: grabbing; }
   .cr-empty { display: grid; place-items: center; width: 100%; height: 100%; color: #8A887F; font: 700 48px "Plus Jakarta Sans", Inter, sans-serif; }
 </style>

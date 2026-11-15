@@ -2,7 +2,8 @@
   import { LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerPreviewTask, patchLayers, type Layer, type LayerDoc } from "@mokusocial/template-engine";
   import Icon from "../Icon.svelte";
   import { INLINE_EDIT_EVENT, isInlineTextTask, type InlineEditLook, type InlineEditTarget } from "$lib/inline-edit";
-  import { CANVAS_TEXT_COLORS, canvasBarPlace, canvasHandles, canvasMovable, canvasToolPatch, canvasTools, dragLayer, layerEditText, resizeLayer, type CanvasGuide, type CanvasHandle, type CanvasTool } from "$lib/layer-canvas";
+  import { refusalNote, sayOnce } from "$lib/canvas-note";
+  import { CANVAS_TEXT_COLORS, canvasFixedNote, canvasBarPlace, canvasHandles, canvasMovable, canvasToolPatch, canvasTools, dragLayer, layerEditText, resizeLayer, type CanvasGuide, type CanvasHandle, type CanvasTool } from "$lib/layer-canvas";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
 
   /**
@@ -31,7 +32,7 @@
   /** The design while a drag is under way (drawn at once; the editor gets it once per frame). */
   let live: LayerDoc | null = $state(null);
   let guides: CanvasGuide[] = $state([]);
-  type Drag = { id: string; kind: "move" | CanvasHandle; pointerId: number; x0: number; y0: number; k: number; start: LayerDoc; moved: boolean };
+  type Drag = { id: string; kind: "move" | "fixed" | CanvasHandle; pointerId: number; x0: number; y0: number; k: number; start: LayerDoc; moved: boolean; noted?: boolean };
   let drag: Drag | null = $state(null);
 
   const shown = $derived(live ?? doc);
@@ -70,8 +71,9 @@
     if (event.button !== 0 || !root) return;
     if (kind === "move") select(l);
     event.stopPropagation();
-    if (kind === "move" && !canvasMovable(l, size)) return;
     const rect = root.getBoundingClientRect();
+    // A layer that stays where it is still follows the pointer, to say why when it is pulled.
+    if (kind === "move" && !canvasMovable(l, size)) { if (event.pointerType === "touch") return; kind = "fixed"; }
     drag = { id: l.id, kind, pointerId: event.pointerId, x0: event.clientX, y0: event.clientY, k: rect.width ? size.width / rect.width : 1, start: doc, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -82,6 +84,7 @@
     if (!drag.moved && Math.hypot(sx, sy) < 4) return;
     drag.moved = true;
     const dx = sx * drag.k, dy = sy * drag.k;
+    if (drag.kind === "fixed") { const l = layers.find((item) => item.id === drag?.id); if (l) sayOnce(root, drag, refusalNote(canvasFixedNote(l, size), dx, dy)); return; }
     // Alt lets go of the snapping, as in the template builder.
     const result = drag.kind === "move" ? dragLayer(drag.start, pageId, drag.id, dx, dy, { threshold: event.altKey ? 0 : 7 * drag.k })
       : { doc: resizeLayer(drag.start, pageId, drag.id, drag.kind, dx, dy), guides: [] as CanvasGuide[] };
@@ -144,7 +147,7 @@
   });
 </script>
 
-<div bind:this={root} class="lc" class:is-dragging={drag?.moved} data-testid="layer-canvas" style="width:{size.width}px;height:{size.height}px">
+<div bind:this={root} class="lc" class:is-dragging={drag?.moved && drag.kind !== "fixed"} data-testid="layer-canvas" style="width:{size.width}px;height:{size.height}px">
   {#each layers as l (l.id)}
     <button type="button" class="lc-hit" class:is-selected={selectedId === l.id} class:is-fixed={!canvasMovable(l, size)} data-layer={l.id} data-testid="canvas-layer"
       aria-label="{l.name}. {canvasMovable(l, size) ? 'Seret untuk memindahkan, panah untuk menggeser sedikit.' : 'Klik untuk membuka pengaturannya.'}" aria-pressed={selectedId === l.id}
@@ -159,7 +162,7 @@
         onpointerdown={(e) => down(e, selected, handle)} onpointermove={move} onpointerup={up} onpointercancel={up}></button>
     {/each}
   {/if}
-  {#if selected && bar && tools.length && !drag?.moved}
+  {#if selected && bar && tools.length && !(drag?.moved && drag.kind !== "fixed")}
     <div class="lc-bar" role="toolbar" aria-label="Alat {selected.name}" data-testid="canvas-bar" style="left:{bar.left}px;top:{bar.top}px">
       {#each tools as tool (tool)}
         {#if tool === "smaller"}

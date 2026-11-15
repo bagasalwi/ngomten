@@ -218,6 +218,16 @@ dicoba, muncul keterangan singkat kenapa.
 Bergantung pada keputusan 1 di bawah: bila Classic White dibangun ulang sebagai desain layer,
 tahap ini mengecil dan Classic White ikut bebas seperti tahap 4.
 
+Status (15 November 2026). Classic White tetap template tetap (keputusan 1 belum dijawab, jadi
+usul saya yang berlaku).
+
+| Bagian | Isi | Status |
+|---|---|---|
+| 5a | Satu kerangka seret (`press-drag.ts`) untuk Classic White, Reels Card, Musik (dua pratinjau), Highlight, dan desain Reels; garis tengah merah yang sama dengan kanvas builder, muncul hanya saat elemen tepat di tengah (desain Musik dan desain Reels sebelumnya tidak punya garis) | Selesai |
+| 5b | Keterangan singkat di atas pratinjau saat seret tidak diizinkan: elemen yang hanya bisa naik-turun ditarik ke samping, lirik di posisi Tengah, bagian template yang letaknya diatur template (template photo, Kutipan), lapisan builder yang dikunci atau mengisi bingkai | Selesai |
+| 5c | Kutipan + Gambar (Reels): kotak video diseret naik-turun di pratinjau (nilai yang sama dengan "Posisi video"), tombol panah, klik membuka Media | Selesai |
+| Belum | Pegangan ukuran untuk kotak video Kutipan (bentuk Bebas), snap ke elemen lain di template tetap, seret di template photo tetap (tahap 8) | Belum |
+
 ### Tahap 6. Belah klip dan beberapa klip (BB) · audit 28
 
 Video sumber bisa dibelah di posisi putar, bagiannya dibuang atau digeser, dan beberapa video

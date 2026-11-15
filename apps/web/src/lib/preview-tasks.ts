@@ -1,4 +1,5 @@
 import { isEditorTaskId, taskForPart, type EditorTaskId } from "$lib/editor-tasks";
+import { lockedNote, requestCanvasNote } from "$lib/canvas-note";
 import { INLINE_EDIT_EVENT, hasWords, isDoublePress, isInlineTextTask, requestInlineEdit, type InlineEditTarget, type Press } from "$lib/inline-edit";
 
 /**
@@ -107,6 +108,9 @@ const SCRIPT = `<script data-preview-tasks>(()=>{const T=${JSON.stringify(PREVIE
   + `let hover=null;const mark=el=>{if(hover===el)return;if(hover)hover.removeAttribute("data-ms-task-hover");hover=el;if(el)el.setAttribute("data-ms-task-hover","")};`
   + `document.addEventListener("pointerover",e=>{const hit=task(e.target);mark(hit&&hit.id!=="media"&&hit.id!=="warna"?hit.el:null)});document.addEventListener("pointerleave",()=>mark(null));`
   + `document.addEventListener("click",e=>{const hit=task(e.target);if(hit&&parent!==window)parent.postMessage({type:T,task:hit.id,layer:hit.el.dataset.layer||""},"*")});`
+  // A pull on a part (mouse or pen; a finger scrolls the page): these designs place their parts themselves, so the frame says which part was pulled and the editor explains (canvas-note.ts).
+  + `let dn=null;document.addEventListener("pointerdown",e=>{const hit=e.button===0&&e.pointerType!=="touch"?task(e.target):null;dn=hit&&hit.id!=="warna"&&!hit.el.dataset.layer?{id:hit.id,x:e.clientX,y:e.clientY}:null});`
+  + `document.addEventListener("pointermove",e=>{if(!dn||!(e.buttons&1)||Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<Math.max(8,innerWidth*.03))return;if(parent!==window)parent.postMessage({type:T,task:dn.id,layer:"",locked:true},"*");dn=null});document.addEventListener("pointerup",()=>{dn=null});`
   // A double click on a text: the frame says where the text is and how it is set (typing in place, inline-edit.ts).
   + `document.addEventListener("dblclick",e=>{let hit=task(e.target);if(!hit||parent===window)return;const W=/[\\p{L}\\p{N}]/u;if(!W.test(hit.el.textContent||"")){const up=task(hit.el.parentElement);if(up&&up.id===hit.id&&W.test(up.el.textContent||""))hit=up}const el=hit.el,r=el.getBoundingClientRect(),deep=n=>{for(const c of n.childNodes)if(c.nodeType===3&&W.test(c.nodeValue))return n;for(const c of n.children){const d=deep(c);if(d)return d}return null},st=deep(el)||el,cs=getComputedStyle(st),bs=el.offsetWidth>=st.offsetWidth?el:st,br=bs===el?r:bs.getBoundingClientRect(),s=bs.offsetWidth&&br.width?br.width/bs.offsetWidth:1,px=v=>v==="normal"?0:(parseFloat(v)||0)*s;`
   + `parent.postMessage({type:T,task:hit.id,layer:"",edit:{text:(el.innerText||el.textContent||"").trim(),left:r.left,top:r.top,width:r.width,height:r.height,fontSize:(parseFloat(cs.fontSize)||16)*s,lineHeight:px(cs.lineHeight),letterSpacing:px(cs.letterSpacing),fontFamily:cs.fontFamily,fontWeight:cs.fontWeight,color:cs.color,textAlign:cs.textAlign,uppercase:cs.textTransform==="uppercase"}},"*")})})();</script>`
@@ -140,6 +144,8 @@ export function previewTasks(iframe: HTMLIFrameElement, enabled: boolean) {
   const onMessage = (event: MessageEvent) => {
     const data = event.data;
     if (!on || event.source !== iframe.contentWindow || !data || data.type !== PREVIEW_TASK_MESSAGE || !isEditorTaskId(data.task)) return;
+    // A part was pulled: nothing moves in these designs; the note says so.
+    if (data.locked === true) { requestCanvasNote(iframe, lockedNote(data.task)); return; }
     if (data.edit) {
       // A double click on a text: the frame's own pixels become the page's (the frame is drawn scaled).
       const target = inlineTargetFromFrame(iframe, data.task, data.edit);

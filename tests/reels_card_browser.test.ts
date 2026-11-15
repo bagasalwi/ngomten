@@ -72,7 +72,8 @@ test("Reels editor persists customization and scrubs the card independently of t
     // Timing, media and card style live together in Media & Gaya.
     await openPanel(page, 'Media & Gaya');
     await page.getByLabel("Mulai (detik)", { exact: true }).fill("2");
-    await page.getByLabel("Durasi (detik)", { exact: true }).fill("3");
+    // Mulai–Selesai (time-window.ts): the end at 5 s is a length of 3 s.
+    await page.getByLabel("Selesai (detik)", { exact: true }).fill("5");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('reels-config') || '{}').cardDurationSeconds === 3);
     await page.getByLabel("Warna kartu", { exact: true }).fill("#ffeecc");
     await page.getByLabel("Radius (px)", { exact: true }).first().fill("30");
@@ -82,7 +83,7 @@ test("Reels editor persists customization and scrubs the card independently of t
     await frame.locator("#reels-card").waitFor({ state: "visible" });
     await openPanel(page, 'Media & Gaya');
     expect(await page.getByLabel("Mulai (detik)", { exact: true }).inputValue()).toBe("2");
-    expect(await page.getByLabel("Durasi (detik)", { exact: true }).inputValue()).toBe("3");
+    expect(await page.getByLabel("Selesai (detik)", { exact: true }).inputValue()).toBe("5");
     expect(await frame.locator("#reels-card").evaluate(el => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 238, 204)");
     await page.getByLabel("Sampai akhir video", { exact: true }).check();
     await page.getByLabel("Posisi playback").fill("9");

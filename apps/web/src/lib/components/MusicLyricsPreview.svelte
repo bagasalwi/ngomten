@@ -14,6 +14,10 @@
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
   import { MUSIC_SIZES, cardReelsDragValue, cardReelsLogoLeft, cardReelsMediaBox, cardReelsSizeSpec, cardReelsStepValue, mediaAspectOf, musicSelection, onCanvas, type MusicPart } from "$lib/card-reels-edit";
+  import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
+  import CentreGuide from "./CentreGuide.svelte";
+  import { axisNote, refusalNote, sayOnce } from "$lib/canvas-note";
+  import { SNAP } from "$lib/element-edit";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -80,7 +84,7 @@
 
   // Dragging: live values while a pointer is down, committed to config on release.
   type DragKind = "card" | "logo" | "media" | "lyrics";
-  let drag: { kind: DragKind; pointerId: number; x: number; y: number; scale: number; from: Record<string, number>; moved: boolean } | null = null;
+  let drag: Pressed<{ kind: DragKind; from: Record<string, number>; refuse?: string; noted?: boolean }> | null = null;
   let live: Record<string, number> = {};
   let cardBox: { left: number; top: number; width: number; height: number } | null = null;
   let logoBox: { left: number; top: number; width: number; height: number } | null = null;
@@ -138,8 +142,8 @@
   }
 
   const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)));
-  const SNAP = 14;
 
+  const LYRICS_CENTRED = "Lirik di posisi Tengah tidak bisa digeser. Ganti Posisi ke Atas atau Bawah di panel Lirik.";
   function startDrag(event: PointerEvent, kind: DragKind) {
     if (event.button !== 0 || !stage) return;
     // A press on the video selects it; outside the drawn video (the backdrop) it clears the selection.
@@ -147,23 +151,21 @@
     if (kind === "media") select(inside(event, mediaVisible) ? "media" : null, false);
     else select(kind, false);
     if (kind === "media" && event.pointerType === "touch") { pressTask(event, kind, false); return; }
-    // Centred lyrics have no margin to drag; the band only selects them.
-    if (kind === "lyrics" && c.lyricsPosition === "middle") { pressTask(event, kind, false); return; }
-    const rect = stage.getBoundingClientRect();
+    // Centred lyrics have no margin to drag; the band only selects them, and says why when it is pulled.
+    if (kind === "lyrics" && c.lyricsPosition === "middle") { drag = pressStart(event, stage, { kind, from: {}, refuse: LYRICS_CENTRED }); return; }
     const from: Record<string, number> = kind === "card" ? { cardX: c.cardX, cardBottom: c.cardBottom }
       : kind === "logo" ? { logoX: c.logoX, logoTop: c.logoTop }
       : kind === "lyrics" ? { lyricsMarginV: c.lyricsMarginV }
       : { mediaOffsetX: c.mediaOffsetX, mediaOffsetY: c.mediaOffsetY };
-    drag = { kind, pointerId: event.pointerId, x: event.clientX, y: event.clientY, scale: 1080 / rect.width, from, moved: false };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    event.preventDefault();
+    drag = pressStart(event, stage, { kind, from });
   }
   function moveDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const dx = (event.clientX - drag.x) * drag.scale;
-    const dy = (event.clientY - drag.y) * drag.scale;
-    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    drag.moved = true;
+    const travel = pressTravel(drag, event);
+    if (!drag || !travel) return;
+    const { dx, dy } = travel;
+    drag = drag;
+    if (drag.refuse) { sayOnce(stage, drag, refusalNote(drag.refuse, dx, dy)); return; }
+    if (drag.kind === "lyrics") sayOnce(stage, drag, axisNote("Lirik", { y: true }, dx, dy));
     const doc = iframe?.contentDocument;
     if (drag.kind === "card" && cardBox) {
       const base = musicCardLeft({ ...c, cardX: 0 });
@@ -371,7 +373,7 @@
         <span class="drag-grip" aria-hidden="true"><Icon name="move" size={34} />Geser kartu</span>
       </button>
     {/if}
-    {#if drag?.moved && (drag.kind === 'card' || drag.kind === 'logo')}<div class="center-guide" aria-hidden="true"></div>{/if}
+    {#if drag?.moved && onCentreLine(drag.kind === 'card' ? cardBox : drag.kind === 'logo' ? logoBox : null)}<CentreGuide />{/if}
     {#if selected && selBox && !validationIssue && !drag?.moved}
       <SelectionFrame box={selBox} label={selSpec?.label.toLowerCase() || ""} active={!!resize} halo
         onStart={startResize} onMove={moveResize} onEnd={endResize} onKey={e => selected && keySize(e, selected)} />
@@ -411,7 +413,6 @@
   }
   .drag-layer:hover .drag-grip, .drag-layer:focus-visible .drag-grip { opacity: 1; }
   .drag-layer.is-dragging .drag-grip { opacity: 0; }
-  .center-guide { position: absolute; top: 0; bottom: 0; left: 539px; width: 2px; background: #F1FF32; opacity: .7; pointer-events: none; }
   /* Touch: a small hint in the card's top-right corner, clear of the headline. */
   @media (hover: none) {
     .drag-layer { place-items: start end; }
