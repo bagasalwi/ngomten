@@ -1804,7 +1804,7 @@
         {:else if isCleanReel(config.layoutStyle)}
           <CleanReelPreview {config} asset={currentAsset} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} />
         {:else if layersReel}
-          <LayersReelPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} />
+          <LayersReelPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} onchange={(patch) => { config = { ...config, ...patch }; triggerAutoSave(); }} />
         {:else if isReelsDesign(config.layoutStyle)}
           <ReelsDesignPreview {config} asset={currentAsset} secondary={secondaryAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}

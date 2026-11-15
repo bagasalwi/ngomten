@@ -17,7 +17,7 @@
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
-  import { applyClipTiming, applyTimedLineTiming, reelsTimelineClips, timedLineClips, timedLineIndex, type ClipTiming } from "$lib/reels-timeline";
+  import { applyClipTiming, applyTimedLineTiming, reelsTimelineClips, timedLineClips, timedLineIndex, type ClipTiming, removeClip } from "$lib/reels-timeline";
   import type { TimedLine } from "@mokusocial/shared";
   import type { SubtitleBlock } from "$lib/subtitles";
   import Icon from "./Icon.svelte";
@@ -512,7 +512,8 @@
   {#if asset && !validationIssue}
     <!-- The timeline: the card and the inserts as clips; scrubbing, moving and trimming write the same seconds the panels edit. -->
     <ReelsTimeline clips={timelineClips} {sourceDuration} range={isVideo ? range : null} {peaks} {peaksStep} {time} {selected} {playing}
-      on:seek={e => seek(e.detail)} on:timing={onTiming} on:trim={e => dispatch('change', { ...config, ...e.detail })} on:select={onTimelineSelect} />
+      on:seek={e => seek(e.detail)} on:timing={onTiming} on:trim={e => dispatch('change', { ...config, ...e.detail })} on:select={onTimelineSelect}
+      on:remove={e => { const next = removeClip(config, e.detail); if (next) { select(null); dispatch('change', next); } }} />
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}

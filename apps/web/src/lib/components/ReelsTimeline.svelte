@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { createEventDispatcher } from "svelte";
-  import { clipRow, moveClip, snapCandidates, tickLabel, timelineRows, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
+  import { createEventDispatcher, onMount, tick } from "svelte";
+  import { clockLabel } from "$lib/playback-time";
+  import { TIMELINE_ZOOM_STEPS, clipRow, moveClip, snapCandidates, stepTimelineZoom, tickLabel, timelineRows, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
   import Icon from "./Icon.svelte";
 
   /**
@@ -9,9 +10,12 @@
    * on one row, every lyric line on one row) and, for a video, the Video row with the kept part
    * (Potong video) and its audio wave. A clip's body drags its start, its edges trim it (snapping to
    * whole seconds, the other clips and the video's ends), a tap selects it; the ruler scrubs. The
-   * strip fits the video when it can and scrolls when the video is long. The parent builds the clips
-   * (reels-timeline.ts) and writes the timings back. Emits `seek` (seconds), `timing` ({ id, timing }),
-   * `trim` ({ mediaTrimStart, mediaTrimEnd }) and `select` (the clip's part, or "media").
+   * strip fits the video when it can and scrolls when the video is long; − and + (or Ctrl + scroll)
+   * zoom it, keeping the playhead in place. Edges and clips also snap to the playhead. Delete on a
+   * focused clip asks the parent to remove it. On a phone a timeline with many rows starts folded
+   * to one summary row. The parent builds the clips (reels-timeline.ts) and writes the timings back.
+   * Emits `seek` (seconds), `timing` ({ id, timing }), `trim` ({ mediaTrimStart, mediaTrimEnd }),
+   * `select` (the clip's part, or "media") and `remove` (the clip's id).
    */
   export let clips: TimelineClip[] = [];
   /** The source video's length (the ruler runs over all of it). */
@@ -24,14 +28,42 @@
   export let time = 0;
   export let selected: string | null = null;
   export let playing = false;
-  const dispatch = createEventDispatcher<{ seek: number; timing: { id: string; timing: ClipTiming }; trim: { mediaTrimStart: number; mediaTrimEnd: number | null }; select: string }>();
+  const dispatch = createEventDispatcher<{ seek: number; timing: { id: string; timing: ClipTiming }; trim: { mediaTrimStart: number; mediaTrimEnd: number | null }; select: string; remove: string }>();
 
   const ROW_NAMES: Record<TimelineClip["kind"], string> = { card: "Kartu", logo: "Logo", insert: "Gambar", subtitle: "Subtitle", lyric: "Lirik" };
   let scroller: HTMLDivElement;
   let width = 0;
   $: duration = range ? range.end : sourceDuration;
   $: keptStart = range ? range.start : 0;
-  $: pxPerSec = timelineScale(Math.max(0, width - 2), sourceDuration);
+  let zoom = 1;
+  $: pxPerSec = timelineScale(Math.max(0, width - 2), sourceDuration, zoom);
+  const zoomFirst = TIMELINE_ZOOM_STEPS[0], zoomLast = TIMELINE_ZOOM_STEPS[TIMELINE_ZOOM_STEPS.length - 1];
+  /** Zoom one step; the playhead keeps its place on screen. */
+  async function zoomBy(direction: 1 | -1) {
+    const next = stepTimelineZoom(zoom, direction);
+    if (next === zoom) return;
+    const offset = scroller ? playheadLeft - scroller.scrollLeft : 0;
+    zoom = next;
+    await tick();
+    if (scroller) scroller.scrollLeft = Math.max(0, Math.round(time * pxPerSec) - offset);
+  }
+  // Phones: many rows would push the preview away, so the strip starts as one summary row.
+  let folded = false;
+  $: rowCount = timelineRows(clips).length + (range ? 1 : 0);
+  onMount(() => {
+    folded = rowCount > 3 && window.matchMedia("(max-width: 767px)").matches;
+    // Ctrl (⌘) + scroll zooms; a pinch sends many events, so steps are spaced.
+    let last = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      if (event.timeStamp - last < 220) return;
+      last = event.timeStamp;
+      void zoomBy(event.deltaY < 0 ? 1 : -1);
+    };
+    scroller.addEventListener("wheel", onWheel, { passive: false });
+    return () => scroller?.removeEventListener("wheel", onWheel);
+  });
   $: innerWidth = Math.max(width, Math.ceil(sourceDuration * pxPerSec));
   // Positions are computed in reactive statements (not helper closures), so a new scale redraws everything.
   $: tickMarks = timelineTicks(sourceDuration, pxPerSec).ticks.map((t) => ({ t, left: Math.round(t * pxPerSec), label: tickLabel(t) }));
@@ -46,7 +78,6 @@
     }),
   }));
   $: playheadLeft = Math.round(time * pxPerSec);
-  const seconds = (v: number) => (Math.round(v * 10) / 10).toFixed(1).replace(".0", "").replace(".", ",");
   // The Video row (Potong video): the kept part as a clip, the cut parts dimmed over every row, the wave behind.
   let liveRange: { start: number; end: number } | null = null;
   $: videoClip = range ? (liveRange ?? range) : null;
@@ -104,7 +135,7 @@
     // Timed text (subtitles, lyrics) snaps only to its own neighbours and the seconds, not to every layer.
     const dragged = drag.clip;
     const others = dragged.kind === "subtitle" || dragged.kind === "lyric" ? clips.filter((clip) => clipRow(clip) === clipRow(dragged)) : clips;
-    const snaps = snapCandidates(others, dragged.id, duration, pxPerSec, [keptStart]);
+    const snaps = snapCandidates(others, dragged.id, duration, pxPerSec, [keptStart, time]);
     const next = drag.mode === "move" ? moveClip(dragged, dt, duration, snaps, tolerance(), keptStart)
       : drag.mode === "start" ? trimStart(dragged, dt, duration, snaps, tolerance(), keptStart)
       : trimEnd(dragged, dt, duration, snaps, tolerance());
@@ -133,7 +164,7 @@
     const dx = event.clientX - videoDrag.x0;
     if (!videoDrag.moved && Math.abs(dx) < 3) return;
     videoDrag.moved = true;
-    const snaps = snapCandidates(clips, "", sourceDuration, pxPerSec);
+    const snaps = snapCandidates(clips, "", sourceDuration, pxPerSec, [time]);
     const next = trimVideo(range, videoDrag.edge, dx / pxPerSec, sourceDuration, snaps, tolerance());
     videoDrag.next = next;
     liveRange = { start: next.mediaTrimStart, end: next.mediaTrimEnd ?? sourceDuration };
@@ -147,6 +178,7 @@
   }
   /** Arrow keys move a focused clip by 0,1 s (Shift: 1 s); with Alt they trim its end instead. */
   function keyClip(event: KeyboardEvent, clip: TimelineClip) {
+    if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); dispatch("remove", clip.id); return; }
     const dir = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
     if (!dir) return;
     event.preventDefault();
@@ -165,10 +197,18 @@
 
 <div class="rc-tl" data-testid="reels-timeline" role="group" aria-label="Timeline">
   <div class="rc-tl__names" aria-hidden="true">
-    <span class="rc-tl__name rc-tl__name--ruler">{seconds(time)} dtk</span>
-    {#each rows as row (row.row)}<span class="rc-tl__name" title={row.clips.length === 1 ? row.clips[0].label : `${row.clips.length} baris`}>{ROW_NAMES[row.kind]}{row.clips.length > 1 && row.kind !== "insert" ? ` ${row.clips.length}` : ""}</span>{/each}
+    <span class="rc-tl__name rc-tl__name--ruler">{clockLabel(time)}</span>
+    {#if folded}<span class="rc-tl__name">{rowCount} baris</span>{/if}
+    {#each folded ? [] : rows as row (row.row)}<span class="rc-tl__name" title={row.clips.length === 1 ? row.clips[0].label : `${row.clips.length} baris`}>{ROW_NAMES[row.kind]}{row.clips.length > 1 && row.kind !== "insert" ? ` ${row.clips.length}` : ""}</span>{/each}
     {#if !rows.length && !range}<span class="rc-tl__name">—</span>{/if}
-    {#if range}<span class="rc-tl__name">Video</span>{/if}
+    {#if range && !folded}<span class="rc-tl__name">Video</span>{/if}
+  </div>
+  <div class="rc-tl__tools" role="group" aria-label="Tampilan timeline">
+    {#if rowCount > 1}
+      <button type="button" class="rc-tl__tool" aria-expanded={!folded} aria-label={folded ? "Buka semua baris timeline" : "Lipat timeline jadi satu baris"} title={folded ? "Buka semua baris" : "Lipat jadi satu baris"} on:click={() => (folded = !folded)}><Icon name={folded ? "chevron-down" : "chevron-up"} size={12} /></button>
+    {/if}
+    <button type="button" class="rc-tl__tool" aria-label="Perkecil timeline" title="Perkecil timeline" disabled={zoom <= zoomFirst} on:click={() => zoomBy(-1)}><Icon name="minus" size={12} /></button>
+    <button type="button" class="rc-tl__tool" aria-label="Perbesar timeline" title="Perbesar timeline (Ctrl + scroll)" disabled={zoom >= zoomLast} on:click={() => zoomBy(1)}><Icon name="plus" size={12} /></button>
   </div>
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div class="rc-tl__scroll" bind:this={scroller} bind:clientWidth={width} on:pointerdown={startScrub} on:pointermove={moveScrub} on:pointerup={endScrub} on:pointercancel={endScrub}>
@@ -176,13 +216,20 @@
       <div class="rc-tl__ruler" aria-hidden="true">
         {#each tickMarks as mark (mark.t)}<span class="rc-tl__tick" style="left:{mark.left}px"><i></i>{mark.label}</span>{/each}
       </div>
-      {#each rows as row (row.row)}
+      {#if folded}
+        <!-- One summary row: every clip as a thin bar (the kept part of the video too); open the timeline to change them. -->
+        <div class="rc-tl__track rc-tl__track--summary" data-testid="timeline-summary">
+          {#if cut}<span class="rc-tl__mini rc-tl__mini--video" style="left:{cut.left}px;width:{Math.max(2, cut.right - cut.left)}px"></span>{/if}
+          {#each rows as row, index (row.row)}{#each row.drawn as { clip, left, width: clipWidth } (clip.id)}<span class="rc-tl__mini" data-kind={clip.kind} style="left:{left}px;width:{clipWidth}px;top:{20 + (index % 3) * 22}%"></span>{/each}{/each}
+        </div>
+      {/if}
+      {#each folded ? [] : rows as row (row.row)}
         <div class="rc-tl__track" data-kind={row.kind} data-row={row.row}>
           {#each row.drawn as { clip, c, left, width: clipWidth, part } (clip.id)}
             <button type="button" class="rc-tl__clip" class:is-card={clip.kind === "card"} class:is-logo={clip.kind === "logo"} class:is-text={clip.kind === "subtitle" || clip.kind === "lyric"} class:is-selected={selected === part} class:is-live={live?.id === clip.id} class:is-open={c.openEnd}
               data-testid="timeline-clip" data-clip={clip.id} style="left:{left}px;width:{clipWidth}px"
-              aria-label="{kindLabel(clip)}, detik {seconds(c.start)} sampai {c.openEnd ? 'akhir video' : seconds(c.end)}. Panah menggeser, Alt + panah mengubah durasi."
-              title="{clip.label}: {seconds(c.start)} – {c.openEnd ? 'akhir' : seconds(c.end)} dtk"
+              aria-label="{kindLabel(clip)}, dari {clockLabel(c.start)} sampai {c.openEnd ? 'akhir video' : clockLabel(c.end)}. Panah menggeser, Alt + panah mengubah durasi{clip.kind === 'insert' ? ', Delete menghapus' : ''}."
+              title="{clip.label}: {clockLabel(c.start)} – {c.openEnd ? 'akhir' : clockLabel(c.end)}"
               on:pointerdown={(e) => startDrag(e, clip, "move")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:keydown={(e) => keyClip(e, clip)}>
               <!-- svelte-ignore a11y-no-static-element-interactions -->
               <span class="rc-tl__handle rc-tl__handle--l" on:pointerdown={(e) => startDrag(e, clip, "start")} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag}></span>
@@ -195,15 +242,15 @@
         </div>
       {/each}
       {#if !rows.length && !range}<div class="rc-tl__track rc-tl__track--empty">Belum ada lapisan berwaktu di reel ini.</div>{/if}
-      {#if range && videoClip && cut}
+      {#if range && videoClip && cut && !folded}
         <div class="rc-tl__track rc-tl__track--video" data-kind="video">
           {#if wavePath}<svg class="rc-tl__wave" viewBox="0 0 {innerWidth} 28" preserveAspectRatio="none" aria-hidden="true" data-testid="timeline-wave"><path d={wavePath} /></svg>{/if}
           <!-- svelte-ignore a11y-no-static-element-interactions -->
           <div class="rc-tl__clip rc-tl__clip--video" class:is-selected={selected === "media"} class:is-live={!!liveRange} data-testid="timeline-video" style="left:{cut.left}px;width:{Math.max(14, cut.right - cut.left)}px"
-            title="Video yang dipakai: {seconds(videoClip.start)} – {seconds(videoClip.end)} dtk" on:pointerdown={(e) => { e.stopPropagation(); if (e.button === 0) dispatch("select", "media"); }}>
+            title="Video yang dipakai: {clockLabel(videoClip.start)} – {clockLabel(videoClip.end)}" on:pointerdown={(e) => { e.stopPropagation(); if (e.button === 0) dispatch("select", "media"); }}>
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <span class="rc-tl__handle rc-tl__handle--l rc-tl__handle--video" data-testid="timeline-video-start" title="Potong dari sini" on:pointerdown={(e) => startVideoDrag(e, "start")} on:pointermove={moveVideoDrag} on:pointerup={endVideoDrag} on:pointercancel={endVideoDrag}></span>
-            <Icon name="film" size={12} /><span class="rc-tl__label">Video · {seconds(videoClip.end - videoClip.start)} dtk</span>
+            <Icon name="film" size={12} /><span class="rc-tl__label">Video · {clockLabel(videoClip.end - videoClip.start)}</span>
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <span class="rc-tl__handle rc-tl__handle--r rc-tl__handle--video" data-testid="timeline-video-end" title="Potong sampai sini" on:pointerdown={(e) => startVideoDrag(e, "end")} on:pointermove={moveVideoDrag} on:pointerup={endVideoDrag} on:pointercancel={endVideoDrag}></span>
           </div>
@@ -219,7 +266,7 @@
 <style>
   /* A sibling of the scaled preview in the preview panel: it keeps its height (the preview shrinks), and
      with many rows it scrolls vertically as a whole (names and clips together). */
-  .rc-tl { display: grid; flex-shrink: 0; grid-template-columns: 3.4rem minmax(0, 1fr); width: 100%; max-height: 11.5rem; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: .6875rem; user-select: none; }
+  .rc-tl { position: relative; display: grid; flex-shrink: 0; grid-template-columns: 3.4rem minmax(0, 1fr); width: 100%; max-height: 11.5rem; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: .6875rem; user-select: none; }
   .rc-tl__names { display: grid; grid-auto-rows: 1.75rem; border-right: 1px solid var(--border); }
   .rc-tl__name { display: flex; align-items: center; padding-inline: .45rem; overflow: hidden; color: var(--muted-foreground); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
   .rc-tl__name--ruler { color: var(--foreground); font-variant-numeric: tabular-nums; }
@@ -261,6 +308,16 @@
   .rc-tl__clip:hover .rc-tl__handle::before, .rc-tl__clip.is-selected .rc-tl__handle::before { opacity: .8; }
   /* The cut parts of the video (Potong video) over every row; the ruler stays readable. */
   .rc-tl__cut { position: absolute; top: 1.75rem; bottom: 0; background: color-mix(in oklab, var(--muted-foreground) 22%, transparent); pointer-events: none; }
+  /* Fold and zoom, over the ruler's right end (the ruler scrolls under them). */
+  .rc-tl__tools { position: absolute; top: 0; right: 0; z-index: 3; display: flex; height: 1.75rem; align-items: center; gap: 1px; padding-inline: .15rem; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); border-bottom-left-radius: .35rem; background: var(--card); }
+  .rc-tl__tool { display: grid; width: 1.5rem; height: 1.5rem; place-items: center; padding: 0; border: 0; border-radius: .3rem; background: transparent; color: var(--foreground); cursor: pointer; }
+  .rc-tl__tool:hover:not(:disabled) { background: var(--muted); }
+  .rc-tl__tool:disabled { color: var(--muted-foreground); opacity: .5; cursor: default; }
+  .rc-tl__tool:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  .rc-tl__track--summary { cursor: text; }
+  .rc-tl__mini { position: absolute; height: 16%; min-width: 2px; border-radius: 2px; background: color-mix(in oklab, var(--foreground) 55%, transparent); pointer-events: none; }
+  .rc-tl__mini[data-kind="card"] { background: var(--foreground); }
+  .rc-tl__mini--video { top: 12%; height: 76%; background: color-mix(in oklab, var(--primary) 18%, transparent); }
   .rc-tl__playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--primary); pointer-events: none; }
   .rc-tl__playhead::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top: 6px solid var(--primary); }
   /* Touch: taller rows and wider edges to grab. */
@@ -269,5 +326,7 @@
     .rc-tl__cut { top: 2.1rem; }
     .rc-tl__handle { width: .9rem; }
     .rc-tl__handle--video { width: 1.1rem; }
+    .rc-tl__tools { height: 2.1rem; }
+    .rc-tl__tool { width: 2.1rem; height: 2rem; }
   }
 </style>

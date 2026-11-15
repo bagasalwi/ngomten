@@ -1,5 +1,8 @@
 <script lang="ts">
   import PlaybackBar from "../PlaybackBar.svelte";
+  import ReelsTimeline from "../ReelsTimeline.svelte";
+  import { requestPartTask } from "$lib/editor-tasks";
+  import { applyLayerCardTiming, layerCardClips } from "$lib/reels-timeline";
   import { untrack } from "svelte";
   import { brandEditorialInput, isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
   import { liveDocument, withLiveBody } from "$lib/live-document";
@@ -16,13 +19,15 @@
    * clicks: the title, badge, logo, footer, photos and video open their panels (preview-tasks; the
    * layers under the video have stand-ins there).
    */
-  let { config, asset = null, assets = [], showSafeZone = false, onvalidation }: {
+  let { config, asset = null, assets = [], showSafeZone = false, onvalidation, onchange }: {
     config: Record<string, any>;
     asset?: any;
     /** The content's assets, for the photo layers (config.image / config.secondaryImage). */
     assets?: any[];
     showSafeZone?: boolean;
     onvalidation?: (issue: string) => void;
+    /** Config keys the preview changes itself (the card's time, dragged on the timeline). */
+    onchange?: (patch: Record<string, unknown>) => void;
   } = $props();
 
   const workspaceBrand = useWorkspaceBrand();
@@ -50,6 +55,7 @@
   const isVideo = $derived(asset?.type === "video" || String(asset?.mimeType || "").startsWith("video/"));
   let video: HTMLVideoElement | undefined = $state();
   let time = $state(0), playing = $state(false), measured = $state(0), mediaIssue = $state("");
+  let timelineHost: HTMLDivElement | undefined = $state();
   const duration = $derived(isVideo ? Math.min(measured || asset?.duration || 180, 180) : Number(config.mediaDuration) || 10);
   // Waktu kartu: outside its time the floating card is gone while the video plays, as in the render;
   // while paused it stays, faint, so it can still be clicked and edited.
@@ -116,6 +122,13 @@
 </ScaledPreview>
 {#if isVideo && doc}
   <PlaybackBar {playing} {time} {duration} onToggle={toggle} onSeek={seek} />
+  {#if card.length && duration > 0}
+    <!-- The timeline: the floating card as a clip (Waktu kartu); moving or trimming it writes the same two seconds the panel edits. -->
+    <div bind:this={timelineHost} class="contents">
+      <ReelsTimeline clips={layerCardClips(config, duration, true)} sourceDuration={duration} range={null} {time} selected={null} {playing}
+        on:seek={(e) => seek(e.detail)} on:timing={(e) => onchange?.(applyLayerCardTiming({}, e.detail.timing))} on:select={() => requestPartTask(timelineHost, "card")} />
+    </div>
+  {/if}
 {/if}
 {#if issue}<p role="alert" class="text-destructive mb-0 text-sm">{issue}</p>{/if}
 

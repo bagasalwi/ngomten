@@ -1,4 +1,4 @@
-import { reelsInserts, resolveReelsCard, type ReelsCardConfig, type ReelsInsert } from "@mokusocial/template-engine";
+import { layersReelCardWindow, reelsInserts, resolveReelsCard, type ReelsCardConfig, type ReelsInsert } from "@mokusocial/template-engine";
 
 /**
  * The Reels Card timeline under the preview (9 Nov 2026): a ruler of seconds, one track for the
@@ -32,9 +32,19 @@ export const TIMELINE_SCALE = { min: 36, max: 140 } as const;
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function timelineScale(width: number, duration: number): number {
+/** Zoom of the strip, as a multiple of the fitted scale: out to see more of a long video, in for fine timing. */
+export const TIMELINE_ZOOM_STEPS = [0.25, 0.5, 1, 2, 4, 8] as const;
+/** One zoom step in or out; it stops at the ends. */
+export function stepTimelineZoom(current: number, direction: 1 | -1): number {
+  const steps = [...TIMELINE_ZOOM_STEPS];
+  if (direction > 0) return steps.find((step) => step > current + 1e-6) ?? steps[steps.length - 1];
+  return [...steps].reverse().find((step) => step < current - 1e-6) ?? steps[0];
+}
+
+export function timelineScale(width: number, duration: number, zoom = 1): number {
   if (!(duration > 0) || !(width > 0)) return TIMELINE_SCALE.max;
-  return clamp(width / duration, TIMELINE_SCALE.min, TIMELINE_SCALE.max);
+  const fitted = clamp(width / duration, TIMELINE_SCALE.min, TIMELINE_SCALE.max);
+  return zoom === 1 ? fitted : clamp(fitted * zoom, 2, 600);
 }
 
 /** Tick marks: the step that keeps labels at least 44 px apart, from 0 to the end (included when whole). */
@@ -183,3 +193,25 @@ export function applyClipTiming(config: ReelsCardConfig, clipId: string, next: C
   if (clipId === "logo") return { ...config, logoStartSeconds: next.start, logoDurationSeconds: next.duration };
   return { ...config, inserts: reelsInserts(config).map((insert: ReelsInsert) => (insert.id === clipId ? { ...insert, start: next.start, duration: next.duration } : insert)) };
 }
+
+/** The config without the insert a clip stands for (Delete on its clip); null when the clip is not an insert (the card and the logo are hidden in their panels, not deleted). */
+export function removeClip(config: ReelsCardConfig, clipId: string): ReelsCardConfig | null {
+  const inserts = reelsInserts(config);
+  return inserts.some((insert: ReelsInsert) => insert.id === clipId) ? { ...config, inserts: inserts.filter((insert: ReelsInsert) => insert.id !== clipId) } : null;
+}
+
+/**
+ * A builder reel's floating card as a clip (Waktu kartu: config.layerCardStart / layerCardDuration).
+ * `hasCard` says whether the design has a floating card at all (layersReelCard). The card shows
+ * for the whole video unless a time is set; a start past the video's end draws at the end.
+ */
+export function layerCardClips(config: Record<string, unknown> | null | undefined, duration: number, hasCard: boolean): TimelineClip[] {
+  if (!hasCard) return [];
+  const shown = layersReelCardWindow(config, duration);
+  const open = config?.layerCardDuration == null || !(Number(config.layerCardDuration) > 0);
+  return [{ id: "card", kind: "card", part: "kartu", label: "Kartu", start: shown ? shown.start : 0, end: shown ? shown.end : duration, openEnd: shown ? open && shown.end >= duration && shown.start < duration : true }];
+}
+
+/** The config with the builder reel's card time written. */
+export const applyLayerCardTiming = <T extends Record<string, unknown>>(config: T, next: ClipTiming): T & { layerCardStart: number; layerCardDuration: number | null } =>
+  ({ ...config, layerCardStart: next.start, layerCardDuration: next.duration });

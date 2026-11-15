@@ -122,3 +122,47 @@ describe("timed-text rows and the waveform helpers", () => {
     expect(applyTimedLineTiming(lines, 0, { start: 0, duration: null })[0]).toMatchObject({ start: 0, end: 0.1 });
   });
 });
+
+describe("timeline zoom, removing a clip, and the builder reel's card clip", () => {
+  test("zoom multiplies the fitted scale, within what stays usable", async () => {
+    const { TIMELINE_ZOOM_STEPS, stepTimelineZoom, timelineScale } = await import("../apps/web/src/lib/reels-timeline");
+    expect(TIMELINE_ZOOM_STEPS).toContain(1);
+    // 104 s in 400 px: 36 px per second at 1× (the strip scrolls); the smallest step shows more of it.
+    expect(timelineScale(400, 104, 1)).toBe(36);
+    expect(timelineScale(400, 104, 0.25)).toBe(9);
+    expect(timelineScale(400, 104, 4)).toBe(144);
+    // The default (no zoom given) is unchanged.
+    expect(timelineScale(400, 10)).toBe(40);
+    expect(timelineScale(400, 10, 2)).toBe(80);
+    // Never past 600 px or under 2 px per second.
+    expect(timelineScale(400, 2, 8)).toBe(600);
+    expect(timelineScale(400, 3600, 0.25)).toBe(9);
+    expect(stepTimelineZoom(1, 1)).toBe(2);
+    expect(stepTimelineZoom(1, -1)).toBe(0.5);
+    expect(stepTimelineZoom(TIMELINE_ZOOM_STEPS[TIMELINE_ZOOM_STEPS.length - 1], 1)).toBe(TIMELINE_ZOOM_STEPS[TIMELINE_ZOOM_STEPS.length - 1]);
+    expect(stepTimelineZoom(TIMELINE_ZOOM_STEPS[0], -1)).toBe(TIMELINE_ZOOM_STEPS[0]);
+  });
+
+  test("Delete on an insert's clip removes that insert; the card and the logo are not removed this way", async () => {
+    const { removeClip } = await import("../apps/web/src/lib/reels-timeline");
+    const next = removeClip(config as any, "ins_a");
+    expect(next?.inserts.map((insert: any) => insert.id)).toEqual(["ins_b"]);
+    expect(removeClip(config as any, "card")).toBeNull();
+    expect(removeClip(config as any, "logo")).toBeNull();
+    expect(removeClip(config as any, "missing")).toBeNull();
+  });
+
+  test("a builder reel's floating card is one clip from Waktu kartu, and its timing writes those two keys", async () => {
+    const { layerCardClips, applyLayerCardTiming } = await import("../apps/web/src/lib/reels-timeline");
+    // No floating card in the design: no clip.
+    expect(layerCardClips({}, 30, false)).toEqual([]);
+    // Shown for the whole video by default: an open-ended clip from 0.
+    expect(layerCardClips({}, 30, true)).toEqual([{ id: "card", kind: "card", part: "kartu", label: "Kartu", start: 0, end: 30, openEnd: true }]);
+    expect(layerCardClips({ layerCardStart: 2, layerCardDuration: 3 }, 30, true)[0]).toMatchObject({ start: 2, end: 5, openEnd: false });
+    expect(layerCardClips({ layerCardStart: 2, layerCardDuration: null }, 30, true)[0]).toMatchObject({ start: 2, end: 30, openEnd: true });
+    // A start past the video's end still draws a clip the person can grab, at the end.
+    expect(layerCardClips({ layerCardStart: 40, layerCardDuration: 3 }, 30, true)[0]).toMatchObject({ start: 30, end: 30 });
+    expect(applyLayerCardTiming({ headline: "x" }, { start: 2.5, duration: 4 })).toEqual({ headline: "x", layerCardStart: 2.5, layerCardDuration: 4 });
+    expect(applyLayerCardTiming({ layerCardStart: 2, layerCardDuration: 3 }, { start: 0, duration: null })).toEqual({ layerCardStart: 0, layerCardDuration: null });
+  });
+});
