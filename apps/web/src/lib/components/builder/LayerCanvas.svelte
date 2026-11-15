@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerPreviewTask, type Layer, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerPreviewTask, patchLayers, type Layer, type LayerDoc } from "@mokusocial/template-engine";
+  import Icon from "../Icon.svelte";
   import { INLINE_EDIT_EVENT, isInlineTextTask, type InlineEditLook, type InlineEditTarget } from "$lib/inline-edit";
-  import { canvasHandles, canvasMovable, dragLayer, layerEditText, resizeLayer, type CanvasGuide, type CanvasHandle } from "$lib/layer-canvas";
+  import { CANVAS_TEXT_COLORS, canvasBarPlace, canvasHandles, canvasMovable, canvasToolPatch, canvasTools, dragLayer, layerEditText, resizeLayer, type CanvasGuide, type CanvasHandle, type CanvasTool } from "$lib/layer-canvas";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
 
   /**
@@ -10,7 +11,8 @@
    * element selects it (its panel opens with that element's controls) and a drag moves it,
    * snapping to the frame and the other elements with guide lines; a selected element shows its
    * handles (height for a boxed video or photo, the two sides for a text, the corner for other
-   * things). Arrow keys nudge, Esc lets go, a double click on a text types in place. Drawn in
+   * things) and, above it, a small bar with what is changed most often (type size, colour,
+   * alignment, typing, light or dark glass, hide). Arrow keys nudge, Esc lets go, a double click on a text types in place. Drawn in
    * export pixels: the parent scales it with the design. Every change returns a new copy of the
    * design through `onchange`; the rules are the element panels' own (layer-canvas.ts).
    */
@@ -38,6 +40,17 @@
   const layers = $derived(layerDocPage(shown, pageId).layers.filter((l) => !l.hidden && layerPreviewTask(l) !== "" && !exclude.includes(l.type)));
   const selected = $derived(layers.find((l) => l.id === selectedId) ?? null);
   const handles = $derived(selected ? canvasHandles(selected, size) : []);
+  const tools = $derived(selected ? canvasTools(selected, size) : []);
+  /** The bar sits above the element's card (never over the rest of the card), or under it when there is no room above. */
+  const bar = $derived(selected ? canvasBarPlace(shown, pageId, selected, size) : null);
+  const isDark = (fill: string) => { const hex = /^#([0-9a-f]{6})/i.exec(fill)?.[1]; return hex ? (parseInt(hex.slice(0, 2), 16) * 299 + parseInt(hex.slice(2, 4), 16) * 587 + parseInt(hex.slice(4, 6), 16) * 114) / 255000 < 0.45 : false; };
+  const ALIGN: Record<string, string> = { left: "kiri", center: "tengah", right: "kanan" };
+  function use(tool: CanvasTool, value?: string) {
+    if (!selected) return;
+    if (tool === "type") { const el = root?.querySelector<HTMLElement>(`.lc-hit[data-layer="${selected.id}"]`); if (el) type(el, selected); return; }
+    const change = canvasToolPatch(selected, tool, value);
+    if (Object.keys(change).length) onchange(patchLayers(doc, pageId, [selected.id], change));
+  }
   const NAMES: Record<CanvasHandle, string> = { s: "Tinggi: tarik ke bawah atau ke atas", se: "Ukuran: tarik sudut", e: "Lebar: tarik sisi kanan", w: "Lebar: tarik sisi kiri" };
 
   function select(l: Layer) {
@@ -97,10 +110,9 @@
   }
 
   /** Typing in place on a text or the category: the field takes the layer's own type (inline-edit.ts). */
-  function type(event: MouseEvent, l: Layer) {
+  function type(el: HTMLElement, l: Layer) {
     const task = layerPreviewTask(l);
     if ((l.type !== "text" && l.type !== "badge") || !isInlineTextTask(task)) return;
-    const el = event.currentTarget as HTMLElement;
     const look = (): InlineEditLook | null => {
       if (!el.isConnected) return null;
       const rect = el.getBoundingClientRect();
@@ -134,7 +146,7 @@
     <button type="button" class="lc-hit" class:is-selected={selectedId === l.id} class:is-fixed={!canvasMovable(l, size)} data-layer={l.id} data-testid="canvas-layer"
       aria-label="{l.name}. {canvasMovable(l, size) ? 'Seret untuk memindahkan, panah untuk menggeser sedikit.' : 'Klik untuk membuka pengaturannya.'}" aria-pressed={selectedId === l.id}
       style="left:{l.x}px;top:{l.y}px;width:{l.w}px;height:{l.h}px;{l.rot ? `transform:rotate(${l.rot}deg);` : ''}"
-      onpointerdown={(e) => down(e, l, "move")} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={(e) => type(e, l)} onkeydown={(e) => key(e, l)}></button>
+      onpointerdown={(e) => down(e, l, "move")} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={(e) => type(e.currentTarget, l)} onkeydown={(e) => key(e, l)}></button>
   {/each}
   {#if selected && canvasMovable(selected, size)}
     <div class="lc-frame" aria-hidden="true" style="left:{selected.x}px;top:{selected.y}px;width:{selected.w}px;height:{selected.h}px;{selected.rot ? `transform:rotate(${selected.rot}deg);` : ''}"></div>
@@ -143,6 +155,31 @@
         style="left:{selected.x + (handle === 'w' ? 0 : handle === 's' ? selected.w / 2 : selected.w)}px;top:{selected.y + (handle === 's' || handle === 'se' ? selected.h : selected.h / 2)}px"
         onpointerdown={(e) => down(e, selected, handle)} onpointermove={move} onpointerup={up} onpointercancel={up}></button>
     {/each}
+  {/if}
+  {#if selected && bar && tools.length && !drag?.moved}
+    <div class="lc-bar" role="toolbar" aria-label="Alat {selected.name}" data-testid="canvas-bar" style="left:{bar.left}px;top:{bar.top}px">
+      {#each tools as tool (tool)}
+        {#if tool === "smaller"}
+          <button type="button" class="lc-tool" aria-label="Perkecil huruf" title="Perkecil huruf" onclick={() => use("smaller")}>A−</button>
+        {:else if tool === "bigger"}
+          <button type="button" class="lc-tool lc-tool--big" aria-label="Perbesar huruf" title="Perbesar huruf" onclick={() => use("bigger")}>A+</button>
+        {:else if tool === "color"}
+          {#each CANVAS_TEXT_COLORS as colour (colour.value)}
+            <button type="button" class="lc-swatch" aria-label="Warna {colour.label.toLowerCase()}" title={colour.label} aria-pressed={selected.color.toUpperCase().startsWith(colour.value)} style="background:{colour.value}" onclick={() => use("color", colour.value)}></button>
+          {/each}
+        {:else if tool === "align"}
+          <button type="button" class="lc-tool lc-tool--align" aria-label="Rata {ALIGN[selected.align] ?? 'kiri'}, klik untuk mengganti" title="Rata {ALIGN[selected.align] ?? 'kiri'}" onclick={() => use("align")}><Icon name="align-{selected.align === 'center' || selected.align === 'right' ? selected.align : 'left'}" size={54} /></button>
+        {:else if tool === "type"}
+          <button type="button" class="lc-tool lc-tool--text lc-tool--main" onclick={() => use("type")}>Ketik</button>
+        {:else if tool === "light"}
+          <button type="button" class="lc-tool lc-tool--text" aria-pressed={!isDark(selected.fill)} onclick={() => use("light")}>Terang</button>
+        {:else if tool === "dark"}
+          <button type="button" class="lc-tool lc-tool--text" aria-pressed={isDark(selected.fill)} onclick={() => use("dark")}>Gelap</button>
+        {:else if tool === "hide"}
+          <button type="button" class="lc-tool" aria-label="Sembunyikan {selected.name}" title="Sembunyikan (tampilkan lagi dari panelnya)" onclick={() => use("hide")}><Icon name="eye-off" size={54} /></button>
+        {/if}
+      {/each}
+    </div>
   {/if}
   {#each guides as guide, index (index)}
     <div class="lc-guide" aria-hidden="true" style={guide.axis === "x" ? `left:${guide.v}px;top:0;width:3px;height:100%;margin-left:-1.5px` : `top:${guide.v}px;left:0;height:3px;width:100%;margin-top:-1.5px`}></div>
@@ -167,10 +204,27 @@
   .lc-handle--s { width: 120px; height: 36px; margin: -18px 0 0 -60px; border-radius: 999px; cursor: ns-resize; }
   .lc-handle--e, .lc-handle--w { width: 36px; height: 96px; margin: -48px 0 0 -18px; border-radius: 999px; cursor: ew-resize; }
   .lc-guide { position: absolute; background: #e11d48; pointer-events: none; }
+  /* The small bar: the app's own surface, three times the size it is seen at. */
+  .lc-bar {
+    position: absolute; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 12px; transform: translateX(-50%); white-space: nowrap;
+    border: 3px solid var(--border); border-radius: 33px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 12px 36px rgb(0 0 0 / .28);
+    pointer-events: auto; font: 500 39px Inter, system-ui, sans-serif;
+  }
+  .lc-tool { display: grid; min-width: 96px; height: 96px; place-items: center; padding: 0 12px; border: 0; border-radius: 21px; background: var(--muted); color: inherit; font: inherit; cursor: pointer; }
+  .lc-tool--big { font-size: 48px; }
+  .lc-tool--text { padding-inline: 30px; }
+  .lc-tool--main, .lc-tool[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+  .lc-tool:hover { filter: brightness(.95); }
+  .lc-tool:focus-visible, .lc-swatch:focus-visible { outline: 6px solid var(--ring); outline-offset: 3px; }
+  .lc-swatch { width: 72px; height: 72px; padding: 0; border: 3px solid color-mix(in oklab, var(--foreground) 35%, transparent); border-radius: 50%; cursor: pointer; }
+  .lc-swatch[aria-pressed="true"] { outline: 6px solid #3b82f6; outline-offset: 6px; }
   /* Touch: larger handles. */
   @media (hover: none) {
     .lc-handle { width: 66px; height: 66px; margin: -33px 0 0 -33px; }
     .lc-handle--s { width: 168px; height: 54px; margin: -27px 0 0 -84px; }
     .lc-handle--e, .lc-handle--w { width: 54px; height: 132px; margin: -66px 0 0 -27px; }
+    /* A phone shows the design at about a quarter: fewer, larger tools (colour and alignment stay in the panel). */
+    .lc-tool { min-width: 150px; height: 150px; font-size: 51px; }
+    .lc-swatch, .lc-tool--align { display: none; }
   }
 </style>

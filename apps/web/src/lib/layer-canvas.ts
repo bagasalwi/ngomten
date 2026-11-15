@@ -111,3 +111,50 @@ export function layerEditText(l: Pick<Layer, "type" | "bind" | "text">, config: 
   if (isExtraBinding(String(l.bind))) return field(String(l.bind)).trim() ? field(String(l.bind)) : l.text;
   return l.text || "";
 }
+
+export type CanvasTool = "smaller" | "bigger" | "color" | "align" | "type" | "light" | "dark" | "hide";
+/** The colours the small bar offers for a text (the panel has the full picker). */
+export const CANVAS_TEXT_COLORS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "#FFFFFF", label: "Putih" }, { value: "#171717", label: "Hitam" }, { value: "#FFE86A", label: "Kuning" },
+];
+
+/**
+ * The tools of the small bar over a selected element: the few things changed most often, the same
+ * changes the element's panel makes. The video and anything that fills the frame get none.
+ */
+export function canvasTools(l: Layer, size: Size): CanvasTool[] {
+  if (!canvasMovable(l, size) || l.type === "video") return [];
+  if (l.type === "text") return ["smaller", "bigger", "color", "align", "type", "hide"];
+  if (l.type === "badge") return ["smaller", "bigger", "type", "hide"];
+  if (l.type === "glass") return ["light", "dark", "hide"];
+  return ["hide"];
+}
+
+/** What a tool changes on the layer; nothing for "type" (it opens typing in place). */
+export function canvasToolPatch(l: Layer, tool: CanvasTool, value?: string): Partial<Layer> {
+  if (tool === "bigger") return { size: Math.min(400, l.size + 4) };
+  if (tool === "smaller") return { size: Math.max(12, l.size - 4) };
+  if (tool === "align") return { align: l.align === "left" ? "center" : l.align === "center" ? "right" : "left" };
+  if (tool === "color") return value ? { color: value } : {};
+  if (tool === "light") return { fill: "#FFFFFF", tint: Math.min(l.tint, 0.3) || 0.2 };
+  if (tool === "dark") return { fill: "#101014", tint: Math.max(l.tint, 0.6) };
+  if (tool === "hide") return { hidden: true };
+  return {};
+}
+
+/**
+ * Where the small bar goes, in export px (its top left corner's top, and the x of its middle):
+ * above the element's part (the card a text sits on), so it never covers the rest of that card;
+ * under the part when there is no room above. Its middle follows the element, inside the frame.
+ */
+export function canvasBarPlace(doc: LayerDoc, pageId: unknown, l: Layer, size: Size): { left: number; top: number } {
+  const part = partOfLayer(doc, pageId, l.id);
+  const members = layerDocPage(doc, pageId).layers.filter((item) => part.includes(item.id) && !item.hidden);
+  const boxes = members.length ? members : [l];
+  const top = Math.min(...boxes.map((item) => item.y)), bottom = Math.max(...boxes.map((item) => item.y + item.h));
+  const BAR = 162, GAP = 66, HALF = 300;
+  return {
+    left: Math.round(clamp(l.x + l.w / 2, HALF, size.width - HALF)),
+    top: Math.round(top >= BAR + 38 ? top - BAR : Math.min(size.height - 140, bottom + GAP)),
+  };
+}

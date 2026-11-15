@@ -151,3 +151,70 @@ describe("the canvas of a builder design: the text behind a layer", () => {
     expect(layerEditText(makeLayer("text", { text: "Teks desain" }), config)).toBe("Teks desain");
   });
 });
+
+describe("the canvas of a builder design: the small bar over the selected element", () => {
+  const tools = async () => await import("../apps/web/src/lib/layer-canvas");
+
+  test("a text gets size, colour, alignment, typing and hide; a category the same without alignment", async () => {
+    const { canvasTools } = await tools();
+    expect(canvasTools(at(sheet(), "title"), SIZE)).toEqual(["smaller", "bigger", "color", "align", "type", "hide"]);
+    expect(canvasTools(makeLayer("badge", { x: 100, y: 100, w: 300, h: 80 }), SIZE)).toEqual(["smaller", "bigger", "type", "hide"]);
+  });
+
+  test("a glass card gets light, dark and hide; a logo, a footer and a boxed photo only hide", async () => {
+    const { canvasTools } = await tools();
+    expect(canvasTools(at(sheet(), "g"), SIZE)).toEqual(["light", "dark", "hide"]);
+    expect(canvasTools(at(sheet(), "logo"), SIZE)).toEqual(["hide"]);
+    expect(canvasTools(makeLayer("image", { x: 100, y: 100, w: 400, h: 300 }), SIZE)).toEqual(["hide"]);
+  });
+
+  test("the video, and anything that fills the frame, gets no bar", async () => {
+    const { canvasTools } = await tools();
+    expect(canvasTools(at(boxed(), "v"), SIZE)).toEqual([]);
+    expect(canvasTools(at(sheet(), "v"), SIZE)).toEqual([]);
+  });
+
+  test("the tools change the layer the way the panel does", async () => {
+    const { canvasToolPatch } = await tools();
+    const title = makeLayer("text", { size: 64, align: "left", color: "#FFFFFF" });
+    expect(canvasToolPatch(title, "bigger")).toEqual({ size: 68 });
+    expect(canvasToolPatch(title, "smaller")).toEqual({ size: 60 });
+    expect(canvasToolPatch({ ...title, size: 14 }, "smaller")).toEqual({ size: 12 });
+    expect(canvasToolPatch({ ...title, size: 398 }, "bigger")).toEqual({ size: 400 });
+    expect(canvasToolPatch(title, "align")).toEqual({ align: "center" });
+    expect(canvasToolPatch({ ...title, align: "center" }, "align")).toEqual({ align: "right" });
+    expect(canvasToolPatch({ ...title, align: "right" }, "align")).toEqual({ align: "left" });
+    expect(canvasToolPatch(title, "color", "#171717")).toEqual({ color: "#171717" });
+    expect(canvasToolPatch(title, "hide")).toEqual({ hidden: true });
+    const pane = makeLayer("glass", { fill: "#FFFFFF", tint: 0.2 });
+    expect(canvasToolPatch(pane, "dark")).toEqual({ fill: "#101014", tint: 0.6 });
+    expect(canvasToolPatch({ ...pane, fill: "#101014", tint: 0.8 }, "light")).toEqual({ fill: "#FFFFFF", tint: 0.3 });
+    // "type" changes nothing in the design: it opens typing in place.
+    expect(canvasToolPatch(title, "type")).toEqual({});
+  });
+});
+
+describe("the canvas of a builder design: where the small bar sits", () => {
+  test("for a text on a card it sits above the card, so it never covers what else is on the card", async () => {
+    const { canvasBarPlace } = await import("../apps/web/src/lib/layer-canvas");
+    const d = sheet();
+    // The card starts at y 1100; the title at 1150.
+    expect(canvasBarPlace(d, "", at(d, "title"), SIZE)).toEqual({ left: 540, top: 1100 - 162 });
+    expect(canvasBarPlace(d, "", at(d, "src"), SIZE)).toEqual({ left: 540, top: 1100 - 162 });
+  });
+
+  test("with no room above it goes under the card", async () => {
+    const { canvasBarPlace } = await import("../apps/web/src/lib/layer-canvas");
+    const d = doc([
+      makeLayer("glass", { group: "Kartu", x: 90, y: 60, w: 900, h: 400 }, "g"),
+      makeLayer("text", { group: "Kartu", bind: "title", x: 130, y: 100, w: 820, h: 200 }, "title"),
+    ]);
+    expect(canvasBarPlace(d, "", at(d, "title"), SIZE)).toEqual({ left: 540, top: 460 + 66 });
+  });
+
+  test("an element on its own gets it above itself, kept inside the frame's width", async () => {
+    const { canvasBarPlace } = await import("../apps/web/src/lib/layer-canvas");
+    const d = doc([makeLayer("text", { x: 20, y: 900, w: 200, h: 80 }, "t")]);
+    expect(canvasBarPlace(d, "", at(d, "t"), SIZE)).toEqual({ left: 300, top: 900 - 162 });
+  });
+});

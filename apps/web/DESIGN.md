@@ -458,6 +458,13 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   category types in place in the layer's own type. A picture that fills the frame can be picked
   but not moved; in the photo editor pictures keep their own click (pick, paste). Hover shows a
   dashed blue outline. Sizes in the component are export pixels (three times what is seen).
+  Above the selected element's card (never over the rest of that card; under it when there is no
+  room above) sits a small bar with what is changed most often, the same changes the panel makes:
+  a text has A−, A+, three colours (Putih, Hitam, Kuning), alignment (one button that cycles),
+  "Ketik" (typing in place) and hide; the category has A−, A+, Ketik and hide; a glass card has
+  Terang, Gelap and hide; a logo, a footer and a boxed photo only hide; the video has no bar.
+  A hidden element is shown again from its panel. On touch screens the bar keeps size, Ketik and
+  hide only. The bar hides while dragging.
 - **Mulai–Selesai** (`TimeWindowFields`, `$lib/time-window`): the one form for something that shows
   during part of the video (Reels Card's card and logo, each Sisipan gambar, a builder reel's
   Waktu kartu): "Mulai (detik)", "Selesai (detik)" and the "Sampai akhir video" checkbox (Selesai
