@@ -85,16 +85,6 @@ export function deriveInitialTitle(input: ContentSourceInput): string | null {
   return input.sourceText?.trim().split(/\r?\n/)[0]?.slice(0, 512) || "Manual Content";
 }
 
-export function requireUploadContext(input: ContentSourceInput): void {
-  if (
-    input.sourceType === "upload" &&
-    !input.sourceText?.trim() &&
-    !input.context?.trim()
-  ) {
-    throw new Error("Editorial Context is required for uploaded media without source text");
-  }
-}
-
 export function selectPrimaryVideo<T extends { type: string }>(assets: T[]): T | undefined {
   return assets.find((asset) => asset.type === "video");
 }
@@ -229,7 +219,7 @@ export class ContentEngine {
     enqueueProcessing?: boolean;
   }) {
     if (!input.workspaceId) throw new Error("workspaceId is required to create content");
-    requireUploadContext(input);
+    // An upload may come without context or text: the worker then leaves the caption to the editor.
     // A labelled line in the reference or the pasted text ("Anime: Frieren") is the Identitas when none was filled.
     const given = identityWithReference(input.workIdentity, input.context, input.sourceText);
     const identity = given ? WorkIdentitySchema.parse(given) : undefined;

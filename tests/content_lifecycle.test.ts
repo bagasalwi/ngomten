@@ -4,7 +4,6 @@ import {
   deriveInitialTitle,
   getContentCompletionStatus,
   inferMediaType,
-  requireUploadContext,
   selectPrimaryVideo,
 } from "../packages/content-engine/src";
 
@@ -52,12 +51,6 @@ describe("automatic content preparation decisions", () => {
     ]);
 
     expect(primary?.id).toBe("video-1");
-  });
-
-  it("requires editorial context for uploads without source text", () => {
-    expect(() => requireUploadContext({ sourceType: "upload" })).toThrow("Editorial Context");
-    expect(() => requireUploadContext({ sourceType: "upload", context: "Bahas momen utama video" })).not.toThrow();
-    expect(() => requireUploadContext({ sourceType: "text", sourceText: "Materi berita" })).not.toThrow();
   });
 
   it("maps processing outcomes to the correct content status", () => {
