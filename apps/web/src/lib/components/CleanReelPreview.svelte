@@ -1,7 +1,7 @@
 <script lang="ts">
+  import PlaybackBar from "./PlaybackBar.svelte";
   import { untrack } from "svelte";
   import { brandEditorialInput, cleanReelFrame, cleanReelVideoBox, linkEmbeddedFonts, renderCleanReelHtml, resolveCleanReel, validateCleanReel } from "@mokusocial/template-engine";
-  import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
@@ -9,7 +9,6 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
-  import Icon from "./Icon.svelte";
 
   /**
    * Kutipan + Gambar as a reel (clean-reels.ts), as the renderer composes it: the page colour, the
@@ -69,12 +68,7 @@
   </div>
 </ScaledPreview>
 {#if isVideo}
-  <div class="playback-bar">
-    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} class={buttonVariants({ variant: "outline", size: "sm", class: "reels-play-toggle" })} onclick={toggle}><Icon name={playing ? "pause" : "play"} size={14} /></button>
-    <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} onclick={() => previewMuted.update((m) => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
-    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} oninput={(e) => seek(e.currentTarget.valueAsNumber)} /></label>
-    <output class="playback-bar__time">{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk</output>
-  </div>
+  <PlaybackBar {playing} {time} {duration} onToggle={toggle} onSeek={seek} />
 {/if}
 {#if issue}<p role="alert" class="text-destructive mb-0 text-sm">{issue}</p>{/if}
 

@@ -1,7 +1,7 @@
 <script lang="ts">
+  import PlaybackBar from "./PlaybackBar.svelte";
   import { requestPartTask } from "$lib/editor-tasks";
   import { requestTaskAt } from "$lib/preview-tasks";
-  import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import {
@@ -368,18 +368,7 @@
     {#if showSafeZone}<SafeZoneOverlay />{/if}
   </div>
 </ScaledPreview>
-<div class="playback-bar">
-  <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class={buttonVariants({ variant: "outline", size: "sm", class: "reels-play-toggle" })} on:click={toggle} disabled={!asset}>
-    <Icon name={playing ? "pause" : "play"} size={14} />
-  </button>
-  {#if isVideo}
-    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update((m) => !m)}>
-      <Icon name={$previewMuted ? "volume-off" : "volume"} size={14} />
-    </button>
-  {/if}
-  <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min="0" max={duration} step={1 / 30} value={time} on:input={(e) => seek(e.currentTarget.valueAsNumber)} /></label>
-  <output class="playback-bar__time">{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk</output>
-</div>
+<PlaybackBar {playing} {time} {duration} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={seek} />
 {#if asset && !validationIssue && rawLines.length}
   <ReelsTimeline clips={lyricClips} sourceDuration={duration} range={null} {time} selected={null} {playing} on:seek={(e) => seek(e.detail)} on:timing={onLyricTiming} on:select={onLyricSelect} />
 {/if}

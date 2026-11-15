@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PlaybackBar from "./PlaybackBar.svelte";
+  import { clockLabel } from "$lib/playback-time";
   import { requestPartTask } from "$lib/editor-tasks";
   import { requestTaskAt } from "$lib/preview-tasks";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -503,19 +505,10 @@
     {#if showSafeZone}<SafeZoneOverlay />{/if}
     </div>
   </ScaledPreview>
-  <div class="playback-bar">
-    <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Pause" : "Putar video"} class={buttonVariants({ variant: "outline", size: "sm", class: "reels-play-toggle" })} on:click={toggle} disabled={!asset}>
-      <Icon name={playing ? 'pause' : 'play'} size={14} />
-    </button>
-    {#if isVideo}
-      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}>
-        <Icon name={$previewMuted ? 'volume-off' : 'volume'} size={14} />
-      </button>
-    {/if}
+  <PlaybackBar {playing} {time} {duration} min={range.start} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={seek}
+    note={isVideo && range.duration < sourceDuration - 0.05 ? `hasil ${clockLabel(range.duration)}` : ""} status={visible ? "Kartu terlihat" : "Kartu tersembunyi"}>
     <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
-    <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min={range.start} max={duration} step={1 / 30} value={time} on:input={e => seek(e.currentTarget.valueAsNumber)} /></label>
-    <output class="playback-bar__time" title={visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}>{time.toFixed(1)} / {Number(duration).toFixed(1)} dtk{#if isVideo && range.duration < sourceDuration - 0.05}{" · hasil "}{range.duration.toFixed(1)}{/if}<span class="sr-only"> · {visible ? 'Kartu terlihat' : 'Kartu tersembunyi'}</span></output>
-  </div>
+  </PlaybackBar>
   {#if asset && !validationIssue}
     <!-- The timeline: the card and the inserts as clips; scrubbing, moving and trimming write the same seconds the panels edit. -->
     <ReelsTimeline clips={timelineClips} {sourceDuration} range={isVideo ? range : null} {peaks} {peaksStep} {time} {selected} {playing}

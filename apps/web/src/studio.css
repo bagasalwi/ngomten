@@ -59,8 +59,9 @@
 .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--muted); color: var(--foreground); }
 
 /* Playback: one row under the canvas so a narrow preview column keeps its height. */
-.playback-bar { display: flex; min-width: 0; align-items: center; justify-content: center; gap: .4rem; }
-.playback-bar__range { display: flex; min-width: 4rem; flex: 1; align-items: center; }
+/* One row when it fits; in a narrow preview column the slider and the clock drop to a second row instead of sticking out. */
+.playback-bar { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
+.playback-bar__range { display: flex; min-width: 4rem; flex: 1 1 4rem; align-items: center; }
 .playback-bar__range input { width: 100%; min-height: 2.25rem; accent-color: var(--primary); cursor: pointer; }
 .playback-bar__time { flex-shrink: 0; color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 

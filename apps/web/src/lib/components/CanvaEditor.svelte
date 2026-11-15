@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PlaybackBar from "./PlaybackBar.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
@@ -2328,14 +2329,11 @@
         {#if showSafeZone && config.aspectRatio === "9:16"}<SafeZoneOverlay />{/if}
       </ScaledPreview>
       {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
-        <div class="classic-scrubber playback-bar">
-          <button type="button" on:click={togglePlayVideo} class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={isPlaying ? "Pause" : "Putar Video"} title={isPlaying ? "Pause" : "Putar video"}><Icon name={isPlaying ? "pause" : "play"} size={14} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
+        <PlaybackBar class="classic-scrubber" playing={isPlaying} time={classicTime} min={classicRange?.start ?? 0} duration={classicRange?.end || classicDuration || 1}
+          shownTime={Math.max(0, classicTime - (classicRange?.start ?? 0))} shownDuration={classicRange?.duration ?? classicDuration} seekDisabled={!classicDuration}
+          pending={classicDuration > 0 ? "" : "Memuat video…"} onToggle={togglePlayVideo} onSeek={seekClassic}>
           <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Awal video" title="Kembali ke awal video" on:click={() => seekClassic(classicRange?.start ?? 0)}><Icon name="refresh" size={14} /></button>
-          <label class="playback-bar__range"><span class="sr-only">Posisi playback</span><input aria-label="Posisi playback" type="range" min={classicRange?.start ?? 0} max={classicRange?.end || classicDuration || 1} step={1 / 30} value={classicTime} disabled={!classicDuration} on:input={e => seekClassic(e.currentTarget.valueAsNumber)} /></label>
-          <!-- Before the video's length is known it says so, not "0.0 / 0.0". -->
-          <output class="playback-bar__time" aria-live="polite">{#if classicDuration > 0}{Math.max(0, classicTime - (classicRange?.start ?? 0)).toFixed(1)} / {(classicRange?.duration ?? classicDuration).toFixed(1)} dtk{:else}Memuat video…{/if}</output>
-        </div>
+        </PlaybackBar>
         {#if classicRange}
           <!-- The timeline: the Video row with the kept part and the audio wave; its ends drag the cut. -->
           <ReelsTimeline clips={[]} sourceDuration={classicDuration} range={classicRange} peaks={classicPeaks} peaksStep={classicPeaksStep} time={classicTime} selected={null} playing={isPlaying}
