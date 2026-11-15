@@ -8,6 +8,8 @@
   import Icon from "./Icon.svelte";
   import RenderSnippet from "./RenderSnippet.svelte";
   import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
+  import { INLINE_EDIT_EVENT, matchField, type InlineEditTarget } from "$lib/inline-edit";
+  import InlineTextEditor from "./InlineTextEditor.svelte";
   import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
 
   type StudioTab = { id: string; label: string };
@@ -155,7 +157,8 @@
   onMount(() => {
     const root = element;
     root?.addEventListener("studio-task", onTaskRequest);
-    return () => { root?.removeEventListener("studio-task", onTaskRequest); sheetObserver?.disconnect(); bodyObserver?.disconnect(); cancelAnimationFrame(scanFrame); };
+    root?.addEventListener(INLINE_EDIT_EVENT, onInlineEdit);
+    return () => { root?.removeEventListener("studio-task", onTaskRequest); root?.removeEventListener(INLINE_EDIT_EVENT, onInlineEdit); sheetObserver?.disconnect(); bodyObserver?.disconnect(); cancelAnimationFrame(scanFrame); };
   });
   /** Phones: the open sheet's height, so the preview fills exactly the space above it. */
   let sheetHeight = 0;
@@ -326,6 +329,23 @@
       if (field && field.getClientRects().length) field.focus({ preventScroll: true });
     }));
   }
+  // Typing in place (inline-edit.ts): a double click on a text of the design opens a field on it,
+  // bound to the panel's own field for that text. The field is found by its text, in the open
+  // task first, so every template works without naming its fields.
+  type TextField = HTMLInputElement | HTMLTextAreaElement;
+  let inline: { target: InlineEditTarget; field: TextField } | null = null;
+  async function onInlineEdit(event: Event) {
+    const target = (event as CustomEvent<InlineEditTarget>).detail;
+    if (!target?.task || !inspectorBody) return;
+    // The clicks before the double click opened the task; make sure of it (a tap on a phone may not have).
+    if (present.includes(target.task) && (inTemplateView || taskView !== target.task)) { taskView = target.task; if (inTemplateView) leaveTemplateView(); }
+    await tick();
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const all = [...inspectorBody.querySelectorAll<TextField>("textarea, input[type=text], input:not([type])")].filter((item) => !item.disabled && !item.readOnly);
+    const pick = (fields: TextField[]) => fields[matchField(fields.map((item) => item.value), target.text)] ?? null;
+    const field = pick(all.filter((item) => item.closest("[data-task-match]"))) ?? pick(all);
+    inline = field ? { target, field } : null;
+  }
   let panelFlash = false;
   let flashTimer: ReturnType<typeof setTimeout>;
   let stageEl: HTMLElement;
@@ -429,6 +449,11 @@
       {/each}
     </nav>
 </section>
+{#if inline}
+  {#key inline}
+    <InlineTextEditor target={inline.target} field={inline.field} onclose={() => (inline = null)} />
+  {/key}
+{/if}
 
 <style>
   .studio { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }

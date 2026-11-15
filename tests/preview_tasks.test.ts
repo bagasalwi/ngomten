@@ -128,3 +128,81 @@ describe("click in the preview opens the panel task", () => {
     }
   });
 });
+
+describe("a double click on a text of the preview asks for typing in place", () => {
+  test("a sandboxed frame reports the text, where it is and how it is set", async () => {
+    const html = withPreviewTasks(`<!doctype html><html><head><title>t</title><style>body{margin:0}h1{margin:20px 0 0 30px;width:200px;font:700 40px/1.1 Arial;color:rgb(255,255,255);text-transform:uppercase;text-align:center}</style></head><body>
+      <h1>Judul <strong>tebal</strong></h1><div class="mk-footer">@akun</div></body></html>`);
+    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="width:400px;height:300px;border:0"></iframe>`);
+      await page.evaluate(([doc, type]: [string, string]) => {
+        (window as any).got = [];
+        addEventListener("message", (e) => { if (e.data?.type === type && e.data.edit) (window as any).got.push({ task: e.data.task, ...e.data.edit }); });
+        (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
+      }, [html, PREVIEW_TASK_MESSAGE]);
+      const frame = page.frameLocator("#f");
+      await frame.locator("strong").dblclick();
+      await frame.locator(".mk-footer").dblclick();
+      await page.waitForTimeout(200);
+      const got = await page.evaluate(() => (window as any).got);
+      // The footer is not a text to type in, but the frame only reports; the page decides (inlineTargetFromFrame).
+      expect(got.map((g: any) => g.task)).toEqual(["judul", "footer"]);
+      expect(got[0]).toMatchObject({ text: "JUDUL TEBAL", left: 30, top: 20, width: 200, fontSize: 40, fontWeight: "700", color: "rgb(255, 255, 255)", textAlign: "center", uppercase: true });
+      expect(got[0].lineHeight).toBeCloseTo(44, 0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test("reels frames: the second press of a double click on the card's title sends the text in page pixels; one press does not", async () => {
+    const entry = `${import.meta.dir}/.preview-tasks-inline.tmp.ts`;
+    await Bun.write(entry, `import { requestTaskAt } from "../apps/web/src/lib/preview-tasks"; (globalThis as any).requestTaskAt = requestTaskAt;`);
+    let bundle = "";
+    try {
+      const built = await Bun.build({ entrypoints: [entry], target: "browser", format: "iife", tsconfig: "apps/web/tsconfig.json" } as any);
+      expect(built.success).toBe(true);
+      bundle = await built.outputs[0].text();
+    } finally {
+      await Bun.file(entry).delete?.();
+    }
+    const brand = { ...EMPTY_BRAND, instagram: "mokultur" };
+    const config = resolveReelsCard({ headline: "Judul kartu", category: "Anime", source: "© Studio", showSource: true, footerType: "text", watermark: "@mokultur" }, brand);
+    const html = renderReelsCardHtml(config, "all", brandRenderAssets(brand), { hitTargets: true });
+    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+    try {
+      const page = await browser.newPage({ viewport: { width: 500, height: 800 } });
+      await page.setContent(`<div id="stage" style="position:absolute;left:20px;top:10px;width:1080px;height:1920px;transform:scale(.3333333333);transform-origin:top left"><iframe id="f" sandbox="allow-same-origin" style="width:1080px;height:1920px;border:0"></iframe></div>`);
+      await page.addScriptTag({ content: bundle });
+      await page.evaluate((doc: string) => new Promise<void>((done) => { const f = document.getElementById("f") as HTMLIFrameElement; f.onload = () => done(); f.srcdoc = doc; }), html);
+      const result = await page.evaluate(async () => {
+        const stage = document.getElementById("stage")!, f = document.getElementById("f") as HTMLIFrameElement;
+        const events: any[] = [];
+        stage.addEventListener("studio-inline-edit", (e) => { const d = (e as CustomEvent).detail; events.push({ task: d.task, text: d.text, left: d.left, top: d.top, width: d.width, fontSize: d.fontSize, again: !!d.read?.() }); });
+        const title = f.contentDocument!.querySelector('[data-preview-task="judul"]') as HTMLElement;
+        const r = title.getBoundingClientRect(), fr = f.getBoundingClientRect(), k = fr.width / f.offsetWidth;
+        const point = { clientX: fr.left + (r.left + r.width / 2) * k, clientY: fr.top + (r.top + r.height / 2) * k };
+        const press = (window as any).requestTaskAt;
+        press(stage, [f], point, "card");
+        const afterOne = events.length;
+        press(stage, [f], point, "card");
+        // A third press starts over: it is a single press again.
+        press(stage, [f], point, "card");
+        // The footer is not a text to type in.
+        const footer = f.contentDocument!.querySelector('[data-preview-task="footer"]') as HTMLElement, fr2 = footer.getBoundingClientRect();
+        const footPoint = { clientX: fr.left + (fr2.left + fr2.width / 2) * k, clientY: fr.top + (fr2.top + fr2.height / 2) * k };
+        press(stage, [f], footPoint, "card"); press(stage, [f], footPoint, "card");
+        return { afterOne, events, expected: { left: fr.left + r.left * k, width: r.width * k, fontSize: parseFloat(getComputedStyle(title).fontSize) * k } };
+      });
+      expect(result.afterOne).toBe(0);
+      expect(result.events.length).toBe(1);
+      expect(result.events[0]).toMatchObject({ task: "judul", text: "Judul kartu", again: true });
+      expect(result.events[0].left).toBeCloseTo(result.expected.left, 0);
+      expect(result.events[0].width).toBeCloseTo(result.expected.width, 0);
+      expect(result.events[0].fontSize).toBeCloseTo(result.expected.fontSize, 1);
+    } finally {
+      await browser.close();
+    }
+  });
+});

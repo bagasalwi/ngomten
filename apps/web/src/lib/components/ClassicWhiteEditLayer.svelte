@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { requestPartTask } from "$lib/editor-tasks";
+  import { requestPartTask, taskForPart } from "$lib/editor-tasks";
+  import { requestInlineEdit } from "$lib/inline-edit";
   import { onMount, createEventDispatcher } from "svelte";
   import { CLASSIC_WHITE_SIZES, classicWhiteMediaBox, type ClassicWhitePart } from "@mokusocial/template-engine";
   import { DRAG_THRESHOLD, nudgeStep, sizeClamp, sizeKeyDirection, union, type Box } from "$lib/element-edit";
@@ -84,6 +85,25 @@
     if (moved) dispatch("change", { ...config, ...next });
   }
   /** A press on the video that did not drag plays or pauses it, as the canvas always did. */
+  /**
+   * A double click on a text (badge, title, source): typing in place, on the element the design
+   * draws in the page. The text is found by where the click was, not by what it landed on: after
+   * the first click the text is selected and a resize handle may sit under the pointer.
+   */
+  function typeInPlace(event: MouseEvent) {
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const k = 1080 / rect.width, x = (event.clientX - rect.left) * k, y = (event.clientY - rect.top) * k, reach = 24;
+    // The text the click is in, else the nearest one within reach (the three sit close together).
+    let part: ClassicWhitePart | null = null, nearest = reach;
+    for (const name of ["headline", "badge", "source"] as ClassicWhitePart[]) {
+      const box = boxFor(name);
+      if (!box) continue;
+      const away = Math.hypot(Math.max(box.left - x, 0, x - box.left - box.width), Math.max(box.top - y, 0, y - box.top - box.height));
+      if (away < nearest || (away === 0 && nearest > 0)) { part = name; nearest = away; }
+    }
+    if (part) requestInlineEdit(stage, stage.parentElement?.querySelector<HTMLElement>(`[data-cw-part="${part}"]`), taskForPart(part));
+  }
   function click(part: ClassicWhitePart) {
     if (part === "media" && !dragged) dispatch("activate");
     dragged = false;
@@ -148,6 +168,7 @@
     // Clicking the canvas outside every element clears the selection.
     const outside = (event: PointerEvent) => { if (!stage.contains(event.target as Node)) select(null); };
     root.addEventListener("pointerdown", outside);
+    stage.addEventListener("dblclick", typeInPlace);
     document.fonts?.ready.then(scheduleMeasure);
     scheduleMeasure();
     return () => {
@@ -155,6 +176,7 @@
       resized.disconnect();
       root.removeEventListener("load", scheduleMeasure, true);
       root.removeEventListener("pointerdown", outside);
+      stage?.removeEventListener("dblclick", typeInPlace);
       cancelAnimationFrame(frame);
       classicWhiteSelection.set(null);
     };
