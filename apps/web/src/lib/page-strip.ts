@@ -8,7 +8,9 @@ export type PageEdit =
   | { kind: "page"; slideId: string; content: Record<string, any>; styleOverrides: Record<string, any> }
   | { kind: "order"; slideIds: string[] }
   | { kind: "removed"; page: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }; oldId: string; afterId: string; done?: boolean }
-  | { kind: "added"; slideId: string };
+  | { kind: "added"; slideId: string }
+  /** Several steps done as one (several pages removed or duplicated together), in the order they were done. */
+  | { kind: "batch"; steps: PageEdit[] };
 
 /** The ids with the page at `from` moved to place `to` (its place in the new order); the same array when nothing moves. */
 export function movePage(ids: string[], from: number, to: number): string[] {
@@ -39,4 +41,21 @@ export function orderToRestore(wanted: string[], existing: string[], aliases: Re
   const here = new Set(existing);
   const first = [...new Set(wanted.map((id) => resolvePageId(aliases, id)).filter((id) => here.has(id)))];
   return [...first, ...existing.filter((id) => !first.includes(id))];
+}
+
+/**
+ * The pages picked after a click on page `id`: alone ("one"), added or taken out ("toggle", Ctrl
+ * or ⌘ + click; the last one stays), or everything from the page clicked before (`anchor`) to this
+ * one ("range", Shift + click). The selection keeps the strip's order.
+ */
+export function pickPages(selection: string[], ids: string[], id: string, anchor: string, mode: "one" | "toggle" | "range"): { selection: string[]; anchor: string } {
+  const inOrder = (picked: Iterable<string>) => { const set = new Set(picked); return ids.filter((item) => set.has(item)); };
+  if (mode === "toggle") {
+    const has = selection.includes(id);
+    const next = has ? selection.filter((item) => item !== id) : [...selection, id];
+    return { selection: inOrder(next.length ? next : [id]), anchor: id };
+  }
+  const from = ids.indexOf(anchor), to = ids.indexOf(id);
+  if (mode === "range" && from >= 0 && to >= 0) return { selection: ids.slice(Math.min(from, to), Math.max(from, to) + 1), anchor };
+  return { selection: [id], anchor: id };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dropIndex, movePage, orderToRestore, resolvePageId } from "../apps/web/src/lib/page-strip";
+import { dropIndex, movePage, orderToRestore, pickPages, resolvePageId } from "../apps/web/src/lib/page-strip";
 
 const cards = [0, 1, 2, 3].map((i) => ({ left: i * 110, width: 100 })); // middles at 50, 160, 270, 380
 
@@ -44,5 +44,26 @@ describe("the page strip: undo after pages came and went", () => {
     expect(orderToRestore(["c", "a", "b"], ["a", "b", "c"], new Map())).toEqual(["c", "a", "b"]);
     expect(orderToRestore(["c", "gone", "a"], ["a", "x", "c"], new Map())).toEqual(["c", "a", "x"]);
     expect(orderToRestore(["old", "a"], ["a", "new"], new Map([["old", "new"]]))).toEqual(["new", "a"]);
+  });
+});
+
+describe("the page strip: picking several pages", () => {
+  const ids = ["a", "b", "c", "d", "e"];
+  test("a plain click picks that page alone", () => {
+    expect(pickPages(["a", "c"], ids, "d", "a", "one")).toEqual({ selection: ["d"], anchor: "d" });
+  });
+  test("Ctrl + click adds a page, in the strip's order, and takes it out again", () => {
+    expect(pickPages(["c"], ids, "a", "c", "toggle")).toEqual({ selection: ["a", "c"], anchor: "a" });
+    expect(pickPages(["a", "c"], ids, "a", "a", "toggle")).toEqual({ selection: ["c"], anchor: "a" });
+  });
+  test("the last picked page cannot be taken out: one page is always open", () => {
+    expect(pickPages(["c"], ids, "c", "c", "toggle").selection).toEqual(["c"]);
+  });
+  test("Shift + click picks everything from the last clicked page to this one, either way", () => {
+    expect(pickPages(["b"], ids, "d", "b", "range")).toEqual({ selection: ["b", "c", "d"], anchor: "b" });
+    expect(pickPages(["d"], ids, "b", "d", "range")).toEqual({ selection: ["b", "c", "d"], anchor: "d" });
+  });
+  test("a range from a page that is gone starts at the clicked page", () => {
+    expect(pickPages(["x"], ids, "c", "x", "range")).toEqual({ selection: ["c"], anchor: "c" });
   });
 });

@@ -36,7 +36,7 @@
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
-  import { dropIndex, movePage, orderToRestore, resolvePageId, type PageEdit } from "$lib/page-strip";
+  import { dropIndex, movePage, orderToRestore, pickPages, resolvePageId, type PageEdit } from "$lib/page-strip";
   import { pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
@@ -371,13 +371,13 @@
     lastKnown.set(slideId, after);
   }
   async function applyHistory(direction: "undo" | "redo") {
-    // What the step leaves behind for the other direction: the state it replaces.
-    let counterpart: PageEdit | undefined;
+    // What the step leaves behind for the other direction: the state it replaces. For the pages
+    // themselves that is known only once the step is done, so it is filled in afterwards.
+    const back: Extract<PageEdit, { kind: "batch" }> = { kind: "batch", steps: [] };
     const currentFor = (target: PageEdit): PageEdit => {
-      if (target.kind === "order") counterpart = { kind: "order", slideIds: orderNow() };
-      else if (target.kind === "removed") counterpart = { kind: "added", slideId: "" }; // its id is known once the page is back
-      else { const slide = pageNow(target.slideId); counterpart = !slide ? target : target.kind === "added" ? removedEntry(slide) : { kind: "page", ...snapshotOf(slide) }; }
-      return counterpart;
+      if (target.kind !== "page") return back;
+      const slide = pageNow(target.slideId);
+      return slide ? { kind: "page", ...snapshotOf(slide) } : target;
     };
     const target = direction === "undo" ? history.undo(currentFor) : history.redo(currentFor);
     if (!target) return;
@@ -385,17 +385,10 @@
       applyingHistory = true;
       try {
         await slideContentSave;
-        if (target.kind === "order") await saveOrder(orderToRestore(target.slideIds, orderNow(), pageAliases));
-        else if (target.kind === "removed") {
-          // Already brought back from the notice: this step is spent, take the one before it.
-          if (target.done) { applyingHistory = false; await applyHistory(direction); return; }
-          const id = await restoreSlide(target.page, resolvePageId(pageAliases, target.afterId));
-          if (id) { pageAliases.set(target.oldId, id); if (counterpart?.kind === "added") counterpart.slideId = id; selectedSlideId = id; }
-        } else {
-          const slide = pageNow(target.slideId);
-          if (!slide) toast.info("Halaman itu sudah dihapus.");
-          else if (currentSlides.length > 1) await removeSlide(slide.id);
-        }
+        const undone = await applyPageStep(target);
+        if (undone) back.steps.push(undone);
+        // Already brought back from the notice: this step is spent, take the one before it.
+        else { applyingHistory = false; await applyHistory(direction); return; }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
       } finally {
@@ -424,6 +417,37 @@
     } finally {
       applyingHistory = false;
     }
+  }
+
+  /** Does one step on the pages themselves and returns the step that takes it back (null: nothing was left to do). */
+  async function applyPageStep(target: PageEdit): Promise<PageEdit | null> {
+    if (target.kind === "batch") {
+      // Several steps done as one go back last first.
+      const steps: PageEdit[] = [];
+      for (const step of [...target.steps].reverse()) { const undone = await applyPageStep(step); if (undone) steps.push(undone); await tick(); }
+      return steps.length ? { kind: "batch", steps } : null;
+    }
+    if (target.kind === "order") {
+      const now = orderNow();
+      await saveOrder(orderToRestore(target.slideIds, now, pageAliases));
+      return { kind: "order", slideIds: now };
+    }
+    if (target.kind === "removed") {
+      if (target.done) return null;
+      const id = await restoreSlide(target.page, resolvePageId(pageAliases, target.afterId));
+      if (!id) return null;
+      pageAliases.set(target.oldId, id);
+      selectedSlideId = id;
+      return { kind: "added", slideId: id };
+    }
+    if (target.kind === "added") {
+      const slide = pageNow(target.slideId);
+      if (!slide || currentSlides.length <= 1) return null;
+      const entry = removedEntry(slide);
+      await removeSlide(slide.id);
+      return entry;
+    }
+    return null;
   }
 
   /** Keys on the editor (not in a field or a dialog): ← → change page, Ctrl+Z / Ctrl+Shift+Z undo / redo, Ctrl+D duplicates. */
@@ -744,13 +768,89 @@
     }
     await invalidateAll();
   }
-  /** Urungkan in the notice of a delete: the same step as Ctrl + Z while it is the last one, else only this page comes back. */
-  async function undoRemoval(entry: Extract<PageEdit, { kind: "removed" }>) {
-    if (entry.done) return;
+  /** Urungkan in the notice of a delete: the same step as Ctrl + Z while it is the last one, else only these pages come back. */
+  async function undoRemoval(entry: PageEdit) {
     if (history.peek() === entry) { await applyHistory("undo"); return; }
-    entry.done = true;
-    const id = await restoreSlide(entry.page, resolvePageId(pageAliases, entry.afterId));
-    if (id) { pageAliases.set(entry.oldId, id); selectedSlideId = id; }
+    const removed = (entry.kind === "batch" ? [...entry.steps].reverse() : [entry]).filter((step): step is Extract<PageEdit, { kind: "removed" }> => step.kind === "removed" && !step.done);
+    for (const step of removed) {
+      step.done = true;
+      const id = await restoreSlide(step.page, resolvePageId(pageAliases, step.afterId));
+      if (id) { pageAliases.set(step.oldId, id); selectedSlideId = id; }
+      await tick();
+    }
+  }
+
+  // Several pages picked in the strip (Ctrl or Shift + click): duplicate or delete them together.
+  let pickedIds: string[] = [];
+  let pickAnchor = "";
+  $: {
+    const here = new Set(currentSlides.map((slide: any) => slide.id));
+    const kept = pickedIds.filter((id) => here.has(id));
+    // The open page is always among the picked ones; opening another page some other way starts over.
+    const next = selectedSlideId && !kept.includes(selectedSlideId) ? [selectedSlideId] : kept;
+    if (next.length !== pickedIds.length || next.some((id, index) => id !== pickedIds[index])) pickedIds = next;
+  }
+  function pickPage(event: MouseEvent, id: string) {
+    const mode = singlePage ? "one" : event.shiftKey ? "range" : event.ctrlKey || event.metaKey ? "toggle" : "one";
+    const next = pickPages(pickedIds.length ? pickedIds : [selectedSlideId], orderNow(), id, pickAnchor || selectedSlideId, mode);
+    pickedIds = next.selection;
+    pickAnchor = next.anchor;
+    selectedSlideId = next.selection.includes(id) ? id : next.selection.includes(selectedSlideId) ? selectedSlideId : next.selection[0];
+  }
+  let pickBusy = false;
+  async function deletePicked() {
+    const ids = orderNow().filter((id) => pickedIds.includes(id));
+    if (pickBusy || ids.length < 2 || ids.length >= currentSlides.length) return;
+    pickBusy = true;
+    const steps: PageEdit[] = [];
+    try {
+      await slideContentSave;
+      for (const id of ids) {
+        const slide = currentSlides.find((item: any) => item.id === id);
+        if (!slide) continue;
+        // Taken where the page is now, after the ones before it went: undo puts them back last first.
+        const entry = removedEntry(slide);
+        await removeSlide(id);
+        steps.push(entry);
+        await tick();
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.");
+    } finally {
+      pickBusy = false;
+    }
+    if (!steps.length) return;
+    const entry: PageEdit = { kind: "batch", steps };
+    history.record(entry, true);
+    toast(`${steps.length} halaman dihapus`, { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
+  }
+  async function duplicatePicked() {
+    const ids = orderNow().filter((id) => pickedIds.includes(id));
+    if (pickBusy || ids.length < 2) return;
+    pickBusy = true;
+    const steps: PageEdit[] = [];
+    try {
+      await slideContentSave;
+      for (const id of ids) {
+        const res = await send(`/api/slides/${id}/duplicate`, { method: "POST" });
+        if (!res.ok) throw new Error("Halaman gagal diduplikat. Coba lagi.");
+        const { slide } = await res.json();
+        steps.push({ kind: "added", slideId: slide.id });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Halaman gagal diduplikat. Coba lagi.");
+    } finally {
+      await invalidateAll();
+      pickBusy = false;
+    }
+    if (!steps.length) return;
+    history.record({ kind: "batch", steps }, true);
+    await tick();
+    const made = steps.map((step) => (step.kind === "added" ? step.slideId : "")).filter(Boolean);
+    pickedIds = made;
+    pickAnchor = made[0];
+    selectedSlideId = made[0];
+    toast(`${made.length} halaman diduplikat`);
   }
 
   /** The page is added again after the page it followed (or first); its new id, or "" when it could not be. */
@@ -1536,11 +1636,19 @@
 
   <svelte:fragment slot="filmstrip">
     <div class="carousel-filmstrip" aria-label={isComposition ? "Komposisi" : `Halaman carousel (${currentSlides.length})`}>
+      {#if pickedIds.length > 1}
+        <div class="carousel-pick-bar" role="group" aria-label="Halaman yang dipilih" data-testid="page-pick-bar">
+          <span class="carousel-pick-bar__count" role="status">{pickedIds.length} halaman dipilih</span>
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pickBusy} on:click={duplicatePicked}><Icon name="copy" size={14} />Duplikat</button>
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pickBusy || pickedIds.length >= currentSlides.length} title={pickedIds.length >= currentSlides.length ? "Sisakan satu halaman" : undefined} on:click={deletePicked}><Icon name="trash" size={14} />Hapus</button>
+          <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => { pickedIds = [selectedSlideId]; pickAnchor = selectedSlideId; }}>Batal</button>
+        </div>
+      {/if}
       <div bind:this={stripList} class="carousel-slide-list" class:is-sorting={stripDrag?.moved} role="list" data-in-view-root on:dragstart|preventDefault>
         {#each currentSlides as s, idx (s.id)}
-          <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} class:is-dragging={stripDrag?.moved && stripDrag.from === idx} role="listitem" data-testid="page-card">
-            <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} title={singlePage || currentSlides.length < 2 ? undefined : "Seret untuk memindahkan halaman (atau Alt + ← →)"}
-              on:click={() => (selectedSlideId = s.id)} on:pointerdown={(e) => startStripDrag(e, idx)} on:pointermove={moveStripDrag} on:pointerup={endStripDrag} on:pointercancel={endStripDrag} on:keydown={(e) => stripKey(e, idx)}>
+          <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} class:is-picked={pickedIds.length > 1 && pickedIds.includes(s.id)} class:is-dragging={stripDrag?.moved && stripDrag.from === idx} role="listitem" data-testid="page-card">
+            <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} title={singlePage || currentSlides.length < 2 ? undefined : "Seret untuk memindahkan (atau Alt + ← →). Ctrl + klik atau Shift + klik untuk memilih beberapa halaman."}
+              on:click={(e) => pickPage(e, s.id)} on:pointerdown={(e) => startStripDrag(e, idx)} on:pointermove={moveStripDrag} on:pointerup={endStripDrag} on:pointercancel={endStripDrag} on:keydown={(e) => stripKey(e, idx)}>
               <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio} use:inView={{ onChange: (visible) => setThumbVisible(s.id, visible) }}>
                 {#if design && $thumbUrls.get(s.id)}
                   <img src={$thumbUrls.get(s.id)} alt="" class="carousel-thumbnail-image" />
@@ -2120,6 +2228,10 @@
   .carousel-slide-list { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(4.25rem, 22%, 6.5rem); gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
   .carousel-slide-card { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); scroll-snap-align: start; }
   .carousel-slide-card.is-selected { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
+  /* Several pages picked: each has a ring; the bar above the strip acts on all of them. */
+  .carousel-slide-card.is-picked { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 2px color-mix(in oklab, var(--primary) 25%, transparent); }
+  .carousel-pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-bottom: .5rem; padding: .375rem .5rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); }
+  .carousel-pick-bar__count { flex: 1; min-width: 6rem; font-size: .8125rem; font-weight: 600; }
   /* A page being dragged to a new place: it fades where it was, a line shows where it lands. */
   .carousel-slide-list { position: relative; }
   .carousel-slide-list.is-sorting { cursor: grabbing; scroll-snap-type: none; user-select: none; }
