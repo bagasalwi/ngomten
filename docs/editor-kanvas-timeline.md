@@ -253,6 +253,15 @@ file yang diunggah, dan volume musik turun otomatis saat ada suara bicara.
 Strip halaman: seret untuk mengurutkan, pilih beberapa, salin dan tempel gaya, terapkan ke semua
 dengan Urungkan. Ctrl+Z mencakup tambah, hapus, dan urut halaman.
 
+Status (15 November 2026):
+
+| Bagian | Isi | Status |
+|---|---|---|
+| 8a | Seret halaman di strip ke tempat baru (mouse atau pena; garis menunjukkan tempat jatuhnya; strip bergulir di ujung), Alt + ← → pada halaman yang difokuskan. Ctrl+Z dan Ctrl+Shift+Z mencakup urutan halaman, halaman yang ditambah atau diduplikat, dan halaman yang dihapus (kembali di tempatnya, dengan teks, gambar, dan gayanya) | Selesai |
+| 8b | Pilih beberapa halaman (Ctrl atau Shift + klik), lalu hapus atau duplikat sekaligus | Belum |
+| 8c | Salin gaya dari satu halaman dan tempel ke halaman lain; "Terapkan ke semua" dengan Urungkan di semua template | Belum |
+| Catatan | Di layar sentuh, seret jari menggulir strip; halaman dipindah dengan tombol ‹ › | |
+
 ### Tahap 9. Preset dan pemilih warna (S) · audit 26, 29
 
 Gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan, dan panduan

@@ -1,0 +1,42 @@
+/**
+ * The page strip of the photo editor: moving pages by dragging, and what undo needs once pages
+ * can come and go (a page that was deleted and brought back has a new id).
+ */
+
+/** One step of the photo editor's history: a page's text and look, the pages' order, a page that was removed, or one that was added. */
+export type PageEdit =
+  | { kind: "page"; slideId: string; content: Record<string, any>; styleOverrides: Record<string, any> }
+  | { kind: "order"; slideIds: string[] }
+  | { kind: "removed"; page: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }; oldId: string; afterId: string; done?: boolean }
+  | { kind: "added"; slideId: string };
+
+/** The ids with the page at `from` moved to place `to` (its place in the new order); the same array when nothing moves. */
+export function movePage(ids: string[], from: number, to: number): string[] {
+  if (from < 0 || from >= ids.length) return ids;
+  const target = Math.max(0, Math.min(ids.length - 1, to));
+  if (target === from) return ids;
+  const next = ids.filter((_, index) => index !== from);
+  next.splice(target, 0, ids[from]);
+  return next;
+}
+
+/** The place the page at `from` lands when dropped with the pointer at `x`: after every other page whose middle the pointer has passed. */
+export function dropIndex(cards: ReadonlyArray<{ left: number; width: number }>, x: number, from: number): number {
+  let index = 0;
+  cards.forEach((card, i) => { if (i !== from && card.left + card.width / 2 < x) index += 1; });
+  return index;
+}
+
+/** The id a page answers to now (after being deleted and brought back, perhaps more than once). */
+export function resolvePageId(aliases: ReadonlyMap<string, string>, id: string): string {
+  let current = id;
+  for (let hops = 0; hops < 50 && aliases.has(current); hops++) current = aliases.get(current)!;
+  return current;
+}
+
+/** An earlier order, for the pages there are now: those of the earlier order first, in that order, then the pages added since. */
+export function orderToRestore(wanted: string[], existing: string[], aliases: ReadonlyMap<string, string>): string[] {
+  const here = new Set(existing);
+  const first = [...new Set(wanted.map((id) => resolvePageId(aliases, id)).filter((id) => here.has(id)))];
+  return [...first, ...existing.filter((id) => !first.includes(id))];
+}

@@ -16,18 +16,24 @@ export class EditHistory<T> {
 
   constructor(private readonly limit = 100, private readonly coalesceMs = 800) {}
 
-  /** The state before a change. Within `coalesceMs` of the last record the earlier point stands. */
-  record(previous: T): void {
+  /**
+   * The state before a change. Within `coalesceMs` of the last record the earlier point stands
+   * (typing). `separate` makes a point of its own whatever the timing, and the change after it
+   * starts a new one too: for steps of another kind (the pages' order, a page added or removed).
+   */
+  record(previous: T, separate = false): void {
     const now = Date.now();
-    const coalesce = this.past.length > 0 && now - this.lastRecordedAt < this.coalesceMs;
+    const coalesce = !separate && this.past.length > 0 && now - this.lastRecordedAt < this.coalesceMs;
     if (!coalesce) {
       this.past.push(previous);
       if (this.past.length > this.limit) this.past.shift();
     }
     this.future = [];
-    this.lastRecordedAt = now;
+    this.lastRecordedAt = separate ? 0 : now;
     this.publish();
   }
+  /** The last undo point, without undoing. */
+  peek(): T | undefined { return this.past[this.past.length - 1]; }
   undo(currentFor: (target: T) => T): T | undefined {
     const target = this.past.pop();
     if (target === undefined) return undefined;

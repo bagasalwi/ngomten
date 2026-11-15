@@ -36,6 +36,8 @@
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
+  import { dropIndex, movePage, orderToRestore, resolvePageId, type PageEdit } from "$lib/page-strip";
+  import { pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
@@ -337,9 +339,19 @@
     if (next) selectedSlideId = next.id;
   }
 
-  // --- Undo / redo: one history across the pages of this output (texts, photos, page styles) ---
+  // --- Undo / redo: one history across the pages of this output (texts, photos, page styles, and
+  // the pages themselves: their order, a page added, a page removed; page-strip.ts) ---
   type PageSnapshot = { slideId: string; content: Record<string, any>; styleOverrides: Record<string, any> };
-  const history = new EditHistory<PageSnapshot>();
+  const history = new EditHistory<PageEdit>();
+  /** A page that was removed and brought back has a new id: its older undo points find it here. */
+  const pageAliases = new Map<string, string>();
+  const pageNow = (id: string) => currentSlides.find((item: any) => item.id === resolvePageId(pageAliases, id));
+  const orderNow = (): string[] => currentSlides.map((slide: any) => slide.id);
+  /** What undo needs to bring a page back: its kind, text, look and the page it follows. */
+  const removedEntry = (slide: any): Extract<PageEdit, { kind: "removed" }> => {
+    const index = currentSlides.findIndex((item: any) => item.id === slide.id);
+    return { kind: "removed", page: { templateSlideType: slide.templateSlideType, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides) }, oldId: slide.id, afterId: index > 0 ? currentSlides[index - 1].id : "" };
+  };
   const historyState = history.state;
   const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value ?? {}));
   const snapshotOf = (slide: any): PageSnapshot => ({ slideId: slide.id, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides) });
@@ -347,7 +359,7 @@
   const lastKnown = new Map<string, PageSnapshot>();
   let applyingHistory = false;
   let historyOutput = "";
-  $: if ((output?.id || "") !== historyOutput) { historyOutput = output?.id || ""; history.clear(); lastKnown.clear(); }
+  $: if ((output?.id || "") !== historyOutput) { historyOutput = output?.id || ""; history.clear(); lastKnown.clear(); pageAliases.clear(); }
   $: if (currentSlide && !lastKnown.has(currentSlide.id)) lastKnown.set(currentSlide.id, snapshotOf(currentSlide));
   /** Called with a page's new state once it is saved: the previous one becomes an undo point. */
   function trackPage(slideId: string, next: { content?: Record<string, any>; styleOverrides?: Record<string, any> }) {
@@ -355,14 +367,43 @@
     if (!slide) return;
     const before = lastKnown.get(slideId) ?? snapshotOf(slide);
     const after: PageSnapshot = { slideId, content: next.content ? clone(next.content) : before.content, styleOverrides: next.styleOverrides ? clone(next.styleOverrides) : before.styleOverrides };
-    if (!applyingHistory && JSON.stringify(before) !== JSON.stringify(after)) history.record(before);
+    if (!applyingHistory && JSON.stringify(before) !== JSON.stringify(after)) history.record({ kind: "page", ...before });
     lastKnown.set(slideId, after);
   }
   async function applyHistory(direction: "undo" | "redo") {
-    const currentFor = (target: PageSnapshot) => { const slide = currentSlides.find((item: any) => item.id === target.slideId); return slide ? snapshotOf(slide) : target; };
+    // What the step leaves behind for the other direction: the state it replaces.
+    let counterpart: PageEdit | undefined;
+    const currentFor = (target: PageEdit): PageEdit => {
+      if (target.kind === "order") counterpart = { kind: "order", slideIds: orderNow() };
+      else if (target.kind === "removed") counterpart = { kind: "added", slideId: "" }; // its id is known once the page is back
+      else { const slide = pageNow(target.slideId); counterpart = !slide ? target : target.kind === "added" ? removedEntry(slide) : { kind: "page", ...snapshotOf(slide) }; }
+      return counterpart;
+    };
     const target = direction === "undo" ? history.undo(currentFor) : history.redo(currentFor);
     if (!target) return;
-    const slide = currentSlides.find((item: any) => item.id === target.slideId);
+    if (target.kind !== "page") {
+      applyingHistory = true;
+      try {
+        await slideContentSave;
+        if (target.kind === "order") await saveOrder(orderToRestore(target.slideIds, orderNow(), pageAliases));
+        else if (target.kind === "removed") {
+          // Already brought back from the notice: this step is spent, take the one before it.
+          if (target.done) { applyingHistory = false; await applyHistory(direction); return; }
+          const id = await restoreSlide(target.page, resolvePageId(pageAliases, target.afterId));
+          if (id) { pageAliases.set(target.oldId, id); if (counterpart?.kind === "added") counterpart.slideId = id; selectedSlideId = id; }
+        } else {
+          const slide = pageNow(target.slideId);
+          if (!slide) toast.info("Halaman itu sudah dihapus.");
+          else if (currentSlides.length > 1) await removeSlide(slide.id);
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
+      } finally {
+        applyingHistory = false;
+      }
+      return;
+    }
+    const slide = pageNow(target.slideId);
     if (!slide) { toast.info("Halaman itu sudah dihapus."); return; }
     applyingHistory = true;
     try {
@@ -654,6 +695,7 @@
       addSlideOpen = false;
       await invalidateAll();
       selectedSlideId = slide.id;
+      history.record({ kind: "added", slideId: slide.id }, true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Halaman belum bisa ditambahkan. Coba lagi.");
     } finally {
@@ -667,6 +709,7 @@
       const { slide } = await res.json();
       await invalidateAll();
       selectedSlideId = slide.id;
+      history.record({ kind: "added", slideId: slide.id }, true);
     }
   }
 
@@ -675,21 +718,16 @@
     if (deletingSlideId || currentSlides.length <= 1) return;
     const index = currentSlides.findIndex((slide: any) => slide.id === slideId);
     if (index < 0) return;
-    // Undo over confirm (DESIGN.md, Destructive actions): the page goes at once and the toast's
-    // Urungkan brings it back where it was, with its text, pictures and look.
-    const removed = { templateSlideType: currentSlides[index].templateSlideType, content: { ...(currentSlides[index].content || {}) }, styleOverrides: { ...(currentSlides[index].styleOverrides || {}) } };
-    const previousId = index > 0 ? currentSlides[index - 1].id : "";
+    // Undo over confirm (DESIGN.md, Destructive actions): the page goes at once; Ctrl + Z or the
+    // notice's Urungkan brings it back where it was, with its text, pictures and look.
+    const entry = removedEntry(currentSlides[index]);
     deletingSlideId = slideId;
     notice = "";
     try {
       await slideContentSave;
-      const res = await send(`/api/slides/${slideId}`, { method: "DELETE" });
-      if (!res.ok) {
-        const result = await res.json().catch(() => ({}));
-        throw new Error(result.error || "Halaman gagal dihapus. Coba lagi.");
-      }
-      await invalidateAll();
-      toast(`Halaman ${index + 1} dihapus`, { action: { label: "Urungkan", onClick: () => { void restoreSlide(removed, previousId); } } });
+      await removeSlide(slideId);
+      history.record(entry, true);
+      toast(`Halaman ${index + 1} dihapus`, { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
     } catch (error) {
       notice = error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.";
     } finally {
@@ -697,8 +735,26 @@
     }
   }
 
-  /** Urungkan after a delete: the page is added again after the page it followed (or first). */
-  async function restoreSlide(removed: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }, previousId: string) {
+  /** Removes a page and shows the pages that are left. */
+  async function removeSlide(slideId: string) {
+    const res = await send(`/api/slides/${slideId}`, { method: "DELETE" });
+    if (!res.ok) {
+      const result = await res.json().catch(() => ({}));
+      throw new Error(result.error || "Halaman gagal dihapus. Coba lagi.");
+    }
+    await invalidateAll();
+  }
+  /** Urungkan in the notice of a delete: the same step as Ctrl + Z while it is the last one, else only this page comes back. */
+  async function undoRemoval(entry: Extract<PageEdit, { kind: "removed" }>) {
+    if (entry.done) return;
+    if (history.peek() === entry) { await applyHistory("undo"); return; }
+    entry.done = true;
+    const id = await restoreSlide(entry.page, resolvePageId(pageAliases, entry.afterId));
+    if (id) { pageAliases.set(entry.oldId, id); selectedSlideId = id; }
+  }
+
+  /** The page is added again after the page it followed (or first); its new id, or "" when it could not be. */
+  async function restoreSlide(removed: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }, previousId: string): Promise<string> {
     const json = { "Content-Type": "application/json" };
     try {
       const response = await send(`/api/outputs/${output.id}/slides`, { method: "POST", headers: json, body: JSON.stringify({ templateSlideType: removed.templateSlideType, content: removed.content, ...(previousId ? { insertAfterSlideId: previousId } : {}) }) });
@@ -711,8 +767,10 @@
       }
       await invalidateAll();
       toast("Halaman dikembalikan.");
+      return payload.slide.id as string;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Halaman tidak bisa dikembalikan.");
+      return "";
     }
   }
 
@@ -726,17 +784,63 @@
     if (next.size) data = { ...data, slides: (data.slides || []).map((slide: any) => (next.has(slide.id) ? { ...slide, styleOverrides: next.get(slide.id) } : slide)) };
   }
 
-  async function handleMoveSlide(index: number, direction: "up" | "down") {
-    const newSlides = [...currentSlides];
-    const targetIdx = direction === "up" ? index - 1 : index + 1;
-    if (targetIdx < 0 || targetIdx >= newSlides.length) return;
-    [newSlides[index], newSlides[targetIdx]] = [newSlides[targetIdx], newSlides[index]];
-    await send(`/api/outputs/${output.id}/slides/reorder`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slideIds: newSlides.map((s: any) => s.id) }),
-    });
+  /** Shows the pages in this order at once, then saves it. */
+  async function saveOrder(ids: string[]) {
+    const place = new Map(ids.map((id, index) => [id, index + 1]));
+    data = { ...data, slides: (data.slides || []).map((slide: any) => (place.has(slide.id) ? { ...slide, position: place.get(slide.id) } : slide)) };
+    const response = await send(`/api/outputs/${output.id}/slides/reorder`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slideIds: ids }) });
     await invalidateAll();
+    if (!response.ok) throw new Error("Urutan halaman gagal disimpan. Coba lagi.");
+  }
+  /** A new order of the pages (a drag in the strip, the move buttons): one undo step. */
+  async function reorderSlides(ids: string[]) {
+    const before = orderNow();
+    if (ids.length !== before.length || ids.join("\n") === before.join("\n")) return;
+    history.record({ kind: "order", slideIds: before }, true);
+    try {
+      await slideContentSave;
+      await saveOrder(ids);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Urutan halaman gagal disimpan. Coba lagi.");
+    }
+  }
+  const handleMoveSlide = (index: number, direction: "up" | "down") => reorderSlides(movePage(orderNow(), index, direction === "up" ? index - 1 : index + 1));
+
+  // The strip: a page is dragged to its new place with a mouse or a pen (a finger scrolls the
+  // strip; the ‹ › buttons above the preview move a page there), or moved with Alt + ← →.
+  let stripList: HTMLDivElement;
+  let stripDrag: Pressed<{ from: number; to: number; mark: number }> | null = null;
+  function startStripDrag(event: PointerEvent, index: number) {
+    if (event.button !== 0 || event.pointerType === "touch" || singlePage || currentSlides.length < 2 || !stripList) return;
+    // No preventDefault: the press still focuses the page's button, and a press that does not travel is a click.
+    stripDrag = pressStart({ pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, currentTarget: event.currentTarget }, stripList, { from: index, to: index, mark: 0 }, stripList.getBoundingClientRect().width);
+  }
+  function moveStripDrag(event: PointerEvent) {
+    if (!stripDrag || !pressTravel(stripDrag, event)) return;
+    const bounds = stripList.getBoundingClientRect();
+    // Near an end the strip scrolls on, so a page can go further than what is in view.
+    if (event.clientX < bounds.left + 32) stripList.scrollLeft -= 14;
+    else if (event.clientX > bounds.right - 32) stripList.scrollLeft += 14;
+    const cards = Array.from(stripList.querySelectorAll<HTMLElement>(".carousel-slide-card")).map((card) => { const rect = card.getBoundingClientRect(); return { left: rect.left, width: rect.width }; });
+    const to = dropIndex(cards, event.clientX, stripDrag.from);
+    const others = cards.filter((_, index) => index !== stripDrag!.from);
+    const gap = cards.length > 1 ? Math.max(0, cards[1].left - cards[0].left - cards[0].width) : 0;
+    const edge = to < others.length ? others[to].left - gap / 2 : others[others.length - 1].left + others[others.length - 1].width + gap / 2;
+    stripDrag = { ...stripDrag, to, mark: edge - bounds.left + stripList.scrollLeft };
+  }
+  function endStripDrag(event: PointerEvent) {
+    if (!stripDrag || event.pointerId !== stripDrag.pointerId) return;
+    const done = stripDrag;
+    stripDrag = null;
+    if (done.moved && event.type === "pointerup" && done.to !== done.from) void reorderSlides(movePage(orderNow(), done.from, done.to));
+  }
+  function stripKey(event: KeyboardEvent, index: number) {
+    if (!event.altKey || event.ctrlKey || event.metaKey || singlePage) return;
+    const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void reorderSlides(movePage(orderNow(), index, index + step));
   }
 
   // --- Template ---
@@ -1432,10 +1536,11 @@
 
   <svelte:fragment slot="filmstrip">
     <div class="carousel-filmstrip" aria-label={isComposition ? "Komposisi" : `Halaman carousel (${currentSlides.length})`}>
-      <div class="carousel-slide-list" role="list" data-in-view-root>
+      <div bind:this={stripList} class="carousel-slide-list" class:is-sorting={stripDrag?.moved} role="list" data-in-view-root on:dragstart|preventDefault>
         {#each currentSlides as s, idx (s.id)}
-          <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} role="listitem">
-            <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} on:click={() => (selectedSlideId = s.id)}>
+          <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} class:is-dragging={stripDrag?.moved && stripDrag.from === idx} role="listitem" data-testid="page-card">
+            <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} title={singlePage || currentSlides.length < 2 ? undefined : "Seret untuk memindahkan halaman (atau Alt + ← →)"}
+              on:click={() => (selectedSlideId = s.id)} on:pointerdown={(e) => startStripDrag(e, idx)} on:pointermove={moveStripDrag} on:pointerup={endStripDrag} on:pointercancel={endStripDrag} on:keydown={(e) => stripKey(e, idx)}>
               <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio} use:inView={{ onChange: (visible) => setThumbVisible(s.id, visible) }}>
                 {#if design && $thumbUrls.get(s.id)}
                   <img src={$thumbUrls.get(s.id)} alt="" class="carousel-thumbnail-image" />
@@ -1450,6 +1555,7 @@
             </button>
           </div>
         {/each}
+        {#if stripDrag?.moved && stripDrag.to !== stripDrag.from}<div class="carousel-drop-mark" aria-hidden="true" data-testid="page-drop-mark" style="left:{stripDrag.mark}px"></div>{/if}
         {#if !singlePage}
           <div class="carousel-add-tile" role="listitem">
             <button type="button" class="carousel-slide-select" aria-label="Tambah halaman" on:click={() => (addSlideOpen = true)}>
@@ -2014,6 +2120,12 @@
   .carousel-slide-list { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(4.25rem, 22%, 6.5rem); gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
   .carousel-slide-card { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); scroll-snap-align: start; }
   .carousel-slide-card.is-selected { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
+  /* A page being dragged to a new place: it fades where it was, a line shows where it lands. */
+  .carousel-slide-list { position: relative; }
+  .carousel-slide-list.is-sorting { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+  .carousel-slide-list.is-sorting .carousel-slide-select { cursor: grabbing; }
+  .carousel-slide-card.is-dragging { opacity: .45; }
+  .carousel-drop-mark { position: absolute; top: 2px; bottom: .4rem; z-index: 2; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--primary); pointer-events: none; }
   .carousel-slide-select { display: grid; gap: .3rem; width: 100%; text-align: left; border-radius: .45rem; }
   .carousel-slide-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .carousel-slide-card__thumb { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: .4rem; background: var(--muted); }
