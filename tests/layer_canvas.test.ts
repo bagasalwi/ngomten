@@ -218,3 +218,37 @@ describe("the canvas of a builder design: where the small bar sits", () => {
     expect(canvasBarPlace(d, "", at(d, "t"), SIZE)).toEqual({ left: 300, top: 900 - 162 });
   });
 });
+
+describe("the layer list of a builder design", () => {
+  const two = (): LayerDoc => ({ ...sheet(), pages: [{ id: "p2", name: "Isi", background: "#000000", layers: [makeLayer("text", { x: 10, y: 10, w: 100, h: 40 }, "a"), makeLayer("text", { x: 10, y: 60, w: 100, h: 40 }, "b")] }] });
+
+  test("it lists the page's layers from the top one down", async () => {
+    const { layerOrderList } = await import("../apps/web/src/lib/layer-canvas");
+    expect(layerOrderList(sheet(), "").map((l) => l.id)).toEqual(["src", "title", "g", "logo", "v"]);
+    expect(layerOrderList(two(), "p2").map((l) => l.id)).toEqual(["b", "a"]);
+  });
+
+  test("forward swaps a layer with the one above it, backward with the one below; the ends stay", async () => {
+    const { layerOrderList, moveLayerOrder } = await import("../apps/web/src/lib/layer-canvas");
+    const d = sheet();
+    expect(layerOrderList(moveLayerOrder(d, "", "logo", 1), "").map((l) => l.id)).toEqual(["src", "title", "logo", "g", "v"]);
+    expect(layerOrderList(moveLayerOrder(d, "", "logo", -1), "").map((l) => l.id)).toEqual(["src", "title", "g", "v", "logo"]);
+    expect(moveLayerOrder(d, "", "src", 1)).toBe(d);
+    expect(moveLayerOrder(d, "", "v", -1)).toBe(d);
+    expect(moveLayerOrder(d, "", "missing", 1)).toBe(d);
+  });
+
+  test("it changes the page asked for and leaves the others", async () => {
+    const { layerOrderList, moveLayerOrder } = await import("../apps/web/src/lib/layer-canvas");
+    const next = moveLayerOrder(two(), "p2", "a", 1);
+    expect(layerOrderList(next, "p2").map((l) => l.id)).toEqual(["a", "b"]);
+    expect(layerOrderList(next, "").map((l) => l.id)).toEqual(["src", "title", "g", "logo", "v"]);
+  });
+
+  test("a locked layer cannot be dragged on the canvas", () => {
+    const d = sheet();
+    const locked = { ...d, layers: d.layers.map((l) => (l.id === "logo" ? { ...l, locked: true } : l)) };
+    expect(dragLayer(locked, "", "logo", 40, 40, { threshold: 0 }).doc).toBe(locked);
+    expect(canvasHandles(at(locked, "logo"), SIZE)).toEqual([]);
+  });
+});

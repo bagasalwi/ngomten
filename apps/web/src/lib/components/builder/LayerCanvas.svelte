@@ -135,9 +135,12 @@
       const active = document.activeElement;
       if (active instanceof HTMLIFrameElement && root?.parentElement?.contains(active)) selectedId = "";
     });
+    // A layer picked elsewhere (the layer list, the preview frame) is the selected one here too.
+    const onPick = (event: Event) => { if (!drag) selectedId = String((event as CustomEvent).detail || ""); };
     window.addEventListener("keydown", onKey);
     window.addEventListener("blur", onBlur);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("blur", onBlur); if (frame) cancelAnimationFrame(frame); };
+    window.addEventListener(PREVIEW_LAYER_EVENT, onPick);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("blur", onBlur); window.removeEventListener(PREVIEW_LAYER_EVENT, onPick); if (frame) cancelAnimationFrame(frame); };
   });
 </script>
 

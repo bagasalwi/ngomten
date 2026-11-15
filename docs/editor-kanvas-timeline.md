@@ -205,7 +205,7 @@ Status (15 November 2026):
 |---|---|---|
 | 4a | Kanvas di editor Reels dan photo untuk desain builder: tekan lalu seret elemen dalam satu gerakan, garis snap, pegangan (tinggi untuk video atau foto dalam kotak, lebar untuk teks, sudut untuk yang lain), tombol panah, Esc, klik dua kali untuk mengetik. Aturan panel tetap berlaku: kartu kaca membawa isinya, logo membawa kapsulnya, teks di kartu bergerak sendiri | Selesai |
 | 4b | Bilah kecil di atas kartu elemen yang dipilih: ukuran huruf, tiga warna, rata, Ketik, sembunyikan untuk teks; Terang / Gelap untuk kartu kaca; sembunyikan untuk logo, footer, dan foto. Pilihan font tetap di panel | Selesai |
-| 4c | Daftar layer di panel: urutan, kunci, sembunyikan | Belum |
+| 4c | Urutan lapisan di panel Tata letak: pilih lapisan, maju / mundur satu lapis, kunci, sembunyikan / tampilkan | Selesai |
 | 1c | Hitungan snap dipakai bersama oleh Template builder dan kanvas editor konten (`layer-canvas.ts`) | Selesai untuk snap; kerangka seret lima pratinjau template tetap ikut tahap 5 |
 
 ### Tahap 5. Seret terbatas di template tetap (B) · audit 12, 14 (sebagian)

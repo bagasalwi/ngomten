@@ -60,6 +60,7 @@
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
   import LayerElementControls from "./builder/LayerElementControls.svelte";
+  import LayerList from "./builder/LayerList.svelte";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
   import SelectionBar from "./SelectionBar.svelte";
   import { CLASSIC_WHITE_FORMATS, CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteFrame, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
@@ -1490,6 +1491,7 @@
               <div class="ins-heading"><h3>Tata letak</h3></div>
               <p class="text-muted-foreground text-xs">Mengubah desain konten ini saja. Template “{config.layerTemplateName || "Template buatan"}” dan konten lain tidak ikut berubah.</p>
               <LayerAdjustPanel doc={layersReelDoc} onchange={setLayersReelDoc} />
+              <LayerList doc={layersReelDoc} onchange={setLayersReelDoc} />
               <div class="flex flex-wrap gap-2">
                 <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/content/${content.id}/design/${output.id}`} data-testid="edit-own-design"><Icon name="edit" size={14} />Edit desain konten ini</a>
                 {#if config.layerDocEdited && layersReelSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={resetLayersReel}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}

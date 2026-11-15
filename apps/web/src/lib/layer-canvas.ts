@@ -158,3 +158,21 @@ export function canvasBarPlace(doc: LayerDoc, pageId: unknown, l: Layer, size: S
     top: Math.round(top >= BAR + 38 ? top - BAR : Math.min(size.height - 140, bottom + GAP)),
   };
 }
+
+/** A page's layers as a layer list shows them: the top one first. */
+export const layerOrderList = (doc: LayerDoc, pageId: unknown): Layer[] => [...layerDocPage(doc, pageId).layers].reverse();
+
+/**
+ * The design with a layer one step forward (towards the top, direction 1) or backward (-1) on its
+ * page. The same design when the layer is already at that end, or is not on the page.
+ */
+export function moveLayerOrder(doc: LayerDoc, pageId: unknown, layerId: string, direction: 1 | -1): LayerDoc {
+  const layers = layerDocPage(doc, pageId).layers;
+  const from = layers.findIndex((l) => l.id === layerId), to = from + direction;
+  if (from < 0 || to < 0 || to >= layers.length) return doc;
+  const next = [...layers];
+  [next[from], next[to]] = [next[to], next[from]];
+  const id = typeof pageId === "string" ? pageId : "";
+  const page = id ? doc.pages?.find((p) => p.id === id) : undefined;
+  return page ? { ...doc, pages: doc.pages!.map((p) => (p === page ? { ...p, layers: next } : p)) } : { ...doc, layers: next };
+}

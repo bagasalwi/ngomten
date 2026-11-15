@@ -24,6 +24,7 @@
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
   import LayerElementControls from "./builder/LayerElementControls.svelte";
   import LayerCanvas from "./builder/LayerCanvas.svelte";
+  import LayerList from "./builder/LayerList.svelte";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
@@ -1911,6 +1912,7 @@
               <div class="ins-heading"><h3>Tata letak</h3></div>
               <p class="text-muted-foreground text-xs">Mengubah desain konten ini saja. Template “{output?.config?.layerTemplateName || "Template buatan"}” dan konten lain tidak ikut berubah.</p>
               <LayerAdjustPanel doc={layerDoc} pageId={currentSlide?.content?.layerPage || ""} onchange={setOwnLayerDoc} />
+              <LayerList doc={layerDoc} pageId={currentSlide?.content?.layerPage || ""} onchange={setOwnLayerDoc} />
               <div class="flex flex-wrap gap-2">
                 <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/content/${output.contentId}/design/${output.id}`} data-testid="edit-own-design"><Icon name="edit" size={14} />Edit desain konten ini</a>
                 {#if output?.config?.layerDocEdited && layerSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={refreshingLayer} on:click={resetOwnLayerDoc}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
