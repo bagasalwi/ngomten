@@ -72,6 +72,7 @@
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
+  import { SAFE_ZONES, chooseSafeZone, loadSafeZonePlatform, safeZonePlatform } from "$lib/reels-safe-zone";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
@@ -933,6 +934,8 @@
   let applyingConfigHistory = false;
   const designPoint = (): string => JSON.stringify({ config, templateId: activeTemplateId });
   onMount(() => { configKnown = designPoint(); });
+  // The ruler's guide (Instagram or TikTok) as chosen last on this device.
+  onMount(loadSafeZonePlatform);
   function trackConfig() {
     const now = designPoint();
     if (!configKnown) { configKnown = now; return; }
@@ -1771,9 +1774,16 @@
           </div>
         {/if}
         {#if config.aspectRatio === "9:16"}
-          <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "reels-ruler" })} aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption Instagram" on:click={() => (showSafeZone = !showSafeZone)}>
+          <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "reels-ruler" })} aria-pressed={showSafeZone} aria-label="Ruler caption" title="Tampilkan area aman tombol dan caption (Instagram atau TikTok)" on:click={() => (showSafeZone = !showSafeZone)}>
             <Icon name="safe-zone" size={14} /><span>Ruler caption</span>
           </button>
+          {#if showSafeZone}
+            <div class="seg reels-preview-zone" role="group" aria-label="Area aman untuk">
+              {#each ["instagram", "tiktok"] as const as platform (platform)}
+                <button type="button" aria-pressed={$safeZonePlatform === platform} title={SAFE_ZONES[platform].estimate ? "Perkiraan: TikTok tidak menerbitkan angka tetap untuk posting biasa" : "Area yang ditutup tombol dan caption Instagram"} on:click={() => chooseSafeZone(platform)}>{SAFE_ZONES[platform].label}</button>
+              {/each}
+            </div>
+          {/if}
         {/if}
         <ZoomControl />
       </div>
@@ -2373,7 +2383,9 @@
   .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; container-type: inline-size; }
   .reels-preview-heading :global(.render-chip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .reels-preview-dimensions { color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
-  .reels-preview-tools { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
+  /* The tools go to a second line when they do not fit (a phone with the ruler's guide choice open). */
+  .reels-preview-tools { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
+  .reels-preview-zone button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; }
   /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
   .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
   /* A narrow preview column keeps the header on one row: the ruler shows its icon only. */

@@ -1,16 +1,22 @@
 <script lang="ts">
-  import { REELS_SAFE_ZONE as px, REELS_SAFE_ZONE_PCT as p } from "$lib/reels-safe-zone";
+  import { SAFE_ZONES, safeZonePct, safeZonePlatform } from "$lib/reels-safe-zone";
 
-  /** Sits inside a 9:16 preview frame; all geometry is relative, so it fits any preview size. */
+  /**
+   * Sits inside a 9:16 preview frame; all geometry is relative, so it fits any preview size.
+   * Draws the guide chosen next to "Ruler caption" (Instagram or TikTok).
+   */
   let { class: className = "" }: { class?: string } = $props();
+  const guide = $derived(SAFE_ZONES[$safeZonePlatform]);
+  const px = $derived(guide.zone);
+  const p = $derived(safeZonePct(guide.zone));
 </script>
 
-<div class="safe-zone {className}" aria-hidden="true" style:--sz-top="{p.top}%" style:--sz-right="{p.right}%" style:--sz-bottom="{p.bottom}%" style:--sz-left="{p.left}%">
-  <div class="safe-zone__band safe-zone__band--top"><span>Top bar · {px.top}px</span></div>
-  <div class="safe-zone__band safe-zone__band--bottom"><span>Caption, akun &amp; audio · {px.bottom}px</span></div>
-  <div class="safe-zone__band safe-zone__band--right"><span>Tombol · {px.right}px</span></div>
+<div class="safe-zone {className}" aria-hidden="true" data-testid="safe-zone" data-platform={$safeZonePlatform} style:--sz-top="{p.top}%" style:--sz-right="{p.right}%" style:--sz-bottom="{p.bottom}%" style:--sz-left="{p.left}%">
+  <div class="safe-zone__band safe-zone__band--top"><span>{guide.bands.top} · {px.top}px</span></div>
+  <div class="safe-zone__band safe-zone__band--bottom"><span>{guide.bands.bottom} · {px.bottom}px</span></div>
+  <div class="safe-zone__band safe-zone__band--right"><span>{guide.bands.right} · {px.right}px</span></div>
   <div class="safe-zone__band safe-zone__band--left"></div>
-  <div class="safe-zone__safe"><span>Area aman</span></div>
+  <div class="safe-zone__safe"><span>Area aman · {guide.label}{guide.estimate ? " (perkiraan)" : ""}</span></div>
   <div class="safe-zone__ticks"></div>
 </div>
 

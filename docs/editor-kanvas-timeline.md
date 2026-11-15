@@ -267,6 +267,15 @@ Status (15 November 2026):
 Gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan, dan panduan
 area aman TikTok di kanvas.
 
+Status (15 November 2026):
+
+| Bagian | Isi | Status |
+|---|---|---|
+| 9a | Di bawah setiap kolom warna (`HexColorControl`): warna brand (Aksen, Tinta, Sorotan), lalu sampai delapan warna yang terakhir dipakai di perangkat itu | Selesai. Kolom warna di panel desain builder dan dua chip warna Classic White masih kolom warna biasa |
+| 9b | "Ruler caption" punya pilihan Instagram atau TikTok. Angka TikTok (160 atas, 120 kanan, 480 bawah) adalah perkiraan dari panduan pihak ketiga; TikTok tidak menerbitkan angka tetap untuk posting biasa | Selesai |
+| 9c | Gaya teks tersimpan | Belum |
+| 9d | Preset sisipan | Belum |
+
 ## Urutan dan ketergantungan
 
 ```
