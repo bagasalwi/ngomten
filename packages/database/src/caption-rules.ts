@@ -37,3 +37,8 @@ export const writeCaptionRules = (workspaceId: string, value: Record<string, any
 const WORKSPACE_PREFS_KEY = (workspaceId: string) => `workspace_prefs:${workspaceId}`;
 export const readWorkspacePrefs = (workspaceId: string) => readSetting(WORKSPACE_PREFS_KEY(workspaceId));
 export const writeWorkspacePrefs = (workspaceId: string, value: Record<string, any>) => writeSetting(WORKSPACE_PREFS_KEY(workspaceId), value, "Per-workspace preferences (editor actions)");
+
+/** `text_styles:<workspaceId>`: the workspace's saved title styles (Reels editor, Gaya tersimpan). */
+const TEXT_STYLES_KEY = (workspaceId: string) => `text_styles:${workspaceId}`;
+export const readTextStyles = (workspaceId: string) => readSetting(TEXT_STYLES_KEY(workspaceId));
+export const writeTextStyles = (workspaceId: string, value: Record<string, any>) => writeSetting(TEXT_STYLES_KEY(workspaceId), value, "Saved title styles of a workspace (Reels editor)");

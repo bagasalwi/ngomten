@@ -73,6 +73,7 @@
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import { SAFE_ZONES, chooseSafeZone, loadSafeZonePlatform, safeZonePlatform } from "$lib/reels-safe-zone";
+  import { TEXT_STYLE_MAX, TEXT_STYLE_NAME_MAX, addTextStyle, applyTextStyle, normalizeTextStyles, removeTextStyle, textStyleOf, usesTextStyle, type TextStyle } from "$lib/text-styles";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
@@ -936,6 +937,52 @@
   onMount(() => { configKnown = designPoint(); });
   // The ruler's guide (Instagram or TikTok) as chosen last on this device.
   onMount(loadSafeZonePlatform);
+
+  // Gaya tersimpan: the title's size, colour and spacing under a name, shared by the workspace (text-styles.ts).
+  let textStyles: TextStyle[] = [];
+  let namingStyle = false;
+  let styleName = "";
+  onMount(() => {
+    fetch("/api/text-styles").then((res) => (res.ok ? res.json() : null)).then((body) => { textStyles = normalizeTextStyles(body); }).catch(() => undefined);
+  });
+  /** Shows the new list at once and saves it; back to the previous one when saving fails. */
+  async function storeTextStyles(next: TextStyle[]): Promise<boolean> {
+    const previous = textStyles;
+    textStyles = next;
+    try {
+      const res = await fetch("/api/text-styles", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styles: next }) });
+      if (!res.ok) throw new Error();
+      textStyles = normalizeTextStyles(await res.json());
+      return true;
+    } catch {
+      textStyles = previous;
+      toast.error("Gaya belum tersimpan. Coba lagi.");
+      return false;
+    }
+  }
+  function useTextStyle(style: TextStyle) {
+    config = { ...config, ...applyTextStyle(style) };
+    triggerAutoSave();
+  }
+  async function saveTextStyle() {
+    const style = textStyleOf(config, styleName);
+    if (!style) return;
+    const known = textStyles.some((item) => item.name.toLowerCase() === style.name.toLowerCase());
+    const next = addTextStyle(textStyles, style);
+    if (next === textStyles) { toast.info(`Sudah ada ${TEXT_STYLE_MAX} gaya. Hapus satu dulu.`); return; }
+    if (await storeTextStyles(next)) {
+      namingStyle = false;
+      styleName = "";
+      toast.success(known ? `Gaya "${style.name}" diperbarui` : `Gaya "${style.name}" disimpan untuk workspace ini`);
+    }
+  }
+  async function dropTextStyle(style: TextStyle) {
+    const before = textStyles;
+    if (await storeTextStyles(removeTextStyle(textStyles, style.id))) {
+      toast(`Gaya "${style.name}" dihapus`, { action: { label: "Urungkan", onClick: () => { void storeTextStyles(before); } } });
+    }
+  }
+  const focusOnMount = (node: HTMLInputElement) => { node.focus(); };
   function trackConfig() {
     const now = designPoint();
     if (!configKnown) { configKnown = now; return; }
@@ -1286,6 +1333,34 @@
             color={config.headlineColor || ""}
             onColor={(hex) => { config.headlineColor = hex; triggerAutoSave(); }}
           />
+          {#if !layersReel && !isTweetCardStyle}
+            <!-- Gaya tersimpan: one click gives the title a saved size, colour and spacing; shared by the workspace. -->
+            <div class="ins-label" data-task="judul" data-testid="text-styles">
+              <span id="title-styles-label">Gaya tersimpan</span>
+              <div class="title-styles" role="group" aria-labelledby="title-styles-label">
+                {#each textStyles as style (style.id)}
+                  {@const on = usesTextStyle(config, style)}
+                  <span class="title-style">
+                    <button type="button" class={buttonVariants({ variant: on ? "secondary" : "outline", size: "sm" })} aria-pressed={on} title={`${style.headlineSize} px · ${style.headlineColor || "warna template"} · jarak baris ${style.headlineLineHeight}`} on:click={() => useTextStyle(style)}>{style.name}</button>
+                    <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Hapus gaya ${style.name}`} title="Hapus gaya ini (untuk semua anggota workspace)" on:click={() => dropTextStyle(style)}><Icon name="close" size={12} /></button>
+                  </span>
+                {/each}
+                {#if !namingStyle}
+                  <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={textStyles.length >= TEXT_STYLE_MAX && !textStyles.some((style) => usesTextStyle(config, style))} title={textStyles.length >= TEXT_STYLE_MAX ? `Sudah ada ${TEXT_STYLE_MAX} gaya` : "Simpan ukuran, warna, dan jarak judul ini dengan sebuah nama"} on:click={() => (namingStyle = true)}><Icon name="plus" size={14} />Simpan gaya ini</button>
+                {/if}
+              </div>
+              {#if namingStyle}
+                <form class="title-style-form" on:submit|preventDefault={saveTextStyle}>
+                  <input type="text" class={ui.input} aria-label="Nama gaya" maxlength={TEXT_STYLE_NAME_MAX} placeholder="Contoh: Judul besar kuning" bind:value={styleName} use:focusOnMount />
+                  <button type="submit" class={buttonVariants({ size: "sm" })} disabled={!styleName.trim()}>Simpan</button>
+                  <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => { namingStyle = false; styleName = ""; }}>Batal</button>
+                </form>
+                <p class="text-muted-foreground mb-0 text-xs">Nama yang sudah ada akan diperbarui. Gaya tersimpan dipakai bersama satu workspace.</p>
+              {:else if !textStyles.length}
+                <p class="text-muted-foreground mb-0 text-xs">Belum ada. Atur ukuran dan warna judul, lalu simpan supaya bisa dipakai lagi di konten lain.</p>
+              {/if}
+            </div>
+          {/if}
           <!-- Template builder reels: size, colour and spacing come from the design. -->
           <details class="ins-details" data-task="judul" data-task-adv hidden={layersReel}>
             <summary>Lanjutan</summary>
@@ -2385,6 +2460,10 @@
   .reels-preview-dimensions { color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
   /* The tools go to a second line when they do not fit (a phone with the ruler's guide choice open). */
   .reels-preview-tools { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
+  .title-styles { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+  .title-style { display: inline-flex; align-items: center; }
+  .title-style-form { display: flex; gap: .375rem; margin-top: .5rem; }
+  .title-style-form input { min-width: 0; flex: 1; }
   .reels-preview-zone button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; }
   /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
   .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }

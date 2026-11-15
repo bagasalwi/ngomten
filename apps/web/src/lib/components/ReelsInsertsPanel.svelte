@@ -1,5 +1,6 @@
 <script lang="ts">
   import TimeWindowFields from "./TimeWindowFields.svelte";
+  import { INSERT_PRESETS, insertPresetPatch, type InsertPresetId } from "$lib/insert-presets";
   import ImageSearch from "./editor/ImageSearch.svelte";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -115,6 +116,12 @@
       : where === "top" ? { y: 260 } : where === "middle" ? { y: Math.round((1920 - h) / 2) } : { y: Math.max(260, 1920 - REELS_CAPTION_ZONE - 40 - h) };
     update(insert.id, patch);
   }
+  /** Preset: a ready size, place and frame in one click (insert-presets.ts); the picture and its time stay. */
+  function usePreset(insert: ReelsInsert, id: InsertPresetId) {
+    const asset = assetOf(insert.assetId);
+    update(insert.id, insertPresetPatch(id, asset?.width && asset?.height ? asset.width / asset.height : 0));
+    see({ ...insert });
+  }
   /** Earlier in the list draws under a later one; "Ke depan" moves an insert one step later. */
   function reorder(id: string, direction: 1 | -1) {
     const index = inserts.findIndex((insert) => insert.id === id);
@@ -202,6 +209,14 @@
         <div class="col-span-6"><label class="ins-label">Lebar (px)<input type="number" class={ui.input} min="80" max="1080" step="10" value={insert.width} on:input={(e) => update(insert.id, { width: Math.round(num(e)) })} /></label></div>
         <div class="col-span-6"><label class="ins-label">Tinggi (px)<input type="number" class={ui.input} min="80" max="1920" step="10" disabled={insert.height === null} value={insert.height ?? Math.round(insert.width * 0.75)} on:input={(e) => update(insert.id, { height: Math.round(num(e)) })} /></label></div>
         <label class="ins-check col-span-12"><input type="checkbox" checked={insert.height === null} on:change={(e) => update(insert.id, { height: e.currentTarget.checked ? null : Math.round(insert.width * 0.75) })} />Tinggi mengikuti gambar</label>
+        <div class="col-span-12 ins-label">
+          <span id="insert-preset-{insert.id}">Preset</span>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="insert-preset-{insert.id}">
+            {#each INSERT_PRESETS as preset (preset.id)}
+              <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="insert-preset-{preset.id}" title={preset.hint} on:click={() => usePreset(insert, preset.id)}>{preset.label}</button>
+            {/each}
+          </div>
+        </div>
         <div class="col-span-12 ins-label">
           <span id="insert-place-{insert.id}">Posisi cepat</span>
           <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="insert-place-{insert.id}">
