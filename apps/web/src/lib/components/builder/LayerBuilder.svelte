@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nearestSnap, snapTargets } from "$lib/layer-canvas";
   import { onMount, untrack } from "svelte";
   import {
     LAYER_FONT_OPTIONS, LAYER_PATTERNS, LAYER_SHAPES, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
@@ -212,21 +213,9 @@
       commit();
     }
   }
-  function targets(skip: string) {
-    const xs = [0, size.width / 2, size.width], ys = [0, size.height / 2, size.height];
-    for (const o of page.layers) {
-      if (o.id === skip || o.hidden || o.rot) continue;
-      xs.push(o.x, o.x + o.w / 2, o.x + o.w);
-      ys.push(o.y, o.y + o.h / 2, o.y + o.h);
-    }
-    return { xs, ys };
-  }
-  function nearest(values: number[], list: number[]) {
-    const th = 7 / scale;
-    let hit: { d: number; t: number } | null = null;
-    for (const v of values) for (const t of list) { const d = t - v; if (Math.abs(d) <= th && (!hit || Math.abs(d) < Math.abs(hit.d))) hit = { d, t }; }
-    return hit;
-  }
+  // Where edges stick and how near counts: shared with the canvas in the content editors (layer-canvas.ts).
+  const targets = (skip: string) => snapTargets(page.layers, [skip], size);
+  const nearest = (values: number[], list: number[]) => nearestSnap(values, list, 7 / scale);
   function snapMove(l: Layer, found: typeof guides) {
     const { xs, ys } = targets(l.id);
     const bx = nearest([l.x, l.x + l.w / 2, l.x + l.w], xs), by = nearest([l.y, l.y + l.h / 2, l.y + l.h], ys);

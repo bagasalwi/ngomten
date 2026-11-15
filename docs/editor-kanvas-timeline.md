@@ -199,6 +199,15 @@ editor konten, tanpa pindah ke "Edit desain konten ini".
   keluar bingkai, "Jadikan default template" menyimpan ke templatenya.
 - Halaman "Edit desain konten ini" tetap ada untuk pekerjaan besar (menambah layer baru).
 
+Status (15 November 2026):
+
+| Bagian | Isi | Status |
+|---|---|---|
+| 4a | Kanvas di editor Reels dan photo untuk desain builder: tekan lalu seret elemen dalam satu gerakan, garis snap, pegangan (tinggi untuk video atau foto dalam kotak, lebar untuk teks, sudut untuk yang lain), tombol panah, Esc, klik dua kali untuk mengetik. Aturan panel tetap berlaku: kartu kaca membawa isinya, logo membawa kapsulnya, teks di kartu bergerak sendiri | Selesai |
+| 4b | Bilah kecil di atas elemen: font, ukuran huruf, warna, ratakan, sembunyikan | Belum |
+| 4c | Daftar layer di panel: urutan, kunci, sembunyikan | Belum |
+| 1c | Hitungan snap dipakai bersama oleh Template builder dan kanvas editor konten (`layer-canvas.ts`) | Selesai untuk snap; kerangka seret lima pratinjau template tetap ikut tahap 5 |
+
 ### Tahap 5. Seret terbatas di template tetap (B) · audit 12, 14 (sebagian)
 
 Classic White, Reels Card, Musik, Highlight, Kutipan: elemen yang boleh pindah (kartu, logo,

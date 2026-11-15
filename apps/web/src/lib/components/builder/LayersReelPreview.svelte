@@ -1,5 +1,6 @@
 <script lang="ts">
   import PlaybackBar from "../PlaybackBar.svelte";
+  import LayerCanvas from "./LayerCanvas.svelte";
   import ReelsTimeline from "../ReelsTimeline.svelte";
   import { requestPartTask } from "$lib/editor-tasks";
   import { applyLayerCardTiming, layerCardClips } from "$lib/reels-timeline";
@@ -19,7 +20,7 @@
    * clicks: the title, badge, logo, footer, photos and video open their panels (preview-tasks; the
    * layers under the video have stand-ins there).
    */
-  let { config, asset = null, assets = [], showSafeZone = false, onvalidation, onchange }: {
+  let { config, asset = null, assets = [], showSafeZone = false, onvalidation, onchange, ondocchange }: {
     config: Record<string, any>;
     asset?: any;
     /** The content's assets, for the photo layers (config.image / config.secondaryImage). */
@@ -28,6 +29,8 @@
     onvalidation?: (issue: string) => void;
     /** Config keys the preview changes itself (the card's time, dragged on the timeline). */
     onchange?: (patch: Record<string, unknown>) => void;
+    /** This content's copy of the design, changed on the canvas (an element dragged or resized). Without it the preview is not a canvas. */
+    ondocchange?: (doc: LayerDoc) => void;
   } = $props();
 
   const workspaceBrand = useWorkspaceBrand();
@@ -117,6 +120,7 @@
       {/each}
       <iframe title="Lapisan atas" class="lr-layer lr-layer--top" sandbox="allow-scripts" srcdoc={overSrc} use:liveDocument={{ html: overHtml }} use:previewTasks={true} tabindex="-1"></iframe>
     {/if}
+    {#if doc && ondocchange}<LayerCanvas {doc} {config} onchange={ondocchange} />{/if}
     {#if showSafeZone}<SafeZoneOverlay />{/if}
   </div>
 </ScaledPreview>

@@ -1,0 +1,113 @@
+import {
+  isExtraBinding, layerDocPage, layerDocSize, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
+  type Layer, type LayerDoc,
+} from "@mokusocial/template-engine";
+
+/**
+ * The canvas of a builder design inside the content editors (LayerCanvas.svelte): what can be
+ * grabbed, where a dragged layer snaps, and what a handle does. Pure, so it is tested on its own;
+ * the component only draws and reads the pointer. The rules are the element panels' own
+ * (LayerElementControls): a glass card moves and scales with what sits on it, a boxed video or
+ * photo changes its height and what is below follows (Tinggi), other things scale around their
+ * top middle (Ukuran), a text keeps its type size and changes its width. The snap helpers are
+ * the template builder's too (LayerBuilder).
+ */
+export type CanvasGuide = { axis: "x" | "y"; v: number };
+export type CanvasHandle = "s" | "se" | "e" | "w";
+type Size = { width: number; height: number };
+type Boxed = Pick<Layer, "id" | "x" | "y" | "w" | "h" | "hidden" | "rot">;
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value));
+/** A layer that covers (nearly) the whole frame: the background, a full-frame video or photo. */
+const fillsFrame = (l: Pick<Layer, "w" | "h">, size: Size) => l.w >= size.width * 0.95 && l.h >= size.height * 0.95;
+
+/** Whether the layer can be dragged on the canvas (not the background, a full-frame picture, a hidden or a locked layer). */
+export const canvasMovable = (l: Layer, size: Size) => !l.hidden && !l.locked && l.type !== "backdrop" && !fillsFrame(l, size);
+
+/** The handles a selected layer shows: height for a boxed video or photo, the two sides for a text, the corner for other things. */
+export function canvasHandles(l: Layer, size: Size): CanvasHandle[] {
+  if (!canvasMovable(l, size) || l.rot) return [];
+  if (l.type === "video" || l.type === "image") return ["s"];
+  return l.type === "text" ? ["w", "e"] : ["se"];
+}
+
+/** Where edges and middles stick: the frame's edges and middle, and those of the other visible, unrotated layers. */
+export function snapTargets(layers: readonly Boxed[], skip: Iterable<string>, size: Size): { xs: number[]; ys: number[] } {
+  const skipped = new Set(skip);
+  const xs = [0, size.width / 2, size.width], ys = [0, size.height / 2, size.height];
+  for (const o of layers) {
+    if (skipped.has(o.id) || o.hidden || o.rot) continue;
+    xs.push(o.x, o.x + o.w / 2, o.x + o.w);
+    ys.push(o.y, o.y + o.h / 2, o.y + o.h);
+  }
+  return { xs, ys };
+}
+
+/** The smallest step that puts one of `values` on one of `targets`, within `threshold`; null when none is in reach. */
+export function nearestSnap(values: readonly number[], targets: readonly number[], threshold: number): { d: number; t: number } | null {
+  let hit: { d: number; t: number } | null = null;
+  for (const v of values) for (const t of targets) {
+    const d = t - v;
+    if (Math.abs(d) <= threshold && (!hit || Math.abs(d) < Math.abs(hit.d))) hit = { d, t };
+  }
+  return hit;
+}
+
+/**
+ * The layers that move and scale with a layer: a glass card's whole part (unless untied); the
+ * whole part too when the layer is the only thing on its glass (the logo in its capsule is one
+ * object); else the layer alone (a text on a card moves within the card).
+ */
+export function canvasMates(doc: LayerDoc, pageId: unknown, l: Layer, alone = false): string[] {
+  if (alone) return [l.id];
+  const part = partOfLayer(doc, pageId, l.id);
+  if (l.type === "glass" || part.length < 2) return l.type === "glass" ? part : [l.id];
+  const members = layerDocPage(doc, pageId).layers.filter((item) => part.includes(item.id));
+  const content = members.filter((item) => item.type !== "glass");
+  return members.length > content.length && content.length === 1 ? part : [l.id];
+}
+
+/**
+ * The design with a layer dragged by (dx, dy) from where `doc` has it (export px). Its middle
+ * stays inside the frame; within `threshold` its edges and middle snap to the frame and the other
+ * layers, and the lines it snapped to are returned as guides.
+ */
+export function dragLayer(doc: LayerDoc, pageId: unknown, layerId: string, dx: number, dy: number, options: { threshold: number; alone?: boolean }): { doc: LayerDoc; guides: CanvasGuide[] } {
+  const size = layerDocSize(doc), layers = layerDocPage(doc, pageId).layers;
+  const layer = layers.find((l) => l.id === layerId);
+  if (!layer || !canvasMovable(layer, size)) return { doc, guides: [] };
+  const ids = canvasMates(doc, pageId, layer, options.alone);
+  let x = clamp(layer.x + dx, -layer.w / 2, size.width - layer.w / 2), y = clamp(layer.y + dy, -layer.h / 2, size.height - layer.h / 2);
+  const guides: CanvasGuide[] = [];
+  if (options.threshold > 0 && !layer.rot) {
+    const { xs, ys } = snapTargets(layers, ids, size);
+    const bx = nearestSnap([x, x + layer.w / 2, x + layer.w], xs, options.threshold), by = nearestSnap([y, y + layer.h / 2, y + layer.h], ys, options.threshold);
+    if (bx) { x += bx.d; guides.push({ axis: "x", v: bx.t }); }
+    if (by) { y += by.d; guides.push({ axis: "y", v: by.t }); }
+  }
+  const moveX = Math.round(x - layer.x), moveY = Math.round(y - layer.y);
+  return { doc: moveX || moveY ? moveLayers(doc, pageId, ids, moveX, moveY) : doc, guides };
+}
+
+/** The design with a handle of a layer dragged by (dx, dy) from where `doc` has it (export px). */
+export function resizeLayer(doc: LayerDoc, pageId: unknown, layerId: string, handle: CanvasHandle, dx: number, dy: number, alone = false): LayerDoc {
+  const layer = layerDocPage(doc, pageId).layers.find((l) => l.id === layerId);
+  if (!layer) return doc;
+  if (handle === "s") return stretchLayer(doc, pageId, layerId, Math.max(40, layer.h + dy));
+  if (handle === "se") return layer.w > 0 ? scaleLayers(doc, pageId, canvasMates(doc, pageId, layer, alone), clamp((layer.w + 2 * dx) / layer.w, 1 / 3, 3), "top") : doc;
+  const MIN = 80;
+  if (handle === "e") return patchLayers(doc, pageId, [layerId], { w: Math.max(MIN, Math.round(layer.w + dx)) });
+  const w = Math.max(MIN, Math.round(layer.w - dx));
+  return patchLayers(doc, pageId, [layerId], { x: Math.round(layer.x + layer.w - w), w });
+}
+
+/** The text a text or category layer shows, from the content's fields (finds the panel field for typing in place). */
+export function layerEditText(l: Pick<Layer, "type" | "bind" | "text">, config: Record<string, unknown>): string {
+  const field = (key: string) => (typeof config[key] === "string" ? (config[key] as string) : "");
+  if (l.type === "badge") return field("category");
+  if (l.bind === "title") return field("headline");
+  if (l.bind === "source") return field("source");
+  if (l.bind === "subtitle") return field("subtitle");
+  if (isExtraBinding(String(l.bind))) return field(String(l.bind)).trim() ? field(String(l.bind)) : l.text;
+  return l.text || "";
+}

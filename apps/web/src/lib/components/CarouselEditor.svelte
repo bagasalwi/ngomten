@@ -23,6 +23,7 @@
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
   import LayerElementControls from "./builder/LayerElementControls.svelte";
+  import LayerCanvas from "./builder/LayerCanvas.svelte";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ImageSlotBar from "./ImageSlotBar.svelte";
@@ -432,6 +433,12 @@
     return asset ? `/api/storage/${asset.storageKey}` : "";
   }
 
+  /** A page's texts under the names the canvas looks for (typing in place finds the panel field by them). */
+  function canvasTexts(slide: any): Record<string, unknown> {
+    const input = editorialInput(slide) as Record<string, any>;
+    const extras = Object.fromEntries(Object.entries(slide?.content || {}).filter(([key]) => /^extra[1-8]$/.test(key)));
+    return { headline: input.headline, category: input.category, source: input.source, subtitle: input.summary, ...extras };
+  }
   function editorialInput(slide: any) {
     // Slide position for designs that number their slides (Ngobrolin carousel: "2/5", "01").
     const index = currentSlides.findIndex((item: any) => item.id === slide.id);
@@ -1348,6 +1355,12 @@
         {#if design}
           <div class="absolute inset-0">
             <EditorialPreview input={editorialInput(currentSlide)} slots={slotController} on:layoutissue={(event) => (layoutIssue = event.detail)} />
+            {#if isLayers && layerDoc && layerSize}
+              <!-- The canvas of a builder design: its elements are picked and dragged on the preview (pictures keep their own click: pick, paste). -->
+              <div class="layer-canvas-host" style="width:{layerSize.width}px;height:{layerSize.height}px;transform:scale({360 / layerSize.width});">
+                <LayerCanvas doc={layerDoc} pageId={currentSlide?.content?.layerPage || ""} config={canvasTexts(currentSlide)} exclude={["image"]} onchange={setOwnLayerDoc} />
+              </div>
+            {/if}
           </div>
         {:else if currentSlide.templateSlideType === "cover"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
@@ -1984,6 +1997,8 @@
 />
 
 <style>
+  /* Export pixels over the 360 px preview; only the canvas's own elements take the pointer. */
+  .layer-canvas-host { position: absolute; left: 0; top: 0; transform-origin: top left; pointer-events: none; }
   .byline-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
   .carousel-pager { grid-auto-columns: auto; align-items: center; }
   .carousel-pager__count { min-width: 3.25rem; color: var(--foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
