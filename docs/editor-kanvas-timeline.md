@@ -110,8 +110,11 @@ perkiraan kasar; tiap tahap mendapat rencana rinci sendiri sebelum dikerjakan.
 
 ### Tahap 0. Mockup yang bisa diklik (K)
 
-Satu halaman contoh di `docs/mockups/` untuk Reels dan satu untuk photo, di desktop dan ponsel:
-bilah kecil di atas elemen, timeline baru, strip halaman. Tidak menyentuh aplikasi.
+Empat artboard yang bisa dicoba (Reels dan photo, desktop dan ponsel): bilah kecil di atas
+elemen, ketik di tempat, timeline baru, strip halaman. Tidak menyentuh aplikasi.
+
+Dibuat 15 November 2026 sebagai kanvas desain: https://claude.ai/artifact/2aNyMAL59rq2jfCy5w5eKQ
+(privat; tekan Play di tiap artboard untuk mencoba). Menunggu tanggapan.
 
 Selesai bila: Anda sudah melihatnya dan menyetujui bentuknya, atau memberi koreksi.
 
