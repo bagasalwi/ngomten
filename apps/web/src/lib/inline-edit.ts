@@ -62,6 +62,21 @@ export function matchField(values: readonly string[], clicked: string): number {
   return best;
 }
 
+/**
+ * Which panel field a double-clicked text opens. `inTask` are the values of the text fields of
+ * the text's own task, `all` those of the whole panel. The field with that text wins, in the
+ * task first. A title, category or source without a match (the design shows it differently, or
+ * the click hit a box that holds no text) takes its task's first field, as a single click
+ * does. Other texts are never guessed.
+ */
+export function pickField(target: { task: string; text: string }, inTask: readonly string[], all: readonly string[]): { scope: "task" | "all"; index: number } | null {
+  const own = matchField(inTask, target.text);
+  if (own >= 0) return { scope: "task", index: own };
+  const any = matchField(all, target.text);
+  if (any >= 0) return { scope: "all", index: any };
+  return target.task !== "teks" && inTask.length ? { scope: "task", index: 0 } : null;
+}
+
 export interface Press { x: number; y: number; t: number }
 /** Two presses that count as a double click: within 400 ms and 12 px of each other. */
 export const isDoublePress = (previous: Press | null, next: Press) =>
@@ -97,6 +112,23 @@ export function toggleEmphasis(text: string, start: number, end: number): { valu
   return { value: `${before}**${picked}**${after}`, start: start + 2, end: end + 2 };
 }
 
+/** Letters or digits: what makes a text a text (a lone quotation mark or a bullet is decoration). */
+export const hasWords = (value: string | null | undefined) => /[\p{L}\p{N}]/u.test(value || "");
+
+/**
+ * The element that carries a text's look: the first one, depth first, with words of its own (a
+ * wrapper's chips, a layer's inner box, the quote next to its big quotation mark); the element
+ * itself when none has.
+ */
+export function textSource(el: HTMLElement): HTMLElement {
+  const find = (node: Element): Element | null => {
+    if (Array.from(node.childNodes).some((child) => child.nodeType === 3 && hasWords(child.nodeValue))) return node;
+    for (const child of Array.from(node.children)) { const hit = find(child); if (hit) return hit; }
+    return null;
+  };
+  return (find(el) as HTMLElement | null) ?? el;
+}
+
 /**
  * The look of a text element, in page pixels. `frame` is the iframe the element lives in (a
  * same-origin preview frame); without it the element is in the page itself. Scales come from
@@ -114,8 +146,13 @@ export function lookOfElement(el: HTMLElement, frame?: HTMLIFrameElement | null)
     left = shown.left + rect.left * outer;
     top = shown.top + rect.top * outer;
   }
-  const scale = (el.offsetWidth ? rect.width / el.offsetWidth : 1) * outer;
-  const style = view.getComputedStyle(el);
+  // The box is the element's; the font, colour and alignment are those of the text inside it.
+  const source = textSource(el);
+  // The scale inside the document is read off the wider of the two (whole-pixel widths make a small box imprecise).
+  const basis = el.offsetWidth >= source.offsetWidth ? el : source;
+  const drawn = basis === el ? rect : basis.getBoundingClientRect();
+  const scale = (basis.offsetWidth && drawn.width ? drawn.width / basis.offsetWidth : 1) * outer;
+  const style = view.getComputedStyle(source);
   const px = (value: string) => (value === "normal" ? 0 : (parseFloat(value) || 0) * scale);
   return {
     left, top, width: rect.width * outer, height: rect.height * outer,
@@ -128,8 +165,9 @@ export function lookOfElement(el: HTMLElement, frame?: HTMLIFrameElement | null)
 export function requestInlineEdit(from: Element | null | undefined, el: HTMLElement | null | undefined, task: string | null | undefined, frame?: HTMLIFrameElement | null): boolean {
   if (!from || !el || !isInlineTextTask(task)) return false;
   const look = lookOfElement(el, frame);
+  // A hit box without text of its own still opens its task's field (pickField).
   const text = (el.innerText || el.textContent || "").trim();
-  if (!look || !text) return false;
+  if (!look) return false;
   const target: InlineEditTarget = { ...look, task, text, read: () => lookOfElement(el, frame) };
   from.dispatchEvent(new CustomEvent(INLINE_EDIT_EVENT, { bubbles: true, detail: target }));
   return true;

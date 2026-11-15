@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comparableText, editFontSize, editSurface, isDoublePress, isInlineTextTask, matchField, toggleEmphasis } from "../apps/web/src/lib/inline-edit";
+import { comparableText, editFontSize, editSurface, isDoublePress, isInlineTextTask, matchField, pickField, toggleEmphasis } from "../apps/web/src/lib/inline-edit";
 
 describe("typing in place: which panel field a text in the preview belongs to", () => {
   test("texts compare without emphasis marks, case, spaces or punctuation", () => {
@@ -89,5 +89,26 @@ describe("typing in place: Ctrl + B in a title", () => {
 
   test("a cursor between words changes nothing", () => {
     expect(toggleEmphasis("Momen  Naruto", 6, 6)).toEqual({ value: "Momen  Naruto", start: 6, end: 6 });
+  });
+});
+
+describe("typing in place: choosing the panel field", () => {
+  test("a match in the open task wins over the same text elsewhere in the panel", () => {
+    expect(pickField({ task: "judul", text: "Naruto" }, ["Naruto"], ["Lain", "Naruto", "Naruto"])).toEqual({ scope: "task", index: 0 });
+  });
+
+  test("a text whose task is not open is found in the rest of the panel", () => {
+    expect(pickField({ task: "teks", text: "Ringkasan cerita" }, ["Judul"], ["Judul", "Ringkasan cerita"])).toEqual({ scope: "all", index: 1 });
+  });
+
+  test("a title, category or source the design shows differently (or a hit box without text) takes the task's first field", () => {
+    expect(pickField({ task: "judul", text: "" }, ["Judul asli", "Catatan"], ["Judul asli", "Catatan"])).toEqual({ scope: "task", index: 0 });
+    expect(pickField({ task: "sumber", text: "12 Nov 2026" }, ["2026-11-12"], ["Judul", "2026-11-12"])).toEqual({ scope: "task", index: 0 });
+  });
+
+  test("other texts are never guessed: without a match nothing opens", () => {
+    expect(pickField({ task: "teks", text: "" }, ["Ringkasan", "Kutipan"], ["Ringkasan", "Kutipan"])).toBeNull();
+    expect(pickField({ task: "teks", text: "Tidak ada" }, ["Ringkasan"], ["Ringkasan"])).toBeNull();
+    expect(pickField({ task: "judul", text: "Apa saja" }, [], ["Lain"])).toBeNull();
   });
 });

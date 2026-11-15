@@ -446,12 +446,14 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `mokusocial:studio-adv`).
 - **Typing in place** (`InlineTextEditor`, `$lib/inline-edit`, shown by `StudioShell`): a double
   click (double tap) on a text of the design (title, category, source, other texts) opens a field
-  right on that text, in the text's own font, weight, colour and alignment, on a plain opaque
+  right on that text, in the text's own font, weight, colour and alignment (read from the element
+  that holds the words, so a wrapper, a layer box or a quote's big mark gives the text's look), on a plain opaque
   surface (dark under light text, light under dark text) with a blue outline. The size is the
   size shown, never under 13 px (16 px on phones). It is a second face of the panel's field for
   that text: keystrokes are written into the panel field as typing, so the panel, the preview,
   saving and undo follow, and no template names its fields (the field is found by its text,
-  `matchField`, in the open task first). Esc, Ctrl + Enter or a click elsewhere finishes; Enter
+  `pickField`: the same text, in the open task first; a title, category or source without a match
+  takes its task's first field; other texts are never guessed). Esc, Ctrl + Enter or a click elsewhere finishes; Enter
   finishes a one-line field; Ctrl + B in a title marks the selection as emphasis. The field
   follows the text while the preview lays out again and stays inside the visible screen (above a
   phone's keyboard). A single click still only opens the panel. A preview joins by reporting the

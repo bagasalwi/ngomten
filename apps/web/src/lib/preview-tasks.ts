@@ -1,5 +1,5 @@
 import { isEditorTaskId, taskForPart, type EditorTaskId } from "$lib/editor-tasks";
-import { INLINE_EDIT_EVENT, isDoublePress, isInlineTextTask, requestInlineEdit, type InlineEditTarget, type Press } from "$lib/inline-edit";
+import { INLINE_EDIT_EVENT, hasWords, isDoublePress, isInlineTextTask, requestInlineEdit, type InlineEditTarget, type Press } from "$lib/inline-edit";
 
 /**
  * Click-to-edit in the sandboxed design previews (carousel slides, single images, editorial
@@ -84,14 +84,22 @@ export function requestTaskAt(from: Element | null | undefined, frames: Readonly
   const press: Press = { x: event.clientX, y: event.clientY, t: typeof performance !== "undefined" ? performance.now() : Date.now() };
   const double = isDoublePress(lastPress, press);
   lastPress = double ? null : press;
-  if (double && hit) requestInlineEdit(from, hit.el, hit.id, hit.frame);
+  if (double && hit) { const text = textHit(hit); requestInlineEdit(from, text.el, text.id, hit.frame); }
+}
+/** A decoration of a text (the quote's big mark) stands for the text it belongs to: the part around it with the same task. */
+function textHit<T extends { el: HTMLElement; id: EditorTaskId }>(hit: T): T {
+  if (hasWords(hit.el.textContent)) return hit;
+  const around = taskHit(hit.el.parentElement);
+  return around && around.id === hit.id && hasWords(around.el.textContent) ? { ...hit, ...around } : hit;
 }
 let lastPress: Press | null = null;
 
 /** A double click on a preview whose presses do not go through requestTaskAt (Highlight's text layers): typing in place on the text under the pointer. */
 export function requestInlineEditAt(from: Element | null | undefined, frames: ReadonlyArray<HTMLIFrameElement | null | undefined>, event: { clientX: number; clientY: number }): boolean {
   const hit = hitAtPoint(frames, event.clientX, event.clientY);
-  return !!hit && requestInlineEdit(from, hit.el, hit.id, hit.frame);
+  if (!hit) return false;
+  const text = textHit(hit);
+  return requestInlineEdit(from, text.el, text.id, hit.frame);
 }
 
 const SCRIPT = `<script data-preview-tasks>(()=>{const T=${JSON.stringify(PREVIEW_TASK_MESSAGE)},S=${JSON.stringify(TASK_SELECTORS)};`
@@ -100,7 +108,7 @@ const SCRIPT = `<script data-preview-tasks>(()=>{const T=${JSON.stringify(PREVIE
   + `document.addEventListener("pointerover",e=>{const hit=task(e.target);mark(hit&&hit.id!=="media"&&hit.id!=="warna"?hit.el:null)});document.addEventListener("pointerleave",()=>mark(null));`
   + `document.addEventListener("click",e=>{const hit=task(e.target);if(hit&&parent!==window)parent.postMessage({type:T,task:hit.id,layer:hit.el.dataset.layer||""},"*")});`
   // A double click on a text: the frame says where the text is and how it is set (typing in place, inline-edit.ts).
-  + `document.addEventListener("dblclick",e=>{const hit=task(e.target);if(!hit||parent===window)return;const el=hit.el,r=el.getBoundingClientRect(),cs=getComputedStyle(el),s=el.offsetWidth?r.width/el.offsetWidth:1,px=v=>v==="normal"?0:(parseFloat(v)||0)*s;`
+  + `document.addEventListener("dblclick",e=>{let hit=task(e.target);if(!hit||parent===window)return;const W=/[\\p{L}\\p{N}]/u;if(!W.test(hit.el.textContent||"")){const up=task(hit.el.parentElement);if(up&&up.id===hit.id&&W.test(up.el.textContent||""))hit=up}const el=hit.el,r=el.getBoundingClientRect(),deep=n=>{for(const c of n.childNodes)if(c.nodeType===3&&W.test(c.nodeValue))return n;for(const c of n.children){const d=deep(c);if(d)return d}return null},st=deep(el)||el,cs=getComputedStyle(st),bs=el.offsetWidth>=st.offsetWidth?el:st,br=bs===el?r:bs.getBoundingClientRect(),s=bs.offsetWidth&&br.width?br.width/bs.offsetWidth:1,px=v=>v==="normal"?0:(parseFloat(v)||0)*s;`
   + `parent.postMessage({type:T,task:hit.id,layer:"",edit:{text:(el.innerText||el.textContent||"").trim(),left:r.left,top:r.top,width:r.width,height:r.height,fontSize:(parseFloat(cs.fontSize)||16)*s,lineHeight:px(cs.lineHeight),letterSpacing:px(cs.letterSpacing),fontFamily:cs.fontFamily,fontWeight:cs.fontWeight,color:cs.color,textAlign:cs.textAlign,uppercase:cs.textTransform==="uppercase"}},"*")})})();</script>`
   + `<style data-preview-tasks>[data-ms-task-hover]{cursor:pointer;outline:.3cqw dashed currentColor;outline-offset:.6cqw;border-radius:.4cqw}</style>`;
 
@@ -117,7 +125,7 @@ export function inlineTargetFromFrame(iframe: HTMLIFrameElement, task: EditorTas
   const shown = iframe.getBoundingClientRect();
   const k = iframe.offsetWidth ? shown.width / iframe.offsetWidth : 1;
   const box = [n("left"), n("top"), n("width"), n("height"), n("fontSize")];
-  if (!isInlineTextTask(task) || !text || box.some((value) => Number.isNaN(value)) || !(box[2] > 0) || !(box[3] > 0)) return null;
+  if (!isInlineTextTask(task) || box.some((value) => Number.isNaN(value)) || !(box[2] > 0) || !(box[3] > 0)) return null;
   const word = (key: string, fallback: string) => (typeof edit[key] === "string" ? (edit[key] as string).slice(0, 200) : fallback);
   return {
     task, text, left: shown.left + box[0] * k, top: shown.top + box[1] * k, width: box[2] * k, height: box[3] * k, fontSize: box[4] * k,

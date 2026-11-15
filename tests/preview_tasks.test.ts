@@ -156,6 +156,56 @@ describe("a double click on a text of the preview asks for typing in place", () 
     }
   });
 
+  test("a wrapper around the text reports the look of the text inside it, not its own", async () => {
+    const html = withPreviewTasks(`<!doctype html><html><head><title>t</title><style>body{margin:0;font:400 16px Georgia;color:rgb(0,0,0)}</style></head><body>
+      <div class="editorial-category-row" style="width:300px;padding:10px"><span style="display:inline-block;font:800 20px Arial;color:rgb(20,20,20);letter-spacing:2px;text-transform:uppercase">Anime</span><span style="font:800 20px Arial">Film</span></div>
+      <div class="source" data-preview-task="sumber" style="width:200px;height:30px"></div></body></html>`);
+    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="width:400px;height:300px;border:0"></iframe>`);
+      await page.evaluate(([doc, type]: [string, string]) => {
+        (window as any).got = [];
+        addEventListener("message", (e) => { if (e.data?.type === type && e.data.edit) (window as any).got.push({ task: e.data.task, ...e.data.edit }); });
+        (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
+      }, [html, PREVIEW_TASK_MESSAGE]);
+      const frame = page.frameLocator("#f");
+      // On the row's padding (the wrapper itself), and on a box that holds no text at all.
+      await frame.locator(".editorial-category-row").dblclick({ position: { x: 4, y: 4 } });
+      await frame.locator(".source").dblclick();
+      await page.waitForTimeout(200);
+      const got = await page.evaluate(() => (window as any).got);
+      expect(got[0]).toMatchObject({ task: "kategori", fontSize: 20, fontWeight: "800", color: "rgb(20, 20, 20)", letterSpacing: 2, uppercase: true, width: 320 });
+      // A box without text still reports (the page opens the task's own field), with the box's own look.
+      expect(got[1]).toMatchObject({ task: "sumber", text: "", width: 200, height: 30 });
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test("a decorative mark is not the text: a double click on it opens the quote it belongs to, in the quote's look", async () => {
+    const html = withPreviewTasks(`<!doctype html><html><head><title>t</title><style>body{margin:0;font:400 16px Georgia}</style></head><body>
+      <div id="rq-text" style="width:300px"><div id="rq-mark" style="font:900 80px Georgia;line-height:1">“</div><p id="rq-quote" style="margin:0;font:500 18px Arial;color:rgb(250,250,250)">Kutipan yang <b>diuji</b></p></div></body></html>`);
+    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`<iframe id="f" sandbox="allow-scripts" style="width:400px;height:300px;border:0"></iframe>`);
+      await page.evaluate(([doc, type]: [string, string]) => {
+        (window as any).got = [];
+        addEventListener("message", (e) => { if (e.data?.type === type && e.data.edit) (window as any).got.push({ task: e.data.task, ...e.data.edit }); });
+        (document.getElementById("f") as HTMLIFrameElement).srcdoc = doc;
+      }, [html, PREVIEW_TASK_MESSAGE]);
+      await page.frameLocator("#f").locator("#rq-mark").dblclick();
+      await page.waitForTimeout(200);
+      const got = await page.evaluate(() => (window as any).got);
+      expect(got.length).toBe(1);
+      expect(got[0].text).toContain("Kutipan yang diuji");
+      expect(got[0]).toMatchObject({ task: "teks", fontSize: 18, fontWeight: "500", color: "rgb(250, 250, 250)", width: 300 });
+    } finally {
+      await browser.close();
+    }
+  });
+
   test("reels frames: the second press of a double click on the card's title sends the text in page pixels; one press does not", async () => {
     const entry = `${import.meta.dir}/.preview-tasks-inline.tmp.ts`;
     await Bun.write(entry, `import { requestTaskAt } from "../apps/web/src/lib/preview-tasks"; (globalThis as any).requestTaskAt = requestTaskAt;`);
@@ -193,14 +243,30 @@ describe("a double click on a text of the preview asks for typing in place", () 
         const footer = f.contentDocument!.querySelector('[data-preview-task="footer"]') as HTMLElement, fr2 = footer.getBoundingClientRect();
         const footPoint = { clientX: fr.left + (fr2.left + fr2.width / 2) * k, clientY: fr.top + (fr2.top + fr2.height / 2) * k };
         press(stage, [f], footPoint, "card"); press(stage, [f], footPoint, "card");
-        return { afterOne, events, expected: { left: fr.left + r.left * k, width: r.width * k, fontSize: parseFloat(getComputedStyle(title).fontSize) * k } };
+        // The category row is a wrapper: its chips carry the look.
+        const row = f.contentDocument!.querySelector('[data-preview-task="kategori"]') as HTMLElement, rr = row.getBoundingClientRect();
+        const rowPoint = { clientX: fr.left + (rr.left + 6) * k, clientY: fr.top + (rr.top + rr.height / 2) * k };
+        const looks: any[] = [];
+        stage.addEventListener("studio-inline-edit", (e) => { const d = (e as CustomEvent).detail; if (d.task === "kategori") looks.push({ weight: d.fontWeight, color: d.color, size: d.fontSize }); });
+        press(stage, [f], rowPoint, "card"); press(stage, [f], rowPoint, "card");
+        const own = (n: Element): Element | null => { if ([...n.childNodes].some((c) => c.nodeType === 3 && (c.nodeValue || "").trim())) return n; for (const c of n.children) { const d = own(c); if (d) return d; } return null; };
+        const chip = own(row) as HTMLElement, cs = f.contentWindow!.getComputedStyle(chip), rs = f.contentWindow!.getComputedStyle(row);
+        return { afterOne, events, looks, chip: { weight: cs.fontWeight, color: cs.color, size: parseFloat(cs.fontSize) * k, differs: cs.fontWeight !== rs.fontWeight || cs.color !== rs.color || cs.fontSize !== rs.fontSize, isRow: chip === row },
+          expected: { left: fr.left + r.left * k, width: r.width * k, fontSize: parseFloat(getComputedStyle(title).fontSize) * k } };
       });
       expect(result.afterOne).toBe(0);
-      expect(result.events.length).toBe(1);
+      // The title once (the third press and the footer open nothing), then the category row.
+      expect(result.events.map((event: any) => event.task)).toEqual(["judul", "kategori"]);
       expect(result.events[0]).toMatchObject({ task: "judul", text: "Judul kartu", again: true });
       expect(result.events[0].left).toBeCloseTo(result.expected.left, 0);
       expect(result.events[0].width).toBeCloseTo(result.expected.width, 0);
       expect(result.events[0].fontSize).toBeCloseTo(result.expected.fontSize, 1);
+      // The fixture must really have a chip that looks different from its row, or this proves nothing.
+      expect(result.chip.isRow).toBe(false);
+      expect(result.chip.differs).toBe(true);
+      expect(result.looks.length).toBe(1);
+      expect(result.looks[0]).toMatchObject({ weight: result.chip.weight, color: result.chip.color });
+      expect(result.looks[0].size).toBeCloseTo(result.chip.size, 1);
     } finally {
       await browser.close();
     }

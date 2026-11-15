@@ -8,7 +8,7 @@
   import Icon from "./Icon.svelte";
   import RenderSnippet from "./RenderSnippet.svelte";
   import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
-  import { INLINE_EDIT_EVENT, matchField, type InlineEditTarget } from "$lib/inline-edit";
+  import { INLINE_EDIT_EVENT, pickField, type InlineEditTarget } from "$lib/inline-edit";
   import InlineTextEditor from "./InlineTextEditor.svelte";
   import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
 
@@ -342,8 +342,9 @@
     await tick();
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const all = [...inspectorBody.querySelectorAll<TextField>("textarea, input[type=text], input:not([type])")].filter((item) => !item.disabled && !item.readOnly);
-    const pick = (fields: TextField[]) => fields[matchField(fields.map((item) => item.value), target.text)] ?? null;
-    const field = pick(all.filter((item) => item.closest("[data-task-match]"))) ?? pick(all);
+    const inTask = all.filter((item) => item.closest("[data-task-match]") && item.getClientRects().length > 0);
+    const choice = pickField(target, inTask.map((item) => item.value), all.map((item) => item.value));
+    const field = choice ? (choice.scope === "task" ? inTask : all)[choice.index] : null;
     inline = field ? { target, field } : null;
   }
   let panelFlash = false;

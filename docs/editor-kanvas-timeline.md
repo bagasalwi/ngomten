@@ -157,13 +157,13 @@ teks tambahan, di photo dan Reels, di semua template.
 - Risiko: tiap pratinjau digambar di dalam `iframe`, jadi kursor, pilihan teks, dan Urungkan
   harus dijembatani dengan hati-hati. Ini bagian tersulit dari tahap ini.
 
-Status (15 November 2026): bagian pertama selesai.
+Status (15 November 2026): selesai.
 
 | Bagian | Isi | Status |
 |---|---|---|
 | 2a | Klik dua kali judul, kategori, sumber, atau teks lain membuka kolom tepat di atas teksnya; yang diketik masuk ke kolom panel yang sama, jadi panel, pratinjau, simpan, dan Urungkan ikut. Esc, Ctrl + Enter, atau klik di luar untuk selesai; Ctrl + B di judul. Berlaku di Classic White, Reels Card, Highlight, Kutipan + Gambar, desain builder, dan editor photo; di ponsel dengan ketuk dua kali | Selesai |
-| 2b | Kolom mengikuti gaya teks yang sebenarnya di desain builder dan di baris kategori / sumber Reels Card (sekarang memakai huruf netral karena yang terbaca adalah kotak penandanya) | Belum |
-| 2c | Musik dan desain Reels berita / kutipan / fakta dicoba satu per satu | Belum dicoba di browser |
+| 2b | Kolom memakai gaya teks yang sebenarnya, juga bila yang diklik adalah pembungkusnya (baris kategori, kotak layer desain builder); tanda hias seperti tanda kutip besar membuka teks yang didampinginya | Selesai |
+| 2c | Dicoba di browser: Musik (lirik dan Now Playing: judul lagu, kategori, kredit), Reels kutipan (kutipan), Reels fakta (label) | Selesai |
 
 Cara kerjanya: kolom di atas teks adalah wajah kedua dari kolom panel. Kolom panel dicari dari
 teksnya, bukan dari nama kolom per template, sehingga template baru ikut tanpa kode tambahan.
