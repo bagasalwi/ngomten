@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount, tick } from "svelte";
   import { clockLabel } from "$lib/playback-time";
-  import { TIMELINE_ZOOM_STEPS, clipRow, moveClip, snapCandidates, stepTimelineZoom, tickLabel, timelineRows, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
+  import { TIMELINE_ZOOM_STEPS, clipRow, moveClip, snapCandidates, stepTimelineZoom, tickLabel, timelineRows, timelineScale, timelineStartsFolded, timelineTicks, trimEnd, trimStart, trimVideo, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
   import Icon from "./Icon.svelte";
 
   /**
@@ -47,11 +47,11 @@
     await tick();
     if (scroller) scroller.scrollLeft = Math.max(0, Math.round(time * pxPerSec) - offset);
   }
-  // Phones: many rows would push the preview away, so the strip starts as one summary row.
+  // Phones and short screens: many rows would push the preview away, so the strip starts as one summary row.
   let folded = false;
   $: rowCount = timelineRows(clips).length + (range ? 1 : 0);
   onMount(() => {
-    folded = rowCount > 3 && window.matchMedia("(max-width: 767px)").matches;
+    folded = timelineStartsFolded(rowCount, { width: window.innerWidth, height: window.innerHeight });
     // Ctrl (⌘) + scroll zooms; a pinch sends many events, so steps are spaced.
     let last = 0;
     const onWheel = (event: WheelEvent) => {

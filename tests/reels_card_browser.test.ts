@@ -142,8 +142,11 @@ test("Reels editor persists customization and scrubs the card independently of t
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(200);
       const classic = await page.locator('.canva-preview-canvas').boundingBox();
-      expect(reels!.width).toBeCloseTo(classic!.width, 0);
-      expect(reels!.height).toBeCloseTo(classic!.height, 0);
+      // The same 9:16 frame. Reels Card has more timeline rows under it than Classic White, so
+      // where the height is what limits the preview it is fitted a little smaller, never larger.
+      expect(reels!.width / reels!.height).toBeCloseTo(classic!.width / classic!.height, 2);
+      expect(reels!.width).toBeLessThanOrEqual(classic!.width + 0.5);
+      expect(reels!.width).toBeGreaterThanOrEqual(classic!.width * 0.75);
       if (width >= 1024) {
         const metrics = await panelMetrics();
         expect(metrics.bottom).toBeLessThanOrEqual(height - 14);

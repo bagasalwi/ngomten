@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  TIMELINE_SCALE, applyClipTiming, applyTimedLineTiming, clipRow, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timedLineClips, timedLineIndex, timelineRows, timelineScale, timelineTicks, trimEnd, trimStart, trimVideo,
+  TIMELINE_SCALE, applyClipTiming, applyTimedLineTiming, clipRow, moveClip, reelsTimelineClips, snapCandidates, snapTime, tickLabel, timedLineClips, timedLineIndex, timelineRows, timelineScale, timelineStartsFolded, timelineTicks, trimEnd, trimStart, trimVideo,
 } from "../apps/web/src/lib/reels-timeline";
 
 /** The Reels Card timeline's maths (9 Nov 2026): clips from the config, moving and trimming with snaps. */
@@ -164,5 +164,20 @@ describe("timeline zoom, removing a clip, and the builder reel's card clip", () 
     expect(layerCardClips({ layerCardStart: 40, layerCardDuration: 3 }, 30, true)[0]).toMatchObject({ start: 30, end: 30 });
     expect(applyLayerCardTiming({ headline: "x" }, { start: 2.5, duration: 4 })).toEqual({ headline: "x", layerCardStart: 2.5, layerCardDuration: 4 });
     expect(applyLayerCardTiming({ layerCardStart: 2, layerCardDuration: 3 }, { start: 0, duration: null })).toEqual({ layerCardStart: 0, layerCardDuration: null });
+  });
+});
+
+describe("the timeline starts folded where there is little room", () => {
+  test("a phone folds a timeline of more than three rows", () => {
+    expect(timelineStartsFolded(4, { width: 390, height: 844 })).toBe(true);
+    expect(timelineStartsFolded(3, { width: 390, height: 844 })).toBe(false);
+  });
+  test("a short screen (a 720 px laptop) folds any timeline with more than one row, so the preview keeps its height", () => {
+    expect(timelineStartsFolded(2, { width: 1280, height: 720 })).toBe(true);
+    expect(timelineStartsFolded(1, { width: 1280, height: 720 })).toBe(false);
+  });
+  test("a taller desktop shows every row", () => {
+    expect(timelineStartsFolded(5, { width: 1440, height: 900 })).toBe(false);
+    expect(timelineStartsFolded(5, { width: 1366, height: 768 })).toBe(false);
   });
 });

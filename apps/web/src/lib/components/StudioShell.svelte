@@ -8,7 +8,7 @@
   import Icon from "./Icon.svelte";
   import RenderSnippet from "./RenderSnippet.svelte";
   import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
-  import { INLINE_EDIT_EVENT, pickField, type InlineEditTarget } from "$lib/inline-edit";
+  import { INLINE_EDIT_EVENT, isInlineTextTask, pickField, type InlineEditTarget } from "$lib/inline-edit";
   import InlineTextEditor from "./InlineTextEditor.svelte";
   import { CANVAS_NOTE_EVENT } from "$lib/canvas-note";
   import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
@@ -325,8 +325,9 @@
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (panelFlash = false), 700);
     // The text clicked in the preview is ready to type in (not on phones: the keyboard would
-    // cover the sheet before the person has seen it).
-    if (!isPhone()) requestAnimationFrame(() => requestAnimationFrame(() => {
+    // cover the sheet before the person has seen it). Only for a text: a card, a logo or the video
+    // keeps the focus on the preview, where the arrow keys move it and + / − change its size.
+    if (!isPhone() && isInlineTextTask(id)) requestAnimationFrame(() => requestAnimationFrame(() => {
       const field = inspectorBody?.querySelector<HTMLElement>("[data-task-match] textarea, [data-task-match] input[type=text], [data-task-match] input:not([type])");
       if (field && field.getClientRects().length) field.focus({ preventScroll: true });
     }));

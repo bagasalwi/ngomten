@@ -215,3 +215,13 @@ export function layerCardClips(config: Record<string, unknown> | null | undefine
 /** The config with the builder reel's card time written. */
 export const applyLayerCardTiming = <T extends Record<string, unknown>>(config: T, next: ClipTiming): T & { layerCardStart: number; layerCardDuration: number | null } =>
   ({ ...config, layerCardStart: next.start, layerCardDuration: next.duration });
+
+/**
+ * Whether the timeline starts as one summary row: on a phone when it has more than three rows,
+ * and on a short screen (a 720 px laptop) whenever there is more than one row, so the rows do not
+ * take the preview's height. The fold button opens it again.
+ */
+export function timelineStartsFolded(rowCount: number, viewport: { width: number; height: number }): boolean {
+  if (viewport.width <= 767) return rowCount > 3;
+  return viewport.height <= 760 && rowCount > 1;
+}

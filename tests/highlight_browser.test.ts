@@ -178,7 +178,8 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     expect(await stored(page)).toMatchObject({ headline: "Salah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥🥶", labelLine1: "Frederic", partnerLogoUrl: "/api/storage/branding/logo_9_partner.png", logoHeight: 70 });
 
     // Overflow guard: a very long headline is reported before render.
-    await openPanel(page, "Teks");
+    // The Template view holds no fields: back to the title's task first, as a person would.
+    await openTask(page, "Judul");
     await page.getByRole("textbox", { name: "Judul", exact: true }).fill("Judul panjang ".repeat(14));
     await page.getByText("Judul menabrak video").first().waitFor();
     await page.evaluate(() => (window as any).editor.renderSavedOutput());

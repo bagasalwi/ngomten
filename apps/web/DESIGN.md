@@ -441,7 +441,9 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `sumber judul`): the three texts changed on almost every reel are one panel. Each keeps its own
   task for its advanced settings.
 - **A click on a text in the preview** opens its task and puts the cursor in its first field (not
-  on phones, where the keyboard would cover the sheet).
+  on phones, where the keyboard would cover the sheet). Only texts (Judul, Kategori, Sumber, Teks
+  lain): a click on a card, a logo, the footer, a picture or the video opens its task and leaves
+  the focus on the preview, where the arrow keys move the part and + / − change its size.
 - **Opsi lanjutan** stays open or closed per task on the device (`localStorage`
   `mokusocial:studio-adv`).
 - **Canvas of a builder design** (`builder/LayerCanvas`, rules in `$lib/layer-canvas`; in the Reels
@@ -500,7 +502,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **Timeline tools** (`ReelsTimeline`, every reel that has one): the readout and every clip's
   tooltip use the editor's clock ("0:07,3", "Kartu: 0:02,0 – akhir"). At the ruler's right end sit
   the tools: fold (only with more than one row; a phone starts folded when there are more than
-  three rows, as one summary row with every clip as a thin bar), then − and + for zoom (¼× to 8×
+  three rows, and a screen up to 760 px tall whenever there is more than one row
+  (`timelineStartsFolded`), as one summary row with every clip as a thin bar), then − and + for zoom (¼× to 8×
   of the fitted scale; Ctrl + scroll does the same; the playhead keeps its place). Clips and edges
   snap to the playhead as well as to seconds and other clips. Delete on a focused insert clip
   removes that insert (Ctrl + Z brings it back); the card and the logo are not deleted this way.
