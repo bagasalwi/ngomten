@@ -130,6 +130,21 @@ Bilah putar (tombol putar, waktu, garis waktu) juga menjadi satu komponen.
 - Risiko: perilaku seret yang sekarang (kartu, logo, sisipan) berubah tanpa sengaja. Dijaga dengan
   tes untuk tiap pratinjau sebelum fungsinya diganti.
 
+Rencana rinci dan status (15 November 2026):
+
+| Bagian | Isi | Status |
+|---|---|---|
+| 1a | Satu bilah putar (`PlaybackBar`) di delapan pratinjau Reels, satu format waktu "0:04,2 / 1:44,3", bilah melipat ke dua baris di kolom sempit | Selesai, deploy `bilah-putar` (8580755) |
+| 1b | Zoom kanvas di editor Reels dan photo: − / + (Pas, 150%, 200%, 300%), Ctrl + scroll, bingkai tetap dan desain bergulir di dalamnya, seret tetap tepat saat diperbesar | Selesai |
+| 1c | Satu lapisan seret untuk semua pratinjau | Dipindah ke tahap 4 |
+
+Catatan 1c: pratinjau sudah berbagi bingkai pilihan (`SelectionFrame`), bilah ukuran, hitungan
+pegangan sudut (`element-edit.ts`), dan Esc untuk melepas pilihan. Yang masih disalin adalah
+kerangka seret (mulai, gerak, lepas) di lima pratinjau, sedangkan hitungan posisinya memang khusus
+tiap desain. Menyatukannya paling tepat dikerjakan saat kanvas `LayerBuilder` diangkat ke editor
+konten (tahap 4), karena di sanalah lapisan bersama itu punya pemakai kedua. Mengerjakannya
+sekarang berarti menebak bentuknya. Tahap 2 (ketik di tempat) tidak bergantung padanya.
+
 ### Tahap 2. Ketik di tempat (B) · audit 21
 
 Klik dua kali teks di kanvas, lalu ketik. Berlaku untuk judul, kategori, sumber, rangkuman, dan

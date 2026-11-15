@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { previewScale, PREVIEW_BASE_WIDTH } from "$lib/preview-scale";
+  import { panAfterZoom, previewZoom, stepPreviewZoom } from "$lib/preview-zoom";
 
   /** Rasio kanvas, mis. "9 / 16", "4 / 5", "1 / 1" */
   export let ratio = "4 / 5";
@@ -31,6 +32,34 @@
   $: if (measured) scale = fittedToPanel
     ? Math.min(maxScale, containerWidth / baseWidth, Math.max(1, maxHeight ?? baseHeight) / baseHeight)
     : maxScale !== 1 ? Math.min(maxScale, containerWidth / baseWidth) : previewScale(containerWidth, baseWidth, maxHeight, baseHeight);
+
+  // The editor's canvas (fitPanel) follows the zoom control: the frame keeps its size and the
+  // magnified design scrolls inside it. Every other preview always shows the whole design.
+  $: zoom = fitPanel ? $previewZoom : 1;
+  let shownZoom = 1;
+  $: if (outer && zoom !== shownZoom) void rezoom(zoom);
+  async function rezoom(next: number) {
+    const view = { left: outer.scrollLeft, top: outer.scrollTop, width: outer.clientWidth, height: outer.clientHeight };
+    const from = shownZoom;
+    shownZoom = next;
+    await tick();
+    // The middle of what was in view stays in the middle.
+    const pan = panAfterZoom(view, from, next);
+    outer.scrollTo(pan.left, pan.top);
+  }
+  /** Ctrl (or ⌘) + scroll over the editor's canvas zooms one step; a pinch sends many events, so steps are spaced. */
+  function zoomWheel(node: HTMLElement, enabled: boolean) {
+    let last = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!enabled || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      if (event.timeStamp - last < 220) return;
+      last = event.timeStamp;
+      previewZoom.update((current) => stepPreviewZoom(current, event.deltaY < 0 ? 1 : -1));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return { update(next: boolean) { enabled = next; }, destroy() { node.removeEventListener("wheel", onWheel); } };
+  }
 
   function measureViewport() {
     maxHeight = viewportOffset !== null && window.innerWidth >= fitFrom
@@ -98,11 +127,14 @@
 <div
   bind:this={outer}
   class="scaled-outer"
+  class:is-zoomed={shownZoom > 1}
+  data-zoom={shownZoom}
+  use:zoomWheel={fitPanel}
   style="width: {baseWidth * scale}px; max-width: 100%; height: {baseHeight * scale}px; visibility: {measured ? 'visible' : 'hidden'};"
 >
   <div
     class="scaled-inner {className}"
-    style="width: {baseWidth}px; height: {baseHeight}px; transform: scale({scale});"
+    style="width: {baseWidth}px; height: {baseHeight}px; transform: scale({scale * shownZoom});"
   >
     <slot />
   </div>
@@ -110,5 +142,7 @@
 
 <style>
   .scaled-outer { position: relative; flex-shrink: 0; margin-inline: auto; }
+  /* Zoomed in: the frame stays put and the design scrolls inside it. */
+  .scaled-outer.is-zoomed { overflow: auto; overscroll-behavior: contain; border-radius: calc(var(--radius) * .8); }
   .scaled-inner { position: absolute; left: 0; top: 0; transform-origin: top left; }
 </style>

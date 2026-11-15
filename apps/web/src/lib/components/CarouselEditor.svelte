@@ -1,4 +1,8 @@
 <script lang="ts">
+  import ZoomControl from "./ZoomControl.svelte";
+  import { previewZoom } from "$lib/preview-zoom";
+  // Each editor opens with the whole design in view (the zoom is for this visit only).
+  previewZoom.set(1);
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
@@ -1337,6 +1341,7 @@
           <option value={1.5}>Besar</option>
         </select>
       </label>
+      <ZoomControl />
     </div>
     <ScaledPreview ratio={canvasRatio} maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
       {#if currentSlide}

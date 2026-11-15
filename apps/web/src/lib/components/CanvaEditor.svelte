@@ -1,5 +1,9 @@
 <script lang="ts">
   import PlaybackBar from "./PlaybackBar.svelte";
+  import ZoomControl from "./ZoomControl.svelte";
+  import { previewZoom } from "$lib/preview-zoom";
+  // Each editor opens with the whole design in view (the zoom is for this visit only).
+  previewZoom.set(1);
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
@@ -1771,6 +1775,7 @@
             <Icon name="safe-zone" size={14} /><span>Ruler caption</span>
           </button>
         {/if}
+        <ZoomControl />
       </div>
     </div>
 
