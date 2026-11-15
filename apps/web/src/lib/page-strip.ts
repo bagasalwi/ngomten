@@ -59,3 +59,21 @@ export function pickPages(selection: string[], ids: string[], id: string, anchor
   if (mode === "range" && from >= 0 && to >= 0) return { selection: ids.slice(Math.min(from, to), Math.max(from, to) + 1), anchor };
   return { selection: [id], anchor: id };
 }
+
+/**
+ * A page's look (its styleOverrides) as another page gets it: a page of the same kind takes all
+ * of it; a page of another kind (an isi page after the cover) takes everything but the element
+ * positions and the title's size, and keeps its own.
+ */
+export function lookOnto(look: Record<string, any>, own: Record<string, any> | null | undefined, sameKind: boolean): Record<string, any> {
+  const copy: Record<string, any> = JSON.parse(JSON.stringify(look || {}));
+  if (sameKind) return copy;
+  const mine = own || {};
+  const { elementOffsets: _offsets, ...next } = copy;
+  if (copy.headline || mine.headline?.fontSize !== undefined || mine.headline?.autoFit !== undefined) {
+    const { fontSize: _size, autoFit: _fit, ...headline } = copy.headline || {};
+    next.headline = { ...headline, ...(mine.headline?.fontSize !== undefined ? { fontSize: mine.headline.fontSize } : {}), ...(mine.headline?.autoFit !== undefined ? { autoFit: mine.headline.autoFit } : {}) };
+  }
+  if (mine.elementOffsets) next.elementOffsets = JSON.parse(JSON.stringify(mine.elementOffsets));
+  return next;
+}

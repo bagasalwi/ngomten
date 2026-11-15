@@ -259,7 +259,7 @@ Status (15 November 2026):
 |---|---|---|
 | 8a | Seret halaman di strip ke tempat baru (mouse atau pena; garis menunjukkan tempat jatuhnya; strip bergulir di ujung), Alt + ← → pada halaman yang difokuskan. Ctrl+Z dan Ctrl+Shift+Z mencakup urutan halaman, halaman yang ditambah atau diduplikat, dan halaman yang dihapus (kembali di tempatnya, dengan teks, gambar, dan gayanya) | Selesai |
 | 8b | Pilih beberapa halaman (Ctrl + klik menambah atau melepas, Shift + klik memilih rentang); bilah di atas strip: Duplikat, Hapus, Batal. Keduanya satu langkah Urungkan. Hanya dengan mouse dan keyboard | Selesai |
-| 8c | Salin gaya dari satu halaman dan tempel ke halaman lain; "Terapkan ke semua" dengan Urungkan di semua template | Belum |
+| 8c | Salin gaya halaman (menu "…", Ctrl+Alt+C) dan tempel ke halaman yang dipilih (Ctrl+Alt+V, atau tombol di bilah pilihan). "Terapkan gaya ke semua halaman", "Terapkan logo & footer ke semua halaman", dan Tempel gaya masing-masing satu langkah Urungkan, dengan tombol Urungkan di notifikasinya. Tidak untuk desain builder, Ranking List, dan News New | Selesai |
 | Catatan | Di layar sentuh, seret jari menggulir strip; halaman dipindah dengan tombol ‹ › | |
 
 ### Tahap 9. Preset dan pemilih warna (S) · audit 26, 29

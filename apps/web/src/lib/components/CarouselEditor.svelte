@@ -36,7 +36,7 @@
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
-  import { dropIndex, movePage, orderToRestore, pickPages, resolvePageId, type PageEdit } from "$lib/page-strip";
+  import { dropIndex, lookOnto, movePage, orderToRestore, pickPages, resolvePageId, type PageEdit } from "$lib/page-strip";
   import { pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
@@ -447,7 +447,75 @@
       await removeSlide(slide.id);
       return entry;
     }
-    return null;
+    // A page's text and look, as one of several pages changed together (a look pasted or applied to all).
+    const slide = pageNow(target.slideId);
+    if (!slide) return null;
+    const before: PageEdit = { kind: "page", ...snapshotOf(slide) };
+    const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: target.content, styleOverrides: target.styleOverrides }) });
+    if (!response.ok) throw new Error("Perubahan halaman belum tersimpan. Coba lagi.");
+    const content = clone(target.content), styleOverrides = clone(target.styleOverrides);
+    data = { ...data, slides: (data.slides || []).map((item: any) => (item.id === slide.id ? { ...item, content, styleOverrides } : item)) };
+    lastKnown.set(slide.id, { slideId: slide.id, content: clone(content), styleOverrides: clone(styleOverrides) });
+    markOutputEdited();
+    return before;
+  }
+
+  /**
+   * Gives several pages a new look as one undo step, shown at once. Returns the step (for the
+   * notice's Urungkan), or null when nothing changed.
+   */
+  async function setLooksAsStep(pages: Array<{ id: string; styleOverrides: Record<string, any> }>, failure: string): Promise<PageEdit | null> {
+    const steps: PageEdit[] = [];
+    const saved = new Map<string, Record<string, any>>();
+    let failed = false;
+    await slideContentSave;
+    for (const page of pages) {
+      const slide = currentSlides.find((item: any) => item.id === page.id);
+      if (!slide || JSON.stringify(slide.styleOverrides || {}) === JSON.stringify(page.styleOverrides)) continue;
+      const response = await send(`/api/slides/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: page.styleOverrides }) }).catch(() => null);
+      if (!response?.ok) { failed = true; break; }
+      steps.push({ kind: "page", ...snapshotOf(slide) });
+      saved.set(page.id, page.styleOverrides);
+      lastKnown.set(page.id, { slideId: page.id, content: clone(slide.content), styleOverrides: clone(page.styleOverrides) });
+    }
+    if (saved.size) {
+      data = { ...data, slides: (data.slides || []).map((slide: any) => (saved.has(slide.id) ? { ...slide, styleOverrides: saved.get(slide.id) } : slide)) };
+      markOutputEdited();
+    }
+    // What was saved before a failure is still one step, so it can be taken back.
+    const entry: PageEdit | null = steps.length ? { kind: "batch", steps } : null;
+    if (entry) history.record(entry, true);
+    if (failed) throw new Error(failure);
+    return entry;
+  }
+  /** Urungkan in a notice: the step itself while it is still the last one. */
+  const undoStepAction = (entry: PageEdit | null) => (entry ? { action: { label: "Urungkan", onClick: () => {
+    if (history.peek() === entry) void applyHistory("undo");
+    else toast.info("Sudah ada perubahan lain sesudahnya. Pakai Ctrl+Z untuk mundur selangkah demi selangkah.");
+  } } } : {});
+
+  // Salin gaya / Tempel gaya: the open page's look, onto the picked pages (or the open one).
+  let copiedLook: { type: string; styleOverrides: Record<string, any> } | null = null;
+  $: canCopyLook = Boolean(currentSlide) && !isLayers && !isRanking && !isComposition;
+  function copyLook() {
+    if (!currentSlide || !canCopyLook) return;
+    copiedLook = { type: currentSlide.templateSlideType, styleOverrides: clone(currentSlide.styleOverrides) };
+    toast(`Gaya halaman ${slideIndex + 1} disalin`, { description: currentSlides.length > 1 ? "Pilih halaman lain, lalu Tempel gaya (Ctrl+Alt+V)." : undefined });
+  }
+  async function pasteLook() {
+    if (!copiedLook || !canCopyLook || applyingBranding) return;
+    const look = copiedLook;
+    const targets = currentSlides.filter((slide: any) => (pickedIds.length ? pickedIds.includes(slide.id) : slide.id === selectedSlideId));
+    applyingBranding = true;
+    try {
+      const entry = await setLooksAsStep(targets.map((slide: any) => ({ id: slide.id, styleOverrides: lookOnto(look.styleOverrides, slide.styleOverrides, slide.templateSlideType === look.type) })), "Gaya belum tersimpan di semua halaman. Coba lagi.");
+      if (entry) toast.success(targets.length > 1 ? `Gaya ditempel di ${targets.length} halaman` : "Gaya ditempel", undoStepAction(entry));
+      else toast.info("Gayanya sudah sama.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gaya belum tersimpan di semua halaman. Coba lagi.");
+    } finally {
+      applyingBranding = false;
+    }
   }
 
   /** Keys on the editor (not in a field or a dialog): ← → change page, Ctrl+Z / Ctrl+Shift+Z undo / redo, Ctrl+D duplicates. */
@@ -455,6 +523,10 @@
     if (!outsideTextInput(event)) return;
     const change = historyKey(event);
     if (change) { event.preventDefault(); void applyHistory(change); return; }
+    if ((event.ctrlKey || event.metaKey) && event.altKey && (event.key.toLowerCase() === "c" || event.key.toLowerCase() === "v")) {
+      if (canCopyLook) { event.preventDefault(); if (event.key.toLowerCase() === "c") copyLook(); else void pasteLook(); }
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "d") {
       if (currentSlide && !singlePage) { event.preventDefault(); void handleDuplicateSlide(currentSlide.id); }
       return;
@@ -1200,22 +1272,12 @@
   async function applyLookToAll() {
     if (!currentSlide || !ownLookStyle) return;
     const look: Record<string, any> = { ...(currentSlide.styleOverrides || {}) };
-    const lookElsewhere = lookForOtherPage(look);
+    const kind = currentSlide.templateSlideType;
     applyingBranding = true;
     try {
       const others = currentSlides.filter((slide: any) => slide.id !== currentSlide.id);
-      const updated = new Map<string, any>();
-      for (const slide of others) {
-        const same = slide.templateSlideType === currentSlide.templateSlideType;
-        const own = slide.styleOverrides || {};
-        const styleOverrides = same ? { ...look } : { ...lookElsewhere, ...(own.elementOffsets ? { elementOffsets: own.elementOffsets } : {}), headline: { ...(lookElsewhere.headline || {}), ...(own.headline?.fontSize !== undefined ? { fontSize: own.headline.fontSize } : {}), ...(own.headline?.autoFit !== undefined ? { autoFit: own.headline.autoFit } : {}) } };
-        const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
-        if (!response.ok) throw new Error("Gaya belum tersimpan di semua halaman. Coba lagi.");
-        updated.set(slide.id, styleOverrides);
-      }
-      data = { ...data, slides: (data.slides || []).map((slide: any) => updated.has(slide.id) ? { ...slide, styleOverrides: updated.get(slide.id) } : slide) };
-      markOutputEdited();
-      toast.success(`Gaya dipakai di ${others.length + 1} halaman`);
+      const entry = await setLooksAsStep(others.map((slide: any) => ({ id: slide.id, styleOverrides: lookOnto(look, slide.styleOverrides, slide.templateSlideType === kind) })), "Gaya belum tersimpan di semua halaman. Coba lagi.");
+      toast.success(`Gaya dipakai di ${others.length + 1} halaman`, undoStepAction(entry));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gaya belum tersimpan di semua halaman. Coba lagi.");
     } finally {
@@ -1230,16 +1292,8 @@
     applyingBranding = true;
     try {
       const others = currentSlides.filter((slide: any) => slide.id !== currentSlide.id);
-      const updated = new Map<string, any>();
-      for (const slide of others) {
-        const styleOverrides = { ...(slide.styleOverrides || {}), ...picked };
-        const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
-        if (!response.ok) throw new Error("Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
-        updated.set(slide.id, styleOverrides);
-      }
-      data = { ...data, slides: (data.slides || []).map((slide: any) => updated.has(slide.id) ? { ...slide, styleOverrides: updated.get(slide.id) } : slide) };
-      markOutputEdited();
-      toast.success(`Logo dan footer dipakai di ${others.length + 1} halaman`);
+      const entry = await setLooksAsStep(others.map((slide: any) => ({ id: slide.id, styleOverrides: { ...(slide.styleOverrides || {}), ...picked } })), "Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
+      toast.success(`Logo dan footer dipakai di ${others.length + 1} halaman`, undoStepAction(entry));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
     } finally {
@@ -1495,6 +1549,10 @@
         {#if currentSlide && currentSlides.length > 1}
           <button type="button" role="menuitem" disabled={Boolean(deletingSlideId)} on:click={() => handleDeleteSlide(currentSlide.id)}><Icon name="trash" size={16} />Hapus halaman ini</button>
         {/if}
+        {#if canCopyLook && currentSlides.length > 1}
+          <button type="button" role="menuitem" title="Ctrl+Alt+C" on:click={copyLook}><Icon name="copy" size={16} />Salin gaya halaman ini</button>
+          <button type="button" role="menuitem" title="Ctrl+Alt+V" disabled={!copiedLook || applyingBranding} on:click={pasteLook}><Icon name="palette" size={16} />Tempel gaya{pickedIds.length > 1 ? ` ke ${pickedIds.length} halaman` : ""}</button>
+        {/if}
       {/if}
       {#if isLayers}
         {#if userRole === "admin" && layerSource}<a role="menuitem" href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={16} />Edit template “{layerSource.name}”</a>{/if}
@@ -1639,6 +1697,7 @@
       {#if pickedIds.length > 1}
         <div class="carousel-pick-bar" role="group" aria-label="Halaman yang dipilih" data-testid="page-pick-bar">
           <span class="carousel-pick-bar__count" role="status">{pickedIds.length} halaman dipilih</span>
+{#if copiedLook && canCopyLook}<button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={applyingBranding} title="Tempel gaya yang disalin (Ctrl+Alt+V)" on:click={pasteLook}><Icon name="palette" size={14} />Tempel gaya</button>{/if}
           <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pickBusy} on:click={duplicatePicked}><Icon name="copy" size={14} />Duplikat</button>
           <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pickBusy || pickedIds.length >= currentSlides.length} title={pickedIds.length >= currentSlides.length ? "Sisakan satu halaman" : undefined} on:click={deletePicked}><Icon name="trash" size={14} />Hapus</button>
           <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => { pickedIds = [selectedSlideId]; pickAnchor = selectedSlideId; }}>Batal</button>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dropIndex, movePage, orderToRestore, pickPages, resolvePageId } from "../apps/web/src/lib/page-strip";
+import { dropIndex, lookOnto, movePage, orderToRestore, pickPages, resolvePageId } from "../apps/web/src/lib/page-strip";
 
 const cards = [0, 1, 2, 3].map((i) => ({ left: i * 110, width: 100 })); // middles at 50, 160, 270, 380
 
@@ -65,5 +65,24 @@ describe("the page strip: picking several pages", () => {
   });
   test("a range from a page that is gone starts at the clicked page", () => {
     expect(pickPages(["x"], ids, "c", "x", "range")).toEqual({ selection: ["c"], anchor: "c" });
+  });
+});
+
+describe("a page's look on another page", () => {
+  const look = { accent: "#FF0000", headline: { fontSize: 96, autoFit: false, weight: 800 }, elementOffsets: { headline: { x: 0, y: 40 } }, logo: "dual" };
+  test("a page of the same kind takes the whole look, positions and title size included", () => {
+    expect(lookOnto(look, { headline: { fontSize: 60 } }, true)).toEqual(look);
+  });
+  test("a page of another kind takes the look but keeps its own positions and title size", () => {
+    const own = { headline: { fontSize: 60, autoFit: true, weight: 500 }, elementOffsets: { headline: { x: 0, y: -10 } }, accent: "#000000" };
+    expect(lookOnto(look, own, false)).toEqual({ accent: "#FF0000", logo: "dual", headline: { weight: 800, fontSize: 60, autoFit: true }, elementOffsets: { headline: { x: 0, y: -10 } } });
+  });
+  test("a page of another kind without positions or a title size of its own gets none", () => {
+    expect(lookOnto(look, {}, false)).toEqual({ accent: "#FF0000", logo: "dual", headline: { weight: 800 } });
+  });
+  test("the copied look is not shared with the page it came from", () => {
+    const pasted = lookOnto(look, {}, true);
+    pasted.headline.fontSize = 10;
+    expect(look.headline.fontSize).toBe(96);
   });
 });
