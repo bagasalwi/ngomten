@@ -109,7 +109,7 @@ mysql -h 127.0.0.1 -u root -p mokusocial \
 
 Migration ini mengubah `content_projects` menjadi `contents`, memindahkan foreign key ke `content_id`, dan memperbarui payload job. Jangan menjalankannya ulang pada database yang sudah berhasil dimigrasikan.
 
-Setelah migration, sinkronkan schema Drizzle bila diperlukan:
+`bun run db:push` hanya untuk database yang masih kosong (instalasi baru): perintah itu membaca `DATABASE_URL` dari `.env` di root dan membuat semua tabel. Pada database production yang sudah berisi tabel, perubahan struktur dijalankan lewat berkas SQL di `packages/database/drizzle/`, bukan `db:push` (di MariaDB perintah itu gagal saat membaca struktur yang ada).
 
 ```bash
 bun run db:push
@@ -142,7 +142,7 @@ Kode baru membutuhkan migration ini (tanpa tabel `workspaces` semua halaman gaga
 
 File di `/api/storage/...` tetap publik dan tidak dicek per workspace: renderer, crawler sosial dan tag `<img>`/`<video>` memuatnya tanpa sesi. Path berisi ID konten/output yang tidak tercantum di halaman workspace lain, tetapi siapa pun yang memegang URL-nya bisa membukanya.
 
-`bun run db:seed` hanya ditujukan untuk database baru/non-production dan tidak boleh dijalankan pada database production yang sudah berisi data.
+`bun run db:seed` hanya ditujukan untuk database baru/non-production dan tidak boleh dijalankan pada database production yang sudah berisi data. Isinya: satu App Admin, workspace Mokultur dan Ngobrolin Kultur, profil caption, dan semua template. `bun run db:seed:templates` hanya menambah template yang belum ada (katalog, daftar per workspace, desain siap pakai) dan tidak mengubah yang sudah ada; lihat [docs/local-pull-and-run.md](docs/local-pull-and-run.md). Setelah menambah template atau mengubah default yang perlu ikut ke instalasi baru, perbarui berkas seed dengan `bun --env-file=.env scripts/export-template-seed.ts` dan commit hasilnya.
 
 ## 6. Build dan start
 

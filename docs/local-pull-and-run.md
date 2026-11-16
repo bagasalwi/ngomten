@@ -104,38 +104,50 @@ Atau jalankan lewat client:
 mysql -u root -p
 ```
 
-## 6. Sinkronkan schema dan migration
+## 6. Buat tabel dan isi data awal
 
-Jika ingin memakai data aplikasi dari snapshot, ikuti [panduan restore snapshot tersamarkan](../packages/database/snapshots/README.md) dan lewati `db:push` / `db:seed` di bagian ini. Snapshot sudah menyertakan struktur tabel dan data aplikasi; password serta kredensial layanan harus diatur ulang secara lokal.
+Jika ingin memakai data aplikasi dari snapshot, ikuti [panduan restore snapshot tersamarkan](../packages/database/snapshots/README.md) dan lewati bagian ini. Snapshot itu dari 9 Oktober 2026, jadi strukturnya lebih lama daripada kode sekarang.
 
-Untuk database local baru, jalankan:
+Untuk database local yang masih kosong, jalankan dua perintah ini dari root repository:
 
 ```bash
 bun run db:push
 ```
 
-Script tersebut menjalankan `drizzle-kit push` dari package database menggunakan `DATABASE_URL` pada `.env`.
-
-Migration SQL yang tersimpan di repository berada di:
-
-```text
-packages/database/drizzle/
-├── 0001_create_contents.sql
-├── 0002_add_user_session_version.sql
-├── 0003_update_template_design_defaults.sql
-├── 0004_add_mokultur_news_new_template.sql
-└── 0005_client_render_attempts.sql
+```bash
+INITIAL_ADMIN_PASSWORD='ganti-minimal-16-karakter' bun run db:seed
 ```
 
-Untuk database local yang benar-benar baru, `db:push` adalah jalur praktis. Jangan menjalankan migration production secara membabi buta atau mengarahkan `.env` ke database production. Sebelum perubahan schema pada database berisi data, buat backup terlebih dahulu.
+`db:push` membuat semua tabel dari `packages/database/src/schema`. `db:seed` lalu mengisi:
 
-Opsional, isi data seed hanya pada database local baru:
+- satu App Admin yang bisa login (username `admin`, password dari `INITIAL_ADMIN_PASSWORD`; username, email dan nama bisa diganti lewat `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`);
+- workspace Mokultur dan Ngobrolin Kultur, beserta profil caption Mokultur;
+- semua template: katalog (bank template), daftar template tiap workspace dengan default tersimpannya, dan desain siap pakai Kaca + Kreatif di Template buatan.
+
+Kedua perintah membaca `DATABASE_URL` dari `.env` di root. Jangan jalankan `db:seed` pada database production atau database yang sudah berisi data penting.
+
+### Template saja
 
 ```bash
-bun run db:seed
+bun run db:seed:templates
 ```
 
-Jangan jalankan `db:seed` pada database production atau database yang sudah berisi data penting.
+Perintah ini hanya menambah template yang belum ada, jadi aman dijalankan lagi setelah `git pull` untuk mengambil template baru. Yang sudah ada tidak diubah. Dua pilihan:
+
+- `bun scripts/seed-templates.ts --dry-run` menampilkan apa yang akan ditambah tanpa menulis apa pun;
+- `bun scripts/seed-templates.ts --replace` juga menimpa template yang sudah ada dengan isi berkas seed. Default template yang Anda simpan di local akan hilang.
+
+Isi template berasal dari `packages/database/seeds/templates.json`. Berkas itu dibuat dari database yang sedang berjalan dengan `bun --env-file=.env scripts/export-template-seed.ts`; jalankan lagi di server setelah menambah template atau mengubah default yang ingin ikut ke instalasi baru, lalu commit berkasnya. Berkas itu hanya memuat nama, warna brand dan pengaturan desain, tanpa konten, anggota atau kredensial.
+
+### Perubahan struktur tabel setelah pull
+
+`db:push` hanya dipakai untuk database kosong. Pada MariaDB, menjalankannya lagi di database yang sudah berisi tabel gagal dengan galat `Cannot read properties of undefined (reading 'checkConstraint')` dari drizzle-kit. Jika sebuah pull membawa berkas baru di `packages/database/drizzle/`, jalankan berkas itu ke database local:
+
+```bash
+mysql -u mokusocial_local -p mokusocial_local < packages/database/drizzle/00NN_nama.sql
+```
+
+Atau, kalau data local tidak penting, hapus database local, buat lagi, lalu ulangi `db:push` dan `db:seed`.
 
 Tes koneksi tanpa mengubah data:
 
@@ -157,11 +169,15 @@ Web biasanya tersedia di:
 http://localhost:3000
 ```
 
+Login dengan username `admin` (atau `INITIAL_ADMIN_USERNAME`) dan password yang dipakai saat `db:seed`.
+
 Terminal kedua — worker:
 
 ```bash
 bun run worker
 ```
+
+`bun run dev`, `bun run worker`, `bun run db:push` dan `bun run db:seed` membaca `.env` di root repository.
 
 Web dan worker harus berjalan bersamaan. Web membuat job, sedangkan worker memproses job source, caption AI, render, dan output media.
 

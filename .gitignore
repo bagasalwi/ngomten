@@ -5,6 +5,7 @@ node_modules/
 # Build and runtime outputs
 .svelte-kit/
 build/
+build.prev-*/
 dist/
 *.log
 npm-debug.log*
@@ -12,10 +13,10 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Environment & Secrets
+# Environment & Secrets (every .env file and copy of one; only the example is tracked)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 .initial-admin-credentials
 
 # Migration exports contain production data and must stay out of Git

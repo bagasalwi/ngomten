@@ -7,10 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun --filter web dev",
-    "worker": "bun --filter @mokusocial/worker start",
-    "db:push": "bun --filter @mokusocial/database db:push",
-    "db:seed": "bun --filter @mokusocial/database db:seed",
+    "dev": "bun --env-file=.env --filter web dev",
+    "worker": "bun --env-file=.env --filter @mokusocial/worker start",
+    "db:push": "bun --env-file=.env --filter @mokusocial/database db:push",
+    "db:seed": "bun --env-file=.env --filter @mokusocial/database db:seed && bun scripts/seed-templates.ts",
+    "db:seed:templates": "bun scripts/seed-templates.ts",
     "build": "bun --filter '*' build",
     "test": "bun test"
   },

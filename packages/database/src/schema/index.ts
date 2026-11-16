@@ -173,6 +173,8 @@ export const mediaAssets = mysqlTable("media_assets", {
   index("assets_created_idx").on(table.createdAt, table.id),
   index("assets_role_created_idx").on(table.role, table.createdAt, table.id),
   index("assets_render_position_idx").on(table.renderId, table.position),
+  // One file per place in a render (migration 0005 added it in production).
+  uniqueIndex("media_assets_render_artifact_unique").on(table.renderId, table.position),
 ]);
 
 // 6. carousel_slides
@@ -210,7 +212,9 @@ export const renders = mysqlTable("renders", {
   completedAt: timestamp("completed_at"),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("renders_output_status_idx").on(table.outputId, table.status, table.createdAt),
+]);
 
 // 8. caption_profiles
 export const captionProfiles = mysqlTable("caption_profiles", {

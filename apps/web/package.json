@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json --threshold error",
-    "dev": "vite dev --host 0.0.0.0 --port 3000",
+    "dev": "bun --bun vite dev --host 0.0.0.0 --port 3000",
     "build": "vite build",
     "preview": "vite preview"
   },
