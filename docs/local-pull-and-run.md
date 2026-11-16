@@ -2,7 +2,7 @@
 
 Panduan ini untuk mengambil versi terbaru Mokusocial dari GitHub lalu menjalankan web app dan worker di mesin local.
 
-> Jangan commit `.env`, API key, password, token, dump database mentah, atau file credential apa pun. Snapshot yang telah disamarkan dan disetujui tersedia di [packages/database/snapshots](../packages/database/snapshots/README.md).
+> Jangan commit `.env`, API key, password, token, dump database, atau file credential apa pun. Snapshot database, termasuk yang sudah disamarkan, tidak disimpan di Git: folder `packages/database/snapshots/` diabaikan. Lihat [snapshot tersamarkan](ops/sanitized-snapshot.md).
 
 ## 1. Prasyarat
 
@@ -106,7 +106,7 @@ mysql -u root -p
 
 ## 6. Buat tabel dan isi data awal
 
-Jika ingin memakai data aplikasi dari snapshot, ikuti [panduan restore snapshot tersamarkan](../packages/database/snapshots/README.md) dan lewati bagian ini. Snapshot itu dari 9 Oktober 2026, jadi strukturnya lebih lama daripada kode sekarang.
+Jika Anda punya snapshot tersamarkan dari server (berkasnya dikirim terpisah, tidak ada di Git), ikuti [panduan restore-nya](ops/sanitized-snapshot.md) dan lewati bagian ini.
 
 Untuk database local yang masih kosong, jalankan dua perintah ini dari root repository:
 

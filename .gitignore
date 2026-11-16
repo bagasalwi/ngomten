@@ -22,6 +22,10 @@ pnpm-debug.log*
 # Migration exports contain production data and must stay out of Git
 backups/migration/
 
+# Database snapshots, also the sanitized ones from deploy/export-sanitized-db.ts: contents, captions
+# and the audit log are still in them, so they stay on the machine that made them
+packages/database/snapshots/
+
 # Local media storage (keep structure, exclude binary assets)
 storage/uploads/*
 !storage/uploads/.gitkeep
