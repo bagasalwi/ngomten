@@ -1,5 +1,5 @@
 {
- "_comment": "Chat request for a Mokultur caption before caption profiles drove generation (recorded at 52ee2e2 with tests/helpers/record-caption-baseline.ts).",
+ "_comment": "Chat request for a Mokultur caption before caption profiles drove generation (recorded at 1b421a7 with tests/helpers/record-caption-baseline.ts).",
  "defaultPrompt": {
   "systemSha256": "5f4041c7c47b189a8e1cb21460bf2fa472913c5bfa794eedcf59082e9e80d6e2",
   "systemLength": 1724,

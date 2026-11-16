@@ -3,7 +3,7 @@
  *
  * 12 Nov 2026: every Reels Card render of a video failed with "Cannot access 'reelsSourceStart'
  * before initialization" because `let reelsSourceStart` sat below its first use in render.ts
- * (6ab2c50). The renderer is never typechecked and the render tests call its helpers, not
+ * (29a6dff). The renderer is never typechecked and the render tests call its helpers, not
  * `renderVideo()`, so nothing caught it. TypeScript flags it as TS2448 (let/const), TS2449
  * (class) or TS2450 (enum); this asks for exactly those, since the rest of the renderer is not
  * type-clean. Run by ~/nkscripts/deploy-batch.sh; exits 1 and lists the places when any is found.

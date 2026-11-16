@@ -118,7 +118,7 @@ describe("image slots in every single-image and carousel design (preview only)",
 
 /**
  * Image slots in every single-image and carousel design: renders and exports (no imageSlots flag)
- * stay byte for byte what they were before the designs had slots. Hashes recorded at 2efcbf3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*), the Mokultur kit (tmpl_mk_*) and Kutipan + Gambar / Judul Foto likewise.
+ * stay byte for byte what they were before the designs had slots. Hashes recorded at 676e1f3; Classic White re-recorded for its refreshed header and headline, then for its bold-word weight (headline.emphasisWeight) and photo layouts (mediaLayout); its quote and closing pages for their own layouts (classic-layouts.ts), then for photo-layout CSS only on pages that use it. Kutipan (quote card) and Tweet (tweet card) recorded when they were added; the Ngobrolin designs (tmpl_nk_*), the Mokultur kit (tmpl_mk_*) and Kutipan + Gambar / Judul Foto likewise.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const RECORDED: Record<string, string> = {

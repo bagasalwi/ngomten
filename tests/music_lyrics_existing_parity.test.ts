@@ -4,12 +4,12 @@ import { recordMusicLyricsBaseline } from "./helpers/record-music-lyrics-baselin
 
 /**
  * Music outputs saved before lyric fonts, karaoke romaji and the card title render exactly as they
- * did on 8141c68: the ASS document, the preview lyric block at several times and the card HTML.
+ * did on 5596b9f: the ASS document, the preview lyric block at several times and the card HTML.
  * The decoded MP4 frames (a Japanese line in the default font) depend on the machine's ffmpeg and
  * fonts, so they are compared only with MUSIC_LYRICS_PIXEL_BASELINE=1 where they were recorded.
  */
 describe("existing Music outputs", () => {
-  test("render inputs (and, on the recording machine, pixels) are byte-identical to 8141c68", async () => {
+  test("render inputs (and, on the recording machine, pixels) are byte-identical to 5596b9f", async () => {
     const pixels = process.env.MUSIC_LYRICS_PIXEL_BASELINE === "1";
     const now = await recordMusicLyricsBaseline({ pixels });
     const expected = baseline as Record<string, string>;

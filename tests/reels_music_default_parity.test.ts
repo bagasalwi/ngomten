@@ -4,7 +4,7 @@ import { recordReelsMusicBaseline } from "./helpers/record-reels-music-baseline"
 
 /**
  * Reels Card and Music with default configs render exactly as before select-to-resize. The
- * fixture was recorded from main (79dbb96) with tests/helpers/record-reels-music-baseline.ts.
+ * fixture was recorded from main (ac9aeb2) with tests/helpers/record-reels-music-baseline.ts.
  * Render inputs (overlay HTML, ffmpeg filter, ASS options) must always match. The captured PNGs
  * and decoded MP4 frames depend on the Chromium and ffmpeg builds, so they are compared only with
  * REELS_MUSIC_PIXEL_BASELINE=1 on the machine that recorded them.

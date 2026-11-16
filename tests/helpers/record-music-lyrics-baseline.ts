@@ -1,7 +1,7 @@
 /**
  * Existing Music outputs (configs written before lyric fonts, karaoke romaji and the card title):
  * the ASS document libass burns, the preview lyric block at several playhead times and the static
- * card HTML, hashed. Recorded from 8141c68 so later changes prove old outputs render the same:
+ * card HTML, hashed. Recorded from 5596b9f so later changes prove old outputs render the same:
  *   bun tests/helpers/record-music-lyrics-baseline.ts <out.json>
  * With `pixels`, a short MP4 of a Japanese line in the default font (libass falls back to a system
  * font for the glyphs Inter lacks) is decoded and hashed too; that depends on the machine's ffmpeg

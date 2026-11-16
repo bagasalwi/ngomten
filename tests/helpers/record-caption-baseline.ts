@@ -53,7 +53,7 @@ if (import.meta.main) {
   const customBodies = await captureChatRequests(() => captionEngine.generateDetailed({ ...CAPTION_INPUT, aiConfig: { ...AI_CONFIG, systemPrompt: CUSTOM_GLOBAL_PROMPT } }));
   const root = path.resolve(import.meta.dir, "../..");
   const fixture = {
-    _comment: "Chat request for a Mokultur caption before caption profiles drove generation (recorded at 52ee2e2 with tests/helpers/record-caption-baseline.ts).",
+    _comment: "Chat request for a Mokultur caption before caption profiles drove generation (recorded at 1b421a7 with tests/helpers/record-caption-baseline.ts).",
     defaultPrompt: { ...summarize(defaultBodies[0]), captionSha256: sha256(JSON.stringify(defaultBodies.result.caption)) },
     globalCustomPrompt: { ...summarize(customBodies[0]), captionSha256: sha256(JSON.stringify(customBodies.result.caption)) },
   };

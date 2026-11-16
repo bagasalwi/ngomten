@@ -1,5 +1,5 @@
 {
-  "_comment": "Recorded from 60d0d24, before Classic White elements could move. Overlay HTML is hashed after replacing embedded base64 images with data:IMAGE; filters are the exact ffmpeg filter_complex strings.",
+  "_comment": "Recorded from cfdcc9b, before Classic White elements could move. Overlay HTML is hashed after replacing embedded base64 images with data:IMAGE; filters are the exact ffmpeg filter_complex strings.",
   "cases": {
     "classic-template-defaults": {
       "htmlSha256": "9afc37c240f9d2c3f3ac3b65098d7694a0ca4abdacc1b8a6fdcca1e3613a1e30",

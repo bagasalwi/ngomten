@@ -1,6 +1,6 @@
 # Mokusocial Desktop for Windows (native, GPU)
 
-Status: started 2026-11-05. Stage 1 done (fc39041). Stage 2 in progress: GPU encode on render nodes (1.1.0) + bench, waiting for the PC's measurements. Bagas chose a **standalone Windows desktop app** (web, worker,
+Status: started 2026-11-05. Stage 1 done (bc3ce39). Stage 2 in progress: GPU encode on render nodes (1.1.0) + bench, waiting for the PC's measurements. Bagas chose a **standalone Windows desktop app** (web, worker,
 database and rendering on one PC, no WSL) that uses the **AMD GPU** for video encode, video
 filters, whisper transcription and the Chromium overlay renders.
 

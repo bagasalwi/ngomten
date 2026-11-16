@@ -1,5 +1,5 @@
 {
- "_comment": "Mokultur render inputs before workspace brands (recorded at 52ee2e2 with tests/helpers/record-mokultur-baseline.ts). Each value is the sha256 of the full HTML (embedded logo data included), ffmpeg filter or ASS options for one case in tests/helpers/brand-parity-cases.ts.",
+ "_comment": "Mokultur render inputs before workspace brands (recorded at 1b421a7 with tests/helpers/record-mokultur-baseline.ts). Each value is the sha256 of the full HTML (embedded logo data included), ffmpeg filter or ASS options for one case in tests/helpers/brand-parity-cases.ts.",
  "cases": {
   "news/mokultur-white/dual/official-socials/html": {
    "sha256": "3b653114ac8d112ddffd87975555870f5361641edd6a696b235ca7e1f371f0e9",

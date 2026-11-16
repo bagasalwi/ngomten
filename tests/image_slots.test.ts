@@ -8,7 +8,7 @@ import {
 /**
  * Image slots (click to select, Ctrl+V paste): the editor preview marks each image slot and shows
  * placeholders; renders and exports (the flag off) stay byte for byte what they were before slots
- * existed. The hashes below were taken from 078928a, before this feature.
+ * existed. The hashes below were taken from 18b271d, before this feature.
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const base = defaultRankingContent();

@@ -53,7 +53,7 @@ A real 1080×1920, 30 fps MP4 fixture passed audio, branding, frame-count and ca
 - 48 focused regression tests passed across 13 files, including the real MariaDB pagination/detail query test and eight existing range tests.
 - Production build passed. Login and authenticated home, content, asset and content API requests returned HTTP 200 against the built app with isolated fixtures.
 - An independent code review found no actionable regressions. S3 stream behavior was exercised with SDK mocks, not a live bucket.
-- The wider suite exposed five existing failures, reproduced on original revision `fd3d9f7`: editorial headline overflow, a legacy carousel fixture missing a source image, an exact template-HTML assertion, and two obsolete caption-headline expectations. The type check has the same 14 errors and three warnings as that original revision.
+- The wider suite exposed five existing failures, reproduced on original revision `4c18206`: editorial headline overflow, a legacy carousel fixture missing a source image, an exact template-HTML assertion, and two obsolete caption-headline expectations. The type check has the same 14 errors and three warnings as that original revision.
 - Full-suite tests ran only against `mokusocial_resource_test`, because existing worker tests delete all jobs. Never run those tests against an active application database.
 
 The running local app remains a development server at `http://localhost:3000`; the built production server was used temporarily for validation and then stopped.

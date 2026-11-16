@@ -4,7 +4,7 @@ import { normalizeBrand } from "../packages/template-engine/src/brand";
 /**
  * Render inputs for every image design and slide type (image_slots_designs.test.ts): each case is
  * a renderImageSlideHtml input as the server renderer, the client export and the worker build them
- * (no imageSlots flag). Their hashes were recorded at 2efcbf3, before the designs had image slots.
+ * (no imageSlots flag). Their hashes were recorded at 676e1f3, before the designs had image slots.
  */
 export interface DesignCase { name: string; input: ImageSlideInput }
 
