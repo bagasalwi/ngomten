@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerGroups, moveLayerGroup, patchLayerGroup, scaleLayerGroup,
+    LAYER_FONT_OPTIONS, applyDesignTone, designTones, layerDocPage, layerDocSize, layerGroups, moveLayerGroup, patchLayerGroup, scaleLayerGroup,
     type Layer, type LayerDoc, type LayerGroup,
   } from "@mokusocial/template-engine";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
@@ -13,6 +13,7 @@
    * layers that belong together: a card with its texts, the logo capsule, a row). Each part can be
    * moved, made smaller or larger, hidden, and restyled where it has something to restyle: its
    * main text (font, size, colours), its category chips, its glass (blur, strength, light or dark).
+   * A ready design with more than one colour set (Obrolan: Gelap / Putih) gets Warna desain on top.
    * Every change returns a new document through `onchange`; the template itself is never touched.
    */
   let { doc, pageId = "", onchange }: {
@@ -24,6 +25,7 @@
 
   const size = $derived(layerDocSize(doc));
   const groups = $derived(layerGroups(doc, pageId));
+  const tones = $derived(designTones(doc));
   const layers = $derived(layerDocPage(doc, pageId).layers);
   const layer = (id: string | null): Layer | undefined => (id ? layers.find((l) => l.id === id) : undefined);
   /** Which part's controls are open (one at a time keeps the panel short): the first, until the person picks ("" = all closed). */
@@ -40,6 +42,17 @@
   const number = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
 </script>
 
+{#if tones.tones.length}
+  <div class="ins-label" data-testid="design-tone">
+    <span id="design-tone-label">Warna desain</span>
+    <div class="seg" role="group" aria-labelledby="design-tone-label">
+      {#each tones.tones as tone (tone.id)}
+        <button type="button" aria-pressed={tones.current === tone.id} onclick={() => onchange(applyDesignTone(doc, tone.id))}>{tone.label}</button>
+      {/each}
+    </div>
+    <p class={ui.hint}>Latar dan warna elemen ikut berganti. Posisi dan ukuran yang sudah diatur tetap.</p>
+  </div>
+{/if}
 {#if !groups.length}
   <p class={ui.hint}>Desain ini belum punya bagian yang bisa diatur dari sini. Pakai “Edit desain konten ini” untuk mengubahnya.</p>
 {:else}

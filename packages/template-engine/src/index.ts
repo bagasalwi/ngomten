@@ -65,6 +65,7 @@ export * from "./output-frames";
 export * from "./glass-presets";
 export * from "./creative-presets";
 export * from "./design-presets";
+export * from "./design-tones";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {

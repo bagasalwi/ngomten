@@ -8,6 +8,7 @@
  */
 import { makeLayer, type Layer, type LayerDoc } from "./layers";
 import { part, type GlassPreset } from "./glass-presets";
+import { applyTone, type DesignToneSet } from "./design-tones";
 
 type Format = "9:16" | "4:5";
 type Spec = [Parameters<typeof makeLayer>[0], Partial<Layer>];
@@ -111,14 +112,18 @@ function rekaman(format: Format): LayerDoc {
   ]);
 }
 
-/** 12. Obrolan: the story as a chat: an opening message, the title as a big message, the picture or video, and a reply. */
+/**
+ * 12. Obrolan: the story as a chat: an opening message, the title as a big message, the picture or
+ * video, and a reply. Bubbles sit 14 px apart; the picture or video gets more room (28 px in a reel,
+ * 24 px in a post) so it does not touch the bubbles around it.
+ */
 function obrolan(format: Format): LayerDoc {
   const f = frame(format);
   const head = f.top + 150;
   const s = f.reel
-    ? { stamp: 396, a: [446, 100], big: [560, 190], shot: [764, 420, 800], out: [1198, 100], typing: [1312, 80], body: 44, bigSize: 54 }
-    : { stamp: 250, a: [296, 90], big: [398, 170], shot: [580, 340, 620], out: [932, 90], typing: [1034, 70], body: 38, bigSize: 46 };
-  const grey = "#26252A";
+    ? { stamp: 396, a: [446, 100], big: [560, 190], shot: [778, 420, 800], out: [1226, 100], typing: [1340, 80], body: 44, bigSize: 54 }
+    : { stamp: 250, a: [296, 90], big: [398, 170], shot: [592, 340, 620], out: [956, 90], typing: [1060, 70], body: 38, bigSize: 46 };
+  const grey = CHAT_GREY;
   return build(format, "#000000", [
     ["backdrop", { x: 0, y: 0, w: 1080, h: f.h, blur: 70, dim: .62 }],
     ...part("Percakapan", [
@@ -135,13 +140,50 @@ function obrolan(format: Format): LayerDoc {
     ]),
     ...part("Bilah atas", [
       ["glass", { name: "Bilah atas", x: 0, y: 0, w: 1080, h: head, radius: 0, fill: "#1C1C1E", tint: .72, blur: 30, shadow: 0 }],
-      ["ellipse", { name: "Lingkar avatar", x: 56, y: f.top + 22, w: 104, h: 104, fill: YELLOW }],
+      // The Mokultur logo is yellow itself, so it sits on a white circle (Latar logo in the editors changes it).
+      ["ellipse", { name: "Lingkar avatar", x: 56, y: f.top + 22, w: 104, h: 104, fill: WHITE }],
       ["logo", { x: 66, y: f.top + 54, w: 84, h: 40, variant: "mokultur", align: "center" }],
       ["text", { bind: "handle", x: 186, y: f.top + 24, w: 700, h: 52, size: 40, weight: 650, ls: -.8, color: WHITE, valign: "center" }],
       ["text", { bind: extra(1), name: "Status", text: "baru saja aktif", x: 186, y: f.top + 80, w: 700, h: 38, size: 28, weight: 500, color: "#8E8E93", valign: "center" }],
+      // A thin line under the bar instead of a shadow; the Kartu panel can hide it.
+      ["line", { name: "Garis bawah", x: 0, y: head - 2, w: 1080, h: 2, radius: 0, fill: "#FFFFFF1F" }],
     ]),
   ]);
 }
+
+const CHAT_GREY = "#26252A", CHAT_LIGHT = "#E9E9EB";
+/**
+ * Obrolan's colour sets (Warna desain): the dark chat over the blurred picture, and a white chat on
+ * a plain white page (no blurred picture), where the bubbles turn light grey, the texts dark, the
+ * title's bold words get a yellow marker, and the top bar a light pane over a thin grey line.
+ */
+export const OBROLAN_TONES: DesignToneSet = {
+  match: ["Balon pembuka", "Balon judul", "Bilah atas", "Lingkar avatar"],
+  tones: [
+    {
+      id: "gelap", label: "Gelap", background: "#000000",
+      layers: {
+        "Latar buram": { hidden: false },
+        "Balon pembuka": { fill: CHAT_GREY }, "Balon judul": { fill: CHAT_GREY }, "Balon mengetik": { fill: CHAT_GREY },
+        "Pesan pembuka": { color: WHITE }, "Judul konten": { color: WHITE, emph: "#FFE86A", mark: "transparent" }, "Akun sosial": { color: WHITE },
+        "Video": { fill: "#111111" }, "Foto utama": { fill: "#2A2D33" },
+        "Bilah atas": { fill: "#1C1C1E", tint: .72, blur: 30, shadow: 0 }, "Garis bawah": { fill: "#FFFFFF1F" },
+        "Lingkar avatar": { stroke: "#000000", strokeW: 0 },
+      },
+    },
+    {
+      id: "putih", label: "Putih", background: WHITE,
+      layers: {
+        "Latar buram": { hidden: true },
+        "Balon pembuka": { fill: CHAT_LIGHT }, "Balon judul": { fill: CHAT_LIGHT }, "Balon mengetik": { fill: CHAT_LIGHT },
+        "Pesan pembuka": { color: INK }, "Judul konten": { color: INK, emph: INK, mark: "#FFE86A" }, "Akun sosial": { color: INK },
+        "Video": { fill: CHAT_LIGHT }, "Foto utama": { fill: CHAT_LIGHT },
+        "Bilah atas": { fill: "#F6F6F8", tint: 1, blur: 0, shadow: 0 }, "Garis bawah": { fill: "#D9D9DE" },
+        "Lingkar avatar": { stroke: "#DCDCE0", strokeW: 3 },
+      },
+    },
+  ],
+};
 
 /** 13. Kolase: a scrapbook page: a taped photo, a label-maker tag, the title on a torn strip with a marker, a note by hand. */
 function kolase(format: Format): LayerDoc {
@@ -182,6 +224,7 @@ export const CREATIVE_PRESETS: GlassPreset[] = [
   { id: "komik", name: "Kreatif · Komik", note: "Kertas komik: panel bergaris tebal, ledakan merah, dan judul di balon kata", make: komik },
   { id: "kartu", name: "Kreatif · Kartu", note: "Kartu koleksi bertepi foil: nama, jendela gambar, tiga baris data, dan satu fakta", make: kartu },
   { id: "rekaman", name: "Kreatif · Rekaman", note: "Seperti rekaman kaset video: garis layar, REC dan waktu, label kaset bertulisan tangan", make: rekaman },
-  { id: "obrolan", name: "Kreatif · Obrolan", note: "Cerita sebagai percakapan: pesan pembuka, judul, gambar atau video, lalu balasan", make: obrolan },
+  { id: "obrolan", name: "Kreatif · Obrolan", note: "Cerita sebagai percakapan: pesan pembuka, judul, gambar atau video, lalu balasan", make: obrolan, tones: OBROLAN_TONES },
+  { id: "obrolan-putih", name: "Kreatif · Obrolan Putih", note: "Percakapan yang sama di latar putih penuh: balon terang, teks gelap", make: (format) => applyTone(obrolan(format), OBROLAN_TONES.tones[1]), tones: OBROLAN_TONES },
   { id: "kolase", name: "Kreatif · Kolase", note: "Buku tempel: foto berselotip, label timbul, judul di sobekan kertas dengan stabilo", make: kolase },
 ];

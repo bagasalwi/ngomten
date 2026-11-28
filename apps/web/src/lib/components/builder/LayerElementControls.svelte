@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerStretchRoom, layersOfTask, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
+    LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerStretchRoom, layersOfTask, logoBacking, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
     type Layer, type LayerDoc,
   } from "@mokusocial/template-engine";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
@@ -67,6 +67,8 @@
   /** A glass pane is moved and resized together with what sits on it, unless the person unties it. */
   let alone = $state<Record<string, boolean>>({});
   const idsFor = (l: Layer) => (l.type === "glass" && !alone[l.id] ? partOfLayer(doc, pageId, l.id) : [l.id]);
+  /** Lines in a pane's part (Obrolan's line under the top bar): shown or hidden from the pane's block. */
+  const partLines = (l: Layer) => { const ids = partOfLayer(doc, pageId, l.id); return layerDocPage(doc, pageId).layers.filter((item) => item.type === "line" && ids.includes(item.id)); };
   const withContent = (l: Layer) => l.type === "glass" && partOfLayer(doc, pageId, l.id).length > 1;
 
   // Ukuran keeps the element's top edge and its middle: it grows downward. Tinggi (photos, the video) changes
@@ -78,6 +80,9 @@
   const hex = (value: string, fallback: string) => (/^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : fallback);
   const dark = (fill: string) => { const v = hex(fill, "#FFFFFF"); return (parseInt(v.slice(1, 3), 16) * 299 + parseInt(v.slice(3, 5), 16) * 587 + parseInt(v.slice(5, 7), 16) * 114) / 255000 < .45; };
   const number = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
+  /** Latar logo: quick colours for the shape behind a logo (the Mokultur logo is yellow, so white or black suit it). */
+  const LOGO_BACKINGS: Array<[string, string]> = [["#FFFFFF", "Putih"], ["#FFE02E", "Kuning"], ["#111111", "Hitam"]];
+  const sameColour = (a: string, b: string) => hex(a, "").toLowerCase() === b.toLowerCase();
   const KIND: Record<string, string> = { glass: "Kartu kaca", video: "Video", image: "Foto", backdrop: "Latar buram", text: "Teks", badge: "Kategori", logo: "Logo", footer: "Footer" };
 </script>
 
@@ -127,6 +132,9 @@
               <button type="button" aria-pressed={!dark(l.fill)} onclick={() => patch(l, { fill: "#FFFFFF", tint: Math.min(l.tint, .3) || .2 })}>Terang</button>
               <button type="button" aria-pressed={dark(l.fill)} onclick={() => patch(l, { fill: "#101014", tint: Math.max(l.tint, .6) })}>Gelap</button>
             </div>
+            {#each partLines(l) as line (line.id)}
+              <label class="ins-check"><input type="checkbox" class={ui.checkbox} checked={!line.hidden} onchange={(e) => patch(line, { hidden: !e.currentTarget.checked })} />Tampilkan {line.name.toLowerCase()}</label>
+            {/each}
           {:else if l.type === "backdrop"}
             <label class="ins-label">
               <span class="ins-label-row"><span>Buram</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(l.blur)} px</span></span>
@@ -164,6 +172,20 @@
               <label class="ins-label">Warna label<input type="color" class={ui.color} value={hex(l.fill, "#ffe02e")} oninput={(e) => patch(l, { fill: e.currentTarget.value })} /></label>
               <label class="ins-label">Warna teks<input type="color" class={ui.color} value={hex(l.color, "#171717")} oninput={(e) => patch(l, { color: e.currentTarget.value })} /></label>
             </div>
+          {:else if l.type === "logo"}
+            {@const backing = logoBacking(doc, pageId, l.id)}
+            {#if backing}
+              <div class="ins-label" data-testid="logo-backing">
+                <span id="logo-backing-{l.id}">Latar logo</span>
+                <div class="seg" role="group" aria-labelledby="logo-backing-{l.id}">
+                  {#each LOGO_BACKINGS as [colour, label] (colour)}
+                    <button type="button" aria-pressed={!backing.hidden && sameColour(backing.fill, colour)} onclick={() => patch(backing, { fill: colour, hidden: false })}>{label}</button>
+                  {/each}
+                  <button type="button" aria-pressed={backing.hidden} onclick={() => patch(backing, { hidden: true })}>Tanpa</button>
+                </div>
+              </div>
+              <label class="ins-label">Warna lain<input type="color" class={ui.color} value={hex(backing.fill, "#ffffff")} oninput={(e) => patch(backing, { fill: e.currentTarget.value, hidden: false })} /></label>
+            {/if}
           {/if}
 
           {#if l.type === "glass" || l.type === "image" || l.type === "video"}

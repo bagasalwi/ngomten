@@ -306,6 +306,28 @@ export function layersOfTask(doc: LayerDoc, pageId: unknown, task: string): Laye
   return layerDocPage(doc, pageId).layers.filter((l) => layerPreviewTask(l) === task);
 }
 
+/**
+ * The shape right behind a logo (Obrolan's avatar circle, a plate under a mark): the nearest rect or
+ * ellipse below it whose box holds the logo's middle and is at most 12 times the logo's area. Its
+ * colour is the logo's background (Latar logo in the editors). null when something else (a pane, a
+ * picture, a large card) is the first thing under the logo. Hidden shapes count, so a background
+ * that was switched off can be switched on again.
+ */
+export function logoBacking(doc: LayerDoc, pageId: unknown, logoId: string): Layer | null {
+  const layers = layerDocPage(doc, pageId).layers;
+  const at = layers.findIndex((l) => l.id === logoId);
+  const logo = layers[at];
+  if (!logo || logo.type !== "logo") return null;
+  const cx = logo.x + logo.w / 2, cy = logo.y + logo.h / 2;
+  for (let i = at - 1; i >= 0; i--) {
+    const l = layers[i];
+    if (cx < l.x || cx > l.x + l.w || cy < l.y || cy > l.y + l.h) continue;
+    if ((l.type === "rect" || l.type === "ellipse") && !l.pattern && l.w * l.h <= logo.w * logo.h * 12) return l;
+    if (!l.hidden) return null;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Parts of a design, and the changes a content may make to its own copy (Tata letak in the editors).
 

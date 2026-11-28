@@ -6,6 +6,7 @@
  * apps cover.
  */
 import { makeLayer, type Layer, type LayerDoc } from "./layers";
+import type { DesignToneSet } from "./design-tones";
 
 type Format = "9:16" | "4:5";
 const WHITE = "#FFFFFF", SOFT = "#FFFFFFD1", YELLOW = "#FFE02E", INK = "#171717", HIGHLIGHT = "#FFE86A";
@@ -239,7 +240,8 @@ function tanggal(format: Format): LayerDoc {
   ]);
 }
 
-export interface GlassPreset { id: string; name: string; note: string; make: (format: Format) => LayerDoc }
+/** A ready design; `tones`: its colour sets (Warna desain), when it has more than one. */
+export interface GlassPreset { id: string; name: string; note: string; make: (format: Format) => LayerDoc; tones?: DesignToneSet }
 export const GLASS_PRESETS: GlassPreset[] = [
   { id: "lembar", name: "Kaca · Lembar", note: "Foto atau video penuh, lembar kaca di bawah untuk kategori, judul, dan sumber", make: lembar },
   { id: "kutipan", name: "Kaca · Kutipan", note: "Latar buram, kartu kaca berisi klip atau foto, kutipan, dan siapa yang mengucapkannya", make: kutipan },

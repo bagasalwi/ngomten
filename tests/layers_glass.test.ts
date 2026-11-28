@@ -116,7 +116,7 @@ describe("glass and backdrop layers: Reels", () => {
 describe("ready designs (Kaca and Kreatif)", () => {
   test("every preset is a valid design in both frames, with its texts inside the area the apps leave free", async () => {
     const { DESIGN_PRESETS, GLASS_PRESETS, GLASS_FORMATS } = await import("../packages/template-engine/src");
-    expect(DESIGN_PRESETS.map((p) => p.id)).toEqual(["lembar", "kutipan", "widget", "pemutar", "daftar", "pulau", "banding", "tanggal", "komik", "kartu", "rekaman", "obrolan", "kolase"]);
+    expect(DESIGN_PRESETS.map((p) => p.id)).toEqual(["lembar", "kutipan", "widget", "pemutar", "daftar", "pulau", "banding", "tanggal", "komik", "kartu", "rekaman", "obrolan", "obrolan-putih", "kolase"]);
     for (const preset of DESIGN_PRESETS) for (const { format } of GLASS_FORMATS) {
       const made = preset.make(format);
       const parsed = normalizeLayerDoc(made);
