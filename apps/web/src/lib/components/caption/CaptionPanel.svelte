@@ -231,7 +231,7 @@
 
     <div class="grid gap-2">
       <span id="caption-mode-label" class="text-sm font-medium">Mode</span>
-      <div class="seg" role="group" aria-labelledby="caption-mode-label" data-testid="caption-mode">
+      <div class="seg caption-modes" role="group" aria-labelledby="caption-mode-label" data-testid="caption-mode">
         {#each CAPTION_MODE_IDS as id (id)}
           <button type="button" aria-pressed={panel.mode === id} disabled={panel.generating} onclick={() => panel.pickMode(id)}>{CAPTION_MODES[id].label}</button>
         {/each}
@@ -446,18 +446,20 @@
 
 <style>
   /* Cards of the panel; in the editor's Caption task StudioShell lays them flat (no card in a card). */
+  /* A narrow panel (the editor at tablet width): "Ikuti referensi" takes two lines instead of being cut. */
+  .caption-modes button { padding-inline: .4rem; line-height: 1.15; text-align: center; white-space: normal; }
   .caption-text { color: var(--foreground); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); }
+  .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
   .editor-stack { display: grid; min-width: 0; gap: 1rem; }
-  .editor-card { display: grid; min-width: 0; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+  .editor-card { display: grid; min-width: 0; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
   .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
   .editor-card__foot { display: flex; justify-content: flex-end; }
   @media (max-width: 640px) { .editor-card { padding: 1rem; } }
 
   .fact-list { display: grid; gap: .35rem; }
-  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: .65rem; background: var(--muted); }
-  .fact-row dt { color: var(--muted-foreground); font-size: .75rem; font-weight: 650; }
+  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: calc(var(--radius) * .8); background: var(--muted); }
+  .fact-row dt { color: color-mix(in oklab, var(--muted-foreground) 80%, var(--foreground)); font-size: .75rem; font-weight: 650; }
   .fact-row dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; min-width: 0; }
   .fact-value { min-width: 0; color: var(--foreground); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
   .fact-origin { flex-shrink: 0; font-size: .75rem; font-weight: 650; }
@@ -468,7 +470,7 @@
   .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--foreground); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
 
-  .details-card { border: 1px solid var(--border); border-radius: .75rem; }
+  .details-card { border: 1px solid var(--border); border-radius: var(--radius); }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
   .details-card > summary::-webkit-details-marker { display: none; }
   /* Opsi lain: the summary line names what is set in it, so the folded card still says so. */

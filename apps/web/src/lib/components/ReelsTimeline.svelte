@@ -320,13 +320,13 @@
   .rc-tl__mini--video { top: 12%; height: 76%; background: color-mix(in oklab, var(--primary) 18%, transparent); }
   .rc-tl__playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--primary); pointer-events: none; }
   .rc-tl__playhead::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top: 6px solid var(--primary); }
-  /* Touch: taller rows and wider edges to grab. */
+  /* Touch: taller rows and wider edges to grab; the tools are 36px, the size of a small button. */
   @media (hover: none) {
-    .rc-tl__names, .rc-tl__inner { grid-auto-rows: 2.1rem; }
-    .rc-tl__cut { top: 2.1rem; }
+    .rc-tl__names, .rc-tl__inner { grid-auto-rows: 2.25rem; }
+    .rc-tl__cut { top: 2.25rem; }
     .rc-tl__handle { width: .9rem; }
     .rc-tl__handle--video { width: 1.1rem; }
-    .rc-tl__tools { height: 2.1rem; }
-    .rc-tl__tool { width: 2.1rem; height: 2rem; }
+    .rc-tl__tools { height: 2.25rem; }
+    .rc-tl__tool { width: 2.25rem; height: 2.25rem; }
   }
 </style>

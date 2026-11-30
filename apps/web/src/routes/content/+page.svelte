@@ -666,14 +666,14 @@
     </div>
 
     {#if !data.trash}
-    <nav class="bg-muted text-muted-foreground grid h-9 basis-full grid-cols-4 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring tahap">
+    <nav class="bg-muted text-foreground/60 dark:text-muted-foreground grid h-9 basis-full grid-cols-4 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring tahap">
       {#each stageTabs as tab (tab.key)}
         {@const active = data.stage === tab.key}
         <a href={listUrl({ stage: tab.key })} data-sveltekit-noscroll data-sveltekit-keepfocus aria-current={active ? "page" : undefined} data-active={active || undefined}
           aria-label={`${tab.label}, ${data.counts[tab.key]} konten`}
           class="data-active:bg-background data-active:text-foreground focus-visible:ring-ring/50 hover:text-foreground inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-[3px] data-active:shadow-sm">
           <span class="truncate"><span class="sm:hidden">{tab.short}</span><span class="max-sm:hidden">{tab.label}</span></span>
-          <span class="text-xs tabular-nums opacity-70 max-sm:hidden">{data.counts[tab.key]}</span>
+          <span class="text-xs tabular-nums max-sm:hidden">{data.counts[tab.key]}</span>
         </a>
       {/each}
     </nav>

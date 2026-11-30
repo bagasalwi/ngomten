@@ -1415,7 +1415,7 @@
           {#if sourceCredit && config.source !== sourceCredit}
             <!-- From the imported post (the account the video came from): a suggestion, never written by itself. -->
             <p class="text-muted-foreground text-xs">Saran dari post: <span class="text-foreground font-medium">{sourceCredit}</span>
-              <button type="button" class="text-primary font-medium underline-offset-2 hover:underline" on:click={() => { config.source = sourceCredit; triggerAutoSave(); }}>Pakai</button></p>
+              <button type="button" class="text-primary -my-2.5 inline-flex min-h-9 items-center px-1 font-medium underline-offset-2 hover:underline" on:click={() => { config.source = sourceCredit; triggerAutoSave(); }}>Pakai</button></p>
           {/if}
           {#if isClassicWhite}
             <label class="ins-label">
@@ -2457,7 +2457,7 @@
 <style>
   .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; container-type: inline-size; }
   .reels-preview-heading :global(.render-chip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .reels-preview-dimensions { color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .reels-preview-dimensions { color: color-mix(in oklab, var(--muted-foreground) 80%, var(--foreground)); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
   /* The tools go to a second line when they do not fit (a phone with the ruler's guide choice open). */
   .reels-preview-tools { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
   .title-styles { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
@@ -2467,6 +2467,11 @@
   .reels-preview-zone button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; }
   /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
   .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+  /* Phones: the preview's own controls are thumb-sized. */
+  @media (max-width: 767px) {
+    .reels-preview-ratio button, .reels-preview-zone button { min-width: 2.75rem; min-height: calc(2.75rem - 2px); }
+    .reels-preview-tools :global(.reels-ruler) { min-width: 2.75rem; height: 2.75rem; }
+  }
   /* A narrow preview column keeps the header on one row: the ruler shows its icon only. */
   @container (max-width: 389px) { .reels-ruler span { display: none; } }
   .reels-play-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem; }

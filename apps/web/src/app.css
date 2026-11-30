@@ -226,6 +226,8 @@
   :where([data-slot="button"][data-size="sm"], [data-slot="button"][data-size="icon-sm"]) { min-height: 2.25rem; }
   :where([data-slot="button"][data-size="icon-sm"]) { min-width: 2.25rem; }
   :where([data-slot="button"][data-size="xs"], [data-slot="button"][data-size="icon-xs"]) { min-height: 0; }
+  /* A slider is 20px tall: 36px to grab, the row keeps its height. */
+  .ui-range { height: 2.25rem; margin-block: -.5rem; }
 }
 
 /* A page's single column never grows past the screen: wide content (a row of tabs, a long

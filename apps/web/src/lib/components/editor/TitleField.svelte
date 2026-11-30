@@ -188,7 +188,7 @@
         {#each colors as option (option.hex)}
           <button
             type="button"
-            class={cn("inline-flex h-9 items-center gap-2 rounded-full border bg-background px-3 text-sm font-medium", option.hex.toLowerCase() === color.toLowerCase() ? "border-foreground ring-1 ring-foreground" : "border-input")}
+            class={cn("inline-flex h-9 items-center gap-2 rounded-full border bg-background px-3 text-sm font-medium max-md:h-11", option.hex.toLowerCase() === color.toLowerCase() ? "border-foreground ring-1 ring-foreground" : "border-input")}
             aria-pressed={option.hex.toLowerCase() === color.toLowerCase()}
             {disabled}
             onclick={() => onColor(option.hex)}

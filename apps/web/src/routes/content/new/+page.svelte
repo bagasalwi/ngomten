@@ -314,7 +314,8 @@
     <Card.Content class="grid min-w-0 gap-6">
       <fieldset class="grid min-w-0 gap-2">
         <legend class="mb-2 text-base font-semibold">Mulai dari</legend>
-        <div class="grid gap-2 sm:grid-cols-3">
+        <!-- md to lg has the sidebar beside it: three across would leave two words a line, so they stack. -->
+        <div class="grid gap-2 sm:max-md:grid-cols-3 lg:grid-cols-3">
           {#each START_KINDS as option (option.key)}
             {@const active = mode === option.key}
             <Button variant={active ? "secondary" : "outline"} aria-pressed={active} onclick={() => selectMode(option.key)}

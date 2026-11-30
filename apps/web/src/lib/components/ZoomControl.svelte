@@ -22,4 +22,8 @@
 <style>
   .zoom-control { display: inline-flex; flex-shrink: 0; align-items: center; gap: .125rem; }
   .zoom-control :global(.zoom-control__label) { min-width: 3.25rem; padding-inline: .375rem; font-variant-numeric: tabular-nums; }
+  /* Phones: the same 44px as the ratio buttons beside it. */
+  @media (max-width: 767px) {
+    .zoom-control :global(button) { min-width: 2.75rem; min-height: 2.75rem; }
+  }
 </style>
