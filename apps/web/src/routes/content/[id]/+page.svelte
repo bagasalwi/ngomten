@@ -793,7 +793,7 @@
 {/snippet}
 
 {#snippet captionPanel()}
-  <CaptionPanel {content} {captions} metadata={data.metadata || []} captionTrigger={data.captionTrigger || ""} initial={data.captionPanel} {fullEditor} firstCaption={data.firstCaption} bind:activeCaptionIndex onRefresh={() => invalidateAll()} onOpen={openCaption} />
+  <CaptionPanel {content} {captions} metadata={data.metadata || []} captionTrigger={data.captionTrigger || ""} initial={data.captionPanel} {fullEditor} firstCaption={data.firstCaption} webSearch={data.webSearchRoute} canConfigureAi={Boolean($page.data.isAppAdmin)} bind:activeCaptionIndex onRefresh={() => invalidateAll()} onOpen={openCaption} />
 {/snippet}
 
 <div class="editor-page">

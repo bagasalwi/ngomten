@@ -11,7 +11,8 @@
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@mokusocial/caption-engine/src/content-types";
-  import { DEFAULT_WORK_KINDS } from "@mokusocial/caption-engine/src/work-kinds";
+  import { DEFAULT_WORK_KINDS, kindHasDataBlock } from "@mokusocial/caption-engine/src/work-kinds";
+  import type { WebSearchRoute } from "@mokusocial/caption-engine/src/web-search";
   import { CAPTION_MODE_IDS, CAPTION_MODES } from "@mokusocial/caption-engine/src/modes";
   import { describeReading } from "@mokusocial/caption-engine/src/reference";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
@@ -45,6 +46,8 @@
     initial = null,
     fullEditor = false,
     firstCaption = "auto",
+    webSearch = "proxy",
+    canConfigureAi = false,
     activeCaptionIndex = $bindable(0),
     onRefresh,
     onOpen,
@@ -59,6 +62,10 @@
     fullEditor?: boolean;
     /** The workspace's Caption pertama: "choose" shows the first caption's three options to pick from. */
     firstCaption?: "auto" | "choose";
+    /** Where a caption's web search goes with the AI settings as they are now. */
+    webSearch?: WebSearchRoute;
+    /** App Admin: the note under empty facts links to Pengaturan. */
+    canConfigureAi?: boolean;
     activeCaptionIndex?: number;
     onRefresh: () => Promise<void>;
     /** Opens the Caption task (from the "pilihan siap" toast). */
@@ -147,6 +154,15 @@
         return { label, value, origin: !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
       })
     : []);
+  // Every data line empty and no search result behind the caption: say why, and what fills them.
+  // (A jenis karya without a data block has nothing to fill, so it gets no note.)
+  const factsNote = $derived.by(() => {
+    if (!factRows.length || factRows.some((row) => row.value) || captionMeta?.webSources?.length) return null;
+    if (!kindHasDataBlock(captionMeta?.workKind?.id)) return null;
+    if (webSearch === "none") return { reason: "Pencarian web belum berjalan: provider AI Anthropic butuh Tavily API key.", settings: true };
+    if (webSearch === "off") return { reason: "Riset dengan pencarian web sedang dimatikan.", settings: true };
+    return { reason: "Pencarian web tidak memberi sumber untuk caption ini.", settings: false };
+  });
 
   let copied = $state(false);
   async function copyCaption() {
@@ -393,6 +409,13 @@
             </div>
           {/each}
         </dl>
+        {#if factsNote}
+          <p class="text-muted-foreground rounded-lg border px-3 py-2 text-xs leading-relaxed" role="note" data-testid="facts-note">
+            Caption ini ditulis tanpa sumber, jadi data karyanya kosong. {factsNote.reason}
+            {#if factsNote.settings}{#if canConfigureAi}<a class="text-foreground underline underline-offset-4" href="/settings#ai-web-search">Atur di Pengaturan</a>.{:else}App Admin mengaturnya di Pengaturan.{/if}{/if}
+            Cara lain: isi Identitas karya di Opsi lain (judul dan jenisnya), lalu buat caption lagi.
+          </p>
+        {/if}
         {#if captionMeta.copyrightSuggestions?.length}
           <div class="grid gap-2">
             <span class="text-sm font-medium">Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>

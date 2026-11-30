@@ -56,6 +56,7 @@ import {
   type EditorialVariantRecord,
 } from "./editorial-rules";
 import { matchFranchiseCopyright, type FranchiseCopyright } from "./franchise-copyright";
+import { isAnthropicHost, supportsWebSearch } from "./web-search";
 import { DEFAULT_WORK_KINDS, kindHasDataBlock, resolveWorkKind, workKindInstruction, workKindPreset, type WorkKindId } from "./work-kinds";
 import { withReferenceTitle, writtenWorkKind } from "./reference";
 
@@ -74,6 +75,7 @@ const HASHTAG_IN_TEXT = /(?:^|\s)#[\p{L}\p{N}_]+(?![\p{L}\p{N}_-])/gu;
  */
 export const isHashtag = (tag: string): boolean => /^#[\p{L}\p{N}_]{2,}$/u.test(tag) && /\p{L}/u.test(tag);
 export * from "./facts";
+export * from "./web-search";
 export * from "./research";
 export * from "./tags";
 export * from "./render";
@@ -221,23 +223,31 @@ export interface WebGrounding {
 
 export const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
 
-function hostOf(url: string): string {
-  try { return new URL(url).hostname; } catch { return ""; }
+/** Why a search gave nothing: the settings page's "Tes pencarian" says it, a caption only carries on. */
+export interface WebSearchAttempt {
+  web?: WebGrounding;
+  /** Which service was asked; absent when none was. */
+  via?: "tavily" | "proxy";
+  /** "no_route": nothing to ask (no query or key, or Anthropic without a Tavily key). */
+  reason?: "no_route" | "http" | "empty" | "failed";
+  /** The HTTP status of a refused search ("http"). */
+  status?: number;
 }
 
 /**
  * Web search run before the AI call so every model gets sourced results, not only Gemini.
  * With a Tavily key it calls Tavily directly; otherwise it goes through the AI proxy's
  * `/v1/search` endpoint (OmniRoute: Tavily, Serper, …). Both return `results[]` with url/title/content.
- * Fail-soft: any error or empty result returns undefined and the caption carries on.
  */
-export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebGrounding | undefined> {
+export async function attemptWebSearch(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebSearchAttempt> {
   const q = sliceText(query.replace(/\s+/g, " ").trim(), 200);
-  const key = searchApiKey?.trim() || apiKey;
-  if (!q || !key) return undefined;
+  const tavilyKey = searchApiKey?.trim();
+  const key = tavilyKey || apiKey;
+  if (!q || !key) return { reason: "no_route" };
   // Anthropic has no search endpoint of its own: without a Tavily key there is nothing to ask.
-  if (!searchApiKey?.trim() && /(^|\.)anthropic\.com$/i.test(hostOf(apiBase))) return undefined;
-  const url = searchApiKey?.trim() ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
+  if (!tavilyKey && isAnthropicHost(apiBase)) return { reason: "no_route" };
+  const via = tavilyKey ? "tavily" : "proxy";
+  const url = tavilyKey ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -247,7 +257,7 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
       body: wellFormedJson({ query: q, max_results: 6 }),
       signal: controller.signal,
     });
-    if (!res.ok) return undefined;
+    if (!res.ok) return { via, reason: "http", status: res.status };
     const body = (await res.json()) as any;
     const results: any[] = Array.isArray(body?.results) ? body.results : [];
     const sources: WebGrounding["sources"] = [];
@@ -260,13 +270,18 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
       sources.push({ title: sliceText(String(r?.title ?? "Sumber web"), 200), uri });
       if (text) supports.push({ text, sourceIndices: [sources.length - 1] });
     }
-    if (!sources.length) return undefined;
-    return { supportedText: supports.map((s) => s.text), sources, supports, queries: [q] };
+    if (!sources.length) return { via, reason: "empty" };
+    return { via, web: { supportedText: supports.map((s) => s.text), sources, supports, queries: [q] } };
   } catch {
-    return undefined;
+    return { via, reason: "failed" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The caption's search. Fail-soft: any error or empty result returns undefined and the caption carries on. */
+export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebGrounding | undefined> {
+  return (await attemptWebSearch(apiBase, apiKey, query, timeoutMs, searchApiKey)).web;
 }
 
 /** Prompt block listing pre-searched results, numbered so the model can lean on them. */
@@ -290,11 +305,6 @@ export function mergeWebGrounding(a?: WebGrounding, b?: WebGrounding): WebGround
     for (const support of b.supports.filter((s) => s.sourceIndices.includes(i))) supports.push({ text: support.text, sourceIndices: [index] });
   }
   return { supportedText: supports.map((s) => s.text), sources, supports, queries: [...a.queries, ...b.queries] };
-}
-
-/** True for providers that accept the Google Search tool through the chat-completions API. */
-export function supportsWebSearch(model: string): boolean {
-  return /gemini/i.test(model);
 }
 
 /** Reads Gemini grounding metadata as forwarded by LiteLLM-style proxies (Sumopod). */

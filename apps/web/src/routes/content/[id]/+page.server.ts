@@ -3,7 +3,8 @@ import { templateUsageCounts } from "$lib/server/template-usage";
 import { orderByUsage } from "$lib/template-usage";
 import { loadContentBrief } from "$lib/server/content-brief";
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, getAiConfig, schema } from "@mokusocial/database";
+import { webSearchRoute } from "@mokusocial/caption-engine/src/web-search";
 import { eq, desc, asc, inArray } from "drizzle-orm";
 import { SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "$lib/server/social-accounts";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
@@ -75,6 +76,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const layerTemplates = await listLayerTemplates(workspace.id);
   const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
   const prefs = await workspacePrefs(workspace.id);
+  const aiConfig = await getAiConfig();
 
   return {
     content,
@@ -92,6 +94,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     primaryActionAfterRender: prefs.primaryActionAfterRender,
     // Caption pertama: "choose" opens the first caption's three options at the top of the Caption panel.
     firstCaption: prefs.firstCaption,
+    // Where a caption's web search goes now: "Sumber fakta" says why a caption has no sources.
+    webSearchRoute: webSearchRoute({ webSearch: aiConfig.webSearch, apiBaseUrl: aiConfig.apiBaseUrl, model: aiConfig.model, hasSearchApiKey: Boolean(aiConfig.searchApiKey) }),
     templates,
     templateUsage,
     layerTemplates,

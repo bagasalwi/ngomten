@@ -15,6 +15,7 @@
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
   import { cn } from "$lib/utils.js";
+  import { webSearchRoute } from "@mokusocial/caption-engine/src/web-search";
 
   let { data } = $props();
   const envConfig = $derived(data.envConfig);
@@ -33,6 +34,13 @@
     searchApiKey: "",
   });
   let hasSearchApiKey = $state(Boolean(aiConfig?.hasSearchApiKey));
+  // Where a caption's search goes with what the form holds now (a typed Tavily key counts).
+  const searchRoute = $derived(webSearchRoute({
+    webSearch: aiFormData.webSearch, apiBaseUrl: aiFormData.apiBaseUrl, model: aiFormData.model,
+    hasSearchApiKey: hasSearchApiKey || !!aiFormData.searchApiKey.trim(),
+  }));
+  let isTestingSearch = $state(false);
+  let searchTest = $state<{ ok: boolean; text: string } | null>(null);
 
   let showApiKey = $state(false);
   let isTestingAi = $state(false);
@@ -77,12 +85,35 @@
     }
   }
 
+  async function testWebSearch() {
+    isTestingSearch = true;
+    searchTest = null;
+    try {
+      const res = await fetch("/api/settings/ai/search-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiBaseUrl: aiFormData.apiBaseUrl, apiKey: aiFormData.apiKey, searchApiKey: aiFormData.searchApiKey }),
+      });
+      const json = await res.json().catch(() => ({}));
+      searchTest = res.ok && json.success
+        ? { ok: true, text: `Pencarian berjalan lewat ${json.via === "tavily" ? "Tavily" : "proxy AI"}: ${json.count} hasil dalam ${json.latencyMs}ms${json.firstTitle ? `, misalnya "${json.firstTitle}"` : ""}.` }
+        : { ok: false, text: json.error || "Tes pencarian gagal." };
+    } catch (err: any) {
+      searchTest = { ok: false, text: err.message || "Gagal menghubungi server pengujian pencarian" };
+    } finally {
+      isTestingSearch = false;
+    }
+  }
+
   async function clearSearchApiKey() {
     const res = await fetch("/api/settings/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clearSearchApiKey: true }) });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json.success) {
       hasSearchApiKey = false;
-      toast.success("Kunci Tavily dihapus. Pencarian web kembali lewat endpoint /v1/search proxy AI.");
+      searchTest = null;
+      toast.success(searchRoute === "none"
+        ? "Kunci Tavily dihapus. Pencarian web tidak berjalan sampai kunci diisi lagi."
+        : "Kunci Tavily dihapus. Pencarian web kembali lewat endpoint /v1/search proxy AI.");
     } else {
       toast.error(json.error || "Gagal menghapus kunci Tavily");
     }
@@ -233,11 +264,22 @@
             {#if aiFormData.webSearch}
               <div class="grid gap-2">
                 <Label for="ai-search-key">Tavily API key</Label>
-                <Input id="ai-search-key" type="password" autocomplete="off" class="font-mono" bind:value={aiFormData.searchApiKey} placeholder={hasSearchApiKey ? "Tersimpan — isi untuk mengganti" : "tvly-..."} />
-                <p class="text-muted-foreground text-xs">
-                  {#if hasSearchApiKey}Pencarian web langsung ke Tavily. <button type="button" class="text-foreground underline underline-offset-4" onclick={clearSearchApiKey}>Hapus kunci</button>
-                  {:else}Kosong: pencarian lewat endpoint <code class={code}>/v1/search</code> proxy AI. Isi jika proxy AI tidak punya pencarian, misalnya kiro.rs.{/if}
+                <div class="flex flex-wrap gap-2">
+                  <Input id="ai-search-key" type="password" autocomplete="off" class="min-w-0 flex-1 basis-56 font-mono" bind:value={aiFormData.searchApiKey} placeholder={hasSearchApiKey ? "Tersimpan — isi untuk mengganti" : "tvly-..."} aria-describedby="ai-search-hint" />
+                  <Button variant="outline" onclick={testWebSearch} disabled={isTestingSearch || isSavingAi} data-testid="ai-search-test">
+                    {#if isTestingSearch}<Icon name="loader" class="animate-spin" />Menguji…{:else}<Icon name="search" />Tes pencarian{/if}
+                  </Button>
+                </div>
+                <p id="ai-search-hint" class="text-muted-foreground text-xs" data-testid="ai-search-route" data-route={searchRoute}>
+                  {#if aiFormData.searchApiKey.trim()}Kunci ini dipakai setelah konfigurasi disimpan. Tes pencarian sudah memakainya.
+                  {:else if hasSearchApiKey}Pencarian web langsung ke Tavily. <button type="button" class="text-foreground underline underline-offset-4" onclick={clearSearchApiKey}>Hapus kunci</button>
+                  {:else if searchRoute === "none"}<strong class="text-amber-700 dark:text-amber-400 font-medium">Pencarian web belum berjalan.</strong> Anthropic tidak punya pencarian sendiri, jadi caption ditulis tanpa sumber dan data karya (studio, rilis, hak cipta) kosong. Isi kunci dari <a class="text-foreground underline underline-offset-4" href="https://app.tavily.com" target="_blank" rel="noreferrer">app.tavily.com</a>, lalu simpan.
+                  {:else if searchRoute === "google"}Kosong: Gemini mencari dengan Google Search bawaannya. Isi kunci ini kalau hasil pencarian Tavily juga ingin dipakai.
+                  {:else}Kosong: pencarian lewat endpoint <code class={code}>/v1/search</code> proxy AI. Tes pencarian memastikan proxy ini punya pencarian; kalau tidak (misalnya kiro.rs), isi kunci ini.{/if}
                 </p>
+                {#if searchTest}
+                  <p class={cn("text-xs", searchTest.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")} role={searchTest.ok ? "status" : "alert"} data-testid="ai-search-test-result">{searchTest.text}</p>
+                {/if}
               </div>
             {/if}
           </div>
