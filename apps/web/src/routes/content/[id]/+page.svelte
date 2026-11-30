@@ -859,11 +859,12 @@
   {#if currentOutput && !isAutoProcessing && publishIssues.length && !publishBlocking.length}
     <!--
       Only things to check (nothing blocks Publikasikan): one line, so the editor keeps its height.
+      Phones: "Periksa:" and the reason on up to two lines (the row is as tall as its 44px button anyway).
       As a full Alert this sat over almost every content and pushed the editor down.
     -->
     <div class="text-muted-foreground flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1 text-sm" role="note" data-testid="output-readiness">
       <Icon name="info" size={14} class="shrink-0" />
-      <span class="min-w-0 flex-1 truncate" title={publishIssues.map((issue) => issue.message).join(" ")}><span class="text-foreground font-medium">Periksa sebelum dipublikasikan:</span> {publishIssues[0].message}{publishIssues.length > 1 ? ` (+${publishIssues.length - 1} lagi)` : ""}</span>
+      <span class="min-w-0 flex-1 max-sm:line-clamp-2 max-sm:leading-snug sm:truncate" title={publishIssues.map((issue) => issue.message).join(" ")}><span class="text-foreground font-medium"><span class="sm:hidden">Periksa:</span><span class="max-sm:hidden">Periksa sebelum dipublikasikan:</span></span> {publishIssues[0].message}{publishIssues.length > 1 ? ` (+${publishIssues.length - 1} lagi)` : ""}</span>
       <Button variant="ghost" size="sm" class="h-8 shrink-0 max-sm:h-11" onclick={() => openIssue(publishIssues[0])}>{ISSUE_ACTIONS[publishIssues[0].task]}</Button>
     </div>
   {:else if currentOutput && !isAutoProcessing && publishIssues.length}

@@ -72,14 +72,10 @@
 /* Phones: the resting "Tersimpan otomatis" adds a row; saving, saved and errors still show. */
 @media (max-width: 767.98px) { .studio-save[data-state="idle"] { display: none; } }
 
-/* Phones: the editors draw many controls on a plain element with buttonVariants / ui.input, which has no
-   data-slot, so app.css's tap-target rule misses them. Same sizes here: 44px, 36px for the small ones.
-   Play, sound and the slider under the canvas are thumbed all the time: a full 44px. */
+/* Phones: app.css sizes the buttons and fields (44px, 36px for the small ones), also the plain
+   buttonVariants / ui.input ones. Here the editors' own: segmented buttons, and play, sound and the
+   slider under the canvas, which are thumbed all the time: a full 44px. */
 @media (max-width: 767px) {
-  .studio :where(.group\/button.h-8) { min-height: 2.25rem; }
-  .studio :where(.group\/button.size-8) { min-width: 2.25rem; min-height: 2.25rem; }
-  .studio :where(input.border-input.h-9, select.border-input.h-9) { min-height: 2.75rem; }
-  .studio :where(input.border-input.h-8, select.border-input.h-8) { min-height: 2.25rem; }
   .seg button { min-height: 2.75rem; }
   .playback-bar :where(.group\/button) { min-width: 2.75rem; min-height: 2.75rem; }
   .playback-bar__range input { min-height: 2.75rem; }

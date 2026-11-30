@@ -2471,9 +2471,11 @@
   @media (max-width: 767px) {
     .reels-preview-ratio button, .reels-preview-zone button { min-width: 2.75rem; min-height: calc(2.75rem - 2px); }
     .reels-preview-tools :global(.reels-ruler) { min-width: 2.75rem; height: 2.75rem; }
+    /* The ratio buttons already say the frame: without "1080 × 1920" the tools fit one row and the canvas gets the height. */
+    .reels-preview-dimensions { display: none; }
   }
-  /* A narrow preview column keeps the header on one row: the ruler shows its icon only. */
-  @container (max-width: 389px) { .reels-ruler span { display: none; } }
+  /* A narrow preview column keeps the header on one row: the ruler shows its icon only, the size is left out. */
+  @container (max-width: 389px) { .reels-ruler span, .reels-preview-dimensions { display: none; } }
   .reels-play-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem; }
   .preset-mini { position: relative; display: block; width: 1.5rem; height: 2.5rem; overflow: hidden; border-radius: .125rem; background: #404040; }
   .preset-mini__badge { position: absolute; top: .25rem; right: .375rem; left: .375rem; height: .25rem; background: #F1FF32; }

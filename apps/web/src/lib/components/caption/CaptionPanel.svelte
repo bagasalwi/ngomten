@@ -164,6 +164,16 @@
     return { reason: "Pencarian web tidak memberi sumber untuk caption ini.", settings: false };
   });
 
+  /** "Pakai" on the suggested work: saved as Identitas karya; the data comes with the next caption. */
+  async function useWorkGuess() {
+    if (!(await panel.useWorkGuess())) {
+      toast.error(panel.identityMessage || "Identitas gagal disimpan. Coba lagi.");
+      return;
+    }
+    await onRefresh?.();
+    toast.success("Identitas karya disimpan", { description: "Tekan \"Buat 3 pilihan baru\" agar data karyanya dicari." });
+  }
+
   let copied = $state(false);
   async function copyCaption() {
     if (!currentCaption) return;
@@ -410,11 +420,38 @@
           {/each}
         </dl>
         {#if factsNote}
-          <p class="text-muted-foreground rounded-lg border px-3 py-2 text-xs leading-relaxed" role="note" data-testid="facts-note">
-            Caption ini ditulis tanpa sumber, jadi data karyanya kosong. {factsNote.reason}
-            {#if factsNote.settings}{#if canConfigureAi}<a class="text-foreground underline underline-offset-4" href="/settings#ai-web-search">Atur di Pengaturan</a>.{:else}App Admin mengaturnya di Pengaturan.{/if}{/if}
-            Cara lain: isi Identitas karya di Opsi lain (judul dan jenisnya), lalu buat caption lagi.
-          </p>
+          <div class="text-muted-foreground grid gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed" role="note" data-testid="facts-note">
+            <p>
+              Caption ini ditulis tanpa sumber, jadi data karyanya kosong. {factsNote.reason}
+              {#if factsNote.settings}{#if canConfigureAi}<a class="text-foreground underline underline-offset-4" href="/settings#ai-web-search">Atur di Pengaturan</a>.{:else}App Admin mengaturnya di Pengaturan.{/if}{/if}
+              {#if identityLine}Identitas karya: {identityLine}. Datanya dicari saat caption dibuat lagi ("Buat 3 pilihan baru"); bila tetap kosong, judul itu tidak ditemukan di MyAnimeList.{:else}Cara lain: isi Identitas karya di Opsi lain (judul dan jenisnya), lalu buat caption lagi.{/if}
+            </p>
+            <!-- The AI's reading of which work this is: a suggestion to take, never filled in by itself. -->
+            {#if !identityLine}
+              {#if panel.workGuess}
+                {@const guess = panel.workGuess}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="work-guess">
+                  <p class="min-w-0 flex-1 basis-56">
+                    Saran identitas karya: <strong class="text-foreground">{guess.confirmed?.title || guess.title}</strong> · {identityTypeLabel[guess.entityType] || guess.entityType}.
+                    {#if guess.confirmed}
+                      {guess.confirmed.source}{[guess.confirmed.studio, guess.confirmed.release].some(Boolean) ? `: ${[guess.confirmed.studio, guess.confirmed.release].filter(Boolean).join(", ")}` : " mengenal judul ini"}.
+                      {#if guess.confirmed.url}<a class="text-foreground underline underline-offset-4" href={guess.confirmed.url} target="_blank" rel="noreferrer">Lihat</a>{/if}
+                    {:else}
+                      Belum dikonfirmasi MyAnimeList, cek judulnya dulu.
+                    {/if}
+                  </p>
+                  <Button variant="outline" size="sm" data-testid="work-guess-use" disabled={panel.identitySaving || panel.generating} onclick={useWorkGuess}>{panel.identitySaving ? "Menyimpan…" : "Pakai"}</Button>
+                </div>
+              {:else}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <Button variant="outline" size="sm" data-testid="work-guess-find" disabled={panel.workGuessBusy} onclick={() => panel.guessWork()}>
+                    {#if panel.workGuessBusy}<Icon name="loader" class="animate-spin" /><span>Mencari…</span>{:else}<Icon name="search" /><span>Cari karyanya</span>{/if}
+                  </Button>
+                  <p class="min-w-0 flex-1 basis-56" role="status">{panel.workGuessMessage || "AI membaca post dan caption ini, lalu menyarankan Identitas karyanya."}</p>
+                </div>
+              {/if}
+            {/if}
+          </div>
         {/if}
         {#if captionMeta.copyrightSuggestions?.length}
           <div class="grid gap-2">

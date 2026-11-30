@@ -126,12 +126,27 @@ const KNOWLEDGE_BASE: KnowledgeBaseEntry[] = [
       genreStatus: kb("Horror / Mystery / Completed", MAL_ANOTHER), release: kb("2012-01-10", MAL_ANOTHER) } },
 ];
 
-/** Lookup by explicit query. Exact-title entries require normalized equality. */
-export function findKnowledgeBaseEntry(query: string): KnowledgeBaseEntry | undefined {
+/** Words that may stand beside a known title without naming another work ("Perfect Blue film"). */
+const KB_FILLER_WORDS = new Set(["anime", "film", "the", "series", "serial", "tv"]);
+
+/** The alias is all the query names: nothing but filler words is left beside it. */
+function aliasCoversQuery(alias: RegExp, query: string): boolean {
+  if (!alias.test(query)) return false;
+  return normalizeTitle(query.replace(alias, " ")).split(" ").every((word) => !word || KB_FILLER_WORDS.has(word));
+}
+
+/**
+ * Lookup by explicit query. Exact-title entries require normalized equality.
+ * `strict` is for a title a person typed (Identitas karya): an alias answers only when it is the
+ * whole title, so "Evangelion: 3.0+1.0 Thrice Upon a Time" (the 2021 film) is looked up on
+ * MyAnimeList instead of getting the 1995 series' studio and date.
+ */
+export function findKnowledgeBaseEntry(query: string, opts: { strict?: boolean } = {}): KnowledgeBaseEntry | undefined {
   const nq = normalizeTitle(query ?? "");
   if (!nq) return undefined;
   return KNOWLEDGE_BASE.find((e) =>
-    (e.exactTitles ?? []).some((t) => normalizeTitle(t) === nq) || (e.aliases?.test(query) ?? false));
+    (e.exactTitles ?? []).some((t) => normalizeTitle(t) === nq)
+    || (e.aliases ? (opts.strict ? aliasCoversQuery(e.aliases, query) : e.aliases.test(query)) : false));
 }
 
 /** Detection inside free-form text: alias entries only (exact-title entries never fire here). */
@@ -160,10 +175,10 @@ export class MetadataResolver {
     }
   }
 
-  async resolveFacts(query: string, opts: { timeoutMs?: number } = {}): Promise<VerifiedFacts | null> {
+  async resolveFacts(query: string, opts: { timeoutMs?: number; strict?: boolean } = {}): Promise<VerifiedFacts | null> {
     const q = query?.trim() ?? "";
     if (!q) return null;
-    const hit = findKnowledgeBaseEntry(q);
+    const hit = findKnowledgeBaseEntry(q, { strict: opts.strict });
     if (hit) return structuredClone(hit.facts);
     if (q.length > 120) return null;
     return (await this.searchJikan(q, opts.timeoutMs))[0]?.facts ?? null;
@@ -831,15 +846,20 @@ export class CaptionEngine {
     // Jenis karya: Identitas first, then what the reference names, else the texts' guess (a concert is music, not an anime to look up on MyAnimeList).
     const work = workOf(input.verifiedFacts?.entityType ?? null, input, context);
     const dataBlock = kindHasDataBlock(work.kind);
-    const kbHit = dataBlock ? await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "") : null;
-    const hinted = dataBlock && input.titleHint ? await metadataResolver.resolveFacts(input.titleHint) : null;
+    // Identitas naming another entry of a known franchise ("Evangelion: 3.0+1.0" beside the 1995
+    // series): the series' data is not its data, wherever the series' name turns up.
+    const hintAlias = input.titleHint ? detectKnowledgeBaseAlias(input.titleHint) : undefined;
+    const otherEntry = hintAlias && !findKnowledgeBaseEntry(input.titleHint!, { strict: true }) ? hintAlias : undefined;
+    const ownFacts = (found: VerifiedFacts | null) => (found && otherEntry && found.title?.value === otherEntry.facts.title?.value ? null : found);
+    const kbHit = dataBlock ? ownFacts(await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "")) : null;
+    const hinted = dataBlock && input.titleHint ? await metadataResolver.resolveFacts(input.titleHint, { strict: true }) : null;
     // Tier 2b: KB/Jikan lookup on the input title (content title / query). Jikan is title-scored,
     // so a news-style headline simply misses instead of matching a random show.
     const inputTitle = sanitizeInputTitle(input.fallbackTitle);
     const missingAny = (f: VerifiedFacts) => !usableFact(f.title) || !usableFact(f.studio) || !usableFact(f.genreStatus) || !usableFact(f.release);
     let facts = mergeFacts(input.verifiedFacts, hinted, kbHit);
     if (dataBlock && inputTitle && missingAny(facts) && normalizeTitle(inputTitle) !== normalizeTitle(input.titleHint ?? "")) {
-      facts = mergeFacts(facts, await metadataResolver.resolveFacts(inputTitle));
+      facts = mergeFacts(facts, ownFacts(await metadataResolver.resolveFacts(inputTitle)));
     }
 
     // Tier 3: web research for still-empty fields (anime/film only, explicit titles only).

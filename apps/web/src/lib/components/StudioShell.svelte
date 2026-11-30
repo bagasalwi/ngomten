@@ -702,6 +702,8 @@
   .studio-header__actions :global(:is(button, a[data-slot="button"])) { padding-inline: .875rem; font-size: .875rem; }
   .studio-header__actions :global(.more-menu__trigger) { min-width: var(--header-button); padding-inline: .75rem; }
   .studio-header__actions :global(:is(button, a)[data-size="icon"]) { width: var(--header-button); min-width: var(--header-button); padding: 0; }
+  /* Undo / redo are plain icon buttons: square too (this also keeps app.css's 44px off the narrowest phones' 40px row). */
+  .studio-header__actions :global(.group\/button.size-9) { width: var(--header-button); min-width: var(--header-button); }
   /* Publication badge: beside the primary action where the header has room, else in the title line. */
   .studio-header__badge { display: none; }
   .studio-header__badge-line { display: inline-flex; flex-shrink: 0; margin-left: .15rem; }
@@ -718,6 +720,8 @@
   .studio-template-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
   .studio-template-tools:empty { display: none; }
   @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }
+  /* Tablet: six buttons share the row with the title, so the Konten menu is its icon (as on phones). */
+  @media (min-width: 768px) and (max-width: 1023px) { .studio-header__menu-label { display: none; } }
   @media (max-width: 767px) {
     .studio.is-tasks { --app-topbar-height: 6.5rem; }
     /* Above the task sheet (44) and bar (45), so its menus open over them. */
