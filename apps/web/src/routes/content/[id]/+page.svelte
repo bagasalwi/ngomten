@@ -10,7 +10,9 @@
   import { page, updated } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
-  import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, type EditorChrome, type EditorChromeItem } from "$lib/editor-layout";
+  import { copyText } from "$lib/copy-text";
+  import { autoPickedGeneration, firstCaptionReviewed, loadFirstCaptionReviewed } from "$lib/first-caption.svelte";
   import { frequentTemplateIds } from "$lib/template-usage";
   import { writable } from "svelte/store";
   import type CanvaEditorType from "$lib/components/CanvaEditor.svelte";
@@ -449,16 +451,18 @@
     else { clearTimeout(downloadRefresh); downloadRefresh = setTimeout(() => void refreshContentState(), 1500); }
   }
 
-  async function copyCaption() {
+  /** Salin caption (the editor's caption strip, the Konten menu). `announce`: from a menu that closes, so a toast confirms. */
+  async function copyCaption(announce = false) {
     if (!currentCaption) return;
-    try {
-      await navigator.clipboard.writeText(currentCaption.renderedContent);
+    if (await copyText(currentCaption.renderedContent)) {
       copyFeedback = true;
       setTimeout(() => (copyFeedback = false), 2500);
-    } catch {
-      // Clipboard access can be blocked; the caption stays visible to copy manually.
+      if (announce) toast.success("Caption tersalin");
+    } else {
+      toast.error("Caption tidak bisa disalin otomatis", { description: "Browser menolak akses clipboard. Buka Caption, lalu pilih teksnya dan salin manual.", action: { label: "Buka Caption", onClick: openCaption } });
     }
   }
+  onMount(loadFirstCaptionReviewed);
 
 
   // --- Header ---
@@ -582,6 +586,13 @@
   let outputs = $derived(data.outputs || []);
   let assets = $derived(data.assets || []);
   let captions = $derived(data.captions || []);
+  // Caption pertama = "Tampilkan 3 pilihan": the newest caption is still the automatic pick and
+  // nobody chose between its options yet (the caption strip and the Caption task say so).
+  let pendingFirstCaption = $derived((() => {
+    if (data.firstCaption !== "choose") return 0;
+    const generationId = autoPickedGeneration(captions[0]);
+    return generationId && !firstCaptionReviewed(generationId) ? Number((captions[0].generationMetadata as any)?.variant?.of) || 0 : 0;
+  })());
   let auditLogs = $derived(data.auditLogs || []);
   let templates = $derived(data.templates || []);
   // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
@@ -700,32 +711,36 @@
     document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: issue.task }));
   }
   let stageIndex = $derived(stages.indexOf(workflow.stage));
-  /** The Konten menu: the editor's header and, before there is an output, the page's own header. */
-  let contentMenuItems = $derived([
-        { label: "Caption", icon: "captions", onSelect: openCaption },
-        { label: "Sumber", icon: "sources", onSelect: () => (infoDialog = "source") },
-        ...(outputs.length > 1 ? [{ label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
-        { label: "Render ulang", icon: "refresh", onSelect: () => void runRender() },
+  /**
+   * The Konten menu: the editor's header and, before there is an output, the page's own header.
+   * Three groups, so what only opens something (Buka) is apart from what acts on the output
+   * (Render ulang starts a render) and on the content as a whole.
+   */
+  let contentMenuItems = $derived<EditorChromeItem[]>([
+        { group: "Buka", label: "Caption", icon: "captions", onSelect: openCaption },
+        { group: "Buka", label: "Sumber", icon: "sources", onSelect: () => (infoDialog = "source") },
+        { group: "Buka", label: "Ringkasan konten", icon: "info", onSelect: () => (infoDialog = "overview") },
+        { group: "Buka", label: "Riwayat aktivitas", icon: "clock", onSelect: () => (infoDialog = "activity") },
+        ...(allDownloads.length ? [{ group: "Buka", label: `Unduhan (${allDownloads.length})`, icon: "download", testid: "downloads-menu", onSelect: () => { downloadsOpen = true; } }] : []),
+        ...(outputs.length > 1 ? [{ group: "Output", label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
+        ...(currentOutput ? [{ group: "Output", label: "Render ulang", icon: "refresh", onSelect: () => void runRender() }] : []),
         // Publish the rendered output in a dialog (the composer opens with it and the caption filled in).
-        ...(currentRenderFiles.length && currentOutput ? [{ label: "Publikasikan", icon: "send", testid: "publish-menu", onSelect: () => { publishOpen = true; } }] : []),
+        ...(currentRenderFiles.length && currentOutput ? [{ group: "Output", label: "Publikasikan", icon: "send", testid: "publish-menu", onSelect: () => { publishOpen = true; } }] : []),
         // The whole render in one file (a ZIP for slides); the server records the download.
-        ...(currentRenderFiles.length && currentOutput ? [{ label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; afterDownload("link"); } }] : []),
-        ...(allDownloads.length ? [{ label: `Unduhan (${allDownloads.length})`, icon: "download", testid: "downloads-menu", onSelect: () => { downloadsOpen = true; } }] : []),
+        ...(currentRenderFiles.length && currentOutput ? [{ group: "Output", label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; afterDownload("link"); } }] : []),
         ...(currentRenderFiles.length && currentOutput ? [
-          { label: "Simpan / bagikan", icon: "share", onSelect: () => shareDialog?.start() },
-          { label: "Tandai sudah diposting", icon: "check-circle", onSelect: () => { markOpen = true; } },
+          { group: "Output", label: "Simpan / bagikan", icon: "share", onSelect: () => shareDialog?.start() },
+          { group: "Output", label: "Tandai sudah diposting", icon: "check-circle", onSelect: () => { markOpen = true; } },
         ] : []),
-        { label: "Ganti nama", icon: "pen", testid: "rename", onSelect: openRename },
+        { group: "Output", label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
+        ...(currentOutput ? [{ group: "Output", label: "Duplikat output", icon: "copy", testid: "duplicate-output", onSelect: () => void duplicateCurrentOutput() }] : []),
+        ...(currentOutput && currentOtherRatio ? [{ group: "Output", label: `Duplikat sebagai ${currentOtherRatio}`, icon: "copy", testid: "duplicate-output-ratio", onSelect: () => void duplicateCurrentOutput(currentOtherRatio!) }] : []),
+        ...(currentCaption ? [{ group: "Konten", label: "Salin caption", icon: "copy", onSelect: () => void copyCaption(true) }] : []),
+        { group: "Konten", label: "Ganti nama", icon: "pen", testid: "rename", onSelect: openRename },
         content.curatedAt
-          ? { label: "Batalkan tanda final", icon: "x-circle", testid: "uncurate", onSelect: () => void setCurated(false) }
-          : { label: "Tandai final", icon: "check-circle", testid: "curate", onSelect: () => void setCurated(true) },
-        { label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
-        ...(currentOutput ? [{ label: "Duplikat output", icon: "copy", testid: "duplicate-output", onSelect: () => void duplicateCurrentOutput() }] : []),
-        ...(currentOutput && currentOtherRatio ? [{ label: `Duplikat sebagai ${currentOtherRatio}`, icon: "copy", testid: "duplicate-output-ratio", onSelect: () => void duplicateCurrentOutput(currentOtherRatio!) }] : []),
-        ...(currentCaption ? [{ label: copyFeedback ? "Caption tersalin" : "Salin caption", icon: "copy", onSelect: copyCaption }] : []),
-        { label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
-        { label: "Ringkasan konten", icon: "info", onSelect: () => (infoDialog = "overview") },
-        { label: "Riwayat aktivitas", icon: "clock", onSelect: () => (infoDialog = "activity") },
+          ? { group: "Konten", label: "Batalkan tanda final", icon: "x-circle", testid: "uncurate", onSelect: () => void setCurated(false) }
+          : { group: "Konten", label: "Tandai final", icon: "check-circle", testid: "curate", onSelect: () => void setCurated(true) },
+        { group: "Konten", label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
   ]);
   $effect.pre(() => {
     editorChrome.set({
@@ -734,6 +749,13 @@
       backHref: "/content",
       onCaption: openCaption,
       captionPanel: currentOutput ? captionPanel : null,
+      // The caption strip under the panel: the caption's first line with Salin, in every task.
+      caption: currentOutput ? {
+        text: (currentCaption?.renderedContent || "").split("\n").find((line: string) => line.trim())?.trim() || "",
+        copied: copyFeedback,
+        pending: pendingFirstCaption,
+        onCopy: () => void copyCaption(),
+      } : null,
       badge: currentOutput && (currentPublications.length || currentDownloads.length) ? postedBadge : null,
       items: contentMenuItems,
     });
@@ -771,7 +793,7 @@
 {/snippet}
 
 {#snippet captionPanel()}
-  <CaptionPanel {content} {captions} metadata={data.metadata || []} captionTrigger={data.captionTrigger || ""} initial={data.captionPanel} {fullEditor} bind:activeCaptionIndex onRefresh={() => invalidateAll()} onOpen={openCaption} />
+  <CaptionPanel {content} {captions} metadata={data.metadata || []} captionTrigger={data.captionTrigger || ""} initial={data.captionPanel} {fullEditor} firstCaption={data.firstCaption} bind:activeCaptionIndex onRefresh={() => invalidateAll()} onOpen={openCaption} />
 {/snippet}
 
 <div class="editor-page">
@@ -1166,17 +1188,18 @@
   .no-output__caption { min-width: 0; scroll-margin-top: 1rem; }
 
   /* Output list in "Pilih output". */
-  .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); text-align: left; }
+  .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); text-align: left; }
   .output-choice:hover { background: var(--muted); }
   .output-choice[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
   .output-pill__text { display: grid; min-width: 0; line-height: 1.2; }
   .output-pill__text strong { overflow: hidden; font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .output-pill__text small { overflow: hidden; color: var(--muted-foreground); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
   .output-dot { width: .6rem; height: .6rem; flex-shrink: 0; border-radius: 999px; background: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
-  .output-dot[data-state="rendered"] { background: light-dark(#047857, #34d399); }
-  .output-dot[data-state="stale"] { background: #C98A1E; }
-  .output-dot[data-state="rendering"] { background: light-dark(#2563eb, #60a5fa); animation: dot-pulse 1.2s ease-in-out infinite; }
-  .output-dot[data-state="failed"] { background: var(--destructive); }
+  /* DESIGN.md status colours: success, warning, info, danger. */
+  .output-dot[data-state="rendered"] { background: #10B981; }
+  .output-dot[data-state="stale"] { background: #F59E0B; }
+  .output-dot[data-state="rendering"] { background: #3B82F6; animation: dot-pulse 1.2s ease-in-out infinite; }
+  .output-dot[data-state="failed"] { background: #EF4444; }
   @keyframes dot-pulse { 50% { opacity: .35; } }
 
   @media (prefers-reduced-motion: reduce) { .output-dot { animation: none !important; } }

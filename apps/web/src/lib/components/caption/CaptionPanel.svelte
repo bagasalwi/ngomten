@@ -5,6 +5,8 @@
    * three options; the panel polls with "Mencari fakta…", "Menulis 3 pilihan…") → "Pilih caption"
    * cards with "Pakai yang ini" → the current version with "Ubah per bagian" → Sumber fakta. Gaya,
    * Identitas, Tipe and Asal konten sit folded under "Opsi lain". State: CaptionPanelState.
+   * With the workspace's Caption pertama on "Tampilkan 3 pilihan", a new content's three options
+   * open above everything ("Pilih caption pertama") until one is picked or the suggestion kept.
    */
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
@@ -16,6 +18,8 @@
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
   import { captionPanelState } from "$lib/caption-panel.svelte";
+  import { copyText } from "$lib/copy-text";
+  import { firstCaptionReviewed, markFirstCaptionReviewed } from "$lib/first-caption.svelte";
   import { requestJson } from "$lib/caption-generation";
   import { requestSource } from "$lib/source-suggestion";
   import { captionFromStored } from "@mokusocial/caption-engine/src/parts";
@@ -40,6 +44,7 @@
     captionTrigger = "",
     initial = null,
     fullEditor = false,
+    firstCaption = "auto",
     activeCaptionIndex = $bindable(0),
     onRefresh,
     onOpen,
@@ -52,6 +57,8 @@
     initial?: { style: CaptionStyle | null; generation: CaptionGenerationView | null } | null;
     /** The design is open: a copyright line picked here also becomes its source line. */
     fullEditor?: boolean;
+    /** The workspace's Caption pertama: "choose" shows the first caption's three options to pick from. */
+    firstCaption?: "auto" | "choose";
     activeCaptionIndex?: number;
     onRefresh: () => Promise<void>;
     /** Opens the Caption task (from the "pilihan siap" toast). */
@@ -115,6 +122,12 @@
     ? `Pilihan ${Number(captionMeta.variant.index) + 1}${autoPick && captionMeta.variant.of ? ` dari ${captionMeta.variant.of}` : ""}${captionMeta.variant.angle ? ` · ${captionMeta.variant.angle}` : ""}${autoPick ? " · dipilih otomatis" : ""}`
     : "");
 
+  // Caption pertama = "Tampilkan 3 pilihan": while the newest caption is still the automatic pick,
+  // its run's options are laid open at the top instead of folded under the caption.
+  const firstChoice = $derived(firstCaption === "choose" && activeCaptionIndex === 0 && !!autoPick && !editing
+    && generation?.status === "chosen" && generation.id === captionMeta?.generationId && generation.variants.length > 1
+    && !firstCaptionReviewed(generation.id) ? generation : null);
+
   const originLabel: Record<string, { label: string; tone: string }> = {
     verified: { label: "Terverifikasi", tone: "ok" },
     grounded_source: { label: "Dari teks sumber", tone: "ok" },
@@ -138,12 +151,12 @@
   let copied = $state(false);
   async function copyCaption() {
     if (!currentCaption) return;
-    try {
-      await navigator.clipboard.writeText(currentCaption.renderedContent);
+    if (await copyText(currentCaption.renderedContent)) {
       copied = true;
       setTimeout(() => (copied = false), 2500);
-    } catch {
-      // Clipboard access can be blocked; the caption stays visible to copy by hand.
+    } else {
+      // The caption is on screen right below: say so instead of leaving the button silent.
+      toast.error("Caption tidak bisa disalin otomatis", { description: "Browser menolak akses clipboard. Tekan lama teks caption di bawah, pilih semua, lalu salin." });
     }
   }
 
@@ -168,6 +181,24 @@
 </script>
 
 <div class="editor-stack">
+  {#if firstChoice}
+    <section class="editor-card" aria-labelledby="caption-first-heading" data-testid="caption-first-choice">
+      <div class="editor-card__head">
+        <div>
+          <h2 id="caption-first-heading">Pilih caption pertama</h2>
+          <p class="text-muted-foreground mt-1 text-xs">AI menulis {firstChoice.variants.length} pilihan dan memakai Pilihan {(firstChoice.chosenIndex ?? 0) + 1} untuk sementara. Pakai yang lain, atau tetap dengan yang ini.</p>
+        </div>
+      </div>
+      <ol class="grid gap-3" aria-label="Pilihan caption pertama">
+        {#each firstChoice.variants as variant, index (index)}
+          {@const current = index === firstChoice.chosenIndex}
+          <li><CaptionVariantCard {variant} {index} {current} currentNote={autoPick?.reason ?? ""} choosing={panel.choosingIndex === index} disabled={panel.choosingIndex !== null}
+            onChoose={(keep) => (current ? markFirstCaptionReviewed(firstChoice.id) : panel.choose(index, afterChoose, keep))} /></li>
+        {/each}
+      </ol>
+    </section>
+  {/if}
+
   <section class="editor-card" aria-labelledby="caption-engine-heading">
     <div class="editor-card__head">
       <div>
@@ -329,7 +360,7 @@
       {:else}
         <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
       {/if}
-      {#if otherOptions.length && !editing}
+      {#if otherOptions.length && !editing && !firstChoice}
         <details class="details-card group">
           <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Pilihan lain dari pembuatan terakhir ({otherOptions.length})</summary>
           <ol class="grid gap-3 px-3 pb-3">

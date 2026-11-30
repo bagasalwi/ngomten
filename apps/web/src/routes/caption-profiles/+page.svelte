@@ -97,6 +97,25 @@
     }
   }
 
+  // Caption pertama (workspace_prefs: firstCaption): the AI's best of three is used by itself, or the three are shown to pick from.
+  let firstCaption = $state<"auto" | "choose">(untrack(() => data.firstCaption));
+  let savingFirst = $state(false);
+  async function saveFirstCaption(next: "auto" | "choose") {
+    if (next === firstCaption) return;
+    const previous = firstCaption;
+    firstCaption = next;
+    savingFirst = true;
+    try {
+      await request("/api/workspace-prefs", "PATCH", { firstCaption: next });
+      toast.success(next === "choose" ? "Konten baru menampilkan 3 pilihan caption." : "Caption pertama dipilih otomatis.");
+    } catch (err: any) {
+      firstCaption = previous;
+      toast.error(err.message || "Belum tersimpan. Coba lagi.");
+    } finally {
+      savingFirst = false;
+    }
+  }
+
   // Gaya awal di editor (caption_style_defaults): what a first caption and the caption panel start with in place of the type's mode.
   let savedStyle = $state<CaptionStyle | null>(untrack(() => data.captionStyle ?? null));
   let styleDraft = $state<CaptionStyle>(normalizeCaptionStyle(untrack(() => data.captionStyle ?? EMPTY_CAPTION_STYLE)));
@@ -273,6 +292,24 @@
           </div>
         {/snippet}
       </CaptionStyleFields>
+    </Card.Content>
+  </Card.Root>
+
+  <!-- What a new content's first caption does (workspace_prefs: firstCaption). -->
+  <Card.Root>
+    <Card.Header>
+      <Card.Title id="first-caption-title">Caption pertama</Card.Title>
+      <Card.Description>Saat konten baru dibuat, AI menulis 3 pilihan caption sekaligus. Tentukan apakah satu langsung dipakai, atau ketiganya ditampilkan untuk Anda pilih.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-2">
+      <div class="bg-muted grid h-9 max-w-sm grid-cols-2 rounded-lg p-[3px] max-sm:h-11" role="radiogroup" aria-labelledby="first-caption-title">
+        {#each [["auto", "Pilih otomatis"], ["choose", "Tampilkan 3 pilihan"]] as const as [id, label] (id)}
+          <button type="button" role="radio" aria-checked={firstCaption === id} disabled={savingFirst} data-testid={`first-caption-${id}`} onclick={() => void saveFirstCaption(id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
+        {/each}
+      </div>
+      <p class="text-muted-foreground text-xs">{firstCaption === "auto"
+        ? "AI memakai pilihan yang paling cocok. Dua lainnya tetap bisa dibuka di Caption."
+        : "Ketiga pilihan terbuka di atas panel Caption begitu konten siap. Saran AI dipakai sementara supaya judul desain terisi, sampai Anda memilih."}</p>
     </Card.Content>
   </Card.Root>
 

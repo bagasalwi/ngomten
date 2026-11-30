@@ -74,6 +74,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // Template builder designs: single images can switch to one in the editor.
   const layerTemplates = await listLayerTemplates(workspace.id);
   const socialAccounts = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.workspaceId, workspace.id));
+  const prefs = await workspacePrefs(workspace.id);
 
   return {
     content,
@@ -88,7 +89,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     downloads: await listDownloads(content.id, outputs),
     activity: await activityContext(auditLogs),
     // What a finished render's main button is (Download unless the workspace chose Publikasikan).
-    primaryActionAfterRender: (await workspacePrefs(workspace.id)).primaryActionAfterRender,
+    primaryActionAfterRender: prefs.primaryActionAfterRender,
+    // Caption pertama: "choose" opens the first caption's three options at the top of the Caption panel.
+    firstCaption: prefs.firstCaption,
     templates,
     templateUsage,
     layerTemplates,

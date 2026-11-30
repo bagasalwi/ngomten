@@ -6,7 +6,17 @@ import type { Snippet } from "svelte";
  */
 export const EDITOR_CHROME_CONTEXT = "editor-chrome";
 
-export interface EditorChromeItem { label: string; icon: string; onSelect: () => void; /** data-testid for automation (e.g. "publish"). */ testid?: string }
+export interface EditorChromeItem { label: string; icon: string; onSelect: () => void; /** data-testid for automation (e.g. "publish"). */ testid?: string; /** Menu group ("Buka", "Output", "Konten"): items of one group sit together under its name. */ group?: string }
+/** The post's caption for the strip under the editor's panel. */
+export interface EditorChromeCaption {
+  /** First line of the caption; empty while there is none. */
+  text: string;
+  /** Just copied ("Tersalin"). */
+  copied: boolean;
+  /** Caption pertama = "Tampilkan 3 pilihan": how many options wait for a choice (0 = none). */
+  pending: number;
+  onCopy: () => void;
+}
 export interface EditorChrome {
   title: string;
   subtitle: string;
@@ -14,7 +24,21 @@ export interface EditorChrome {
   onCaption: (() => void) | null;
   /** The caption panel: given, the editor's rail shows Caption as a task beside the design's. */
   captionPanel?: Snippet | null;
+  /** Given with captionPanel: the caption strip (first line, Salin, Buka) shown in every task. */
+  caption?: EditorChromeCaption | null;
   /** Publication state ("Sudah diposting · IG 19.40"): beside the primary action, in the title line on smaller screens. */
   badge?: Snippet | null;
   items: EditorChromeItem[];
+}
+
+/** Menu items as their groups, in the order given (items without a group form one unnamed group). */
+export function groupChromeItems(items: EditorChromeItem[]): { label: string; items: EditorChromeItem[] }[] {
+  const groups: { label: string; items: EditorChromeItem[] }[] = [];
+  for (const item of items) {
+    const label = item.group || "";
+    const group = groups.find((entry) => entry.label === label);
+    if (group) group.items.push(item);
+    else groups.push({ label, items: [item] });
+  }
+  return groups;
 }

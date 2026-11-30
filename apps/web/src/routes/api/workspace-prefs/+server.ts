@@ -6,7 +6,7 @@ import { saveWorkspacePrefs, workspacePrefs } from "$lib/server/workspace-prefs"
 /** The active workspace's preferences (any member may read them). */
 export const GET: RequestHandler = async ({ locals }) => json({ prefs: await workspacePrefs(requireWorkspace(locals).workspace.id) });
 
-/** PATCH { primaryActionAfterRender: "download" | "publish" } — workspace admins. */
+/** PATCH { primaryActionAfterRender?: "download" | "publish", firstCaption?: "auto" | "choose" } — workspace admins. */
 export const PATCH: RequestHandler = async ({ locals, request }) => {
   const { workspace } = requireWorkspaceAdmin(locals);
   const body = await request.json().catch(() => null);

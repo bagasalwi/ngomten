@@ -2,7 +2,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { getContext, onMount, tick } from "svelte";
   import { readable, type Readable } from "svelte/store";
-  import { EDITOR_CHROME_CONTEXT, type EditorChrome } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, groupChromeItems, type EditorChrome } from "$lib/editor-layout";
   import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
@@ -113,7 +113,9 @@
   $: knownTasks = EDITOR_TASKS.filter((task) => present.includes(task.id)).map((task) => (task.id === "media" ? { ...task, label: mediaLabel } : task));
   /** The post's caption, a task of its own when the content page gives its panel (chrome.captionPanel). */
   $: hasCaption = !!chrome?.captionPanel;
-  $: captionTask = hasCaption ? { id: "caption", label: "Caption", hint: "Teks unggahan & identitas karya", icon: "captions", on: !inTemplateView && taskView === "caption" } : null;
+  /** Caption pertama = "Tampilkan 3 pilihan": options that wait for a choice, counted on the Caption task. */
+  $: captionPending = chrome?.caption?.pending || 0;
+  $: captionTask = hasCaption ? { id: "caption", label: "Caption", hint: captionPending ? `${captionPending} pilihan caption menunggu dipilih` : "Teks unggahan & identitas karya", icon: "captions", on: !inTemplateView && taskView === "caption", badge: captionPending } : null;
   $: designTasks = [
     // Editors that mark nothing yet keep the old pair: Gambar (the picker) and Judul (the text tab).
     ...(knownTasks.length ? knownTasks.map((task) => ({ ...task, on: !inTemplateView && taskView === task.id }))
@@ -134,6 +136,8 @@
       : [{ label: "Edit", tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya") }]),
     { label: "Pengaturan", tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
   ].filter((group) => group.tasks.length);
+  /** Phones: Caption right after the first task, so it is on screen without scrolling the bar. */
+  $: barTasks = captionTask && designTasks.length > 2 ? [designTasks[0], captionTask, ...designTasks.slice(1).filter((task) => task.id !== "caption")] : designTasks;
   let sheetOpen = false;
   // Phones: more tasks than fit make the bottom bar scroll; its edges fade where tasks continue.
   let bottomBar: HTMLElement | undefined;
@@ -385,8 +389,14 @@
         {#if chrome.onCaption && !captionTask}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
         <MoreMenu label="Opsi konten">
           <svelte:fragment slot="trigger"><Icon name="folder" size={18} /><span class="studio-header__menu-label">Konten</span></svelte:fragment>
-          {#each chrome.items as item (item.label)}
-            <button type="button" role="menuitem" data-testid={item.testid} on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
+          {#each groupChromeItems(chrome.items) as group, index (group.label)}
+            {#if index}<hr />{/if}
+            <div role="group" aria-label={group.label || undefined}>
+              {#if group.label}<p class="more-menu__label" aria-hidden="true">{group.label}</p>{/if}
+              {#each group.items as item (item.label)}
+                <button type="button" role="menuitem" data-testid={item.testid} on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
+              {/each}
+            </div>
           {/each}
         </MoreMenu>
         <slot name="menu" />
@@ -407,7 +417,7 @@
             {#each group.tasks as task (task.label)}
               <li data-sidebar="menu-item">
                 <button type="button" class={sidebarMenuButtonVariants({ size: "default" })} data-task-id={task.id} data-active={task.on || undefined} aria-pressed={task.on} title={task.hint} on:click={() => runDesignTask(task.id)}>
-                  <Icon name={task.icon} size={16} /><span>{task.label}</span>
+                  <Icon name={task.icon} size={16} /><span>{task.label}</span>{#if "badge" in task && task.badge}<span class="studio-rail__badge" aria-hidden="true">{task.badge}</span>{/if}
                 </button>
               </li>
             {/each}
@@ -436,7 +446,13 @@
     <section class="studio-inspector" class:is-sheet-open={sheetOpen} class:is-flash={panelFlash} aria-label="Pengaturan desain" bind:this={inspector}>
       <div class="studio-sheet-head">
           <h2 class="studio-sheet-head__title">{sheetTitle}</h2>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
+          <div class="studio-sheet-head__actions">
+            <!-- Phones: the caption strip's Salin, beside Selesai (the Caption task has its own). -->
+            {#if chrome?.caption?.text && filterKey !== "caption"}
+              <button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" data-testid="sheet-copy-caption" on:click={chrome.caption.onCopy}><Icon name={chrome.caption.copied ? "check" : "copy"} size={16} />{chrome.caption.copied ? "Tersalin" : "Salin caption"}</button>
+            {/if}
+            <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
+          </div>
         </div>
       {#if inTemplateView}
         <div class="studio-template-tools"><slot name="format" /></div>
@@ -456,11 +472,25 @@
           <p class="studio-task-empty" data-task-ui>Semua pengaturan sudah ada di daftar kiri.</p>
         {/if}
       </div>
+      <!-- The post's caption under every task: its first line, Salin, and the way to the Caption task (which shows it in full). -->
+      {#if chrome?.caption && filterKey !== "caption"}
+        <div class="studio-caption-strip" data-testid="caption-strip">
+          <div class="studio-caption-strip__text">
+            <span class="studio-caption-strip__label">Caption{#if captionPending}<span class="studio-caption-strip__pending">{captionPending} pilihan siap</span>{/if}</span>
+            <p title={chrome.caption.text || undefined}>{chrome.caption.text || "Belum ada caption untuk konten ini."}</p>
+          </div>
+          {#if chrome.caption.text}
+            <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={chrome.caption.copied ? "Caption tersalin" : "Salin caption"} on:click={chrome.caption.onCopy}><Icon name={chrome.caption.copied ? "check" : "copy"} size={14} />{chrome.caption.copied ? "Tersalin" : "Salin"}</button>
+          {/if}
+          <button type="button" class="{buttonVariants({ variant: captionPending || !chrome.caption.text ? "default" : "ghost", size: "sm" })}" aria-label={captionPending ? "Pilih caption" : chrome.caption.text ? "Buka caption" : "Buat caption"} on:click={() => runDesignTask("caption")}>{captionPending ? "Pilih" : chrome.caption.text ? "Buka" : "Buat caption"}</button>
+          <span class="sr-only" role="status">{chrome.caption.copied ? "Caption tersalin" : ""}</span>
+        </div>
+      {/if}
     </section>
   </div>
   <nav class="studio-bottombar" class:fade-start={barFade.start} class:fade-end={barFade.end} aria-label="Tugas editor" bind:this={bottomBar} on:scroll={updateBarFade}>
-      {#each designTasks as task (task.label)}
-        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><Icon name={task.icon} size={20} /><span>{task.label.split(" / ")[0]}</span></button>
+      {#each barTasks as task (task.label)}
+        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} title={"badge" in task && task.badge ? task.hint : undefined} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><span class="studio-bottombar__icon"><Icon name={task.icon} size={20} />{#if "badge" in task && task.badge}<span class="studio-bottombar__badge" aria-hidden="true">{task.badge}</span>{/if}</span><span>{task.label.split(" / ")[0]}</span></button>
       {/each}
     </nav>
 </section>
@@ -501,6 +531,26 @@
   .studio-caption :global(.editor-stack) { gap: 1.25rem; }
   .studio-caption :global(.editor-stack > .editor-card) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .studio-caption :global(.editor-stack > .editor-card + .editor-card) { padding-top: 1.25rem; border-top: 1px solid var(--border); }
+
+  /*
+   * The caption strip: pinned under the panel's fields in every task (the body scrolls above it on
+   * desktop; on tablets, where the page scrolls, it sticks to the window's bottom edge). Phones
+   * have Salin caption in the sheet's head instead: the sheet is half a screen already.
+   */
+  .studio-caption-strip { display: none; }
+  @media (min-width: 768px) {
+    .studio-caption-strip { display: flex; position: sticky; bottom: 0; z-index: 1; min-width: 0; flex-shrink: 0; align-items: center; gap: .375rem; padding: .625rem .75rem .625rem 1rem; border-top: 1px solid var(--border); border-radius: 0 0 1rem 1rem; background: var(--card); }
+    .studio-caption-strip__text { display: grid; min-width: 0; flex: 1; gap: .125rem; margin-right: .375rem; }
+    .studio-caption-strip__label { display: flex; align-items: center; gap: .5rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; line-height: 1.3; }
+    .studio-caption-strip__pending { padding: .0625rem .4rem; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 600; }
+    .studio-caption-strip__text p { margin: 0; overflow: hidden; font-size: .8125rem; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+    .studio-caption-strip :global(button) { flex-shrink: 0; }
+  }
+  /* Options wait for a choice (Caption pertama = "Tampilkan 3 pilihan"): their count on the Caption task. */
+  .studio-rail__badge, .studio-bottombar__badge { display: inline-grid; min-width: 1.125rem; height: 1.125rem; place-items: center; padding: 0 .3rem; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .studio-rail__badge { margin-left: auto; }
+  .studio-bottombar__icon { position: relative; display: inline-flex; }
+  .studio-bottombar__badge { position: absolute; top: -.4rem; left: calc(100% - .4rem); }
 
   /* Phones: the preview stays in view while editing, below the app bar. */
   @media (max-width: 767px) {
@@ -611,8 +661,11 @@
       border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -12px 32px rgb(0 0 0 / .14);
     }
     .studio.is-tasks .studio-inspector.is-sheet-open .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-    .studio.is-tasks .studio-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .75rem .5rem 1rem; border-bottom: 1px solid var(--border); }
-    .studio-sheet-head__title { margin: 0; font-size: 1rem; font-weight: 700; }
+    .studio.is-tasks .studio-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--border); }
+    .studio-sheet-head__title { min-width: 0; margin: 0; overflow: hidden; font-size: 1rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .studio-sheet-head__actions { display: flex; flex-shrink: 0; align-items: center; gap: .25rem; }
+    /* Thumb-sized: Selesai and Salin caption are pressed with the phone in one hand. */
+    .studio-sheet-head__actions button { height: 2.75rem; min-width: 2.75rem; }
     /* With a sheet open the preview shrinks into the space above it. */
     .studio.is-tasks.is-sheet .studio-preview, .studio.is-tasks.is-sheet .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: max(8rem, calc(100dvh - var(--app-topbar-height, 3.5rem) - 4.25rem - env(safe-area-inset-bottom) - var(--sheet-h, 44dvh) - 1rem)); }
     /* With a sheet open the preview's own header (render state, ratio, page name) gives its room to the design. */
@@ -658,6 +711,10 @@
     .studio-header__badge { display: flex; }
     .studio-header__badge-line { display: none; }
   }
+  /* A mouse needs less height per row: the Konten menu's three groups fit a laptop screen. */
+  @media (min-width: 768px) and (pointer: fine) {
+    .studio-header :global(.more-menu__panel [role="menuitem"]) { min-height: 2.25rem; padding-block: .375rem; }
+  }
   .studio-template-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
   .studio-template-tools:empty { display: none; }
   @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }
@@ -681,8 +738,11 @@
     .studio-header__status, .studio-header__title p > span[aria-hidden="true"] { display: none; }
     /* Phones: only the main action fits next to the title (Render ulang is in the Konten menu). */
     .studio-header__primary :global([data-state] > :not(:first-child)) { display: none; }
-    /* Phone menus span the width under the header instead of hanging off one edge. */
-    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.6rem; right: .5rem; left: .5rem; max-width: none; }
+    /*
+     * Phone menus span the width under the header instead of hanging off one edge, and scroll above
+     * the task bar (4.5rem more: the header, which this panel is placed in, starts below a notice).
+     */
+    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.6rem; right: .5rem; left: .5rem; max-width: none; max-height: calc(100dvh - 6.6rem - 4.5rem - 4.75rem - env(safe-area-inset-bottom)); }
   }
   /* The narrowest phones: slightly smaller header buttons so the main action keeps its words. */
   @media (max-width: 359px) {
