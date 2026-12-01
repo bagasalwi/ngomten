@@ -1539,6 +1539,10 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
+    <div class="flex gap-1" role="group" aria-label="Riwayat perubahan">
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("undo")} disabled={!$historyState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={16} /></button>
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={16} /></button>
+    </div>
     <MoreMenu label="Opsi carousel">
       {#if !singlePage}
         <button type="button" role="menuitem" on:click={() => (addSlideOpen = true)}><Icon name="plus" size={16} />Tambah halaman…</button>
@@ -1588,16 +1592,6 @@
   <svelte:fragment slot="preview">
     <div class="carousel-preview-heading">
       <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
-      {#if !singlePage && currentSlide}
-        <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => applyHistory("undo")} disabled={!$historyState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat (Ctrl+D)"><Icon name="copy" size={14} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
-        </div>
-      {/if}
       {#if renderState === "rendered"}
         <span class="render-chip" data-state="rendered"><Icon name="check-circle" size={14} />Render siap</span>
       {:else if renderState === "stale"}
@@ -1695,6 +1689,18 @@
 
   <svelte:fragment slot="filmstrip">
     <div class="carousel-filmstrip" aria-label={isComposition ? "Komposisi" : `Halaman carousel (${currentSlides.length})`}>
+      {#if !singlePage && currentSlide}
+        <!-- Which page is open and what can be done with it, right above the pages (not on phones: the "…" menu holds these). -->
+        <div class="carousel-page-bar">
+          <span class="carousel-page-bar__title"><strong>Halaman {slideIndex + 1} / {currentSlides.length}</strong> · {slideLabel(currentSlide)}</span>
+          <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat (Ctrl+D)"><Icon name="copy" size={14} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
+          </div>
+        </div>
+      {/if}
       {#if pickedIds.length > 1}
         <div class="carousel-pick-bar" role="group" aria-label="Halaman yang dipilih" data-testid="page-pick-bar">
           <span class="carousel-pick-bar__count" role="status">{pickedIds.length} halaman dipilih</span>
@@ -2305,7 +2311,16 @@
   .carousel-thumbnail { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
   .carousel-slide-card__number { position: absolute; top: .2rem; left: .2rem; min-width: 1.15rem; padding: .05rem .3rem; border-radius: .3rem; background: rgb(0 0 0 / .72); color: #fff; font-size: .6875rem; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.3; text-align: center; }
   .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--foreground); font-size: .6875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .carousel-slide-actions { display: flex; gap: .25rem; }
+  .carousel-slide-actions { display: flex; flex-shrink: 0; gap: .25rem; }
+  /* The open page's name and its actions, above the strip (from 768 px; phones name the page in the preview header). */
+  .carousel-page-bar { display: none; }
+  @media (min-width: 768px) {
+    .carousel-page-bar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+    .carousel-page-bar__title { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+    .carousel-page-bar__title strong { color: var(--foreground); font-weight: 650; }
+    .carousel-preview-heading { justify-content: flex-end; }
+    .carousel-preview-title { display: none; }
+  }
   .carousel-slide-actions :global(button) { padding-inline: .5rem; }
   /* Always in view at the end of the strip, whatever the scroll. */
   .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: .65rem; scroll-snap-align: start; position: sticky; right: 0; z-index: 1; background: var(--background); }
