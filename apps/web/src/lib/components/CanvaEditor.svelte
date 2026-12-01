@@ -1813,19 +1813,10 @@
   </svelte:fragment>
 
   <svelte:fragment slot="preview">
-    <div class="reels-preview-heading">
-      {#if renderState === "rendered"}
-        <span class="render-chip" data-state="rendered" title={`Render siap · ${renderFormat}`}><Icon name="check-circle" size={14} />Render siap</span>
-      {:else if renderState === "stale"}
-        <span class="render-chip" data-state="stale" title="Desain berubah sejak render terakhir"><Icon name="refresh" size={14} />Perlu render ulang</span>
-      {:else if renderState === "rendering"}
-        <span class="render-chip" data-state="rendering">Merender…</span>
-      {:else if renderState === "failed"}
-        <span class="render-chip" data-state="failed">Render gagal</span>
-      {:else}
-        <span class="reels-preview-dimensions">{dimensionLabel}</span>
-      {/if}
-      <div class="reels-preview-tools">
+    <!-- The tools float beside the canvas when it leaves room (data-preview-float: from 52 px a side,
+         as a column of icons): the frame and its guides at the start, the render state and zoom at the end. -->
+    <div class="reels-preview-heading" data-preview-float="52">
+      <div class="reels-preview-tools reels-preview-tools--start">
         <!-- The frame right on the preview when the template renders more than one (e.g. Kutipan + Gambar 9:16 · 4:5). -->
         {#if aspectAllowed.length > 1}
           <div class="seg reels-preview-ratio" role="group" aria-label="Rasio video di preview">
@@ -1841,10 +1832,23 @@
           {#if showSafeZone}
             <div class="seg reels-preview-zone" role="group" aria-label="Area aman untuk">
               {#each ["instagram", "tiktok"] as const as platform (platform)}
-                <button type="button" aria-pressed={$safeZonePlatform === platform} title={SAFE_ZONES[platform].estimate ? "Perkiraan: TikTok tidak menerbitkan angka tetap untuk posting biasa" : "Area yang ditutup tombol dan caption Instagram"} on:click={() => chooseSafeZone(platform)}>{SAFE_ZONES[platform].label}</button>
+                <button type="button" aria-pressed={$safeZonePlatform === platform} aria-label={SAFE_ZONES[platform].label} title={SAFE_ZONES[platform].estimate ? "Perkiraan: TikTok tidak menerbitkan angka tetap untuk posting biasa" : "Area yang ditutup tombol dan caption Instagram"} on:click={() => chooseSafeZone(platform)}><span class="reels-zone-name">{SAFE_ZONES[platform].label}</span><span class="reels-zone-short" aria-hidden="true">{platform === "instagram" ? "IG" : "TT"}</span></button>
               {/each}
             </div>
           {/if}
+        {/if}
+      </div>
+      <div class="reels-preview-tools">
+        {#if renderState === "rendered"}
+          <span class="render-chip" data-state="rendered" title={`Render siap · ${renderFormat}`}><Icon name="check-circle" size={14} /><span>Render siap</span></span>
+        {:else if renderState === "stale"}
+          <span class="render-chip" data-state="stale" title="Desain berubah sejak render terakhir"><Icon name="refresh" size={14} /><span>Perlu render ulang</span></span>
+        {:else if renderState === "rendering"}
+          <span class="render-chip" data-state="rendering" title="Merender…"><Icon name="loader" size={14} /><span>Merender…</span></span>
+        {:else if renderState === "failed"}
+          <span class="render-chip" data-state="failed" title="Render gagal"><Icon name="x-circle" size={14} /><span>Render gagal</span></span>
+        {:else}
+          <span class="reels-preview-dimensions">{dimensionLabel}</span>
         {/if}
         <ZoomControl />
       </div>
@@ -2446,6 +2450,22 @@
   .reels-preview-dimensions { color: color-mix(in oklab, var(--muted-foreground) 80%, var(--foreground)); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
   /* The tools go to a second line when they do not fit (a phone with the ruler's guide choice open). */
   .reels-preview-tools { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
+  .reels-preview-tools--start { justify-content: flex-start; }
+  .reels-zone-short { display: none; }
+  /* Beside the canvas with little room: one column of icons a side. The state chip keeps its icon
+     and colour, the ruler its icon, the guide choice two letters; every name stays in the title. */
+  :global([data-tools-float="narrow"]) .reels-preview-tools { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .375rem; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools--start { align-items: flex-start; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg) { grid-auto-flow: row; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg button + button) { border-top: 1px solid var(--border); border-left: 0; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg button) { padding-inline: .3rem; }
+  :global([data-tools-float="narrow"]) .reels-preview-dimensions,
+  :global([data-tools-float="narrow"]) .reels-zone-name,
+  :global([data-tools-float="narrow"]) .reels-ruler span,
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip > span) { display: none; }
+  :global([data-tools-float="narrow"]) .reels-zone-short { display: inline; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2rem; min-height: 2rem; justify-content: center; padding: 0; overflow: visible; }
+  @media (max-width: 767px) { :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2.75rem; min-height: 2.75rem; } }
   .title-styles { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
   .title-style { display: inline-flex; align-items: center; }
   .title-style-form { display: flex; gap: .375rem; margin-top: .5rem; }

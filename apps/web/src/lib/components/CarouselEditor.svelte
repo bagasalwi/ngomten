@@ -1590,23 +1590,28 @@
   </svelte:fragment>
 
   <svelte:fragment slot="preview">
-    <div class="carousel-preview-heading">
-      <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
-      {#if renderState === "rendered"}
-        <span class="render-chip" data-state="rendered"><Icon name="check-circle" size={14} />Render siap</span>
-      {:else if renderState === "stale"}
-        <span class="render-chip" data-state="stale"><Icon name="refresh" size={14} />Desain berubah · render ulang</span>
-      {:else if renderState === "rendering"}
-        <span class="render-chip" data-state="rendering">Merender…</span>
-      {/if}
-      <label class="carousel-zoom"><span class="sr-only">Ukuran kanvas</span>
-        <select aria-label="Ukuran kanvas" title="Ukuran kanvas" bind:value={carouselZoom} class="{ui.select}">
-          <option value={0.75}>Kecil</option>
-          <option value={1}>Sedang</option>
-          <option value={1.5}>Besar</option>
-        </select>
-      </label>
-      <ZoomControl />
+    <!-- Beside the canvas when it leaves room (data-preview-float): the render state at the start, the canvas size and zoom at the end. -->
+    <div class="carousel-preview-heading" data-preview-float>
+      <div class="carousel-preview-start">
+        <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
+        {#if renderState === "rendered"}
+          <span class="render-chip" data-state="rendered"><Icon name="check-circle" size={14} />Render siap</span>
+        {:else if renderState === "stale"}
+          <span class="render-chip" data-state="stale"><Icon name="refresh" size={14} />Desain berubah · render ulang</span>
+        {:else if renderState === "rendering"}
+          <span class="render-chip" data-state="rendering">Merender…</span>
+        {/if}
+      </div>
+      <div class="carousel-preview-tools">
+        <label class="carousel-zoom"><span class="sr-only">Ukuran kanvas</span>
+          <select aria-label="Ukuran kanvas" title="Ukuran kanvas" bind:value={carouselZoom} class="{ui.select}">
+            <option value={0.75}>Kecil</option>
+            <option value={1}>Sedang</option>
+            <option value={1.5}>Besar</option>
+          </select>
+        </label>
+        <ZoomControl />
+      </div>
     </div>
     <ScaledPreview ratio={canvasRatio} maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
       {#if currentSlide}
@@ -2284,7 +2289,9 @@
   .byline-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
   .carousel-pager { grid-auto-columns: auto; align-items: center; }
   .carousel-pager__count { min-width: 3.25rem; color: var(--foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
-  .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .carousel-preview-start { display: flex; min-width: 0; flex: 1; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .carousel-preview-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
   .carousel-preview-title { flex: 1; min-width: 0; overflow: hidden; color: var(--foreground); font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .carousel-zoom select { width: auto; min-width: 6rem; padding-block: .4rem; font-size: .8125rem; }
 
@@ -2318,7 +2325,6 @@
     .carousel-page-bar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
     .carousel-page-bar__title { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
     .carousel-page-bar__title strong { color: var(--foreground); font-weight: 650; }
-    .carousel-preview-heading { justify-content: flex-end; }
     .carousel-preview-title { display: none; }
   }
   .carousel-slide-actions :global(button) { padding-inline: .5rem; }

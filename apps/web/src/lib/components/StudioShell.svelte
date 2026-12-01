@@ -555,10 +555,17 @@
   .studio-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
   .studio-stage { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
   .studio-preview {
+    --preview-pad: .75rem;
     display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
-    padding: .75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--muted);
+    padding: var(--preview-pad); border: 1px solid var(--border); border-radius: 1rem; background: var(--muted);
     position: relative;
   }
+  /* Room beside the canvas (ScaledPreview decides, and marks the panel): the tools leave their row
+     and sit in the top corners, so the canvas gets the row's height. "wide" keeps them as rows,
+     "narrow" stacks them as a column of icons. Only what is in a group takes the pointer. */
+  .studio-preview:global([data-tools-float]) > :global([data-preview-float]) { position: absolute; z-index: 5; top: var(--preview-pad); right: var(--preview-pad); left: var(--preview-pad); display: flex; align-items: flex-start; justify-content: space-between; gap: 0; margin: 0; pointer-events: none; }
+  .studio-preview:global([data-tools-float]) > :global([data-preview-float] > *) { max-width: var(--float-side); pointer-events: auto; }
+  .studio-preview:global([data-tools-float]) > :global([data-preview-float] > :last-child) { margin-left: auto; }
   /* The note for a drag the design does not allow: over the top of the preview, never in the way of the pointer. */
   .studio-canvas-note {
     position: absolute; z-index: 40; top: .75rem; left: 50%; width: max-content; max-width: calc(100% - 1.5rem); margin: 0; padding: .5rem .75rem;
@@ -656,8 +663,22 @@
 
     /* The stage: one muted ground for the design and what plays or pages it (playback, timeline, filmstrip). */
     .studio-stage { grid-area: stage; min-height: 0; gap: 0; background: var(--muted); }
-    .studio-preview { --fit-bounded: 1; flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent; }
-    .studio-stage > :global(:not(.studio-preview)) { margin: 0 .75rem .75rem; }
+    .studio-preview { --fit-bounded: 1; --tools-float: 1; flex: 1; min-height: 0; gap: 0; border: 0; border-radius: 0; background: transparent; }
+    /* The canvas sits in the middle of the room between the tools and the dock. */
+    .studio-preview > :global(.scaled-outer) { margin-block: auto; }
+    .studio-preview > :global(:not(.scaled-outer, .scaled-outer ~ *)) { margin-bottom: .5rem; }
+    /* The dock: what plays or pages the design (playback, timeline, notes, the page strip) is one
+       band on the page ground under the stage. ScaledPreview marks its rows and gives its height. */
+    .studio-preview > :global([data-dock]) { z-index: 1; margin-top: .5rem; }
+    .studio-preview > :global([data-dock="first"]) { margin-top: 1.375rem; }
+    .studio-preview:global([data-has-dock])::after { content: ""; position: absolute; z-index: 0; right: 0; bottom: 0; left: 0; height: calc(var(--dock-h, 0px) + .625rem); border-top: 1px solid var(--border); background: var(--background); }
+    .studio-stage > :global(:not(.studio-preview)) { margin: 0; padding: .625rem .75rem .75rem; background: var(--background); }
+    .studio-preview:not([data-has-dock]) + :global(*) { border-top: 1px solid var(--border); }
+    .studio-preview:global([data-has-dock]) + :global(*) { padding-top: 0; }
+    /* With the page strip under it, the dock's own rows end closer to it. */
+    .studio-preview:global([data-has-dock]):not(:last-child) { padding-bottom: .25rem; }
+    /* Beside the canvas, the selected element's size bar floats over the dock's edge instead of taking a row. */
+    .studio-preview:global([data-tools-float="wide"]) > :global([data-preview-aside]) { position: absolute; z-index: 5; bottom: calc(var(--dock-h, 0px) + 1.375rem); left: var(--preview-pad); width: max-content; max-width: var(--float-side); margin: 0; box-shadow: 0 6px 20px rgb(0 0 0 / .12); }
 
     .studio-inspector { grid-area: inspector; min-height: 0; overflow: hidden; border: 0; border-left: 1px solid var(--border); border-radius: 0; }
     .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -690,7 +711,7 @@
     /* The preview fills the screen between the header and the task bar. */
     .studio.is-tasks { gap: .5rem; }
     .studio.is-tasks .studio-stage { padding-block: .25rem; border-bottom: 0; }
-    .studio.is-tasks .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 1.5rem); padding: .5rem; }
+    .studio.is-tasks .studio-preview { --tools-float: 1; --preview-pad: .5rem; padding: var(--preview-pad); height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 1.5rem); }
     .studio.is-tasks .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: calc(100dvh - var(--app-topbar-height) - 4.25rem - env(safe-area-inset-bottom) - 7.5rem); }
     .studio.is-tasks .studio-inspector { display: none; }
     .studio.is-tasks .studio-inspector.is-sheet-open {
