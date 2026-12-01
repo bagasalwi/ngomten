@@ -247,7 +247,7 @@
 
 <section class="ins-section" data-task="sumber" aria-labelledby="music-credit-heading" on:focusin={() => focusPart("card")}>
   <div class="ins-heading"><h3 id="music-credit-heading">Sumber &amp; kredit</h3></div>
-  <label class="ins-label">Baris kredit (wajib)
+  <label class="ins-label">Sumber / kredit (wajib)
     <input type="text" class="{ui.input}" aria-invalid={creditMissing} maxlength="240" value={c.creditLine} placeholder="Contoh: © Sony Music Japan · Lirik: LRCLIB" on:input={e => set("creditLine", e.currentTarget.value)} />
     {#if creditMissing}<span class="text-destructive block text-xs mt-1">Isi pemegang hak lagu dan sumber lirik. Video tidak bisa dirender tanpa kredit.</span>{/if}
   </label>
@@ -257,7 +257,7 @@
     </button>
   {/if}
   {#if showBadge}
-    <label class="ins-label">Badge
+    <label class="ins-label">Kategori
       <input type="text" class="{ui.input}" maxlength="40" value={c.badge} on:input={e => set("badge", e.currentTarget.value)} />
     </label>
   {/if}

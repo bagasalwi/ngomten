@@ -106,7 +106,7 @@
 <svelte:head><title>Template · Mokusocial</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default desain disimpan dari editor (“Simpan sebagai default”).`}>
+  <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”).`}>
     {#snippet actions()}
       <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
       <Button onclick={() => (bankOpen = true)}><Icon name="add-template" />Tambah dari bank</Button>
@@ -192,7 +192,7 @@
       <Empty.Header>
         <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
         <Empty.Title>{mine.length ? "Tidak ada template untuk format ini" : "Belum ada template di workspace ini"}</Empty.Title>
-        <Empty.Description>Tambahkan layout dari bank template. Creator hanya bisa memakai template yang ada di sini.</Empty.Description>
+        <Empty.Description>Tambahkan template dari bank template. Creator hanya bisa memakai template yang ada di sini.</Empty.Description>
       </Empty.Header>
       <Empty.Content><Button variant="outline" onclick={() => (bankOpen = true)}><Icon name="add-template" />Tambah dari bank</Button></Empty.Content>
     </Empty.Root>

@@ -68,10 +68,15 @@ async function revealTask(locator: any) {
   if (await target.isVisible().catch(() => true)) return;
   const page = target.page();
   if (!(await page.locator(".studio[data-task-filter]").count())) {
-    // The template view (no task filter): leave it through Lainnya, then look for the task.
-    const other = page.locator('.studio-rail [data-task-id="lainnya"], .studio-bottombar [data-task-id="lainnya"]');
-    if (!(await other.count())) return;
-    await other.first().evaluate((el: HTMLElement) => el.click());
+    // The template view (no task filter): leave it through a design task (Lainnya when the editor
+    // has one, else the first task that is not Template), then look for the control's own task.
+    const left = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll<HTMLElement>(".studio-rail [data-task-id], .studio-bottombar [data-task-id]")].filter((el) => el.offsetParent && !["semua", "caption"].includes(el.dataset.taskId || "") && !el.textContent?.trim().startsWith("Template"));
+      const pick = buttons.find((el) => el.dataset.taskId === "lainnya") || buttons[0];
+      pick?.click();
+      return Boolean(pick);
+    });
+    if (!left) return;
     await page.waitForTimeout(120);
     if (await target.isVisible().catch(() => false)) return;
   }

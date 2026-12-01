@@ -87,7 +87,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     expect(requests[0]).toEqual({});
     expect(polls).toBeGreaterThan(0);
     expect(await page.getByLabel("Judul lagu").inputValue()).toBe("夜に駆ける");
-    expect(await page.getByLabel("Baris kredit (wajib)").inputValue()).toBe("© Sony Music Entertainment (Japan) Inc. · Lirik: LRCLIB");
+    expect(await page.getByLabel("Sumber / kredit (wajib)").inputValue()).toBe("© Sony Music Entertainment (Japan) Inc. · Lirik: LRCLIB");
     await page.getByText("Sinkron lirik kurang yakin (38%)").waitFor();
     await page.getByText("Tampilkan lirik sesuai durasi klip dan cantumkan sumber.").waitFor();
     expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_mokultur_music_lyrics");
@@ -117,7 +117,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyrics?.edited === true && c.lyrics?.lines?.[2]?.text?.endsWith('!'); });
 
     // The credit line is required for rendering.
-    await page.getByLabel("Baris kredit (wajib)").fill("");
+    await page.getByLabel("Sumber / kredit (wajib)").fill("");
     await page.getByText("Video tidak bisa dirender tanpa kredit.").waitFor();
     await page.evaluate(() => (window as any).editor.renderSavedOutput());
     await page.getByText("Isi baris kredit/sumber lagu sebelum render.").first().waitFor();

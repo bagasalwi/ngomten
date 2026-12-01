@@ -9,6 +9,8 @@
     step?: number;
     options?: string[];
     optionLabels?: string[];
+    /** Valid values the list does not offer (set by a brand kit): the one in use is shown and kept. */
+    otherLabels?: Record<string, string>;
   }
   /** Text sizes, scales and the logo's size get a slider with the value beside the label; other numbers a number field. */
   export const isSliderField = (field: { type: string; key: string }) => field.type === "number" && /(Size|Scale)$|^logo(Width|Height)$/.test(field.key);
@@ -51,7 +53,7 @@
   {#if field.type === "checkbox"}
     <label class="ins-check"><input type="checkbox" checked={value} onchange={(e) => onchange(e.currentTarget.checked)} />{field.label}</label>
   {:else if field.type === "select"}
-    <label class="ins-label">{field.label}<select class={ui.select} {value} onchange={(e) => onchange(e.currentTarget.value)}>{#each field.options || [] as option, i}<option value={option}>{field.optionLabels?.[i] ?? OPTION_LABELS[option] ?? option}</option>{/each}</select></label>
+    <label class="ins-label">{field.label}<select class={ui.select} {value} onchange={(e) => onchange(e.currentTarget.value)}>{#each field.options || [] as option, i}<option value={option}>{field.optionLabels?.[i] ?? OPTION_LABELS[option] ?? option}</option>{/each}{#if typeof value === "string" && value && !(field.options || []).includes(value)}<option {value}>{field.otherLabels?.[value] ?? value}</option>{/if}</select></label>
   {:else if field.type === "color"}
     <HexColorControl label={field.label} {value} on:change={(e) => onchange(e.detail)} />
   {:else if slider}

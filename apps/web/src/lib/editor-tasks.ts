@@ -6,14 +6,17 @@
  * positions, fonts). The rail lists only the tasks the open editor marks, in this order; untagged
  * sections stay under "Lainnya".
  */
-export type EditorTaskId = "media" | "judul" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "tataletak" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan";
+export type EditorTaskId = "media" | "judul" | "baris" | "ekspor" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "tataletak" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan";
 
 /** Rail groups, in order (shadcn sidebar groups). */
 export const EDITOR_TASK_GROUPS = ["Konten", "Media", "Brand"] as const;
 export type EditorTaskGroup = (typeof EDITOR_TASK_GROUPS)[number];
 
-export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint: string; icon: string; group: EditorTaskGroup }> = [
+/** "Pengaturan" is the rail's foot (with Template and Lainnya): settings of the output, not of a part of the design. */
+export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint: string; icon: string; group: EditorTaskGroup | "Pengaturan" }> = [
   { id: "judul", label: "Judul", hint: "Teks, ukuran, warna", icon: "pen", group: "Konten" },
+  // Ranking List: the rows are the content (their texts, pictures, values and order).
+  { id: "baris", label: "Baris", hint: "Isi, gambar, nilai & urutan", icon: "list-ordered", group: "Konten" },
   { id: "kategori", label: "Kategori", hint: "Badge & warnanya", icon: "tag", group: "Konten" },
   { id: "teks", label: "Teks lain", hint: "Ringkasan, label, keterangan", icon: "type", group: "Konten" },
   { id: "lirik", label: "Lirik", hint: "Baris, sinkron & gaya", icon: "music", group: "Konten" },
@@ -28,6 +31,7 @@ export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint
   { id: "warna", label: "Warna", hint: "Palet & kanvas", icon: "palette", group: "Brand" },
   { id: "logo", label: "Logo", hint: "Pilihan, ukuran & posisi", icon: "stamp", group: "Brand" },
   { id: "footer", label: "Footer", hint: "Akun sosial & watermark", icon: "panel-bottom", group: "Brand" },
+  { id: "ekspor", label: "Ekspor", hint: "Kualitas & kecepatan render", icon: "download", group: "Pengaturan" },
 ];
 
 /** Field groups of the reel templates (REELS_CARD_FIELDS, MUSIC_*, HIGHLIGHT_*, REELS_DESIGN_*) → task. */
@@ -38,7 +42,8 @@ const GROUP_TASKS: Record<string, EditorTaskId> = {
   Subjudul: "teks", Label: "teks", Keterangan: "teks", Kutipan: "teks", "Teks fakta": "teks", "Teks tambahan": "teks", Catatan: "teks",
   Lirik: "lirik",
   Kredit: "sumber",
-  Kartu: "kartu", "Kartu lagu": "kartu",
+  Kartu: "kartu", "Kartu lagu": "kartu", Pemutar: "kartu",
+  "Pil lagu": "judul", VS: "teks", Transisi: "teks",
   Logo: "logo",
   Footer: "footer",
 };

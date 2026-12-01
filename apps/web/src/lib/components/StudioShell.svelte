@@ -126,7 +126,7 @@
     // Editors that mark nothing yet keep the old pair: Gambar (the picker) and Judul (the text tab).
     ...(knownTasks.length ? knownTasks.map((task) => ({ ...task, on: !inTemplateView && taskView === task.id }))
       : [...(imageTask ? [{ id: "image", label: "Gambar", hint: "Ganti & atur posisi", icon: "image", on: false }] : []), { id: textTab, label: "Judul", hint: "Teks judul, ukuran, warna", icon: "pen", on: !inTemplateView && taskView === "judul" }]),
-    ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Desain & ukuran", icon: "templates", on: inTemplateView }] : []),
+    ...(templateTab ? [{ id: templateTab, label: "Template", hint: "Ganti template", icon: "templates", on: inTemplateView }] : []),
     ...(captionTask ? [captionTask] : []),
     // Lainnya is offered only when it holds something: settings no task claims, or the caption
     // where the page gives no Caption task (an empty Lainnya was a dead end in five templates).
@@ -134,13 +134,15 @@
       ? [{ id: "lainnya", label: "Lainnya", hint: captionTask ? "Pengaturan sisanya" : hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" }]
       : []),
   ].filter((task) => task.id);
-  /** The rail's groups: the editor's tasks by group, then Pengaturan (Template, Lainnya) at its foot. */
+  /** A task of the output's settings (Ekspor): it sits in Pengaturan and takes no slot of the phone bar. */
+  const isSettingsTask = (task: { id: string }) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === "Pengaturan";
+  /** The rail's groups: the editor's tasks by group, then Pengaturan (Template, Ekspor, Lainnya) at its foot. */
   $: railGroups = [
     ...(knownTasks.length
       // Caption is not a rail task: the panel's Desain | Caption switch opens it (phones: the bottom bar).
       ? EDITOR_TASK_GROUPS.map((group) => ({ label: group as string, end: false, tasks: designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group) }))
       : [{ label: "Edit", end: false, tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya" && task.id !== "caption") }]),
-    { label: "Pengaturan", end: true, tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
+    { label: "Pengaturan", end: true, tasks: [...designTasks.filter((task) => task.id === templateTab), ...designTasks.filter(isSettingsTask), ...designTasks.filter((task) => task.id === "lainnya")] },
   ].filter((group) => group.tasks.length);
   /** What a rail or bar button shows of a task's name: "Gambar / Video" is "Gambar" there (the full name stays its accessible name). */
   const shortLabel = (label: string) => label.split(" / ")[0];
@@ -149,7 +151,7 @@
    * Caption, and Semua (every task as tiles, Template and Lainnya included).
    */
   $: barTasks = (() => {
-    const design = designTasks.filter((task) => task.id !== "caption" && task.id !== "lainnya" && task.id !== templateTab);
+    const design = designTasks.filter((task) => task.id !== "caption" && task.id !== "lainnya" && task.id !== templateTab && !isSettingsTask(task));
     const slots = captionTask ? 3 : 4;
     const media = design.find((task) => task.id === "media" || task.id === "image");
     const picks = design.filter((task, index) => index < 2 || task === media);

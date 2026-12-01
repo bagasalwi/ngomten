@@ -75,7 +75,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
             const download=await page.getByRole('link',{name:'Download MP4',exact:true}).boundingBox();
             expect(download!.y+download!.height).toBeLessThanOrEqual(height);
             await openTask(page, 'Template');
-            expect(await page.locator('.preset-grid').first().isVisible()).toBe(true);
+            expect(await page.locator('.tpl-grid').first().isVisible()).toBe(true);
             await openTaskAdvanced(page, 'Gambar / Video');
             expect(await page.locator('.reels-media').isVisible()).toBe(true);
             if(width === 1280) {
@@ -93,7 +93,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
             }
           } else {
             await openTask(page, 'Template');
-            check(await page.locator('.carousel-template-panel select').isVisible(), `template hidden ${width}`);
+            check(await page.locator('.carousel-template-panel .tpl-grid').first().isVisible(), `template hidden ${width}`);
             await openTask(page, 'Judul');
             await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
             await page.waitForTimeout(150);

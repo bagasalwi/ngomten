@@ -68,7 +68,7 @@
 <svelte:head><title>Bank template · Mokusocial</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Bank template" description="Semua layout yang bisa diambil workspace. Nama di sini netral; tiap workspace bisa memberi nama tampilannya sendiri. Template yang dinonaktifkan tidak bisa dipilih untuk output baru di workspace mana pun." />
+  <PageHeader title="Bank template" description="Semua template yang bisa diambil workspace. Nama di sini netral; tiap workspace bisa memberi nama tampilannya sendiri. Template yang dinonaktifkan tidak bisa dipilih untuk output baru di workspace mana pun." />
 
   <div class="flex flex-wrap items-center gap-2">
     <Segmented label="Filter format" items={[{ value: "all", label: "Semua" }, { value: "carousel", label: "Gambar & carousel" }, { value: "video", label: "Video & reels" }]} bind:value={filter} />

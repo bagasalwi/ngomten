@@ -50,6 +50,8 @@
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layersReelCard, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
+  import HexColorControl from "./HexColorControl.svelte";
+  import TemplateGallery from "./TemplateGallery.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { sourceRequest } from "$lib/source-suggestion";
@@ -548,6 +550,14 @@
   $: presetSample = { headline: config.headline || "", category: config.category || "", source: config.source || "", imageUrl: presetImage ? `/api/storage/${presetImage.storageKey}` : undefined };
   $: frequentIds = frequentTemplateIds(templateUsage);
   $: visiblePresets = orderByUsage(presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || "")), (p) => presetTemplateId(p), templateUsage);
+  // The Template panel (TemplateGallery): builder designs for reels and the built-in templates as one list.
+  type GalleryItem = { id: string; name: string; desc?: string; layer?: { id: string; name: string; doc: LayerDoc }; preset?: any };
+  let galleryItems: GalleryItem[] = [];
+  $: galleryItems = [
+    ...reelLayerTemplates.map((template): GalleryItem => ({ id: `layer:${template.id}`, name: template.name, desc: "Desain dari template builder", layer: template })),
+    ...visiblePresets.map((preset): GalleryItem => ({ id: presetTemplateId(preset) || preset.id, name: preset.name, desc: preset.desc, preset })),
+  ];
+  $: galleryActive = layersReel ? `layer:${config.layerTemplateId || ""}` : (() => { const preset = visiblePresets.find((p) => config.layoutStyle === p.layoutStyle && isActivePreset(p)); return preset ? presetTemplateId(preset) || preset.id : ""; })();
   $: activePresetName = isLayersReel(config.layoutStyle) ? config.layerTemplateName || "Template buatan"
     : presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
   // Template builder designs for reels: 9:16 ones; the video goes in their video layer (or fills the canvas).
@@ -567,8 +577,8 @@
     config = { ...config, layoutStyle: LAYERS_REEL_STYLE, variantId: "classic", layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc, aspectRatio: "9:16", width: size.width, height: size.height };
     triggerAutoSave();
     toast(`Template diganti ke ${template.name}`, {
-      description: "Judul, kategori, sumber, dan media tetap.",
-      action: { label: "Kembalikan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+      description: "Teks dan media tetap tersimpan. Gaya mengikuti template baru.",
+      action: { label: "Urungkan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
     });
   }
   async function refreshLayersReel() {
@@ -754,8 +764,8 @@
     const before = { config: JSON.parse(JSON.stringify(config)), templateId: activeTemplateId };
     applyPresetNow(preset);
     toast(`Template diganti ke ${preset.name}`, {
-      description: "Judul, kategori, sumber, dan media tetap.",
-      action: { label: "Kembalikan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+      description: "Teks dan media tetap tersimpan. Gaya mengikuti template baru.",
+      action: { label: "Urungkan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
     });
   }
   function applyPresetNow(preset: typeof presets[0]) {
@@ -1194,6 +1204,9 @@
         {#if !isReelsDesign(config.layoutStyle) && !layersReel}
           <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
         {/if}
+        {#if isClassicWhite}
+          <button type="button" role="menuitem" title="Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal" disabled={!classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0))} on:click={() => { config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) }; triggerAutoSave(); }}><Icon name="refresh" size={16} />Kembalikan posisi elemen</button>
+        {/if}
         {#if renderedCoverAsset}
           <a role="menuitem" href="/api/storage/{renderedCoverAsset.storageKey}?download=1&filename={encodeURIComponent(renderedCoverAsset.originalFilename || 'cover.jpg')}" download={renderedCoverAsset.originalFilename || "cover.jpg"}><Icon name="image" size={16} />Unduh cover<small>JPEG</small></a>
         {/if}
@@ -1234,37 +1247,18 @@
     {#if activeToolTab === "presets"}
       <div class="ins-stack">
         <div class="ins-section">
-          {#if reelLayerTemplates.length}
-            <div class="ins-heading"><h3>Template buatan</h3><span class="text-muted-foreground text-xs">{reelLayerTemplates.length} pilihan</span></div>
-            <div class="preset-grid">
-              {#each reelLayerTemplates as template (template.id)}
-                {@const active = layersReel && config.layerTemplateId === template.id}
-                <button type="button" class="preset-card" aria-pressed={active} aria-label={`Pakai template ${template.name}`} on:click={() => { if (!active) applyLayerReel(template); }}>
-                  <span class="preset-card__art" aria-hidden="true" inert><LayerTemplatePreview doc={template.doc} baseWidth={150} /></span>
-                  <span class="preset-card__name"><strong>{template.name}</strong>{#if active}<span class="text-xs font-semibold">Dipakai</span>{/if}</span>
-                  <small class="preset-card__desc">Desain dari template builder</small>
-                </button>
-              {/each}
-            </div>
-          {/if}
-          <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{presets.length} pilihan</span></div>
-          <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambarmu. Ganti template kapan saja; judul, kategori, sumber, dan media tetap.</p>
-          <div class="preset-grid">
-            {#each visiblePresets as p}
-              {@const tpl = templates.find((t) => t.id === presetTemplateId(p))}
-              <button type="button" class="preset-card" aria-pressed={isActivePreset(p)} aria-label={`Pakai template ${p.name}`} on:click={() => { if (!isActivePreset(p)) applyPreset(p); }}>
-                <span class="preset-card__art" aria-hidden="true" inert>
-                  {#if tpl}
-                    <TemplatePreview template={tpl} baseWidth={150} sample={presetSample} />
-                  {:else}
-                    <span class="preset-icon"><Icon name={p.icon} size={20} /></span>
-                  {/if}
-                </span>
-                <span class="preset-card__name"><strong>{p.name}</strong>{#if isActivePreset(p)}<span class="text-xs font-semibold">Dipakai</span>{:else if frequentIds.includes(presetTemplateId(p) || "")}<span class="text-muted-foreground text-xs">Sering dipakai</span>{/if}</span>
-                <small class="preset-card__desc">{p.desc}</small>
-              </button>
-            {/each}
-          </div>
+          <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{galleryItems.length} template</span></div>
+          <p class="text-muted-foreground text-xs">Contoh memakai judul dan gambarmu. Mengganti template menyimpan teks dan media; gaya mengikuti template baru.</p>
+          <TemplateGallery items={galleryItems} activeId={galleryActive} {frequentIds} ratio="9 / 16" onPick={(item) => item.layer ? applyLayerReel(item.layer) : item.preset && applyPreset(item.preset)}>
+            {#snippet art(item)}
+              {#if item.layer}
+                <LayerTemplatePreview doc={item.layer.doc} baseWidth={150} />
+              {:else}
+                {@const tpl = templates.find((t) => t.id === presetTemplateId(item.preset))}
+                {#if tpl}<TemplatePreview template={tpl} baseWidth={150} sample={presetSample} />{:else}<span class="preset-icon"><Icon name={item.preset.icon} size={20} /></span>{/if}
+              {/if}
+            {/snippet}
+          </TemplateGallery>
         </div>
       </div>
 
@@ -1360,6 +1354,10 @@
           <details class="ins-details" data-task="judul" data-task-adv hidden={layersReel}>
             <summary>Lanjutan</summary>
             <div>
+              {#if !isTweetCardStyle}
+                <!-- Hitam, Putih and Neon sit beside the title field; any other colour is chosen here. -->
+                <HexColorControl label="Warna judul lain" value={config.headlineColor || "#000000"} on:change={(e) => { config.headlineColor = e.detail; triggerAutoSave(); }} />
+              {/if}
               <label class="ins-label">
                 <span class="ins-label-row"><span>Jarak baris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span></span>
                 <input type="range" min="0.85" max="1.60" step="0.02" bind:value={config.headlineLineHeight} on:input={triggerAutoSave} class="{ui.range}" />
@@ -1407,7 +1405,7 @@
 
         <section class="ins-section" data-task="sumber" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
-          <label class="ins-label">Sumber / hak cipta
+          <label class="ins-label">Sumber / kredit
             <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" data-testid="output-source" />
           </label>
           {#if sourceCredit && config.source !== sourceCredit}
@@ -1614,13 +1612,7 @@
         {/if}
         {#if isNewsFamily}
           {#if isClassicWhite}
-            <section class="ins-section">
-              <div class="ins-heading">
-                <h3>Posisi elemen</h3>
-                <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal" disabled={!classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0))} on:click={() => { config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) }; triggerAutoSave(); }}><Icon name="refresh" size={13} />Kembalikan posisi</button>
-              </div>
-              <p class="text-muted-foreground text-xs">Geser logo, video, badge, judul, sumber, dan footer langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil. Panah menggeser 10 px, Alt + panah 1 px.</p>
-            </section>
+            <!-- "Kembalikan posisi elemen" is in the studio menu (⋯): it concerns every part, not one task. -->
           {/if}
           <section class="ins-section" data-task="media" data-task-adv on:focusin={() => selectClassic("media")}>
             <div class="ins-heading">
@@ -1667,8 +1659,8 @@
                 {#each colorPalette as col}
                   <button type="button" class="swatch" aria-label={col.name} aria-pressed={config.categoryBg === col.hex} title={col.name} on:click={() => { config.categoryBg = col.hex; triggerAutoSave(); }}><span style:background={col.hex}></span></button>
                 {/each}
-                <input type="color" class="swatch-input" aria-label="Warna latar badge lain" bind:value={config.categoryBg} on:input={triggerAutoSave} />
               </div>
+              <HexColorControl label="Warna latar lain" value={config.categoryBg || "#F1FF32"} on:change={(e) => { config.categoryBg = e.detail; triggerAutoSave(); }} />
             </div>
             <div class="ins-label">
               <span id="reels-badge-text">Warna teks</span>
@@ -1691,8 +1683,8 @@
                 {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
                   <button type="button" class="swatch" aria-label={`Warna kartu ${cardColor}`} aria-pressed={config.cardBg === cardColor} on:click={() => { config.cardBg = cardColor; triggerAutoSave(); }}><span style:background={cardColor}></span></button>
                 {/each}
-                <input type="color" class="swatch-input" bind:value={config.cardBg} aria-label="Warna kartu editorial lain" on:input={triggerAutoSave} />
               </div>
+              <HexColorControl label="Warna kartu lain" value={config.cardBg || "#0F172A"} on:change={(e) => { config.cardBg = e.detail; triggerAutoSave(); }} />
               <label class="ins-label">
                 <span class="ins-label-row"><span>Posisi vertikal kartu</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.cardOffsetY || 0)}px</span></span>
                 <input type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="{ui.range}" />
@@ -1704,7 +1696,7 @@
           <section class="ins-section" on:focusin={() => selectClassic("logo")}>
             <div class="ins-heading"><h3>Logo</h3></div>
             <div class="grid gap-3" data-task="logo">
-              <label class="ins-label">Logo atas
+              <label class="ins-label">Pilihan logo
                 <select class="{ui.select}" bind:value={config.logoType} on:change={triggerAutoSave}>
                   <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
                   <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
@@ -1800,8 +1792,8 @@
         {/if}
 
         {#if !isReelsCard(config.layoutStyle) && !isHighlight(config.layoutStyle)}
-          <details class="ins-details">
-            <summary>Lanjutan · kualitas ekspor</summary>
+          <details class="ins-details" data-task="ekspor" open>
+            <summary>Kualitas ekspor</summary>
             <div>
               <label class="ins-label">Kecepatan encoding
                 <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="{ui.select}">
@@ -2517,11 +2509,4 @@
     font-weight: 100 900;
     font-display: swap;
   }
-  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .75rem; }
-  .preset-card { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: .4rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
-  .preset-card:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
-  .preset-card[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
-  .preset-card__art { display: block; overflow: hidden; border-radius: .55rem; background: var(--muted); pointer-events: none; }
-  .preset-card__name { display: flex; align-items: center; justify-content: space-between; gap: .35rem; padding: 0 .15rem; font-size: .8125rem; }
-  .preset-card__desc { padding: 0 .15rem .15rem; color: var(--muted-foreground); font-size: .6875rem; line-height: 1.35; }
 </style>

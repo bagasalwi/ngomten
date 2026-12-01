@@ -6,7 +6,7 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
 
 import { openTask, openTaskAdvanced } from "./helpers/studio-tasks";
 // The title's typography sits in the title card's "Opsi lanjutan" (task Judul).
-const openTitleOptions = async (page: any) => { await openTask(page, 'Judul'); await page.evaluate(() => document.querySelectorAll('details.title-advanced').forEach((d) => { (d as HTMLDetailsElement).open = true; })); };
+const openTitleOptions = async (page: any) => { await openTaskAdvanced(page, 'Judul'); await page.evaluate(() => document.querySelectorAll('details.title-advanced').forEach((d) => { (d as HTMLDetailsElement).open = true; })); };
 /** Opens a task's "Opsi lanjutan" and the folded group named `summary` in it. */
 const openGroup = async (page: any, task: string, summary: string) => { await openTaskAdvanced(page, task); await page.locator('summary').filter({hasText:summary}).first().evaluate((el:HTMLElement) => { (el.parentElement as HTMLDetailsElement).open = true; }); };
 test("Create identity, carousel workspace, and non-sticky downloads work across viewports", async () => {
@@ -97,7 +97,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
     expect(await page.locator('#slide-field-4').inputValue()).toBe('Judul yang diperbarui terbaru');
     await openTitleOptions(page);
-    expect(await page.getByLabel('Ukuran judul',{exact:true}).inputValue()).toBe('84');
+    // Once a page has its own size, the title card shows it as the one size control (a slider).
+    expect(await page.getByRole('slider',{name:/^Ukuran judul/}).inputValue()).toBe('84');
     await openTask(page, 'Gambar');
     // The page's photos: the focus pad moves the crop (Shift+arrow = 10%).
     const pad = page.getByRole('slider',{name:/fokus foto utama/i});
@@ -113,12 +114,20 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].styleOverrides.backgroundColor).toBe('#F2EDE3');
     expect(await page.getByLabel('Warna kanvas',{exact:true}).inputValue()).toBe('#f2ede3');
     await openTask(page, 'Template');
-    await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_cinema_images');
+    // Templates are cards (TemplateGallery): a click switches.
+    await page.getByRole('button',{name:/^Pakai template .*Cinema$/}).click();
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="cinema"'));
-    await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_notes_images');
+    await page.getByRole('button',{name:/^Pakai template .*Notes$/}).click();
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="notes"'));
-    await page.getByLabel('Pilih template').selectOption('tmpl_mokultur_news_poster_images');
+    await page.getByRole('button',{name:/^Pakai template .*News Poster$/}).click();
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="news-poster"'));
+    // A template switch is an undo step: Urungkan takes it back, Ulangi brings it again.
+    await page.locator('.studio-header').getByRole('button',{name:'Urungkan',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="notes"'));
+    expect(fixture.outputs[0].templateId).toBe('tmpl_mokultur_notes_images');
+    await page.locator('.studio-header').getByRole('button',{name:'Ulangi',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="news-poster"'));
+    expect(fixture.outputs[0].templateId).toBe('tmpl_mokultur_news_poster_images');
     await openTitleOptions(page);
     await page.getByLabel('Warna penekanan',{exact:true}).fill('#235d92');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
@@ -214,7 +223,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     // Creation sends the same identity for every transport.
     await page.goto(`http://localhost:3138/${prefix}.html?mode=create`);
     await page.getByRole('button',{name:/^Link/}).click();
-    await page.getByText('Opsi lain').click();
+    await page.getByText('Opsi lain',{exact:true}).click();
     await page.getByLabel('Judul anime / film / topik').fill('Another');
     await page.getByLabel('Season / Format').selectOption('Season 2');
     // YouTube links are off: a warning, and Mulai stays disabled.

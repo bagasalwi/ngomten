@@ -23,7 +23,7 @@
   const formats = Object.entries(RANKING_FORMATS) as Array<[RankingFormat, (typeof RANKING_FORMATS)[RankingFormat]]>;
 </script>
 
-<section class="ins-section rk-style" aria-labelledby="rk-style-format">
+<section class="ins-section rk-style" data-task="baris" aria-labelledby="rk-style-format">
   <div class="ins-heading"><h3 id="rk-style-format">Format</h3><span class="text-muted-foreground text-xs tabular-nums">{RANKING_FORMATS[style.format].width} × {RANKING_FORMATS[style.format].height}</span></div>
   <div class="seg" role="group" aria-labelledby="rk-style-format">
     {#each formats as [id, format] (id)}
@@ -36,7 +36,7 @@
 <section class="ins-section rk-style" data-task="judul" data-task-adv aria-labelledby="rk-style-header">
   <div class="ins-heading"><h3 id="rk-style-header">Kepala daftar</h3></div>
   <div class="ins-label" role="group" aria-labelledby="rk-style-logos">
-    <span id="rk-style-logos">Logo brand</span>
+    <span id="rk-style-logos">Pilihan logo</span>
     <div class="seg" role="group" aria-labelledby="rk-style-logos">
       <button type="button" aria-pressed={style.logos === "dual"} on:click={() => set(K.logos, "dual")}>Keduanya</button>
       <button type="button" aria-pressed={style.logos === "mokultur"} on:click={() => set(K.logos, "mokultur")}>Logo utama</button>
@@ -54,8 +54,8 @@
   <label class="ins-check"><input type="checkbox" checked={style.titleUppercase} on:change={(e) => set(K.titleUppercase, e.currentTarget.checked)} />Judul huruf kapital</label>
 </section>
 
-<section class="ins-section rk-style" aria-labelledby="rk-style-rows">
-  <div class="ins-heading"><h3 id="rk-style-rows">Baris</h3></div>
+<section class="ins-section rk-style" data-task="baris" data-task-adv aria-labelledby="rk-style-rows">
+  <div class="ins-heading"><h3 id="rk-style-rows">Tampilan baris</h3></div>
   <label class="ins-label"><span class="ins-label-row"><span>Jarak antarbaris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.rowGap}px</span></span>
     <input type="range" class="{ui.range}" min="0" max="48" step="2" value={style.rowGap} on:input={(e) => set(K.rowGap, Number(e.currentTarget.value))} />
   </label>
@@ -68,8 +68,8 @@
   <label class="ins-check"><input type="checkbox" checked={style.rowBorder} on:change={(e) => set(K.rowBorder, e.currentTarget.checked)} />Garis tepi baris</label>
 </section>
 
-<section class="ins-section rk-style" aria-labelledby="rk-style-value">
-  <div class="ins-heading"><h3 id="rk-style-value">Angka</h3></div>
+<section class="ins-section rk-style" data-task="baris" data-task-adv aria-labelledby="rk-style-value">
+  <div class="ins-heading"><h3 id="rk-style-value">Tampilan angka</h3></div>
   <div class="seg" role="group" aria-label="Gaya angka">
     <button type="button" aria-pressed={style.valueStyle === "outline"} on:click={() => set(K.valueStyle, "outline")}>Garis luar</button>
     <button type="button" aria-pressed={style.valueStyle === "filled"} on:click={() => set(K.valueStyle, "filled")}>Isi penuh</button>

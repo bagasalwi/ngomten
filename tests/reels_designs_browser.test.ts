@@ -216,7 +216,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await page.getByRole("button", { name: "Pakai template Mokultur Reels Compare", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-compare");
       expect(await page.evaluate(() => localStorage.getItem("rd-template"))).toBe("tmpl_reels_compare");
-      await openTask(page, "Lainnya");
+      await openTask(page, "Ekspor");
       await toContent();
       // The quote stays with the output across designs.
       expect((await page.evaluate(saved)).quoteText).toBe("Kalau besok kota ini hilang, aku mau mengingat senjanya.");
@@ -269,7 +269,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await openTask(page, "Template");
       await page.getByRole("button", { name: "Pakai template Mokultur Reels Facts", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-facts");
-      await openTask(page, "Lainnya");
+      await openTask(page, "Ekspor");
       await toContent();
       await page.getByRole("button", { name: "Saran AI" }).click();
       await page.getByText(/2 draf AI ditambahkan/).waitFor();

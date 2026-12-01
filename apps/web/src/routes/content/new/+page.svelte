@@ -43,7 +43,7 @@
   const START_KINDS = [
     { key: "url", label: "Link", icon: "website", description: "Post atau video dari X, TikTok, Facebook, atau artikel web" },
     { key: "upload", label: "Gambar atau video", icon: "image", description: "Foto, video, atau dokumen dari perangkat" },
-    { key: "template", label: "Template", icon: "templates", description: "Pilih desain dulu, isi gambar dan judul belakangan" },
+    { key: "template", label: "Template", icon: "templates", description: "Pilih template dulu, isi gambar dan judul belakangan" },
   ] as const;
 
   let workIdentity = $state<WorkIdentity>({ title: "", entityType: "anime", season: "" });

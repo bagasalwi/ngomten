@@ -1116,7 +1116,7 @@
       <div class="grid gap-2">
         <span class="text-sm font-medium" id="new-output-type">Jenis</span>
         <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="new-output-type">
-          {#each [{ id: "video", label: "Reel / video", icon: "film" }, { id: "carousel", label: "Carousel", icon: "assets" }, { id: "single", label: "Gambar tunggal", icon: "image" }] as kind (kind.id)}
+          {#each [{ id: "video", label: "Reels / video", icon: "film" }, { id: "carousel", label: "Carousel", icon: "assets" }, { id: "single", label: "Gambar tunggal", icon: "image" }] as kind (kind.id)}
             <Button variant={newOutputType === kind.id ? "secondary" : "outline"} class={["h-auto min-h-11 flex-col gap-1 py-2 text-xs whitespace-normal sm:flex-row sm:text-sm", newOutputType === kind.id && "ring-foreground ring-1"]} aria-pressed={newOutputType === kind.id} onclick={() => (newOutputType = kind.id as typeof newOutputType)}><Icon name={kind.icon} />{kind.label}</Button>
           {/each}
         </div>
@@ -1136,7 +1136,7 @@
           </div>
           <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambar konten ini.</p>
         {:else}
-          <p class="text-muted-foreground text-sm">Belum ada template aktif untuk jenis ini. Aktifkan di Bank template.</p>
+          <p class="text-muted-foreground text-sm">Belum ada template untuk jenis ini di workspace. Admin bisa menambahkannya di halaman Template.</p>
         {/if}
       </div>
       <div class="grid gap-2">

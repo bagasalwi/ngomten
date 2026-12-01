@@ -34,6 +34,8 @@
   export let headlineOnly = false;
   /** False where the title card carries the title's fields already (carousel "Opsi lanjutan"). */
   export let showHeadline = true;
+  /** False where the title field itself has "Ukuran pas otomatis" and the size slider: one control for one value. */
+  export let showHeadlineSize = true;
   /** The second text's font and weight too (designs that draw them from the style: clean, Mokultur kit). */
   export let summaryFont = false;
   /** A design's own starting values per text (clean, Mokultur kit), shown until a person changes one. */
@@ -114,7 +116,7 @@
             <span class="text-muted-foreground text-xs">Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup.</span>
           </label>
         </div>
-      {:else}
+      {:else if showHeadlineSize}
         <div class="col-span-6">
           <label class="ins-label">Ukuran (px)
             <input aria-label="Ukuran judul" type="number" class="{ui.input}" min="10" max="140" step="1" value={headline.fontSize} on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} />
@@ -176,7 +178,7 @@
           <select aria-label="Perataan judul" class="{ui.select}" value={headline.textAlign} on:change={event => setStyle('headline','textAlign',event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
         </label>
       </div>
-      {#if !adaptiveHeadline}
+      {#if !adaptiveHeadline && showHeadlineSize}
         <div class="col-span-12">
           <label class="ins-check"><input type="checkbox" checked={!headline.autoFit} on:change={(event) => setStyle("headline", "autoFit", !event.currentTarget.checked)} />Gunakan ukuran judul persis seperti angka di atas</label>
         </div>
