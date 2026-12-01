@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-11-28 (Warna desain Gelap / Putih for ready designs with colour sets (Obrolan, Obrolan Putih); Latar logo in the Logo panel; 2026-11-15: Gaya tersimpan for Reels titles; Preset sisipan; colour fields: brand colours and the colours used last; Ruler caption: a TikTok guide; photo editor: Salin gaya / Tempel gaya, apply-to-all as one undo step with Urungkan; pick several pages to duplicate or delete together; drag pages in the strip, Ctrl+Z for the pages' order and for pages added or removed; a click on a card, logo or video leaves the focus on the preview; the timeline starts folded on short screens; dragging in the fixed templates: one press-drag, the red centre guide, the canvas note when a drag is not allowed, the video box of Kutipan + Gambar; canvas of builder designs in the content editors, with the element bar and Urutan lapisan; Mulai–Selesai fields for every time window; timeline zoom, fold, snap to the playhead, Delete, and the builder reel's Kartu clip; typing in place on the design's texts; canvas zoom in the Reels and photo editors; one PlaybackBar for every reel preview and one clock format; 2026-11-14: builder Reels: Waktu kartu for the floating card; builder designs: Tinggi for a photo or video box, what is below follows; Jadikan default template for builder designs saves the builder template; builder designs in the editors: Tata letak per part and "Edit desain konten ini" on the content's own copy; ready designs Kaca ×8 and Kreatif ×5 as builder documents; builder: extra texts, third picture, shapes, patterns, marker, display fonts; Kaca: glass and blurred-backdrop layers; Rasio video: Classic White 9:16 and 4:5 for real, other reels 9:16 only; render: Batalkan, Putar / Lihat hasil, every render saves first, Render for checked contents, Duplikat output; title size up front in the image studio, subtitle rows follow the playhead, Cari gambar in Sisipan and Cover; Classic White Reels: Potong video and a timeline; Reels editor: Judul holds Kategori and Sumber, playback keys, preview click focuses the field, Opsi lanjutan remembered, ruler at 420 px; editor quick fixes from the audit: Lainnya only when it holds something, phone sheet at half height, undo for Hapus halaman, one-line check notice; Cari gambar dengan AI in the image picker and the caption's Sumber gambar line; caption panel: Referensi, three modes and a folded Opsi lain; the reference names the work; Mokultur kit templates add the extra pages (Gambar saja, Teks + gambar, Produk, Event) and their own Kutipan / Penutup pages in the kit's look; landing page: Editor (timeline), Captions and bento Features sections, facts row, Pause demo, skip link, 57 templates; Musik and Lirik editors: a timeline under the preview with a Lirik row (every lyric line a clip; drag/trim writes the lines, tap seeks and opens Lirik); Reels Card timeline: Subtitle row (every line as a clip, dragged and trimmed, tap pins the line and opens Subtitle) and the audio wave on the Video row; Konten: Karya filter (Jenis karya from Identitas or the detected kind); Profil caption: examples carry a kind badge; designs take the badge of the kind a chosen caption was written as; Reels Card: Sisipan gambar gets Posisi cepat chips, Duplikat, Masuk dari bawah and a focus pad for cropped photos; Waktu logo (Logo task: Logo tampil sepanjang video, else Mulai/Durasi/Sampai akhir + memudar; a Logo row on the timeline); Potong video (Dari/Sampai, Mulai/Akhiri di sini, the timeline's Video track with trim handles and dimmed cut parts); Timeline under the preview (ruler + playhead, Kartu and Sisipan tracks, clips dragged to move, edges to trim, tap to select); Sisipan gambar (photos over the video from one second to another, dragged in the preview, Tambah gambar from the content's images or an upload, fades); Identitas karya: anime, film, serial, musik, game, tokoh, event, topik umum; Profil caption: Jenis karya card (cara menulis + hashtag pengisi per jenis); Konten: Tanggal filter (Hari ini … Pilih tanggal, Hitung dari dibuat/dirender/diunduh), Unduhan filter Dirender belum diunduh / versi lama, Pintasan chips with counts, Belum diunduh badge, Tandai sudah diunduh + Urungkan; Riwayat aktivitas: before → after, who (person or token), Urungkan; Profil caption: Aturan redaksi (ban switches per Tipe konten) + Hak cipta per franchise, option cards say what the rules removed; Token API page for agents (cards, Buat token dialog shows the token once, Cabut); Hapus asks first and moves to Tempat sampah: Urungkan, Pulihkan, Hapus permanen for admins; content name: placeholder shown, never stored, follows the headline; Ganti nama + Ikuti judul video; Tandai final; Unduhan: downloads recorded with their render, Diunduh badge + Versi yang diunduh sudah berbeda, Unduhan filter in Konten; Download leads after render (split button, Publikasikan in its menu) with the workspace's Setelah render setting; Mesin render GPU: encoder + card per node, seconds per step per encode; Mesin render: header button downloads this computer's build + download toast; Subtitle timing from word timings + Rapikan waktu; Saran AI judul in the editor's forms (dua ketukan, per Tipe konten, approved examples); Subtitle: Buat CC Indonesia; Tipe konten presets + Gaya larangan/contoh on Profil caption, Tandai contoh bagus; Sumber otomatis: workspace switch Aktif/Mati; Mesin render: node program downloads served by the app + connect command in the token dialog; X import keeps the post and replies: Asal konten, Saran dari post, Belum terverifikasi on options; caption runs: retries, Batal, queue and estimate, test ids; no sample text as final: readiness notice, Perlu dilengkapi; click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-12-01 (Kembalikan default bawaan on the Template page, Tema kategori shared with the Reels Card badge; Template panel of both editors is one `TemplateGallery` of grouped cards, a template switch in the photo editor is an undo step, rail tasks Baris and Ekspor, shared labels "Sumber / kredit" / "Kategori"; editor and templates tidy-up: one `DesignField` for the reel templates' design fields, shared labels for logo / title size / footer, "Tampilkan badge" for the news reels, controls shown only where the design reads them, confirm before replacing own work; editor stage: the tools float beside the canvas when it leaves room (rows, or a column of icons on phones and narrow stages), playback / timeline / page strip are one dock band, the Reels canvas grows with the stage up to 1.5×, the size bar floats instead of resizing the canvas; photo editor: the open page's name and its move / duplicate / delete buttons above the page strip, undo / redo in the header; phones: bottom bar of five fixed slots with Semua, no timeline above an open sheet; editor panel: Desain | Caption switch with Salin caption beside it, Caption is no rail task and the caption strip is gone; Reels: Judul, Kategori and Sumber each in their own task, Rasio video only on the preview; editor shell: one screen and edge to edge from 768 px, icon rail · stage · panel with the stage as the flexible column and one width handle on the panel; publish readiness as the header's "N perlu dicek" chip; photo editor: Ukuran kanvas Kecil / Sedang / Besar, Besar first; 2026-11-30: Cari karyanya: the work as a suggestion under an empty Sumber fakta; phones: the readiness line shows its reason, one row of preview tools, 44px for plain buttonVariants controls, segmented strips and the app bar everywhere; Konten menu icon-only on tablets; phone tap targets for the editors' plain controls, sliders and canvas zoom, readable stage tabs on /content, Mulai dari stacks beside the sidebar; Sumber fakta says why its data is empty, Pengaturan AI shows where the web search goes with Tes pencarian; editor: caption strip under the panel with Salin, Caption pertama setting (Tampilkan 3 pilihan), Konten menu in three groups, sticky Mulai on phones; 2026-11-28: Warna desain Gelap / Putih for ready designs with colour sets (Obrolan, Obrolan Putih); Latar logo in the Logo panel; 2026-11-15: Gaya tersimpan for Reels titles; Preset sisipan; colour fields: brand colours and the colours used last; Ruler caption: a TikTok guide; photo editor: Salin gaya / Tempel gaya, apply-to-all as one undo step with Urungkan; pick several pages to duplicate or delete together; drag pages in the strip, Ctrl+Z for the pages' order and for pages added or removed; a click on a card, logo or video leaves the focus on the preview; the timeline starts folded on short screens; dragging in the fixed templates: one press-drag, the red centre guide, the canvas note when a drag is not allowed, the video box of Kutipan + Gambar; canvas of builder designs in the content editors, with the element bar and Urutan lapisan; Mulai–Selesai fields for every time window; timeline zoom, fold, snap to the playhead, Delete, and the builder reel's Kartu clip; typing in place on the design's texts; canvas zoom in the Reels and photo editors; one PlaybackBar for every reel preview and one clock format; 2026-11-14: builder Reels: Waktu kartu for the floating card; builder designs: Tinggi for a photo or video box, what is below follows; Jadikan default template for builder designs saves the builder template; builder designs in the editors: Tata letak per part and "Edit desain konten ini" on the content's own copy; ready designs Kaca ×8 and Kreatif ×5 as builder documents; builder: extra texts, third picture, shapes, patterns, marker, display fonts; Kaca: glass and blurred-backdrop layers; Rasio video: Classic White 9:16 and 4:5 for real, other reels 9:16 only; render: Batalkan, Putar / Lihat hasil, every render saves first, Render for checked contents, Duplikat output; title size up front in the image studio, subtitle rows follow the playhead, Cari gambar in Sisipan and Cover; Classic White Reels: Potong video and a timeline; Reels editor: Judul holds Kategori and Sumber, playback keys, preview click focuses the field, Opsi lanjutan remembered, ruler at 420 px; editor quick fixes from the audit: Lainnya only when it holds something, phone sheet at half height, undo for Hapus halaman, one-line check notice; Cari gambar dengan AI in the image picker and the caption's Sumber gambar line; caption panel: Referensi, three modes and a folded Opsi lain; the reference names the work; Mokultur kit templates add the extra pages (Gambar saja, Teks + gambar, Produk, Event) and their own Kutipan / Penutup pages in the kit's look; landing page: Editor (timeline), Captions and bento Features sections, facts row, Pause demo, skip link, 57 templates; Musik and Lirik editors: a timeline under the preview with a Lirik row (every lyric line a clip; drag/trim writes the lines, tap seeks and opens Lirik); Reels Card timeline: Subtitle row (every line as a clip, dragged and trimmed, tap pins the line and opens Subtitle) and the audio wave on the Video row; Konten: Karya filter (Jenis karya from Identitas or the detected kind); Profil caption: examples carry a kind badge; designs take the badge of the kind a chosen caption was written as; Reels Card: Sisipan gambar gets Posisi cepat chips, Duplikat, Masuk dari bawah and a focus pad for cropped photos; Waktu logo (Logo task: Logo tampil sepanjang video, else Mulai/Durasi/Sampai akhir + memudar; a Logo row on the timeline); Potong video (Dari/Sampai, Mulai/Akhiri di sini, the timeline's Video track with trim handles and dimmed cut parts); Timeline under the preview (ruler + playhead, Kartu and Sisipan tracks, clips dragged to move, edges to trim, tap to select); Sisipan gambar (photos over the video from one second to another, dragged in the preview, Tambah gambar from the content's images or an upload, fades); Identitas karya: anime, film, serial, musik, game, tokoh, event, topik umum; Profil caption: Jenis karya card (cara menulis + hashtag pengisi per jenis); Konten: Tanggal filter (Hari ini … Pilih tanggal, Hitung dari dibuat/dirender/diunduh), Unduhan filter Dirender belum diunduh / versi lama, Pintasan chips with counts, Belum diunduh badge, Tandai sudah diunduh + Urungkan; Riwayat aktivitas: before → after, who (person or token), Urungkan; Profil caption: Aturan redaksi (ban switches per Tipe konten) + Hak cipta per franchise, option cards say what the rules removed; Token API page for agents (cards, Buat token dialog shows the token once, Cabut); Hapus asks first and moves to Tempat sampah: Urungkan, Pulihkan, Hapus permanen for admins; content name: placeholder shown, never stored, follows the headline; Ganti nama + Ikuti judul video; Tandai final; Unduhan: downloads recorded with their render, Diunduh badge + Versi yang diunduh sudah berbeda, Unduhan filter in Konten; Download leads after render (split button, Publikasikan in its menu) with the workspace's Setelah render setting; Mesin render GPU: encoder + card per node, seconds per step per encode; Mesin render: header button downloads this computer's build + download toast; Subtitle timing from word timings + Rapikan waktu; Saran AI judul in the editor's forms (dua ketukan, per Tipe konten, approved examples); Subtitle: Buat CC Indonesia; Tipe konten presets + Gaya larangan/contoh on Profil caption, Tandai contoh bagus; Sumber otomatis: workspace switch Aktif/Mati; Mesin render: node program downloads served by the app + connect command in the token dialog; X import keeps the post and replies: Asal konten, Saran dari post, Belum terverifikasi on options; caption runs: retries, Batal, queue and estimate, test ids; no sample text as final: readiness notice, Perlu dilengkapi; click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -51,7 +51,7 @@ breakpoints:
   md: 768px
   lg: 1024px
   xl: 1280px
-  studio-one-screen: "≥1200px wide and ≥680px tall"
+  studio-one-screen: "≥768px wide"
 ---
 
 # Design System: Mokusocial
@@ -120,10 +120,10 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 - **Full-window tools** have no sidebar: the content editor (`/content/[id]`, `StudioShell`) and
   the template builder (`/templates/builder/[id]`, desktop only, shows a "not optimized on
   mobile" warning on phones).
-- **Studio** (`StudioShell.svelte`): header (back, title, Konten menu, editor menu,
-  primary action) · task rail · preview stage · inspector panel. One screen at ≥1200×680 (each
-  column scrolls itself); sticky stage with a bounded preview on 768–1199px or short screens;
-  phones get the preview on top and a bottom sheet per task.
+- **Studio** (`StudioShell.svelte`): header (back, title, readiness chip, Konten menu, editor menu,
+  primary action) · icon rail · stage · panel. One screen and edge to edge from 768px (the rail and
+  the panel scroll inside themselves, the stage takes the width they leave); phones get the preview
+  on top and a bottom sheet per task. See §6 Studio → "The shell".
 - Gaps: `gap-6` between page sections, `gap-4` between cards, `gap-2`/`gap-3` inside rows.
 
 ## 5. Shape and depth
@@ -246,7 +246,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   its words, e.g. "Sumber selesai diproses"). Without an output, `ContentHeader` (the same solid
   back button, title line and Konten menu) sits over an `Empty` "Belum ada output" with Tambah output
   and the caption panel beside it (stacked on phones). Page notices use `Alert` (destructive for
-  failures). There is no "Kembali ke desain" and no Desain/Caption/Sumber tab strip.
+  failures). There is no "Kembali ke desain" and no Desain/Caption/Sumber tab strip on the page; the
+  only switch is inside the editor's panel (Desain | Caption, below).
 - **Riwayat aktivitas** (Konten menu → dialog): one row per entry — icon, label
   (`$lib/activity`), "Judul: lama → baru" lines for changed values (muted, wrapped), the time and
   who ("oleh @bagas", "oleh token OpenBot", "otomatis"), and a ghost **Urungkan** for entries that
@@ -260,16 +261,94 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `data-testid="rename"`) opens a small dialog that locks the name ("Nama ini diberi manual…") with
   **Ikuti judul video** (ghost) to follow the headline again. **Tandai final** / **Batalkan tanda
   final** (Konten menu) mark headline, kategori, sumber and caption final (pipelineStage `curated`).
-- **Phone header** (< 768 px): two rows at every width. Back and the title (output name under it)
+- **The shell** (from 768 px; `StudioShell.svelte`): the editor fills the window, no page gutter and
+  no rounded panels. Depth is borders and surface steps: header and rail on `--background`, the
+  stage on `--muted`, the panel on `--card`, each parted by a 1px border.
+  - **Header**, one row (58px): solid back button, title with the save state and output name under
+    it, the readiness chip, Konten, undo / redo, "…", the primary action. The title keeps at least
+    7rem. From 768 to 1099px a rendered output shows its main action only, as on phones (Putar hasil
+    and the cover are in its menu, Render ulang and Unduh hasil render in Konten).
+  - **Icon rail** (72px, 68px under 1100px): one button per task, a 20px icon over its name (11px,
+    two lines at most, wrapped between words), at least 52px tall. "Gambar / Video" shows as
+    "Gambar" and keeps the full name as its accessible name. Groups (Konten, Media, Brand) are
+    `role="group"` with the name as `aria-label` and a short line between them, no visible group
+    title; the last group (Pengaturan) sits at the foot: Template, the settings tasks (Ekspor) and
+    Lainnya. The open task is ink on `--accent`, semibold. The
+    rail has no hint text: "click the design to open its settings" is learned from the hover and
+    selection frames on the canvas.
+  - **Stage**: the design on a muted ground, fitted to the room and centred in it: as large as
+    the stage allows, up to 1.5× its logical size (540px wide; `ScaledPreview`, `FIT_MAX`). Nothing
+    else may take stage height: a new status goes in the header or the panel, never in a row
+    above the canvas.
+    - **Tools beside the canvas** (`data-preview-float` on the preview's tool row, decided by
+      `ScaledPreview`, placed by the shell through `data-tools-float` on `.studio-preview`): when
+      the canvas at its largest leaves 184px a side, the tools leave their row and sit in the
+      stage's top corners as rows ("wide"): the frame, Ruler caption and its guide choice at the
+      start, the render state (or the size) and the zoom at the end. With less room, tools that
+      can (Reels: `data-preview-float="52"`) become a column of icons a side ("narrow": the
+      state chip as its icon, the guide choice as IG / TT, + over the zoom level over −; names
+      stay in titles and accessible names), but only when the canvas still comes out larger than
+      under a row of tools. Otherwise the tools keep their row above the canvas. The answer
+      comes from the stage's size and what is under the canvas, never from a selection, so it
+      does not flip while editing. A new tool goes into one of the two groups; nothing else
+      floats over the stage.
+    - **Dock** (under the canvas): playback bar, timeline, notes and the photo editor's hint,
+      page bar and page strip are one band on `--background` with a 1px top border, rows 8px
+      apart, 12px from the canvas. `ScaledPreview` marks the rows (`data-dock`) and gives the
+      band's height (`--dock-h`); the shell draws it. No card around the band; a row may keep
+      its own frame (the timeline).
+    - **Size bar** (`SelectionBar`, `data-preview-aside`): with the tools in "wide" it floats in
+      the start gutter over the dock's edge, so selecting an element never resizes the canvas;
+      otherwise it is a dock row, as before.
+  - **Panel** (392px, 348px under 1100px): the Desain | Caption switch, then the open task's fields. Its left
+    border is a width handle (`role="separator"`, 320–560px, ← → by 16px, Shift for 48px, Home or a
+    double click resets; remembered on the device as `mokusocial:editor-panel`). The stage never
+    gets narrower than 320px for it.
+  - Do not bring back a page-scrolling editor for some width: every desktop and tablet size is the
+    same grid, only the rail and panel widths step down.
+- **Readiness chip** (`chrome.checks`, `data-testid="output-readiness"`): what `publishReadiness`
+  finds is a header button beside the title, not a notice above the editor (as a line or an `Alert`
+  it cost the canvas 44 to 170px on almost every content). An amber dot and "N perlu dicek" when
+  nothing blocks Publikasikan, a red dot and "N perlu dilengkapi" when something does; under
+  1024px and on phones it shows the dot and the count (the words stay its name). It opens a small
+  list (`role="dialog"`, Escape or a click outside closes it): the heading "Periksa sebelum
+  dipublikasikan" / "Belum siap dipublikasikan", every message with an outline button to its task
+  (Isi judul, Perbaiki sumber, Buka Caption), and for a blocking one "Render tetap bisa
+  dijalankan; Publikasikan menunggu sampai ini beres." No chip when nothing is found.
+- **Phone header** (< 768 px): two rows at every width. The readiness chip sits right of the title. Back and the title (output name under it)
   on the first; the Konten menu, undo/redo, "…" and the main action (right-aligned) on the second.
-  Below 360 px the header buttons shrink to 40 px. The bottom task bar scrolls when tasks do not
-  fit; its edges fade where tasks continue and the open task scrolls into view.
+  Below 360 px the header buttons shrink to 40 px. From 768 to 1023 px the Konten menu is its
+  folder icon too (six buttons share the row with the title); "Konten" is written from 1024 px.
+  Icon-only header buttons are square, undo / redo included. The preview adds no third row when
+  its tools float (see "Tools beside the canvas": a Reels design on a phone gets a column of icons
+  a side, and about 12% more canvas); a page that fills the phone's width keeps the tool row.
+- **Photo editor, the page bar** (`.carousel-page-bar`, above the page strip from 768 px): "Halaman
+  2 / 5 · Teks + foto" on the left, then ‹ (Geser ke kiri), Duplikat, Hapus, › (Geser ke kanan) as
+  outline sm icon buttons. What acts on a page sits with the pages, not over the canvas; the
+  preview header keeps only the render state, Ukuran kanvas and the zoom. Undo / redo are in the
+  editor's header in both editors (outline icon buttons, group "Riwayat perubahan"). Adding a page
+  stays the gallery dialog (`AddSlideGallery`): its choices are drawn previews and differ per
+  template, which a small popover over the strip cannot show. Phones: the page's name stays in the
+  preview header and the page actions are in the "…" menu.
+- **Phone bottom bar**: five fixed slots, nothing scrolls out of sight (a bar that scrolled hid half
+  the tasks behind a fade). The first two tasks of the design, its media task, **Caption**, and
+  **Semua**. Semua opens the sheet as "Semua tugas": every task as a tile (icon over name, four
+  across, at least 64px tall) under its group name, Template and Lainnya included; a tile opens
+  that task's sheet. Semua is pressed while its list is open and while a task without a slot of
+  its own is. An editor that gives no Caption panel shows four tasks and Semua.
 - **Back** (`.studio-header__back`): a solid icon button (`buttonVariants({ size: "icon" })`, ink
   with a white arrow), no "Konten" text; its `aria-label`/`title` is "Kembali ke daftar konten".
-- **Caption is a task** (Konten group, last row; phones: a bottom-bar task): the content page passes
-  its caption panel as `chrome.captionPanel` and the inspector shows it in place of the design's
-  blocks, cards flat (no card-in-card). There is no Caption button in the header. The content's
-  Konten menu "Caption" opens the same task (`studio-task` event with `detail: "caption"`).
+- **Desain | Caption** (`.studio-mode`, top of the panel from 768 px): the panel holds either the
+  design's tasks or the post's caption. A view switch in the muted tray (`bg-muted`, 36px, the
+  pressed half on `--card`), `aria-pressed`, with an outline icon button **Salin caption**
+  (`data-testid="caption-copy"`, a check and "Caption tersalin" for 2.5 s, disabled while there is
+  no caption) beside it, so the caption is one click away in every task. Caption is not in the
+  rail: a rail task always answers "which part of the design". Desain returns to the task that was
+  open. The content page passes its caption panel as `chrome.captionPanel`; the panel shows it in
+  place of the design's blocks, cards flat (no card-in-card). There is no Caption button in the
+  header. The content's Konten menu "Caption" and the readiness chip's "Buka Caption" open it
+  (`studio-task` event with `detail: "caption"`). Phones: Caption is a bottom-bar task and the
+  sheet's head has ghost **Salin caption** (`sheet-copy-caption`) beside Selesai, both 44 px tall.
 - **Tipe konten** (Berita · Reupload adegan · Fan / AI): a `.seg` on Buat konten (link, text and
   upload modes; the last choice is remembered on the device) with the type's one-line hint under it,
   and a `NativeSelect` in the caption panel's **Opsi lain** (saved with "Simpan identitas"; the folded
@@ -351,10 +430,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `caption-generate`, `caption-status` (with `data-stage`), `caption-cancel`, `caption-error`,
   `caption-option-apply-N` (aria-label "Pakai yang ini (pilihan N)").
 - **Never sample text as if final:** without an AI answer nothing is saved (no template caption,
-  headline left empty, no "© SOURCE …" credit). When something blocks Publikasikan the editor shows an `Alert` "Belum siap dipublikasikan"
-  / "Periksa sebelum dipublikasikan" listing each missing piece with an outline button to its task
-  (Isi judul, Perbaiki sumber, Buka Caption) and "Render tetap bisa dijalankan; Publikasikan menunggu
-  sampai ini beres." Render is never refused for it (Bagas, 2 Nov 2026); the post API refuses with the
+  headline left empty, no "© SOURCE …" credit). When something blocks Publikasikan the header's readiness chip reads
+  "N perlu dilengkapi" and its list ("Belum siap dipublikasikan") names each missing piece with an
+  outline button to its task (Isi judul, Perbaiki sumber, Buka Caption) and "Render tetap bisa
+  dijalankan; Publikasikan menunggu sampai ini beres." Render is never refused for it (Bagas, 2 Nov 2026); the post API refuses with the
   same words (`lib/output-readiness.ts`).
 - **First caption**: content processing writes three options like "Buat 3 pilihan" and keeps the
   one an AI check finds closest to the source. It is never written without a direction: a Referensi
@@ -368,15 +447,34 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   others wait under "Pilihan lain dari pembuatan terakhir (N)". Facts no source backs sit in an amber
   box on the card ("Belum terverifikasi (N)", the sentences as a list, a checkbox "Ikutkan kalimat ini
   (sudah saya pastikan)"); unticked, they are left out of the caption that is used.
+- **Sumber fakta** with every data line empty and no search result behind the caption ends in one
+  muted bordered note (`role="note"`, `text-xs`): "Caption ini ditulis tanpa sumber, jadi data
+  karyanya kosong." then the reason from the AI settings as they are now (`webSearchRoute`: no
+  search for Anthropic without a Tavily key, search switched off, or a search that gave nothing),
+  "Atur di Pengaturan" as a link for the App Admin (plain words for everyone else), and the other
+  way: Identitas karya in Opsi lain. A jenis karya without a data block gets no note.
+  - While Identitas karya is empty the note ends in **Cari karyanya** (outline `sm`, search icon;
+    "Mencari…" with the spinner) and a hint beside it, which the answer's message replaces when the
+    AI names no work. The answer is a suggestion, never filled in by itself: "Saran identitas
+    karya: **judul** · jenis." then what confirms it ("MyAnimeList: Khara, 2021-03-08." with
+    "Lihat") or "Belum dikonfirmasi MyAnimeList, cek judulnya dulu.", and an outline **Pakai**. Pakai
+    saves it as Identitas karya and toasts "Tekan "Buat 3 pilihan baru" agar data karyanya dicari":
+    the data comes with the next caption, the search costs one short AI call and writes nothing.
+    With Identitas filled the note says so instead of offering the search. Hooks: `work-guess-find`,
+    `work-guess`, `work-guess-use`.
+- **Pencarian web in Pengaturan (AI)**: under the switch, the Tavily key field with an outline
+  **Tes pencarian** beside it (wraps under the field on phones). The hint under it says where the
+  search goes now; when it goes nowhere (Anthropic, no key) it opens with an amber "Pencarian web
+  belum berjalan." and links app.tavily.com. The test's answer is one `text-xs` line under the
+  hint: emerald `role="status"` with the count and the first title, or destructive `role="alert"`
+  with what to do.
 - **Sumber** under the reels editor's source field: an imported post's credit as "Saran dari post:
   Sumber: X / @akun" with a text-button **Pakai**; it is never written by itself.
-- **Asal konten in the readiness notice:** AI or fan content whose headline or caption does not say so
+- **Asal konten in the readiness chip:** AI or fan content whose headline or caption does not say so
   waits for posting with the reason (Render still runs); "Tidak jelas", or an imported post with
-  no confirmed origin, is a warning in the same notice ("Periksa sebelum dipublikasikan") that does
-  not block. A notice with warnings only is one line (muted, bordered, `role="note"`): "Periksa
-  sebelum dipublikasikan: …" with the first warning, "(+n lagi)" and a ghost button to its task. The
-  full `Alert` is kept for what blocks Publikasikan, so the editor is not pushed down on almost
-  every content.
+  no confirmed origin, is a warning in the same list ("Periksa sebelum dipublikasikan") that does
+  not block: the chip reads "N perlu dicek" with an amber dot, and the reason is read in full in
+  its list (the chip's `title` carries it for a mouse).
 - **Ubah per bagian** (`CaptionPartsEditor`): `.seg` Per bagian · Teks penuh; one labelled field per part
   with its hint (Judul, Pembuka, Isi, Data karya folded, Ajakan, Hak cipta, Penafian, Hashtag with
   "5/5", amber when not 5). Ghost **Tulis ulang** (sparkles) on the prose parts opens chips (Lebih
@@ -413,9 +511,17 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `src/lib/editor-tasks.ts`. A new control without a marker lands in "Lainnya". "Lainnya" is offered only when it
   holds something (an unmarked block or a lone control); a control that belongs to a task gets
   its marker instead (the two "Terapkan … ke semua halaman" buttons carry `warna` and
-  `logo footer`).
+  `logo footer`). "Lainnya" is a sign of a missing marker, not a place to put things: a setting of
+  the output as a whole gets a settings task (**Ekspor**: "Kualitas ekspor", shown where the
+  render reads it), and an action on the whole design goes in the studio's ⋯ menu ("Kembalikan
+  posisi elemen" of Classic White, disabled while nothing was moved). Settings tasks are not in
+  the phone bar's fixed slots; they are tiles under Semua.
+- **Baris** (Ranking List; group Konten, after Judul): what a row is and shows. "Nilai di kanan",
+  the rows themselves and Format are its basic blocks; "Tampilan baris" and "Tampilan angka" are
+  its Opsi lanjutan.
 - **Phones, a sheet open**: the sheet takes at most half the screen (`50dvh`) and the preview's
-  own header (render state, ratio, page name) is hidden, so the design stays readable above it.
+  own header (render state, ratio, page name), the filmstrip and the timeline are hidden, so the
+  design stays readable above it.
   The Reels playback row keeps its scrubber on phones; only the time readout is dropped.
 - **An empty picture slot** says "Klik atau Ctrl+V untuk menempel gambar" with a mouse and
   "Ketuk untuk memilih gambar" on touch (both are in the document; `(hover: none) and (pointer:
@@ -424,22 +530,50 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **Hapus halaman**: no confirm. The page goes at once and a toast offers **Urungkan**, which adds
   it back where it was with its text, pictures and look.
 - **Ganti template** (image studio): the pages' own looks are cleared so the new template shows as
-  itself ("Gaya mengikuti template baru"); the toast's **Kembalikan** restores the template and
+  itself ("Gaya mengikuti template baru"); the toast's **Urungkan** restores the template and
   those looks.
 - **The output's name** under the title follows the template in use when the name is an automatic
   one (`$lib/output-name`): a reel the importer named "Classic White Reel" shows its current
   template once it was moved to another.
 - **Logo**: one way to hide it per design. Where the design's Logo choice has "Tanpa logo"
   (Kutipan, Judul Foto) the "Tampilkan logo" checkbox is not shown; where a design has its own
-  "Posisi logo" (Kutipan Card, Tweet) the general one is not shown.
+  "Posisi logo" (Kutipan Card, Tweet) the general one is not shown. The choice is called
+  **Pilihan logo** in every design (Reels Card has it as the first thing in Logo, above "Waktu
+  logo"); its size is **Ukuran logo**, a slider.
+- **A control is shown only where the design reads it.** Ngobrolin draws from its own keys
+  (palette, logo mark, label, title font, photo size): the general typography, logo, footer,
+  "Framing foto" and "Sudut gambar" controls are left out there, as "Sudut gambar" is for Kutipan
+  Card and Tweet. A new template that ignores a general control hides it the same way.
+- **Tampilkan badge** (Kategori, Classic White and the news reels; `showCategory`): off draws the
+  design without its category badge, in the preview and the render. An emptied Kategori field
+  alone still shows the default badge.
+- **No strip for one page that cannot have more** (Kartu Fakta, Tweet, Ranking List, News New):
+  the page strip is not drawn (`showFilmstrip`), and the canvas takes its room. A design with one
+  page that can get more keeps the strip, with its "Tambah" tile.
+- **Tambah halaman offers what the template has.** The gallery lists the page layouts the
+  template defines (the same check the server makes); a template with a cover only (Tweet, Kartu
+  Fakta) shows no "Tambah" tile and no "Tambah halaman…" in the menu.
+- **Replacing someone's own work asks first** (`confirmAction`): "Pakai versi terbaru" of a
+  builder design that this content has edited, and "Generate lirik" when lyric lines are already
+  there. Clicking the template that already reads "Dipakai" does nothing (it used to reset the
+  design). "Hapus dari workspace" on the Template page needs no confirm: its toast offers
+  **Urungkan**, which adds the template back.
 - **Jadikan default template** asks with `confirmAction`, never `window.confirm`.
   For a builder design (Reels or post) it saves this content's own design as the builder template
   it came from (`templateDefaultTarget`): the dialog names the template and says that new content
   follows this design while existing content stays as it is. Only the design is saved, never the
   content's texts or pictures.
-- **Reels, the Judul task** also shows Kategori and Sumber (their blocks carry `kategori judul` /
-  `sumber judul`): the three texts changed on almost every reel are one panel. Each keeps its own
-  task for its advanced settings.
+- **Kembalikan default bawaan** takes a saved default back: an item in the ⋯ menu of the
+  template's card on the Template page, shown only while the workspace holds a saved default for
+  that template. It asks with `confirmAction` (it replaces a saved design) and empties the
+  workspace's default (`DELETE /api/templates/[id]/default-config`), which is what a workspace has
+  when it takes a template from the bank: the built-in design with the workspace's brand texts.
+  Outputs already made keep their design.
+- **One field, one task.** Judul, Kategori and Sumber are three rail tasks and each block carries
+  one task id (until 1 Dec 2026 the Reels Judul task also showed Kategori and Sumber, and Reels
+  Card's Gaya kartu: the panel was three screens long and the same field had two homes). A click on
+  the text in the preview opens its task, so the three stay one click apart. Only a button that
+  acts on two parts at once keeps two ids ("Terapkan logo & footer ke semua halaman": `logo footer`).
 - **A click on a text in the preview** opens its task and puts the cursor in its first field (not
   on phones, where the keyboard would cover the sheet). Only texts (Judul, Kategori, Sumber, Teks
   lain): a click on a card, a logo, the footer, a picture or the video opens its task and leaves
@@ -532,8 +666,12 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   it to every `fitPanel` preview and keeps the middle of the view in the middle). Dragging and
   resizing work at any zoom, because previews measure the stage as shown. It is for this visit
   only: every editor opens at Pas, and nothing about the design or the render changes. The photo
-  editor keeps its Kecil / Pas / Besar select beside it (that one sizes the frame itself).
-- **Playback bar** (`PlaybackBar`, under every reel preview; the only place that draws it): play or
+  editor keeps its **Ukuran kanvas** select beside it (Kecil · Sedang · Besar: a cap on the frame
+  itself, 270 / 360 / 540px wide, never past the stage; it opens at Besar so the page fills the stage).
+  A Reels canvas has no such select: it always takes what the stage gives, up to 540px wide.
+- **Playback bar** (`PlaybackBar`, under every reel preview whose video the editor plays, the news
+  reels included; pop culture reels draw their video inside the design's own document and have
+  none; the only place that draws it): play or
   pause, the preview's sound (videos only), a design's own buttons as children ("Lihat kartu",
   "Awal video"), the position slider and the clock. The clock is written one way everywhere:
   minutes, seconds and tenths with a comma, position then length, no unit ("0:04,2 / 1:44,3",
@@ -545,15 +683,20 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   editor Reels"): Space or K plays and pauses, ← → step 0,1 s (Shift: 1 s), J and L jump a second,
   Home goes to the start, Ctrl+B is Tebalkan in the title field. A key is left alone while typing
   and over a control that uses it (Space on a button, arrows on a slider, a timeline clip or a
-  focus pad); a new control that moves with the arrows gets `data-arrow-keys`.
+  focus pad); a new control that moves with the arrows gets `data-arrow-keys`. A key that
+  something already handled (`defaultPrevented`: an arrow that nudged the selected element) is
+  never a playback key as well.
 - **Potong video in Classic White Reels** (as in Reels Card, the same `mediaTrimStart` /
   `mediaTrimEnd`): the Potong video block sits in Gambar / Video under the media (`ReelsTrimControls`
   with `card={false}`), the timeline under the preview shows the Video row with the kept part and
   the audio wave and drags the cut's ends, the playback bar runs over the kept part only (its time
   starts at 0 there) and the preview loops inside it. Subtitles shift with the cut in the render.
-- **Ukuran judul up front in the image studio**: the cover's title field shows "Ukuran pas
-  otomatis" and the size slider (24–140 px) wherever its Opsi lanjutan offers typography, as
-  Ngobrolin and the Reels editor already did; the exact px field stays under Opsi lanjutan.
+- **Ukuran judul up front in the image studio**: every title field that carries Opsi lanjutan
+  (cover, text pages, quote, closing, tweet, photo pages) shows "Ukuran pas otomatis" and the size
+  slider (24–140 px), as Ngobrolin and the Reels editor already did. It is the one size control:
+  the px field and "Gunakan ukuran judul persis…" under Opsi lanjutan show only while the design
+  has no size to put on the slider (`showHeadlineSize`). A title field that gets `advanced` gets
+  `size` too, or the size has no control at all.
 - **Subtitle rows follow the playhead** (Reels Card and Classic White, where the preview reports
   it): the row on screen is marked (`aria-current`, a bar at its left) and scrolled into view while
   nobody is typing in the list, each row has a ghost **Putar dari sini**, and "Tambah baris di
@@ -583,9 +726,9 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Gambar as a Reel, Ranking List) also get **Duplikat sebagai 4:5 / 9:16**, named "<nama> 4:5".
   The rule for which designs have a second frame is `otherRatio` (template-engine
   `output-frames.ts`).
-- **Rasio video offers only what is rendered.** A ratio button is enabled when the renderer draws
-  that frame: Classic White and Kutipan + Gambar 9:16 and 4:5, every other reel 9:16 (the others
-  are disabled with "Template ini hanya …"). Classic White's 4:5 is 1080 × 1350 with the video
+- **Rasio video offers only what is rendered.** A ratio button is shown when the renderer draws
+  that frame: Classic White and Kutipan + Gambar 9:16 and 4:5, every other reel 9:16 (one frame:
+  no ratio control at all). Classic White's 4:5 is 1080 × 1350 with the video
   starting at 200 px instead of 360 (`classicWhiteFrame`), so badge, title and source still end
   above the footer; the preview, the drag layer and the render all read that one function, and
   `tests/classic_white_parity.test.ts` compares preview and MP4 in both frames. A new frame for a
@@ -608,6 +751,29 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   tengah, Pojok kanan atas, Stiker kiri bawah. One click sets the width, the place, the corner
   radius and the shadow, clear of the logo row (260 px) and of the caption zone; the picture, its
   time, its fade and its crop stay. A tall picture is made narrower so it fits.
+- **Design fields** (`DesignField`, used by the Reels Card, Highlight, Music, Music layout and
+  Reels design panels for the fields their templates define): one control per kind, the same in
+  every template. A checkbox, a select (labels from `optionLabels`), a colour
+  (`HexColorControl`), a **slider with the value beside the label** for text sizes, scales and the
+  logo's size (keys ending in `Size` / `Scale`, `logoWidth`, `logoHeight`), a number field for
+  positions, distances and the rest. A number field takes a value only inside its range while
+  typing and brings it into range on leaving, so one stray number cannot stop the autosave. Do not
+  write these controls by hand in a panel. Shared labels: "Pilihan logo", "Ukuran logo", "Ukuran
+  judul", "Isi footer" (options "Media sosial resmi", "Logo utama", "Tanpa footer").
+  A select offers only what a person can complete in the panel. A value that needs more than the
+  panel has (a custom logo, a footer text: set by a brand kit) is declared in the field's
+  `otherLabels`: it stays valid, and the select shows it ("Logo dari brand kit") while it is in
+  use. Narrowing a field's `options` without it makes saved designs fail their validation.
+- **One name per thing, in every template**: the credit line is **Sumber / kredit** (not "hak
+  cipta", not "Baris kredit"), the badge text is **Kategori**, the logo choice **Pilihan logo**.
+  A custom colour beside a row of swatches is a `HexColorControl` ("Warna judul lain", "Warna
+  latar lain", "Warna kartu lain"), never a bare `<input type="color">`.
+- **Tema kategori** (`CategoryThemePicker`, list in `$lib/category-themes`): the badge's ready
+  looks (Classic, Merah, Gelap, Putih, Kertas, Tanpa latar) as sample cards, first thing under
+  Kategori → Opsi lanjutan; the legend names the active theme or "Kustom". One list for the photo
+  editor and the Reels Card's Badge group (there without "Tanpa latar": that badge always has a
+  background, and its corner stops at 50 px), so a theme is the same badge in both. A theme sets
+  colours and corner only; the exact controls stay under it.
 - **Colour fields** (`HexColorControl`): under the swatch and the hex field sits a row of quick
   choices (`ColorChoices`, `$lib/color-memory`): the workspace's brand colours first (Aksen,
   Tinta, Sorotan from Brand → Gaya), a thin rule, then up to eight colours used last on this
@@ -643,7 +809,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   lands (after every page whose middle the pointer has passed, `dropIndex`); the strip scrolls
   on near its ends; release saves the order at once. A press that does not travel is the click
   that picks the page. Alt + ← → on a focused page moves it one place. A finger scrolls the
-  strip, so on touch a page moves with the ‹ › buttons above the preview (the "…" menu on
+  strip, so on touch a page moves with the ‹ › buttons above the strip (the "…" menu on
   phones). The card's `title` says how.
   **Several pages**: Ctrl (⌘) + click adds a page to the picked ones or takes it out, Shift +
   click picks everything from the page clicked before to this one (`pickPages`); a plain click
@@ -763,10 +929,14 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   keeps its own Posisi video (`mediaTop` / `mediaTop45`). In the preview every part opens its panel on
   click (quote → Judul, badge → Kategori, logo, caption → Teks, credit → Sumber, video box → Gambar /
   Video, page → Warna) through `data-preview-task` targets that only the editor preview gets.
-- **Rasio video**: a template enables only the frames it renders; the others are disabled with
-  "Template ini hanya …" as their title. When a template has more than one frame, a small `.seg` of
-  them also sits in the preview header next to the size (as tall as the sm buttons, so the preview
-  keeps its size); in a narrow preview column "Ruler caption" shows its icon only.
+- **Rasio video** lives in one place, the preview header: when a template renders more than one
+  frame, a small `.seg` of them sits there next to the size (the Template task has no ratio row) (as tall as the sm buttons, so the preview
+  keeps its size); in a narrow preview column "Ruler caption" shows its icon only. On phones
+  and in a narrow preview column the size ("1080 × 1920") is not shown, so the frames, the ruler
+  and the zoom fit one row above the canvas (a render state chip still shows there). The row is
+  two groups (`.reels-preview-tools`): frame, ruler and guide choice at the start; render state
+  or size and the zoom at the end. Every render state has an icon (check, refresh, loader, x), so
+  the chip can shrink to it in the tools' column.
 - **Tweet** (template `tmpl_mokultur_tweet_card`): Teks lain starts with **Link tweet** + "Ambil
   tweet" (outline button, spinner while fetching, the reason inline in red when X refuses), then
   the account fields (Nama akun, Username, Centang, Foto profil, Waktu, Tayangan, Balasan/Repost/
@@ -974,12 +1144,28 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   use the context typed and the first uploaded picture when there are any. Tapping a card picks it
   and closes the dialog. With one template only, the button shows it without "Ganti" and does not open.
 
+### Template panel of the editors (`TemplateGallery`)
+- Both editors show their templates the same way: small cards (three a row in the panel, name
+  under a 9:16 or 4:5 example drawn with this content's own words and picture) in groups, each
+  with its name and count: **Sering dipakai** first, then the families of `$lib/template-groups`
+  (Template buatan, Berita & cerita, Video & kartu, Musik, Kutipan, fakta & daftar, Mokultur Kit,
+  Ngobrolin Kultur, Lainnya). A template appears once. A new built-in template gets its family in
+  `FAMILY_BY_ID` (or follows its id prefix).
+- The one in use is ringed in ink and reads "Dipakai"; a click on it does nothing. A click on
+  another switches at once, no confirm: text and media stay, and the switch can be undone (a toast
+  with **Urungkan** in the Reels editor, an undo step in the photo editor: `PageEdit` kind
+  `template`). There is no template `<select>` in the editors and no second list.
+- The panel's heading reads "Template reels" / "Template gambar" / "Template carousel" with
+  "N template" at its right. The frame size (1080 × 1350) is the only other thing in the task.
+- Words: **template** everywhere a person reads (not "preset", "tema" or "layout" for the same
+  thing): "Ganti template", "Pilih template dulu…", "Tambahkan template dari bank template".
+
 ### Sering dipakai (template pickers)
 - Every template choice (Buat konten grid and "Buat juga" selects, Tambah output, the editor's Template
   panel, the Reels template list) puts the workspace's most used templates first: at most 4, used at
   least twice in the last 60 days (`$lib/template-usage`, counts from `lib/server/template-usage.ts`);
   the rest keep the workspace's order. Cards carry a muted "Sering dipakai" line (11 px, under the
-  name); selects add " · Sering dipakai". The first choice, and so the default, is the most used.
+  name); selects add " · Sering dipakai"; the editors' Template panel has them as its first group. The first choice, and so the default, is the most used.
 
 ### Daur ulang (Konten)
 - Row menu "Daur ulang" and the editor's Konten menu "Daur ulang jadi draft baru" copy a content into
@@ -1019,6 +1205,24 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - One focus ring everywhere (`--ring`, 2px, offset 2px); never remove it without a replacement.
 - Phones (<768px): controls ≥44px tall (sm buttons 36px), inputs 16px (no iOS zoom), no
   horizontal page scroll. Check every new screen at **375, 768, 1440** and in **dark mode**.
+  - app.css sizes the shadcn components (`data-slot`) and, by their size class, the controls
+    drawn on another element with `buttonVariants` / `ui.input` (a link, a `DropdownMenu.Trigger`,
+    the editors' plain buttons and fields): `h-9` / `size-9` 44px, `h-8` / `size-8` 36px. An
+    `h-auto` text link is left alone. studio.css adds the editors' own (`.seg` buttons 44px). A new
+    control needs nothing extra.
+  - A segmented strip (the muted tray `bg-muted rounded-lg p-[3px]` with `h-9`: stage filter, view
+    toggle, Download / Publikasikan) is 44px on phones, each segment a 38px target.
+  - The phone app bar's Menu, Tema and Buat konten are 44px.
+  - Under the canvas, play, sound, the playback slider and the canvas zoom (− Pas +) are a full
+    44px; the timeline's own tools (fold, − +) are 36px, the height of its rows.
+  - A slider (`ui.range`) keeps its 20px row and is grabbed over 36px (taller box, negative
+    margin). A text link inside a hint ("Pakai") gets the same treatment, not a bigger line.
+- Muted text on a muted surface (the stage tabs on /content, `Kbd`): plain `muted-foreground` is
+  4.35:1 there. Use `text-foreground/60 dark:text-muted-foreground` (tabs) or `text-foreground/70`
+  (Kbd), and do not lower a count with `opacity`.
+- A row of choice cards that is three across goes back to one column wherever each card would be
+  under about 180px (md to lg beside the sidebar: `sm:max-md:grid-cols-3 lg:grid-cols-3`). A
+  segmented control in a narrow panel wraps its longest label to two lines, never cuts it.
 - Icon-only controls get `aria-label`; groups get `role` + `aria-label`; live counts use
   `aria-live="polite"`; tabs use `role="tab"`/`aria-selected`/`aria-controls`.
 - Status is never colour alone; images have alt text (logos: "di latar terang/gelap").
@@ -1114,12 +1318,32 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     `href` is `/api/outputs/<id>/download`, so the server records the download) joined to an ink ▾
     (`download-more`) whose menu holds **Publikasikan** (`data-testid="publish"`), Simpan / Bagikan
     and Unduh cover. Phones keep the same split button ("Download" without the format). Before the
-    render is ready a disabled outline Download sits beside Render / Merender….
+    render is ready a disabled outline Download sits beside Render / Merender… (tablet and
+    desktop; a phone shows only the main action beside the title, so it has no dead button).
   - **Publikasikan**: as before — Publikasikan leads with Download and an icon-only "Simpan /
     Bagikan" beside it in outline; a **carousel while `INSTAGRAM_CAROUSELS_PAUSED`** leads with
     **Simpan / Bagikan** ("Bagikan" on phones) and Publikasikan turns outline.
   "Unduh hasil render", "Simpan / bagikan", "Tandai sudah diposting" and Publikasikan
   (`publish-menu`) stay in the Konten menu either way.
+- **Konten menu** (editor header and ContentHeader, since 30 Nov 2026): three named groups, each
+  item carrying its `group` (`groupChromeItems` in `editor-layout.ts`): **Buka** (Caption, Sumber,
+  Ringkasan konten, Riwayat aktivitas, Unduhan), **Output** (Ganti output, Render ulang (only with
+  an output), Publikasikan, Unduh hasil render, Simpan / bagikan, Tandai sudah diposting, Tambah
+  output, Duplikat) and **Konten** (Salin caption, Ganti nama, Tandai final, Daur ulang). The panel
+  scrolls when it is taller than the screen; phones keep it above the task bar.
+- **Salin caption** is always in reach: the icon button beside Desain | Caption (phones: in the
+  sheet's head), and "Salin caption" in the Konten menu. Copying goes through `copyText`
+  (`lib/copy-text.ts`: clipboard API, then a hidden textarea for pages opened over plain http);
+  when both fail a toast says so and offers "Buka Caption". (The caption strip under the panel,
+  30 Nov 2026, was replaced by the switch on 1 Dec 2026: it repeated the Caption task's entry.)
+- **Caption pertama** (Profil caption; `workspace_prefs:<id>.firstCaption`, default `auto`, since
+  30 Nov 2026): the worker always writes three options and applies its pick, so the design has a
+  headline. With **Tampilkan 3 pilihan** (`choose`) the Caption panel opens with "Pilih caption
+  pertama" (`caption-first-choice`): the three cards, the applied one outlined in ink with a
+  "Dipakai sekarang" badge, the AI's reason and an ink **Tetap pakai ini**; the others keep
+  "Pakai yang ini". Until someone chooses, Caption carries the count (the panel's switch and the
+  bottom bar, `aria-hidden`; its `title` says "3 pilihan caption menunggu dipilih"). "Tetap pakai ini" is
+  remembered on the device (`mokusocial:first-caption-reviewed`); no extra AI call either way.
 - **Caption TikTok** card (shown when TikTok is a target): TikTok drops line breaks, so it follows
   the main caption flattened (`flattenForTiktok`: sentences joined by a space, list lines by " · ")
   until edited, with "Samakan lagi dengan caption utama"; stored in the TikTok target's options.

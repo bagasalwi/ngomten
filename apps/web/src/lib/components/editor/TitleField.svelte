@@ -118,7 +118,7 @@
 <div class="grid gap-2" data-task-title data-task={task || undefined}>
   <div class="flex flex-wrap items-center justify-between gap-2">
     <label for={id} class="ins-title">{label}</label>
-    <span class="flex gap-1.5">
+    <span class="flex flex-wrap gap-1.5">
       {#if ideas}
         <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={disabled || ideaBusy} title="Tiga alternatif judul dari bahan konten ini" onclick={askIdeas}><Icon name="sparkles" size={14} />{ideaBusy ? "Mencari…" : "Saran AI"}</button>
       {/if}
@@ -188,7 +188,7 @@
         {#each colors as option (option.hex)}
           <button
             type="button"
-            class={cn("inline-flex h-9 items-center gap-2 rounded-full border bg-background px-3 text-sm font-medium", option.hex.toLowerCase() === color.toLowerCase() ? "border-foreground ring-1 ring-foreground" : "border-input")}
+            class={cn("inline-flex h-9 items-center gap-2 rounded-full border bg-background px-3 text-sm font-medium max-md:h-11", option.hex.toLowerCase() === color.toLowerCase() ? "border-foreground ring-1 ring-foreground" : "border-input")}
             aria-pressed={option.hex.toLowerCase() === color.toLowerCase()}
             {disabled}
             onclick={() => onColor(option.hex)}

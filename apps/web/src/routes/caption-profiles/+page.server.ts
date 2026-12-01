@@ -5,6 +5,7 @@ import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 import { loadCaptionStyle } from "$lib/server/caption-style";
 import { workspaceCaptionRules } from "@mokusocial/content-engine";
 import { DEFAULT_BANNED_PHRASES } from "@mokusocial/caption-engine";
+import { workspacePrefs } from "$lib/server/workspace-prefs";
 
 /** Workspace admins: this workspace's caption profiles, oldest first (generation uses the oldest active one). */
 export const load: PageServerLoad = async ({ locals }) => {
@@ -14,5 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   // "Ingat gaya ini": the caption panel's remembered tones, length and notes (shown and editable here).
   // Tipe konten presets and the style rules (banned phrases, approved examples), per workspace.
   const { presets, kinds, rules } = await workspaceCaptionRules(workspace.id);
-  return { profiles, captionStyle: await loadCaptionStyle(workspace.id), presets, kinds, rules, defaultBanned: [...DEFAULT_BANNED_PHRASES] };
+  // Caption pertama: the first caption is picked automatically, or its three options are shown to pick from.
+  const { firstCaption } = await workspacePrefs(workspace.id);
+  return { profiles, captionStyle: await loadCaptionStyle(workspace.id), firstCaption, presets, kinds, rules, defaultBanned: [...DEFAULT_BANNED_PHRASES] };
 };

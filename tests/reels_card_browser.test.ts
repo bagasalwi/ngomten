@@ -130,7 +130,8 @@ test("Reels editor persists customization and scrubs the card independently of t
       const reels = await page.locator('.canva-preview-canvas').boundingBox();
       if (width >= 1024) {
         const metrics = await panelMetrics();
-        expect(metrics.bottom).toBeLessThanOrEqual(height - 14);
+        // The editor is edge to edge: the stage ends at the window's bottom, no page gutter under it.
+        expect(metrics.bottom).toBeLessThanOrEqual(height);
         expect(metrics.overflow).toBeLessThanOrEqual(1);
         expect(metrics.mode).not.toBe('auto');
       }
@@ -149,7 +150,8 @@ test("Reels editor persists customization and scrubs the card independently of t
       expect(reels!.width).toBeGreaterThanOrEqual(classic!.width * 0.75);
       if (width >= 1024) {
         const metrics = await panelMetrics();
-        expect(metrics.bottom).toBeLessThanOrEqual(height - 14);
+        // The editor is edge to edge: the stage ends at the window's bottom, no page gutter under it.
+        expect(metrics.bottom).toBeLessThanOrEqual(height);
         expect(metrics.overflow).toBeLessThanOrEqual(1);
         const media = await page.locator('[data-classic-media]').evaluate(el => ({ height: parseFloat((el as HTMLElement).style.height), width: parseFloat((el as HTMLElement).style.width) }));
         // Switching presets preserves the user's media scale (1 in this fixture).

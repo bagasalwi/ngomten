@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmAction } from "$lib/confirm.svelte";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
@@ -132,6 +133,11 @@
   function nudge(delta: number) { set("lyricsOffsetSeconds", Math.max(-60, Math.min(60, round1((c.lyricsOffsetSeconds || 0) + delta)))); }
   const fmt = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
 
+  /** The Generate lirik button: lines already here (typed or corrected by hand) are replaced, so it asks first. */
+  async function generate() {
+    if (lines.length && !(await confirmAction({ title: "Buat ulang lirik?", description: `${lines.length} baris lirik yang ada sekarang diganti, termasuk teks dan waktu yang sudah Anda perbaiki.`, confirmLabel: "Buat ulang" }))) return;
+    await request();
+  }
   async function request(extra: { clipOffsetSeconds?: number } = {}) {
     if (!outputId || busy) return;
     busy = true;
@@ -216,7 +222,7 @@
       <span class="text-muted-foreground text-xs" id="music-card-title-hint">{cardTitleHint}</span>
     </div>
   {/if}
-  <button type="button" class={buttonVariants({ variant: "outline", class: "w-full" })} disabled={!outputId || busy || pending} on:click={() => request()}>
+  <button type="button" class={buttonVariants({ variant: "outline", class: "w-full" })} disabled={!outputId || busy || pending} on:click={generate}>
     <Icon name="sparkles" size={16} />{pending ? "Membuat lirik…" : "Generate lirik"}
   </button>
   <p class="text-muted-foreground text-xs mb-0">Kosongkan judul lagu agar lagu dikenali otomatis dari sumber. Lirik diambil dari LRCLIB; bila tidak ada, dari transkripsi otomatis.</p>
@@ -241,7 +247,7 @@
 
 <section class="ins-section" data-task="sumber" aria-labelledby="music-credit-heading" on:focusin={() => focusPart("card")}>
   <div class="ins-heading"><h3 id="music-credit-heading">Sumber &amp; kredit</h3></div>
-  <label class="ins-label">Baris kredit (wajib)
+  <label class="ins-label">Sumber / kredit (wajib)
     <input type="text" class="{ui.input}" aria-invalid={creditMissing} maxlength="240" value={c.creditLine} placeholder="Contoh: © Sony Music Japan · Lirik: LRCLIB" on:input={e => set("creditLine", e.currentTarget.value)} />
     {#if creditMissing}<span class="text-destructive block text-xs mt-1">Isi pemegang hak lagu dan sumber lirik. Video tidak bisa dirender tanpa kredit.</span>{/if}
   </label>
@@ -251,7 +257,7 @@
     </button>
   {/if}
   {#if showBadge}
-    <label class="ins-label">Badge
+    <label class="ins-label">Kategori
       <input type="text" class="{ui.input}" maxlength="40" value={c.badge} on:input={e => set("badge", e.currentTarget.value)} />
     </label>
   {/if}

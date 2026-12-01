@@ -4,16 +4,24 @@ import { readWorkspacePrefs, writeWorkspacePrefs } from "@mokusocial/database";
  * Small per-workspace switches kept in app_settings (`workspace_prefs:<id>`, no migration):
  * - primaryActionAfterRender: the main button once a render is ready, "download" (default: the
  *   team downloads and posts by hand) or "publish" (Publikasikan leads, Download beside it).
+ * - firstCaption: a new content's first caption, "auto" (default: the AI's best of three is used,
+ *   the other two wait folded in the Caption panel) or "choose" (the three open at the top of the
+ *   panel to pick from; the AI's pick is in use meanwhile, so the design has its headline).
  */
 export type PrimaryActionAfterRender = "download" | "publish";
+export type FirstCaption = "auto" | "choose";
 export interface WorkspacePrefs {
   primaryActionAfterRender: PrimaryActionAfterRender;
+  firstCaption: FirstCaption;
 }
-export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download" };
+export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto" };
 
 export function normalizeWorkspacePrefs(raw: unknown): WorkspacePrefs {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  return { primaryActionAfterRender: value.primaryActionAfterRender === "publish" ? "publish" : "download" };
+  return {
+    primaryActionAfterRender: value.primaryActionAfterRender === "publish" ? "publish" : "download",
+    firstCaption: value.firstCaption === "choose" ? "choose" : "auto",
+  };
 }
 
 export async function workspacePrefs(workspaceId: string): Promise<WorkspacePrefs> {
@@ -25,6 +33,9 @@ export async function saveWorkspacePrefs(workspaceId: string, change: Record<str
   const current = await workspacePrefs(workspaceId);
   if (change.primaryActionAfterRender !== undefined && change.primaryActionAfterRender !== "download" && change.primaryActionAfterRender !== "publish") {
     return { error: "primaryActionAfterRender harus 'download' atau 'publish'." };
+  }
+  if (change.firstCaption !== undefined && change.firstCaption !== "auto" && change.firstCaption !== "choose") {
+    return { error: "firstCaption harus 'auto' atau 'choose'." };
   }
   const prefs = normalizeWorkspacePrefs({ ...current, ...change });
   await writeWorkspacePrefs(workspaceId, { ...prefs });

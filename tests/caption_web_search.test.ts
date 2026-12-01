@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { searchWebForCaption, mergeWebGrounding, formatSearchResultsForPrompt } from '../packages/caption-engine/src';
+import { attemptWebSearch, searchWebForCaption, mergeWebGrounding, formatSearchResultsForPrompt, webSearchRoute } from '../packages/caption-engine/src';
 import { formatFactsForPrompt } from '../packages/caption-engine/src/facts';
 
 const realFetch = globalThis.fetch;
@@ -76,4 +76,25 @@ test('native grounding and searched results merge without duplicate sources', ()
 test('prompt points non-Gemini models at the search results instead of Google Search', () => {
   expect(formatFactsForPrompt({}, { webSearch: true, searchResults: true })).toContain('HASIL PENCARIAN WEB');
   expect(formatFactsForPrompt({}, { webSearch: true })).toContain('cari lewat Google Search');
+});
+
+test('the search route an AI config gives: off, Tavily, Gemini, the proxy, or nowhere (Anthropic without a key)', () => {
+  const anthropic = { apiBaseUrl: 'https://api.anthropic.com/v1', model: 'claude-opus-5-5' };
+  expect(webSearchRoute({ ...anthropic, webSearch: true })).toBe('none');
+  expect(webSearchRoute({ ...anthropic, hasSearchApiKey: true })).toBe('tavily');
+  expect(webSearchRoute({ ...anthropic, webSearch: false, hasSearchApiKey: true })).toBe('off');
+  expect(webSearchRoute({ apiBaseUrl: 'https://ai.sumopod.com/v1', model: 'gemini/gemini-3.8-flash' })).toBe('google');
+  expect(webSearchRoute({ apiBaseUrl: 'http://127.0.0.1:20128/v1', model: 'MiniMax-M2.7-highspeed' })).toBe('proxy');
+});
+
+test('an attempt says why it found nothing (the settings page tests the key with it)', async () => {
+  expect(await attemptWebSearch('https://api.anthropic.com/v1', 'sk-ant-key', 'q')).toEqual({ reason: 'no_route' });
+  globalThis.fetch = (async () => new Response('unauthorized', { status: 401 })) as any;
+  expect(await attemptWebSearch('https://api.anthropic.com/v1', 'sk-ant-key', 'q', undefined, 'tvly-bad')).toEqual({ via: 'tavily', reason: 'http', status: 401 });
+  globalThis.fetch = (async () => new Response('not found', { status: 404 })) as any;
+  expect(await attemptWebSearch('http://x/v1', 'k', 'q')).toEqual({ via: 'proxy', reason: 'http', status: 404 });
+  globalThis.fetch = (async () => new Response(JSON.stringify({ results: [] }), { status: 200 })) as any;
+  expect(await attemptWebSearch('http://x/v1', 'k', 'q')).toEqual({ via: 'proxy', reason: 'empty' });
+  globalThis.fetch = (async () => { throw new Error('down'); }) as any;
+  expect(await attemptWebSearch('http://x/v1', 'k', 'q')).toEqual({ via: 'proxy', reason: 'failed' });
 });

@@ -51,7 +51,6 @@
 .swatch { width: 2rem; height: 2rem; padding: .2rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--card); cursor: pointer; }
 .swatch span { display: block; width: 100%; height: 100%; border-radius: .3rem; }
 .swatch[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
-.swatch-input { width: 2rem; height: 2rem; padding: .15rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--card); cursor: pointer; }
 .color-dot { display: inline-block; width: .8rem; height: .8rem; flex-shrink: 0; border: 1px solid rgba(0,0,0,.25); border-radius: 999px; }
 .title-case-button { padding-inline: .65rem; font-size: .75rem; }
 .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
@@ -63,13 +62,23 @@
 .playback-bar { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
 .playback-bar__range { display: flex; min-width: 4rem; flex: 1 1 4rem; align-items: center; }
 .playback-bar__range input { width: 100%; min-height: 2.25rem; accent-color: var(--primary); cursor: pointer; }
-.playback-bar__time { flex-shrink: 0; color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* On the muted preview surface plain muted-foreground is 4.35:1; this is the readable step. */
+.playback-bar__time { flex-shrink: 0; color: color-mix(in oklab, var(--muted-foreground) 80%, var(--foreground)); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .studio-save { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .studio-save[data-state="saved"] { color: light-dark(#047857, #34d399); }
 .studio-save[data-state="error"] { color: var(--destructive); }
 /* Phones: the resting "Tersimpan otomatis" adds a row; saving, saved and errors still show. */
 @media (max-width: 767.98px) { .studio-save[data-state="idle"] { display: none; } }
+
+/* Phones: app.css sizes the buttons and fields (44px, 36px for the small ones), also the plain
+   buttonVariants / ui.input ones. Here the editors' own: segmented buttons, and play, sound and the
+   slider under the canvas, which are thumbed all the time: a full 44px. */
+@media (max-width: 767px) {
+  .seg button { min-height: 2.75rem; }
+  .playback-bar :where(.group\/button) { min-width: 2.75rem; min-height: 2.75rem; }
+  .playback-bar__range input { min-height: 2.75rem; }
+}
 
 /* Notices use Tabler's alert tokens; the tone attribute keeps the call sites small. */
 .studio-notice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0; padding: .6rem .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); font-size: .8125rem; }

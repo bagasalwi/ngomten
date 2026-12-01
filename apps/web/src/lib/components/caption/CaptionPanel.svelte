@@ -5,17 +5,22 @@
    * three options; the panel polls with "Mencari fakta…", "Menulis 3 pilihan…") → "Pilih caption"
    * cards with "Pakai yang ini" → the current version with "Ubah per bagian" → Sumber fakta. Gaya,
    * Identitas, Tipe and Asal konten sit folded under "Opsi lain". State: CaptionPanelState.
+   * With the workspace's Caption pertama on "Tampilkan 3 pilihan", a new content's three options
+   * open above everything ("Pilih caption pertama") until one is picked or the suggestion kept.
    */
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@mokusocial/caption-engine/src/content-types";
-  import { DEFAULT_WORK_KINDS } from "@mokusocial/caption-engine/src/work-kinds";
+  import { DEFAULT_WORK_KINDS, kindHasDataBlock } from "@mokusocial/caption-engine/src/work-kinds";
+  import type { WebSearchRoute } from "@mokusocial/caption-engine/src/web-search";
   import { CAPTION_MODE_IDS, CAPTION_MODES } from "@mokusocial/caption-engine/src/modes";
   import { describeReading } from "@mokusocial/caption-engine/src/reference";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
   import { captionPanelState } from "$lib/caption-panel.svelte";
+  import { copyText } from "$lib/copy-text";
+  import { firstCaptionReviewed, markFirstCaptionReviewed } from "$lib/first-caption.svelte";
   import { requestJson } from "$lib/caption-generation";
   import { requestSource } from "$lib/source-suggestion";
   import { captionFromStored } from "@mokusocial/caption-engine/src/parts";
@@ -40,6 +45,9 @@
     captionTrigger = "",
     initial = null,
     fullEditor = false,
+    firstCaption = "auto",
+    webSearch = "proxy",
+    canConfigureAi = false,
     activeCaptionIndex = $bindable(0),
     onRefresh,
     onOpen,
@@ -52,6 +60,12 @@
     initial?: { style: CaptionStyle | null; generation: CaptionGenerationView | null } | null;
     /** The design is open: a copyright line picked here also becomes its source line. */
     fullEditor?: boolean;
+    /** The workspace's Caption pertama: "choose" shows the first caption's three options to pick from. */
+    firstCaption?: "auto" | "choose";
+    /** Where a caption's web search goes with the AI settings as they are now. */
+    webSearch?: WebSearchRoute;
+    /** App Admin: the note under empty facts links to Pengaturan. */
+    canConfigureAi?: boolean;
     activeCaptionIndex?: number;
     onRefresh: () => Promise<void>;
     /** Opens the Caption task (from the "pilihan siap" toast). */
@@ -115,6 +129,12 @@
     ? `Pilihan ${Number(captionMeta.variant.index) + 1}${autoPick && captionMeta.variant.of ? ` dari ${captionMeta.variant.of}` : ""}${captionMeta.variant.angle ? ` · ${captionMeta.variant.angle}` : ""}${autoPick ? " · dipilih otomatis" : ""}`
     : "");
 
+  // Caption pertama = "Tampilkan 3 pilihan": while the newest caption is still the automatic pick,
+  // its run's options are laid open at the top instead of folded under the caption.
+  const firstChoice = $derived(firstCaption === "choose" && activeCaptionIndex === 0 && !!autoPick && !editing
+    && generation?.status === "chosen" && generation.id === captionMeta?.generationId && generation.variants.length > 1
+    && !firstCaptionReviewed(generation.id) ? generation : null);
+
   const originLabel: Record<string, { label: string; tone: string }> = {
     verified: { label: "Terverifikasi", tone: "ok" },
     grounded_source: { label: "Dari teks sumber", tone: "ok" },
@@ -134,16 +154,35 @@
         return { label, value, origin: !p.value ? "Tidak ditulis" : sourceName(p.source, p.status), tone: originLabel[p.status]?.tone || "warn", url: p.sourceUrl };
       })
     : []);
+  // Every data line empty and no search result behind the caption: say why, and what fills them.
+  // (A jenis karya without a data block has nothing to fill, so it gets no note.)
+  const factsNote = $derived.by(() => {
+    if (!factRows.length || factRows.some((row) => row.value) || captionMeta?.webSources?.length) return null;
+    if (!kindHasDataBlock(captionMeta?.workKind?.id)) return null;
+    if (webSearch === "none") return { reason: "Pencarian web belum berjalan: provider AI Anthropic butuh Tavily API key.", settings: true };
+    if (webSearch === "off") return { reason: "Riset dengan pencarian web sedang dimatikan.", settings: true };
+    return { reason: "Pencarian web tidak memberi sumber untuk caption ini.", settings: false };
+  });
+
+  /** "Pakai" on the suggested work: saved as Identitas karya; the data comes with the next caption. */
+  async function useWorkGuess() {
+    if (!(await panel.useWorkGuess())) {
+      toast.error(panel.identityMessage || "Identitas gagal disimpan. Coba lagi.");
+      return;
+    }
+    await onRefresh?.();
+    toast.success("Identitas karya disimpan", { description: "Tekan \"Buat 3 pilihan baru\" agar data karyanya dicari." });
+  }
 
   let copied = $state(false);
   async function copyCaption() {
     if (!currentCaption) return;
-    try {
-      await navigator.clipboard.writeText(currentCaption.renderedContent);
+    if (await copyText(currentCaption.renderedContent)) {
       copied = true;
       setTimeout(() => (copied = false), 2500);
-    } catch {
-      // Clipboard access can be blocked; the caption stays visible to copy by hand.
+    } else {
+      // The caption is on screen right below: say so instead of leaving the button silent.
+      toast.error("Caption tidak bisa disalin otomatis", { description: "Browser menolak akses clipboard. Tekan lama teks caption di bawah, pilih semua, lalu salin." });
     }
   }
 
@@ -168,6 +207,24 @@
 </script>
 
 <div class="editor-stack">
+  {#if firstChoice}
+    <section class="editor-card" aria-labelledby="caption-first-heading" data-testid="caption-first-choice">
+      <div class="editor-card__head">
+        <div>
+          <h2 id="caption-first-heading">Pilih caption pertama</h2>
+          <p class="text-muted-foreground mt-1 text-xs">AI menulis {firstChoice.variants.length} pilihan dan memakai Pilihan {(firstChoice.chosenIndex ?? 0) + 1} untuk sementara. Pakai yang lain, atau tetap dengan yang ini.</p>
+        </div>
+      </div>
+      <ol class="grid gap-3" aria-label="Pilihan caption pertama">
+        {#each firstChoice.variants as variant, index (index)}
+          {@const current = index === firstChoice.chosenIndex}
+          <li><CaptionVariantCard {variant} {index} {current} currentNote={autoPick?.reason ?? ""} choosing={panel.choosingIndex === index} disabled={panel.choosingIndex !== null}
+            onChoose={(keep) => (current ? markFirstCaptionReviewed(firstChoice.id) : panel.choose(index, afterChoose, keep))} /></li>
+        {/each}
+      </ol>
+    </section>
+  {/if}
+
   <section class="editor-card" aria-labelledby="caption-engine-heading">
     <div class="editor-card__head">
       <div>
@@ -184,7 +241,7 @@
 
     <div class="grid gap-2">
       <span id="caption-mode-label" class="text-sm font-medium">Mode</span>
-      <div class="seg" role="group" aria-labelledby="caption-mode-label" data-testid="caption-mode">
+      <div class="seg caption-modes" role="group" aria-labelledby="caption-mode-label" data-testid="caption-mode">
         {#each CAPTION_MODE_IDS as id (id)}
           <button type="button" aria-pressed={panel.mode === id} disabled={panel.generating} onclick={() => panel.pickMode(id)}>{CAPTION_MODES[id].label}</button>
         {/each}
@@ -329,7 +386,7 @@
       {:else}
         <p class="caption-text caption-text--full">{currentCaption.renderedContent}</p>
       {/if}
-      {#if otherOptions.length && !editing}
+      {#if otherOptions.length && !editing && !firstChoice}
         <details class="details-card group">
           <summary><Icon name="chevron-right" size={15} class="transition-transform group-open:rotate-90" />Pilihan lain dari pembuatan terakhir ({otherOptions.length})</summary>
           <ol class="grid gap-3 px-3 pb-3">
@@ -362,6 +419,40 @@
             </div>
           {/each}
         </dl>
+        {#if factsNote}
+          <div class="text-muted-foreground grid gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed" role="note" data-testid="facts-note">
+            <p>
+              Caption ini ditulis tanpa sumber, jadi data karyanya kosong. {factsNote.reason}
+              {#if factsNote.settings}{#if canConfigureAi}<a class="text-foreground underline underline-offset-4" href="/settings#ai-web-search">Atur di Pengaturan</a>.{:else}App Admin mengaturnya di Pengaturan.{/if}{/if}
+              {#if identityLine}Identitas karya: {identityLine}. Datanya dicari saat caption dibuat lagi ("Buat 3 pilihan baru"); bila tetap kosong, judul itu tidak ditemukan di MyAnimeList.{:else}Cara lain: isi Identitas karya di Opsi lain (judul dan jenisnya), lalu buat caption lagi.{/if}
+            </p>
+            <!-- The AI's reading of which work this is: a suggestion to take, never filled in by itself. -->
+            {#if !identityLine}
+              {#if panel.workGuess}
+                {@const guess = panel.workGuess}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="work-guess">
+                  <p class="min-w-0 flex-1 basis-56">
+                    Saran identitas karya: <strong class="text-foreground">{guess.confirmed?.title || guess.title}</strong> · {identityTypeLabel[guess.entityType] || guess.entityType}.
+                    {#if guess.confirmed}
+                      {guess.confirmed.source}{[guess.confirmed.studio, guess.confirmed.release].some(Boolean) ? `: ${[guess.confirmed.studio, guess.confirmed.release].filter(Boolean).join(", ")}` : " mengenal judul ini"}.
+                      {#if guess.confirmed.url}<a class="text-foreground underline underline-offset-4" href={guess.confirmed.url} target="_blank" rel="noreferrer">Lihat</a>{/if}
+                    {:else}
+                      Belum dikonfirmasi MyAnimeList, cek judulnya dulu.
+                    {/if}
+                  </p>
+                  <Button variant="outline" size="sm" data-testid="work-guess-use" disabled={panel.identitySaving || panel.generating} onclick={useWorkGuess}>{panel.identitySaving ? "Menyimpan…" : "Pakai"}</Button>
+                </div>
+              {:else}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <Button variant="outline" size="sm" data-testid="work-guess-find" disabled={panel.workGuessBusy} onclick={() => panel.guessWork()}>
+                    {#if panel.workGuessBusy}<Icon name="loader" class="animate-spin" /><span>Mencari…</span>{:else}<Icon name="search" /><span>Cari karyanya</span>{/if}
+                  </Button>
+                  <p class="min-w-0 flex-1 basis-56" role="status">{panel.workGuessMessage || "AI membaca post dan caption ini, lalu menyarankan Identitas karyanya."}</p>
+                </div>
+              {/if}
+            {/if}
+          </div>
+        {/if}
         {#if captionMeta.copyrightSuggestions?.length}
           <div class="grid gap-2">
             <span class="text-sm font-medium">Saran hak cipta (belum ada sumber, cek dulu sebelum dipakai)</span>
@@ -392,18 +483,20 @@
 
 <style>
   /* Cards of the panel; in the editor's Caption task StudioShell lays them flat (no card in a card). */
+  /* A narrow panel (the editor at tablet width): "Ikuti referensi" takes two lines instead of being cut. */
+  .caption-modes button { padding-inline: .4rem; line-height: 1.15; text-align: center; white-space: normal; }
   .caption-text { color: var(--foreground); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); }
+  .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
   .editor-stack { display: grid; min-width: 0; gap: 1rem; }
-  .editor-card { display: grid; min-width: 0; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+  .editor-card { display: grid; min-width: 0; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
   .editor-card__head h2 { color: var(--foreground); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
   .editor-card__foot { display: flex; justify-content: flex-end; }
   @media (max-width: 640px) { .editor-card { padding: 1rem; } }
 
   .fact-list { display: grid; gap: .35rem; }
-  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: .65rem; background: var(--muted); }
-  .fact-row dt { color: var(--muted-foreground); font-size: .75rem; font-weight: 650; }
+  .fact-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .55rem .75rem; border-radius: calc(var(--radius) * .8); background: var(--muted); }
+  .fact-row dt { color: color-mix(in oklab, var(--muted-foreground) 80%, var(--foreground)); font-size: .75rem; font-weight: 650; }
   .fact-row dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; min-width: 0; }
   .fact-value { min-width: 0; color: var(--foreground); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
   .fact-origin { flex-shrink: 0; font-size: .75rem; font-weight: 650; }
@@ -414,7 +507,7 @@
   .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--foreground); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
 
-  .details-card { border: 1px solid var(--border); border-radius: .75rem; }
+  .details-card { border: 1px solid var(--border); border-radius: var(--radius); }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
   .details-card > summary::-webkit-details-marker { display: none; }
   /* Opsi lain: the summary line names what is set in it, so the folded card still says so. */

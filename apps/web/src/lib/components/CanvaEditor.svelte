@@ -50,6 +50,8 @@
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layersReelCard, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
+  import HexColorControl from "./HexColorControl.svelte";
+  import TemplateGallery from "./TemplateGallery.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { sourceRequest } from "$lib/source-suggestion";
@@ -548,6 +550,14 @@
   $: presetSample = { headline: config.headline || "", category: config.category || "", source: config.source || "", imageUrl: presetImage ? `/api/storage/${presetImage.storageKey}` : undefined };
   $: frequentIds = frequentTemplateIds(templateUsage);
   $: visiblePresets = orderByUsage(presets.filter((p) => !knowsEnabled || config.layoutStyle === p.layoutStyle || enabledTemplateIds.has(presetTemplateId(p) || "")), (p) => presetTemplateId(p), templateUsage);
+  // The Template panel (TemplateGallery): builder designs for reels and the built-in templates as one list.
+  type GalleryItem = { id: string; name: string; desc?: string; layer?: { id: string; name: string; doc: LayerDoc }; preset?: any };
+  let galleryItems: GalleryItem[] = [];
+  $: galleryItems = [
+    ...reelLayerTemplates.map((template): GalleryItem => ({ id: `layer:${template.id}`, name: template.name, desc: "Desain dari template builder", layer: template })),
+    ...visiblePresets.map((preset): GalleryItem => ({ id: presetTemplateId(preset) || preset.id, name: preset.name, desc: preset.desc, preset })),
+  ];
+  $: galleryActive = layersReel ? `layer:${config.layerTemplateId || ""}` : (() => { const preset = visiblePresets.find((p) => config.layoutStyle === p.layoutStyle && isActivePreset(p)); return preset ? presetTemplateId(preset) || preset.id : ""; })();
   $: activePresetName = isLayersReel(config.layoutStyle) ? config.layerTemplateName || "Template buatan"
     : presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
   // Template builder designs for reels: 9:16 ones; the video goes in their video layer (or fills the canvas).
@@ -567,8 +577,8 @@
     config = { ...config, layoutStyle: LAYERS_REEL_STYLE, variantId: "classic", layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc, aspectRatio: "9:16", width: size.width, height: size.height };
     triggerAutoSave();
     toast(`Template diganti ke ${template.name}`, {
-      description: "Judul, kategori, sumber, dan media tetap.",
-      action: { label: "Kembalikan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+      description: "Teks dan media tetap tersimpan. Gaya mengikuti template baru.",
+      action: { label: "Urungkan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
     });
   }
   async function refreshLayersReel() {
@@ -601,6 +611,11 @@
   });
   async function resetLayersReel() {
     if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Judul, kategori, sumber, dan media tetap.", confirmLabel: "Kembalikan" }))) return;
+    await refreshLayersReel();
+  }
+  /** "Pakai versi terbaru template": asks first when this content has its own edits of the design. */
+  async function useLatestLayersReel() {
+    if (config.layerDocEdited && !(await confirmAction({ title: "Pakai versi terbaru template?", description: "Desain konten ini diganti dengan versi template yang sekarang. Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini hilang. Judul, kategori, sumber, dan media tetap.", confirmLabel: "Pakai versi terbaru" }))) return;
     await refreshLayersReel();
   }
   function exportDetailLabel(crf: number) {
@@ -643,6 +658,8 @@
   let cwLive: Record<string, number> = {};
   $: cw = { ...config, ...cwLive };
   $: isClassicWhite = config.layoutStyle === "mokultur-white";
+  // Classic White and the four news reels: drawn by the news overlay, with the general Logo, Badge and Footer controls.
+  $: isNewsFamily = !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle);
   // --- Potong video in Classic White (12 Nov 2026): the kept part of the source video. The preview
   // plays only that part, the timeline under it drags its ends, the render cuts the same seconds.
   $: classicRange = isClassicWhite && isVideo && classicDuration > 0 ? videoTrimRange(config, classicDuration) : null;
@@ -747,12 +764,13 @@
     const before = { config: JSON.parse(JSON.stringify(config)), templateId: activeTemplateId };
     applyPresetNow(preset);
     toast(`Template diganti ke ${preset.name}`, {
-      description: "Judul, kategori, sumber, dan media tetap.",
-      action: { label: "Kembalikan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+      description: "Teks dan media tetap tersimpan. Gaya mengikuti template baru.",
+      action: { label: "Urungkan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
     });
   }
   function applyPresetNow(preset: typeof presets[0]) {
-    activeTemplateId = (preset as any).templateId || templateIdForSlug((preset as any).layoutStyle) || activeTemplateId;
+    // The same lookup the gallery uses: the news reels' layoutStyle is not their slug.
+    activeTemplateId = presetTemplateId(preset) || activeTemplateId;
     if (isReelsCard(preset.layoutStyle)) {
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
       config = { ...config, ...REELS_CARD_DEFAULTS, ...stored,
@@ -1007,7 +1025,8 @@
   /** Keys on the editor (not in a field or a dialog): Ctrl+Z / Ctrl+Shift+Z undo / redo the design. */
   function onEditorKey(event: KeyboardEvent) {
     // Playback: Space or K, the arrows, J and L, Home ($lib/editor-keys). Not over a dialog.
-    const playback = playbackKey(event, keyTargetOf(event.target));
+    // A key something already used (an arrow that nudged the selected element) is not a playback key too.
+    const playback = event.defaultPrevented ? null : playbackKey(event, keyTargetOf(event.target));
     if (playback && !document.querySelector("[role='dialog'], [role='alertdialog']")) {
       const stage = document.querySelector(".canva-preview-panel");
       if (stage && applyPlaybackKey(stage, playback)) { event.preventDefault(); return; }
@@ -1158,20 +1177,6 @@
   bind:element={studioElement}
   previewClass="canva-preview-panel"
 >
-  <svelte:fragment slot="format">
-    <div class="seg" role="group" aria-label="Rasio video">
-      {#each aspectOptions as option}
-        <button
-          type="button"
-          aria-pressed={config.aspectRatio === option.value}
-          disabled={!aspectAllowed.includes(option.value)}
-          title={aspectAllowed.includes(option.value) ? option.hint : `Template ini hanya ${aspectAllowed.join(" atau ")}`}
-          on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
-        >{option.value}</button>
-      {/each}
-    </div>
-  </svelte:fragment>
-
   <svelte:fragment slot="status">
     {#if isSaving}
       <span class="studio-save" data-state="saving" aria-live="polite">Menyimpan…</span>
@@ -1198,6 +1203,9 @@
         {/if}
         {#if !isReelsDesign(config.layoutStyle) && !layersReel}
           <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
+        {/if}
+        {#if isClassicWhite}
+          <button type="button" role="menuitem" title="Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal" disabled={!classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0))} on:click={() => { config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) }; triggerAutoSave(); }}><Icon name="refresh" size={16} />Kembalikan posisi elemen</button>
         {/if}
         {#if renderedCoverAsset}
           <a role="menuitem" href="/api/storage/{renderedCoverAsset.storageKey}?download=1&filename={encodeURIComponent(renderedCoverAsset.originalFilename || 'cover.jpg')}" download={renderedCoverAsset.originalFilename || "cover.jpg"}><Icon name="image" size={16} />Unduh cover<small>JPEG</small></a>
@@ -1239,37 +1247,18 @@
     {#if activeToolTab === "presets"}
       <div class="ins-stack">
         <div class="ins-section">
-          {#if reelLayerTemplates.length}
-            <div class="ins-heading"><h3>Template buatan</h3><span class="text-muted-foreground text-xs">{reelLayerTemplates.length} pilihan</span></div>
-            <div class="preset-grid">
-              {#each reelLayerTemplates as template (template.id)}
-                {@const active = layersReel && config.layerTemplateId === template.id}
-                <button type="button" class="preset-card" aria-pressed={active} aria-label={`Pakai template ${template.name}`} on:click={() => applyLayerReel(template)}>
-                  <span class="preset-card__art" aria-hidden="true" inert><LayerTemplatePreview doc={template.doc} baseWidth={150} /></span>
-                  <span class="preset-card__name"><strong>{template.name}</strong>{#if active}<span class="text-xs font-semibold">Dipakai</span>{/if}</span>
-                  <small class="preset-card__desc">Desain dari template builder</small>
-                </button>
-              {/each}
-            </div>
-          {/if}
-          <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{presets.length} pilihan</span></div>
-          <p class="text-muted-foreground text-xs">Pratinjau memakai judul dan gambarmu. Ganti template kapan saja; judul, kategori, sumber, dan media tetap.</p>
-          <div class="preset-grid">
-            {#each visiblePresets as p}
-              {@const tpl = templates.find((t) => t.id === presetTemplateId(p))}
-              <button type="button" class="preset-card" aria-pressed={isActivePreset(p)} aria-label={`Pakai template ${p.name}`} on:click={() => applyPreset(p)}>
-                <span class="preset-card__art" aria-hidden="true" inert>
-                  {#if tpl}
-                    <TemplatePreview template={tpl} baseWidth={150} sample={presetSample} />
-                  {:else}
-                    <span class="preset-icon"><Icon name={p.icon} size={20} /></span>
-                  {/if}
-                </span>
-                <span class="preset-card__name"><strong>{p.name}</strong>{#if isActivePreset(p)}<span class="text-xs font-semibold">Dipakai</span>{:else if frequentIds.includes(presetTemplateId(p) || "")}<span class="text-muted-foreground text-xs">Sering dipakai</span>{/if}</span>
-                <small class="preset-card__desc">{p.desc}</small>
-              </button>
-            {/each}
-          </div>
+          <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{galleryItems.length} template</span></div>
+          <p class="text-muted-foreground text-xs">Contoh memakai judul dan gambarmu. Mengganti template menyimpan teks dan media; gaya mengikuti template baru.</p>
+          <TemplateGallery items={galleryItems} activeId={galleryActive} {frequentIds} ratio="9 / 16" onPick={(item) => item.layer ? applyLayerReel(item.layer) : item.preset && applyPreset(item.preset)}>
+            {#snippet art(item)}
+              {#if item.layer}
+                <LayerTemplatePreview doc={item.layer.doc} baseWidth={150} />
+              {:else}
+                {@const tpl = templates.find((t) => t.id === presetTemplateId(item.preset))}
+                {#if tpl}<TemplatePreview template={tpl} baseWidth={150} sample={presetSample} />{:else}<span class="preset-icon"><Icon name={item.preset.icon} size={20} /></span>{/if}
+              {/if}
+            {/snippet}
+          </TemplateGallery>
         </div>
       </div>
 
@@ -1289,7 +1278,7 @@
         {:else}
         {#if isReelsCard(config.layoutStyle)}
           <!-- Reels Card: the editorial card, or a post from X as the card (the video stays behind it). -->
-          <section class="ins-section" data-task="judul kartu" on:focusin={() => reelsCardSelection.set("card")}>
+          <section class="ins-section" data-task="kartu" on:focusin={() => reelsCardSelection.set("card")}>
             <div class="ins-heading"><h3>Gaya kartu</h3></div>
             <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Gaya kartu">
               {#each [{ id: "editorial", label: "Editorial", hint: "Badge, judul, sumber, footer" }, { id: "tweet", label: "Tweet", hint: "Post asli dari X" }] as option (option.id)}
@@ -1365,6 +1354,10 @@
           <details class="ins-details" data-task="judul" data-task-adv hidden={layersReel}>
             <summary>Lanjutan</summary>
             <div>
+              {#if !isTweetCardStyle}
+                <!-- Hitam, Putih and Neon sit beside the title field; any other colour is chosen here. -->
+                <HexColorControl label="Warna judul lain" value={config.headlineColor || "#000000"} on:change={(e) => { config.headlineColor = e.detail; triggerAutoSave(); }} />
+              {/if}
               <label class="ins-label">
                 <span class="ins-label-row"><span>Jarak baris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span></span>
                 <input type="range" min="0.85" max="1.60" step="0.02" bind:value={config.headlineLineHeight} on:input={triggerAutoSave} class="{ui.range}" />
@@ -1379,13 +1372,16 @@
 
         {#if !isTweetCardStyle}
         <!-- Kategori and Sumber also show under Judul: the three texts changed on almost every reel (206 of 228 edits in a month) are one panel. -->
-        <section class="ins-section" data-task="kategori judul" on:focusin={() => selectClassic("badge")}>
+        <section class="ins-section" data-task="kategori" on:focusin={() => selectClassic("badge")}>
           <div class="ins-heading">
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
           </div>
           <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder={`Contoh: ${brandCategory(liveBrand, "Anime")}`} class="{ui.input} font-semibold" />
-          <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Kategori → Opsi lanjutan.</p>
+          <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Opsi lanjutan.</p>
+          {#if isNewsFamily}
+            <label class="ins-check"><input type="checkbox" checked={config.showCategory !== false} on:change={(e) => { config.showCategory = e.currentTarget.checked; triggerAutoSave(); }} />Tampilkan badge</label>
+          {/if}
         </section>
 
         <section class="ins-section" data-task="teks" on:focusin={() => selectClassic("headline")}>
@@ -1407,15 +1403,15 @@
           </section>
         {/if}
 
-        <section class="ins-section" data-task="sumber judul" on:focusin={() => selectClassic("source")}>
+        <section class="ins-section" data-task="sumber" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
-          <label class="ins-label">Sumber / hak cipta
+          <label class="ins-label">Sumber / kredit
             <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" data-testid="output-source" />
           </label>
           {#if sourceCredit && config.source !== sourceCredit}
             <!-- From the imported post (the account the video came from): a suggestion, never written by itself. -->
             <p class="text-muted-foreground text-xs">Saran dari post: <span class="text-foreground font-medium">{sourceCredit}</span>
-              <button type="button" class="text-primary font-medium underline-offset-2 hover:underline" on:click={() => { config.source = sourceCredit; triggerAutoSave(); }}>Pakai</button></p>
+              <button type="button" class="text-primary -my-2.5 inline-flex min-h-9 items-center px-1 font-medium underline-offset-2 hover:underline" on:click={() => { config.source = sourceCredit; triggerAutoSave(); }}>Pakai</button></p>
           {/if}
           {#if isClassicWhite}
             <label class="ins-label">
@@ -1555,7 +1551,7 @@
           <section class="ins-section" data-task="media" data-task-adv>
             <div class="ins-heading"><h3>Desain</h3></div>
             <p class="text-muted-foreground text-xs">Desain dari template buatan “{config.layerTemplateName || "Template buatan"}”{config.layerDocEdited ? ", sudah diubah untuk konten ini" : ""}. Posisi, ukuran, font, warna, dan kaca diatur di Tata letak. Video mengisi kotak Video di template.</p>
-            {#if layersReelOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={refreshLayersReel}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
+            {#if layersReelOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={useLatestLayersReel}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layersReelSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layersReelSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
             {#each [["mediaFocusX", "Fokus video horizontal"], ["mediaFocusY", "Fokus video vertikal"]] as [key, label] (key)}
               <label class="ins-label">
@@ -1614,15 +1610,9 @@
             </section>
           {/each}
         {/if}
-        {#if !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle)}
+        {#if isNewsFamily}
           {#if isClassicWhite}
-            <section class="ins-section">
-              <div class="ins-heading">
-                <h3>Posisi elemen</h3>
-                <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal" disabled={!classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0))} on:click={() => { config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) }; triggerAutoSave(); }}><Icon name="refresh" size={13} />Kembalikan posisi</button>
-              </div>
-              <p class="text-muted-foreground text-xs">Geser logo, video, badge, judul, sumber, dan footer langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil. Panah menggeser 10 px, Alt + panah 1 px.</p>
-            </section>
+            <!-- "Kembalikan posisi elemen" is in the studio menu (⋯): it concerns every part, not one task. -->
           {/if}
           <section class="ins-section" data-task="media" data-task-adv on:focusin={() => selectClassic("media")}>
             <div class="ins-heading">
@@ -1669,8 +1659,8 @@
                 {#each colorPalette as col}
                   <button type="button" class="swatch" aria-label={col.name} aria-pressed={config.categoryBg === col.hex} title={col.name} on:click={() => { config.categoryBg = col.hex; triggerAutoSave(); }}><span style:background={col.hex}></span></button>
                 {/each}
-                <input type="color" class="swatch-input" aria-label="Warna latar badge lain" bind:value={config.categoryBg} on:input={triggerAutoSave} />
               </div>
+              <HexColorControl label="Warna latar lain" value={config.categoryBg || "#F1FF32"} on:change={(e) => { config.categoryBg = e.detail; triggerAutoSave(); }} />
             </div>
             <div class="ins-label">
               <span id="reels-badge-text">Warna teks</span>
@@ -1693,8 +1683,8 @@
                 {#each ["#0F172A", "#111827", "#1E293B", "#312E81", "#3F1D2E"] as cardColor}
                   <button type="button" class="swatch" aria-label={`Warna kartu ${cardColor}`} aria-pressed={config.cardBg === cardColor} on:click={() => { config.cardBg = cardColor; triggerAutoSave(); }}><span style:background={cardColor}></span></button>
                 {/each}
-                <input type="color" class="swatch-input" bind:value={config.cardBg} aria-label="Warna kartu editorial lain" on:input={triggerAutoSave} />
               </div>
+              <HexColorControl label="Warna kartu lain" value={config.cardBg || "#0F172A"} on:change={(e) => { config.cardBg = e.detail; triggerAutoSave(); }} />
               <label class="ins-label">
                 <span class="ins-label-row"><span>Posisi vertikal kartu</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.cardOffsetY || 0)}px</span></span>
                 <input type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="{ui.range}" />
@@ -1706,7 +1696,7 @@
           <section class="ins-section" on:focusin={() => selectClassic("logo")}>
             <div class="ins-heading"><h3>Logo</h3></div>
             <div class="grid gap-3" data-task="logo">
-              <label class="ins-label">Logo atas
+              <label class="ins-label">Pilihan logo
                 <select class="{ui.select}" bind:value={config.logoType} on:change={triggerAutoSave}>
                   <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
                   <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
@@ -1802,8 +1792,8 @@
         {/if}
 
         {#if !isReelsCard(config.layoutStyle) && !isHighlight(config.layoutStyle)}
-          <details class="ins-details">
-            <summary>Lanjutan · kualitas ekspor</summary>
+          <details class="ins-details" data-task="ekspor" open>
+            <summary>Kualitas ekspor</summary>
             <div>
               <label class="ins-label">Kecepatan encoding
                 <select bind:value={config.exportQuality.preset} on:change={triggerAutoSave} class="{ui.select}">
@@ -1827,19 +1817,10 @@
   </svelte:fragment>
 
   <svelte:fragment slot="preview">
-    <div class="reels-preview-heading">
-      {#if renderState === "rendered"}
-        <span class="render-chip" data-state="rendered" title={`Render siap · ${renderFormat}`}><Icon name="check-circle" size={14} />Render siap</span>
-      {:else if renderState === "stale"}
-        <span class="render-chip" data-state="stale" title="Desain berubah sejak render terakhir"><Icon name="refresh" size={14} />Perlu render ulang</span>
-      {:else if renderState === "rendering"}
-        <span class="render-chip" data-state="rendering">Merender…</span>
-      {:else if renderState === "failed"}
-        <span class="render-chip" data-state="failed">Render gagal</span>
-      {:else}
-        <span class="reels-preview-dimensions">{dimensionLabel}</span>
-      {/if}
-      <div class="reels-preview-tools">
+    <!-- The tools float beside the canvas when it leaves room (data-preview-float: from 52 px a side,
+         as a column of icons): the frame and its guides at the start, the render state and zoom at the end. -->
+    <div class="reels-preview-heading" data-preview-float="52">
+      <div class="reels-preview-tools reels-preview-tools--start">
         <!-- The frame right on the preview when the template renders more than one (e.g. Kutipan + Gambar 9:16 · 4:5). -->
         {#if aspectAllowed.length > 1}
           <div class="seg reels-preview-ratio" role="group" aria-label="Rasio video di preview">
@@ -1855,25 +1836,28 @@
           {#if showSafeZone}
             <div class="seg reels-preview-zone" role="group" aria-label="Area aman untuk">
               {#each ["instagram", "tiktok"] as const as platform (platform)}
-                <button type="button" aria-pressed={$safeZonePlatform === platform} title={SAFE_ZONES[platform].estimate ? "Perkiraan: TikTok tidak menerbitkan angka tetap untuk posting biasa" : "Area yang ditutup tombol dan caption Instagram"} on:click={() => chooseSafeZone(platform)}>{SAFE_ZONES[platform].label}</button>
+                <button type="button" aria-pressed={$safeZonePlatform === platform} aria-label={SAFE_ZONES[platform].label} title={SAFE_ZONES[platform].estimate ? "Perkiraan: TikTok tidak menerbitkan angka tetap untuk posting biasa" : "Area yang ditutup tombol dan caption Instagram"} on:click={() => chooseSafeZone(platform)}><span class="reels-zone-name">{SAFE_ZONES[platform].label}</span><span class="reels-zone-short" aria-hidden="true">{platform === "instagram" ? "IG" : "TT"}</span></button>
               {/each}
             </div>
           {/if}
+        {/if}
+      </div>
+      <div class="reels-preview-tools">
+        {#if renderState === "rendered"}
+          <span class="render-chip" data-state="rendered" title={`Render siap · ${renderFormat}`}><Icon name="check-circle" size={14} /><span>Render siap</span></span>
+        {:else if renderState === "stale"}
+          <span class="render-chip" data-state="stale" title="Desain berubah sejak render terakhir"><Icon name="refresh" size={14} /><span>Perlu render ulang</span></span>
+        {:else if renderState === "rendering"}
+          <span class="render-chip" data-state="rendering" title="Merender…"><Icon name="loader" size={14} /><span>Merender…</span></span>
+        {:else if renderState === "failed"}
+          <span class="render-chip" data-state="failed" title="Render gagal"><Icon name="x-circle" size={14} /><span>Render gagal</span></span>
+        {:else}
+          <span class="reels-preview-dimensions">{dimensionLabel}</span>
         {/if}
         <ZoomControl />
       </div>
     </div>
 
-    {#if isVideo && currentAsset && !layersReel && !isCleanReel(config.layoutStyle) && !isReelsCard(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && config.layoutStyle !== "mokultur-white"}
-      <div class="reels-play-row">
-        <button type="button" on:click={togglePlayVideo} class="{buttonVariants({ variant: "outline", size: "sm" })}">
-          <Icon name={isPlaying ? "pause" : "play"} size={14} />
-          <span>{isPlaying ? 'Pause' : 'Putar Video'}</span>
-        </button>
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted} title={$previewMuted ? "Suara mati · klik untuk menyalakan" : "Suara nyala · klik untuk mematikan"} on:click={() => previewMuted.update(m => !m)}><Icon name={$previewMuted ? "volume-off" : "volume"} size={14} /></button>
-        <span class="text-muted-foreground text-xs tabular-nums">{currentAsset.duration ? `${Math.round(currentAsset.duration)} dtk · ` : ''}{currentAsset.width}×{currentAsset.height}</span>
-      </div>
-    {/if}
 
 
         {#if isReelsCard(config.layoutStyle)}
@@ -1942,12 +1926,17 @@
                 <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video
+                  bind:this={videoEl}
                   src={playableVideoSrc(currentAsset)}
                   class="w-full h-full object-cover"
-                  muted
                   playsinline
+                  controls={false}
                   loop
-                  autoplay
+                  on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
+                  on:timeupdate={onClassicTime}
+                  on:seeked={() => classicTime = videoEl?.currentTime || 0}
+                  on:play={() => (isPlaying = true)}
+                  on:pause={() => (isPlaying = false)}
                 ></video>
               {:else}
                 <img
@@ -2022,6 +2011,9 @@
                   playsinline
                   controls={false}
                   loop
+                  on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
+                  on:timeupdate={onClassicTime}
+                  on:seeked={() => classicTime = videoEl?.currentTime || 0}
                   on:play={() => (isPlaying = true)}
                   on:pause={() => (isPlaying = false)}
                 ></video>
@@ -2084,7 +2076,7 @@
           >
             <!-- Category Pills in #F1FF32 (Pill Standar, Bersih Tanpa Shadow / Bukan Italic) -->
             <div class="flex items-center justify-center flex-wrap" data-cw-part="badge" style="gap: {8 / 3}px; {cwShift('badge', cw)}">
-              {#each (cw.category || "BERITA KULTUR").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : cw.category || "BERITA KULTUR").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-bold inline-block"
@@ -2165,7 +2157,7 @@
           <!-- Bottom Breaking News Bar -->
           <div class="absolute bottom-4 left-3 right-3 z-20 flex flex-col">
             <div class="self-start flex items-center gap-1 flex-wrap z-10 -mb-[1px]">
-              {#each (config.category || "BREAKING NEWS").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-t-lg font-black uppercase tracking-wider inline-block leading-none transition-all"
@@ -2206,7 +2198,7 @@
           <!-- Split View Top Bar -->
           <div class="absolute top-5 left-[13px] right-[13px] z-20 flex items-center justify-between pointer-events-none">
             <div class="flex items-center gap-1 flex-wrap">
-              {#each (config.category || "PERSPEKTIF").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-black uppercase tracking-wider inline-block leading-none transition-all"
@@ -2293,7 +2285,7 @@
             style="bottom: {config.footerType !== 'none' ? '36px' : '16px'};"
           >
             <div class="flex items-center gap-1 flex-wrap">
-              {#each (config.category || "CINEMATIC").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-black uppercase tracking-wider shadow-lg inline-block leading-none transition-all"
@@ -2349,7 +2341,7 @@
           <div class="absolute top-4 left-3 right-3 z-20 space-y-2 pointer-events-none">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1 flex-wrap">
-                {#each (config.category || "HEADLINE").split(/[,/]/) as cat}
+                {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
                   {#if cat.trim()}
                     <span
                       class="rounded-full font-black uppercase tracking-wider shadow-md inline-block leading-none transition-all"
@@ -2418,7 +2410,8 @@
         <!-- 4. Instagram Reels safe zone ("Ruler caption") -->
         {#if showSafeZone && config.aspectRatio === "9:16"}<SafeZoneOverlay />{/if}
       </ScaledPreview>
-      {#if config.layoutStyle === 'mokultur-white' && isVideo && currentAsset}
+      <!-- Pop culture reels draw their video inside the design's own document: nothing to play from here. -->
+      {#if isVideo && currentAsset && !isPopCultureReel(config.layoutStyle)}
         <PlaybackBar class="classic-scrubber" playing={isPlaying} time={classicTime} min={classicRange?.start ?? 0} duration={classicRange?.end || classicDuration || 1}
           shownTime={Math.max(0, classicTime - (classicRange?.start ?? 0))} shownDuration={classicRange?.duration ?? classicDuration} seekDisabled={!classicDuration}
           pending={classicDuration > 0 ? "" : "Memuat video…"} onToggle={togglePlayVideo} onSeek={seekClassic}>
@@ -2457,9 +2450,25 @@
 <style>
   .reels-preview-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; container-type: inline-size; }
   .reels-preview-heading :global(.render-chip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .reels-preview-dimensions { color: var(--muted-foreground); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .reels-preview-dimensions { color: color-mix(in oklab, var(--muted-foreground) 80%, var(--foreground)); font-size: .75rem; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
   /* The tools go to a second line when they do not fit (a phone with the ruler's guide choice open). */
   .reels-preview-tools { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
+  .reels-preview-tools--start { justify-content: flex-start; }
+  .reels-zone-short { display: none; }
+  /* Beside the canvas with little room: one column of icons a side. The state chip keeps its icon
+     and colour, the ruler its icon, the guide choice two letters; every name stays in the title. */
+  :global([data-tools-float="narrow"]) .reels-preview-tools { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .375rem; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools--start { align-items: flex-start; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg) { grid-auto-flow: row; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg button + button) { border-top: 1px solid var(--border); border-left: 0; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg button) { padding-inline: .3rem; }
+  :global([data-tools-float="narrow"]) .reels-preview-dimensions,
+  :global([data-tools-float="narrow"]) .reels-zone-name,
+  :global([data-tools-float="narrow"]) .reels-ruler span,
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip > span) { display: none; }
+  :global([data-tools-float="narrow"]) .reels-zone-short { display: inline; }
+  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2rem; min-height: 2rem; justify-content: center; padding: 0; overflow: visible; }
+  @media (max-width: 767px) { :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2.75rem; min-height: 2.75rem; } }
   .title-styles { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
   .title-style { display: inline-flex; align-items: center; }
   .title-style-form { display: flex; gap: .375rem; margin-top: .5rem; }
@@ -2467,9 +2476,15 @@
   .reels-preview-zone button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; }
   /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
   .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
-  /* A narrow preview column keeps the header on one row: the ruler shows its icon only. */
-  @container (max-width: 389px) { .reels-ruler span { display: none; } }
-  .reels-play-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem; }
+  /* Phones: the preview's own controls are thumb-sized. */
+  @media (max-width: 767px) {
+    .reels-preview-ratio button, .reels-preview-zone button { min-width: 2.75rem; min-height: calc(2.75rem - 2px); }
+    .reels-preview-tools :global(.reels-ruler) { min-width: 2.75rem; height: 2.75rem; }
+    /* The ratio buttons already say the frame: without "1080 × 1920" the tools fit one row and the canvas gets the height. */
+    .reels-preview-dimensions { display: none; }
+  }
+  /* A narrow preview column keeps the header on one row: the ruler shows its icon only, the size is left out. */
+  @container (max-width: 389px) { .reels-ruler span, .reels-preview-dimensions { display: none; } }
   .preset-mini { position: relative; display: block; width: 1.5rem; height: 2.5rem; overflow: hidden; border-radius: .125rem; background: #404040; }
   .preset-mini__badge { position: absolute; top: .25rem; right: .375rem; left: .375rem; height: .25rem; background: #F1FF32; }
   .preset-mini__card { position: absolute; right: .125rem; bottom: .375rem; left: .125rem; height: .75rem; border-radius: .25rem; background: #fff; }
@@ -2485,7 +2500,6 @@
   /* Phones: one row of playback buttons and the scrubber; the time readout needs a wider screen. */
   @media (max-width: 767px) {
     .reels-ruler span { display: none; }
-    .reels-play-row,
     :global(.canva-preview-panel .playback-bar__time) { display: none; }
   }
 
@@ -2495,11 +2509,4 @@
     font-weight: 100 900;
     font-display: swap;
   }
-  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .75rem; }
-  .preset-card { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: .4rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
-  .preset-card:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
-  .preset-card[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
-  .preset-card__art { display: block; overflow: hidden; border-radius: .55rem; background: var(--muted); pointer-events: none; }
-  .preset-card__name { display: flex; align-items: center; justify-content: space-between; gap: .35rem; padding: 0 .15rem; font-size: .8125rem; }
-  .preset-card__desc { padding: 0 .15rem .15rem; color: var(--muted-foreground); font-size: .6875rem; line-height: 1.35; }
 </style>

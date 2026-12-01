@@ -18,10 +18,17 @@ export interface ReelsCardField {
   key: string; label: string; group: "Kartu" | "Logo" | "Badge" | "Judul" | "Subjudul" | "Kredit" | "Footer" | "Media";
   type: "number" | "color" | "select" | "checkbox";
   default: string | number | boolean; min?: number; max?: number; step?: number; options?: string[];
+  /** Option labels shown in the editor (same order as options). */
+  optionLabels?: string[];
+  /**
+   * Values that are valid but not offered: a brand kit sets them together with what they need (a
+   * custom logo, a footer text). The editor shows the one in use under this label and keeps it.
+   */
+  otherLabels?: Record<string, string>;
 }
 const number = (key: string, label: string, group: ReelsCardField["group"], value: number, min: number, max: number, step = 1): ReelsCardField => ({ key, label, group, type: "number", default: value, min, max, step });
 const color = (key: string, label: string, group: ReelsCardField["group"], value: string): ReelsCardField => ({ key, label, group, type: "color", default: value });
-const select = (key: string, label: string, group: ReelsCardField["group"], value: string, options: string[]): ReelsCardField => ({ key, label, group, type: "select", default: value, options });
+const select = (key: string, label: string, group: ReelsCardField["group"], value: string, options: string[], optionLabels?: string[], otherLabels?: Record<string, string>): ReelsCardField => ({ key, label, group, type: "select", default: value, options, ...(optionLabels ? { optionLabels } : {}), ...(otherLabels ? { otherLabels } : {}) });
 const visible = (key: string, label: string, group: ReelsCardField["group"], value = true): ReelsCardField => ({ key, label, group, type: "checkbox", default: value });
 const align = ["left", "center", "right"];
 const fonts = ["Inter", "Arial", "Georgia"];
@@ -32,9 +39,11 @@ export const REELS_CARD_FIELDS: ReelsCardField[] = [
   number("cardPadding", "Padding (px)", "Kartu", 26, 0, 100), number("cardRadius", "Radius (px)", "Kartu", 48, 0, 200),
   number("cardGap", "Jarak elemen (px)", "Kartu", 18, 0, 80), number("cardBorderWidth", "Tebal bingkai (px)", "Kartu", 0, 0, 12),
   color("cardBorderColor", "Warna bingkai", "Kartu", "#FFFFFF"), visible("cardShadow", "Bayangan", "Kartu", false),
-  number("logoWidth", "Lebar logo (px)", "Logo", 220, 40, 600), number("logoTop", "Jarak atas (px)", "Logo", 110, 0, 1700),
+  // The render always read these three; the editor had no control for them until 1 Dec 2026.
+  select("logoType", "Pilihan logo", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"], { custom: "Logo dari brand kit" }),
+  number("logoWidth", "Ukuran logo (px)", "Logo", 220, 40, 600), number("logoTop", "Jarak atas (px)", "Logo", 110, 0, 1700),
   number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500), number("logoOpacity", "Opasitas", "Logo", 1, 0, 1, .05),
-  visible("showBadges", "Tampilkan badge", "Badge"), select("badgeFont", "Font", "Badge", "Inter", fonts),
+  visible("showBadges", "Tampilkan badge", "Badge"), color("categoryBg", "Warna badge", "Badge", "#F1FF32"), color("categoryColor", "Warna teks badge", "Badge", "#000000"), select("badgeFont", "Font", "Badge", "Inter", fonts),
   number("badgeSize", "Ukuran (px)", "Badge", 22, 12, 60), number("badgeWeight", "Ketebalan", "Badge", 700, 100, 900, 100),
   number("badgeGap", "Jarak badge (px)", "Badge", 16, 0, 80), number("badgePadding", "Padding (px)", "Badge", 8, 0, 40),
   number("badgeRadius", "Radius (px)", "Badge", 8, 0, 50), select("badgeAlign", "Perataan", "Badge", "left", align),
@@ -46,6 +55,7 @@ export const REELS_CARD_FIELDS: ReelsCardField[] = [
   visible("showSource", "Tampilkan kredit", "Kredit"), select("sourceFont", "Font", "Kredit", "Inter", fonts),
   number("sourceSize", "Ukuran (px)", "Kredit", 18, 12, 50), number("sourceWeight", "Ketebalan", "Kredit", 700, 100, 900, 100),
   color("sourceColor", "Warna", "Kredit", "#000000"), select("sourceAlign", "Perataan", "Kredit", "left", align),
+  select("footerType", "Isi footer", "Footer", "official-socials", ["official-socials", "logo-single", "none"], ["Media sosial resmi", "Logo utama", "Tanpa footer"], { text: "Teks dari brand kit", custom: "Gambar dari brand kit" }),
   number("footerWidth", "Lebar (px)", "Footer", 330, 60, 800), number("footerOpacity", "Opasitas", "Footer", 1, 0, 1, .05),
   number("footerSize", "Ukuran teks (px)", "Footer", 18, 12, 50), color("footerColor", "Warna teks", "Footer", "#000000"),
   select("footerFont", "Font", "Footer", "Inter", fonts), select("footerAlign", "Posisi", "Footer", "right", align),
@@ -181,7 +191,7 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
     const v = c[f.key];
     if (f.type === "number" && (typeof v !== "number" || !Number.isFinite(v) || v < f.min! || v > f.max!)) return `${f.label}: nilai harus ${f.min}–${f.max}.`;
     if (f.type === "color" && (typeof v !== "string" || !/^#[\da-f]{6}$/i.test(v))) return `${f.label}: gunakan warna hex enam digit.`;
-    if (f.type === "select" && !f.options!.includes(v)) return `${f.label}: pilihan tidak valid.`;
+    if (f.type === "select" && !f.options!.includes(v) && !(f.otherLabels && Object.hasOwn(f.otherLabels, v))) return `${f.label}: pilihan tidak valid.`;
     if (f.type === "checkbox" && typeof v !== "boolean") return `${f.label}: nilai tidak valid.`;
   }
   for (const [key, min, max] of [["cardStartSeconds", 0, 180], ["headlineSize", 24, 140], ["headlineLineHeight", .8, 2], ["headlineLetterSpacing", -6, 10], ["mediaScale", .35, 2], ["mediaOffsetY", -1920, 1920], ["blurIntensity", 0, 40], ["logoScale", .1, 2], ["badgeScale", .35, 1.5], ["watermarkScale", .1, 2]] as const) {

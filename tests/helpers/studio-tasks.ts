@@ -4,13 +4,20 @@
  * its controls; the panel then shows only that task's blocks.
  */
 export async function openTask(page: any, name: string | RegExp) {
-  for (const container of [".studio-rail", ".studio-bottombar"]) {
+  for (const container of [".studio-rail", ".studio-mode", ".studio-bottombar"]) {
     const button = page.locator(container).getByRole("button", { name, exact: typeof name === "string" });
     if (await button.count() && await button.first().isVisible()) {
       await button.first().click();
       await page.waitForTimeout(150);
       return;
     }
+  }
+  // Phones: a task without a slot in the bottom bar is a tile under Semua.
+  const all = page.locator('.studio-bottombar [data-task-id="semua"]');
+  if (await all.count() && await all.isVisible()) {
+    if (!(await page.locator(".studio-all").isVisible())) { await all.click(); await page.waitForTimeout(150); }
+    const tile = page.locator(".studio-all").getByRole("button", { name, exact: typeof name === "string" });
+    if (await tile.count()) { await tile.first().click(); await page.waitForTimeout(150); return; }
   }
   throw new Error(`Editor task not found: ${name}`);
 }
@@ -61,10 +68,15 @@ async function revealTask(locator: any) {
   if (await target.isVisible().catch(() => true)) return;
   const page = target.page();
   if (!(await page.locator(".studio[data-task-filter]").count())) {
-    // The template view (no task filter): leave it through Lainnya, then look for the task.
-    const other = page.locator('.studio-rail [data-task-id="lainnya"], .studio-bottombar [data-task-id="lainnya"]');
-    if (!(await other.count())) return;
-    await other.first().evaluate((el: HTMLElement) => el.click());
+    // The template view (no task filter): leave it through a design task (Lainnya when the editor
+    // has one, else the first task that is not Template), then look for the control's own task.
+    const left = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll<HTMLElement>(".studio-rail [data-task-id], .studio-bottombar [data-task-id]")].filter((el) => el.offsetParent && !["semua", "caption"].includes(el.dataset.taskId || "") && !el.textContent?.trim().startsWith("Template"));
+      const pick = buttons.find((el) => el.dataset.taskId === "lainnya") || buttons[0];
+      pick?.click();
+      return Boolean(pick);
+    });
+    if (!left) return;
     await page.waitForTimeout(120);
     if (await target.isVisible().catch(() => false)) return;
   }
@@ -94,7 +106,7 @@ async function revealTask(locator: any) {
     return { id: marked?.dataset.task?.split(/\s+/)[0] || "lainnya", adv: Boolean(marked?.hasAttribute("data-task-adv")) };
   }, undefined, { timeout: 5000 });
   if (!owner) return;
-  for (const container of [".studio-rail", ".studio-bottombar"]) {
+  for (const container of [".studio-rail", ".studio-mode", ".studio-bottombar"]) {
     const button = page.locator(`${container} [data-task-id="${owner.id}"]`);
     if (await button.count() && await button.first().isVisible()) {
       if ((await button.first().getAttribute("aria-pressed")) !== "true") await button.first().evaluate((el: HTMLElement) => el.click());

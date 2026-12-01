@@ -43,7 +43,7 @@
   const START_KINDS = [
     { key: "url", label: "Link", icon: "website", description: "Post atau video dari X, TikTok, Facebook, atau artikel web" },
     { key: "upload", label: "Gambar atau video", icon: "image", description: "Foto, video, atau dokumen dari perangkat" },
-    { key: "template", label: "Template", icon: "templates", description: "Pilih desain dulu, isi gambar dan judul belakangan" },
+    { key: "template", label: "Template", icon: "templates", description: "Pilih template dulu, isi gambar dan judul belakangan" },
   ] as const;
 
   let workIdentity = $state<WorkIdentity>({ title: "", entityType: "anime", season: "" });
@@ -205,11 +205,11 @@
       return;
     }
     if (mode === "text" && !sourceText.trim()) {
-      errorMessage = "Masukkan source text yang akan dijadikan content.";
+      errorMessage = "Tulis atau tempel teks yang ingin dijadikan konten.";
       return;
     }
     if (mode === "upload" && sourceFiles.length === 0) {
-      errorMessage = "Pilih file source terlebih dahulu.";
+      errorMessage = "Pilih file gambar atau video terlebih dahulu.";
       return;
     }
     if (!mode) {
@@ -276,14 +276,14 @@
       // Pieces are on the server by now; the form itself is retried after a dropped connection.
       const response = await postWithRetry("/api/content", body, { json: typeof body === "string", onProgress: pieced ? undefined : (value) => { uploadPercent = value; } });
       if (response.status === 0) throw new UploadError(UPLOAD_MESSAGES.dropped, { retryable: true });
-      if (response.status < 200 || response.status >= 300) throw new UploadError(answerMessage(response.body, "Content gagal dibuat."), { retryable: retryableStatus(response.status) });
+      if (response.status < 200 || response.status >= 300) throw new UploadError(answerMessage(response.body, "Konten gagal dibuat."), { retryable: retryableStatus(response.status) });
       if (pieced) forgetSourceParts(files);
       const result = response.body;
       const query = new URLSearchParams(result.created ? {} : { existing: "1" });
       if (result.outputs?.[0]?.id) query.set("output", result.outputs[0].id);
       await goto(`/content/${result.content.id}${query.size ? `?${query}` : ""}`);
     } catch (error: any) {
-      errorMessage = error?.message || "Content gagal dibuat. Coba lagi.";
+      errorMessage = error?.message || "Konten gagal dibuat. Coba lagi.";
       canRetry = error instanceof UploadError && error.retryable;
     } finally {
       isSubmitting = false;
@@ -309,11 +309,13 @@
     </Alert.Root>
   {/if}
 
-  <Card.Root>
+  <!-- Phones: the card does not clip, so the action row below can stick to the screen's bottom edge. -->
+  <Card.Root class="max-sm:overflow-visible">
     <Card.Content class="grid min-w-0 gap-6">
       <fieldset class="grid min-w-0 gap-2">
         <legend class="mb-2 text-base font-semibold">Mulai dari</legend>
-        <div class="grid gap-2 sm:grid-cols-3">
+        <!-- md to lg has the sidebar beside it: three across would leave two words a line, so they stack. -->
+        <div class="grid gap-2 sm:max-md:grid-cols-3 lg:grid-cols-3">
           {#each START_KINDS as option (option.key)}
             {@const active = mode === option.key}
             <Button variant={active ? "secondary" : "outline"} aria-pressed={active} onclick={() => selectMode(option.key)}
@@ -365,7 +367,7 @@
           {#if youtubeLink}
             <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
           {:else if articleUrl}
-            <p id="sourceUrl-hint" class="text-xs"><Icon name="sparkles" size={13} class="me-1 inline" />Link artikel: dibedah dengan AI. Teks halaman, fakta, dan gambar diambil dari artikel (dicek di web), lalu caption ditulis. Bahan dari artikel tersimpan di tab Sumber.</p>
+            <p id="sourceUrl-hint" class="text-xs"><Icon name="sparkles" size={13} class="me-1 inline" />Link artikel: dibedah dengan AI. Teks halaman, fakta, dan gambar diambil dari artikel (dicek di web), lalu caption ditulis. Bahan dari artikel tersimpan di menu Konten → Sumber.</p>
           {:else}
             <p id="sourceUrl-hint" class="text-muted-foreground text-xs">Link publik ke satu post atau video dari X, TikTok, atau Facebook, atau link artikel untuk dibedah. Playlist, live stream, dan konten privat belum didukung.</p>
           {/if}
@@ -447,9 +449,10 @@
         </div>
       {/if}
 
-      <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <Button variant="ghost" href="/content" class="text-muted-foreground">Batal</Button>
-        <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11">
+      <!-- Phones: Mulai stays in reach above the bottom navigation while the form scrolls under it. -->
+      <div data-testid="create-actions" class="bg-card flex items-center justify-between gap-2 border-t pt-4 max-sm:sticky max-sm:bottom-[calc(max(0.375rem,env(safe-area-inset-bottom))+3.375rem)] max-sm:z-10 max-sm:-mx-(--card-spacing) max-sm:px-(--card-spacing) max-sm:py-3">
+        <Button variant="ghost" href="/content" class="text-muted-foreground max-sm:min-h-11">Batal</Button>
+        <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11 max-sm:flex-1">
           {#if isSubmitting}
             <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : preparingFiles ? "Menyiapkan file…" : uploadPercent !== null && uploadPercent < 100 ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
           {:else if !mode}

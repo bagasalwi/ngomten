@@ -2,6 +2,8 @@
   /**
    * One caption option: number and angle, the headline, the opening (or all of it), the sentences
    * the claim check could not back ("Belum terverifikasi", left out unless ticked), "Pakai yang ini".
+   * `current`: the option the first caption was made from by itself ("Dipakai sekarang"); its
+   * button keeps it ("Tetap pakai ini") instead of making a new version.
    */
   import type { StoredCaptionVariant } from "@mokusocial/caption-engine/src/generation";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -9,11 +11,14 @@
   import Icon from "$lib/components/Icon.svelte";
   import { unverifiedClaims } from "@mokusocial/caption-engine/src/note-echo";
 
-  let { variant, index, choosing = false, disabled = false, onChoose }: {
+  let { variant, index, choosing = false, disabled = false, current = false, currentNote = "", onChoose }: {
     variant: StoredCaptionVariant;
     index: number;
     choosing?: boolean;
     disabled?: boolean;
+    current?: boolean;
+    /** Why the AI kept this option (shown on the current one). */
+    currentNote?: string;
     /** keepUnverified: the person ticked to keep the unverified sentences. */
     onChoose: (keepUnverified: boolean) => void;
   } = $props();
@@ -32,13 +37,15 @@
   const excerpt = $derived([variant.caption.hook, variant.caption.body].filter(Boolean).join("\n\n"));
 </script>
 
-<article class="bg-card grid gap-2.5 rounded-xl border p-3" aria-labelledby={headingId} data-testid={`caption-option-${index + 1}`}>
+<article class={["bg-card grid gap-2.5 rounded-xl border p-3", current && "border-foreground"]} aria-labelledby={headingId} data-testid={`caption-option-${index + 1}`} data-current={current || undefined}>
   <div class="flex flex-wrap items-center gap-2">
     <Badge variant="secondary" class="tabular-nums">Pilihan {index + 1}</Badge>
+    {#if current}<Badge>Dipakai sekarang</Badge>{/if}
     {#if variant.angle}<span class="text-muted-foreground min-w-0 truncate text-xs">{variant.angle}</span>{/if}
   </div>
   <h3 id={headingId} class="text-sm leading-snug font-semibold">{variant.caption.headline || "Tanpa judul"}</h3>
   <p class={["text-foreground text-sm leading-relaxed break-words whitespace-pre-wrap", !expanded && "line-clamp-5"]}>{expanded ? variant.caption.renderedCaption : excerpt}</p>
+  {#if current && currentNote}<p class="text-muted-foreground text-xs">Saran AI: {currentNote}</p>{/if}
   {#if cliches.length}
     <p class="text-xs text-amber-800 dark:text-amber-300" data-testid={`caption-option-${index + 1}-cliche`}><Icon name="alert-triangle" size={13} class="me-1 inline" />Frasa klise: {cliches.map((phrase) => `"${phrase}"`).join(", ")}. Pertimbangkan Ubah per bagian setelah dipakai.</p>
   {/if}
@@ -54,15 +61,16 @@
       <ul class="text-muted-foreground grid list-disc gap-1 ps-4">
         {#each claims as claim (claim)}<li>{claim}</li>{/each}
       </ul>
-      <label class="inline-flex items-center gap-2"><input type="checkbox" bind:checked={keepClaims} class="accent-primary size-3.5" />Ikutkan kalimat ini (sudah saya pastikan)</label>
+      {#if current}<span class="text-muted-foreground">Kalimat ini tidak ikut di caption yang dipakai.</span>
+      {:else}<label class="inline-flex items-center gap-2"><input type="checkbox" bind:checked={keepClaims} class="accent-primary size-3.5" />Ikutkan kalimat ini (sudah saya pastikan)</label>{/if}
     </div>
   {/if}
   <div class="flex flex-wrap items-center justify-between gap-2">
     <Button variant="ghost" size="sm" class="-ms-2" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
       <Icon name={expanded ? "chevron-up" : "chevron-down"} size={14} />{expanded ? "Ringkas" : "Lihat lengkap"}
     </Button>
-    <Button variant="outline" size="sm" disabled={disabled || choosing} onclick={() => onChoose(keepClaims)} data-testid={`caption-option-apply-${index + 1}`} aria-label={`Pakai yang ini (pilihan ${index + 1})`}>
-      {#if choosing}<Icon name="loader" class="animate-spin" />Memakai…{:else}<Icon name="check" />Pakai yang ini{/if}
+    <Button variant={current ? "default" : "outline"} size="sm" disabled={disabled || choosing} onclick={() => onChoose(keepClaims)} data-testid={`caption-option-apply-${index + 1}`} aria-label={`${current ? "Tetap pakai ini" : "Pakai yang ini"} (pilihan ${index + 1})`}>
+      {#if choosing}<Icon name="loader" class="animate-spin" />Memakai…{:else}<Icon name="check" />{current ? "Tetap pakai ini" : "Pakai yang ini"}{/if}
     </Button>
   </div>
 </article>

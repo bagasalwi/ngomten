@@ -40,6 +40,15 @@ export interface CaptionEdit {
   original: string;
 }
 
+/** "Cari karyanya": the work the AI reads from the content, and what MyAnimeList says about that title. */
+export interface WorkGuessView {
+  title: string;
+  entityType: WorkIdentity["entityType"];
+  confirmed: { title: string; studio: string; release: string; url: string; source: string } | null;
+}
+
+const WORK_GUESS_FAILED = "Karyanya belum bisa dicari. Coba lagi, atau isi Identitas karya sendiri.";
+
 const signature = (headline: string, text: string) => `${headline.trim()}\n${normalizeCaptionText(text).replace(/\s+/g, " ")}`;
 
 export class CaptionPanelState {
@@ -51,6 +60,10 @@ export class CaptionPanelState {
   identitySaving = $state(false);
   identityMessage = $state("");
   identityError = $state(false);
+  /** "Cari karyanya" under an empty Sumber fakta: a suggestion, used only when the person takes it. */
+  workGuess = $state<WorkGuessView | null>(null);
+  workGuessBusy = $state(false);
+  workGuessMessage = $state("");
 
   /** The imported post (X), for the context, the origin suggestion and the credit. */
   readonly sourcePost: SourcePost | null;
@@ -152,6 +165,40 @@ export class CaptionPanelState {
     } finally {
       this.identitySaving = false;
     }
+  }
+
+  /** "Cari karyanya": one short AI call names the work, MyAnimeList confirms it. Nothing is saved. */
+  async guessWork() {
+    if (this.workGuessBusy) return;
+    this.workGuessBusy = true;
+    this.workGuess = null;
+    this.workGuessMessage = "";
+    try {
+      // The answer carries its own words when there is no suggestion (also on 429 / 502).
+      const response = await fetch(`/api/content/${this.contentId}/work-guess`, { method: "POST", cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      const guess = payload?.guess;
+      if (guess && typeof guess.title === "string" && isWorkIdentityType(guess.entityType)) this.workGuess = guess as WorkGuessView;
+      else this.workGuessMessage = typeof payload?.message === "string" && payload.message ? payload.message : WORK_GUESS_FAILED;
+    } catch {
+      this.workGuessMessage = WORK_GUESS_FAILED;
+    } finally {
+      this.workGuessBusy = false;
+    }
+  }
+
+  /** "Pakai": the suggestion becomes Identitas karya and is saved; the next caption looks its data up. */
+  async useWorkGuess(): Promise<boolean> {
+    const guess = this.workGuess;
+    if (!guess || this.identitySaving) return false;
+    const previous = this.identity;
+    this.identity = { title: guess.confirmed?.title || guess.title, entityType: guess.entityType, season: "" };
+    if (!(await this.saveIdentity())) {
+      this.identity = previous;
+      return false;
+    }
+    this.workGuess = null;
+    return true;
   }
 
   /** "Tandai contoh bagus": this caption joins the workspace's approved examples (the AI's voice). */

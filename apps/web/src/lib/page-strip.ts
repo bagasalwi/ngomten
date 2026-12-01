@@ -9,6 +9,8 @@ export type PageEdit =
   | { kind: "order"; slideIds: string[] }
   | { kind: "removed"; page: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }; oldId: string; afterId: string; done?: boolean }
   | { kind: "added"; slideId: string }
+  /** The output's template (with its settings and name) and every page's own look, as they were before a template switch. */
+  | { kind: "template"; config: Record<string, any>; templateId: string; name?: string; pageStyles: Array<{ id: string; styleOverrides: Record<string, any> }> }
   /** Several steps done as one (several pages removed or duplicated together), in the order they were done. */
   | { kind: "batch"; steps: PageEdit[] };
 

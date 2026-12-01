@@ -277,7 +277,7 @@
     </section>
   {/if}
 
-  <section class="ins-section rk-group" aria-labelledby={id("value")}>
+  <section class="ins-section rk-group" data-task="baris" aria-labelledby={id("value")}>
     <div class="ins-heading"><h3 id={id("value")}>Nilai di kanan</h3></div>
     <div class="seg rk-seg" role="group" aria-label="Jenis nilai">
       {#each RANKING_VALUE_TYPES as type (type.id)}
@@ -323,7 +323,7 @@
     {/if}
   </section>
 
-  <section class="ins-section rk-group" aria-labelledby={id("rows")}>
+  <section class="ins-section rk-group" data-task="baris" aria-labelledby={id("rows")}>
     <div class="ins-heading"><h3 id={id("rows")}>Baris</h3><span class="text-muted-foreground text-xs tabular-nums">{rows.length} / {maxRows}</span></div>
     {#if autoSorted}<p class="text-muted-foreground text-xs mb-0">Baris diurutkan otomatis dari nilai tertinggi. Pilih urutan Manual untuk menggeser sendiri.</p>{/if}
     <ol class="rk-rows" data-image-slot-keep>

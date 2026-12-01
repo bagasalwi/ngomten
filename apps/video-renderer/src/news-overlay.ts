@@ -21,6 +21,8 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
   const layoutStyle = config.layoutStyle || "headline-top";
   const headline = config.headline || outputName || [brand.name, "Reel"].filter(Boolean).join(" ");
   const category = config.category || "BERITA KULTUR";
+  // "Tampilkan badge" off in the editor: the design is drawn without its category badge.
+  const showCategory = config.showCategory !== false;
   const categoryBg = config.categoryBg || (layoutStyle === "mokultur-white" ? "#F1FF32" : "#E53E3E");
   const categoryColor = config.categoryColor || (layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
   const headlineBg = config.headlineBg || "transparent";
@@ -80,7 +82,7 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
   };
 
   return {
-    builtInDefaults, layoutStyle, headline, category, categoryBg, categoryColor, headlineBg, headlineColor, headlineSize,
+    builtInDefaults, layoutStyle, headline, category, showCategory, categoryBg, categoryColor, headlineBg, headlineColor, headlineSize,
     headlineLineHeight, headlineLetterSpacing, subtitle, subtitleColor, source, watermark, mediaFit, mediaScale, mediaOffsetY,
     blurIntensity, logoScale, badgeScale, watermarkScale, logoType, customLogoUrl, logoPosition, taglineCopy, showSubtitle,
     footerType, customFooterUrl, cardBg, cardOffsetY, targetW, targetH, videoTop, width, height, ...layout,
@@ -95,6 +97,7 @@ export function newsOverlayOptions(r: NewsRender, customLogoDataUri = "", custom
     width: r.width,
     height: r.height,
     category: r.category,
+    showCategory: r.showCategory,
     categoryBg: r.categoryBg,
     categoryColor: r.categoryColor,
     headline: r.headline,
@@ -191,6 +194,8 @@ export function generateNewsOverlayHtml(input: {
   width: number;
   height: number;
   category: string;
+  /** False leaves the category badge out. */
+  showCategory?: boolean;
   categoryBg: string;
   categoryColor: string;
   headline: string;
@@ -240,6 +245,7 @@ export function generateNewsOverlayHtml(input: {
     width,
     height,
     category,
+    showCategory = true,
     categoryBg,
     categoryColor,
     headline,
@@ -291,7 +297,7 @@ export function generateNewsOverlayHtml(input: {
   const badgeFontSize = Math.round(26 * bScale);
   const badgePadY = Math.max(3, Math.round(7 * bScale));
   const badgePadX = Math.max(12, Math.round(24 * bScale));
-  const categoryBadgesHtml = rawCategories
+  const categoryBadgesHtml = !showCategory ? "" : rawCategories
     .map((c) => c.trim())
     .filter(Boolean)
     .map(

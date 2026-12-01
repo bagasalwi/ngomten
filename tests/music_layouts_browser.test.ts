@@ -40,10 +40,12 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     import { mount } from 'svelte';
     import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
+    import ConfirmHost from './src/lib/components/ConfirmHost.svelte';
     import './src/app.css';
     const stored = JSON.parse(localStorage.getItem('ml-config') || 'null');
     const config = stored || { layoutStyle: 'music-now-playing', mediaAssetId: 'fixture' };
     const templateId = localStorage.getItem('ml-template') || 'tmpl_music_now_playing';
+    mount(ConfirmHost, { target: document.body });
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Kanako Itou - Fatima' }, output: { id: 'fixture-output', type: 'video', templateId, config },
       assets: [{ id: 'fixture', storageKey: 'music-fixture.svg', type: 'image', width: 1920, height: 1080 }], captions: [],
@@ -87,11 +89,13 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     await page.getByRole("heading", { name: "Lagu", exact: true }).waitFor({ timeout: 30000 });
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("ml-config") || "{}").lyrics?.lines?.length === 3, undefined, { timeout: 20000 });
     expect(requests[0]).toEqual({});
-    expect(await page.getByLabel("Baris kredit (wajib)").inputValue()).toBe("© 5pb. Records · Lirik: LRCLIB");
+    expect(await page.getByLabel("Sumber / kredit (wajib)").inputValue()).toBe("© 5pb. Records · Lirik: LRCLIB");
     expect(await page.evaluate(() => localStorage.getItem("ml-template"))).toBe("tmpl_music_now_playing");
 
     // Generate lirik again with the typed song: the request carries it.
     await page.getByRole("button", { name: "Generate lirik" }).click();
+    // Lines exist already: replacing them asks first.
+    await page.getByTestId("confirm-action").click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("ml-config") || "{}").lyrics?.status === "ready" && JSON.parse(localStorage.getItem("ml-config") || "{}").lyrics?.requestId === "r2", undefined, { timeout: 20000 });
     expect(requests[1]).toEqual({ title: "Fatima", artist: "Kanako Itou" });
 
@@ -129,7 +133,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
         await page.getByRole("button", { name: `Pakai template ${layout.name}`, exact: true }).click();
         await page.waitForFunction((slug: string) => JSON.parse(localStorage.getItem("ml-config") || "{}").layoutStyle === slug, layout.slug);
         expect(await page.evaluate(() => localStorage.getItem("ml-template"))).toBe(layout.id);
-        await openTask(page, "Lainnya");
+        await openTask(page, "Ekspor");
         if (await contentTab.count()) await contentTab.click();
       }
       // Song, credit and lyrics stay across designs.
@@ -194,7 +198,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     expect(reloaded.lyrics.lines[2].translation).toBe("Titik tak terhingga, nilai-nilai sekarang");
 
     // Render guard: the credit line is required.
-    await page.getByLabel("Baris kredit (wajib)").fill("");
+    await page.getByLabel("Sumber / kredit (wajib)").fill("");
     await page.evaluate(() => (window as any).editor.renderSavedOutput());
     await page.getByText("Isi baris kredit/sumber lagu sebelum render.").first().waitFor();
     expect(await page.evaluate(() => (window as any).renderRequested)).toBeUndefined();

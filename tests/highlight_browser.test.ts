@@ -79,7 +79,8 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     expect(await stored(page)).toMatchObject({ headline: "Judul lama", source: "© Frederic", mediaAssetId: "fixture", canvasBg: "#FFFFFF", headlineBoxColor: "#F1FF32", aspectRatio: "9:16" });
     const frame = page.frameLocator('iframe[title="Preview Highlight"]');
     await frame.locator("#hl-logos img").first().waitFor({ state: "visible", timeout: 15000 });
-    expect(await page.getByRole("button", { name: "4:5" }).isDisabled()).toBe(true);
+    // One frame only (9:16): the preview header shows no ratio control, and the Template task has none.
+    expect(await page.getByRole("button", { name: "4:5" }).count()).toBe(0);
 
     // Headline: every typed line gets its own neon box.
     await openPanel(page, "Teks");
@@ -163,7 +164,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     await frame.locator('#hl-logos img[alt="Logo partner"]').waitFor();
     expect(await frame.locator("#hl-logos img").count()).toBe(3);
     await page.locator("summary", { hasText: /^Logo$/ }).click();
-    await page.getByLabel("Tinggi logo (px)").fill("70");
+    await page.getByRole("slider", { name: /^Ukuran logo/ }).fill("70");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").logoHeight === 70);
     expect(await page.getByRole("alert").count()).toBe(0);
     await page.screenshot({ path: resolve(shots, "highlight-editor-desktop.png"), fullPage: true });

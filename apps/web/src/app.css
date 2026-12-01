@@ -226,6 +226,18 @@
   :where([data-slot="button"][data-size="sm"], [data-slot="button"][data-size="icon-sm"]) { min-height: 2.25rem; }
   :where([data-slot="button"][data-size="icon-sm"]) { min-width: 2.25rem; }
   :where([data-slot="button"][data-size="xs"], [data-slot="button"][data-size="icon-xs"]) { min-height: 0; }
+  /* The same sizes for a control drawn on another element with buttonVariants / ui.input (a link, a
+     menu trigger, the editors' plain buttons and fields): no data-slot="button", so by its size class. */
+  :where(.group\/button:is(.h-9, .size-9, .h-10, .size-10)) { min-height: 2.75rem; }
+  :where(.group\/button:is(.size-9, .size-10)) { min-width: 2.75rem; }
+  :where(.group\/button:is(.h-8, .size-8)) { min-height: 2.25rem; }
+  :where(.group\/button.size-8) { min-width: 2.25rem; }
+  :where(input.border-input.h-9, select.border-input.h-9) { min-height: 2.75rem; }
+  :where(input.border-input.h-8, select.border-input.h-8) { min-height: 2.25rem; }
+  /* A segmented strip (muted tray, p-[3px]): 44px, so each segment is a 38px target. */
+  :where(.bg-muted.rounded-lg.p-\[3px\]:is(.h-9, .h-8)) { min-height: 2.75rem; }
+  /* A slider is 20px tall: 36px to grab, the row keeps its height. */
+  .ui-range { height: 2.25rem; margin-block: -.5rem; }
 }
 
 /* A page's single column never grows past the screen: wide content (a row of tabs, a long

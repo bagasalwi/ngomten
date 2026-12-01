@@ -66,12 +66,14 @@
   .more-menu__trigger { min-width: 2.75rem; min-height: 2.75rem; padding-inline: .5rem; gap: .4rem; }
   .more-menu { position: relative; }
   .more-menu__trigger[data-state="open"] { background: var(--accent); color: var(--accent-foreground); }
-  .more-menu__panel { position: absolute; z-index: 50; top: calc(100% + .35rem); left: 0; right: auto; min-width: 15rem; max-width: min(20rem, calc(100vw - 2rem)); padding: .25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * .8); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 4px 16px rgb(0 0 0 / .1); }
+  .more-menu__panel { position: absolute; z-index: 50; top: calc(100% + .35rem); left: 0; right: auto; min-width: 15rem; max-width: min(20rem, calc(100vw - 2rem)); padding: .25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * .8); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 4px 16px rgb(0 0 0 / .1); max-height: min(44rem, calc(100dvh - 6rem)); overflow-y: auto; overscroll-behavior: contain; }
   .more-menu.dropup .more-menu__panel { top: auto; bottom: calc(100% + .35rem); }
   .more-menu__panel--end { left: auto; right: 0; }
   .more-menu :global([role="menuitem"]) { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 0; border-radius: calc(var(--radius) * .6); background: transparent; color: inherit; font-size: .875rem; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
   .more-menu :global([role="menuitem"]:hover), .more-menu :global([role="menuitem"]:focus-visible) { background: var(--accent); color: var(--accent-foreground); outline: none; }
   .more-menu :global([role="menuitem"][disabled]) { opacity: .5; cursor: not-allowed; }
   .more-menu :global([role="menuitem"] small) { margin-left: auto; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
+  /* A group's name above its items (role="group" around them carries it for screen readers). */
+  .more-menu :global(.more-menu__label) { margin: 0; padding: .375rem .75rem .125rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
   .more-menu :global(hr) { margin: .25rem -.25rem; opacity: 1; border-top: 1px solid var(--border); }
 </style>

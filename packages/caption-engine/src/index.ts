@@ -56,6 +56,7 @@ import {
   type EditorialVariantRecord,
 } from "./editorial-rules";
 import { matchFranchiseCopyright, type FranchiseCopyright } from "./franchise-copyright";
+import { isAnthropicHost, supportsWebSearch } from "./web-search";
 import { DEFAULT_WORK_KINDS, kindHasDataBlock, resolveWorkKind, workKindInstruction, workKindPreset, type WorkKindId } from "./work-kinds";
 import { withReferenceTitle, writtenWorkKind } from "./reference";
 
@@ -74,6 +75,7 @@ const HASHTAG_IN_TEXT = /(?:^|\s)#[\p{L}\p{N}_]+(?![\p{L}\p{N}_-])/gu;
  */
 export const isHashtag = (tag: string): boolean => /^#[\p{L}\p{N}_]{2,}$/u.test(tag) && /\p{L}/u.test(tag);
 export * from "./facts";
+export * from "./web-search";
 export * from "./research";
 export * from "./tags";
 export * from "./render";
@@ -124,12 +126,27 @@ const KNOWLEDGE_BASE: KnowledgeBaseEntry[] = [
       genreStatus: kb("Horror / Mystery / Completed", MAL_ANOTHER), release: kb("2012-01-10", MAL_ANOTHER) } },
 ];
 
-/** Lookup by explicit query. Exact-title entries require normalized equality. */
-export function findKnowledgeBaseEntry(query: string): KnowledgeBaseEntry | undefined {
+/** Words that may stand beside a known title without naming another work ("Perfect Blue film"). */
+const KB_FILLER_WORDS = new Set(["anime", "film", "the", "series", "serial", "tv"]);
+
+/** The alias is all the query names: nothing but filler words is left beside it. */
+function aliasCoversQuery(alias: RegExp, query: string): boolean {
+  if (!alias.test(query)) return false;
+  return normalizeTitle(query.replace(alias, " ")).split(" ").every((word) => !word || KB_FILLER_WORDS.has(word));
+}
+
+/**
+ * Lookup by explicit query. Exact-title entries require normalized equality.
+ * `strict` is for a title a person typed (Identitas karya): an alias answers only when it is the
+ * whole title, so "Evangelion: 3.0+1.0 Thrice Upon a Time" (the 2021 film) is looked up on
+ * MyAnimeList instead of getting the 1995 series' studio and date.
+ */
+export function findKnowledgeBaseEntry(query: string, opts: { strict?: boolean } = {}): KnowledgeBaseEntry | undefined {
   const nq = normalizeTitle(query ?? "");
   if (!nq) return undefined;
   return KNOWLEDGE_BASE.find((e) =>
-    (e.exactTitles ?? []).some((t) => normalizeTitle(t) === nq) || (e.aliases?.test(query) ?? false));
+    (e.exactTitles ?? []).some((t) => normalizeTitle(t) === nq)
+    || (e.aliases ? (opts.strict ? aliasCoversQuery(e.aliases, query) : e.aliases.test(query)) : false));
 }
 
 /** Detection inside free-form text: alias entries only (exact-title entries never fire here). */
@@ -158,10 +175,10 @@ export class MetadataResolver {
     }
   }
 
-  async resolveFacts(query: string, opts: { timeoutMs?: number } = {}): Promise<VerifiedFacts | null> {
+  async resolveFacts(query: string, opts: { timeoutMs?: number; strict?: boolean } = {}): Promise<VerifiedFacts | null> {
     const q = query?.trim() ?? "";
     if (!q) return null;
-    const hit = findKnowledgeBaseEntry(q);
+    const hit = findKnowledgeBaseEntry(q, { strict: opts.strict });
     if (hit) return structuredClone(hit.facts);
     if (q.length > 120) return null;
     return (await this.searchJikan(q, opts.timeoutMs))[0]?.facts ?? null;
@@ -221,23 +238,31 @@ export interface WebGrounding {
 
 export const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
 
-function hostOf(url: string): string {
-  try { return new URL(url).hostname; } catch { return ""; }
+/** Why a search gave nothing: the settings page's "Tes pencarian" says it, a caption only carries on. */
+export interface WebSearchAttempt {
+  web?: WebGrounding;
+  /** Which service was asked; absent when none was. */
+  via?: "tavily" | "proxy";
+  /** "no_route": nothing to ask (no query or key, or Anthropic without a Tavily key). */
+  reason?: "no_route" | "http" | "empty" | "failed";
+  /** The HTTP status of a refused search ("http"). */
+  status?: number;
 }
 
 /**
  * Web search run before the AI call so every model gets sourced results, not only Gemini.
  * With a Tavily key it calls Tavily directly; otherwise it goes through the AI proxy's
  * `/v1/search` endpoint (OmniRoute: Tavily, Serper, …). Both return `results[]` with url/title/content.
- * Fail-soft: any error or empty result returns undefined and the caption carries on.
  */
-export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebGrounding | undefined> {
+export async function attemptWebSearch(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebSearchAttempt> {
   const q = sliceText(query.replace(/\s+/g, " ").trim(), 200);
-  const key = searchApiKey?.trim() || apiKey;
-  if (!q || !key) return undefined;
+  const tavilyKey = searchApiKey?.trim();
+  const key = tavilyKey || apiKey;
+  if (!q || !key) return { reason: "no_route" };
   // Anthropic has no search endpoint of its own: without a Tavily key there is nothing to ask.
-  if (!searchApiKey?.trim() && /(^|\.)anthropic\.com$/i.test(hostOf(apiBase))) return undefined;
-  const url = searchApiKey?.trim() ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
+  if (!tavilyKey && isAnthropicHost(apiBase)) return { reason: "no_route" };
+  const via = tavilyKey ? "tavily" : "proxy";
+  const url = tavilyKey ? TAVILY_SEARCH_URL : `${apiBase.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/search`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -247,7 +272,7 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
       body: wellFormedJson({ query: q, max_results: 6 }),
       signal: controller.signal,
     });
-    if (!res.ok) return undefined;
+    if (!res.ok) return { via, reason: "http", status: res.status };
     const body = (await res.json()) as any;
     const results: any[] = Array.isArray(body?.results) ? body.results : [];
     const sources: WebGrounding["sources"] = [];
@@ -260,13 +285,18 @@ export async function searchWebForCaption(apiBase: string, apiKey: string, query
       sources.push({ title: sliceText(String(r?.title ?? "Sumber web"), 200), uri });
       if (text) supports.push({ text, sourceIndices: [sources.length - 1] });
     }
-    if (!sources.length) return undefined;
-    return { supportedText: supports.map((s) => s.text), sources, supports, queries: [q] };
+    if (!sources.length) return { via, reason: "empty" };
+    return { via, web: { supportedText: supports.map((s) => s.text), sources, supports, queries: [q] } };
   } catch {
-    return undefined;
+    return { via, reason: "failed" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The caption's search. Fail-soft: any error or empty result returns undefined and the caption carries on. */
+export async function searchWebForCaption(apiBase: string, apiKey: string, query: string, timeoutMs = 12000, searchApiKey?: string): Promise<WebGrounding | undefined> {
+  return (await attemptWebSearch(apiBase, apiKey, query, timeoutMs, searchApiKey)).web;
 }
 
 /** Prompt block listing pre-searched results, numbered so the model can lean on them. */
@@ -290,11 +320,6 @@ export function mergeWebGrounding(a?: WebGrounding, b?: WebGrounding): WebGround
     for (const support of b.supports.filter((s) => s.sourceIndices.includes(i))) supports.push({ text: support.text, sourceIndices: [index] });
   }
   return { supportedText: supports.map((s) => s.text), sources, supports, queries: [...a.queries, ...b.queries] };
-}
-
-/** True for providers that accept the Google Search tool through the chat-completions API. */
-export function supportsWebSearch(model: string): boolean {
-  return /gemini/i.test(model);
 }
 
 /** Reads Gemini grounding metadata as forwarded by LiteLLM-style proxies (Sumopod). */
@@ -821,15 +846,20 @@ export class CaptionEngine {
     // Jenis karya: Identitas first, then what the reference names, else the texts' guess (a concert is music, not an anime to look up on MyAnimeList).
     const work = workOf(input.verifiedFacts?.entityType ?? null, input, context);
     const dataBlock = kindHasDataBlock(work.kind);
-    const kbHit = dataBlock ? await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "") : null;
-    const hinted = dataBlock && input.titleHint ? await metadataResolver.resolveFacts(input.titleHint) : null;
+    // Identitas naming another entry of a known franchise ("Evangelion: 3.0+1.0" beside the 1995
+    // series): the series' data is not its data, wherever the series' name turns up.
+    const hintAlias = input.titleHint ? detectKnowledgeBaseAlias(input.titleHint) : undefined;
+    const otherEntry = hintAlias && !findKnowledgeBaseEntry(input.titleHint!, { strict: true }) ? hintAlias : undefined;
+    const ownFacts = (found: VerifiedFacts | null) => (found && otherEntry && found.title?.value === otherEntry.facts.title?.value ? null : found);
+    const kbHit = dataBlock ? ownFacts(await metadataResolver.resolveFacts(this.detectKnownTitle(grounding) ?? "")) : null;
+    const hinted = dataBlock && input.titleHint ? await metadataResolver.resolveFacts(input.titleHint, { strict: true }) : null;
     // Tier 2b: KB/Jikan lookup on the input title (content title / query). Jikan is title-scored,
     // so a news-style headline simply misses instead of matching a random show.
     const inputTitle = sanitizeInputTitle(input.fallbackTitle);
     const missingAny = (f: VerifiedFacts) => !usableFact(f.title) || !usableFact(f.studio) || !usableFact(f.genreStatus) || !usableFact(f.release);
     let facts = mergeFacts(input.verifiedFacts, hinted, kbHit);
     if (dataBlock && inputTitle && missingAny(facts) && normalizeTitle(inputTitle) !== normalizeTitle(input.titleHint ?? "")) {
-      facts = mergeFacts(facts, await metadataResolver.resolveFacts(inputTitle));
+      facts = mergeFacts(facts, ownFacts(await metadataResolver.resolveFacts(inputTitle)));
     }
 
     // Tier 3: web research for still-empty fields (anime/film only, explicit titles only).

@@ -95,7 +95,7 @@
   }
 </script>
 
-<section class="ins-section" aria-labelledby="rc-playback-heading">
+<section class="ins-section" data-task="media" aria-labelledby="rc-playback-heading">
   <div class="ins-heading"><h3 id="rc-playback-heading">Cara putar</h3></div>
   <div class="seg rc-seg" role="group" aria-labelledby="rc-playback-heading">
     {#each COMPARE_MODES as mode (mode)}
@@ -105,7 +105,7 @@
   <p class="text-muted-foreground text-xs mb-0">{MODE_HINTS[c.playbackMode]}</p>
 </section>
 
-<section class="ins-section" aria-labelledby="rc-media-b-heading" on:focusin={() => reelsDesignSelection.set("frameB")}>
+<section class="ins-section" data-task="media" aria-labelledby="rc-media-b-heading" on:focusin={() => reelsDesignSelection.set("frameB")}>
   <div class="ins-heading"><h3 id="rc-media-b-heading">Media B</h3><span class="text-muted-foreground text-xs">{assets.length} file</span></div>
   {#if assets.length}
     <div class="asset-choices" role="group" aria-labelledby="rc-media-b-heading">

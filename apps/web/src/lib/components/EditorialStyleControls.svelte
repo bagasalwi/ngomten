@@ -5,6 +5,8 @@
   import { ui } from "$lib/ui-classes";
   import HexColorControl from "./HexColorControl.svelte";
   import EditorialFooterControls from "./EditorialFooterControls.svelte";
+  import CategoryThemePicker from "./CategoryThemePicker.svelte";
+  import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
   import { EDITORIAL_FONT_OPTIONS, LOGO_CHOICE_LABELS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
 
@@ -34,6 +36,8 @@
   export let headlineOnly = false;
   /** False where the title card carries the title's fields already (carousel "Opsi lanjutan"). */
   export let showHeadline = true;
+  /** False where the title field itself has "Ukuran pas otomatis" and the size slider: one control for one value. */
+  export let showHeadlineSize = true;
   /** The second text's font and weight too (designs that draw them from the style: clean, Mokultur kit). */
   export let summaryFont = false;
   /** A design's own starting values per text (clean, Mokultur kit), shown until a person changes one. */
@@ -59,21 +63,13 @@
   $: sourceStyle = section("source", value, baseStyles);
   $: bylineStyle = section("byline", value, baseStyles);
 
-  const categoryThemes = [
-    { id: 'classic', name: 'Classic', color: '#151515', backgroundColor: '#F1FF32', backgroundEnabled: true, backgroundRadius: 8 },
-    { id: 'red', name: 'Merah', color: '#FFFFFF', backgroundColor: '#A51D2D', backgroundEnabled: true, backgroundRadius: 0 },
-    { id: 'dark', name: 'Gelap', color: '#FFFFFF', backgroundColor: '#151515', backgroundEnabled: true, backgroundRadius: 100 },
-    { id: 'white', name: 'Putih', color: '#151515', backgroundColor: '#FFFFFF', backgroundEnabled: true, backgroundRadius: 8 },
-    { id: 'paper', name: 'Kertas', color: '#44372A', backgroundColor: '#F2EDE3', backgroundEnabled: true, backgroundRadius: 0 },
-    { id: 'plain', name: 'Tanpa latar', color: '#151515', backgroundColor: '#FFFFFF', backgroundEnabled: false, backgroundRadius: 0 },
-  ];
-  $: activeCategoryTheme = categoryThemes.find(theme =>
+  $: activeCategoryTheme = CATEGORY_THEMES.find(theme =>
     category.color.toUpperCase() === theme.color &&
     category.backgroundEnabled === theme.backgroundEnabled &&
     (!theme.backgroundEnabled || (category.backgroundColor.toUpperCase() === theme.backgroundColor && category.backgroundRadius === theme.backgroundRadius))
   )?.id;
 
-  function applyCategoryTheme(theme: typeof categoryThemes[number]) {
+  function applyCategoryTheme(theme: CategoryTheme) {
     const { id, name, ...styles } = theme;
     value = { ...value, category: { ...category, ...styles } };
     dispatch('change', value as EditorialStyleOverrides);
@@ -114,7 +110,7 @@
             <span class="text-muted-foreground text-xs">Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup.</span>
           </label>
         </div>
-      {:else}
+      {:else if showHeadlineSize}
         <div class="col-span-6">
           <label class="ins-label">Ukuran (px)
             <input aria-label="Ukuran judul" type="number" class="{ui.input}" min="10" max="140" step="1" value={headline.fontSize} on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} />
@@ -176,7 +172,7 @@
           <select aria-label="Perataan judul" class="{ui.select}" value={headline.textAlign} on:change={event => setStyle('headline','textAlign',event.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
         </label>
       </div>
-      {#if !adaptiveHeadline}
+      {#if !adaptiveHeadline && showHeadlineSize}
         <div class="col-span-12">
           <label class="ins-check"><input type="checkbox" checked={!headline.autoFit} on:change={(event) => setStyle("headline", "autoFit", !event.currentTarget.checked)} />Gunakan ukuran judul persis seperti angka di atas</label>
         </div>
@@ -235,18 +231,7 @@
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         {#if showDecorations}
           <div class="col-span-12">
-            <fieldset class="min-w-0">
-              <legend class="ins-title mb-2">Tema kategori <span class="font-normal text-muted-foreground">· {categoryThemes.find(theme => theme.id === activeCategoryTheme)?.name || 'Kustom'}</span></legend>
-              <div class="category-themes">
-                {#each categoryThemes as theme}
-                  <button type="button" class="category-theme" aria-label={`Tema kategori ${theme.name}`} aria-pressed={activeCategoryTheme === theme.id} on:click={() => applyCategoryTheme(theme)}>
-                    <span class="category-theme-sample"><span style:color={theme.color} style:background-color={theme.backgroundEnabled ? theme.backgroundColor : 'transparent'} style:border-radius={`${theme.backgroundRadius / 3}px`}>KATEGORI</span></span>
-                    <span>{theme.name}</span>
-                  </button>
-                {/each}
-              </div>
-              <p class="text-muted-foreground text-xs mt-2">Tema mengatur warna dan bentuk. Sesuaikan lagi lewat kontrol di bawah.</p>
-            </fieldset>
+            <CategoryThemePicker active={activeCategoryTheme} onpick={applyCategoryTheme} />
           </div>
         {/if}
         <div class="col-span-6">
@@ -371,20 +356,10 @@
   .esc { gap: .75rem; }
   .esc-group { padding-top: .75rem; border-top: 1px solid var(--border); }
   .esc-group.row { margin-top: 0; }
-  .esc fieldset { margin: 0; padding: 0; border: 0; }
-  .esc legend { float: none; width: auto; font-size: .8125rem; }
 
   .type-references { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
   .type-reference { display: grid; gap: .35rem; padding: .65rem .3rem; border: 1px solid var(--border); border-radius: .5rem; text-align: center; color: var(--foreground); background: var(--muted); font-size: .75rem; font-weight: 600; cursor: pointer; }
   .type-reference span { font-size: 1.5rem; line-height: 1.1; }
   .type-reference:hover { border-color: var(--primary); }
   .type-reference:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-  .category-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-  .category-theme { display: grid; justify-items: center; gap: .35rem; min-width: 0; min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--foreground); background: var(--card); font-size: .75rem; font-weight: 600; cursor: pointer; }
-  .category-theme:hover { border-color: var(--primary); }
-  .category-theme[aria-pressed=true] { border-color: var(--foreground); outline: 1px solid var(--foreground); }
-  .category-theme:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-  .category-theme-sample { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; background: #E8E5DF; border-radius: .25rem; }
-  .category-theme-sample > span { padding: .3rem .45rem; font-size: 10px; font-weight: 700; }
 </style>

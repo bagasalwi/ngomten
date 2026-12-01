@@ -497,7 +497,7 @@
           </div>
           <label class="field">Ringkasan<textarea class={ui.textarea} rows="2" bind:value={sample.subtitle}></textarea></label>
           <label class="field">Kategori (pisahkan dengan koma)<input class={ui.input} bind:value={sample.badge} /></label>
-          <label class="field">Sumber / hak cipta<input class={ui.input} bind:value={sample.source} /></label>
+          <label class="field">Sumber / kredit<input class={ui.input} bind:value={sample.source} /></label>
           <div class="grid gap-2">
             <span class="builder-label">Foto contoh</span>
             <div class="flex gap-2">

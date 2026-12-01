@@ -30,11 +30,11 @@ const alignLabels = ["Kiri", "Tengah", "Kanan"];
 const fonts = ["Inter", "Arial", "Georgia"];
 
 export const HIGHLIGHT_FIELDS: HighlightField[] = [
-  select("logoType", "Logo brand", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"]),
-  number("logoHeight", "Tinggi logo (px)", "Logo", 64, 24, 240), number("logoGap", "Jarak antarlogo (px)", "Logo", 44, 0, 200),
+  select("logoType", "Pilihan logo", "Logo", "dual", ["dual", "mokultur", "ngobrolin", "none"], ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"]),
+  number("logoHeight", "Ukuran logo (px)", "Logo", 64, 24, 240), number("logoGap", "Jarak antarlogo (px)", "Logo", 44, 0, 200),
   number("logoTop", "Jarak atas (px)", "Logo", 120, 0, 1700), number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500),
   number("logoOpacity", "Opasitas", "Logo", 1, 0, 1, .05),
-  select("headlineFont", "Font", "Judul", "Inter", fonts), number("headlineSize", "Ukuran (px)", "Judul", 56, 24, 120),
+  select("headlineFont", "Font", "Judul", "Inter", fonts), number("headlineSize", "Ukuran judul (px)", "Judul", 56, 24, 120),
   number("headlineWeight", "Ketebalan", "Judul", 800, 100, 900, 100), color("headlineColor", "Warna teks", "Judul", "#000000"),
   toggle("headlineBox", "Kotak per baris", "Judul"), color("headlineBoxColor", "Warna kotak", "Judul", "#F1FF32"),
   number("headlineBoxPaddingX", "Padding kotak samping (px)", "Judul", 18, 0, 80), number("headlineBoxPaddingY", "Padding kotak atas/bawah (px)", "Judul", 6, 0, 40),
@@ -53,7 +53,7 @@ export const HIGHLIGHT_FIELDS: HighlightField[] = [
   number("labelBarWidth", "Tebal garis (px)", "Label", 8, 2, 30), number("labelGap", "Jarak garis–teks (px)", "Label", 14, 0, 60),
   number("labelX", "Jarak dari kiri video (px)", "Label", 32, 0, 1000), number("labelY", "Jarak dari atas video (px)", "Label", 32, 0, 1800),
   toggle("labelShadow", "Bayangan teks", "Label"),
-  select("footerType", "Footer", "Footer", "none", ["none", "official-socials", "logo-single"], ["Tanpa footer", "Sosial resmi", "Logo utama"]),
+  select("footerType", "Isi footer", "Footer", "none", ["none", "official-socials", "logo-single"], ["Tanpa footer", "Media sosial resmi", "Logo utama"]),
   number("footerWidth", "Lebar (px)", "Footer", 330, 60, 800), number("footerBottom", "Jarak bawah (px)", "Footer", 140, 0, 1700),
   number("footerOpacity", "Opasitas", "Footer", 1, 0, 1, .05),
 ];

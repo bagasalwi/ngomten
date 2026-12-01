@@ -41,6 +41,7 @@
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
+  import TemplateGallery from "./TemplateGallery.svelte";
   import { sourceRequest } from "$lib/source-suggestion";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages, cropKeys } from "$lib/picker-images";
@@ -202,8 +203,11 @@
     window.addEventListener(PREVIEW_LAYER_EVENT, onLayer);
     return () => window.removeEventListener(PREVIEW_LAYER_EVENT, onLayer);
   });
-  async function resetOwnLayerDoc() {
-    if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
+  /** "Kembalikan ke template" and "Pakai versi terbaru" both replace this content's own copy of the design: ask first. */
+  async function resetOwnLayerDoc(latest = false) {
+    if (!(await confirmAction(latest
+      ? { title: "Pakai versi terbaru template?", description: "Desain konten ini diganti dengan versi template yang sekarang. Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini hilang. Teks dan foto tetap.", confirmLabel: "Pakai versi terbaru" }
+      : { title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
     clearTimeout(layerDocTimer);
     layerDocFlush = null;
     layerDocRevision += 1;
@@ -292,6 +296,8 @@
     // Builder designs, as "layer:<id>" (one bank id renders them all).
     .concat(layerTemplates.filter((item) => currentImageMode === "single" || (item.doc.pages?.length ?? 0) > 0)
       .map((item) => ({ id: `layer:${item.id}`, label: item.name, doc: item.doc, defaultConfig: {} }))), (template) => template.id, templateUsage);
+  // The Template panel's cards (TemplateGallery): the same options under the names people see.
+  $: templateGalleryItems = carouselTemplateOptions.map((template) => ({ id: template.id, name: template.label, doc: "doc" in template ? (template as any).doc as LayerDoc : undefined }));
   $: selectedTemplateValue = isLayers ? `layer:${output?.config?.layerTemplateId || ""}` : output?.templateId || "";
   $: activeTemplateLabel = carouselTemplateOptions.find((t) => t.id === selectedTemplateValue)?.label || (isLayers ? output?.config?.layerTemplateName || "Template buatan" : "Template");
 
@@ -326,7 +332,9 @@
   $: titleSize = nkTitleSize ?? (plainTitle && Number(plainTitle.fontSize) > 0
     ? { value: Math.round(Number(plainTitle.fontSize)), min: 24, max: 140, step: 2, auto: plainTitle.autoFit !== false }
     : undefined);
-  // The cover's title field: where its typography is offered (the same rule as its Opsi lanjutan).
+  // The cover's and the text pages' title fields: where typography is offered (the same rule as their
+  // Opsi lanjutan). Every title field that carries Opsi lanjutan carries the size too: the px field
+  // under Lanjutan is hidden once the slider shows (showHeadlineSize).
   $: coverTitleSize = nkTitleSize ?? (design && !isLayers && (!ownTitleType || ownLookCustom) ? titleSize : undefined);
   function setNkTitle(patch: Record<string, unknown>) {
     if (!currentSlide) return;
@@ -347,6 +355,9 @@
   const pageAliases = new Map<string, string>();
   const pageNow = (id: string) => currentSlides.find((item: any) => item.id === resolvePageId(pageAliases, id));
   const orderNow = (): string[] => currentSlides.map((slide: any) => slide.id);
+  /** The template in use, its settings and each page's own look: the undo point of a template switch. */
+  const templateStateNow = (): Extract<PageEdit, { kind: "template" }> => ({ kind: "template", config: clone(output?.config), templateId: output?.templateId || "", name: output?.name,
+    pageStyles: currentSlides.map((slide: any) => ({ id: slide.id as string, styleOverrides: clone(slide.styleOverrides) })) });
   /** What undo needs to bring a page back: its kind, text, look and the page it follows. */
   const removedEntry = (slide: any): Extract<PageEdit, { kind: "removed" }> => {
     const index = currentSlides.findIndex((item: any) => item.id === slide.id);
@@ -370,7 +381,16 @@
     if (!applyingHistory && JSON.stringify(before) !== JSON.stringify(after)) history.record({ kind: "page", ...before });
     lastKnown.set(slideId, after);
   }
-  async function applyHistory(direction: "undo" | "redo") {
+  // One step at a time: a step reads the state the one before it left (the template, the pages),
+  // and that state arrives only after its save and the reload that follows. Ctrl+Z then Ctrl+Y in
+  // quick succession would otherwise compare against the old state and spend the step on nothing.
+  let historyQueue: Promise<void> = Promise.resolve();
+  function applyHistory(direction: "undo" | "redo"): Promise<void> {
+    const run = historyQueue.then(() => runHistory(direction));
+    historyQueue = run.catch(() => undefined);
+    return run;
+  }
+  async function runHistory(direction: "undo" | "redo") {
     // What the step leaves behind for the other direction: the state it replaces. For the pages
     // themselves that is known only once the step is done, so it is filled in afterwards.
     const back: Extract<PageEdit, { kind: "batch" }> = { kind: "batch", steps: [] };
@@ -388,7 +408,7 @@
         const undone = await applyPageStep(target);
         if (undone) back.steps.push(undone);
         // Already brought back from the notice: this step is spent, take the one before it.
-        else { applyingHistory = false; await applyHistory(direction); return; }
+        else { applyingHistory = false; await runHistory(direction); return; }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
       } finally {
@@ -426,6 +446,17 @@
       const steps: PageEdit[] = [];
       for (const step of [...target.steps].reverse()) { const undone = await applyPageStep(step); if (undone) steps.push(undone); await tick(); }
       return steps.length ? { kind: "batch", steps } : null;
+    }
+    if (target.kind === "template") {
+      // A template switch going back (or forward again): the template with its settings, then each page's own look.
+      const now = templateStateNow();
+      // Already taken back from the toast's Urungkan: this step is spent.
+      if (now.templateId === target.templateId && JSON.stringify(now.config) === JSON.stringify(target.config)) return null;
+      await saveConfig(target.config, target.templateId, target.name);
+      await setPageStyles(target.pageStyles.flatMap((page) => { const slide = pageNow(page.id); return slide ? [{ id: slide.id as string, styleOverrides: page.styleOverrides }] : []; }));
+      await tick();
+      for (const slide of currentSlides) lastKnown.set(slide.id, snapshotOf(slide));
+      return now;
     }
     if (target.kind === "order") {
       const now = orderNow();
@@ -591,7 +622,8 @@
     { id: "text", label: "Teks" },
     { id: "design", label: "Media & Gaya" },
   ];
-  let carouselZoom = 1;
+  /** The canvas' size cap (1 = 360 px wide); it never grows past the stage. Besar fills the stage on a laptop. */
+  let carouselZoom = 1.5;
   let notice = "";
 
   // --- Saving ---
@@ -711,9 +743,14 @@
   // --- "Tambah halaman": a gallery of the layouts this template offers ---
   let addSlideOpen = false;
   let addingSlide = false;
-  // Only the layouts the template knows (Editorial V1 keeps the original three; Single Image takes them all).
-  $: templateSlideTypes = templateRegistry.get(output?.templateId || "")?.slideTypes || {};
-  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (layout.type === "textImage" || layout.type === "fullImage" || layout.type in templateSlideTypes));
+  // Only the layouts the template knows, as the server checks them (contentEngine.addSlide): a
+  // template with a cover only (Tweet, Kartu Fakta) offers no page to add.
+  $: templateSlideTypes = templateRegistry.get(output?.templateId || "mokultur-editorial-v1")?.slideTypes || {};
+  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && layout.type in templateSlideTypes);
+  $: canAddPage = !singlePage && (isLayers ? layerPages.length > 0 : addSlideLayouts.length > 0);
+  // One page and no way to add another (Kutipan, Tweet, Kartu Fakta, Ranking List, a single image):
+  // a strip of one thumbnail says nothing, and the canvas takes its room.
+  $: showFilmstrip = currentSlides.length > 1 || canAddPage;
   // Previews only while the gallery is open: each is a live document.
   // Builder designs: one choice per page design of the template.
   $: addSlideChoices = addSlideOpen && isLayers ? layerPages.map((page) => ({
@@ -1041,6 +1078,7 @@
     // the old layout): the pages start from the new template, and Kembalikan puts their look back.
     const pageStyles: Array<{ id: string; styleOverrides: Record<string, any> }> = currentSlides.filter((slide: any) => Object.keys(slide.styleOverrides || {}).length)
       .map((slide: any) => ({ id: slide.id as string, styleOverrides: JSON.parse(JSON.stringify(slide.styleOverrides)) as Record<string, any> }));
+    const undoPoint = templateStateNow();
     let stylesCleared = false;
     isChangingCarouselTemplate = true;
     carouselTemplateMessage = "";
@@ -1058,10 +1096,14 @@
         imageTemplateId: nextTemplateId,
         autoGenerated: false,
       }, nextTemplateId, nextOutputName);
+      // Ctrl+Z takes the switch back too (as in the Reels editor), not only the toast's Urungkan.
+      history.record(undoPoint, true);
+      await tick();
+      for (const slide of currentSlides) lastKnown.set(slide.id, snapshotOf(slide));
       carouselTemplateMessage = `Template diubah ke ${template.label}. Isi halaman tetap tersimpan.`;
       toast(`Template diganti ke ${template.label}`, {
         description: "Teks dan gambar tetap. Gaya mengikuti template baru.",
-        action: { label: "Kembalikan", onClick: () => { void saveConfig(before.config, before.templateId, before.name).then(() => setPageStyles(pageStyles)).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
+        action: { label: "Urungkan", onClick: () => { void saveConfig(before.config, before.templateId, before.name).then(() => setPageStyles(pageStyles)).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
       });
     } catch (error) {
       // The switch did not happen: the pages keep the look they had.
@@ -1519,16 +1561,9 @@
 <svelte:window on:keydown={onEditorKey} />
 
 <StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
+  <!-- The Template view: the frame every page of this template is drawn in (pages are chosen in the strip under the canvas). -->
   <svelte:fragment slot="format">
-    {#if currentSlides.length > 1}
-      <div class="seg carousel-pager" role="group" aria-label="Halaman">
-        <button type="button" aria-label="Halaman sebelumnya" title="Halaman sebelumnya (←)" disabled={slideIndex <= 0} on:click={() => selectAdjacentSlide(-1)}><Icon name="chevron-left" size={16} /></button>
-        <span class="carousel-pager__count" aria-live="polite">{Math.max(0, slideIndex + 1)} / {currentSlides.length}</span>
-        <button type="button" aria-label="Halaman berikutnya" title="Halaman berikutnya (→)" disabled={slideIndex >= currentSlides.length - 1} on:click={() => selectAdjacentSlide(1)}><Icon name="chevron-right" size={16} /></button>
-      </div>
-    {:else}
-      <span class="text-muted-foreground text-xs tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : layerSize ? `${layerSize.width} × ${layerSize.height}` : "1080 × 1350"}</span>
-    {/if}
+    <span class="text-muted-foreground text-xs tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : layerSize ? `${layerSize.width} × ${layerSize.height}` : templateSize ? `${templateSize.width} × ${templateSize.height}` : "1080 × 1350"}</span>
   </svelte:fragment>
 
   <svelte:fragment slot="status">
@@ -1538,8 +1573,12 @@
   </svelte:fragment>
 
   <svelte:fragment slot="menu">
+    <div class="flex gap-1" role="group" aria-label="Riwayat perubahan">
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("undo")} disabled={!$historyState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={16} /></button>
+      <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={16} /></button>
+    </div>
     <MoreMenu label="Opsi carousel">
-      {#if !singlePage}
+      {#if canAddPage}
         <button type="button" role="menuitem" on:click={() => (addSlideOpen = true)}><Icon name="plus" size={16} />Tambah halaman…</button>
         {#if currentSlide}<button type="button" role="menuitem" on:click={() => handleDuplicateSlide(currentSlide.id)}><Icon name="copy" size={16} />Duplikat halaman ini</button>{/if}
         {#if currentSlide && currentSlides.length > 1}
@@ -1585,33 +1624,28 @@
   </svelte:fragment>
 
   <svelte:fragment slot="preview">
-    <div class="carousel-preview-heading">
-      <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
-      {#if !singlePage && currentSlide}
-        <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => applyHistory("undo")} disabled={!$historyState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat (Ctrl+D)"><Icon name="copy" size={14} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
-        </div>
-      {/if}
-      {#if renderState === "rendered"}
-        <span class="render-chip" data-state="rendered"><Icon name="check-circle" size={14} />Render siap</span>
-      {:else if renderState === "stale"}
-        <span class="render-chip" data-state="stale"><Icon name="refresh" size={14} />Desain berubah · render ulang</span>
-      {:else if renderState === "rendering"}
-        <span class="render-chip" data-state="rendering">Merender…</span>
-      {/if}
-      <label class="carousel-zoom"><span class="sr-only">Zoom kanvas</span>
-        <select aria-label="Zoom kanvas" bind:value={carouselZoom} class="{ui.select}">
-          <option value={0.75}>Kecil</option>
-          <option value={1}>Pas</option>
-          <option value={1.5}>Besar</option>
-        </select>
-      </label>
-      <ZoomControl />
+    <!-- Beside the canvas when it leaves room (data-preview-float): the render state at the start, the canvas size and zoom at the end. -->
+    <div class="carousel-preview-heading" data-preview-float>
+      <div class="carousel-preview-start">
+        <span class="carousel-preview-title">Halaman {slideIndex + 1}{currentSlide ? ` · ${slideLabel(currentSlide)}` : ""}</span>
+        {#if renderState === "rendered"}
+          <span class="render-chip" data-state="rendered"><Icon name="check-circle" size={14} />Render siap</span>
+        {:else if renderState === "stale"}
+          <span class="render-chip" data-state="stale"><Icon name="refresh" size={14} />Desain berubah · render ulang</span>
+        {:else if renderState === "rendering"}
+          <span class="render-chip" data-state="rendering">Merender…</span>
+        {/if}
+      </div>
+      <div class="carousel-preview-tools">
+        <label class="carousel-zoom"><span class="sr-only">Ukuran kanvas</span>
+          <select aria-label="Ukuran kanvas" title="Ukuran kanvas" bind:value={carouselZoom} class="{ui.select}">
+            <option value={0.75}>Kecil</option>
+            <option value={1}>Sedang</option>
+            <option value={1.5}>Besar</option>
+          </select>
+        </label>
+        <ZoomControl />
+      </div>
     </div>
     <ScaledPreview ratio={canvasRatio} maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
       {#if currentSlide}
@@ -1693,7 +1727,20 @@
   </svelte:fragment>
 
   <svelte:fragment slot="filmstrip">
+    {#if showFilmstrip}
     <div class="carousel-filmstrip" aria-label={isComposition ? "Komposisi" : `Halaman carousel (${currentSlides.length})`}>
+      {#if !singlePage && currentSlide}
+        <!-- Which page is open and what can be done with it, right above the pages (not on phones: the "…" menu holds these). -->
+        <div class="carousel-page-bar">
+          <span class="carousel-page-bar__title"><strong>Halaman {slideIndex + 1} / {currentSlides.length}</strong> · {slideLabel(currentSlide)}</span>
+          <div class="carousel-slide-actions" role="group" aria-label="Atur halaman aktif">
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "up")} disabled={slideIndex <= 0} aria-label={`Pindahkan halaman ${slideIndex + 1} sebelumnya`} title="Geser ke kiri"><Icon name="chevron-left" size={15} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDuplicateSlide(currentSlide.id)} aria-label={`Duplikat halaman ${slideIndex + 1}`} title="Duplikat (Ctrl+D)"><Icon name="copy" size={14} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleDeleteSlide(currentSlide.id)} disabled={currentSlides.length <= 1 || Boolean(deletingSlideId)} aria-label={`Hapus halaman ${slideIndex + 1}`} title="Hapus"><Icon name="trash" size={14} /></button>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => handleMoveSlide(slideIndex, "down")} disabled={slideIndex >= currentSlides.length - 1} aria-label={`Pindahkan halaman ${slideIndex + 1} berikutnya`} title="Geser ke kanan"><Icon name="chevron-right" size={15} /></button>
+          </div>
+        </div>
+      {/if}
       {#if pickedIds.length > 1}
         <div class="carousel-pick-bar" role="group" aria-label="Halaman yang dipilih" data-testid="page-pick-bar">
           <span class="carousel-pick-bar__count" role="status">{pickedIds.length} halaman dipilih</span>
@@ -1723,7 +1770,7 @@
           </div>
         {/each}
         {#if stripDrag?.moved && stripDrag.to !== stripDrag.from}<div class="carousel-drop-mark" aria-hidden="true" data-testid="page-drop-mark" style="left:{stripDrag.mark}px"></div>{/if}
-        {#if !singlePage}
+        {#if canAddPage}
           <div class="carousel-add-tile" role="listitem">
             <button type="button" class="carousel-slide-select" aria-label="Tambah halaman" on:click={() => (addSlideOpen = true)}>
               <span class="carousel-add-tile__box" style:aspect-ratio={canvasRatio}><Icon name="plus" size={18} /></span>
@@ -1733,37 +1780,27 @@
         {/if}
       </div>
     </div>
+    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="inspector">
     {#if activePanel === "template"}
       <section class="ins-section carousel-template-panel" aria-labelledby="carousel-template-heading">
-        <div class="ins-heading"><h3 id="carousel-template-heading">Template {currentImageMode === "single" ? "gambar" : "carousel"}</h3><span class="text-muted-foreground text-xs">{carouselTemplateOptions.length} desain</span></div>
+        <div class="ins-heading"><h3 id="carousel-template-heading">Template {currentImageMode === "single" ? "gambar" : "carousel"}</h3><span class="text-muted-foreground text-xs">{carouselTemplateOptions.length} template</span></div>
         <p class="text-muted-foreground text-xs">Mengganti template tidak menghapus teks, gambar, atau urutan halaman.</p>
         {#if layerOutdated}
           <div class="layer-refresh" role="status">
             <span>Template “{layerSource?.name}” sudah diubah sejak konten ini dibuat.</span>
-            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru</button>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={refreshingLayer} on:click={() => resetOwnLayerDoc(true)}><Icon name="refresh" size={14} />Pakai versi terbaru</button>
           </div>
         {/if}
-        <label for="carousel-template-select" class="ins-label">Pilih template
-          <select id="carousel-template-select" value={selectedTemplateValue} on:change={(event) => selectCarouselTemplate(event.currentTarget.value)} disabled={isChangingCarouselTemplate || carouselTemplateOptions.length < 2} class="{ui.select}">
-            {#each carouselTemplateOptions as template}<option value={template.id}>{template.label}{frequentIds.includes(template.id) ? " · Sering dipakai" : ""}</option>{/each}
-          </select>
-        </label>
         {#if isChangingCarouselTemplate}<p class="text-muted-foreground text-xs" role="status"><Icon name="refresh" size={12} class="is-spinning" /> Menerapkan template…</p>{/if}
         {#if carouselTemplateMessage}<p class="text-muted-foreground text-xs" class:text-destructive={carouselTemplateError} role="status">{carouselTemplateMessage}</p>{/if}
-        <div class="template-reference-grid">
-          {#each carouselTemplateOptions as template}
-            <button type="button" class="template-reference" aria-label={`Gunakan ${template.label}`} aria-pressed={selectedTemplateValue === template.id} disabled={isChangingCarouselTemplate} on:click={() => selectCarouselTemplate(template.id)}>
-              <div class="template-reference-art" aria-hidden="true" inert>
-                {#if "doc" in template && template.doc}<LayerTemplatePreview doc={template.doc} baseWidth={120} />{:else}<ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(template.id)!, style:{...getBuiltInTemplateDefaults(template.id), ...getBuiltInTemplateDefaults(template.id).editorialStyle as object}}} /></ScaledPreview>{/if}
-              </div>
-              <strong>{template.label}</strong>
-              {#if frequentIds.includes(template.id)}<span class="text-muted-foreground text-[11px]">Sering dipakai</span>{/if}
-            </button>
-          {/each}
-        </div>
+        <TemplateGallery items={templateGalleryItems} activeId={selectedTemplateValue} {frequentIds} ratio="4 / 5" busy={isChangingCarouselTemplate} onPick={(item) => selectCarouselTemplate(item.id)}>
+          {#snippet art(item)}
+            {#if item.doc}<LayerTemplatePreview doc={item.doc} baseWidth={120} />{:else}<ScaledPreview baseWidth={120} ratio="4 / 5"><EditorialPreview input={{...editorialInput(currentSlide || {content:{title:'Judul cerita Anda'}}), design:imageDesignForTemplate(item.id)!, style:{...getBuiltInTemplateDefaults(item.id), ...getBuiltInTemplateDefaults(item.id).editorialStyle as object}}} /></ScaledPreview>{/if}
+          {/snippet}
+        </TemplateGallery>
       </section>
 
     {:else if currentSlide}
@@ -1786,7 +1823,7 @@
             <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="text-muted-foreground text-xs">{slideLabel(currentSlide)}</span></div>
             <!-- The title card's "Opsi lanjutan": the headline typography of this page. -->
             {#snippet titleAdvanced()}
-              <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false}
+              <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false} showHeadlineSize={!titleSize}
                 showEmphasis={ownLookCustom || output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
                 baseStyles={ownLookDefaults || {}}
                 value={pageControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
@@ -1796,7 +1833,7 @@
                 onField={(key, value) => updateSlideField(key, value)} onApply={applyTweet} />
               <TitleField id="slide-field-2" label="Teks tweet" value={currentSlide.content.title || ""} onChange={(next) => updateSlideField("title", next)}
                 maxLength={1000} rows={5} emphasis="huruf tebal" hint="Enter untuk baris baru. @akun, #tagar, dan link otomatis biru seperti di X."
-                advanced={titleAdvanced} />
+                advanced={titleAdvanced} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
             {:else if currentSlide.templateSlideType === "cover"}
               {#if !cleanFields || cleanFields.badge}
               <label for="slide-field-1" class="ins-label" data-task="kategori">{coverFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}
@@ -1846,7 +1883,7 @@
                 ideas={nkSinglePage ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
               {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={quoteMarksOn} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
               <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : isMokulturKit ? "Isi (maks. 3 baris)" : "Isi"}
@@ -1873,7 +1910,7 @@
             {:else if currentSlide.templateSlideType === "quote"}
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
                 value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <!-- The Mokultur kit's claim card shows only the quote and one line under it. -->
               {#if nkFoto !== "carousel-foto" && !isMokulturKit}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
@@ -1886,7 +1923,7 @@
             {:else if currentSlide.templateSlideType === "closing"}
               <TitleField id="slide-field-10" label={isMokulturKit ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
                 value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={nkTitleSize} onSize={nkTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={nkTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isMokulturKit ? "Follow @mokultur" : isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
@@ -1981,7 +2018,7 @@
                 </label>
               {/if}
               <TitleField id="slide-page-heading" label={currentSlide.templateSlideType === "imageCaption" ? "Judul (opsional)" : "Judul halaman"} rows={2} maxLength={160}
-                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)} advanced={design ? titleAdvanced : undefined} />
+                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)} advanced={design ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               {#if currentSlide.templateSlideType === "imageCaption" || currentSlide.templateSlideType === "textOnly"}
                 <label for="slide-page-body" class="ins-label" data-task="teks">{currentSlide.templateSlideType === "imageCaption" ? "Caption" : "Isi"}
                   <textarea id="slide-page-body" rows={currentSlide.templateSlideType === "textOnly" ? 7 : 3} value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
@@ -2047,7 +2084,7 @@
           <!-- Tweet: the card credits the account itself (no source line). -->
           {#if !isTweetCard && !(mkFields && currentSlide.templateSlideType === "cover" && !mkFields.source) && currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section" data-task="sumber">
-              <label for="slide-field-6" class="ins-label">{(mkFields || cleanFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields)?.source : "Sumber / hak cipta"}
+              <label for="slide-field-6" class="ins-label">{(mkFields || cleanFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields)?.source : "Sumber / kredit"}
                 <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder={(mkFields || cleanFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields)?.sourcePlaceholder || "" : "Nama situs atau © pemilik karya, mis. Dexerto"} class="{ui.input}" />
               </label>
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && currentSlides.some((slide: any) => slideTakesSource(slide) && slide.content?.source !== captions[0].structuredContent.copyright[0])}
@@ -2069,7 +2106,7 @@
 
       <div class="ins-stack carousel-media-controls" hidden={activePanel !== "design"}>
         {#if isRanking}
-          <p class="text-muted-foreground text-xs mb-0">Gambar setiap baris dipilih di Judul, pada daftar baris.</p>
+          <p class="text-muted-foreground text-xs mb-0">Gambar setiap baris dipilih di Baris, pada daftar baris.</p>
           <RankingStyleControls value={rankingStyle} brand={$workspaceBrand} rowCount={Array.isArray(currentSlide.content.rows) ? currentSlide.content.rows.length : 4}
             on:change={(event) => handleUpdateSlideStyle({ ...(currentSlide.styleOverrides || {}), ...event.detail })} />
         {:else}
@@ -2149,8 +2186,8 @@
                 onFocus={focusSlot}
                 onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
                 onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
-                onFit={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
-                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
+                onFit={currentSlide.templateSlideType === "fullImage" || isLayers || isNgobrolin ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
+                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom || isNgobrolin || isQuoteCard || isTweetCard ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
             {/if}
           </section>
 
@@ -2166,7 +2203,7 @@
           <section class="ins-section" data-task="warna">
             <div class="ins-heading"><h3>Desain</h3></div>
             <p class="text-muted-foreground text-xs">Desain dari template buatan “{output?.config?.layerTemplateName || "Template buatan"}”{output?.config?.layerDocEdited ? ", sudah diubah untuk konten ini" : ""}. Posisi, ukuran, font, warna, dan kaca diatur di Tata letak.</p>
-            {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
+            {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={() => resetOwnLayerDoc(true)}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layerSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
           </section>
           {#if layerDoc}
@@ -2188,7 +2225,7 @@
               <LayerList doc={layerDoc} pageId={currentSlide?.content?.layerPage || ""} onchange={setOwnLayerDoc} />
               <div class="flex flex-wrap gap-2">
                 <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/content/${output.contentId}/design/${output.id}`} data-testid="edit-own-design"><Icon name="edit" size={14} />Edit desain konten ini</a>
-                {#if output?.config?.layerDocEdited && layerSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={refreshingLayer} on:click={resetOwnLayerDoc}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
+                {#if output?.config?.layerDocEdited && layerSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={refreshingLayer} on:click={() => resetOwnLayerDoc()}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
               </div>
               <p class="text-muted-foreground text-xs">“Edit desain konten ini” membuka semua pengaturan (seret, font, warna tiap elemen), paling nyaman di komputer.</p>
             </section>
@@ -2217,7 +2254,8 @@
             </button>
           {/if}
         </section>
-        {:else}
+        {:else if !isNgobrolin}
+        <!-- Ngobrolin draws from its own keys only (palette, logo, label, title font, photo size): none of these controls reach it. -->
         <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls
             showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
@@ -2275,9 +2313,9 @@
   /* Export pixels over the 360 px preview; only the canvas's own elements take the pointer. */
   .layer-canvas-host { position: absolute; left: 0; top: 0; transform-origin: top left; pointer-events: none; }
   .byline-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
-  .carousel-pager { grid-auto-columns: auto; align-items: center; }
-  .carousel-pager__count { min-width: 3.25rem; color: var(--foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
-  .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .carousel-preview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .carousel-preview-start { display: flex; min-width: 0; flex: 1; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .carousel-preview-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
   .carousel-preview-title { flex: 1; min-width: 0; overflow: hidden; color: var(--foreground); font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .carousel-zoom select { width: auto; min-width: 6rem; padding-block: .4rem; font-size: .8125rem; }
 
@@ -2304,7 +2342,15 @@
   .carousel-thumbnail { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
   .carousel-slide-card__number { position: absolute; top: .2rem; left: .2rem; min-width: 1.15rem; padding: .05rem .3rem; border-radius: .3rem; background: rgb(0 0 0 / .72); color: #fff; font-size: .6875rem; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.3; text-align: center; }
   .carousel-slide-card__label { overflow: hidden; padding-inline: .15rem; color: var(--foreground); font-size: .6875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .carousel-slide-actions { display: flex; gap: .25rem; }
+  .carousel-slide-actions { display: flex; flex-shrink: 0; gap: .25rem; }
+  /* The open page's name and its actions, above the strip (from 768 px; phones name the page in the preview header). */
+  .carousel-page-bar { display: none; }
+  @media (min-width: 768px) {
+    .carousel-page-bar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+    .carousel-page-bar__title { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+    .carousel-page-bar__title strong { color: var(--foreground); font-weight: 650; }
+    .carousel-preview-title { display: none; }
+  }
   .carousel-slide-actions :global(button) { padding-inline: .5rem; }
   /* Always in view at the end of the strip, whatever the scroll. */
   .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: .65rem; scroll-snap-align: start; position: sticky; right: 0; z-index: 1; background: var(--background); }
@@ -2318,12 +2364,6 @@
     .carousel-slide-card, .carousel-add-tile { padding: .15rem; }
     .carousel-slide-card__label, .carousel-slide-actions { display: none; }
   }
-  .template-reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .65rem; }
-  .template-reference { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--muted); text-align: left; }
-  .template-reference:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
-  .template-reference[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
-  .template-reference strong { color: var(--foreground); font-size: .75rem; }
-  .template-reference-art { min-width: 0; pointer-events: none; }
   .media-slot { display: grid; gap: .5rem; scroll-margin: 1rem; }
   .media-slot-button { width: 100%; }
   /* The control of the image slot selected in the preview: ink (DESIGN.md: selected states are ink). */

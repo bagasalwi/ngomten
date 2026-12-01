@@ -1,7 +1,11 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import Icon from "./Icon.svelte";
-  /** Size bar under a preview for the selected element: −, value, +, an optional hint, Selesai. */
+  /**
+   * Size bar for the selected element: −, value, +, an optional hint, Selesai. A row under the
+   * preview; where the editor's tools float beside the canvas (data-preview-aside, read by
+   * ScaledPreview and placed by StudioShell) it floats there too, so selecting never resizes the canvas.
+   */
   export let label: string;
   export let value: string;
   export let atMin = false;
@@ -11,7 +15,7 @@
   export let onDone: () => void;
 </script>
 
-<div class="sel-bar" role="toolbar" aria-label={`Ukuran ${label.toLowerCase()}`}>
+<div class="sel-bar" data-preview-aside role="toolbar" aria-label={`Ukuran ${label.toLowerCase()}`}>
   <span class="sel-bar__name">{label}</span>
   <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={`Perkecil ${label.toLowerCase()}`} disabled={atMin} on:click={() => onStep(-1)}><Icon name="minus" size={14} /></button>
   <output class="sel-bar__value tabular-nums" aria-live="polite">{value}</output>

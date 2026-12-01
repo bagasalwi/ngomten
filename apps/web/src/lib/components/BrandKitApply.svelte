@@ -100,7 +100,7 @@
         {:else if !kits.length && !error}
           <div class="py-6 text-center">
             <p class="mb-1 font-medium">Belum ada brand kit</p>
-            <p class="text-muted-foreground mb-0 text-sm">Buat brand kit di halaman Template untuk menerapkannya di sini.</p>
+            <p class="text-muted-foreground mb-0 text-sm">Buat brand kit di Brand → Gaya untuk menerapkannya di sini.</p>
           </div>
         {:else}
           <div class="brand-kit-apply__list" role="group" aria-label="Pilih brand kit">

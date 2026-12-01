@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import type { EditorChromeItem } from "$lib/editor-layout";
+  import { groupChromeItems, type EditorChromeItem } from "$lib/editor-layout";
   import Icon from "./Icon.svelte";
 
   /**
@@ -32,8 +32,14 @@
         <Icon name="folder" size={18} /><span class="max-sm:sr-only">Konten</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="min-w-60">
-        {#each items as item (item.label)}
-          <DropdownMenu.Item onSelect={item.onSelect} data-testid={item.testid}><Icon name={item.icon} />{item.label}</DropdownMenu.Item>
+        {#each groupChromeItems(items) as group, index (group.label)}
+          {#if index}<DropdownMenu.Separator />{/if}
+          <DropdownMenu.Group>
+            {#if group.label}<DropdownMenu.GroupHeading>{group.label}</DropdownMenu.GroupHeading>{/if}
+            {#each group.items as item (item.label)}
+              <DropdownMenu.Item onSelect={item.onSelect} data-testid={item.testid}><Icon name={item.icon} />{item.label}</DropdownMenu.Item>
+            {/each}
+          </DropdownMenu.Group>
         {/each}
       </DropdownMenu.Content>
     </DropdownMenu.Root>

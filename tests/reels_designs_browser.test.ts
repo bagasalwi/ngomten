@@ -139,10 +139,19 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       const handle = page.getByRole("button", { name });
       const box = (await handle.boundingBox())!;
       const scale = (await page.locator(".rd-stage").boundingBox())!.width / 1080;
-      await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 20));
+      // Grab the handle where nothing lies over it: 60 export px below its top edge is also the
+      // lower edge of the VS badge over media B, and which of the two wins there depends on the
+      // size the canvas is drawn at.
+      const label = await handle.getAttribute("aria-label");
+      const grips = [60, 120, 180, 240].map((px) => Math.min(box.height / 2, px * scale));
+      const free = await page.evaluate(({ x, top, offsets, label }: { x: number; top: number; offsets: number[]; label: string | null }) =>
+        offsets.findIndex((offset) => document.elementFromPoint(x, top + offset)?.closest("button")?.getAttribute("aria-label") === label),
+        { x: box.x + box.width / 2, top: box.y, offsets: grips, label });
+      const grip = grips[Math.max(0, free)];
+      await page.mouse.move(box.x + box.width / 2, box.y + grip);
       await page.mouse.down();
-      await page.mouse.move(box.x + box.width / 2 + (dx * scale) / 2, box.y + Math.min(box.height / 2, 20) + (dy * scale) / 2, { steps: 4 });
-      await page.mouse.move(box.x + box.width / 2 + dx * scale, box.y + Math.min(box.height / 2, 20) + dy * scale, { steps: 4 });
+      await page.mouse.move(box.x + box.width / 2 + (dx * scale) / 2, box.y + grip + (dy * scale) / 2, { steps: 4 });
+      await page.mouse.move(box.x + box.width / 2 + dx * scale, box.y + grip + dy * scale, { steps: 4 });
       await page.mouse.up();
     };
     try {
@@ -207,7 +216,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await page.getByRole("button", { name: "Pakai template Mokultur Reels Compare", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-compare");
       expect(await page.evaluate(() => localStorage.getItem("rd-template"))).toBe("tmpl_reels_compare");
-      await openTask(page, "Lainnya");
+      await openTask(page, "Ekspor");
       await toContent();
       // The quote stays with the output across designs.
       expect((await page.evaluate(saved)).quoteText).toBe("Kalau besok kota ini hilang, aku mau mengingat senjanya.");
@@ -260,7 +269,7 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       await openTask(page, "Template");
       await page.getByRole("button", { name: "Pakai template Mokultur Reels Facts", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("rd-config") || "{}").layoutStyle === "reels-facts");
-      await openTask(page, "Lainnya");
+      await openTask(page, "Ekspor");
       await toContent();
       await page.getByRole("button", { name: "Saran AI" }).click();
       await page.getByText(/2 draf AI ditambahkan/).waitFor();

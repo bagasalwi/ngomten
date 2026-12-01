@@ -44,7 +44,8 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
       templates: [{ id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('classic-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, // The content page's header (title, ⋯ menus): the studio menu lives there.
+    context: new Map<any, any>([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})], ['editor-chrome', writable({ title: 'Bleach TYBW', subtitle: 'Reels', backHref: '/content', onCaption: null, items: [] })]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "classic-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -68,10 +69,10 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
     const headlineLayer = page.getByRole("button", { name: /^Geser judul/ });
     await headlineLayer.waitFor({ timeout: 15000 });
     for (const name of [/^Geser logo/, /^Geser video/, /^Geser badge kategori/, /^Geser sumber/, /^Geser footer/]) await page.getByRole("button", { name }).waitFor();
-    // A click on an element opens its task in the panel (Lainnya first, so each switch shows).
+    // A click on an element opens its task in the panel (Ekspor first, so each switch shows).
     const activeTask = () => page.locator(".studio-rail button[data-active]").first().getAttribute("data-task-id");
     for (const [name, task] of [[/^Geser logo/, "logo"], [/^Geser badge kategori/, "kategori"], [/^Geser sumber/, "sumber"], [/^Geser footer/, "footer"], [/^Geser judul/, "judul"]] as const) {
-      await openTask(page, "Lainnya");
+      await openTask(page, "Ekspor");
       await page.getByRole("button", { name }).click();
       await page.waitForFunction((id: string) => document.querySelector(".studio-rail button[data-active]")?.getAttribute("data-task-id") === id, task);
       expect(await activeTask()).toBe(task);
@@ -168,7 +169,7 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
 
     // Focusing an inspector field selects its element; Escape clears the selection.
     await openTask(page, "Sumber");
-    await page.getByLabel("Sumber / hak cipta").focus();
+    await page.getByLabel("Sumber / kredit").focus();
     await page.getByRole("toolbar", { name: "Ukuran sumber" }).waitFor();
     await page.getByRole("button", { name: "Perbesar sumber" }).click();
     await waitStored(page, "c => c.sourceScale === 1.05");
@@ -192,10 +193,10 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
     expect([Math.round(tx * 3), Math.round(ty * 3)]).toEqual([1, before.headlineOffsetY]);
     expect(Math.round(Number.parseFloat(await page.locator('[data-cw-part="headline"]').evaluate((el: HTMLElement) => el.style.fontSize)) * 3)).toBe(grown);
 
-    // "Kembalikan posisi" puts every element back (sizes stay).
-    // "Posisi elemen" belongs to no single element: it is under Lainnya.
-    await openTask(page, "Lainnya");
-    await page.getByRole("button", { name: "Kembalikan posisi" }).click();
+    // "Kembalikan posisi elemen" puts every element back (sizes stay). It belongs to no single
+    // element: it is in the studio menu (⋯).
+    await page.getByRole("button", { name: "Opsi studio reels" }).click();
+    await page.getByRole("menuitem", { name: "Kembalikan posisi elemen" }).click();
     await waitStored(page, "c => c.headlineOffsetY === 0 && c.logoOffsetX === 0 && c.mediaOffsetY === 0");
     expect((await stored(page)).headlineSize).toBe(grown);
     expect(await page.locator('[data-cw-part="headline"]').evaluate((el: HTMLElement) => el.style.transform)).toBe("");
