@@ -37,12 +37,12 @@
     if (!response.ok) throw new Error(payload.message || payload.error || "Permintaan gagal. Coba lagi.");
     return payload;
   }
-  async function run(key: string, action: () => Promise<unknown>, success: string) {
+  async function run(key: string, action: () => Promise<unknown>, success: string, undo?: () => void) {
     busy = key;
     try {
       await action();
       await invalidateAll();
-      toast.success(success);
+      toast.success(success, undo ? { action: { label: "Urungkan", onClick: undo } } : undefined);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Permintaan gagal.");
     } finally {
@@ -51,7 +51,7 @@
   }
 
   const add = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: true }), `“${template.name}” ditambahkan ke workspace.`);
-  const remove = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: false }), `“${template.name}” dihapus dari workspace. Output yang sudah ada tetap bisa diedit dan dirender.`);
+  const remove = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: false }), `“${template.name}” dihapus dari workspace. Output yang sudah ada tetap bisa diedit dan dirender.`, () => void add(template));
   function move(template: Row, step: -1 | 1) {
     const ids = mine.map((item) => item.id);
     const index = ids.indexOf(template.id);

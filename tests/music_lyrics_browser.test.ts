@@ -27,7 +27,10 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     import { mount } from 'svelte';
     import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
+    import ConfirmHost from './src/lib/components/ConfirmHost.svelte';
     import './src/app.css';
+    // The root layout mounts this once; "Generate lirik" over existing lines asks through it.
+    mount(ConfirmHost, { target: document.body });
     const config = JSON.parse(localStorage.getItem('music-config') || 'null') || { layoutStyle: 'mokultur-music-lyrics', mediaAssetId: 'fixture' };
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'YOASOBI「夜に駆ける」' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_music_lyrics', config },
@@ -127,6 +130,8 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     await page.getByText("Dipakai untuk Generate lirik. Isi judul resmi lagu saja, bukan judul berita.").waitFor();
     expect(await page.getByRole("button", { name: "Cari lirik" }).count()).toBe(0);
     await page.getByRole("button", { name: "Generate lirik" }).click();
+    // Lines are already here (the first search filled them): replacing them asks first.
+    await page.getByTestId("confirm-action").click();
     // The request itself (the saved "pending" can be replaced by "ready" at once when a poll timer of
     // the first search is still armed, so wait for the POST rather than for that state).
     for (let i = 0; i < 300 && requests.length < 2; i++) await Bun.sleep(50);
@@ -165,7 +170,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     // Style controls live in Media & Gaya.
     const mediaTab = page.getByRole("tab", { name: "Media & Gaya", exact: true });
     if (await mediaTab.count()) await mediaTab.click();
-    await page.getByLabel("Ukuran lirik (px)").fill("72");
+    await page.getByRole("slider", { name: /^Ukuran lirik/ }).fill("72");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('music-config') || '{}').lyricsFontSize === 72);
 
     // Lyric font: only the chosen font is fetched, and the preview draws the lyrics in it.

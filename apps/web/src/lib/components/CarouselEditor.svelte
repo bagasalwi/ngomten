@@ -202,8 +202,11 @@
     window.addEventListener(PREVIEW_LAYER_EVENT, onLayer);
     return () => window.removeEventListener(PREVIEW_LAYER_EVENT, onLayer);
   });
-  async function resetOwnLayerDoc() {
-    if (!(await confirmAction({ title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
+  /** "Kembalikan ke template" and "Pakai versi terbaru" both replace this content's own copy of the design: ask first. */
+  async function resetOwnLayerDoc(latest = false) {
+    if (!(await confirmAction(latest
+      ? { title: "Pakai versi terbaru template?", description: "Desain konten ini diganti dengan versi template yang sekarang. Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini hilang. Teks dan foto tetap.", confirmLabel: "Pakai versi terbaru" }
+      : { title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
     clearTimeout(layerDocTimer);
     layerDocFlush = null;
     layerDocRevision += 1;
@@ -712,9 +715,11 @@
   // --- "Tambah halaman": a gallery of the layouts this template offers ---
   let addSlideOpen = false;
   let addingSlide = false;
-  // Only the layouts the template knows (Editorial V1 keeps the original three; Single Image takes them all).
-  $: templateSlideTypes = templateRegistry.get(output?.templateId || "")?.slideTypes || {};
-  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && (layout.type === "textImage" || layout.type === "fullImage" || layout.type in templateSlideTypes));
+  // Only the layouts the template knows, as the server checks them (contentEngine.addSlide): a
+  // template with a cover only (Tweet, Kartu Fakta) offers no page to add.
+  $: templateSlideTypes = templateRegistry.get(output?.templateId || "mokultur-editorial-v1")?.slideTypes || {};
+  $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && layout.type in templateSlideTypes);
+  $: canAddPage = !singlePage && (isLayers ? layerPages.length > 0 : addSlideLayouts.length > 0);
   // Previews only while the gallery is open: each is a live document.
   // Builder designs: one choice per page design of the template.
   $: addSlideChoices = addSlideOpen && isLayers ? layerPages.map((page) => ({
@@ -1544,7 +1549,7 @@
       <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={16} /></button>
     </div>
     <MoreMenu label="Opsi carousel">
-      {#if !singlePage}
+      {#if canAddPage}
         <button type="button" role="menuitem" on:click={() => (addSlideOpen = true)}><Icon name="plus" size={16} />Tambah halaman…</button>
         {#if currentSlide}<button type="button" role="menuitem" on:click={() => handleDuplicateSlide(currentSlide.id)}><Icon name="copy" size={16} />Duplikat halaman ini</button>{/if}
         {#if currentSlide && currentSlides.length > 1}
@@ -1735,7 +1740,7 @@
           </div>
         {/each}
         {#if stripDrag?.moved && stripDrag.to !== stripDrag.from}<div class="carousel-drop-mark" aria-hidden="true" data-testid="page-drop-mark" style="left:{stripDrag.mark}px"></div>{/if}
-        {#if !singlePage}
+        {#if canAddPage}
           <div class="carousel-add-tile" role="listitem">
             <button type="button" class="carousel-slide-select" aria-label="Tambah halaman" on:click={() => (addSlideOpen = true)}>
               <span class="carousel-add-tile__box" style:aspect-ratio={canvasRatio}><Icon name="plus" size={18} /></span>
@@ -1755,7 +1760,7 @@
         {#if layerOutdated}
           <div class="layer-refresh" role="status">
             <span>Template “{layerSource?.name}” sudah diubah sejak konten ini dibuat.</span>
-            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru</button>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={refreshingLayer} on:click={() => resetOwnLayerDoc(true)}><Icon name="refresh" size={14} />Pakai versi terbaru</button>
           </div>
         {/if}
         <label for="carousel-template-select" class="ins-label">Pilih template
@@ -2161,8 +2166,8 @@
                 onFocus={focusSlot}
                 onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
                 onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
-                onFit={currentSlide.templateSlideType === "fullImage" || isLayers ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
-                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
+                onFit={currentSlide.templateSlideType === "fullImage" || isLayers || isNgobrolin ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
+                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom || isNgobrolin || isQuoteCard || isTweetCard ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
             {/if}
           </section>
 
@@ -2178,7 +2183,7 @@
           <section class="ins-section" data-task="warna">
             <div class="ins-heading"><h3>Desain</h3></div>
             <p class="text-muted-foreground text-xs">Desain dari template buatan “{output?.config?.layerTemplateName || "Template buatan"}”{output?.config?.layerDocEdited ? ", sudah diubah untuk konten ini" : ""}. Posisi, ukuran, font, warna, dan kaca diatur di Tata letak.</p>
-            {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={refreshLayerDesign}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
+            {#if layerOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} disabled={refreshingLayer} on:click={() => resetOwnLayerDoc(true)}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layerSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
           </section>
           {#if layerDoc}
@@ -2200,7 +2205,7 @@
               <LayerList doc={layerDoc} pageId={currentSlide?.content?.layerPage || ""} onchange={setOwnLayerDoc} />
               <div class="flex flex-wrap gap-2">
                 <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/content/${output.contentId}/design/${output.id}`} data-testid="edit-own-design"><Icon name="edit" size={14} />Edit desain konten ini</a>
-                {#if output?.config?.layerDocEdited && layerSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={refreshingLayer} on:click={resetOwnLayerDoc}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
+                {#if output?.config?.layerDocEdited && layerSource}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={refreshingLayer} on:click={() => resetOwnLayerDoc()}><Icon name="undo" size={14} />Kembalikan ke template</button>{/if}
               </div>
               <p class="text-muted-foreground text-xs">“Edit desain konten ini” membuka semua pengaturan (seret, font, warna tiap elemen), paling nyaman di komputer.</p>
             </section>
@@ -2229,7 +2234,8 @@
             </button>
           {/if}
         </section>
-        {:else}
+        {:else if !isNgobrolin}
+        <!-- Ngobrolin draws from its own keys only (palette, logo, label, title font, photo size): none of these controls reach it. -->
         <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls
             showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}

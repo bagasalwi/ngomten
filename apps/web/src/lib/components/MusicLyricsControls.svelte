@@ -6,7 +6,7 @@
   import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@mokusocial/template-engine";
   import { cardReelsPartForGroup, musicSelection } from "$lib/card-reels-edit";
   import { taskForGroup } from "$lib/editor-tasks";
-  import HexColorControl from "./HexColorControl.svelte";
+  import DesignField from "./DesignField.svelte";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
@@ -75,17 +75,7 @@
       {/if}
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         {#each fields.filter(f => f.group === group) as field (field.key)}
-          <div class={field.type === 'checkbox' ? 'col-span-12' : field.type === 'color' ? 'col-span-12 sm:col-span-6' : 'col-span-6'}>
-            {#if field.type === 'checkbox'}
-              <label class="ins-check"><input type="checkbox" checked={config[field.key]} on:change={e => update(field.key, e.currentTarget.checked)} />{field.label}</label>
-            {:else if field.type === 'select'}
-              <label class="ins-label">{field.label}<select class="{ui.select}" value={config[field.key]} on:change={e => update(field.key, e.currentTarget.value)}>{#each field.options || [] as option, i}<option value={option}>{field.optionLabels?.[i] ?? option}</option>{/each}</select></label>
-            {:else if field.type === 'color'}
-              <HexColorControl label={field.label} value={config[field.key]} on:change={e => update(field.key, e.detail)} />
-            {:else}
-              <label class="ins-label">{field.label}<input type="number" class="{ui.input}" min={field.min} max={field.max} step={field.step} value={config[field.key]} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update(field.key, e.currentTarget.valueAsNumber); }} /></label>
-            {/if}
-          </div>
+          <DesignField {field} value={config[field.key]} onchange={(next) => update(field.key, next)} />
         {/each}
       </div>
     </details>

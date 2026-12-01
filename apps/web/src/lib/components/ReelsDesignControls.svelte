@@ -1,12 +1,10 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
-  import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { REELS_DESIGN_FIELDS, reelsDesignKind, resolveReelsDesign } from "@mokusocial/template-engine";
   import { reelsDesignPartForGroup, reelsDesignSelection } from "$lib/reels-design-edit";
   import { taskForGroup } from "$lib/editor-tasks";
-  import HexColorControl from "./HexColorControl.svelte";
+  import DesignField from "./DesignField.svelte";
   import Icon from "./Icon.svelte";
   /** Design fields of a reels design. "media": the clip frames and background; "style": everything else. */
   export let value: Record<string, any>;
@@ -26,9 +24,6 @@
   };
   $: framingMoved = Object.entries(FRAME_RESET[kind]).some(([key, reset]) => config[key] !== reset);
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
-  /** Text sizes and scales get a slider with the value beside the label (px, or × for scales). */
-  const isSlider = (f: { type: string; key: string }) => f.type === "number" && /(Size|Scale)$/.test(f.key);
-  const sliderValue = (f: { key: string }, v: number) => /Scale$/.test(f.key) ? `${Number(v).toFixed(2)}×` : `${v}px`;
   // Open/closed per group as the user left it: `groups` is rebuilt on every change (the `when`
   // filter reads config), which would otherwise fold the group being edited back to its default.
   let openGroups: Record<string, boolean> = {};
@@ -54,22 +49,7 @@
       <summary>{TITLES[group] || group}</summary>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         {#each fields.filter((f) => f.group === group) as field (field.key)}
-          <div class={field.type === "checkbox" || isSlider(field) ? "col-span-12" : field.type === "color" ? "col-span-12 sm:col-span-6" : "col-span-6"}>
-            {#if field.type === "checkbox"}
-              <label class="ins-check"><input type="checkbox" checked={config[field.key]} on:change={(e) => update(field.key, e.currentTarget.checked)} />{field.label}</label>
-            {:else if field.type === "select"}
-              <label class="ins-label">{field.label}<select class="{ui.select}" value={config[field.key]} on:change={(e) => update(field.key, e.currentTarget.value)}>{#each field.options || [] as option, i}<option value={option}>{field.optionLabels?.[i] ?? option}</option>{/each}</select></label>
-            {:else if field.type === "color"}
-              <HexColorControl label={field.label} value={config[field.key]} on:change={(e) => update(field.key, e.detail)} />
-            {:else if isSlider(field)}
-              <label class="ins-label">
-                <span class="ins-label-row"><span>{field.label.replace(/ \((px)\)$/, "")}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{sliderValue(field, config[field.key])}</span></span>
-                <input type="range" class="{ui.range}" min={field.min} max={field.max} step={field.step} value={config[field.key]} aria-valuetext={sliderValue(field, config[field.key])} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update(field.key, e.currentTarget.valueAsNumber); }} />
-              </label>
-            {:else}
-              <label class="ins-label">{field.label}<input type="number" class="{ui.input}" min={field.min} max={field.max} step={field.step} value={config[field.key]} on:input={(e) => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update(field.key, e.currentTarget.valueAsNumber); }} /></label>
-            {/if}
-          </div>
+          <DesignField {field} value={config[field.key]} onchange={(next) => update(field.key, next)} />
         {/each}
       </div>
     </details>

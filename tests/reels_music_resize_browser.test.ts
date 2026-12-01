@@ -147,7 +147,7 @@ test("Reels Card: select and resize the card, logo and video in the preview", as
     // Focusing an inspector field selects its element; Escape clears.
     await openPanel(page, "Media & Gaya");
     await page.locator("summary", { hasText: /^Logo$/ }).click();
-    await page.getByLabel("Lebar logo (px)").focus();
+    await page.getByRole("slider", { name: /^Ukuran logo/ }).focus();
     await toolbar(page, "logo").waitFor();
     await page.getByLabel("Ukuran video").focus();
     await toolbar(page, "video").waitFor();
@@ -231,10 +231,10 @@ test("Music: select and resize the lyrics, card, logo and video in the preview",
 
     // Inspector fields select their element: lyric size, logo width, song title.
     await openPanel(page, "Media & Gaya");
-    await page.getByLabel("Ukuran lirik (px)").focus();
+    await page.getByRole("slider", { name: /^Ukuran lirik/ }).focus();
     await toolbar(page, "lirik").waitFor();
     await page.locator("summary", { hasText: /^Logo$/ }).click();
-    await page.getByLabel("Lebar logo (px)").focus();
+    await page.getByRole("slider", { name: /^Ukuran logo/ }).focus();
     await toolbar(page, "logo").waitFor();
     await openPanel(page, "Teks");
     await page.getByLabel("Judul lagu").focus();

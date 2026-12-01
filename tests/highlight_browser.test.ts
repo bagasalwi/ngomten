@@ -164,7 +164,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     await frame.locator('#hl-logos img[alt="Logo partner"]').waitFor();
     expect(await frame.locator("#hl-logos img").count()).toBe(3);
     await page.locator("summary", { hasText: /^Logo$/ }).click();
-    await page.getByLabel("Tinggi logo (px)").fill("70");
+    await page.getByRole("slider", { name: /^Ukuran logo/ }).fill("70");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").logoHeight === 70);
     expect(await page.getByRole("alert").count()).toBe(0);
     await page.screenshot({ path: resolve(shots, "highlight-editor-desktop.png"), fullPage: true });

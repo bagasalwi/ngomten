@@ -68,8 +68,8 @@ const toggle = (key: string, label: string, group: string, value = true): ReelsD
 const LOGO_OPTIONS = ["dual", "mokultur", "ngobrolin", "none"];
 const LOGO_LABELS = ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"];
 const logoFields = (height: number, top: number): ReelsDesignField[] => [
-  select("logoType", "Logo", "Logo", "dual", LOGO_OPTIONS, LOGO_LABELS),
-  number("logoHeight", "Tinggi logo (px)", "Logo", height, 24, 240), number("logoGap", "Jarak antarlogo (px)", "Logo", 26, 0, 200),
+  select("logoType", "Pilihan logo", "Logo", "dual", LOGO_OPTIONS, LOGO_LABELS),
+  number("logoHeight", "Ukuran logo (px)", "Logo", height, 24, 240), number("logoGap", "Jarak antarlogo (px)", "Logo", 26, 0, 200),
   number("logoTop", "Jarak atas (px)", "Logo", top, 0, 1800), number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500),
 ];
 /** One clip frame (Quote, Facts): size, position, corners and the crop (focus + zoom). */
@@ -113,7 +113,7 @@ export const REELS_DESIGN_FIELDS: Record<ReelsDesignKind, ReelsDesignField[]> = 
     number("revealFade", "Durasi muncul per kata (detik)", "Kutipan", 0.25, 0, 1, 0.05),
     number("subtextSize", "Ukuran (px)", "Teks tambahan", 34, 14, 80), color("subtextColor", "Warna", "Teks tambahan", "#FFFFFF"),
     number("subtextOpacity", "Opasitas", "Teks tambahan", 0.85, 0, 1, 0.05),
-    select("footerType", "Footer", "Footer", "official-socials", ["official-socials", "none"], ["Sosial resmi", "Tanpa footer"]),
+    select("footerType", "Isi footer", "Footer", "official-socials", ["official-socials", "none"], ["Media sosial resmi", "Tanpa footer"]),
     when(select("footerTone", "Warna footer", "Footer", "light", ["light", "dark"], ["Terang", "Gelap"]), "footerType", "official-socials"),
     when(number("footerHeight", "Tinggi footer (px)", "Footer", 40, 16, 120), "footerType", "official-socials"),
     when(number("footerBottom", "Jarak bawah (px)", "Footer", 70, 0, 600), "footerType", "official-socials"),
@@ -151,7 +151,7 @@ export const REELS_DESIGN_FIELDS: Record<ReelsDesignKind, ReelsDesignField[]> = 
     number("bodySize", "Ukuran isi (px)", "Teks fakta", 38, 16, 80), color("bodyColor", "Warna isi", "Teks fakta", "#444444"),
     number("sourceSize", "Ukuran sumber (px)", "Teks fakta", 28, 12, 60), color("sourceColor", "Warna sumber", "Teks fakta", "#888888"),
     number("factTransition", "Durasi transisi (detik)", "Transisi", 0.4, 0, 1.5, 0.05),
-    select("footerType", "Footer", "Footer", "official-socials", ["official-socials", "none"], ["Sosial resmi", "Tanpa footer"]),
+    select("footerType", "Isi footer", "Footer", "official-socials", ["official-socials", "none"], ["Media sosial resmi", "Tanpa footer"]),
     number("footerHeight", "Tinggi footer (px)", "Footer", 40, 16, 120), number("footerBottom", "Jarak bawah (px)", "Footer", 70, 0, 600),
     mediaDuration,
   ],

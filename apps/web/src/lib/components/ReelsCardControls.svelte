@@ -1,7 +1,6 @@
 <script lang="ts">
   import TimeWindowFields from "./TimeWindowFields.svelte";
-  import { ui } from "$lib/ui-classes";
-  import HexColorControl from "./HexColorControl.svelte";
+  import DesignField from "./DesignField.svelte";
   import { createEventDispatcher } from "svelte";
   import { REELS_CAPTION_ZONE, REELS_CARD_FIELDS, REELS_SAFE_CARD_BOTTOM, resolveReelsCard } from "@mokusocial/template-engine";
   import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
@@ -11,18 +10,20 @@
   const dispatch = createEventDispatcher();
   $: config = resolveReelsCard(value);
   // Horizontal media offset lives with size and position in the editor's "Bingkai video" section.
-  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && (section === "media" ? f.group === "Media" : f.group !== "Media"));
+  // The logo choice (with "Tanpa logo") is the first thing in the Logo task, above its timing.
+  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && f.key !== "logoType" && (section === "media" ? f.group === "Media" : f.group !== "Media"));
+  const logoChoice = REELS_CARD_FIELDS.filter(f => f.key === "logoType");
   $: groups = [...new Set(fields.map(f => f.group))];
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
-  // The stored values stay left/center/right (the renderer reads them); people read Indonesian.
-  const OPTION_LABELS: Record<string, string> = { left: "Kiri", center: "Tengah", right: "Kanan" };
 </script>
 
 <!-- Focusing a field selects the element it sizes in the preview (the card for timing and text groups). -->
-<!-- Number fields ignore an emptied value (NaN): it would fail validation, drop the card from the preview and stop autosave. -->
 <div class="ins-section" data-task={section === "timing" ? "kartu" : section === "logo-timing" ? "logo" : undefined} on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); if (section === "logo-timing") reelsCardSelection.set("logo"); }}>
   {#if section === "logo-timing"}
     {@const whole = config.logoStartSeconds === 0 && config.logoDurationSeconds === null}
+    <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+      {#each logoChoice as field (field.key)}<DesignField {field} value={config[field.key]} onchange={(next) => update(field.key, next)} />{/each}
+    </div>
     <div class="ins-heading"><h3>Waktu logo</h3></div>
     <label class="ins-check"><input type="checkbox" checked={whole} data-testid="logo-whole" disabled={config.logoType === "none"} on:change={e => dispatch("change", { ...value, logoStartSeconds: 0, logoDurationSeconds: e.currentTarget.checked ? null : 3 })} />Logo tampil sepanjang video</label>
     {#if !whole}
@@ -50,17 +51,7 @@
         <summary>{group}</summary>
         <div class="grid grid-cols-12 gap-x-2 gap-y-2">
           {#each fields.filter(f => f.group === group) as field}
-            <div class={field.type === 'checkbox' ? 'col-span-12' : 'col-span-6'}>
-              {#if field.type === 'checkbox'}
-                <label class="ins-check"><input type="checkbox" checked={config[field.key]} on:change={e => update(field.key, e.currentTarget.checked)} />{field.label}</label>
-              {:else if field.type === 'select'}
-                <label class="ins-label">{field.label}<select class="{ui.select}" value={config[field.key]} on:change={e => update(field.key, e.currentTarget.value)}>{#each field.options || [] as option}<option value={option}>{OPTION_LABELS[option] ?? option}</option>{/each}</select></label>
-              {:else if field.type === 'color'}
-                <HexColorControl label={field.label} value={config[field.key]} on:change={e => update(field.key, e.detail)} />
-              {:else}
-                <label class="ins-label">{field.label}<input type="number" class="{ui.input}" min={field.min} max={field.max} step={field.step} value={config[field.key]} on:input={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) update(field.key, e.currentTarget.valueAsNumber); }} /></label>
-              {/if}
-            </div>
+            <DesignField {field} value={config[field.key]} onchange={(next) => update(field.key, next)} />
           {/each}
         </div>
       </details>

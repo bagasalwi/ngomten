@@ -52,8 +52,8 @@ const toggle = (key: string, label: string, group: string, value = true): MusicL
 const LOGO_OPTIONS = ["dual", "mokultur", "ngobrolin", "none"];
 const LOGO_LABELS = ["Keduanya", "Logo utama", "Logo kedua", "Tanpa logo"];
 const logoFields = (width: number, top: number): MusicLayoutField[] => [
-  select("logoType", "Logo", "Logo", "dual", LOGO_OPTIONS, LOGO_LABELS),
-  number("logoWidth", "Lebar logo (px)", "Logo", width, 40, 800), number("logoTop", "Jarak atas (px)", "Logo", top, 0, 1800),
+  select("logoType", "Pilihan logo", "Logo", "dual", LOGO_OPTIONS, LOGO_LABELS),
+  number("logoWidth", "Ukuran logo (px)", "Logo", width, 40, 800), number("logoTop", "Jarak atas (px)", "Logo", top, 0, 1800),
   number("logoX", "Geser horizontal (px)", "Logo", 0, -500, 500),
 ];
 /** The clip's frame: width (the height follows the layout's aspect), position and crop focus. */
@@ -114,7 +114,7 @@ export const MUSIC_LAYOUT_FIELDS: Record<MusicLayoutKind, MusicLayoutField[]> = 
   vinyl: [
     color("bgColor", "Warna tengah", "Latar", "#3A2A5A"), color("bgColor2", "Warna tepi", "Latar", "#120F1C"),
     ...logoFields(380, 90),
-    number("headlineTop", "Jarak atas (px)", "Judul atas", 210, 0, 1600), number("headlineSize", "Ukuran (px)", "Judul atas", 58, 24, 110),
+    number("headlineTop", "Jarak atas (px)", "Judul atas", 210, 0, 1600), number("headlineSize", "Ukuran judul (px)", "Judul atas", 58, 24, 110),
     color("headlineColor", "Warna", "Judul atas", "#FFFFFF"), color("accentColor", "Warna sorotan & cincin", "Judul atas", "#F1FF32"),
     ...mediaFields("Piringan", 780, 470, null, 360),
     number("labelRatio", "Ukuran label", "Piringan", .44, .25, .7, .01), number("ringWidth", "Tebal cincin (px)", "Piringan", 10, 0, 40),
@@ -150,7 +150,7 @@ export const MUSIC_LAYOUT_FIELDS: Record<MusicLayoutKind, MusicLayoutField[]> = 
     number("lyricsY", "Jarak atas lirik (px)", "Lirik", 1210, 300, 1800), color("lyricsRomajiColor", "Warna romaji", "Lirik", "#555555"),
     number("translationScale", "Ukuran arti", "Lirik", .62, .3, 1, .02),
     number("noteTop", "Jarak atas (px)", "Catatan", 1520, 300, 1850), number("noteSize", "Ukuran (px)", "Catatan", 32, 16, 60), color("noteColor", "Warna", "Catatan", "#333333"),
-    select("footerType", "Footer", "Footer", "official-socials", ["official-socials", "none"], ["Sosial resmi", "Tanpa footer"]),
+    select("footerType", "Isi footer", "Footer", "official-socials", ["official-socials", "none"], ["Media sosial resmi", "Tanpa footer"]),
     number("footerBottom", "Jarak bawah (px)", "Footer", 70, 0, 600), number("footerWidth", "Lebar (px)", "Footer", 600, 120, 1000),
     ...creditFields(20, "#64748B"),
     mediaDuration,
