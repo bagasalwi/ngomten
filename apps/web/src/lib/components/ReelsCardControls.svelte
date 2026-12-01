@@ -1,6 +1,8 @@
 <script lang="ts">
   import TimeWindowFields from "./TimeWindowFields.svelte";
   import DesignField from "./DesignField.svelte";
+  import CategoryThemePicker from "./CategoryThemePicker.svelte";
+  import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
   import { REELS_CAPTION_ZONE, REELS_CARD_FIELDS, REELS_SAFE_CARD_BOTTOM, resolveReelsCard } from "@mokusocial/template-engine";
   import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
@@ -15,6 +17,14 @@
   const logoChoice = REELS_CARD_FIELDS.filter(f => f.key === "logoType");
   $: groups = [...new Set(fields.map(f => f.group))];
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
+  // Tema kategori: the card's badge always has a background and its corner stops at 50 px.
+  const badgeThemes = CATEGORY_THEMES.filter((theme) => theme.backgroundEnabled);
+  const badgeRadius = (theme: CategoryTheme) => Math.min(theme.backgroundRadius, 50);
+  // The card's own starting badge (black on the brand yellow) is the Classic theme's look.
+  const badgeDefault = (key: string) => REELS_CARD_FIELDS.find((field) => field.key === key)?.default;
+  $: badgeIsDefault = ["categoryColor", "categoryBg", "badgeRadius"].every((key) => String(config[key]).toUpperCase() === String(badgeDefault(key)).toUpperCase());
+  $: activeBadgeTheme = badgeIsDefault ? "classic" : badgeThemes.find((theme) => String(config.categoryColor).toUpperCase() === theme.color && String(config.categoryBg).toUpperCase() === theme.backgroundColor && Number(config.badgeRadius) === badgeRadius(theme))?.id;
+  function applyBadgeTheme(theme: CategoryTheme) { dispatch("change", { ...value, categoryColor: theme.color, categoryBg: theme.backgroundColor, badgeRadius: badgeRadius(theme) }); }
 </script>
 
 <!-- Focusing a field selects the element it sizes in the preview (the card for timing and text groups). -->
@@ -50,6 +60,7 @@
       <details class="ins-details" open={group === 'Kartu' || group === 'Media'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => reelsCardSelection.set(reelsCardPartForGroup(group))}>
         <summary>{group}</summary>
         <div class="grid grid-cols-12 gap-x-2 gap-y-2">
+          {#if group === "Badge"}<div class="col-span-12"><CategoryThemePicker themes={badgeThemes} active={activeBadgeTheme} onpick={applyBadgeTheme} /></div>{/if}
           {#each fields.filter(f => f.group === group) as field}
             <DesignField {field} value={config[field.key]} onchange={(next) => update(field.key, next)} />
           {/each}

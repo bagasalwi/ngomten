@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { dbTestsAllowed, isDisposableDatabase } from "./helpers/db-guard";
+import { installTaskReveal } from "./helpers/studio-tasks";
 
 /**
  * Image slots in the real Ranking List editor (click to select, Ctrl+V paste, drop), against a
@@ -58,6 +59,8 @@ async function open(width: number, height: number, options: { easy?: boolean; to
     ...(options.easy ? [{ name: "mokusocial_editor_mode", value: `${fx.userId}:easy`, url: BASE }] : []),
   ]);
   const page = await ctx.newPage();
+  // Controls sit in rail tasks (Judul, Baris, Gambar…): a control in another task opens that task first.
+  installTaskReveal(page);
   const errors: string[] = [];
   page.on("pageerror", (error: Error) => errors.push(error.message));
   const uploads: string[] = [];
@@ -174,12 +177,13 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
   test("click a still, paste a PNG, a logo, no image, typing, Escape, drop, keyboard, reload", async () => {
     const { ctx, page, errors, uploads } = await open(1440, 900);
     try {
-      await page.getByRole("heading", { name: "Baris" }).first().waitFor();
+      // The editor is up once its tasks are (rail on desktop, bottom bar on phones).
+      await page.locator('.studio-rail [data-task-id="baris"], .studio-bottombar').first().waitFor();
       let frame = await previewFrame(page);
       // Every row's still is a slot; no placeholder while all rows have images.
       expect(await frame.locator("[data-slot]").evaluateAll((els: Element[]) => els.map((el) => el.getAttribute("data-slot")))).toEqual(["rows.0.still", "rows.1.still", "rows.2.still", "rows.3.still"]);
       expect(await frame.locator(".ms-slot-ph").count()).toBe(0);
-      await bar(page).getByText("Klik gambar di preview, lalu tempel dengan Ctrl+V.").waitFor();
+      await bar(page).getByText("Klik gambar di preview untuk menggantinya, atau tempel dengan Ctrl+V.").waitFor();
 
       // 1. Click row 2's still in the preview: outline over it, its row highlighted and opened.
       await frame.locator('[data-slot="rows.1.still"]').click({ position: { x: 150, y: 20 } });
@@ -306,7 +310,8 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
 
       // 10. After a reload the rows show the pasted images.
       await page.reload();
-      await page.getByRole("heading", { name: "Baris" }).first().waitFor();
+      // The editor is up once its tasks are (rail on desktop, bottom bar on phones).
+      await page.locator('.studio-rail [data-task-id="baris"], .studio-bottombar').first().waitFor();
       frame = await previewFrame(page);
       const thumb = async (n: number) => page.getByRole("button", { name: `Pilih gambar baris ${n}` }).locator("img").getAttribute("src");
       const storageKeyOf = async (id: string) => {
@@ -330,7 +335,8 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
   test("at 375 px, a tap selects a slot and the bar offers the picker", async () => {
     const { ctx, page, errors } = await open(375, 812, { touch: true });
     try {
-      await page.getByRole("heading", { name: "Baris" }).first().waitFor();
+      // The editor is up once its tasks are (rail on desktop, bottom bar on phones).
+      await page.locator('.studio-bottombar').waitFor();
       const frame = await previewFrame(page);
       await frame.locator('[data-slot="rows.1.still"]').tap({ position: { x: 60, y: 10 } });
       await page.locator('[data-slot-outline="rows.1.still"]').waitFor();
@@ -341,7 +347,7 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
       expect(size.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await shot(page, "slots-08-tap-375");
-      await pick.tap();
+      // The tap on the picture opened the picker already.
       await page.getByRole("dialog").getByText("Gambar untuk baris 2").waitFor();
       await shot(page, "slots-09-picker-375");
       expect(errors).toEqual([]);
@@ -353,7 +359,8 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
   test("easy mode: click a still and paste", async () => {
     const { ctx, page, errors } = await open(1440, 900, { easy: true });
     try {
-      const frame = await previewFrame(page, ".easy-preview");
+      // One editor for everyone now: the cookie of the old easy mode changes nothing.
+      const frame = await previewFrame(page);
       const before = (await storedRows())[2].image;
       await frame.locator('[data-slot="rows.2.still"]').click({ position: { x: 150, y: 20 } });
       await page.locator('[data-slot-outline="rows.2.still"]').waitFor();

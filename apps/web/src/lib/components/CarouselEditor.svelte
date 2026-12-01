@@ -381,7 +381,16 @@
     if (!applyingHistory && JSON.stringify(before) !== JSON.stringify(after)) history.record({ kind: "page", ...before });
     lastKnown.set(slideId, after);
   }
-  async function applyHistory(direction: "undo" | "redo") {
+  // One step at a time: a step reads the state the one before it left (the template, the pages),
+  // and that state arrives only after its save and the reload that follows. Ctrl+Z then Ctrl+Y in
+  // quick succession would otherwise compare against the old state and spend the step on nothing.
+  let historyQueue: Promise<void> = Promise.resolve();
+  function applyHistory(direction: "undo" | "redo"): Promise<void> {
+    const run = historyQueue.then(() => runHistory(direction));
+    historyQueue = run.catch(() => undefined);
+    return run;
+  }
+  async function runHistory(direction: "undo" | "redo") {
     // What the step leaves behind for the other direction: the state it replaces. For the pages
     // themselves that is known only once the step is done, so it is filled in afterwards.
     const back: Extract<PageEdit, { kind: "batch" }> = { kind: "batch", steps: [] };
@@ -399,7 +408,7 @@
         const undone = await applyPageStep(target);
         if (undone) back.steps.push(undone);
         // Already brought back from the notice: this step is spent, take the one before it.
-        else { applyingHistory = false; await applyHistory(direction); return; }
+        else { applyingHistory = false; await runHistory(direction); return; }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
       } finally {

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { dbTestsAllowed, isDisposableDatabase } from "./helpers/db-guard";
+import { installTaskReveal, openTask } from "./helpers/studio-tasks";
 
 /**
  * Ranking List in the real editor, against a running server on the preview database:
@@ -55,6 +56,8 @@ async function open(width: number, height: number, easy = false) {
     ...(easy ? [{ name: "mokusocial_editor_mode", value: `${fx.userId}:easy`, url: BASE }] : []),
   ]);
   const page = await ctx.newPage();
+  // Controls sit in rail tasks (Judul, Baris, Gambar…): a control in another task opens that task first.
+  installTaskReveal(page);
   const errors: string[] = [];
   page.on("pageerror", (error: Error) => errors.push(error.message));
   await page.goto(`${BASE}/content/${fx.contentId}?output=${fx.outputId}`);
@@ -154,7 +157,8 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
   test("build a four-row list, reorder, switch value types, 9:16, persist, render, easy mode", async () => {
     const { ctx, page, errors } = await open(1440, 900);
     try {
-      await page.getByRole("heading", { name: "Baris" }).first().waitFor();
+      // The rows are a rail task of their own.
+      await page.locator('.studio-rail [data-task-id="baris"]').waitFor();
       // Seeded from the content's four images, in order.
       expect((await previewRows(page)).map((row) => row.image)).toEqual([true, true, true, true]);
       await shot(page, "e2e-01-seeded-1440");
@@ -181,7 +185,7 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
       await page.getByRole("textbox", { name: "Teks alternatif logo baris 2" }).fill("Seri Logo");
       // Row 3: right pill hidden.
       await page.locator(".rk-row").nth(2).locator(".rk-row__summary").click();
-      await page.getByRole("switch", { name: "Tampilkan label kanan baris 3" }).uncheck();
+      await page.getByRole("checkbox", { name: "Tampilkan label kanan baris 3" }).uncheck();
       await until("preview texts", async () => {
         const rows = await previewRows(page);
         return rows[0].title === "Langit Senja" && rows[0].pill === "SEASON 4|Episode 2" && rows[0].value === "9.1" && !rows[2].pill.includes("|") && rows;
@@ -195,6 +199,8 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
       await page.getByRole("button", { name: "Tambah baris" }).click();
       await page.getByRole("button", { name: "Pilih gambar baris 5" }).click();
       await page.getByRole("dialog").getByRole("button", { name: /^Pakai / }).nth(3).click();
+      // The picker stays open for the position and zoom of the picture: Selesai closes it.
+      await page.getByRole("dialog").getByRole("button", { name: "Selesai", exact: true }).click();
       await page.getByRole("textbox", { name: "Judul baris 5" }).fill("Baris Baru");
       await page.getByPlaceholder("9.6").last().fill("7.5");
       await until("five rows", async () => { const rows = await previewRows(page); return rows.length === 5 && rows[4].image && rows[4].title === "Baris Baru"; });
@@ -205,7 +211,7 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
       // Value types: rank, text, then scores sorted high to low.
       await page.getByRole("group", { name: "Jenis nilai" }).getByRole("button", { name: "Peringkat" }).click();
       await until("ranks", async () => (await previewRows(page)).map((row) => row.value).join() === "#1,#2,#3,#4");
-      await page.getByRole("switch", { name: "Hitung mundur (3, 2, 1)" }).check();
+      await page.getByRole("checkbox", { name: "Hitung mundur (3, 2, 1)" }).check();
       await until("countdown", async () => (await previewRows(page)).map((row) => row.value).join() === "#4,#3,#2,#1");
       await shot(page, "e2e-03-rank-1440");
       await page.getByRole("group", { name: "Jenis nilai" }).getByRole("button", { name: "Teks" }).click();
@@ -242,7 +248,8 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
       expect(saved.content.rows[1]).toMatchObject({ title: "Langit Senja", pillLeft: "SEASON 4", pillRight: "Episode 2", value: "9.1", credit: "@sumbergambar", image: fx.assetIds[0] });
       expect(saved.content.rows[2]).toMatchObject({ title: "Kota Hujan", showPillRight: false });
       await page.reload();
-      await page.getByRole("heading", { name: "Baris" }).first().waitFor();
+      // The rows are a rail task of their own.
+      await page.locator('.studio-rail [data-task-id="baris"]').waitFor();
       const reloaded = await previewRows(page);
       expect(reloaded.some((row) => row.title === "[logo]")).toBe(true);
       expect(reloaded.some((row) => row.title === "Langit Senja" && row.value === "9.1")).toBe(true);
@@ -269,10 +276,13 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
     // Phone width: the editor and its row list fit 375 px without horizontal scroll.
     const phone = await open(375, 812);
     try {
-      await phone.page.getByRole("heading", { name: "Baris" }).first().waitFor();
+      // Phones: the rows are a task in the bottom bar (or a tile under Semua).
+      await phone.page.locator(".studio-bottombar").waitFor();
+      await openTask(phone.page, "Baris");
+      await phone.page.locator(".rk-row").first().waitFor();
       await phone.page.waitForTimeout(600);
       expect(await phone.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-      const small = await phone.page.locator(".rk-row__tools .btn").first().boundingBox();
+      const small = await phone.page.locator(".rk-row__tools button").first().boundingBox();
       expect(small.height).toBeGreaterThanOrEqual(44);
       await shot(phone.page, "e2e-07-editor-375");
       expect(phone.errors).toEqual([]);

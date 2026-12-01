@@ -2,6 +2,7 @@
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
+  import { confirmAction } from "$lib/confirm.svelte";
   import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@mokusocial/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
@@ -52,6 +53,12 @@
 
   const add = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: true }), `“${template.name}” ditambahkan ke workspace.`);
   const remove = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: false }), `“${template.name}” dihapus dari workspace. Output yang sudah ada tetap bisa diedit dan dirender.`, () => void add(template));
+  // The workspace's saved default for a template is emptied (the template's built-in design is
+  // what remains). It replaces a saved design, so it asks first.
+  async function resetDefault(template: Row) {
+    if (!(await confirmAction({ title: `Kembalikan default “${template.name}”?`, description: "Default yang disimpan workspace ini dihapus. Output baru memakai desain bawaan template; output yang sudah ada tidak berubah.", confirmLabel: "Kembalikan" }))) return;
+    await run(template.id, () => call(`/api/templates/${template.id}/default-config`, "DELETE", {}), `Default “${template.name}” kembali ke bawaan.`);
+  }
   function move(template: Row, step: -1 | 1) {
     const ids = mine.map((item) => item.id);
     const index = ids.indexOf(template.id);
@@ -106,7 +113,7 @@
 <svelte:head><title>Template · Mokusocial</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”).`}>
+  <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”) dan bisa dikembalikan ke bawaan dari menu ⋯ kartunya di sini.`}>
     {#snippet actions()}
       <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
       <Button onclick={() => (bankOpen = true)}><Icon name="add-template" />Tambah dari bank</Button>
@@ -175,10 +182,11 @@
             {/if}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label={`Opsi ${template.name}`}><Icon name="more" /></DropdownMenu.Trigger>
-              <DropdownMenu.Content align="end" side="top">
+              <DropdownMenu.Content align="end" side="top" class="w-56">
                 <DropdownMenu.Item onSelect={() => openRename(template)}><Icon name="edit" />Ganti nama</DropdownMenu.Item>
                 <DropdownMenu.Item disabled={position <= 0 || !!busy} onSelect={() => move(template, -1)}><Icon name="arrow-up" />Pindah ke atas</DropdownMenu.Item>
                 <DropdownMenu.Item disabled={position >= mine.length - 1 || !!busy} onSelect={() => move(template, 1)}><Icon name="arrow-down" />Pindah ke bawah</DropdownMenu.Item>
+                {#if Object.keys(template.defaultConfig || {}).length}<DropdownMenu.Item disabled={!!busy} onSelect={() => resetDefault(template)}><Icon name="undo" />Kembalikan default bawaan</DropdownMenu.Item>{/if}
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => remove(template)}><Icon name="trash" />Hapus dari workspace</DropdownMenu.Item>
               </DropdownMenu.Content>
