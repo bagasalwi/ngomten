@@ -79,7 +79,8 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     expect(await stored(page)).toMatchObject({ headline: "Judul lama", source: "© Frederic", mediaAssetId: "fixture", canvasBg: "#FFFFFF", headlineBoxColor: "#F1FF32", aspectRatio: "9:16" });
     const frame = page.frameLocator('iframe[title="Preview Highlight"]');
     await frame.locator("#hl-logos img").first().waitFor({ state: "visible", timeout: 15000 });
-    expect(await page.getByRole("button", { name: "4:5" }).isDisabled()).toBe(true);
+    // One frame only (9:16): the preview header shows no ratio control, and the Template task has none.
+    expect(await page.getByRole("button", { name: "4:5" }).count()).toBe(0);
 
     // Headline: every typed line gets its own neon box.
     await openPanel(page, "Teks");
