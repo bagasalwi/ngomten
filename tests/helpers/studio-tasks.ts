@@ -12,6 +12,13 @@ export async function openTask(page: any, name: string | RegExp) {
       return;
     }
   }
+  // Phones: a task without a slot in the bottom bar is a tile under Semua.
+  const all = page.locator('.studio-bottombar [data-task-id="semua"]');
+  if (await all.count() && await all.isVisible()) {
+    if (!(await page.locator(".studio-all").isVisible())) { await all.click(); await page.waitForTimeout(150); }
+    const tile = page.locator(".studio-all").getByRole("button", { name, exact: typeof name === "string" });
+    if (await tile.count()) { await tile.first().click(); await page.waitForTimeout(150); return; }
+  }
   throw new Error(`Editor task not found: ${name}`);
 }
 

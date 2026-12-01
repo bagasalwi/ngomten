@@ -144,29 +144,31 @@
   ].filter((group) => group.tasks.length);
   /** What a rail or bar button shows of a task's name: "Gambar / Video" is "Gambar" there (the full name stays its accessible name). */
   const shortLabel = (label: string) => label.split(" / ")[0];
-  /** Phones: Caption right after the first task, so it is on screen without scrolling the bar. */
-  $: barTasks = captionTask && designTasks.length > 2 ? [designTasks[0], captionTask, ...designTasks.slice(1).filter((task) => task.id !== "caption")] : designTasks;
+  /**
+   * Phones: five fixed slots, nothing scrolls out of sight. The first two tasks, the media task,
+   * Caption, and Semua (every task as tiles, Template and Lainnya included).
+   */
+  $: barTasks = (() => {
+    const design = designTasks.filter((task) => task.id !== "caption" && task.id !== "lainnya" && task.id !== templateTab);
+    const slots = captionTask ? 3 : 4;
+    const media = design.find((task) => task.id === "media" || task.id === "image");
+    const picks = design.filter((task, index) => index < 2 || task === media);
+    for (const task of design) { if (picks.length >= slots) break; if (!picks.includes(task)) picks.push(task); }
+    return [...design.filter((task) => picks.includes(task)).slice(0, slots), ...(captionTask ? [captionTask] : [])];
+  })();
   let sheetOpen = false;
-  // Phones: more tasks than fit make the bottom bar scroll; its edges fade where tasks continue.
-  let bottomBar: HTMLElement | undefined;
-  let barFade = { start: false, end: false };
-  function updateBarFade() {
-    if (!bottomBar) return;
-    const { scrollLeft, scrollWidth, clientWidth } = bottomBar;
-    const next = { start: scrollLeft > 2, end: scrollLeft + clientWidth < scrollWidth - 2 };
-    if (next.start !== barFade.start || next.end !== barFade.end) barFade = next;
+  /** Phones: the sheet lists every task (Semua) instead of one task's fields. */
+  let allOpen = false;
+  $: if (!sheetOpen) allOpen = false;
+  /** Semua is pressed while its list is open, or while a task that has no slot of its own is. */
+  $: allOn = sheetOpen && (allOpen || !barTasks.some((task) => task.on));
+  async function toggleAll() {
+    if (sheetOpen && allOpen) { sheetOpen = false; return; }
+    allOpen = true;
+    sheetOpen = true;
+    await tick();
+    stageEl?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
-  onMount(() => {
-    updateBarFade();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateBarFade);
-    if (bottomBar) observer?.observe(bottomBar);
-    return () => observer?.disconnect();
-  });
-  // The open task's tab scrolls into view (a task opened from the preview may sit off screen).
-  $: if (bottomBar && taskView) void tick().then(() => {
-    bottomBar?.querySelector<HTMLElement>(`[data-task-id="${taskView}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    updateBarFade();
-  });
   onMount(() => {
     const root = element;
     root?.addEventListener("studio-task", onTaskRequest);
@@ -198,7 +200,7 @@
     await tick();
     inspectorBody?.scrollTo({ top: 0 });
   }
-  $: sheetTitle = inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : taskView === "caption" ? "Caption" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
+  $: sheetTitle = allOpen ? "Semua tugas" : inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : taskView === "caption" ? "Caption" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
   /** "Opsi lanjutan" per task, open or closed for this visit. */
   let advOpen: Record<string, boolean> = {};
   // Remembered on this device: someone who works with a task's advanced settings finds them open.
@@ -309,6 +311,7 @@
   let inspectorBody: HTMLElement;
   const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
   async function runDesignTask(id: string) {
+    allOpen = false;
     if (id === "image") { if (imageTask) { sheetOpen = false; imageTask(); return; } }
     else if (templateTab && id === templateTab) { activeTab = templateTab; }
     else {
@@ -473,7 +476,7 @@
     <div class="studio-split" class:is-active={resizing} role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel" aria-valuemin={PANEL_MIN} aria-valuemax={PANEL_MAX} aria-valuenow={panelWidth || 392} tabindex="0" title="Geser untuk mengubah lebar panel · klik dua kali untuk reset"
         on:pointerdown={startSplit} on:pointermove={dragSplit} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={keySplit} on:dblclick={resetPanel}></div>
 
-    <section class="studio-inspector" class:is-sheet-open={sheetOpen} class:is-flash={panelFlash} aria-label="Pengaturan desain" bind:this={inspector}>
+    <section class="studio-inspector" class:is-sheet-open={sheetOpen} class:is-all={allOpen} class:is-flash={panelFlash} aria-label="Pengaturan desain" bind:this={inspector}>
       <div class="studio-sheet-head">
           <h2 class="studio-sheet-head__title">{sheetTitle}</h2>
           <div class="studio-sheet-head__actions">
@@ -484,6 +487,21 @@
             <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
           </div>
         </div>
+      {#if allOpen}
+        <!-- Phones, Semua: every task as a tile, by group. -->
+        <div class="studio-all">
+          {#each railGroups as group (group.label)}
+            <div class="studio-all__group" role="group" aria-label={group.label}>
+              <span class="studio-all__label" aria-hidden="true">{group.label}</span>
+              <div class="studio-all__tiles">
+                {#each group.tasks as task (task.label)}
+                  <button type="button" class="studio-all__tile" data-task-id={task.id} aria-pressed={task.on} aria-label={shortLabel(task.label) === task.label ? undefined : task.label} on:click={() => runDesignTask(task.id)}><Icon name={task.icon} size={20} /><span>{shortLabel(task.label)}</span></button>
+                {/each}
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
       {#if captionTask}
         <div class="studio-mode">
           <div class="studio-mode__tabs" role="group" aria-label="Isi panel">
@@ -516,10 +534,11 @@
       </div>
     </section>
   </div>
-  <nav class="studio-bottombar" class:fade-start={barFade.start} class:fade-end={barFade.end} aria-label="Tugas editor" bind:this={bottomBar} on:scroll={updateBarFade}>
+  <nav class="studio-bottombar" aria-label="Tugas editor">
       {#each barTasks as task (task.label)}
-        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} title={"badge" in task && task.badge ? task.hint : undefined} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><span class="studio-bottombar__icon"><Icon name={task.icon} size={20} />{#if "badge" in task && task.badge}<span class="studio-bottombar__badge" aria-hidden="true">{task.badge}</span>{/if}</span><span>{shortLabel(task.label)}</span></button>
+        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen && !allOpen} title={"badge" in task && task.badge ? task.hint : undefined} on:click={() => (task.on && sheetOpen && !allOpen ? (sheetOpen = false) : runDesignTask(task.id))}><span class="studio-bottombar__icon"><Icon name={task.icon} size={20} />{#if "badge" in task && task.badge}<span class="studio-bottombar__badge" aria-hidden="true">{task.badge}</span>{/if}</span><span>{shortLabel(task.label)}</span></button>
       {/each}
+      <button type="button" class="studio-bottombar__task" data-task-id="semua" aria-pressed={allOn} aria-label="Semua tugas" on:click={toggleAll}><span class="studio-bottombar__icon"><Icon name="grid" size={20} /></span><span>Semua</span></button>
     </nav>
 </section>
 {#if inline}
@@ -606,7 +625,7 @@
   .studio-notices:empty { display: none; }
 
   /* --- Redesign layout ("tasks") --------------------------------------------------------- */
-  .studio-rail, .studio-bottombar, .studio-sheet-head { display: none; }
+  .studio-rail, .studio-bottombar, .studio-sheet-head, .studio-all { display: none; }
   /*
    * From 768 px the editor is one screen, edge to edge: header, then icon rail · stage · panel.
    * The stage takes the width the rail and the panel leave, so the design is the largest thing on
@@ -689,20 +708,23 @@
     .studio.is-tasks.is-sheet .studio-preview, .studio.is-tasks.is-sheet .studio-stage:has(:global(.carousel-filmstrip)) .studio-preview { height: max(8rem, calc(100dvh - var(--app-topbar-height, 3.5rem) - 4.25rem - env(safe-area-inset-bottom) - var(--sheet-h, 44dvh) - 1rem)); }
     /* With a sheet open the preview's own header (render state, ratio, page name) gives its room to the design. */
     .studio.is-tasks.is-sheet .studio-preview :global(:is(.reels-preview-heading, .carousel-preview-heading)) { display: none; }
+    /* The timeline too: above a sheet there is room for the design and its playback row, not for three things. */
+    .studio.is-tasks.is-sheet .studio-stage :global(.rc-tl) { display: none; }
+    /* Semua: the sheet holds every task as a tile instead of one task's fields. */
+    .studio-inspector.is-all :global(:is(.studio-inspector__body, .studio-template-tools, .studio-other)) { display: none !important; }
+    .studio-inspector.is-all .studio-all { display: grid; min-height: 0; flex: 1; align-content: start; gap: 1rem; padding: .75rem .875rem 1.5rem; overflow-y: auto; overscroll-behavior: contain; }
+    .studio-all__group { display: grid; gap: .5rem; }
+    .studio-all__label { color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
+    .studio-all__tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+    .studio-all__tile { display: grid; min-width: 0; min-height: 4rem; align-content: center; justify-items: center; gap: .3rem; padding: .375rem .125rem; border: 1px solid var(--border); border-radius: .625rem; background: var(--card); color: var(--foreground); font-size: .75rem; font-weight: 500; line-height: 1.15; text-align: center; text-wrap: balance; cursor: pointer; }
+    .studio-all__tile[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); font-weight: 650; }
     /* The filmstrip would sit under the sheet anyway; the preview takes its room. */
     .studio.is-tasks.is-sheet .studio-stage :global(.carousel-filmstrip) { display: none; }
     .studio.is-tasks .studio-bottombar {
-      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-auto-flow: column; grid-auto-columns: minmax(4rem, 1fr);
+      display: grid; position: fixed; right: 0; bottom: 0; left: 0; z-index: 45; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
       height: calc(4.25rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--card);
-      /* More tasks than fit: the bar scrolls sideways. */
-      overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     }
-    .studio.is-tasks .studio-bottombar::-webkit-scrollbar { display: none; }
-    /* Tasks continue past an edge: it fades, so a cut-off tab reads as "more this way". */
-    .studio.is-tasks .studio-bottombar.fade-end { mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
-    .studio.is-tasks .studio-bottombar.fade-start { mask-image: linear-gradient(to right, transparent, #000 3rem); }
-    .studio.is-tasks .studio-bottombar.fade-start.fade-end { mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
-    .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding-inline: .25rem; border: 0; white-space: nowrap; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
+    .studio-bottombar__task { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-width: 0; padding-inline: .125rem; border: 0; white-space: nowrap; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 650; cursor: pointer; }
     .studio-bottombar__task[aria-pressed="true"] { color: var(--foreground); box-shadow: inset 0 3px 0 var(--foreground); }
   }
   /* Full-page editor header (tasks layout with the page's chrome). */
@@ -801,6 +823,8 @@
      */
     .studio-header :global(.more-menu__panel) { position: fixed; top: 6.6rem; right: .5rem; left: .5rem; max-width: none; max-height: calc(100dvh - 6.6rem - 4.5rem - 4.75rem - env(safe-area-inset-bottom)); }
   }
+  /* Phones up to 389 px: a rendered output's Download and its menu fit the row beside the four icon buttons. */
+  @media (max-width: 389px) { .studio-header__actions { gap: .25rem; } }
   /* The narrowest phones: slightly smaller header buttons so the main action keeps its words. */
   @media (max-width: 359px) {
     .studio-header { --header-button: 2.5rem; }
