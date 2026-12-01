@@ -137,9 +137,9 @@
   /** The rail's groups: the editor's tasks by group, then Pengaturan (Template, Lainnya) at its foot. */
   $: railGroups = [
     ...(knownTasks.length
-      // Caption closes the Konten group: the design's words first, then the post's.
-      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group as string, end: false, tasks: [...designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group), ...(group === "Konten" && captionTask ? [captionTask] : [])] }))
-      : [{ label: "Edit", end: false, tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya") }]),
+      // Caption is not a rail task: the panel's Desain | Caption switch opens it (phones: the bottom bar).
+      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group as string, end: false, tasks: designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group) }))
+      : [{ label: "Edit", end: false, tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya" && task.id !== "caption") }]),
     { label: "Pengaturan", end: true, tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
   ].filter((group) => group.tasks.length);
   /** What a rail or bar button shows of a task's name: "Gambar / Video" is "Gambar" there (the full name stays its accessible name). */
@@ -187,6 +187,17 @@
   /** What the panel shows in the tasks layout: one task's blocks, or "lainnya" (everything unmarked). */
   let taskView = "judul";
   $: if (knownTasks.length && taskView !== "lainnya" && !(taskView === "caption" && hasCaption) && !present.includes(taskView)) taskView = present.includes("judul") ? "judul" : knownTasks[0].id;
+  /** The panel holds the post's caption, not a task of the design. */
+  $: captionMode = !inTemplateView && taskView === "caption" && hasCaption;
+  /** The design task to come back to from Caption. */
+  let lastDesignTask = "judul";
+  $: if (taskView !== "caption") lastDesignTask = taskView;
+  async function showDesign() {
+    if (!captionMode) return;
+    taskView = lastDesignTask;
+    await tick();
+    inspectorBody?.scrollTo({ top: 0 });
+  }
   $: sheetTitle = inTemplateView ? "Template" : taskView === "lainnya" ? "Lainnya" : taskView === "caption" ? "Caption" : (knownTasks.find((task) => task.id === taskView)?.label ?? "Judul");
   /** "Opsi lanjutan" per task, open or closed for this visit. */
   let advOpen: Record<string, boolean> = {};
@@ -466,13 +477,25 @@
       <div class="studio-sheet-head">
           <h2 class="studio-sheet-head__title">{sheetTitle}</h2>
           <div class="studio-sheet-head__actions">
-            <!-- Phones: the caption strip's Salin, beside Selesai (the Caption task has its own). -->
+            <!-- Phones: Salin caption beside Selesai (the Caption task has its own). -->
             {#if chrome?.caption?.text && filterKey !== "caption"}
               <button type="button" class="{buttonVariants({ variant: "ghost", size: "sm" })}" data-testid="sheet-copy-caption" on:click={chrome.caption.onCopy}><Icon name={chrome.caption.copied ? "check" : "copy"} size={16} />{chrome.caption.copied ? "Tersalin" : "Salin caption"}</button>
             {/if}
             <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => (sheetOpen = false)}>Selesai</button>
           </div>
         </div>
+      {#if captionTask}
+        <div class="studio-mode">
+          <div class="studio-mode__tabs" role="group" aria-label="Isi panel">
+            <button type="button" aria-pressed={!captionMode} on:click={showDesign}>Desain</button>
+            <button type="button" data-task-id="caption" aria-pressed={captionMode} title={captionTask.hint} on:click={() => runDesignTask("caption")}>Caption{#if captionPending}<span class="studio-rail__badge studio-mode__badge" aria-hidden="true">{captionPending}</span>{/if}</button>
+          </div>
+          {#if chrome?.caption}
+            <button type="button" class={buttonVariants({ variant: "outline", size: "icon" })} data-testid="caption-copy" disabled={!chrome.caption.text} aria-label={chrome.caption.copied ? "Caption tersalin" : "Salin caption"} title={chrome.caption.text ? "Salin caption" : "Belum ada caption untuk disalin"} on:click={chrome.caption.onCopy}><Icon name={chrome.caption.copied ? "check" : "copy"} size={16} /></button>
+            <span class="sr-only" role="status">{chrome.caption.copied ? "Caption tersalin" : ""}</span>
+          {/if}
+        </div>
+      {/if}
       {#if inTemplateView}
         <div class="studio-template-tools"><slot name="format" /></div>
       {/if}
@@ -491,20 +514,6 @@
           <p class="studio-task-empty" data-task-ui>Semua pengaturan sudah ada di daftar kiri.</p>
         {/if}
       </div>
-      <!-- The post's caption under every task: its first line, Salin, and the way to the Caption task (which shows it in full). -->
-      {#if chrome?.caption && filterKey !== "caption"}
-        <div class="studio-caption-strip" data-testid="caption-strip">
-          <div class="studio-caption-strip__text">
-            <span class="studio-caption-strip__label">Caption{#if captionPending}<span class="studio-caption-strip__pending">{captionPending} pilihan siap</span>{/if}</span>
-            <p title={chrome.caption.text || undefined}>{chrome.caption.text || "Belum ada caption untuk konten ini."}</p>
-          </div>
-          {#if chrome.caption.text}
-            <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label={chrome.caption.copied ? "Caption tersalin" : "Salin caption"} on:click={chrome.caption.onCopy}><Icon name={chrome.caption.copied ? "check" : "copy"} size={14} />{chrome.caption.copied ? "Tersalin" : "Salin"}</button>
-          {/if}
-          <button type="button" class="{buttonVariants({ variant: captionPending || !chrome.caption.text ? "default" : "ghost", size: "sm" })}" aria-label={captionPending ? "Pilih caption" : chrome.caption.text ? "Buka caption" : "Buat caption"} on:click={() => runDesignTask("caption")}>{captionPending ? "Pilih" : chrome.caption.text ? "Buka" : "Buat caption"}</button>
-          <span class="sr-only" role="status">{chrome.caption.copied ? "Caption tersalin" : ""}</span>
-        </div>
-      {/if}
     </section>
   </div>
   <nav class="studio-bottombar" class:fade-start={barFade.start} class:fade-end={barFade.end} aria-label="Tugas editor" bind:this={bottomBar} on:scroll={updateBarFade}>
@@ -552,18 +561,18 @@
   .studio-caption :global(.editor-stack > .editor-card + .editor-card) { padding-top: 1.25rem; border-top: 1px solid var(--border); }
 
   /*
-   * The caption strip: pinned under the panel's fields in every task (the body scrolls above it on
-   * desktop; on tablets, where the page scrolls, it sticks to the window's bottom edge). Phones
-   * have Salin caption in the sheet's head instead: the sheet is half a screen already.
+   * Desain | Caption: what the panel holds, with Salin caption beside it in every task (the muted
+   * tray of a view switch). Phones have Caption in the bottom bar and Salin caption in the sheet's head.
    */
-  .studio-caption-strip { display: none; }
+  .studio-mode { display: none; }
   @media (min-width: 768px) {
-    .studio-caption-strip { display: flex; position: sticky; bottom: 0; z-index: 1; min-width: 0; flex-shrink: 0; align-items: center; gap: .375rem; padding: .625rem .75rem .625rem 1rem; border-top: 1px solid var(--border); background: var(--card); }
-    .studio-caption-strip__text { display: grid; min-width: 0; flex: 1; gap: .125rem; margin-right: .375rem; }
-    .studio-caption-strip__label { display: flex; align-items: center; gap: .5rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; line-height: 1.3; }
-    .studio-caption-strip__pending { padding: .0625rem .4rem; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 600; }
-    .studio-caption-strip__text p { margin: 0; overflow: hidden; font-size: .8125rem; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
-    .studio-caption-strip :global(button) { flex-shrink: 0; }
+    .studio-mode { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
+    .studio-mode__tabs { display: grid; min-width: 0; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; height: 2.25rem; padding: 3px; border-radius: calc(var(--radius) * .8); background: var(--muted); }
+    .studio-mode__tabs button { display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: .375rem; border: 0; border-radius: calc(var(--radius) * .6); background: transparent; color: var(--muted-foreground); font-size: .8125rem; font-weight: 500; cursor: pointer; }
+    .studio-mode__tabs button:hover { color: var(--foreground); }
+    .studio-mode__tabs button[aria-pressed="true"] { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+    .studio-mode__tabs button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+    .studio-mode__tabs .studio-mode__badge { position: static; }
   }
   /* Options wait for a choice (Caption pertama = "Tampilkan 3 pilihan"): their count on the Caption task. */
   .studio-rail__badge, .studio-bottombar__badge { display: inline-grid; min-width: 1.125rem; height: 1.125rem; place-items: center; padding: 0 .3rem; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }

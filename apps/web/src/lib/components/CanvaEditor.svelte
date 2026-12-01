@@ -1158,20 +1158,6 @@
   bind:element={studioElement}
   previewClass="canva-preview-panel"
 >
-  <svelte:fragment slot="format">
-    <div class="seg" role="group" aria-label="Rasio video">
-      {#each aspectOptions as option}
-        <button
-          type="button"
-          aria-pressed={config.aspectRatio === option.value}
-          disabled={!aspectAllowed.includes(option.value)}
-          title={aspectAllowed.includes(option.value) ? option.hint : `Template ini hanya ${aspectAllowed.join(" atau ")}`}
-          on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}
-        >{option.value}</button>
-      {/each}
-    </div>
-  </svelte:fragment>
-
   <svelte:fragment slot="status">
     {#if isSaving}
       <span class="studio-save" data-state="saving" aria-live="polite">Menyimpan…</span>
@@ -1289,7 +1275,7 @@
         {:else}
         {#if isReelsCard(config.layoutStyle)}
           <!-- Reels Card: the editorial card, or a post from X as the card (the video stays behind it). -->
-          <section class="ins-section" data-task="judul kartu" on:focusin={() => reelsCardSelection.set("card")}>
+          <section class="ins-section" data-task="kartu" on:focusin={() => reelsCardSelection.set("card")}>
             <div class="ins-heading"><h3>Gaya kartu</h3></div>
             <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Gaya kartu">
               {#each [{ id: "editorial", label: "Editorial", hint: "Badge, judul, sumber, footer" }, { id: "tweet", label: "Tweet", hint: "Post asli dari X" }] as option (option.id)}
@@ -1379,13 +1365,13 @@
 
         {#if !isTweetCardStyle}
         <!-- Kategori and Sumber also show under Judul: the three texts changed on almost every reel (206 of 228 edits in a month) are one panel. -->
-        <section class="ins-section" data-task="kategori judul" on:focusin={() => selectClassic("badge")}>
+        <section class="ins-section" data-task="kategori" on:focusin={() => selectClassic("badge")}>
           <div class="ins-heading">
             <h3>Kategori</h3>
             <span class="badge-preview" style="background-color: {config.categoryBg || '#F1FF32'}; color: {config.categoryColor || '#000000'};">{previewBadge}</span>
           </div>
           <input type="text" aria-label="Kategori" bind:value={config.category} on:input={triggerAutoSave} placeholder={`Contoh: ${brandCategory(liveBrand, "Anime")}`} class="{ui.input} font-semibold" />
-          <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Kategori → Opsi lanjutan.</p>
+          <p class="text-muted-foreground text-xs">Pisahkan dengan koma. Setiap kategori tampil sebagai badge sendiri. Warna badge ada di Opsi lanjutan.</p>
         </section>
 
         <section class="ins-section" data-task="teks" on:focusin={() => selectClassic("headline")}>
@@ -1407,7 +1393,7 @@
           </section>
         {/if}
 
-        <section class="ins-section" data-task="sumber judul" on:focusin={() => selectClassic("source")}>
+        <section class="ins-section" data-task="sumber" on:focusin={() => selectClassic("source")}>
           <div class="ins-heading"><h3>Sumber &amp; tagline</h3></div>
           <label class="ins-label">Sumber / hak cipta
             <input type="text" bind:value={config.source} on:input={triggerAutoSave} placeholder="Contoh: © Tite Kubo / Shueisha / Pierrot" class="{ui.input}" data-testid="output-source" />

@@ -4,7 +4,7 @@
  * its controls; the panel then shows only that task's blocks.
  */
 export async function openTask(page: any, name: string | RegExp) {
-  for (const container of [".studio-rail", ".studio-bottombar"]) {
+  for (const container of [".studio-rail", ".studio-mode", ".studio-bottombar"]) {
     const button = page.locator(container).getByRole("button", { name, exact: typeof name === "string" });
     if (await button.count() && await button.first().isVisible()) {
       await button.first().click();
@@ -94,7 +94,7 @@ async function revealTask(locator: any) {
     return { id: marked?.dataset.task?.split(/\s+/)[0] || "lainnya", adv: Boolean(marked?.hasAttribute("data-task-adv")) };
   }, undefined, { timeout: 5000 });
   if (!owner) return;
-  for (const container of [".studio-rail", ".studio-bottombar"]) {
+  for (const container of [".studio-rail", ".studio-mode", ".studio-bottombar"]) {
     const button = page.locator(`${container} [data-task-id="${owner.id}"]`);
     if (await button.count() && await button.first().isVisible()) {
       if ((await button.first().getAttribute("aria-pressed")) !== "true") await button.first().evaluate((el: HTMLElement) => el.click());

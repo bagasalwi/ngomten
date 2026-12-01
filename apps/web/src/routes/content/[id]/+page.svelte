@@ -451,7 +451,7 @@
     else { clearTimeout(downloadRefresh); downloadRefresh = setTimeout(() => void refreshContentState(), 1500); }
   }
 
-  /** Salin caption (the editor's caption strip, the Konten menu). `announce`: from a menu that closes, so a toast confirms. */
+  /** Salin caption (the button beside the panel's Desain | Caption switch, the Konten menu). `announce`: from a menu that closes, so a toast confirms. */
   async function copyCaption(announce = false) {
     if (!currentCaption) return;
     if (await copyText(currentCaption.renderedContent)) {
@@ -587,7 +587,7 @@
   let assets = $derived(data.assets || []);
   let captions = $derived(data.captions || []);
   // Caption pertama = "Tampilkan 3 pilihan": the newest caption is still the automatic pick and
-  // nobody chose between its options yet (the caption strip and the Caption task say so).
+  // nobody chose between its options yet (the count on the panel's Caption switch says so).
   let pendingFirstCaption = $derived((() => {
     if (data.firstCaption !== "choose") return 0;
     const generationId = autoPickedGeneration(captions[0]);
@@ -749,7 +749,7 @@
       backHref: "/content",
       onCaption: openCaption,
       captionPanel: currentOutput ? captionPanel : null,
-      // The caption strip under the panel: the caption's first line with Salin, in every task.
+      // For Salin caption beside the panel's switch: the caption's first line, in every task.
       caption: currentOutput ? {
         text: (currentCaption?.renderedContent || "").split("\n").find((line: string) => line.trim())?.trim() || "",
         copied: copyFeedback,

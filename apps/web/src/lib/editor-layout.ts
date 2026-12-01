@@ -7,7 +7,7 @@ import type { Snippet } from "svelte";
 export const EDITOR_CHROME_CONTEXT = "editor-chrome";
 
 export interface EditorChromeItem { label: string; icon: string; onSelect: () => void; /** data-testid for automation (e.g. "publish"). */ testid?: string; /** Menu group ("Buka", "Output", "Konten"): items of one group sit together under its name. */ group?: string }
-/** The post's caption for the strip under the editor's panel. */
+/** The post's caption for the panel's Salin caption button and the count on its Caption switch. */
 export interface EditorChromeCaption {
   /** First line of the caption; empty while there is none. */
   text: string;
@@ -30,7 +30,7 @@ export interface EditorChrome {
   onCaption: (() => void) | null;
   /** The caption panel: given, the editor's rail shows Caption as a task beside the design's. */
   captionPanel?: Snippet | null;
-  /** Given with captionPanel: the caption strip (first line, Salin, Buka) shown in every task. */
+  /** Given with captionPanel: Salin caption beside the panel's Desain | Caption switch, in every task. */
   caption?: EditorChromeCaption | null;
   /** Publication state ("Sudah diposting · IG 19.40"): beside the primary action, in the title line on smaller screens. */
   badge?: Snippet | null;
