@@ -196,7 +196,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(await page.getByRole('menuitem',{name:'Hapus halaman ini'}).count()).toBe(0);
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Pilih halaman 1',exact:true}).click();
-    await page.getByLabel('Zoom kanvas').selectOption('1.5');
+    await page.getByLabel('Ukuran kanvas').selectOption('1.5');
     await openGroup(page, 'Kategori', 'Kategori');
     // At desktop size the preview sits in the one-screen workspace, not a sticky overlay.
     expect(await page.locator('.carousel-artboard').evaluate((e:HTMLElement)=>getComputedStyle(e.parentElement as HTMLElement).position)).toBe('static');

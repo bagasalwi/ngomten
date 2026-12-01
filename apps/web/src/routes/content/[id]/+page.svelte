@@ -757,6 +757,11 @@
         onCopy: () => void copyCaption(),
       } : null,
       badge: currentOutput && (currentPublications.length || currentDownloads.length) ? postedBadge : null,
+      // What is left before Publikasikan: the header's chip, each line with the task that fixes it.
+      checks: currentOutput && !isAutoProcessing && publishIssues.length ? {
+        blocking: publishBlocking.length > 0,
+        items: publishIssues.map((issue) => ({ message: issue.message, action: ISSUE_ACTIONS[issue.task], onOpen: () => openIssue(issue) })),
+      } : null,
       items: contentMenuItems,
     });
   });
@@ -852,33 +857,6 @@
       <Alert.Description>
         <p>{downloadLabel(latestDownload)}. {freshnessMessage(latestDownload.freshness)} File yang sudah diunduh atau diposting tidak ikut berubah.</p>
         <Button variant="outline" size="sm" class="mt-2" onclick={() => (downloadsOpen = true)}>Lihat unduhan</Button>
-      </Alert.Description>
-    </Alert.Root>
-  {/if}
-
-  {#if currentOutput && !isAutoProcessing && publishIssues.length && !publishBlocking.length}
-    <!--
-      Only things to check (nothing blocks Publikasikan): one line, so the editor keeps its height.
-      Phones: "Periksa:" and the reason on up to two lines (the row is as tall as its 44px button anyway).
-      As a full Alert this sat over almost every content and pushed the editor down.
-    -->
-    <div class="text-muted-foreground flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1 text-sm" role="note" data-testid="output-readiness">
-      <Icon name="info" size={14} class="shrink-0" />
-      <span class="min-w-0 flex-1 max-sm:line-clamp-2 max-sm:leading-snug sm:truncate" title={publishIssues.map((issue) => issue.message).join(" ")}><span class="text-foreground font-medium"><span class="sm:hidden">Periksa:</span><span class="max-sm:hidden">Periksa sebelum dipublikasikan:</span></span> {publishIssues[0].message}{publishIssues.length > 1 ? ` (+${publishIssues.length - 1} lagi)` : ""}</span>
-      <Button variant="ghost" size="sm" class="h-8 shrink-0 max-sm:h-11" onclick={() => openIssue(publishIssues[0])}>{ISSUE_ACTIONS[publishIssues[0].task]}</Button>
-    </div>
-  {:else if currentOutput && !isAutoProcessing && publishIssues.length}
-    <!-- What is still missing before Render / Publikasikan, each with the panel that fixes it. -->
-    <Alert.Root data-testid="output-readiness">
-      <Icon name="info" />
-      <Alert.Title>{publishBlocking.length ? "Belum siap dipublikasikan" : "Periksa sebelum dipublikasikan"}</Alert.Title>
-      <Alert.Description>
-        <ul class="grid gap-1.5">
-          {#each publishIssues as issue (`${issue.field}:${issue.message}`)}
-            <li class="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{issue.message}</span><Button variant="outline" size="sm" onclick={() => openIssue(issue)}>{ISSUE_ACTIONS[issue.task]}</Button></li>
-          {/each}
-        </ul>
-        {#if publishBlocking.length}<p class="mt-2 text-xs">Render tetap bisa dijalankan; Publikasikan menunggu sampai ini beres.</p>{/if}
       </Alert.Description>
     </Alert.Root>
   {/if}

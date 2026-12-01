@@ -17,6 +17,12 @@ export interface EditorChromeCaption {
   pending: number;
   onCopy: () => void;
 }
+/** What is left to check or complete before publishing: a chip in the editor's header that opens the list. */
+export interface EditorChromeChecks {
+  /** Something blocks Publikasikan ("Belum siap dipublikasikan"); else these are only things to check. */
+  blocking: boolean;
+  items: { message: string; /** The button that opens the field's task ("Isi judul", "Buka Caption"). */ action: string; onOpen: () => void }[];
+}
 export interface EditorChrome {
   title: string;
   subtitle: string;
@@ -28,6 +34,8 @@ export interface EditorChrome {
   caption?: EditorChromeCaption | null;
   /** Publication state ("Sudah diposting · IG 19.40"): beside the primary action, in the title line on smaller screens. */
   badge?: Snippet | null;
+  /** Publish readiness (output-readiness.ts): the header's "N perlu dicek" chip; null or empty hides it. */
+  checks?: EditorChromeChecks | null;
   items: EditorChromeItem[];
 }
 

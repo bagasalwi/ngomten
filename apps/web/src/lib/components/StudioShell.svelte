@@ -11,7 +11,6 @@
   import { INLINE_EDIT_EVENT, isInlineTextTask, pickField, type InlineEditTarget } from "$lib/inline-edit";
   import InlineTextEditor from "./InlineTextEditor.svelte";
   import { CANVAS_NOTE_EVENT } from "$lib/canvas-note";
-  import { sidebarMenuButtonVariants } from "$lib/components/ui/sidebar/sidebar-menu-button.svelte";
 
   type StudioTab = { id: string; label: string };
 
@@ -39,7 +38,7 @@
   export let mediaLabel = "Gambar / Video";
 
   let inspector: HTMLElement;
-  // The editor: task rail + preview + one panel on desktop, bottom bar + sheet on phones.
+  // The editor: icon rail · stage · panel from 768 px, bottom bar + sheet on phones.
   // The full-page editor's own header (title, menu of the content page).
   const chromeStore = getContext<Readable<EditorChrome> | undefined>(EDITOR_CHROME_CONTEXT) ?? readable<EditorChrome | null>(null);
   $: chrome = $chromeStore;
@@ -49,58 +48,65 @@
   $: if (activeTab && activeTab !== templateTab) lastEditTab = activeTab;
   function leaveTemplateView() { activeTab = lastEditTab || editTab || tabs.find((tab) => tab.id !== templateTab)?.id || ""; }
 
-  // Desktop (tasks): rail · preview · panel widths in percent, resizable by the two handles.
-  const COLS_KEY = "mokusocial_editor_cols";
-  const DEFAULT_COLS = [25, 35, 40];
-  /** Smallest widths in px: rail, preview, panel. */
-  const MIN_COLS = [160, 288, 320];
-  let cols = [...DEFAULT_COLS];
-  let resizing = -1;
+  // From 768 px the stage takes the width the rail and the panel leave. The panel's own width is
+  // set with the handle on its left edge and remembered on this device.
+  const PANEL_KEY = "mokusocial:editor-panel";
+  const PANEL_MIN = 320;
+  const PANEL_MAX = 560;
+  /** The panel's width in px; 0 follows the stylesheet (392 px, 348 px on tablets). */
+  let panelWidth = 0;
+  let resizing = false;
   onMount(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(COLS_KEY) || "null");
-      if (Array.isArray(saved) && saved.length === 3 && saved.every((n) => typeof n === "number" && n > 0)) cols = saved;
-    } catch { /* storage blocked: keep the defaults */ }
+      const saved = Number(localStorage.getItem(PANEL_KEY));
+      if (saved >= PANEL_MIN && saved <= PANEL_MAX) panelWidth = saved;
+      // The three column widths of the layout before this one.
+      localStorage.removeItem("mokusocial_editor_cols");
+    } catch { /* storage blocked: keep the default */ }
   });
-  function saveCols() { try { localStorage.setItem(COLS_KEY, JSON.stringify(cols)); } catch { /* not kept */ } }
-  /** Width of the three columns together, without the handles. */
-  function columnsWidth() {
-    const parts = [".studio-rail", ".studio-stage", ".studio-inspector"].map((sel) => element?.querySelector<HTMLElement>(sel)?.getBoundingClientRect().width || 0);
-    return parts.reduce((a, b) => a + b, 0) || 1;
+  function savePanel() {
+    try { if (panelWidth) localStorage.setItem(PANEL_KEY, String(panelWidth)); else localStorage.removeItem(PANEL_KEY); } catch { /* not kept */ }
   }
-  /** Moves the border after column `index` by `delta` percent, keeping both neighbours above their minimum. */
-  function moveSplit(index: number, delta: number, from = cols) {
-    const total = columnsWidth();
-    const min = MIN_COLS.map((px) => (px / total) * 100);
-    const next = [...from];
-    const pair = from[index] + from[index + 1];
-    next[index] = Math.min(Math.max(from[index] + delta, min[index]), pair - min[index + 1]);
-    next[index + 1] = pair - next[index];
-    cols = next.map((n) => Math.round(n * 10) / 10);
-  }
-  let dragStart = { x: 0, cols: [...DEFAULT_COLS], total: 1 };
-  function startSplit(event: PointerEvent, index: number) {
+  const shownPanelWidth = () => Math.round(inspector?.getBoundingClientRect().width || 392);
+  function setPanel(width: number) { panelWidth = Math.round(Math.min(PANEL_MAX, Math.max(PANEL_MIN, width))); }
+  let dragStart = { x: 0, width: 0 };
+  function startSplit(event: PointerEvent) {
     if (event.button !== 0) return;
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    resizing = index;
-    dragStart = { x: event.clientX, cols: [...cols], total: columnsWidth() };
+    resizing = true;
+    dragStart = { x: event.clientX, width: shownPanelWidth() };
   }
-  function dragSplit(event: PointerEvent, index: number) {
-    if (resizing !== index) return;
-    moveSplit(index, ((event.clientX - dragStart.x) / dragStart.total) * 100, dragStart.cols);
-  }
-  function endSplit() { if (resizing < 0) return; resizing = -1; saveCols(); }
-  function keySplit(event: KeyboardEvent, index: number) {
-    const step = event.shiftKey ? 5 : 2;
-    if (event.key === "ArrowLeft") moveSplit(index, -step);
-    else if (event.key === "ArrowRight") moveSplit(index, step);
-    else if (event.key === "Home") cols = [...DEFAULT_COLS];
+  function dragSplit(event: PointerEvent) { if (resizing) setPanel(dragStart.width - (event.clientX - dragStart.x)); }
+  function endSplit() { if (!resizing) return; resizing = false; savePanel(); }
+  function keySplit(event: KeyboardEvent) {
+    const step = event.shiftKey ? 48 : 16;
+    if (event.key === "ArrowLeft") setPanel(shownPanelWidth() + step);
+    else if (event.key === "ArrowRight") setPanel(shownPanelWidth() - step);
+    else if (event.key === "Home") panelWidth = 0;
     else return;
     event.preventDefault();
-    saveCols();
+    savePanel();
   }
-  function resetCols() { cols = [...DEFAULT_COLS]; saveCols(); }
+  function resetPanel() { panelWidth = 0; savePanel(); }
+
+  // The header's "N perlu dicek" chip: what is left before Publikasikan, opened as a short list.
+  let checksOpen = false;
+  let checksEl: HTMLElement | undefined;
+  $: checks = chrome?.checks?.items.length ? chrome.checks : null;
+  $: if (!checks) checksOpen = false;
+  $: checksHeading = checks?.blocking ? "Belum siap dipublikasikan" : "Periksa sebelum dipublikasikan";
+  onMount(() => {
+    const onPointer = (event: PointerEvent) => { if (checksOpen && !checksEl?.contains(event.target as Node)) checksOpen = false; };
+    document.addEventListener("pointerdown", onPointer);
+    return () => document.removeEventListener("pointerdown", onPointer);
+  });
+  function onChecksKey(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !checksOpen) return;
+    event.preventDefault();
+    checksOpen = false;
+    checksEl?.querySelector("button")?.focus();
+  }
 
   const uid = Math.random().toString(36).slice(2, 8);
 
@@ -128,14 +134,16 @@
       ? [{ id: "lainnya", label: "Lainnya", hint: captionTask ? "Pengaturan sisanya" : hasOther ? "Pengaturan sisanya & caption" : "Caption", icon: "sliders", on: !inTemplateView && taskView === "lainnya" }]
       : []),
   ].filter((task) => task.id);
-  /** The desktop rail as shadcn sidebar groups: the editor's tasks by group, then Pengaturan. */
+  /** The rail's groups: the editor's tasks by group, then Pengaturan (Template, Lainnya) at its foot. */
   $: railGroups = [
     ...(knownTasks.length
       // Caption closes the Konten group: the design's words first, then the post's.
-      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group, tasks: [...designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group), ...(group === "Konten" && captionTask ? [captionTask] : [])] }))
-      : [{ label: "Edit", tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya") }]),
-    { label: "Pengaturan", tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
+      ? EDITOR_TASK_GROUPS.map((group) => ({ label: group as string, end: false, tasks: [...designTasks.filter((task) => EDITOR_TASKS.find((item) => item.id === task.id)?.group === group), ...(group === "Konten" && captionTask ? [captionTask] : [])] }))
+      : [{ label: "Edit", end: false, tasks: designTasks.filter((task) => task.id !== templateTab && task.id !== "lainnya") }]),
+    { label: "Pengaturan", end: true, tasks: designTasks.filter((task) => task.id === templateTab || task.id === "lainnya") },
   ].filter((group) => group.tasks.length);
+  /** What a rail or bar button shows of a task's name: "Gambar / Video" is "Gambar" there (the full name stays its accessible name). */
+  const shortLabel = (label: string) => label.split(" / ")[0];
   /** Phones: Caption right after the first task, so it is on screen without scrolling the bar. */
   $: barTasks = captionTask && designTasks.length > 2 ? [designTasks[0], captionTask, ...designTasks.slice(1).filter((task) => task.id !== "caption")] : designTasks;
   let sheetOpen = false;
@@ -377,7 +385,7 @@
 
 </script>
 
-<section class="studio is-tasks" data-task-view={!inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-sheet={sheetOpen} class:is-typing={typing} data-stage={stageWidth} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--col-rail={`${cols[0]}fr`} style:--col-stage={`${cols[1]}fr`} style:--col-inspector={`${cols[2]}fr`}>
+<section class="studio is-tasks" data-task-view={!inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-sheet={sheetOpen} class:is-typing={typing} data-stage={stageWidth} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--panel-w={panelWidth ? `${panelWidth}px` : undefined}>
   {#if chrome}
     <header class="studio-header">
       <a href={chrome.backHref} class="{buttonVariants({ size: "icon" })} studio-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
@@ -385,6 +393,26 @@
         <h1 title={chrome.title}>{chrome.title}</h1>
         <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}{#if chrome.badge}<span class="studio-header__badge-line"><RenderSnippet snippet={chrome.badge} /></span>{/if}</p>
       </div>
+      {#if checks}
+        <!-- Publish readiness: a chip, so the editor keeps its height (it was a line above the header). -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="studio-checks" bind:this={checksEl} on:keydown={onChecksKey} data-testid="output-readiness">
+          <button type="button" class="studio-checks__chip" data-tone={checks.blocking ? "blocking" : "check"} aria-haspopup="dialog" aria-expanded={checksOpen} aria-controls={`studio-checks-${uid}`} title={checks.items.map((item) => item.message).join(" ")} on:click={() => (checksOpen = !checksOpen)}>
+            <span class="studio-checks__dot" aria-hidden="true"></span><span class="studio-checks__count">{checks.items.length}</span><span class="studio-checks__word">{checks.blocking ? "perlu dilengkapi" : "perlu dicek"}</span>
+          </button>
+          {#if checksOpen}
+            <div id={`studio-checks-${uid}`} class="studio-checks__panel" role="dialog" aria-label={checksHeading}>
+              <p class="studio-checks__title">{checksHeading}</p>
+              <ul>
+                {#each checks.items as item (item.message)}
+                  <li><span>{item.message}</span><button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} on:click={() => { checksOpen = false; item.onOpen(); }}>{item.action}</button></li>
+                {/each}
+              </ul>
+              {#if checks.blocking}<p class="studio-checks__hint">Render tetap bisa dijalankan; Publikasikan menunggu sampai ini beres.</p>{/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
       <div class="studio-header__actions">
         {#if chrome.onCaption && !captionTask}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
         <MoreMenu label="Opsi konten">
@@ -409,27 +437,18 @@
   <div class="studio-notices"><slot name="notices" /></div>
 
   <div class="studio-body">
-    <nav class="studio-rail" aria-label="Tugas editor" data-slot="sidebar">
+    <nav class="studio-rail" aria-label="Tugas editor">
       {#each railGroups as group (group.label)}
-        <div class="studio-rail__group" data-sidebar="group">
-          <div class="studio-rail__label" data-sidebar="group-label">{group.label}</div>
-          <ul class="studio-rail__menu" data-sidebar="menu">
-            {#each group.tasks as task (task.label)}
-              <li data-sidebar="menu-item">
-                <button type="button" class={sidebarMenuButtonVariants({ size: "default" })} data-task-id={task.id} data-active={task.on || undefined} aria-pressed={task.on} title={task.hint} on:click={() => runDesignTask(task.id)}>
-                  <Icon name={task.icon} size={16} /><span>{task.label}</span>{#if "badge" in task && task.badge}<span class="studio-rail__badge" aria-hidden="true">{task.badge}</span>{/if}
-                </button>
-              </li>
-            {/each}
-          </ul>
+        <div class="studio-rail__group" class:studio-rail__group--end={group.end} role="group" aria-label={group.label}>
+          {#each group.tasks as task (task.label)}
+            <button type="button" class="studio-rail__task" data-task-id={task.id} data-active={task.on || undefined} aria-pressed={task.on} aria-label={shortLabel(task.label) === task.label ? undefined : task.label} title={task.hint} on:click={() => runDesignTask(task.id)}>
+              <span class="studio-rail__icon"><Icon name={task.icon} size={20} />{#if "badge" in task && task.badge}<span class="studio-rail__badge" aria-hidden="true">{task.badge}</span>{/if}</span>
+              <span class="studio-rail__text">{shortLabel(task.label)}</span>
+            </button>
+          {/each}
         </div>
       {/each}
-      <p class="studio-rail__note">Klik judul, logo, footer, atau bagian lain di preview untuk membuka pengaturannya.</p>
     </nav>
-      <!-- A focusable separator is a widget (arrow keys resize the columns). -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="studio-split studio-split--0" class:is-active={resizing === 0} role="separator" aria-orientation="vertical" aria-label="Ubah lebar daftar tugas dan preview" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[0])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
-        on:pointerdown={(e) => startSplit(e, 0)} on:pointermove={(e) => dragSplit(e, 0)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 0)} on:dblclick={resetCols}></div>
     <div class="studio-stage" bind:this={stageEl}>
       <div class="studio-preview {previewClass}" data-preview-panel data-fit-container>
         <slot name="preview" />
@@ -438,10 +457,10 @@
       <slot name="filmstrip" />
       <slot name="results" />
     </div>
-    <!-- A focusable separator is a widget (arrow keys resize the columns). -->
+    <!-- A focusable separator is a widget (arrow keys resize the panel). -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="studio-split studio-split--1" class:is-active={resizing === 1} role="separator" aria-orientation="vertical" aria-label="Ubah lebar preview dan panel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cols[1])} tabindex="0" title="Geser untuk mengubah lebar · klik dua kali untuk reset"
-        on:pointerdown={(e) => startSplit(e, 1)} on:pointermove={(e) => dragSplit(e, 1)} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={(e) => keySplit(e, 1)} on:dblclick={resetCols}></div>
+    <div class="studio-split" class:is-active={resizing} role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel" aria-valuemin={PANEL_MIN} aria-valuemax={PANEL_MAX} aria-valuenow={panelWidth || 392} tabindex="0" title="Geser untuk mengubah lebar panel · klik dua kali untuk reset"
+        on:pointerdown={startSplit} on:pointermove={dragSplit} on:pointerup={endSplit} on:pointercancel={endSplit} on:keydown={keySplit} on:dblclick={resetPanel}></div>
 
     <section class="studio-inspector" class:is-sheet-open={sheetOpen} class:is-flash={panelFlash} aria-label="Pengaturan desain" bind:this={inspector}>
       <div class="studio-sheet-head">
@@ -490,7 +509,7 @@
   </div>
   <nav class="studio-bottombar" class:fade-start={barFade.start} class:fade-end={barFade.end} aria-label="Tugas editor" bind:this={bottomBar} on:scroll={updateBarFade}>
       {#each barTasks as task (task.label)}
-        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} title={"badge" in task && task.badge ? task.hint : undefined} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><span class="studio-bottombar__icon"><Icon name={task.icon} size={20} />{#if "badge" in task && task.badge}<span class="studio-bottombar__badge" aria-hidden="true">{task.badge}</span>{/if}</span><span>{task.label.split(" / ")[0]}</span></button>
+        <button type="button" class="studio-bottombar__task" data-task-id={task.id} aria-pressed={task.on && sheetOpen} title={"badge" in task && task.badge ? task.hint : undefined} on:click={() => (task.on && sheetOpen ? (sheetOpen = false) : runDesignTask(task.id))}><span class="studio-bottombar__icon"><Icon name={task.icon} size={20} />{#if "badge" in task && task.badge}<span class="studio-bottombar__badge" aria-hidden="true">{task.badge}</span>{/if}</span><span>{shortLabel(task.label)}</span></button>
       {/each}
     </nav>
 </section>
@@ -539,7 +558,7 @@
    */
   .studio-caption-strip { display: none; }
   @media (min-width: 768px) {
-    .studio-caption-strip { display: flex; position: sticky; bottom: 0; z-index: 1; min-width: 0; flex-shrink: 0; align-items: center; gap: .375rem; padding: .625rem .75rem .625rem 1rem; border-top: 1px solid var(--border); border-radius: 0 0 1rem 1rem; background: var(--card); }
+    .studio-caption-strip { display: flex; position: sticky; bottom: 0; z-index: 1; min-width: 0; flex-shrink: 0; align-items: center; gap: .375rem; padding: .625rem .75rem .625rem 1rem; border-top: 1px solid var(--border); background: var(--card); }
     .studio-caption-strip__text { display: grid; min-width: 0; flex: 1; gap: .125rem; margin-right: .375rem; }
     .studio-caption-strip__label { display: flex; align-items: center; gap: .5rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; line-height: 1.3; }
     .studio-caption-strip__pending { padding: .0625rem .4rem; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 600; }
@@ -548,9 +567,8 @@
   }
   /* Options wait for a choice (Caption pertama = "Tampilkan 3 pilihan"): their count on the Caption task. */
   .studio-rail__badge, .studio-bottombar__badge { display: inline-grid; min-width: 1.125rem; height: 1.125rem; place-items: center; padding: 0 .3rem; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .studio-rail__badge { margin-left: auto; }
-  .studio-bottombar__icon { position: relative; display: inline-flex; }
-  .studio-bottombar__badge { position: absolute; top: -.4rem; left: calc(100% - .4rem); }
+  .studio-rail__icon, .studio-bottombar__icon { position: relative; display: inline-flex; }
+  .studio-rail__badge, .studio-bottombar__badge { position: absolute; top: -.4rem; left: calc(100% - .4rem); }
 
   /* Phones: the preview stays in view while editing, below the app bar. */
   @media (max-width: 767px) {
@@ -575,75 +593,67 @@
   }
   @media (max-width: 767px) and (prefers-reduced-motion: reduce) { .studio-preview { transition: none; } }
 
-  /* Tablet: preview beside the inspector, page scrolls naturally. */
-  @media (min-width: 768px) {
-    .studio-body { grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr); grid-template-areas: "inspector stage"; align-items: start; }
-    .studio-stage { grid-area: stage; position: sticky; top: 5rem; }
-    .studio-inspector { grid-area: inspector; }
-  }
-
   .studio-notices { display: grid; gap: .5rem; min-width: 0; }
   .studio-notices:empty { display: none; }
 
-  /* Desktop workspace: one screen. Editing gets the width; the preview is a
-     column sized to its canvas on the right. */
-  @media (min-width: 1200px) and (min-height: 680px) {
-    .studio {
-      --stage-width: clamp(21rem, 24vw, 28rem);
-      display: grid; height: var(--workspace-height); min-height: 0; gap: .75rem;
-      grid-template-columns: minmax(0, 1fr) var(--stage-width);
-      grid-template-rows: auto auto minmax(0, 1fr);
-      grid-template-areas: "toolbar stage" "notices stage" "inspector stage";
-    }
-    .studio[data-stage="wide"] { --stage-width: clamp(24rem, 32vw, 36rem); }
-    .studio-notices { grid-area: notices; max-height: 9rem; overflow-y: auto; }
-    .studio-body { display: contents; }
-    .studio-stage { grid-area: stage; position: static; min-height: 0; }
-    .studio-preview { --fit-bounded: 1; flex: 1; }
-    .studio-inspector { grid-area: inspector; min-height: 0; overflow: hidden; }
-    .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-  }
   /* --- Redesign layout ("tasks") --------------------------------------------------------- */
   .studio-rail, .studio-bottombar, .studio-sheet-head { display: none; }
-  .studio.is-tasks { --studio-cols: minmax(10rem, var(--col-rail, 25fr)) .75rem minmax(18rem, var(--col-stage, 35fr)) .75rem minmax(20rem, var(--col-inspector, 40fr)); }
-  /* Column handles: an invisible .75rem gutter with a line that shows on hover, focus and drag. */
-  .studio-split { display: none; position: relative; min-height: 0; cursor: col-resize; touch-action: none; }
-  .studio-split--0 { grid-area: split0; }
-  .studio-split--1 { grid-area: split1; }
-  .studio-split::after { content: ""; position: absolute; top: 15%; bottom: 15%; left: 50%; width: 4px; border-radius: 999px; background: var(--border); transform: translateX(-50%); transition: background-color .15s, top .15s, bottom .15s; }
-  .studio-split:hover::after, .studio-split.is-active::after, .studio-split:focus-visible::after { top: 0; bottom: 0; background: var(--foreground); }
-  .studio-split:focus-visible { outline: none; }
-  /* shadcn sidebar: groups with a muted label, h-8 menu buttons (sidebarMenuButtonVariants). */
-  .studio-rail__group { display: flex; min-width: 0; flex-direction: column; padding: .25rem 0; }
-  .studio-rail__label { display: flex; height: 2rem; flex-shrink: 0; align-items: center; padding: 0 .5rem; border-radius: calc(var(--radius) - 2px); color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent); font-size: .75rem; font-weight: 500; }
-  .studio-rail__menu { display: flex; min-width: 0; flex-direction: column; gap: .25rem; margin: 0; padding: 0; list-style: none; }
-  @media (max-height: 819px) { .studio-rail__note { display: none; } }
-  .studio-rail__note { margin: auto .25rem .25rem; padding: .5rem; border-radius: calc(var(--radius) - 2px); color: color-mix(in oklab, var(--sidebar-foreground) 60%, transparent); font-size: .75rem; line-height: 1.45; }
+  /*
+   * From 768 px the editor is one screen, edge to edge: header, then icon rail · stage · panel.
+   * The stage takes the width the rail and the panel leave, so the design is the largest thing on
+   * screen; the rail and the panel scroll inside themselves.
+   */
   @media (min-width: 768px) {
-    .studio.is-tasks .studio-body { column-gap: 0; grid-template-columns: var(--studio-cols); grid-template-areas: "rail split0 stage split1 inspector"; }
-    .studio.is-tasks .studio-split { display: block; }
-    .studio.is-tasks .studio-rail { grid-area: rail; display: flex; flex-direction: column; gap: 0; position: sticky; top: 5rem; align-self: start; padding: .5rem; border: 1px solid var(--sidebar-border); border-radius: 1rem; background: var(--sidebar); color: var(--sidebar-foreground); }
-    .studio.is-tasks .studio-preview { --fit-bounded: 1; }
-  }
-  @media (min-width: 768px) and (max-width: 1199px), (min-width: 1200px) and (max-height: 679px) {
-    /* Small laptops and tablets: the page scrolls, the preview stays in view and never taller than the window. */
-    .studio.is-tasks .studio-stage { position: sticky; top: .75rem; align-self: start; }
-    .studio.is-tasks .studio-preview { max-height: calc(100dvh - 2.5rem); }
-  }
-  @media (min-width: 768px) and (max-width: 1199px) {
-    /* Tablets: smaller minimums so the three columns still fit. */
-    .studio.is-tasks { --studio-cols: minmax(8rem, var(--col-rail, 25fr)) .75rem minmax(14rem, var(--col-stage, 35fr)) .75rem minmax(16rem, var(--col-inspector, 40fr)); }
-  }
-  @media (min-width: 1200px) and (min-height: 680px) {
-    .studio.is-tasks {
-      column-gap: 0;
-      grid-template-columns: var(--studio-cols);
-      grid-template-areas: "toolbar toolbar toolbar toolbar toolbar" "notices notices notices notices notices" "rail split0 stage split1 inspector";
+    .studio {
+      --rail-w: 4.5rem; --panel-default: 24.5rem;
+      display: grid; gap: 0; min-height: 0;
+      /* Out to the window's edges and down to its bottom: the page's own gutters step aside. */
+      height: calc(var(--workspace-height, 100dvh) + var(--page-padding-y, 0px) * 2);
+      margin: 0 calc(var(--page-gutter-x, 0px) * -.5) calc(var(--page-padding-y, 0px) * -1);
+      grid-template-columns: var(--rail-w) minmax(0, 1fr) clamp(20rem, var(--panel-w, var(--panel-default)), calc(100% - var(--rail-w) - 20rem));
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas: "header header header" "notices notices notices" "rail stage inspector";
+      border-top: 1px solid var(--border);
     }
-    /* The rail fills its row and scrolls inside it when the tasks need more height. */
-    .studio.is-tasks .studio-rail { position: static; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-    .studio.is-tasks .studio-preview { min-height: 0; }
+    /* Nothing above it (no page notice): the header starts at the window's top. */
+    .studio:first-child { margin-top: calc(var(--page-padding-y, 0px) * -1); border-top: 0; }
+    .studio:fullscreen { height: 100dvh; margin: 0; padding: 0; overflow: hidden; border-top: 0; }
+    .studio-body { display: contents; }
+    .studio-notices { grid-area: notices; max-height: 9rem; overflow-y: auto; }
+    /* Only with a notice in it: the slot always holds the editors' dialogs, which draw nothing here. */
+    .studio-notices:has(> :global(.studio-notice)) { padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
+
+    .studio-rail { grid-area: rail; display: flex; min-height: 0; flex-direction: column; padding: .5rem .1875rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-right: 1px solid var(--border); background: var(--background); }
+    .studio-rail::-webkit-scrollbar { display: none; }
+
+    /* The stage: one muted ground for the design and what plays or pages it (playback, timeline, filmstrip). */
+    .studio-stage { grid-area: stage; min-height: 0; gap: 0; background: var(--muted); }
+    .studio-preview { --fit-bounded: 1; flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent; }
+    .studio-stage > :global(:not(.studio-preview)) { margin: 0 .75rem .75rem; }
+
+    .studio-inspector { grid-area: inspector; min-height: 0; overflow: hidden; border: 0; border-left: 1px solid var(--border); border-radius: 0; }
+    .studio-inspector__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+
+    /* The panel's width handle: a strip over its left border, a line on hover, focus and drag. */
+    .studio-split { grid-area: inspector; display: block; position: relative; z-index: 2; justify-self: start; width: .625rem; min-height: 0; margin-left: -.3125rem; cursor: col-resize; touch-action: none; }
+    .studio-split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: var(--foreground); opacity: 0; transform: translateX(-50%); transition: opacity .15s; }
+    .studio-split:hover::after, .studio-split.is-active::after, .studio-split:focus-visible::after { opacity: 1; }
+    .studio-split:focus-visible { outline: none; }
   }
+  /* Tablets: a slimmer rail and panel, so a 9:16 design keeps about 320 px. */
+  @media (min-width: 768px) and (max-width: 1099px) { .studio { --rail-w: 4.25rem; --panel-default: 21.75rem; } }
+  @media (max-width: 767px) { .studio-split { display: none; } }
+
+  /* The rail: one button per task (icon over its name), groups parted by a short line, Template and Lainnya at the foot. */
+  .studio-rail__group { display: grid; gap: .125rem; }
+  .studio-rail__group + .studio-rail__group::before { content: ""; width: 1.75rem; height: 1px; margin: .375rem auto; background: var(--border); }
+  .studio-rail__group--end { margin-top: auto; }
+  .studio-rail__task { display: grid; width: 100%; min-height: 3.25rem; align-content: center; justify-items: center; gap: .1875rem; padding: .4375rem 0 .375rem; border: 0; border-radius: .625rem; background: transparent; color: var(--muted-foreground); font-size: .6875rem; font-weight: 500; line-height: 1.15; text-align: center; cursor: pointer; transition: background-color .15s, color .15s; }
+  .studio-rail__task:hover { background: var(--accent); color: var(--foreground); }
+  .studio-rail__task[data-active] { background: var(--accent); color: var(--foreground); font-weight: 650; }
+  .studio-rail__task:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  .studio-rail__text { max-width: 100%; text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) { .studio-rail__task, .studio-split::after { transition: none; } }
   @media (max-width: 767px) {
     .studio.is-tasks { padding-bottom: 5rem; }
     .studio.is-tasks .studio-stage { scroll-margin-top: var(--app-topbar-height, 3.5rem); }
@@ -719,7 +729,40 @@
   }
   .studio-template-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
   .studio-template-tools:empty { display: none; }
-  @media (min-width: 1200px) and (min-height: 680px) { .studio-header { grid-area: toolbar; } }
+  @media (min-width: 768px) {
+    .studio-header { grid-area: header; position: relative; z-index: 30; padding: .5rem .75rem .5rem 1rem; background: var(--background); }
+    /* The title never gives all its room to the buttons. */
+    .studio-header__title { min-width: 7rem; }
+    .studio-header__title p { overflow: hidden; }
+  }
+  /*
+   * Tablets: a rendered output keeps its main action only, as on phones (Putar hasil and the cover
+   * are in its menu, Render ulang and Unduh hasil render in Konten), so the row fits beside the title.
+   */
+  @media (min-width: 768px) and (max-width: 1099px) { .studio-header__primary :global([data-state="rendered"] > :not(:first-child)) { display: none; } }
+  /* Publish readiness: a chip beside the title that opens what is left, each line with its task. It is a header button: their height and radius. */
+  .studio-checks { position: relative; display: flex; flex-shrink: 0; }
+  .studio-checks__chip { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .75rem 0 .625rem; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font-size: .8125rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .studio-checks__chip:hover, .studio-checks__chip[aria-expanded="true"] { background: var(--accent); }
+  .studio-checks__dot { width: .5rem; height: .5rem; flex-shrink: 0; margin-right: .1rem; border-radius: 999px; background: var(--color-amber-500); }
+  .studio-checks__chip[data-tone="blocking"] .studio-checks__dot { background: var(--color-red-500); }
+  .studio-checks__count { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .studio-checks__panel { position: absolute; z-index: 50; top: calc(100% + .35rem); right: 0; display: grid; width: min(22rem, calc(100vw - 1.5rem)); gap: .625rem; padding: .75rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * .8); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 4px 16px rgb(0 0 0 / .1); }
+  .studio-checks__title { margin: 0; font-size: .8125rem; font-weight: 650; }
+  .studio-checks__panel ul { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
+  .studio-checks__panel li { display: grid; justify-items: start; gap: .375rem; color: var(--muted-foreground); font-size: .8125rem; line-height: 1.45; }
+  .studio-checks__panel li + li { padding-top: .625rem; border-top: 1px solid var(--border); }
+  .studio-checks__hint { margin: 0; color: var(--muted-foreground); font-size: .75rem; line-height: 1.4; }
+  /* Tablets and phones: the chip is its dot and count (its words stay its name). */
+  @media (max-width: 1023px) {
+    .studio-checks__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .studio-checks__chip { min-width: var(--header-button); justify-content: center; padding-inline: .5rem; }
+  }
+  /* Tablets: the list hangs from the header's right end, where it always fits the window. */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .studio-checks { position: static; }
+    .studio-checks__panel { top: calc(100% - .25rem); right: .75rem; }
+  }
   /* Tablet: six buttons share the row with the title, so the Konten menu is its icon (as on phones). */
   @media (min-width: 768px) and (max-width: 1023px) { .studio-header__menu-label { display: none; } }
   @media (max-width: 767px) {
@@ -733,7 +776,8 @@
      * Phones: back and the title on the first row, every button on the second with the main action at
      * the right, so the header is two rows at any width (it used to wrap to three on narrow phones).
      */
-    .studio-header { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "back title" "actions actions"; column-gap: .625rem; row-gap: .375rem; }
+    .studio-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title checks" "actions actions actions"; column-gap: .625rem; row-gap: .375rem; }
+    .studio-checks { grid-area: checks; }
     .studio-header__back { grid-area: back; }
     .studio-header__title { grid-area: title; }
     .studio-header__actions { grid-area: actions; min-width: 0; gap: .375rem; }

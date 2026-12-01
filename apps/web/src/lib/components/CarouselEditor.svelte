@@ -591,7 +591,8 @@
     { id: "text", label: "Teks" },
     { id: "design", label: "Media & Gaya" },
   ];
-  let carouselZoom = 1;
+  /** The canvas' size cap (1 = 360 px wide); it never grows past the stage. Besar fills the stage on a laptop. */
+  let carouselZoom = 1.5;
   let notice = "";
 
   // --- Saving ---
@@ -1604,10 +1605,10 @@
       {:else if renderState === "rendering"}
         <span class="render-chip" data-state="rendering">Merender…</span>
       {/if}
-      <label class="carousel-zoom"><span class="sr-only">Zoom kanvas</span>
-        <select aria-label="Zoom kanvas" bind:value={carouselZoom} class="{ui.select}">
+      <label class="carousel-zoom"><span class="sr-only">Ukuran kanvas</span>
+        <select aria-label="Ukuran kanvas" title="Ukuran kanvas" bind:value={carouselZoom} class="{ui.select}">
           <option value={0.75}>Kecil</option>
-          <option value={1}>Pas</option>
+          <option value={1}>Sedang</option>
           <option value={1.5}>Besar</option>
         </select>
       </label>
