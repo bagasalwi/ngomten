@@ -5,6 +5,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
+  import AppUpdateCard from "$lib/components/AppUpdateCard.svelte";
   import TranscriptionSettingsCard from "$lib/components/TranscriptionSettingsCard.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -170,7 +171,7 @@
 <svelte:head><title>Pengaturan · Mokusocial</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Pengaturan sistem" description="Provider AI, transkripsi, dan penyimpanan untuk semua workspace." />
+  <PageHeader title="Pengaturan sistem" description="Provider AI, transkripsi, penyimpanan, dan pembaruan aplikasi untuk semua workspace." />
 
   <div class="grid items-start gap-4 2xl:grid-cols-3">
     <div class="grid min-w-0 gap-4 2xl:col-span-2">
@@ -321,6 +322,8 @@
           </div>
         </dl>
       </Card.Root>
+
+      <AppUpdateCard />
 
       <Card.Root class="border-destructive/40" role="region" aria-labelledby="danger-title">
         <Card.Header class="flex flex-wrap items-start gap-3">

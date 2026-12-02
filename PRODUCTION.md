@@ -270,7 +270,40 @@ Uji alur end-to-end dengan satu source kecil:
 4. Untuk video, pastikan caption dan draft Studio & Reels dibuat otomatis.
 5. Render output sebelum publish. Output berstatus `draft` tidak boleh dipublish.
 
-## 10. Operasional dan rollback
+## 10. Pembaruan dari halaman Pengaturan
+
+App Admin bisa memperbarui instalasi dari **Pengaturan → Pembaruan aplikasi**: "Periksa pembaruan" menampilkan commit baru di `origin/<branch>`, "Perbarui sekarang" menjalankan `scripts/self-update.sh`. Skrip itu mengikuti urutan deploy manual:
+
+1. Pemeriksaan: checkout bersih, bisa fast-forward. Kalau tidak, berhenti sebelum menyentuh layanan.
+2. Layanan dihentikan (`mokusocial-web`, `mokusocial-worker`). Aplikasi tidak bisa dibuka selama beberapa menit.
+3. Bila pembaruan membawa berkas baru di `packages/database/drizzle/`: database dicadangkan ke `backups/mokusocial-before-update-<waktu>.sql.gz`.
+4. `git merge --ff-only`, `bun install --frozen-lockfile`, berkas migrasi baru dijalankan berurutan, `apps/web` dibangun ulang.
+5. Layanan dinyalakan dan dicek lewat `SELF_UPDATE_HEALTH_URL`.
+
+Kalau satu langkah gagal setelah layanan berhenti, kode dikembalikan ke commit sebelumnya, build yang tadi berjalan dipasang lagi (disimpan sementara di `apps/web/build.prev-update`), dan layanan dinyalakan kembali. Migrasi yang sudah telanjur berjalan **tidak** dibatalkan; nama berkasnya dan lokasi cadangan tampil di kartu. Catatan lengkap ada di `.update/update.log`.
+
+Mengaktifkan (sekali, lewat SSH):
+
+```dotenv
+SELF_UPDATE=1
+# Hanya bila berbeda dari bawaan:
+# SELF_UPDATE_SERVICES=mokusocial-web mokusocial-worker
+# SELF_UPDATE_SYSTEMCTL=systemctl --user
+# SELF_UPDATE_HEALTH_URL=http://127.0.0.1:3005/login
+```
+
+Syarat di server:
+
+- Layanan web berjalan sebagai unit `systemd --user` milik pemilik checkout (dengan `loginctl enable-linger <user>`), karena pembaruan dimulai lewat `systemd-run --user` supaya tidak ikut mati saat layanan web dihentikan.
+- User itu bisa `git fetch` tanpa ditanya kata sandi (deploy key tanpa passphrase), dan punya `python3`, `curl`, `flock`, serta `mysql`/`mysqldump` bila ada migrasi.
+- Migrasi yang butuh langkah khusus (memindahkan data, verifikasi seperti 0016–0020) tetap dijalankan dengan skrip deploy-nya sendiri lewat SSH; tombol ini hanya menjalankan berkas SQL apa adanya.
+- Migrasi yang sudah pernah dijalankan dengan tangan sebelum kodenya ditarik akan dijalankan lagi oleh pembaruan dan bisa gagal (pembaruan lalu kembali ke versi sebelumnya). Untuk kasus itu, tarik lewat SSH.
+
+Mencoba tanpa mengubah apa pun: `CHECK_ONLY=1 bash scripts/self-update.sh`, lalu baca `.update/status.json`.
+
+Pemasangan pertama fitur ini tetap lewat SSH (kode ini harus sudah ada di server), termasuk migrasi 0047 dan 0048 bila belum dijalankan.
+
+## 11. Operasional dan rollback
 
 - Pantau `mokusocial-web` dan `mokusocial-worker` melalui systemd/log aggregation.
 - Backup MariaDB dan storage secara terjadwal; keduanya diperlukan untuk recovery content.

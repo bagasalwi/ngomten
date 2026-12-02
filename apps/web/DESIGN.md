@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-05 (template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-06 (Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -554,6 +554,20 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
     the data comes with the next caption, the search costs one short AI call and writes nothing.
     With Identitas filled the note says so instead of offering the search. Hooks: `work-guess-find`,
     `work-guess`, `work-guess-use`.
+- **Pembaruan aplikasi in Pengaturan** (`AppUpdateCard`, App Admin, right column above "Kelola
+  data"): the row "Versi terpasang" (short hash in mono, the commit's subject, date and branch), a
+  status pill (Belum diaktifkan · Belum diperiksa · N perubahan baru · Versi terbaru · Sedang
+  diperbarui), and in the footer "Periksa pembaruan" (outline) and, only when there is something
+  to install and nothing in the way, "Perbarui sekarang" (primary). What is new is a plain list of
+  at most six commit subjects plus "dan N perubahan lainnya"; migrations are named in one muted
+  line. The confirm says what it costs in plain words: the app stops for a few minutes for
+  everyone, running jobs are repeated, the database is backed up when migrations come along, a
+  failure brings the previous version back. During the run the card shows the script's steps as
+  a list (done ✓, current spinner, coming dot) and keeps asking while the server is away
+  ("Aplikasi sedang dimulai ulang. Halaman ini tersambung lagi sendiri; jangan ditutup."). A
+  failed run stays on the card as a destructive alert with the script's message, the migrations
+  that ran, the backup's path and "Catatan dari server" (the log's last lines in a `details`).
+  Off by default: the card then says how to turn it on (`SELF_UPDATE=1`) and why it is off.
 - **Pencarian web in Pengaturan (AI)**: under the switch, the Tavily key field with an outline
   **Tes pencarian** beside it (wraps under the field on phones). The hint under it says where the
   search goes now; when it goes nowhere (Anthropic, no key) it opens with an amber "Pencarian web

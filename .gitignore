@@ -19,6 +19,10 @@ pnpm-debug.log*
 !.env.example
 .initial-admin-credentials
 
+# Pembaruan aplikasi (scripts/self-update.sh): its status, log and lock, and database backups made on the server
+.update/
+backups/*.sql.gz
+
 # Migration exports contain production data and must stay out of Git
 backups/migration/
 
