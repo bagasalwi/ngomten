@@ -4,6 +4,8 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import CloudUploadIcon from "@lucide/svelte/icons/cloud-upload";
   import FolderSearchIcon from "@lucide/svelte/icons/folder-search";
+  import LibraryIcon from "@lucide/svelte/icons/library";
+  import BrandMark from "$lib/components/shell/BrandMark.svelte";
   import NewspaperIcon from "@lucide/svelte/icons/newspaper";
   import PaletteIcon from "@lucide/svelte/icons/palette";
   import PlayIcon from "@lucide/svelte/icons/play";
@@ -259,6 +261,7 @@
     { icon: ServerIcon, title: "Rendered on our servers", text: "Press render and keep working. Progress shows in the editor, and the file is ready to download when it is done.", wide: false, code: "" },
     { icon: Undo2Icon, title: "Nothing is lost", text: "Changes save as you make them. The activity history shows before and after with an undo, and deleted content can be restored for 30 days.", wide: false, code: "" },
     { icon: FolderSearchIcon, title: "Find it again", text: "Filter by date, type or what is rendered but not downloaded yet. Download in bulk, or recycle an old content into a new one.", wide: false, code: "" },
+    { icon: LibraryIcon, title: "A library for what you reuse", text: "Keep partner logos, stickers and b-roll in one library, sorted into collections, and pick them from any editor. Deleted files wait in the trash for 30 days.", wide: false, code: "" },
     { icon: PaletteIcon, title: "Brand kits", text: "Logos, colors and footers apply to every template in your workspace.", wide: false, code: "" },
     { icon: UsersIcon, title: "Workspaces and roles", text: "Each client gets a private workspace. Admins invite their team, and nobody sees another workspace's content.", wide: false, code: "" },
     { icon: BotIcon, title: "Let an agent do the routine", text: "Give an AI agent or a script its own token. It can create content from a link, choose a caption, render and download, and every step lands in the activity history.", wide: true, code: 'POST /api/content  { "sourceUrl": "https://…" }' },
@@ -289,9 +292,13 @@
 </script>
 
 <svelte:head>
-  <title>MokuSocial · Manage your content in one space</title>
-  <meta name="description" content="MokuSocial turns links, news articles, photos and videos into Reels, carousels and posts. Trim on a timeline, pick one of three AI captions, render and publish to Instagram and TikTok in one space. Coming soon." />
-  <meta property="og:title" content="MokuSocial" />
+  <title>Mokusocial · Manage your content in one space</title>
+  <meta name="description" content="Mokusocial turns links, news articles, photos and videos into Reels, carousels and posts. Trim on a timeline, pick one of three AI captions, render and publish to Instagram and TikTok in one space. Coming soon." />
+  <meta property="og:title" content="Mokusocial" />
+  <meta property="og:image" content="/brand/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta property="og:description" content="Manage your content in one space. Render and save in a click." />
   <link rel="stylesheet" href="/fonts/google/landing.css" />
 </svelte:head>
@@ -300,7 +307,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav">
     <div class="wrap nav__row">
-      <a href="#top" class="logo" aria-label="MokuSocial home"><span class="logo__moku">Moku</span>Social</a>
+      <a href="#top" class="logo" aria-label="Mokusocial home"><BrandMark tight class="logo__mark" /><span class="logo__moku">Mokusocial</span></a>
       <nav class="nav__links" aria-label="Sections">
         <a href="#formats">Formats</a>
         <a href="#editor">Editor</a>
@@ -317,13 +324,13 @@
     <section id="top" class="wrap hero">
       <div class="hero__copy">
         <span class="eyebrow">Content studio for social teams</span>
-        <h1>Manage your content in <em>one space.</em> Render {#key ratio}<em class="hero__word">{WORD[ratio]}</em>{/key} and save in a click.</h1>
+        <h1>Manage your content in <em class="pen">one space.</em> Render {#key ratio}<em class="hero__word">{WORD[ratio]}</em>{/key} and save in a click.</h1>
         <p class="lead">Bring a link, a photo or a video. Pick a template, trim on the timeline, choose one of three captions and render. Then post to Instagram and TikTok without leaving the editor.</p>
         <div class="row">
           <a href="#try" class="btn btn--dark">Get early access</a>
           <a href="#formats" class="btn btn--line">See what you can make</a>
         </div>
-        <ul class="facts" aria-label="MokuSocial at a glance">
+        <ul class="facts" aria-label="Mokusocial at a glance">
           <li><strong>{TEMPLATE_COUNT}</strong><span>templates</span></li>
           <li><strong>{liveFormats}</strong><span>formats</span></li>
           <li><strong>4</strong><span>sizes, 9:16 to 1:1</span></li>
@@ -564,7 +571,7 @@
           <li class="tile tile--phone">
             <span class="tile__icon"><SmartphoneIcon size={18} aria-hidden="true" /></span>
             <h3>An app on your phone</h3>
-            <p class="muted">Install MokuSocial from your browser. On Android, share a link from another app straight into a new content. A notification tells you when a render is done or a post is live.</p>
+            <p class="muted">Install Mokusocial from your browser. On Android, share a link from another app straight into a new content. A notification tells you when a render is done or a post is live.</p>
             <div class="phone" aria-hidden="true">
               <span class="phone__notch"></span>
               {#each notifications as note (note.title)}
@@ -624,14 +631,14 @@
         <div class="try">
           <span class="eyebrow">Coming soon</span>
           <h2>Want to <em>try</em> it?</h2>
-          <p class="muted">MokuSocial is opening to new teams soon. Leave your email and we will write when your access is ready.</p>
+          <p class="muted">Mokusocial is opening to new teams soon. Leave your email and we will write when your access is ready.</p>
           <ul class="try__gets" aria-label="What early access includes">
             {#each earlyAccess as item (item)}
               <li><span class="tick"><CheckIcon size={12} strokeWidth={3} aria-hidden="true" /></span>{item}</li>
             {/each}
           </ul>
           {#if joined}
-            <p class="done" role="status">Thanks. We will email <strong>{email}</strong> when MokuSocial is ready for you.</p>
+            <p class="done" role="status">Thanks. We will email <strong>{email}</strong> when Mokusocial is ready for you.</p>
           {:else}
             <form class="try__form" onsubmit={join} novalidate>
               <label for="try-email" class="try__label">Work email</label>
@@ -651,7 +658,7 @@
 
   <footer class="band">
     <div class="wrap footer">
-      <span class="row row--tight footer__brand"><span class="logo logo--sm"><span class="logo__moku">Moku</span>Social</span><span class="muted">© 2026 · Powered by <a href="https://mokultur.com" class="footer__mokultur">Mokultur</a></span></span>
+      <span class="row row--tight footer__brand"><span class="logo logo--sm"><BrandMark tight class="logo__mark" /><span class="logo__moku">Mokusocial</span></span><span class="muted">© 2026 · Powered by <a href="https://mokultur.com" class="footer__mokultur">Mokultur</a></span></span>
       <nav class="row" aria-label="Footer">
         <a href="#formats">Formats</a><a href="#editor">Editor</a><a href="#captions">Captions</a><a href="#publish">Publishing</a><a href="#features">Features</a><a href="#templates">Templates</a><a href="/login">Team sign in</a>
       </nav>
@@ -665,7 +672,7 @@
     --ink: #0b0b0c; --paper: #ffffff; --soft: #fafafa; --wash: #f4f4f5; --line: #e4e4e7; --line-strong: #d4d4d8;
     --muted: #52525b; --faint: #67676f; --serif: "Newsreader", Georgia, "Times New Roman", serif;
     --sans: "Inter", system-ui, "Segoe UI", Helvetica, Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
-    --ease: cubic-bezier(.2, .7, .2, 1);
+    --ease: cubic-bezier(.2, .7, .2, 1); --brand: #e5482d;
     color-scheme: light; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
@@ -700,7 +707,10 @@
   .btn--line { border: 1px solid var(--line-strong); background: var(--paper); }
   .btn--line:hover { border-color: var(--ink); }
 
-  .logo { font-family: var(--sans); font-size: 22px; font-weight: 400; line-height: 1; letter-spacing: -.01em; text-decoration: none; }
+  .logo { display: inline-flex; align-items: center; gap: .38em; font-family: var(--sans); font-size: 22px; font-weight: 400; line-height: 1; letter-spacing: -.01em; text-decoration: none; }
+  .logo :global(.logo__mark) { width: auto; height: .9em; flex: none; }
+  /* Merah pena: the editor's red line. Once in the hero, and the timeline's playhead; nowhere else. */
+  .pen { background: linear-gradient(var(--brand), var(--brand)) 0 100% / 100% .07em no-repeat; padding-bottom: .05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .logo--sm { font-size: 16px; color: var(--ink); }
   .logo__moku { font-family: var(--serif); font-style: italic; font-weight: 600; }
 
@@ -825,8 +835,8 @@
   .tl__cut { position: absolute; top: 0; bottom: 0; background: rgb(244 244 245 / .82); }
   .tl__keep { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 6px; }
   .tl__sweep { position: absolute; top: 8px; right: 12px; bottom: 10px; left: calc(12px + var(--tl-label)); pointer-events: none; transform: translateX(54.2%); }
-  .tl__head { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; border-radius: 1px; background: var(--ink); }
-  .tl__head::before { content: ""; position: absolute; top: 0; left: -4px; width: 10px; height: 10px; border-radius: 2px 2px 5px 5px; background: var(--ink); }
+  .tl__head { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; border-radius: 1px; background: var(--brand); }
+  .tl__head::before { content: ""; position: absolute; top: 0; left: -4px; width: 10px; height: 10px; border-radius: 2px 2px 5px 5px; background: var(--brand); }
   .tl--live .tl__sweep { animation: sweep 4.2s cubic-bezier(.35, .1, .25, 1) both; }
   @keyframes sweep { from { transform: translateX(12.5%); } }
 

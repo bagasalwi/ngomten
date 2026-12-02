@@ -49,8 +49,9 @@ const inflight = new Map<string, Promise<Buffer>>();
 export async function getThumbnail(
   asset: { id: string; contentId: string; storageKey: string; type: string },
   storage: StorageProvider = getStorageProvider(),
+  /** Where the thumbnail is cached; Pustaka files keep theirs outside the content folders. */
+  key: string = thumbnailKey(asset),
 ): Promise<Buffer> {
-  const key = thumbnailKey(asset);
   if (await storage.exists(key)) return storage.get(key);
   const pending = inflight.get(key);
   if (pending) return pending;

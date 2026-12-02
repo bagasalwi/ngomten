@@ -8,6 +8,7 @@ import {
   boolean,
   json,
   float,
+  bigint,
   index,
   uniqueIndex,
   primaryKey,
@@ -167,6 +168,8 @@ export const mediaAssets = mysqlTable("media_assets", {
   width: int("width"),
   height: int("height"),
   duration: float("duration"),
+  /** The file's size, filled by the asset inventory scan (0047); null until the first scan. */
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
   metadata: json("metadata").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
@@ -176,6 +179,55 @@ export const mediaAssets = mysqlTable("media_assets", {
   // One file per place in a render (migration 0005 added it in production).
   uniqueIndex("media_assets_render_artifact_unique").on(table.renderId, table.position),
 ]);
+
+/**
+ * Pustaka (0047): files a workspace keeps for reuse (logos, stickers, b-roll), not tied to a
+ * content. A design never reads these directly: picking one copies it into the content's images.
+ */
+export const workspaceAssets = mysqlTable("workspace_assets", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 })
+    .references(() => workspaces.id, { onDelete: "cascade" })
+    .notNull(),
+  type: varchar("type", { length: 64 }).notNull(), // 'image' | 'video'
+  mimeType: varchar("mime_type", { length: 128 }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  /** Koleksi: one free-text group per file; null is "Tanpa koleksi". */
+  folder: varchar("folder", { length: 120 }),
+  width: int("width"),
+  height: int("height"),
+  duration: float("duration"),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).default(0).notNull(),
+  fileDigest: varchar("file_digest", { length: 64 }).notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("workspace_assets_workspace_idx").on(table.workspaceId, table.createdAt),
+  uniqueIndex("workspace_assets_digest_idx").on(table.workspaceId, table.fileDigest),
+]);
+
+/**
+ * Tempat sampah aset (0047): a deleted file's row moves here and its file stays in storage for
+ * TRASH_DAYS, so Pulihkan puts back the very same asset (same id, same file). `payload` is the
+ * row as it was; `kind` says which table it came from.
+ */
+export const assetTrash = mysqlTable("asset_trash", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 })
+    .references(() => workspaces.id, { onDelete: "cascade" })
+    .notNull(),
+  kind: varchar("kind", { length: 16 }).notNull(), // 'content' | 'library'
+  contentId: varchar("content_id", { length: 128 }),
+  name: varchar("name", { length: 255 }).notNull(),
+  type: varchar("type", { length: 64 }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).default(0).notNull(),
+  payload: json("payload").$type<Record<string, any>>().notNull(),
+  deletedBy: varchar("deleted_by", { length: 128 }),
+  deletedAt: timestamp("deleted_at").defaultNow().notNull(),
+}, (table) => [index("asset_trash_workspace_idx").on(table.workspaceId, table.deletedAt)]);
 
 // 6. carousel_slides
 export const carouselSlides = mysqlTable("carousel_slides", {

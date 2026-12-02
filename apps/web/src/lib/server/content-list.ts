@@ -25,8 +25,8 @@ export function parseStage(value: string | null | undefined): StageFilter {
  * "karya ini: …", "© SOURCE / OFFICIAL PRODUCTION COMMITTEE"), no headline on a reel that shows
  * one, or no caption yet (shared/placeholders.ts says the same for Render and Publikasikan).
  */
-export type KindFilter = "all" | "reel" | "carousel" | "image" | "recycle" | "incomplete";
-export const KIND_FILTERS: KindFilter[] = ["all", "reel", "carousel", "image", "recycle", "incomplete"];
+export type KindFilter = "all" | "reel" | "carousel" | "image" | "recycle" | "incomplete" | "failed";
+export const KIND_FILTERS: KindFilter[] = ["all", "reel", "carousel", "image", "recycle", "incomplete", "failed"];
 export const RECYCLE_AFTER_DAYS = 30;
 export const parseKind = (value: string | null | undefined): KindFilter => KIND_FILTERS.includes(value as KindFilter) ? (value as KindFilter) : "all";
 
@@ -48,6 +48,8 @@ export interface ContentListQuery {
    * downloaded and not posted; "stale" = the newest download is no longer the current render.
    */
   downloaded?: DownloadedFilter;
+  /** Publikasi: went live, has a post waiting, or neither. */
+  posted?: PostedFilter;
   /** Tanggal: only contents made / rendered / downloaded on these WIB days (`dateBy`). */
   date?: DateFilter | null;
   dateBy?: DateField;
@@ -79,6 +81,13 @@ export function decodeCursor(value: string | null | undefined): ListCursor | nul
 }
 export const parsePipelineStage = (value: string | null | undefined): PipelineStage | undefined => (isPipelineStage(value) ? value : undefined);
 
+/** Publikasi: "yes" went live somewhere, "scheduled" has a post waiting (scheduled or on its way), "no" neither. */
+export type PostedFilter = "yes" | "scheduled" | "no";
+export const POSTED_FILTERS: PostedFilter[] = ["yes", "scheduled", "no"];
+export const parsePosted = (value: string | null | undefined): PostedFilter | undefined => (POSTED_FILTERS.includes(value as PostedFilter) ? (value as PostedFilter) : undefined);
+/** Publication statuses that are still on their way (as `publication-summary` reads them). */
+const WAITING_STATUSES = ["pending", "scheduled", "queued", "publishing", "processing"];
+
 export type DownloadedFilter = boolean | "ready" | "stale";
 /** ?downloaded=true|false (also 1/0)|ready|stale; anything else is no filter. */
 export function parseDownloaded(value: string | null | undefined): DownloadedFilter | undefined {
@@ -103,6 +112,7 @@ export function parseListFilters(params: URLSearchParams, workspaceId: string, n
       sort: parseSort(params.get("sort")),
       q: params.get("q") || "",
       downloaded: parseDownloaded(params.get("downloaded")),
+      posted: parsePosted(params.get("posted")),
       date: date.filter,
       dateBy: parseDateField(params.get("dateBy")),
       trash: params.get("trash") === "1" || params.get("trash") === "true",
@@ -116,6 +126,13 @@ const renderedOutput = sql`exists (select 1 from ${schema.contentOutputs} o wher
 const wasDownloaded = sql`exists (select 1 from ${schema.contentDownloads} d where d.content_id = ${schema.contents.id})`;
 const list = (values: readonly string[]) => sql.join(values.map((value) => sql`${value}`), sql`, `);
 const published = sql`exists (select 1 from ${schema.publications} p where p.content_id = ${schema.contents.id} and lower(p.status) in (${list(PUBLISHED_STATUSES)}))`;
+const waitingPost = sql`exists (select 1 from ${schema.publications} p where p.content_id = ${schema.contents.id} and lower(p.status) in (${list(WAITING_STATUSES)}))`;
+function postedCondition(filter: PostedFilter | undefined): SQL | undefined {
+  if (!filter) return undefined;
+  if (filter === "yes") return published;
+  if (filter === "scheduled") return waitingPost;
+  return sql`(not ${published} and not ${waitingPost})`;
+}
 /** Dirender, belum diunduh: something to take out that nobody took yet (posted ones are done). */
 const readyToDownload = sql`(${renderedOutput} and not ${wasDownloaded} and not ${published})`;
 /**
@@ -154,7 +171,7 @@ function dateCondition(bounds: { start: Date | null; end: Date | null }, field: 
 }
 
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
+export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, posted, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
   // Deleted contents live in Tempat sampah only (0045).
   const inWorkspace = and(eq(schema.contents.workspaceId, workspaceId), trash ? sql`${schema.contents.deletedAt} is not null` : sql`${schema.contents.deletedAt} is null`);
   const term = q.trim().slice(0, 120);
@@ -184,6 +201,8 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     or ${newestCaption} like '%Narasi yang dibangun membawa kita menyelami kerapuhan identitas%')`;
   const ofKind = kind === "all" ? undefined
     : kind === "incomplete" ? incomplete
+    // Render gagal: a design whose last render failed (the dashboard's "perlu dikerjakan").
+    : kind === "failed" ? sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'failed')`
     : kind === "recycle"
       ? and(lt(schema.contents.createdAt, recycleCutoff), renderedOutput)
       : sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and ${kindCondition})`;
@@ -200,7 +219,7 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     when coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft') collate utf8mb4_bin in
       ('draft', 'ingesting', 'ingested', 'preparing', 'ingest_failed', 'processing_failed', 'caption_failed') then 'draft'
     else 'generated' end`;
-  const downloadCondition = downloadedCondition(downloaded);
+  const downloadCondition = and(downloadedCondition(downloaded), postedCondition(posted));
   const onDate = date ? dateCondition(dateBounds(date), dateBy) : undefined;
   // Jenis karya: Identitas (a manual entity_type row) decides; without one, the kind a caption run detected.
   const ofWork = work ? sql`exists (select 1 from ${schema.contentMetadata} m where m.content_id = ${schema.contents.id} and m.\`key\` = 'entity_type' and m.value = ${work}

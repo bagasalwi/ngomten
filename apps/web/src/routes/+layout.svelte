@@ -45,6 +45,7 @@
   // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.
   // Creator: Dashboard, Konten, Aset (+ the create button). Workspace admin: + the workspace group. App Admin: + the app group.
   // Groups get a heading only when more than one group is visible, so a creator sees a plain list.
+  // Akun publikasi (/publishing) has no item of its own: Publikasi's header opens it, and Publikasi stays marked there.
   const navItems: Array<{ label: string; href: string; icon: string; access: Access }> = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard", access: "member" },
     { label: "Konten", href: "/content", icon: "content", access: "member" },
@@ -56,7 +57,6 @@
     { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
     { label: "Anggota", href: "/members", icon: "users", access: "workspaceAdmin" },
     { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
-    { label: "Akun publikasi", href: "/publishing", icon: "publishing", access: "workspaceAdmin" },
     { label: "Link in bio", href: "/link-bio", icon: "link", access: "workspaceAdmin" },
     { label: "Token API", href: "/api-tokens", icon: "lock", access: "workspaceAdmin" },
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
@@ -94,6 +94,7 @@
     if (href === "/content") return isContentRoute() && activePathname !== "/content/new";
     // Brand kit has its own item under /templates.
     if (href === "/templates") return activePathname === "/templates";
+    if (href === "/posts" && (activePathname === "/publishing" || activePathname.startsWith("/publishing/"))) return true;
     return activePathname === href || activePathname.startsWith(`${href}/`);
   }
   function isMobileActive(href: string): boolean {

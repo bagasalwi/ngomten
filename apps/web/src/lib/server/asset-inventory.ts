@@ -1,5 +1,5 @@
 import { db, schema } from "@mokusocial/database";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
 import { isRenderedRole } from "../asset-roles";
 
@@ -7,7 +7,7 @@ const INVENTORY_TTL_MS = 60_000;
 const SCAN_BATCH_SIZE = 200;
 const STAT_CONCURRENCY = 4;
 
-type InventoryRecord = { id: string; role: string; storageKey: string; createdAt?: Date };
+type InventoryRecord = { id: string; role: string; storageKey: string; createdAt?: Date; sizeBytes?: number | null };
 type FileSizer = { getSize(key: string): Promise<number> };
 
 /** Four filesystem/S3 operations at a time, including the visible page. */
@@ -31,6 +31,8 @@ export async function inspectAssets<T extends { storageKey: string }>(records: T
 export async function scanAssetInventory(
   readBatch: (after: string | undefined, limit: number) => Promise<InventoryRecord[]>,
   storage: FileSizer,
+  /** Told the sizes that differ from the ones on record, so lists can sort by size (0047). */
+  saveSizes?: (sizes: Array<{ id: string; sizeBytes: number }>) => Promise<unknown>,
 ) {
   const totals = { totalAssetCount: 0, totalStorageCount: 0, totalStorageBytes: 0, renderedCount: 0, renderedAssetCount: 0, localCount: 0 };
   const missing: Array<{ id: string; createdAt?: Date }> = [];
@@ -38,7 +40,10 @@ export async function scanAssetInventory(
   while (true) {
     const batch = await readBatch(after, SCAN_BATCH_SIZE);
     if (!batch.length) break;
-    for (const asset of await inspectAssets(batch, storage)) {
+    const inspected = await inspectAssets(batch, storage);
+    const changed = inspected.filter((asset, index) => asset.isStored && batch[index].sizeBytes !== asset.sizeBytes).map((asset) => ({ id: asset.id, sizeBytes: asset.sizeBytes }));
+    if (saveSizes && changed.length) await saveSizes(changed).catch(() => undefined);
+    for (const asset of inspected) {
       totals.totalAssetCount++;
       if (isRenderedRole(asset.role)) totals.renderedAssetCount++;
       if (asset.isStored) {
@@ -79,13 +84,21 @@ export function createInventoryCache<T>(load: () => Promise<T>, ttl = INVENTORY_
 /** Assets belong to their content's workspace; the inventory is scanned and cached per workspace. */
 function workspaceInventory(workspaceId: string) {
   return createInventoryCache(() => scanAssetInventory(
-    (after, limit) => db.select({ id: schema.mediaAssets.id, role: schema.mediaAssets.role, storageKey: schema.mediaAssets.storageKey, createdAt: schema.mediaAssets.createdAt })
+    (after, limit) => db.select({ id: schema.mediaAssets.id, role: schema.mediaAssets.role, storageKey: schema.mediaAssets.storageKey, createdAt: schema.mediaAssets.createdAt, sizeBytes: schema.mediaAssets.sizeBytes })
       .from(schema.mediaAssets)
       .innerJoin(schema.contents, eq(schema.contents.id, schema.mediaAssets.contentId))
       .where(and(eq(schema.contents.workspaceId, workspaceId), after === undefined ? undefined : gt(schema.mediaAssets.id, after)))
       .orderBy(asc(schema.mediaAssets.id)).limit(limit),
     getStorageProvider(),
+    saveAssetSizes,
   ));
+}
+
+/** One statement per scanned batch: each asset's size as the storage reports it. */
+async function saveAssetSizes(sizes: Array<{ id: string; sizeBytes: number }>) {
+  if (!sizes.length) return;
+  const cases = sql.join(sizes.map((size) => sql`when ${size.id} then ${size.sizeBytes}`), sql` `);
+  await db.update(schema.mediaAssets).set({ sizeBytes: sql`case ${schema.mediaAssets.id} ${cases} end` }).where(inArray(schema.mediaAssets.id, sizes.map((size) => size.id)));
 }
 const assetInventories = new Map<string, ReturnType<typeof workspaceInventory>>();
 const renderedInventory = createInventoryCache(async () => {

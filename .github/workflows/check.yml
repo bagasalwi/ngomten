@@ -1,0 +1,49 @@
+# Checks for every pull request and every push to main: the web app's types and Svelte warnings
+# (0 errors, 0 warnings, as CLAUDE.md asks), then the unit tests that need no database, browser
+# or ffmpeg. The browser tests and the database tests still run by hand (see tests/helpers).
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Types and Svelte warnings
+        working-directory: apps/web
+        run: |
+          bunx svelte-kit sync
+          bunx svelte-check --tsconfig ./tsconfig.json --threshold warning
+      - name: Unit tests
+        # No database in CI: an empty DATABASE_URL keeps a test from reaching for one by accident.
+        env:
+          DATABASE_URL: ""
+        run: >
+          bun test
+          tests/page_strip.test.ts
+          tests/editor_history.test.ts
+          tests/editor_keys.test.ts
+          tests/reels_card.test.ts
+          tests/preview_tasks.test.ts
+          tests/template_default_target.test.ts
+          tests/dashboard_weeks.test.ts
+          tests/asset_trash.test.ts
+          tests/resource_asset_inventory.test.ts
+          tests/resource_content_list.test.ts

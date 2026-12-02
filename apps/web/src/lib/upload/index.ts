@@ -217,6 +217,24 @@ export async function uploadContentAsset(contentId: string, file: File, options:
   return body;
 }
 
+/** A file for Pustaka (Aset): an image or a video the workspace keeps for reuse. Answers { asset, reused } as POST /api/library does. */
+export async function uploadLibraryFile(file: File, options: { folder?: string | null; failure?: string } = {}): Promise<{ asset: any; reused: boolean }> {
+  const failure = options.failure || "File gagal diunggah.";
+  const body = await upload<{ asset: any; reused: boolean }>(file, {
+    url: "/api/library",
+    direct: (ready) => {
+      const form = new FormData();
+      form.append("file", ready);
+      if (options.folder) form.append("folder", options.folder);
+      return form;
+    },
+    pieced: (uploadId) => ({ uploadId, ...(options.folder ? { folder: options.folder } : {}) }),
+    failure,
+  });
+  if (!body?.asset) throw new UploadError(failure);
+  return body;
+}
+
 /** A branding image (logo, footer, partner logo…). Answers { url, storageKey, … } as POST /api/branding/upload does. */
 export async function uploadBrandingImage(file: File, category: string, options: { failure?: string } = {}): Promise<{ url: string; storageKey: string; filename: string; contentType: string }> {
   const failure = options.failure || "Gagal mengunggah gambar.";

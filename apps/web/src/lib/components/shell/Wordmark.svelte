@@ -1,6 +1,12 @@
 <script lang="ts">
-  /** The MokuSocial wordmark: "Moku" in the serif italic, "Social" in the UI sans. Text only, so it follows the text color. */
-  let { class: className = "" }: { class?: string } = $props();
+  import BrandMark from "./BrandMark.svelte";
+
+  /**
+   * The Mokusocial logo: the mark, then the whole name in the serif semibold italic.
+   * It follows the text colour (the mark's line stays Merah pena). `mark={false}` leaves the
+   * mark out where it already stands beside the name.
+   */
+  let { class: className = "", mark = true }: { class?: string; mark?: boolean } = $props();
 </script>
 
-<span class="inline-flex items-baseline leading-none tracking-tight {className}"><span class="font-serif font-semibold italic">Moku</span><span class="font-sans font-normal">Social</span></span>
+<span class="inline-flex items-center gap-[.38em] leading-none tracking-tight {className}">{#if mark}<BrandMark tight class="h-[.9em] w-auto shrink-0" />{/if}<span class="font-serif font-semibold italic">Mokusocial</span></span>

@@ -32,6 +32,8 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
     ...list,
     contents: list.contents.map((content) => ({ ...content, deletedByName: content.deletedBy ? deleterName.get(content.deletedBy) ?? null : null })),
     stage, kind, sort, q, downloaded, view, trash,
+    posted: query.posted ?? "all",
+    workspaceId: workspace.id,
     date: date ?? null,
     dateBy: dateBy ?? "created",
     work: query.work ?? "all",

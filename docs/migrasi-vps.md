@@ -1,4 +1,4 @@
-# Migrasi MokuSocial ke VPS baru
+# Migrasi Mokusocial ke VPS baru
 
 Panduan ini memindahkan aplikasi, database MySQL/MariaDB, dan berkas upload dari VPS lama ke VPS baru.
 

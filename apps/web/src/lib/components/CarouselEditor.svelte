@@ -30,6 +30,7 @@
   import ImageSlotBar from "./ImageSlotBar.svelte";
   import ImagePicker from "./editor/ImagePicker.svelte";
   import { findWebImages, importWebImage } from "$lib/image-search";
+  import { importLibraryImage, type LibraryImage } from "$lib/asset-library";
   import type { FoundImage } from "@mokusocial/shared";
   import TitleField from "./editor/TitleField.svelte";
   import { titleIdeasFor } from "$lib/title-ideas";
@@ -1469,6 +1470,15 @@
     },
   };
 
+  // "Pustaka" in the picker: the workspace's picture is copied into the content, then used like an upload.
+  async function takeLibraryImage(image: LibraryImage) {
+    const asset = await importLibraryImage(output.contentId, image.id);
+    data = { ...data, assets: [asset, ...(data.assets || []).filter((item: any) => item.id !== asset.id)] };
+    return asset;
+  }
+  const rankingLibrary = { take: takeLibraryImage };
+  const libraryImages = { use: async (image: LibraryImage) => { await pickAsset((await takeLibraryImage(image)).id); } };
+
   function cropPickerAsset(value: { x: number; y: number }) {
     if (!currentSlide) return;
     currentSlide.content[pickerCropKeys.x] = value.x;
@@ -1807,7 +1817,7 @@
       <div class="inspector-panels">
         <div class="ins-stack carousel-text-fields" hidden={activePanel !== "text"}>
           {#if isRanking}
-            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} webImages={rankingSearch} slots={slotController}
+            <RankingListEditor content={currentSlide.content} {imageAssets} maxRows={rankingFormat.maxRows} uploadImage={uploadRankingImage} webImages={rankingSearch} libraryImages={rankingLibrary} slots={slotController}
               on:change={(event) => { currentSlide.content = event.detail; void handleUpdateSlideContent(); }} />
           {:else}
           {#if isLayers && layerPages.length > 1}
@@ -2307,6 +2317,7 @@
   cropAspect={slotAspect(assetPickerSlot)}
   emptyText="Belum ada gambar. Unggah gambar untuk mulai memakai halaman ini."
   search={imageSearch}
+  library={libraryImages}
 />
 
 <style>

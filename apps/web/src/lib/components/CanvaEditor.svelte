@@ -54,6 +54,7 @@
   import TemplateGallery from "./TemplateGallery.svelte";
   import { applyPlaybackKey, keyTargetOf, playbackKey } from "$lib/editor-keys";
   import { findWebImages, importWebImage } from "$lib/image-search";
+  import { importLibraryImage } from "$lib/asset-library";
   import { sourceRequest } from "$lib/source-suggestion";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages } from "$lib/picker-images";
@@ -468,6 +469,13 @@
   /** "Cari gambar dengan AI" in the inset picker: the picked picture joins the content and fills the inset. */
   async function useWebInset(image: import("@mokusocial/shared").FoundImage) {
     const asset = await importWebImage(content.id, image);
+    addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset];
+    config.secondaryImage = asset.id;
+    triggerAutoSave();
+  }
+  /** "Pustaka": the workspace's picture is copied into the content and becomes the inset. */
+  async function useLibraryInset(image: import("$lib/asset-library").LibraryImage) {
+    const asset = await importLibraryImage(content.id, image.id);
     addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset];
     config.secondaryImage = asset.id;
     triggerAutoSave();
@@ -2440,6 +2448,7 @@
   onPick={(assetId) => { config.secondaryImage = assetId; triggerAutoSave(); }}
   onUpload={uploadInset}
   search={content?.id ? { find: (query) => findWebImages(content.id, { query: query || undefined, title: String(config.headline || ""), subtitle: String(config.source || "") }), use: useWebInset } : null}
+  library={content?.id ? { use: useLibraryInset } : null}
   onRemove={() => { config.secondaryImage = ""; triggerAutoSave(); }}
   removeLabel="Tanpa inset"
   crop={config.secondaryImage ? { x: Number(config.secondaryCropX ?? 50), y: Number(config.secondaryCropY ?? 50) } : null}

@@ -33,6 +33,7 @@ export * from "./content-type";
 export * from "./weekly-releases";
 export * from "./content-title";
 export * from "./content-trash";
+export * from "./asset-trash";
 import { fillEmptyImageSlots } from "./image-slots";
 import { workspaceBrand, workspaceIdForContent, workspaceIdForJobPayload, workspaceTemplateDefaults } from "./workspaces";
 

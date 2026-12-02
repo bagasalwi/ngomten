@@ -9,6 +9,11 @@
     /** The picked picture joins the content's images and fills the slot. */
     use: (image: import("@mokusocial/shared").FoundImage) => Promise<void>;
   }
+  /** "Pustaka": the workspace's reusable pictures (Aset → Pustaka); the editor passes the call that takes one. */
+  export interface ImagePickerLibrary {
+    /** The picked picture is copied into the content's images and fills the slot. */
+    use: (image: import("$lib/asset-library").LibraryImage) => Promise<void>;
+  }
 </script>
 
 <script lang="ts">
@@ -19,6 +24,7 @@
   import FocusPad from "./FocusPad.svelte";
   import ImageSearch from "./ImageSearch.svelte";
   import { transferImages } from "$lib/image-slots";
+  import { listLibraryImages, type LibraryImage } from "$lib/asset-library";
   import { cn } from "$lib/utils.js";
 
   /**
@@ -27,6 +33,7 @@
    * then place it (drag + zoom) when the template keeps a focus point for it.
    * With `search` it also finds pictures on the web ("Cari gambar dengan AI"): the AI writes the
    * search words from the page, the results show their size and site, and a click takes one.
+   * With `library` the grid has a second view, "Pustaka": the workspace's reusable pictures.
    */
   let {
     open = $bindable(false),
@@ -45,6 +52,7 @@
     uploadLabel = "Unggah gambar",
     emptyText = "Belum ada gambar di konten ini.",
     search = null,
+    library = null,
   }: {
     open?: boolean;
     title: string;
@@ -62,6 +70,7 @@
     uploadLabel?: string;
     emptyText?: string;
     search?: ImagePickerSearch | null;
+    library?: ImagePickerLibrary | null;
   } = $props();
 
   let busy = $state(false);
@@ -80,6 +89,49 @@
 
   // "Cari gambar dengan AI" (ImageSearch.svelte): open in place of the upload box and the content's images.
   let searching = $state(false);
+
+  // "Pustaka": loaded when first opened, searched by file name.
+  let source = $state<"content" | "library">("content");
+  let libraryImages = $state<LibraryImage[] | null>(null);
+  let libraryQuery = $state("");
+  let libraryError = $state("");
+  let takingId = $state("");
+  let libraryTimer: ReturnType<typeof setTimeout>;
+  let libraryRequest = 0;
+  async function loadLibrary() {
+    const request = ++libraryRequest;
+    libraryError = "";
+    try {
+      const found = await listLibraryImages(libraryQuery);
+      if (request === libraryRequest) libraryImages = found;
+    } catch (e) {
+      if (request === libraryRequest) { libraryImages = []; libraryError = e instanceof Error && e.message ? e.message : "Pustaka belum bisa dibuka. Coba lagi."; }
+    }
+  }
+  function showSource(next: "content" | "library") {
+    source = next;
+    if (next === "library" && libraryImages === null) void loadLibrary();
+  }
+  function onLibrarySearch() {
+    clearTimeout(libraryTimer);
+    libraryTimer = setTimeout(() => void loadLibrary(), 300);
+  }
+  async function takeFromLibrary(image: LibraryImage) {
+    if (!library || takingId) return;
+    takingId = image.id;
+    error = "";
+    try {
+      await library.use(image);
+      source = "content";
+      if (!crop || !onCrop) open = false;
+    } catch (e) {
+      error = e instanceof Error && e.message ? e.message : "Gambar belum bisa dipakai. Coba lagi.";
+    } finally {
+      takingId = "";
+    }
+  }
+  // Each opening starts on the content's own images, with a fresh Pustaka list.
+  $effect(() => { if (open) { source = "content"; libraryImages = null; libraryQuery = ""; } });
 
   async function upload(file: File | undefined) {
     if (!file || busy) return;
@@ -163,14 +215,48 @@
     {#if error}<p class="text-destructive -mt-2 text-sm" role="alert">{error}</p>{/if}
 
     <div class={cn("grid gap-5", placeable && "sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-start")}>
-    <section class="grid gap-2" aria-label="Gambar di konten ini">
-      <div class="flex items-center gap-2">
-        <h3 class="flex-1 text-sm font-medium">Gambar di konten ini</h3>
-        {#if onRemove && selectedId}
+    <section class="grid gap-2" aria-label={source === "library" ? "Pustaka" : "Gambar di konten ini"}>
+      <div class="flex min-h-8 items-center gap-2">
+        {#if library}
+          <div class="bg-muted inline-flex h-8 items-center rounded-lg p-[3px]" role="group" aria-label="Sumber gambar">
+            {#each [["content", "Di konten ini"], ["library", "Pustaka"]] as const as [key, label] (key)}
+              <button type="button" aria-pressed={source === key} onclick={() => showSource(key)} data-testid={`picker-source-${key}`}
+                class="text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground focus-visible:ring-ring/50 inline-flex h-full items-center rounded-md px-2.5 text-sm font-medium outline-none focus-visible:ring-[3px] aria-pressed:shadow-sm">{label}</button>
+            {/each}
+          </div>
+          <span class="flex-1"></span>
+        {:else}
+          <h3 class="flex-1 text-sm font-medium">Gambar di konten ini</h3>
+        {/if}
+        {#if onRemove && selectedId && source === "content"}
           <Button variant="ghost" size="sm" onclick={async () => { await onRemove?.(); open = false; }}>{removeLabel}</Button>
         {/if}
       </div>
-      {#if images.length}
+      {#if source === "library"}
+        <div class="relative">
+          <Icon name="search" size={15} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
+          <input type="text" bind:value={libraryQuery} oninput={onLibrarySearch} placeholder="Cari nama file di Pustaka…" aria-label="Cari di Pustaka" autocomplete="off"
+            class="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border pr-3 pl-8 text-sm outline-none focus-visible:ring-[3px]" />
+        </div>
+        {#if libraryError}
+          <p class="text-destructive py-2 text-sm" role="alert">{libraryError}</p>
+        {:else if libraryImages === null}
+          <p class="text-muted-foreground flex items-center justify-center gap-2 py-4 text-sm"><Icon name="loader" size={14} class="is-spinning" />Membuka Pustaka…</p>
+        {:else if libraryImages.length}
+          <div class={cn("grid grid-cols-3 gap-2", !placeable && "sm:grid-cols-4")} data-testid="picker-library">
+            {#each libraryImages as image (image.id)}
+              <button type="button" disabled={Boolean(takingId)} aria-label={`Pakai ${image.name} dari Pustaka`} onclick={() => takeFromLibrary(image)}
+                class="group bg-muted relative aspect-square overflow-hidden rounded-lg ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60">
+                <img src={image.thumbnailUrl} alt="" loading="lazy" class="size-full object-cover" />
+                <span class="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-4 pb-1 text-left text-[11px] font-medium text-white">{image.name}</span>
+                {#if takingId === image.id}<span class="bg-background/80 absolute inset-0 grid place-items-center"><Icon name="loader" class="is-spinning" /></span>{/if}
+              </button>
+            {/each}
+          </div>
+        {:else}
+          <p class="text-muted-foreground py-4 text-center text-sm">{libraryQuery.trim() ? "Tidak ada gambar dengan nama itu di Pustaka." : "Pustaka belum punya gambar. Unggah dari halaman Aset → Pustaka."}</p>
+        {/if}
+      {:else if images.length}
         <div class={cn("grid grid-cols-3 gap-2", !placeable && "sm:grid-cols-4")}>
           {#each images as image (image.id)}
             <button

@@ -1,4 +1,4 @@
-# MokuSocial API untuk agen otomatis
+# Mokusocial API untuk agen otomatis
 
 Dipakai agen seperti OpenBot untuk menjalankan alur kerja tanpa browser: ambil link, rapikan
 judul/kategori/sumber/caption, render, lalu catat unduhan. Semua contoh memakai:

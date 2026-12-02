@@ -18,7 +18,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@mokusocial/caption-engine";
-import { aiTitleUpdate, purgeTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { aiTitleUpdate, purgeTrash, purgeAssetTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -89,6 +89,10 @@ export class JobWorker {
         void purgeTrash((id) => contentEngine.deleteContent(id))
           .then((purged) => { if (purged.length) console.log(`[JobWorker] Purged ${purged.length} content(s) from Tempat sampah.`); })
           .catch((error) => console.warn("[JobWorker] Trash purge skipped:", error?.message || error));
+        // Tempat sampah aset: files deleted on the Aset page more than 30 days ago.
+        void purgeAssetTrash((key) => getStorageProvider().delete(key))
+          .then(({ ids }) => { if (ids.length) console.log(`[JobWorker] Purged ${ids.length} file(s) from the asset trash.`); })
+          .catch((error) => console.warn("[JobWorker] Asset trash purge skipped:", error?.message || error));
         void import("./social").then(({ cleanupSocialUploads }) => cleanupSocialUploads())
           .then((removed) => { if (removed) console.log(`[JobWorker] Removed ${removed} unused social upload(s).`); })
           .catch((error) => console.warn("[JobWorker] Social upload cleanup skipped:", error?.message || error));

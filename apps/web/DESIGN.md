@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-01 (Kembalikan default bawaan on the Template page, Tema kategori shared with the Reels Card badge; Template panel of both editors is one `TemplateGallery` of grouped cards, a template switch in the photo editor is an undo step, rail tasks Baris and Ekspor, shared labels "Sumber / kredit" / "Kategori"; editor and templates tidy-up: one `DesignField` for the reel templates' design fields, shared labels for logo / title size / footer, "Tampilkan badge" for the news reels, controls shown only where the design reads them, confirm before replacing own work; editor stage: the tools float beside the canvas when it leaves room (rows, or a column of icons on phones and narrow stages), playback / timeline / page strip are one dock band, the Reels canvas grows with the stage up to 1.5×, the size bar floats instead of resizing the canvas; photo editor: the open page's name and its move / duplicate / delete buttons above the page strip, undo / redo in the header; phones: bottom bar of five fixed slots with Semua, no timeline above an open sheet; editor panel: Desain | Caption switch with Salin caption beside it, Caption is no rail task and the caption strip is gone; Reels: Judul, Kategori and Sumber each in their own task, Rasio video only on the preview; editor shell: one screen and edge to edge from 768 px, icon rail · stage · panel with the stage as the flexible column and one width handle on the panel; publish readiness as the header's "N perlu dicek" chip; photo editor: Ukuran kanvas Kecil / Sedang / Besar, Besar first; 2026-11-30: Cari karyanya: the work as a suggestion under an empty Sumber fakta; phones: the readiness line shows its reason, one row of preview tools, 44px for plain buttonVariants controls, segmented strips and the app bar everywhere; Konten menu icon-only on tablets; phone tap targets for the editors' plain controls, sliders and canvas zoom, readable stage tabs on /content, Mulai dari stacks beside the sidebar; Sumber fakta says why its data is empty, Pengaturan AI shows where the web search goes with Tes pencarian; editor: caption strip under the panel with Salin, Caption pertama setting (Tampilkan 3 pilihan), Konten menu in three groups, sticky Mulai on phones; 2026-11-28: Warna desain Gelap / Putih for ready designs with colour sets (Obrolan, Obrolan Putih); Latar logo in the Logo panel; 2026-11-15: Gaya tersimpan for Reels titles; Preset sisipan; colour fields: brand colours and the colours used last; Ruler caption: a TikTok guide; photo editor: Salin gaya / Tempel gaya, apply-to-all as one undo step with Urungkan; pick several pages to duplicate or delete together; drag pages in the strip, Ctrl+Z for the pages' order and for pages added or removed; a click on a card, logo or video leaves the focus on the preview; the timeline starts folded on short screens; dragging in the fixed templates: one press-drag, the red centre guide, the canvas note when a drag is not allowed, the video box of Kutipan + Gambar; canvas of builder designs in the content editors, with the element bar and Urutan lapisan; Mulai–Selesai fields for every time window; timeline zoom, fold, snap to the playhead, Delete, and the builder reel's Kartu clip; typing in place on the design's texts; canvas zoom in the Reels and photo editors; one PlaybackBar for every reel preview and one clock format; 2026-11-14: builder Reels: Waktu kartu for the floating card; builder designs: Tinggi for a photo or video box, what is below follows; Jadikan default template for builder designs saves the builder template; builder designs in the editors: Tata letak per part and "Edit desain konten ini" on the content's own copy; ready designs Kaca ×8 and Kreatif ×5 as builder documents; builder: extra texts, third picture, shapes, patterns, marker, display fonts; Kaca: glass and blurred-backdrop layers; Rasio video: Classic White 9:16 and 4:5 for real, other reels 9:16 only; render: Batalkan, Putar / Lihat hasil, every render saves first, Render for checked contents, Duplikat output; title size up front in the image studio, subtitle rows follow the playhead, Cari gambar in Sisipan and Cover; Classic White Reels: Potong video and a timeline; Reels editor: Judul holds Kategori and Sumber, playback keys, preview click focuses the field, Opsi lanjutan remembered, ruler at 420 px; editor quick fixes from the audit: Lainnya only when it holds something, phone sheet at half height, undo for Hapus halaman, one-line check notice; Cari gambar dengan AI in the image picker and the caption's Sumber gambar line; caption panel: Referensi, three modes and a folded Opsi lain; the reference names the work; Mokultur kit templates add the extra pages (Gambar saja, Teks + gambar, Produk, Event) and their own Kutipan / Penutup pages in the kit's look; landing page: Editor (timeline), Captions and bento Features sections, facts row, Pause demo, skip link, 57 templates; Musik and Lirik editors: a timeline under the preview with a Lirik row (every lyric line a clip; drag/trim writes the lines, tap seeks and opens Lirik); Reels Card timeline: Subtitle row (every line as a clip, dragged and trimmed, tap pins the line and opens Subtitle) and the audio wave on the Video row; Konten: Karya filter (Jenis karya from Identitas or the detected kind); Profil caption: examples carry a kind badge; designs take the badge of the kind a chosen caption was written as; Reels Card: Sisipan gambar gets Posisi cepat chips, Duplikat, Masuk dari bawah and a focus pad for cropped photos; Waktu logo (Logo task: Logo tampil sepanjang video, else Mulai/Durasi/Sampai akhir + memudar; a Logo row on the timeline); Potong video (Dari/Sampai, Mulai/Akhiri di sini, the timeline's Video track with trim handles and dimmed cut parts); Timeline under the preview (ruler + playhead, Kartu and Sisipan tracks, clips dragged to move, edges to trim, tap to select); Sisipan gambar (photos over the video from one second to another, dragged in the preview, Tambah gambar from the content's images or an upload, fades); Identitas karya: anime, film, serial, musik, game, tokoh, event, topik umum; Profil caption: Jenis karya card (cara menulis + hashtag pengisi per jenis); Konten: Tanggal filter (Hari ini … Pilih tanggal, Hitung dari dibuat/dirender/diunduh), Unduhan filter Dirender belum diunduh / versi lama, Pintasan chips with counts, Belum diunduh badge, Tandai sudah diunduh + Urungkan; Riwayat aktivitas: before → after, who (person or token), Urungkan; Profil caption: Aturan redaksi (ban switches per Tipe konten) + Hak cipta per franchise, option cards say what the rules removed; Token API page for agents (cards, Buat token dialog shows the token once, Cabut); Hapus asks first and moves to Tempat sampah: Urungkan, Pulihkan, Hapus permanen for admins; content name: placeholder shown, never stored, follows the headline; Ganti nama + Ikuti judul video; Tandai final; Unduhan: downloads recorded with their render, Diunduh badge + Versi yang diunduh sudah berbeda, Unduhan filter in Konten; Download leads after render (split button, Publikasikan in its menu) with the workspace's Setelah render setting; Mesin render GPU: encoder + card per node, seconds per step per encode; Mesin render: header button downloads this computer's build + download toast; Subtitle timing from word timings + Rapikan waktu; Saran AI judul in the editor's forms (dua ketukan, per Tipe konten, approved examples); Subtitle: Buat CC Indonesia; Tipe konten presets + Gaya larangan/contoh on Profil caption, Tandai contoh bagus; Sumber otomatis: workspace switch Aktif/Mati; Mesin render: node program downloads served by the app + connect command in the token dialog; X import keeps the post and replies: Asal konten, Saran dari post, Belum terverifikasi on options; caption runs: retries, Batal, queue and estimate, test ids; no sample text as final: readiness notice, Perlu dilengkapi; click to edit in every reels preview; Kutipan reel 4:5 + click-to-edit parts, Rasio video per template + preview header switch; AI provider: Anthropic preset and Model cadangan in Pengaturan, "Layanan AI sedang penuh" for busy runs; Kutipan reel: Bentuk video 16:9 · Asli · Atur sendiri; theme picker (preview + gallery) for templates on /content/new; Kutipan + Gambar as a one-page reel; phone editor header: back + title, then one toolbar row; bottom task bar fades where it scrolls; a content's first caption is the best of three; Ngobrolin Kultur gets the same extra pages in its own look; Kutipan + Gambar: Event pages (Sampul event, Rekap foto, Momen, Angka event, Sorotan, Rundown) grouped in Tambah halaman; Produk page and the Tanda kutip check; picture pages for Kutipan + Gambar / Judul Foto: Gambar saja, Teks + gambar, a split line dragged in the preview, Susunan gambar, zoom per picture; caption panel: Buat 3 pilihan in the worker with stage progress, Pilih caption cards, Ubah per bagian + Tulis ulang, Ingat gaya ini; installable app: share target /share, Notifikasi per device, Tempel link; posting by hand: Simpan / Bagikan (share sheet, files one by one, progress + Batal) leads for carousels while Instagram carousels are paused, Tandai sudah diposting with the editor's publication badge, "Instagram (manual)" in Konten, Hapus tanda in Publikasi; Dashboard Topik hari ini; Sering dipakai first in template pickers; content page without tabs: Ringkasan/Sumber/Riwayat as dialogs, ContentHeader + Empty before any output; Anggota: existing accounts are invited and accept on their dashboard, "Menunggu diterima"; uploads: shrink, pieces that resume, upload tray with Coba lagi; Rilis minggu ini on Sumber otomatis; Caption as an editor task, solid back button, folding Identitas, source suggestions with Urungkan, Daur ulang, Video sumber besar; Mokultur templates fully customisable: Tipografi, kategori, posisi elemen; held posts, Story after a feed post, grouped drafts, Topik ramai, link in bio, Tweet template, saved Facebook Pages, Instagram music, Saran AI judul, landing Publishing, Mokultur brand kit templates, Kutipan + Gambar / Judul Foto, Mesin render)
+updated: 2026-12-02 (Rebrand: the "m" mark, Merah pena, Mokusocial spelled one way; Aset with Pustaka, Tempat sampah and bulk actions; Dashboard "Perlu dikerjakan", Lanjutkan, Jadwal publikasi, Render per minggu, Siapkan workspace; Konten with a Publikasi filter, folded filters on phones, saved views, Render per row, Lihat cepat; Akun publikasi under Publikasi in the sidebar)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -15,6 +15,8 @@ colors:
   input: "oklch(0.922 0 0)"
   ring: "oklch(0.708 0 0)"
   destructive: "oklch(0.577 0.245 27.325)"
+  brand: "#E5482D (Merah pena: the logo's line, one underline on guest pages)"
+  brand-ink: "#C2381A (Merah pena as text on paper)"
   dark-background: "oklch(0.145 0 0)"
   dark-card: "oklch(0.205 0 0)"
   dark-primary: "oklch(0.922 0 0)"
@@ -72,6 +74,26 @@ note into a finished post, often on a phone. The chrome is calm, monochrome and 
 - Phone first: every task in the content flow works at 375px wide.
 - Indonesian UI copy, short and concrete (see §9).
 
+### Brand (since 2 Dec 2026)
+- **Name**: "Mokusocial", one word, only the M capital, everywhere (titles, docs, alt text).
+  Never "MokuSocial".
+- **Mark** (`components/shell/BrandMark.svelte`, files in `static/brand/`): a lowercase "m" cut
+  from one block with two upright frames (one source, several posts), over a rounded line: the
+  editor's red pen, and the timeline under the preview. The "m" takes the text colour; the line
+  is always **Merah pena** (`--brand`, `#E5482D`). Drawn on a 64 grid: block 9…55 × 13…41, spur
+  radius 3, shoulder radius 12, frames 8.6 wide with round tops, line 46 × 5 at y 47. Do not
+  redraw it, outline it, tilt it, or recolour the line.
+- **Logo** (`Wordmark.svelte`): the mark (`tight`, 0.9em tall), then the whole name
+  "Mokusocial" in Newsreader semibold italic (one style for the whole word; Bagas, 2 Dec 2026). `BrandMark` alone where the name
+  already stands beside it or does not fit (the folded sidebar, the app icon).
+- **App icon**: the mark in paper on an ink tile (`static/brand/icon.svg`; `icons/*.png` and
+  `favicon.png` are rendered from it, the maskable ones full-bleed with the mark inside the 80%
+  safe zone; `badge-96.png` is the mark alone in white). `static/brand/og.png` is the share card.
+- **Merah pena is not a UI colour.** It appears as the logo's line and as **one** underline per
+  guest page (`.pen-line` in the app, `.pen` on the landing: "satu ruang.", "one space."), plus
+  the landing's timeline playhead. Never a button, a link, a badge, a status or decoration
+  inside the app: there colour still means state, and red still means danger.
+
 ## 2. Colour
 
 All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--foreground`,
@@ -110,6 +132,8 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 - **Shell** (`src/routes/+layout.svelte`): shadcn `Sidebar` with groups (member · Workspace ·
   Admin aplikasi; a creator sees one plain list), app bar on phones and a fixed bottom nav
   (Dashboard, Konten, Buat, Lainnya). New nav items go in `navItems` with an `access` level.
+  A page that is the setup half of another has no item of its own: **Akun publikasi**
+  (`/publishing`) opens from Publikasi's header, and Publikasi stays marked while it is open.
 - **Page**: `<div data-slot="page" class="grid gap-6">` → `PageHeader` (title, one-line
   description, actions on the right) → content. `data-slot="page"` keeps the column from growing
   past the screen.
@@ -184,6 +208,37 @@ App-level building blocks:
   the list sees them rendered or failed (it refreshes itself every 5 s meanwhile).
 - Footer: "24 dari 190 konten" (tabular) + "Muat lagi" (also triggered by an intersection
   sentinel).
+- **Konten's filters** are Jenis (incl. "Perlu dilengkapi" and "Render gagal"), Karya, Tanggal,
+  Unduhan and **Publikasi** (Sudah tayang · Terjadwal · Belum dipublikasikan; `?posted=`). Under
+  768 px the five menus fold behind one outline **Filter** button with the count of what is set
+  (`aria-expanded`), and what is set shows as removable secondary chips under the toolbar.
+- **Pintasan row**: the four fixed shortcuts with their counts, then the **saved views** (a chip
+  with an eye icon and its own "×"), then a ghost "Simpan tampilan" while filters are set and
+  not saved yet. A saved view is the list's query string under a name, kept in this browser per
+  workspace (`localStorage`, at most 12); the dialog says so.
+- **A row's main action follows its stage**: Download when something is rendered; **Render**
+  (outline, the bulk bar's Render for that one content) when it is "Siap render" and has designs;
+  nothing for a draft. The "⋯" menu starts with Buka editor and **Lihat cepat**
+  (`ContentQuickLook`: each design with its state and what it rendered, a video playable, plus
+  the newest caption with "Salin caption"; read only).
+
+### Dashboard (`/dashboard`)
+- The serif greeting, then one sentence that counts what waits ("2 hal menunggu dari 14 konten.").
+- **Siapkan workspace** (workspace admins, until done or hidden with "Sembunyikan"): Lengkapi
+  brand, Hubungkan akun publikasi, Buat konten pertama; a done step is struck through.
+- **Perlu dikerjakan** (two thirds) beside **Lanjutkan** (the content touched last, with its
+  thumbnail, stage and a full-width "Buka editor"). Perlu dikerjakan lists only what has
+  something in it, most urgent first: render gagal, publikasi perlu dicek (danger), konten perlu
+  dilengkapi (warning), siap render (info), hasil render belum diunduh (success); each row is a
+  link to that list with its count. Empty: "Semua beres." No number tiles: counts live in these
+  rows and in the header of Konten terbaru ("3 draft · 2 siap render · 9 dirender").
+- Then Mulai cepat, then Konten terbaru (two thirds) beside a column of **Jadwal publikasi**
+  (failed posts first, then the next ones with "Hari ini 19.30"), Topik hari ini, **Sedang
+  diproses** (only jobs running, waiting, or failed in the last day; the card is absent
+  otherwise) and **Render per minggu** (`WeekBars`: eight weeks, this week in full ink, a
+  tooltip per bar; absent with no renders).
+- `WeekBars` is the only chart: one series, neutral ink, 2 px gaps, 4 px rounded tops, zero as a
+  2 px line, the numbers repeated in the `aria-label`. Do not add a second series or a colour.
 
 ### Selectable cards as tabs
 For a page with two halves that need explaining (Brand: Identitas / Gaya), use cards as the tab
@@ -1178,12 +1233,51 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - The copy's media get its own storage keys (hard links on local storage), so deleting either
   content never removes the other's files.
 
-### Aset → Video sumber besar
-- A card above "Isi storage" when the workspace has source videos older than 30 days, over 20 MB
-  and above 720p: one row per video (content title as link, size · W×H · duration) with "Perkecil ke
-  720p", or "Dalam antrean"; "Perkecil semua (N)" asks first. The worker's `media.slim` job replaces
-  the file with a 720p H.264 copy (the asset row and the designs stay; a running render postpones
-  it; a copy that is not 15% lighter is not used and the row says why).
+### Aset (`/assets`)
+- **Three parts** as `LinkTabs` with their counts, kept in the URL (`?tab=`): **File konten** (every
+  content's source files and renders; the default), **Pustaka** (files the workspace keeps for
+  reuse: partner logos, stickers, b-roll; table `workspace_assets`, 0047) and **Tempat sampah**.
+  Above them four summary tiles (Total storage, Sumber konten, Hasil render, Pustaka) and one page
+  action, the default button **Unggah ke Pustaka**.
+- **Toolbar** as on list pages: search (file name; in File konten also the content's title), dashed
+  **Jenis** (Gambar / Video), in Pustaka a dashed **Koleksi** menu, **Urutkan** (Terbaru, Terlama,
+  Terbesar, Nama A–Z), "Hapus filter" while anything is set, and in File konten the role filter
+  (Semua · Hasil render · Sumber · Hilang) as a second `LinkTabs`. Everything lives in the URL
+  (`?filter=&type=&folder=&sort=&q=&page=`). 48 files a page, "Sebelumnya / Berikutnya".
+- **A file is an `AssetCard`** (`components/assets/`): a 4:3 thumbnail (320 px JPEG from
+  `/api/assets/<id>/thumbnail` or `/api/library/<id>/thumbnail`, never the full file; a video shows
+  a frame and a play dot) that opens Detail, a checkbox over its corner (always visible on phones,
+  on hover or focus from 768 px), then role or Koleksi · type, the name, size · length · date, and
+  for a content's file the content's title as a link. Under that one outline **Unduh** and a ghost
+  "⋯" menu: Lihat detail, Ganti nama, Pindahkan ke koleksi (Pustaka), Simpan ke Pustaka (a
+  content's source image or video), Buka kontennya, separator, destructive Hapus.
+- **Detail** (`AssetDetailDialog`): fixed header and footer, preview on the left (a video plays
+  there), facts on the right, and for a content's file **Dipakai di**: the designs and pages whose
+  saved settings name the file, each a link into the editor ("Belum dipakai desain mana pun. Aman
+  dihapus." when none).
+- **Selection** shows the bulk bar ("N dipilih · Batal" + Unduh ZIP, Koleksi in Pustaka, Hapus);
+  "Pilih semua yang tampil" sits in the footer with the count.
+- **Hapus goes to Tempat sampah** (`asset_trash`, 0047): the page first asks the server which of
+  the files a design still uses and says so in the one confirm ("Masih dipakai di Classic White
+  Reel (desain)…", button **Tetap hapus**); the toast's **Urungkan** restores. A trashed file keeps
+  its id and its file for 30 days, so Pulihkan gives a design its picture back. The Tempat sampah
+  list reads "Dihapus 7 Nov oleh @bagas · terhapus permanen 7 Des" with **Pulihkan**; workspace
+  admins also get the trash icon (Hapus permanen, another confirm) and **Kosongkan**.
+- **Pustaka**: the first tile of the grid is the dashed **Unggah file** tile (click or drop; it
+  says the limits and the Koleksi the files will join); uploads go through `uploadLibraryFile`
+  (`$lib/upload`). The same file twice is kept once ("sudah ada di Pustaka"). A **Koleksi** is one
+  free-text group per file, chosen in a one-field dialog with the existing names as suggestions.
+- **Pustaka in the editors**: the image picker (`ImagePicker`, `library` prop) has a segmented
+  "Di konten ini · Pustaka" above its grid; picking a Pustaka picture **copies** it into the
+  content's images (a hard link on local storage), so deleting either side never breaks the other.
+- **Video sumber besar**: a card above the grid of File konten (first page, no filter) when the
+  workspace has source videos older than 30 days, over 20 MB and above 720p: one row per video
+  (content title as link, size · W×H · duration) with "Perkecil ke 720p", or "Dalam antrean";
+  "Perkecil semua (N)" asks first. The worker's `media.slim` job replaces the file with a 720p
+  H.264 copy (the asset row and the designs stay; a running render postpones it; a copy that is not
+  15% lighter is not used and the row says why).
+- "Hapus semua hasil render (N)" (App Admin, the whole disk, permanent) is a quiet destructive
+  button in the footer of File konten.
 
 ### Downloads
 - A rendered output downloads from `/api/outputs/<id>/download` (one file, or a ZIP of slides);
@@ -1549,7 +1643,8 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 ## 12d. Landing page (`/`, guests)
 
-- English, black and white, Newsreader headings (see §3). Sections in order: hero with the editor
+- English, black and white, Newsreader headings (see §3), with the logo in the bar and footer and
+  Merah pena twice: under "one space." in the hero and on the timeline's playhead (§1 Brand). Sections in order: hero with the editor
   demo and a facts row, Formats (soft band), **Editor** (a drawn timeline over three columns of
   points), **Captions** (soft band: a drawn caption panel beside a ruled list), **Publishing**
   (a ruled list beside a drawn publish card), **Features** (soft band: a bento of tiles with the

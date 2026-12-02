@@ -9,6 +9,7 @@
   // Publikasi column ("Tayang · Instagram (manual)"); the editor's badge uses the same summary.
   import { publicationState } from "$lib/publication-summary";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
+  import ContentQuickLook from "$lib/components/ContentQuickLook.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
@@ -58,6 +59,7 @@
     { key: "recycle", label: "Siap daur ulang", icon: "recycle" },
     // Sample text left as if final, no headline, or no caption yet (Render waits for these).
     { key: "incomplete", label: "Perlu dilengkapi", icon: "alert-triangle" },
+    { key: "failed", label: "Render gagal", icon: "x-circle" },
   ] as const;
   const sortOptions = [
     { key: "newest", label: "Terbaru dibuat" },
@@ -90,21 +92,22 @@
     });
   });
 
-  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || Boolean(data.date) || Boolean(data.q));
+  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || data.posted !== "all" || Boolean(data.date) || Boolean(data.q));
   const visibleItems = $derived(contentItems.filter((content) => !hiddenIds.has(content.id)));
   const allLoadedSelected = $derived(visibleItems.length > 0 && visibleItems.every((content) => selectedIds.has(content.id)));
   const selectedDownloadable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length));
   const bulkDownloadHref = $derived(`/api/content/download?ids=${selectedDownloadable.map((content) => encodeURIComponent(content.id)).join(",")}`);
 
-  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; date: DateFilter | null; dateBy: string };
+  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; posted: string; date: DateFilter | null; dateBy: string };
   /** The list's query string: the page URL, Muat lagi, and Tandai semua use the same filters. */
   function listParams(change: Partial<Filters> = {}) {
-    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, date: data.date, dateBy: data.dateBy, ...change };
+    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, posted: data.posted, date: data.date, dateBy: data.dateBy, ...change };
     const params = new URLSearchParams();
     if (next.stage !== "all") params.set("stage", next.stage);
     if (next.kind !== "all") params.set("kind", next.kind);
     if (next.work !== "all") params.set("work", next.work);
     if (next.downloaded !== "all") params.set("downloaded", downloadParam(next.downloaded as DownloadFilterKey));
+    if (next.posted !== "all") params.set("posted", next.posted);
     for (const [key, value] of Object.entries(dateParams(next.date))) params.set(key, value);
     // Kept without a date too, so "Hitung dari" can be chosen before the days.
     if (next.dateBy !== "created") params.set("dateBy", next.dateBy);
@@ -130,12 +133,70 @@
 
   function clearFilters() {
     searchTerm = "";
-    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
+    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
   }
+
+  // --- Publikasi: went live, has a post waiting, or neither. ---
+  const postedOptions = [
+    { key: "yes", label: "Sudah tayang", hint: "Tayang lewat Mokusocial atau ditandai sudah diposting" },
+    { key: "scheduled", label: "Terjadwal", hint: "Ada post yang menunggu jadwal atau sedang dikirim" },
+    { key: "no", label: "Belum dipublikasikan", hint: "Belum tayang dan belum dijadwalkan" },
+  ] as const;
+  const postedLabel = (key: string) => postedOptions.find((option) => option.key === key)?.label ?? "Publikasi";
+
+  // --- Phones: the five filter menus fold behind one "Filter" button; what is set shows as chips. ---
+  let filtersOpen = $state(false);
+
+  // --- Tampilan tersimpan: a named set of filters, kept in this browser per workspace. ---
+  type SavedView = { name: string; query: string };
+  const savedKey = $derived(`mokusocial_content_views_${data.workspaceId}`);
+  let savedViews = $state<SavedView[]>([]);
+  let saveViewOpen = $state(false);
+  let saveViewName = $state("");
+  /** The filters of a view without the search-independent bits a view should not pin (none today): the list's own query. */
+  const currentQuery = $derived(listParams().toString());
+  const activeSaved = $derived(savedViews.find((item) => item.query === currentQuery) ?? null);
+  function readSavedViews() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(savedKey) || "[]");
+      savedViews = Array.isArray(stored) ? stored.filter((item) => typeof item?.name === "string" && typeof item?.query === "string").slice(0, 12) : [];
+    } catch {
+      savedViews = [];
+    }
+  }
+  function writeSavedViews(next: SavedView[]) {
+    savedViews = next;
+    try { localStorage.setItem(savedKey, JSON.stringify(next)); } catch { /* private mode: the views live until the page closes */ }
+  }
+  function saveView(event: SubmitEvent) {
+    event.preventDefault();
+    const name = saveViewName.replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!name) return;
+    writeSavedViews([...savedViews.filter((item) => item.name.toLowerCase() !== name.toLowerCase() && item.query !== currentQuery), { name, query: currentQuery }].slice(-12));
+    saveViewOpen = false;
+    saveViewName = "";
+    toast.success(`Tampilan “${name}” disimpan di browser ini.`);
+  }
+  function removeView(item: SavedView) {
+    writeSavedViews(savedViews.filter((saved) => saved !== item));
+    toast(`Tampilan “${item.name}” dihapus.`);
+  }
+
+  // --- Lihat cepat: the renders and the caption without opening the editor. ---
+  let quickLookOpen = $state(false);
+  let quickLookContent = $state<{ id: string; displayTitle: string } | null>(null);
+  function quickLook(content: any) { quickLookContent = { id: content.id, displayTitle: content.displayTitle }; quickLookOpen = true; }
 
   // --- Tanggal: presets, picked days, and which day counts (made, rendered, downloaded). ---
   const dateLabel = $derived(data.date ? `${dateFilterLabel(data.date)}${data.dateBy !== "created" ? ` · ${DATE_FIELD_SHORT[data.dateBy as DateField]}` : ""}` : "Tanggal");
   const dateValue = $derived(!data.date ? "all" : isDatePreset(data.date.key) ? data.date.key : "custom");
+  const activeChips = $derived([
+    ...(data.kind !== "all" ? [{ key: "kind", label: kindOptions.find((option) => option.key === data.kind)?.label ?? data.kind, clear: { kind: "all" } }] : []),
+    ...(data.work !== "all" ? [{ key: "work", label: DEFAULT_WORK_KINDS[data.work as keyof typeof DEFAULT_WORK_KINDS]?.label ?? data.work, clear: { work: "all" } }] : []),
+    ...(data.date ? [{ key: "date", label: dateLabel, clear: { date: null, dateBy: "created" } }] : []),
+    ...(data.downloaded !== "all" ? [{ key: "downloaded", label: DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], clear: { downloaded: "all" } }] : []),
+    ...(data.posted !== "all" ? [{ key: "posted", label: postedLabel(data.posted), clear: { posted: "all" } }] : []),
+  ] as Array<{ key: string; label: string; clear: Partial<Filters> }>);
   let dateDialogOpen = $state(false);
   let pickFrom = $state("");
   let pickTo = $state("");
@@ -163,7 +224,7 @@
   ] : []);
   /** A shortcut is a whole view: it clears the other filters (its count is workspace-wide). */
   const shortcutUrl = (shortcut: (typeof shortcuts)[number]) =>
-    listUrl({ stage: "all", kind: "all", work: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
+    listUrl({ stage: "all", kind: "all", work: "all", posted: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
 
   function setView(next: "table" | "grid") {
     view = next;
@@ -399,8 +460,8 @@
       if (!pending.size || Date.now() > renderWatchUntil) { clearInterval(renderWatch); renderWatch = undefined; renderingIds = new Set(); }
     }, 5000);
   }
-  async function renderSelected() {
-    const ids = [...selectedIds].slice(0, 100);
+  async function renderSelected(only?: string[]) {
+    const ids = (only ?? [...selectedIds]).slice(0, 100);
     if (!ids.length || bulkRendering) return;
     bulkRendering = true;
     try {
@@ -423,7 +484,7 @@
         toast.success(`${outputsStarted} render dimulai`, { description: [skippedText ? `Dilewati: ${skippedText}.` : "", "Server merender satu per satu; daftar ini memperbarui tahapnya sendiri."].filter(Boolean).join(" "), duration: 10_000 });
         renderingIds = new Set([...renderingIds, ...started.map((row) => row.id)]);
         watchRenders();
-        selectedIds = new Set();
+        if (!only) selectedIds = new Set();
       }
       await invalidateAll();
     } catch (err) {
@@ -440,6 +501,7 @@
 
   onMount(() => {
     if ($page.url.searchParams.get("focus") === "search") searchInput?.focus();
+    readSavedViews();
     const observer = new IntersectionObserver(
       (entries) => { if (entries.some((entry) => entry.isIntersecting)) void loadMore(); },
       { rootMargin: "320px 0px" },
@@ -485,6 +547,12 @@
         {/each}
       </DropdownMenu.Content>
     </DropdownMenu.Root>
+  {:else if content.stage === "generated" && content.outputCount > 0}
+    <!-- Nothing rendered yet: the row's main action is to render it (as the bulk bar's Render does). -->
+    <Button variant="outline" size="sm" class={compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0"} data-testid="row-render" disabled={bulkRendering || stillRendering(content)} onclick={() => void renderSelected([content.id])}
+      aria-label={`Render ${content.displayTitle}`} title="Render semua desain konten ini di server">
+      <Icon name={stillRendering(content) ? "loader" : "film"} size={15} class={stillRendering(content) ? "animate-spin" : ""} />{#if !compact}<span class="max-sm:hidden">Render</span>{/if}
+    </Button>
   {/if}
 {/snippet}
 
@@ -505,6 +573,7 @@
         {/if}
       {:else}
         <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/content/{content.id}"><Icon name="pen" />Buka editor</a>{/snippet}</DropdownMenu.Item>
+        <DropdownMenu.Item data-testid="quick-look-open" onSelect={() => quickLook(content)}><Icon name="eye" />Lihat cepat</DropdownMenu.Item>
         {#if content.sourceUrl}
           <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
         {/if}
@@ -580,6 +649,10 @@
     </div>
 
     {#if !data.trash}
+    <Button variant="outline" size="sm" class={cn("h-9 md:hidden", activeChips.length ? "border-solid" : "border-dashed")} aria-expanded={filtersOpen} aria-controls="content-filters" onclick={() => (filtersOpen = !filtersOpen)} data-testid="filters-toggle">
+      <Icon name="sliders" size={15} />Filter{#if activeChips.length}<span class="bg-foreground text-background grid size-5 place-items-center rounded-full text-xs tabular-nums">{activeChips.length}</span>{/if}
+    </Button>
+    <div id="content-filters" class={cn("contents", !filtersOpen && "max-md:hidden")}>
     <DropdownMenu.Root>
       <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.kind !== "all" && "border-solid") })}>
         <Icon name={kindOptions.find((option) => option.key === data.kind)?.icon || "content"} size={15} />
@@ -642,6 +715,22 @@
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
+
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger data-testid="filter-posted" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.posted !== "all" && "border-solid") })}>
+        <Icon name="send" size={15} />{data.posted === "all" ? "Publikasi" : postedLabel(data.posted)}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" class="w-72">
+        <DropdownMenu.Label>Publikasi</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={data.posted} onValueChange={(value) => filterTo({ posted: value })}>
+          <DropdownMenu.RadioItem value="all">Semua</DropdownMenu.RadioItem>
+          {#each postedOptions as option (option.key)}
+            <DropdownMenu.RadioItem value={option.key}><span class="grid gap-0.5"><span>{option.label}</span><span class="text-muted-foreground text-xs">{option.hint}</span></span></DropdownMenu.RadioItem>
+          {/each}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+    </div>
     {/if}
 
     <DropdownMenu.Root>
@@ -680,8 +769,17 @@
     {/if}
   </section>
 
+  {#if activeChips.length && !data.trash}
+    <!-- Phones: what the folded filter menus are set to, each removable with a tap. -->
+    <ul class="flex flex-wrap gap-2 md:hidden" aria-label="Filter aktif" data-testid="active-filters">
+      {#each activeChips as chip (chip.key)}
+        <li><a href={listUrl(chip.clear)} data-sveltekit-noscroll class={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-8 gap-1.5 rounded-full px-3 font-normal no-underline")} aria-label={`Hapus filter ${chip.label}`}>{chip.label}<Icon name="close" size={13} class="text-muted-foreground -me-1" /></a></li>
+      {/each}
+    </ul>
+  {/if}
+
   {#if shortcuts.length}
-    <!-- Pintasan: today's work and the download queue, with workspace-wide counts. -->
+    <!-- Pintasan: today's work and the download queue, with workspace-wide counts; then the views saved in this browser. -->
     <nav aria-label="Pintasan" class="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
       {#each shortcuts as shortcut (shortcut.key)}
         <a href={shortcutUrl(shortcut)} data-sveltekit-noscroll data-sveltekit-keepfocus data-testid={`shortcut-${shortcut.key}`} aria-current={shortcut.active ? "true" : undefined}
@@ -691,6 +789,16 @@
           {#if shortcut.active}<Icon name="close" size={13} class="text-muted-foreground -me-1" />{/if}
         </a>
       {/each}
+      {#each savedViews as saved (saved.name)}
+        {@const active = saved === activeSaved}
+        <span class={cn("inline-flex h-8 shrink-0 items-center rounded-full border", active && "border-foreground/50 bg-accent text-accent-foreground")} data-testid="saved-view">
+          <a href={`/content${saved.query ? `?${saved.query}` : ""}`} data-sveltekit-noscroll aria-current={active ? "true" : undefined} class="text-foreground inline-flex h-full items-center gap-1.5 rounded-full ps-3 pe-2 text-sm no-underline"><Icon name="eye" size={13} class="text-muted-foreground" />{saved.name}</a>
+          <button type="button" onclick={() => removeView(saved)} class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 me-1 grid size-6 place-items-center rounded-full outline-none focus-visible:ring-[3px]" aria-label={`Hapus tampilan ${saved.name}`}><Icon name="close" size={13} /></button>
+        </span>
+      {/each}
+      {#if isFiltered && !activeSaved && !shortcuts.some((shortcut) => shortcut.active)}
+        <Button variant="ghost" size="sm" class="h-8 shrink-0 rounded-full px-3 font-normal" onclick={() => { saveViewName = ""; saveViewOpen = true; }} data-testid="save-view"><Icon name="plus" size={14} />Simpan tampilan</Button>
+      {/if}
     </nav>
   {/if}
 
@@ -882,6 +990,27 @@
 </div>
 
 <!-- Pilih tanggal: one day, or days from–to (WIB), counted by the "Hitung dari" choice. -->
+<ContentQuickLook bind:open={quickLookOpen} content={quickLookContent} />
+
+<Dialog.Root bind:open={saveViewOpen}>
+  <Dialog.Content class="sm:max-w-sm">
+    <form class="grid gap-4" onsubmit={saveView}>
+      <Dialog.Header>
+        <Dialog.Title>Simpan tampilan</Dialog.Title>
+        <Dialog.Description>Filter, urutan, dan pencarian yang sedang aktif disimpan dengan nama ini, di browser ini saja. Tampilannya muncul di baris pintasan.</Dialog.Description>
+      </Dialog.Header>
+      <div class="grid gap-1.5">
+        <Label for="view-name">Nama tampilan</Label>
+        <Input id="view-name" bind:value={saveViewName} maxlength={40} required autocomplete="off" placeholder="Misal: Reel belum tayang" class="h-9" />
+      </div>
+      <Dialog.Footer>
+        <Button type="button" variant="ghost" onclick={() => (saveViewOpen = false)}>Batal</Button>
+        <Button type="submit">Simpan</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
+
 <Dialog.Root bind:open={dateDialogOpen}>
   <Dialog.Content class="sm:max-w-sm">
     <form class="grid gap-4" onsubmit={applyPickedDates}>

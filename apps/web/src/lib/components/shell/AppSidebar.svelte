@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import Wordmark from "./Wordmark.svelte";
+  import BrandMark from "./BrandMark.svelte";
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
@@ -52,8 +53,8 @@
         <Sidebar.MenuButton size="lg" tooltipContent="Mokusocial">
           {#snippet child({ props })}
             <a href="/dashboard" {...props} aria-label="Mokusocial dashboard">
-              <!-- Folded to icons, the sidebar keeps the serif "M" of the wordmark. -->
-              <span class="font-serif hidden size-8 items-center justify-center text-xl font-semibold italic group-data-[collapsible=icon]:flex" aria-hidden="true">M</span>
+              <!-- Folded to icons, the sidebar keeps the mark alone. -->
+              <span class="hidden size-8 items-center justify-center group-data-[collapsible=icon]:flex"><BrandMark class="size-7" /></span>
               <Wordmark class="px-1 text-xl group-data-[collapsible=icon]:hidden" />
             </a>
           {/snippet}
