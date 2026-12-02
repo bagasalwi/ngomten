@@ -1,8 +1,8 @@
 import { uploadBrandingImage as uploadBranding } from "./upload";
-import { EDITORIAL_FONT_OPTIONS, FOOTER_CHOICE_LABELS, LOGO_CHOICE_LABELS, validateBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
+import { EDITORIAL_FONT_OPTIONS, fontStackOf, FOOTER_CHOICE_LABELS, LOGO_CHOICE_LABELS, validateBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
 
 export const fontLabel = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.label || id;
-export const fontStack = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+export const fontStack = (id: string) => fontStackOf(id);
 
 /** Neutral names for the stored logo/footer keys (brand.ts maps them onto the workspace brand). */
 export const LOGO_LABELS: Record<string, string> = LOGO_CHOICE_LABELS;

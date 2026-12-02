@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright";
 import { LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
+import { CUSTOM_FONT_TYPES, customFontKeyOfPath } from "../../../packages/template-engine/src/custom-fonts";
 
 /** Origin palsu; request ke sini dilayani langsung dari storage oleh Playwright. */
 export const RENDER_ASSET_ORIGIN = "http://mokusocial-render.invalid";
@@ -29,6 +30,15 @@ export async function routeRenderAssets(context: BrowserContext | Page, storage:
     if (font) {
       const file = path.join(GOOGLE_FONTS_DIR, font[1]);
       await route.fulfill(fs.existsSync(file) ? { path: file, headers: { "Access-Control-Allow-Origin": "*" } } : { status: 404, body: "" });
+      return;
+    }
+    // Font sendiri (0048): a workspace's uploaded face, from storage, with CORS like the other fonts.
+    const customFontKey = customFontKeyOfPath(url.pathname);
+    if (customFontKey) {
+      if (!(await storage.exists(customFontKey))) { await route.fulfill({ status: 404, body: "", headers: { "Access-Control-Allow-Origin": "*" } }); return; }
+      const headers = { "Access-Control-Allow-Origin": "*", "Content-Type": CUSTOM_FONT_TYPES[customFontKey.split(".").pop() as keyof typeof CUSTOM_FONT_TYPES] };
+      if (storage instanceof LocalStorageProvider) await route.fulfill({ path: storage.getAbsoluteFilePath(customFontKey), headers });
+      else await route.fulfill({ body: await storage.get(customFontKey), headers });
       return;
     }
     const storageKey = url.pathname.slice(1).split("/").map(decodeURIComponent).join("/");

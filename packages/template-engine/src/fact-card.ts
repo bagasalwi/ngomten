@@ -1,7 +1,7 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
-import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides, fontStackOf } from "./editorial-style";
 import { escapeEditorialText, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
@@ -84,7 +84,7 @@ export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string
   const esc = escapeEditorialText;
   // Classic White's styles, but the card keeps its own 32 px media corners (Classic White uses 24).
   const styles = resolveEditorialStyles({ ...input.style, mediaRadius: (input.style as Record<string, any> | undefined)?.mediaRadius ?? 32 }, "classic");
-  const font = (id: string) => EDITORIAL_FONT_OPTIONS.find((f) => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const font = (id: string) => fontStackOf(id);
   const rows = parseFactRows(input.facts);
   const headline = input.headline?.trim() || "Judul berita";
   const brand = input.brand || EMPTY_BRAND;

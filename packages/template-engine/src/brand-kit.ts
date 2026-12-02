@@ -6,6 +6,7 @@
  * Applying a kit only writes style keys a template family actually reads. It never
  * touches content (headline, category text, subtitle, source, byline, media, crops).
  */
+import { isCustomFontId } from "./custom-fonts";
 import { EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, type EditorialFontId, type EditorialFooterType, type EditorialTextAlign } from "./editorial-style";
 import { isPopCultureReel, imageDesignForTemplate } from "./editorial-designs";
 import { REELS_CARD_DEFAULTS, isReelsCard, resolveReelsCard, validReelsBrandUrl } from "./reels-card";
@@ -102,8 +103,8 @@ export function validateBrandKit(input: unknown): string | null {
     if (typeof input[key] !== "string" || !HEX.test(input[key])) return `${COLOR_LABELS[key]}: gunakan warna hex enam digit.`;
   }
   if (!inRange(input.categoryRadius, 0, BRAND_KIT_LIMITS.radiusMax)) return `Sudut kategori harus 0–${BRAND_KIT_LIMITS.radiusMax} px.`;
-  if (!fontIds.has(input.headlineFont)) return "Font judul tidak didukung.";
-  if (!fontIds.has(input.bodyFont)) return "Font teks tidak didukung.";
+  if (!fontIds.has(input.headlineFont) && !isCustomFontId(input.headlineFont)) return "Font judul tidak didukung.";
+  if (!fontIds.has(input.bodyFont) && !isCustomFontId(input.bodyFont)) return "Font teks tidak didukung.";
 
   const logo = input.logo;
   if (!isObject(logo)) return "Pengaturan logo tidak valid.";

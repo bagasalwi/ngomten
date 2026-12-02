@@ -14,7 +14,7 @@
   let { doc, pageId = "", onchange }: { doc: LayerDoc; pageId?: string; onchange: (next: LayerDoc) => void } = $props();
 
   const layers = $derived(layerOrderList(doc, pageId));
-  const KIND: Record<string, string> = { glass: "Kartu kaca", video: "Video", image: "Foto", backdrop: "Latar buram", text: "Teks", badge: "Kategori", logo: "Logo", footer: "Footer", rect: "Bentuk", ellipse: "Bentuk", line: "Garis" };
+  const KIND: Record<string, string> = { glass: "Kartu kaca", video: "Video", image: "Foto", backdrop: "Latar buram", text: "Teks", badge: "Kategori", logo: "Logo", footer: "Footer", rect: "Bentuk", ellipse: "Bentuk", line: "Garis", icon: "Ikon", picture: "Gambar tetap" };
   let host: HTMLDetailsElement | undefined = $state();
   /** The canvas and the editor hear which layer was picked (the same event a click on the preview sends). */
   const pick = (l: Layer) => host?.dispatchEvent(new CustomEvent(PREVIEW_LAYER_EVENT, { bubbles: true, detail: l.id }));

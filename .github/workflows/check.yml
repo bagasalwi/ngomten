@@ -45,5 +45,7 @@ jobs:
           tests/template_default_target.test.ts
           tests/dashboard_weeks.test.ts
           tests/asset_trash.test.ts
+          tests/custom_fonts.test.ts
+          tests/layers_elements.test.ts
           tests/resource_asset_inventory.test.ts
           tests/resource_content_list.test.ts

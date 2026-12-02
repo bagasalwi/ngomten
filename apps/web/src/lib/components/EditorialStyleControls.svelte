@@ -9,6 +9,7 @@
   import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
   import { EDITORIAL_FONT_OPTIONS, LOGO_CHOICE_LABELS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
+  import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
 
   export let value: EditorialStyleOverrides | Record<string, any> = {};
   export let source = "";
@@ -98,7 +99,7 @@
       <div class="col-span-6">
         <label class="ins-label">Font
           <select aria-label="Font judul" class="{ui.select}" value={headline.fontFamily} on:change={(event) => setStyle("headline", "fontFamily", event.currentTarget.value)}>
-            {#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}
+            {#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions />
           </select>
         </label>
       </div>
@@ -214,7 +215,7 @@
       <summary><span>Isi / Ringkasan</span></summary>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         {#if summaryFont}
-          <div class="col-span-6"><label class="ins-label">Font isi<select aria-label="Font isi" class="{ui.select}" value={summaryStyle.fontFamily} on:change={e => setStyle('summary','fontFamily',e.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select></label></div>
+          <div class="col-span-6"><label class="ins-label">Font isi<select aria-label="Font isi" class="{ui.select}" value={summaryStyle.fontFamily} on:change={e => setStyle('summary','fontFamily',e.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select></label></div>
           <div class="col-span-6"><label class="ins-label">Ketebalan isi<select aria-label="Ketebalan isi" class="{ui.select}" value={summaryStyle.fontWeight} on:change={e => setStyle('summary','fontWeight',Number(e.currentTarget.value))}><option value={300}>Light</option><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select></label></div>
         {/if}
         <div class="col-span-6"><label class="ins-label">Ukuran isi<input aria-label="Ukuran isi" type="number" class="{ui.input}" min="10" max="140" value={summaryStyle.fontSize} on:input={e => setStyle('summary','fontSize',Number(e.currentTarget.value))} /></label></div>
@@ -236,7 +237,7 @@
         {/if}
         <div class="col-span-6">
           <label class="ins-label">Font
-            <select class="{ui.select}" value={category.fontFamily} on:change={(event) => setStyle("category", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select>
+            <select class="{ui.select}" value={category.fontFamily} on:change={(event) => setStyle("category", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select>
           </label>
         </div>
         <div class="col-span-6"><label class="ins-label">Ukuran (px)<input type="number" class="{ui.input}" min="10" max="80" step="1" value={category.fontSize} on:input={(event) => setStyle("category", "fontSize", Number(event.currentTarget.value))} /></label></div>
@@ -275,7 +276,7 @@
         <div class="grid grid-cols-12 gap-x-2 gap-y-2">
           <div class="col-span-6">
             <label class="ins-label">Font
-              <select class="{ui.select}" value={sourceStyle.fontFamily} on:change={(event) => setStyle("source", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select>
+              <select class="{ui.select}" value={sourceStyle.fontFamily} on:change={(event) => setStyle("source", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select>
             </label>
           </div>
           <div class="col-span-6"><label class="ins-label">Ukuran (px)<input type="number" class="{ui.input}" min="10" max="60" step="1" value={sourceStyle.fontSize} on:input={(event) => setStyle("source", "fontSize", Number(event.currentTarget.value))} /></label></div>
@@ -297,7 +298,7 @@
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         <div class="col-span-6">
           <label class="ins-label">Font
-            <select aria-label="Font byline" class="{ui.select}" value={bylineStyle.fontFamily} on:change={(event) => setStyle("byline", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}</select>
+            <select aria-label="Font byline" class="{ui.select}" value={bylineStyle.fontFamily} on:change={(event) => setStyle("byline", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select>
           </label>
         </div>
         <div class="col-span-6"><label class="ins-label">Ukuran (px)<input aria-label="Ukuran byline" type="number" class="{ui.input}" min="10" max="60" step="1" value={bylineStyle.fontSize} on:input={(event) => setStyle("byline", "fontSize", Number(event.currentTarget.value))} /></label></div>

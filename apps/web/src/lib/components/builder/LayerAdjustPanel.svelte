@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import {
     LAYER_FONT_OPTIONS, applyDesignTone, designTones, layerDocPage, layerDocSize, layerGroups, moveLayerGroup, patchLayerGroup, scaleLayerGroup,
     type Layer, type LayerDoc, type LayerGroup,
@@ -83,7 +84,7 @@
               <span class="ins-title">Teks utama</span>
               <label class="ins-label">Font
                 <select class={ui.select} value={main.font} onchange={(e) => patch(g, [g.mainText], { font: e.currentTarget.value })}>
-                  {#each LAYER_FONT_OPTIONS as font (font.id)}<option value={font.id}>{font.label}</option>{/each}
+                  {#each LAYER_FONT_OPTIONS as font (font.id)}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions />
                 </select>
               </label>
               <label class="ins-label">

@@ -1,7 +1,7 @@
 ---
 name: Mokusocial
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-02 (Rebrand: the "m" mark, Merah pena, Mokusocial spelled one way; Aset with Pustaka, Tempat sampah and bulk actions; Dashboard "Perlu dikerjakan", Lanjutkan, Jadwal publikasi, Render per minggu, Siapkan workspace; Konten with a Publikasi filter, folded filters on phones, saved views, Render per row, Lihat cepat; Akun publikasi under Publikasi in the sidebar)
+updated: 2026-12-05 (template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -127,6 +127,25 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 - Numbers that change (counts, sizes, timecodes, "24 dari 190") use `tabular-nums`.
 - Truncate long titles with `truncate` / `line-clamp-2`, never let them push the layout wider.
 
+### Font sendiri (fonts of the designs, not of the app)
+- A workspace uploads its own font files on **Brand → Gaya → Font sendiri** (`BrandFonts`; WOFF2,
+  WOFF, TTF, OTF up to 5 MB, checked by their first bytes, at most 40; workspace admins). Each row
+  shows the font's name **set in that font**, its format and size, "Ganti nama" and a trash icon
+  whose confirm says how many designs still use it and that their text will fall back to Inter.
+  Uploading, renaming and removing save at once (not part of "Simpan brand").
+- **One file is one choice.** "Gotham Bold" and "Gotham Book" are two entries; a face is declared
+  for every weight, so the browser never fakes a bold. The card says "Unggah gaya tebal dan tipis
+  sebagai file terpisah."
+- Every font `<select>` of the designs ends with `<WorkspaceFontOptions />`: an `<optgroup>`
+  **"Font sendiri"** after the built-in choices (brand kits, the editors' style panels, the
+  template builder). A new font menu must include it. The app's own UI stays Inter.
+- How it loads (template-engine `custom-fonts.ts`): the font's id is
+  `wsf-<workspace>-<digest16>-<ext>`, so a document that names it declares its `@font-face`
+  itself (`withOptionalFonts`) from `/fonts-cors/workspace/<workspace>/<digest>.<ext>` on the
+  origin its other fonts come from: the app for previews and the browser renderer (which inlines
+  it), the render origin for server renders (`routeRenderAssets`). Use `fontStackOf(id)` /
+  `fontStackIn(options, id)` for a font's CSS stack; never look an id up in the option lists.
+
 ## 4. Layout
 
 - **Shell** (`src/routes/+layout.svelte`): shadcn `Sidebar` with groups (member · Workspace ·
@@ -208,6 +227,24 @@ App-level building blocks:
   the list sees them rendered or failed (it refreshes itself every 5 s meanwhile).
 - Footer: "24 dari 190 konten" (tabular) + "Muat lagi" (also triggered by an intersection
   sentinel).
+- **Template builder, several elements at once** (also "Edit desain konten ini"): **Shift+klik**
+  on the canvas or in the Layer list adds an element to the selection or takes it out; the extra
+  ones get a thin blue frame without handles, and the panel on the right becomes "N elemen
+  dipilih" with Duplikat, Salin, Hapus, **Ratakan satu sama lain** (their common edge or centre,
+  not the canvas) and **Sebar** (equal gaps, three or more). Dragging one moves them all (no
+  snapping); arrows nudge them all. **Ctrl+C / X / V** copy, cut and paste (kept in this browser,
+  so also between pages and templates; a paste on the same page steps 30 px aside), **Ctrl+A**
+  picks everything not locked or hidden, Escape clears. Locked elements never move or go.
+- **Template builder, typing on the canvas** (also "Edit desain konten ini"): a **double click**
+  on a text, **Enter** on a selected one, or adding "Teks bebas" opens a field in the layer's own
+  box, font, size and colour with all of it selected; the frame under it draws everything but
+  those letters. Enter is a new line; **Esc**, Ctrl+Enter, or a press anywhere else finishes it.
+  `**kata**` stays visible as typed. What it changes depends on where the letters come from: a
+  free text and an unfilled "Teks tambahan" change the layer; a text bound to the title, summary
+  or source changes the **sample data** in the builder (a blue chip over the box says "Data
+  contoh · tidak ikut tersimpan"), and in a content's own design it is not typed there (toast:
+  "Teks ini diisi dari konten. Ubah di editor konten."). A locked text says so instead of opening.
+  The panel's Teks field stays; both write the same text.
 - **Konten's filters** are Jenis (incl. "Perlu dilengkapi" and "Render gagal"), Karya, Tanggal,
   Unduhan and **Publikasi** (Sudah tayang · Terjadwal · Belum dipublikasikan; `?posted=`). Under
   768 px the five menus fold behind one outline **Filter** button with the count of what is set
@@ -1076,6 +1113,22 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Season / Format (anime, film and series only). Under the fields, when the last caption's kind was
   guessed from the texts: "Caption terakhir ditulis sebagai Musik, ditebak dari teksnya."
 
+### Template page: built designs
+- Each card of **Template buatan** has the same row as the built-in cards: "Buat konten", "Edit",
+  and a ⋯ menu ("Opsi <nama>") with **Duplikat**, the label **Buat ukuran lain** over the two
+  canvases the design is not on (Feed 4:5 · Persegi 1:1 · Story 9:16), and "Hapus" (destructive,
+  asks first). Both copies are templates of their own, named "<nama> (salinan)" or
+  "<nama> (1:1)"; the original and content made from it never change.
+- **Impor desain** (outline button beside "Buat template", and the first tile under the builder's
+  "Mulai dari", "Desain dari Canva / Figma"): the file dialog takes PNG, JPG or WebP exports,
+  several at once. Each file becomes one page (ten at most) whose picture fills the canvas as a
+  locked Gambar tetap at the back; the canvas is the one closest to the first file
+  (`layerDocFromImages`). From the Template page it saves a new template named after the first
+  file and opens the builder; in the builder it replaces the design (one undo step) and names an
+  unnamed template. The toast says what comes next: "Tambahkan Judul, Foto, atau Logo di
+  atasnya." The picture is flat: texts inside it cannot be edited, so the copy tells people to
+  add what changes per content on top.
+
 ### Kaca (glass designs, template builder)
 - The frosted-glass look is two layer kinds of the template builder, not a separate template
   family: **Kaca** (`glass`: a pane that blurs whatever is behind it, with a tint, a bright rim
@@ -1122,8 +1175,37 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   empty field shows the template's sample.
 - **Gambar ketiga** (`tertiaryImage`) joins Gambar utama and Gambar kedua; the editors offer a slot
   for each picture binding the page uses.
-- **Bentuk** (rect): Ledakan, Sobekan kertas, Balon kata (tail at the top left), Balon pesan
-  masuk / keluar. **Pola** (rect, ellipse): Titik komik, Garis layar, Tepi gelap, Gangguan pita,
+- **Bentuk** (rect): Segitiga, Belah ketupat, Segi enam, Bintang, Panah, Ledakan, Sobekan kertas,
+  Balon kata (tail at the top left), Balon pesan masuk / keluar. Segitiga, Bintang and Panah
+  are tiles of their own under Elemen → Bentuk (the tile shows the shape). A photo takes the cut
+  shapes as **Bingkai** (`LAYER_CUTS`; not the bubbles): a cut photo has no corners, outline or
+  shadow, and the panel says so. The video box of a Reel is never cut.
+- **Gradasi** (rect, ellipse, a text's background; under the fill): Satu warna · Gradasi lurus ·
+  Gradasi melingkar, then "Warna kedua", the switch "Memudar ke transparan" (the scrim over a
+  photo) and for a straight one **Arah** in 15° steps with its hint. The tile "Gradasi" under
+  Bentuk adds the usual scrim: black at the bottom, gone toward the top.
+- **Ikon** (layer kind `icon`, `layer-icons.ts`): 45 line icons (Lucide, ISC) in a 6-column grid
+  under Bentuk, twelve until "Semua ikon (45)" is opened; a click adds one. Its panel: the same
+  grid to swap the glyph, Warna garis, Ketebalan garis (`.seg` Tipis · Sedang · Tebal), Isi ikon,
+  Bayangan. Icons are decoration: they have no panel in the content editors. New icons are added
+  at the end of the list with an Indonesian label; a design stores the icon's name.
+- **Gambar tetap** (layer kind `picture`, `design-images.ts`): a picture of the design's own, the
+  same in every content: a sticker, an ornament, an old design as wallpaper. The tile under
+  "Media & brand" opens the image picker with Pustaka as its only grid (`ImagePicker`
+  `libraryOnly`): upload (the file joins Pustaka in Koleksi "Desain") or pick one. The design
+  keeps a copy of its own, so emptying Pustaka never breaks it. The picture lands at its own
+  proportions, 600 px at most. Its panel: the chip "Sama di setiap konten", the picture on a
+  checkerboard (`.picthumb`), "Ganti gambar", **Jadikan latar** (fills the canvas, goes to the
+  back, locks; the hint says where to unlock), Framing (`.seg` Utuh · Isi penuh; Utuh is the
+  default so a sticker keeps its outline), Bingkai, the focus sliders when it fills, Sudut and
+  Bayangan (the shadow follows what is drawn, a see-through PNG's outline included). "Foto" stays
+  the word for the content's own pictures; never call a Gambar tetap "Foto". It is decoration:
+  no panel in the content editors.
+- **Ukuran kanvas** (the builder's `.seg` 4:5 · 1:1 · 9:16) and **Buat ukuran lain** re-place the
+  design (`resizeLayerDoc`): what spans the canvas stretches with it; everything else stays in
+  clusters (a named part, or a shape with what sits on it) that keep their place against the
+  nearest edge, and on a shorter canvas shrink a little, type included. It is a first layout to
+  tidy, and the copy made by "Buat ukuran lain" says so in its toast. **Pola** (rect, ellipse): Titik komik, Garis layar, Tepi gelap, Gangguan pita,
   Foil pelangi, Serat kertas, Pita tiga warna; a pattern is drawn over the fill, so a pattern laid
   over a photo needs fill "transparent". **Bayangan tegas**: a solid offset shadow in the outline
   colour. **Stabilo**: a band of colour behind `**kata**` in a text. **Tepi warna**: the red/cyan
@@ -1270,6 +1352,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **Pustaka in the editors**: the image picker (`ImagePicker`, `library` prop) has a segmented
   "Di konten ini · Pustaka" above its grid; picking a Pustaka picture **copies** it into the
   content's images (a hard link on local storage), so deleting either side never breaks the other.
+  With `libraryOnly` (the template builder, which has no content) Pustaka is the only grid, under
+  the plain heading "Pustaka", and the upload goes where the caller sends it.
 - **Video sumber besar**: a card above the grid of File konten (first page, no filter) when the
   workspace has source videos older than 30 days, over 20 MB and above 720p: one row per video
   (content title as link, size · W×H · duration) with "Perkecil ke 720p", or "Dalam antrean";

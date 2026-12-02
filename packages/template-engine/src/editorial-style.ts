@@ -15,6 +15,8 @@ import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
 import { validateCleanStyle } from "./clean-templates";
 import { validateDesignOverrides } from "./design-overrides-rules";
+import { customFontFaces, fontStackIn, isCustomFontId } from "./custom-fonts";
+export * from "./custom-fonts";
 
 export type EditorialFooterType = "official-socials" | "logo-single" | "text" | "custom" | "none";
 export const EDITORIAL_FOOTER_TYPES: EditorialFooterType[] = ["official-socials", "logo-single", "text", "custom", "none"];
@@ -59,11 +61,16 @@ const OPTIONAL_FACES: ReadonlyArray<[RegExp, string]> = [
   // The template builder's display faces (DISPLAY_FONT_OPTIONS).
   ...Object.entries(DISPLAY_FONT_FACES).map(([family, face]): [RegExp, string] => [new RegExp(`font-family:'${family}'`), face]),
 ];
-export function withOptionalFonts(html: string): string {
+export function withOptionalFonts(html: string, fontOrigin?: string): string {
   let faces = "";
   for (const [used, face] of OPTIONAL_FACES) if (used.test(html) && !html.includes(face)) faces += face;
+  // Font sendiri: an uploaded face the document names is loaded from where its id says it is, on
+  // the origin the document's other fonts come from (the render browsers answer that one).
+  if (html.includes("'wsf-")) faces += customFontFaces(html, fontOrigin ?? /url\(([^)'"]*)\/fonts-cors\//.exec(html)?.[1] ?? "");
   return faces ? html.replace("<style>", `<style>${faces}`) : html;
 }
+/** The CSS stack of a font choice of the editorial templates: one of EDITORIAL_FONT_OPTIONS or an uploaded face. */
+export const fontStackOf = (id: unknown): string => fontStackIn(EDITORIAL_FONT_OPTIONS, id);
 /** Kept for callers from before Plus Jakarta Sans and Archivo were choices. */
 export const withSpaceGrotesk = withOptionalFonts;
 /** editorialFontCss() for the page's own origin. */
@@ -229,7 +236,7 @@ function color(value: unknown, fallback: string): string {
 }
 
 function font(value: unknown, fallback: EditorialFontId): EditorialFontId {
-  return typeof value === "string" && fontIds.has(value) ? value as EditorialFontId : fallback;
+  return typeof value === "string" && (fontIds.has(value) || isCustomFontId(value)) ? value as EditorialFontId : fallback;
 }
 
 function align(value: unknown, fallback: EditorialTextAlign): EditorialTextAlign {
@@ -363,7 +370,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   for (const key of ["headline", "category", "source", "summary", "byline"]) {
     const style = value[key];
     if (!style) continue;
-    if (style.fontFamily !== undefined && !fontIds.has(style.fontFamily)) return `${key}.fontFamily is not supported`;
+    if (style.fontFamily !== undefined && !fontIds.has(style.fontFamily) && !isCustomFontId(style.fontFamily)) return `${key}.fontFamily is not supported`;
     if (style.textAlign !== undefined && !alignments.has(style.textAlign)) return `${key}.textAlign is invalid`;
     for (const field of ["fontSize", "fontWeight", "lineHeight", "letterSpacing"]) {
       if (style[field] !== undefined && !Number.isFinite(Number(style[field]))) return `${key}.${field} must be numeric`;

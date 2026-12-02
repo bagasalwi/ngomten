@@ -209,6 +209,24 @@ export const workspaceAssets = mysqlTable("workspace_assets", {
 ]);
 
 /**
+ * Font sendiri (0048): a font file a workspace uploaded. `id` is the font id designs store
+ * ("wsf-<workspace>-<digest16>-<ext>", template-engine custom-fonts.ts), so a document finds the
+ * file without a lookup; this table is the list people pick from and its names.
+ */
+export const workspaceFonts = mysqlTable("workspace_fonts", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 128 })
+    .references(() => workspaces.id, { onDelete: "cascade" })
+    .notNull(),
+  name: varchar("name", { length: 80 }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  format: varchar("format", { length: 8 }).notNull(), // 'woff2' | 'woff' | 'ttf' | 'otf'
+  sizeBytes: int("size_bytes").default(0).notNull(),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [index("workspace_fonts_workspace_idx").on(table.workspaceId, table.name)]);
+
+/**
  * Tempat sampah aset (0047): a deleted file's row moves here and its file stays in storage for
  * TRASH_DAYS, so Pulihkan puts back the very same asset (same id, same file). `payload` is the
  * row as it was; `kind` says which table it came from.

@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
@@ -34,6 +34,7 @@
    * With `search` it also finds pictures on the web ("Cari gambar dengan AI"): the AI writes the
    * search words from the page, the results show their size and site, and a click takes one.
    * With `library` the grid has a second view, "Pustaka": the workspace's reusable pictures.
+   * With `libraryOnly` (the template builder, which has no content) Pustaka is the only grid.
    */
   let {
     open = $bindable(false),
@@ -53,6 +54,7 @@
     emptyText = "Belum ada gambar di konten ini.",
     search = null,
     library = null,
+    libraryOnly = false,
   }: {
     open?: boolean;
     title: string;
@@ -71,6 +73,7 @@
     emptyText?: string;
     search?: ImagePickerSearch | null;
     library?: ImagePickerLibrary | null;
+    libraryOnly?: boolean;
   } = $props();
 
   let busy = $state(false);
@@ -122,7 +125,7 @@
     error = "";
     try {
       await library.use(image);
-      source = "content";
+      if (!libraryOnly) source = "content";
       if (!crop || !onCrop) open = false;
     } catch (e) {
       error = e instanceof Error && e.message ? e.message : "Gambar belum bisa dipakai. Coba lagi.";
@@ -131,7 +134,13 @@
     }
   }
   // Each opening starts on the content's own images, with a fresh Pustaka list.
-  $effect(() => { if (open) { source = "content"; libraryImages = null; libraryQuery = ""; } });
+  $effect(() => {
+    if (!open) return;
+    source = libraryOnly ? "library" : "content";
+    libraryImages = null;
+    libraryQuery = "";
+    if (libraryOnly) untrack(() => void loadLibrary());
+  });
 
   async function upload(file: File | undefined) {
     if (!file || busy) return;
@@ -217,7 +226,7 @@
     <div class={cn("grid gap-5", placeable && "sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-start")}>
     <section class="grid gap-2" aria-label={source === "library" ? "Pustaka" : "Gambar di konten ini"}>
       <div class="flex min-h-8 items-center gap-2">
-        {#if library}
+        {#if library && !libraryOnly}
           <div class="bg-muted inline-flex h-8 items-center rounded-lg p-[3px]" role="group" aria-label="Sumber gambar">
             {#each [["content", "Di konten ini"], ["library", "Pustaka"]] as const as [key, label] (key)}
               <button type="button" aria-pressed={source === key} onclick={() => showSource(key)} data-testid={`picker-source-${key}`}
@@ -226,7 +235,7 @@
           </div>
           <span class="flex-1"></span>
         {:else}
-          <h3 class="flex-1 text-sm font-medium">Gambar di konten ini</h3>
+          <h3 class="flex-1 text-sm font-medium">{libraryOnly ? "Pustaka" : "Gambar di konten ini"}</h3>
         {/if}
         {#if onRemove && selectedId && source === "content"}
           <Button variant="ghost" size="sm" onclick={async () => { await onRemove?.(); open = false; }}>{removeLabel}</Button>
@@ -254,7 +263,7 @@
             {/each}
           </div>
         {:else}
-          <p class="text-muted-foreground py-4 text-center text-sm">{libraryQuery.trim() ? "Tidak ada gambar dengan nama itu di Pustaka." : "Pustaka belum punya gambar. Unggah dari halaman Aset → Pustaka."}</p>
+          <p class="text-muted-foreground py-4 text-center text-sm">{libraryQuery.trim() ? "Tidak ada gambar dengan nama itu di Pustaka." : libraryOnly ? "Pustaka belum punya gambar. Unggah gambar pertama di atas." : "Pustaka belum punya gambar. Unggah dari halaman Aset → Pustaka."}</p>
         {/if}
       {:else if images.length}
         <div class={cn("grid grid-cols-3 gap-2", !placeable && "sm:grid-cols-4")}>

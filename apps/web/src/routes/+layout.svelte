@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { customFontFace } from "@mokusocial/template-engine";
   import Wordmark from "$lib/components/shell/Wordmark.svelte";
   import "../app.css";
   import { navigating, page } from "$app/stores";
@@ -139,7 +140,13 @@
       if (action && mayOpen(action.href)) { event.preventDefault(); void goto(action.href); }
     }
   }
+
+  // Font sendiri (0048): the workspace's uploaded faces, declared for the app's own pages (the
+  // builder's canvas text, the samples on Brand). Preview and render documents declare their own.
+  const workspaceFontCss = $derived(((data as any)?.workspaceFonts || []).map((font: { id: string }) => customFontFace(font.id)).join(""));
 </script>
+
+<svelte:head>{#if workspaceFontCss}{@html `<style id="workspace-fonts">${workspaceFontCss}</style>`}{/if}</svelte:head>
 
 <svelte:window onkeydown={handleShortcut} />
 <!-- "theme" (light/dark) was the storage key before mode-watcher; app.html carries it over once. -->

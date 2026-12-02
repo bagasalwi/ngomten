@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { invalidateAll } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
   import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@mokusocial/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
-  import { LAYER_FORMATS, type LayerDoc } from "@mokusocial/template-engine";
+  import { DESIGN_IMAGE_ACCEPT, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocFromImages, resizeLayerDoc, type LayerDoc, type LayerFormat } from "@mokusocial/template-engine";
+  import { designNameFromFile, uploadDesignImages } from "$lib/design-images";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
@@ -102,6 +103,37 @@
     await run(template.id, () => call(`/api/layer-templates/${template.id}`, "DELETE", {}), `“${template.name}” dihapus. Konten yang sudah dibuat dengannya tetap utuh.`);
   }
 
+  /**
+   * A copy of a design, as it is or on another canvas ("Buat ukuran lain"): a new template of its
+   * own, so the original and the content made from it stay as they are.
+   */
+  function copyLayerTemplate(template: LayerRow, format?: LayerFormat) {
+    const name = `${template.name} (${format ?? "salinan"})`.slice(0, 120);
+    return run(template.id, () => call("/api/layer-templates", "POST", { name, doc: format ? resizeLayerDoc(template.doc, format) : template.doc }),
+      format ? `“${name}” dibuat. Buka untuk merapikan tata letaknya di ukuran baru.` : `“${name}” dibuat.`);
+  }
+
+  /**
+   * Impor desain: finished pictures (an export from Canva or Figma) become a new template, one page
+   * per file with the picture as its locked background, and the builder opens on it.
+   */
+  let importInput: HTMLInputElement | undefined = $state();
+  let importing = $state(false);
+  async function importDesign(files: File[]) {
+    if (!files.length || importing) return;
+    importing = true;
+    try {
+      const doc = layerDocFromImages(await uploadDesignImages(files.slice(0, MAX_LAYER_PAGES)));
+      const { template } = await call("/api/layer-templates", "POST", { name: designNameFromFile(files[0].name), doc });
+      toast.success(files.length > MAX_LAYER_PAGES ? `${MAX_LAYER_PAGES} file pertama diimpor. Tambahkan teks dan foto di atasnya.` : "Desain diimpor sebagai latar terkunci. Tambahkan teks dan foto di atasnya.");
+      await goto(`/templates/builder/${template.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error && error.message ? error.message : "Desain belum bisa diimpor. Coba lagi.");
+    } finally {
+      importing = false;
+    }
+  }
+
   let bankOpen = $state(false);
   let bankFilter = $state("all");
   const bankVisible = $derived(addable.filter((template) => bankFilter === "all" || formatOf(template) === bankFilter));
@@ -124,9 +156,14 @@
     <div class="flex flex-wrap items-end justify-between gap-2">
       <div class="grid gap-0.5">
         <h2 id="layer-templates-heading" class="text-base font-semibold">Template buatan</h2>
-        <p class="text-muted-foreground text-sm">Desain yang kamu gambar sendiri: kotak, bentuk, teks, foto, dan video yang terisi dari konten. Untuk gambar tunggal, carousel (beberapa halaman), dan Reels (9:16).</p>
+        <p class="text-muted-foreground text-sm">Desain yang kamu gambar sendiri: kotak, bentuk, teks, foto, dan video yang terisi dari konten. Untuk gambar tunggal, carousel (beberapa halaman), dan Reels (9:16). Desain dari Canva atau Figma bisa diimpor sebagai latar.</p>
       </div>
-      <Button href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={importing} onclick={() => importInput?.click()} data-testid="import-design"><Icon name={importing ? "loader" : "upload"} class={importing ? "is-spinning" : ""} />{importing ? "Mengimpor…" : "Impor desain"}</Button>
+        <Button href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
+      </div>
+      <input bind:this={importInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" multiple accept={DESIGN_IMAGE_ACCEPT}
+        onchange={(e) => { const files = Array.from(e.currentTarget.files || []); e.currentTarget.value = ""; void importDesign(files); }} />
     </div>
     {#if layerTemplates.length}
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -142,13 +179,26 @@
             <div class="flex gap-2 border-t p-3">
               <Button variant="outline" class="flex-1" href={`/content/new?mode=template&layer=${template.id}`}><Icon name="plus" />Buat konten</Button>
               <Button variant="outline" href={`/templates/builder/${template.id}`}><Icon name="edit" />Edit</Button>
-              <Button variant="outline" size="icon" aria-label={`Hapus ${template.name}`} disabled={!!busy} onclick={() => askDelete(template)}><Icon name="trash" /></Button>
+              <!-- The same row as the built-in cards: the main actions, everything else in the menu. -->
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label={`Opsi ${template.name}`}><Icon name="more" /></DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" side="top" class="w-60">
+                  <DropdownMenu.Item disabled={!!busy} onSelect={() => copyLayerTemplate(template)}><Icon name="copy" />Duplikat</DropdownMenu.Item>
+                  <DropdownMenu.Separator />
+                  <DropdownMenu.Label>Buat ukuran lain</DropdownMenu.Label>
+                  {#each Object.entries(LAYER_FORMATS).filter(([key]) => key !== template.doc.format) as [key, format] (key)}
+                    <DropdownMenu.Item disabled={!!busy} onSelect={() => copyLayerTemplate(template, key as LayerFormat)}><Icon name="copy-plus" />{format.label}</DropdownMenu.Item>
+                  {/each}
+                  <DropdownMenu.Separator />
+                  <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => askDelete(template)}><Icon name="trash" />Hapus</DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
             </div>
           </article>
         {/each}
       </div>
     {:else}
-      <div class="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">Belum ada template buatan. Klik <strong class="text-foreground">Buat template</strong> untuk mulai dari contoh desain.</div>
+      <div class="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">Belum ada template buatan. Klik <strong class="text-foreground">Buat template</strong> untuk mulai dari contoh desain, atau <strong class="text-foreground">Impor desain</strong> untuk membawa desain dari Canva atau Figma (ekspor sebagai PNG atau JPG).</div>
     {/if}
   </section>
 

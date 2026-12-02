@@ -1,4 +1,5 @@
 import { EDITORIAL_FONT_OPTIONS } from "./editorial-style";
+import { customFontStack, isCustomFontId } from "./custom-fonts";
 import { ELEMENT_OFFSET_PARTS, elementOffset, type ElementOffsetPart } from "./design-overrides-rules";
 
 export * from "./design-overrides-rules";
@@ -51,6 +52,10 @@ export function designOverrideCss(style: Record<string, any> | undefined, select
     if (font) {
       decls.push(`font-family:${font.value}`);
       if (EDITORIAL_CSS_FONTS.has(font.id)) editorialFonts = true;
+    } else if (isCustomFontId(p.fontFamily)) {
+      // Font sendiri: its @font-face is added by withOptionalFonts; Inter (its fallback) comes with editorialFontCss().
+      decls.push(`font-family:${customFontStack(p.fontFamily)}`);
+      editorialFonts = true;
     }
     const size = within(p.fontSize, 10, 140);
     // Titles and second texts still shrink with the page (--k) when they would overflow.

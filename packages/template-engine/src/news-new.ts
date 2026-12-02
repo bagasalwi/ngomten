@@ -1,7 +1,7 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import type { TemplateDefinition } from "./index";
-import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialStyleOverrides, fontStackOf } from "./editorial-style";
 import { adaptiveImageLayoutScript, escapeEditorialText, formatEditorialText } from "./editorial-designs";
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
@@ -106,7 +106,7 @@ export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
   const images = input.images.filter((image) => image?.url).slice(0, 3);
   const count = Math.max(1, images.length);
   const styles = resolveEditorialStyles({ logoPosition: "center", ...input.style }, "news-new");
-  const fontFamily = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const fontFamily = (id: string) => fontStackOf(id);
   const brand = input.brand || EMPTY_BRAND;
   const headline = input.headline?.trim() || "Judul berita";
   const highlight = input.highlight?.trim() || brand.tagline;

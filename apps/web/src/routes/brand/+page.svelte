@@ -11,10 +11,11 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import BrandIdentity from "$lib/components/brand/BrandIdentity.svelte";
   import BrandStyle from "$lib/components/brand/BrandStyle.svelte";
+  import BrandFonts from "$lib/components/brand/BrandFonts.svelte";
   import { cn } from "$lib/utils.js";
   import { brandGaps, getBuiltInTemplateDefaults, validateBrand, type BrandKit, type BrandKitRecord, type WorkspaceBrand } from "@mokusocial/template-engine";
 
-  let { data }: { data: { savedBrand: WorkspaceBrand; kits: BrandKitRecord[]; loadError: string; brandKit: BrandKit; tab: "identitas" | "gaya" } } = $props();
+  let { data }: { data: { savedBrand: WorkspaceBrand; kits: BrandKitRecord[]; loadError: string; brandKit: BrandKit; tab: "identitas" | "gaya"; fonts: Array<{ id: string; name: string; format: string; sizeBytes: number }> } } = $props();
 
   // One draft for Identitas and the palette (both are the workspace brand, saved together).
   let brand = $state<WorkspaceBrand>(untrack(() => ({ ...data.savedBrand })));
@@ -130,7 +131,10 @@
         <BrandIdentity bind:brand bind:uploading {workspaceName} onError={(message) => (formError = message)} />
       </div>
       <div id="brand-panel-gaya" role="tabpanel" aria-labelledby="brand-tab-gaya" hidden={tab !== "gaya"}>
-        <BrandStyle bind:brand initialKits={data.kits} brandKit={data.brandKit} loadError={data.loadError} {workspaceName} />
+        <div class="grid gap-4">
+          <BrandStyle bind:brand initialKits={data.kits} brandKit={data.brandKit} loadError={data.loadError} {workspaceName} />
+          <BrandFonts fonts={data.fonts} />
+        </div>
       </div>
     </div>
 

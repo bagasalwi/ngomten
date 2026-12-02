@@ -1,7 +1,7 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
-import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, withSpaceGrotesk } from "./editorial-style";
+import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, withSpaceGrotesk, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
@@ -24,7 +24,7 @@ export const MOKULTUR_QUOTE_CARD = {
  */
 export function renderQuoteCardHtml(input: EditorialInput): string {
   const style = resolveEditorialStyles(input.style, "quote-card");
-  const font = (id: string) => EDITORIAL_FONT_OPTIONS.find(f => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const font = (id: string) => fontStackOf(id);
   const crop = (value?: number) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50;
   const type = (part: typeof style.headline, size: number) => `font-family:${font(part.fontFamily)};font-size:${(part.fontSize || size) / 10.8}cqw;font-weight:${part.fontWeight};line-height:${part.lineHeight};letter-spacing:${part.letterSpacing / 10.8}cqw;text-align:${part.textAlign};color:${part.color}`;
   const bg = style.backgroundColor || "#000000";

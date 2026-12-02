@@ -3,6 +3,7 @@ import { REELS_CARD_ID, brandKitFromWorkspace } from "@mokusocial/template-engin
 import { workspaceBrand, workspaceTemplateDefaults } from "@mokusocial/content-engine";
 import { brandKitService, databaseBrandKitStore } from "$lib/server/brand-kits";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
+import { listWorkspaceFonts } from "$lib/server/workspace-fonts";
 
 /**
  * Workspace admins: the brand in one place. Identitas (logos, accounts, texts) and Gaya (the
@@ -26,6 +27,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     kits,
     loadError,
     brandKit: brandKitFromWorkspace(brand, reelsDefaults),
+    // Font sendiri (0048); empty until the table exists.
+    fonts: await listWorkspaceFonts(workspace.id).catch(() => []),
     tab: url.searchParams.get("tab") === "gaya" ? "gaya" : "identitas",
   };
 };

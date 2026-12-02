@@ -1,12 +1,16 @@
 <script lang="ts">
+  import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import { nearestSnap, snapTargets } from "$lib/layer-canvas";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { toast } from "svelte-sonner";
   import {
-    LAYER_FONT_OPTIONS, LAYER_PATTERNS, LAYER_SHAPES, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
-    brandEditorialInput, layerDocSize, linkEmbeddedFonts, makeLayer, renderLayersHtml,
+    DESIGN_IMAGE_ACCEPT, LAYER_CUTS, LAYER_FONT_OPTIONS, LAYER_GRADIENTS, LAYER_ICONS, LAYER_PATTERNS, LAYER_SHAPES, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
+    brandEditorialInput, designImageUrl, fontStackIn, isExtraBinding, layerDocFromImages, layerDocSize, layerIconSvg, linkEmbeddedFonts, makeLayer, normalizeLayerDoc, renderLayersHtml, resizeLayerDoc,
     type Layer, type LayerDoc, type LayerFormat, type LayerType,
   } from "@mokusocial/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import ImagePicker from "$lib/components/editor/ImagePicker.svelte";
+  import { designImageFromLibrary, designNameFromFile, sized, uploadDesignImage, uploadDesignImages, type SizedDesignImage } from "$lib/design-images";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { ui } from "$lib/ui-classes";
@@ -55,6 +59,24 @@
   const pages = $derived(layerDocPages(doc));
   const page: { background: string; layers: Layer[] } = $derived(pageId ? (doc.pages?.find((p) => p.id === pageId) ?? doc) : doc);
   const sel = $derived(page.layers.find((l) => l.id === selId) ?? null);
+  /** Shift+klik: more layers picked besides `selId` (the one the panel shows). */
+  let extraIds: string[] = $state([]);
+  /** Everything picked, in layer order (back to front). */
+  const picked = $derived(page.layers.filter((l) => l.id === selId || extraIds.includes(l.id)));
+  // The extra picks end with the main one and never outlive their page.
+  $effect(() => {
+    const ids = page.layers.map((l) => l.id);
+    const keep = selId ? extraIds.filter((id) => id !== selId && ids.includes(id)) : [];
+    if (keep.length !== extraIds.length) extraIds = keep;
+  });
+  function pick(id: string, add = false) {
+    if (!add) { selId = id; extraIds = []; return; }
+    // Shift+klik adds a layer to the selection, or takes it out again.
+    if (id === selId) { selId = extraIds[0] ?? null; extraIds = extraIds.slice(1); }
+    else if (extraIds.includes(id)) extraIds = extraIds.filter((other) => other !== id);
+    else if (selId) extraIds = [...extraIds, id];
+    else selId = id;
+  }
 
   let hist: string[] = [];
   let hi = -1;
@@ -98,14 +120,66 @@
   const workspaceBrand = useWorkspaceBrand();
   const brandInput = $derived(brandEditorialInput($workspaceBrand));
 
+  // ------------------------------------------------------------------ typing on the canvas
+  /** The text layer being typed in place (double click, Enter, or a new free text). */
+  let editId: string | null = $state(null);
+  let editField: HTMLTextAreaElement | undefined = $state();
+  const editing = $derived(editId ? (page.layers.find((l) => l.id === editId && l.type === "text") ?? null) : null);
+  /** Where a text layer's letters come from here: the layer itself, the sample data, or the content (not typed here). */
+  function textSource(l: Layer): "layer" | "sample" | null {
+    if (!l.bind) return "layer";
+    if (isExtraBinding(l.bind)) return String(extraContent[l.bind] ?? "").trim() ? null : "layer";
+    if (l.bind === "handle") return null;
+    return ownCopy ? null : "sample";
+  }
+  const editSource = $derived(editing ? textSource(editing) : null);
+  const editText = $derived(!editing ? "" : editSource === "sample" ? String(sample[editing.bind as "title" | "subtitle" | "source"] ?? "") : editing.text);
+  async function startEdit(l: Layer) {
+    if (l.type !== "text" || l.hidden) return;
+    if (l.locked) { toast.info("Layer ini dikunci. Buka kuncinya dulu untuk mengetik."); return; }
+    if (!textSource(l)) { toast.info(l.bind === "handle" ? "Akun sosial diambil dari Brand workspace." : "Teks ini diisi dari konten. Ubah di editor konten."); return; }
+    pick(l.id);
+    editId = l.id;
+    await tick();
+    editField?.focus();
+    editField?.select();
+  }
+  function typeEdit(value: string) {
+    if (!editing) return;
+    if (editSource === "sample") sample[editing.bind as "title" | "subtitle" | "source"] = value;
+    else { editing.text = value.slice(0, 500); commitSoon(); }
+  }
+  function endEdit() {
+    if (!editId) return;
+    editId = null;
+    commit();
+  }
+  function onEditKey(e: KeyboardEvent) {
+    // Enter is a new line, as in any text box; Esc or Ctrl+Enter is done.
+    if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); endEdit(); }
+  }
+  // The field closes with its layer: another pick, another page, an undo that took the layer away.
+  $effect(() => { if (editId && (selId !== editId || !editing)) editId = null; });
+
+  // While a text is typed its letters come from the field over it, so the frame draws only that layer's box.
+  const shownDoc = $derived.by(() => {
+    const copy = $state.snapshot(doc) as LayerDoc;
+    if (!editId) return copy;
+    for (const l of layerDocPages(copy).flatMap((p) => p.layers)) if (l.id === editId) Object.assign(l, { color: "#00000000", emph: "#00000000", mark: "transparent", pattern: "" });
+    return copy;
+  });
+
   const previewHtml = $derived(withLiveBody(linkEmbeddedFonts(renderLayersHtml({
-    doc: $state.snapshot(doc) as LayerDoc,
+    doc: shownDoc,
     content: { ...extraContent, layerPage: pageId, title: sample.title, subtitle: sample.subtitle, badge: sample.badge, source: sample.source },
     images: sample.photo < 0 ? {} : { primary: photos[sample.photo], secondary: photos[1 - sample.photo], tertiary: photos[2] ?? photos[sample.photo] },
     brand: brandInput.brand, logoUrl: brandInput.logoUrl, logoAltUrl: brandInput.logoAltUrl, footerUrl: brandInput.footerUrl,
   }))));
   // The attribute keeps the first document; liveDocument brings later ones into the frame.
   const srcdoc = untrack(() => previewHtml);
+  // The faces the design uses, declared on this page too (as links, never Inter: the app has its
+  // own), so the typing field shows the same letters as the frame.
+  const pageFaces = $derived((previewHtml.match(/@font-face\{[^}]*\}/g) || []).filter((face) => !face.includes("url(data:") && !/font-family:\s*'?Inter'?\s*[;}]/.test(face)).join(""));
 
   // What the frame reports after fitting texts: the size each text ended at, and texts that spill over.
   let fit: { sizes: Record<string, number>; over: string[] } = $state({ sizes: {}, over: [] });
@@ -115,6 +189,16 @@
     if (!frame || event.source !== frame.contentWindow || !data || data.type !== LAYERS_FIT_MESSAGE) return;
     fit = { sizes: data.sizes || {}, over: Array.isArray(data.over) ? data.over : [] };
   }
+  /** The size the typed text shows at: what the frame fitted it to, else its own. */
+  const editSize = $derived(editing ? (editing.autoFit ? (fit.sizes[editing.id] ?? editing.size) : editing.size) : 0);
+  // The field is as tall as its lines, so Posisi vertikal places it like the finished text.
+  $effect(() => {
+    void [editText, editSize, scale, editing?.w, editing?.lh, editing?.ls, editing?.font, editing?.weight, editing?.pad];
+    const el = editField;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  });
 
   // ------------------------------------------------------------------ stage geometry
   let stage: HTMLElement | undefined = $state();
@@ -133,9 +217,11 @@
   const boardTop = $derived(52 + (stageH - 116 - size.height * scale) / 2 + panY);
 
   // ------------------------------------------------------------------ pointer: move, resize, rotate, pan
-  type Drag = { mode: "move" | "size" | "rot" | "pan"; dir?: string; id?: string; px: number; py: number; o: { x: number; y: number; w: number; h: number; rot: number }; moved: boolean };
+  type Drag = { mode: "move" | "size" | "rot" | "pan"; dir?: string; id?: string; px: number; py: number; o: { x: number; y: number; w: number; h: number; rot: number }; moved: boolean; /** A multi-selection moved as one: where each layer started. */ group?: Array<{ id: string; x: number; y: number }> };
   let drag: Drag | null = $state(null);
   let guides: Array<{ axis: "x" | "y"; v: number }> = $state([]);
+  /** The last press on a layer: a second one soon after opens a text for typing. */
+  let lastPress = { id: "", at: 0 };
   const toCanvas = (e: PointerEvent) => {
     const r = stage!.getBoundingClientRect();
     return { x: (e.clientX - r.left - boardLeft) / scale, y: (e.clientY - r.top - boardTop) / scale };
@@ -144,6 +230,9 @@
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest("[data-stagebar]")) return;
+    // The typing field handles its own presses; a press anywhere else finishes it.
+    if (target.closest("[data-inline-edit]")) return;
+    if (editId) endEdit();
     const handle = target.closest<HTMLElement>("[data-handle]");
     const hit = target.closest<HTMLElement>("[data-hit]");
     const p = toCanvas(e);
@@ -153,11 +242,19 @@
     } else if (hit) {
       const layer = page.layers.find((l) => l.id === hit.dataset.hit);
       if (!layer) return;
-      selId = layer.id;
+      if (e.shiftKey) { pick(layer.id, true); e.preventDefault(); return; }
+      const twice = lastPress.id === layer.id && e.timeStamp - lastPress.at < 450;
+      lastPress = { id: layer.id, at: e.timeStamp };
+      if (twice && layer.type === "text") { e.preventDefault(); void startEdit(layer); return; }
+      // A press on one of several picked layers drags them all; on any other layer it picks that one.
+      const together = picked.length > 1 && picked.some((l) => l.id === layer.id);
+      if (!together) pick(layer.id);
       if (layer.locked) return;
-      drag = { mode: "move", id: layer.id, px: p.x, py: p.y, o: { x: layer.x, y: layer.y, w: layer.w, h: layer.h, rot: layer.rot }, moved: false };
+      drag = { mode: "move", id: layer.id, px: p.x, py: p.y, o: { x: layer.x, y: layer.y, w: layer.w, h: layer.h, rot: layer.rot }, moved: false,
+        group: together ? picked.filter((l) => !l.locked).map((l) => ({ id: l.id, x: l.x, y: l.y })) : undefined };
     } else {
       selId = null;
+      extraIds = [];
       drag = { mode: "pan", px: e.clientX, py: e.clientY, o: { x: panX, y: panY, w: 0, h: 0, rot: 0 }, moved: false };
     }
     e.preventDefault();
@@ -172,7 +269,10 @@
     if (!drag.moved && Math.hypot(dx, dy) * scale < 2) return;
     drag.moved = true;
     const found: typeof guides = [];
-    if (drag.mode === "move") {
+    if (drag.mode === "move" && drag.group) {
+      // Several layers keep their distances: no snapping, one offset for all.
+      for (const start of drag.group) { const one = page.layers.find((x) => x.id === start.id); if (one) { one.x = start.x + dx; one.y = start.y + dy; } }
+    } else if (drag.mode === "move") {
       l.x = o.x + dx; l.y = o.y + dy;
       if (!e.altKey) snapMove(l, found);
     } else if (drag.mode === "size") {
@@ -208,8 +308,10 @@
     drag = null;
     guides = [];
     if (done.mode !== "pan" && done.moved) {
-      const l = page.layers.find((x) => x.id === done.id);
-      if (l) { l.x = Math.round(l.x); l.y = Math.round(l.y); l.w = Math.round(l.w); l.h = Math.round(l.h); l.rot = Math.round(l.rot); }
+      for (const id of done.group ? done.group.map((start) => start.id) : [done.id]) {
+        const l = page.layers.find((x) => x.id === id);
+        if (l) { l.x = Math.round(l.x); l.y = Math.round(l.y); l.w = Math.round(l.w); l.h = Math.round(l.h); l.rot = Math.round(l.rot); }
+      }
       commit();
     }
   }
@@ -254,18 +356,73 @@
     page.layers.push(l);
     selId = l.id;
     commit();
+    // A new free text is ready to be typed over, as in Canva.
+    if (type === "text" && !l.bind) void startEdit(l);
   }
   function remove() {
-    if (!sel || sel.locked) return;
-    page.layers = page.layers.filter((l) => l.id !== selId);
+    // Locked layers stay, whatever else is picked.
+    const gone = picked.filter((l) => !l.locked).map((l) => l.id);
+    if (!gone.length) return;
+    page.layers = page.layers.filter((l) => !gone.includes(l.id));
     selId = null;
+    extraIds = [];
+    commit();
+  }
+  /** Copies of `sources` on top of the page, moved by `shift`, and picked. */
+  function addCopies(sources: Layer[], shift: number, suffix = "") {
+    const copies = sources.map((source) => makeLayer(source.type, { ...source, name: `${source.name}${suffix}`, x: source.x + shift, y: source.y + shift, locked: false }));
+    if (!copies.length) return;
+    page.layers.push(...copies);
+    selId = copies[copies.length - 1].id;
+    extraIds = copies.slice(0, -1).map((l) => l.id);
     commit();
   }
   function duplicate() {
     if (!sel) return;
+    if (picked.length > 1) { addCopies($state.snapshot(picked) as Layer[], 30, " (salinan)"); return; }
     const copy = makeLayer(sel.type, { ...$state.snapshot(sel), name: `${sel.name} (salinan)`, x: sel.x + 30, y: sel.y + 30, locked: false });
     page.layers.splice(page.layers.indexOf(sel) + 1, 0, copy);
     selId = copy.id;
+    commit();
+  }
+
+  // ---- Salin / Potong / Tempel: kept in this browser, so it also works between pages and templates.
+  const CLIPBOARD_KEY = "mokusocial_layer_clipboard";
+  let pastes = 0;
+  function copy(): boolean {
+    if (!picked.length) return false;
+    pastes = 0;
+    try { localStorage.setItem(CLIPBOARD_KEY, JSON.stringify({ layers: $state.snapshot(picked) })); } catch { return false; }
+    return true;
+  }
+  function cut() { if (copy()) remove(); }
+  function paste() {
+    let stored: unknown;
+    try { stored = JSON.parse(localStorage.getItem(CLIPBOARD_KEY) || "null"); } catch { stored = null; }
+    // The same checks a saved template gets: what is not a layer of this builder is left out.
+    const checked = normalizeLayerDoc({ version: 1, format: doc.format, background: "#000000", layers: Array.isArray((stored as any)?.layers) ? (stored as any).layers.slice(0, 40) : [] });
+    if (!("doc" in checked) || !checked.doc.layers.length) return;
+    pastes += 1;
+    // On the page they came from the copies step aside; elsewhere they land where they were.
+    const here = checked.doc.layers.some((l) => page.layers.some((other) => other.id === l.id || (other.x === l.x && other.y === l.y && other.type === l.type)));
+    addCopies(checked.doc.layers, here ? 30 * pastes : 0);
+  }
+
+  /** Bounds of the picked layers (canvas px). */
+  const pickedBox = () => {
+    const x0 = Math.min(...picked.map((l) => l.x)), y0 = Math.min(...picked.map((l) => l.y));
+    return { x0, y0, x1: Math.max(...picked.map((l) => l.x + l.w)), y1: Math.max(...picked.map((l) => l.y + l.h)) };
+  };
+  /** Sebar: equal gaps between three or more picked layers, the outer two staying where they are. */
+  function distribute(axis: "x" | "y") {
+    const free = picked.filter((l) => !l.locked);
+    if (free.length < 3) return;
+    const [pos, len] = axis === "x" ? (["x", "w"] as const) : (["y", "h"] as const);
+    const sorted = [...free].sort((a, b) => a[pos] - b[pos]);
+    const first = sorted[0], last = sorted[sorted.length - 1];
+    const gap = (last[pos] + last[len] - first[pos] - sorted.reduce((sum, l) => sum + l[len], 0)) / (sorted.length - 1);
+    let at = first[pos];
+    for (const l of sorted) { l[pos] = Math.round(at); at += l[len] + gap; }
     commit();
   }
   function reorder(dir: "up" | "down" | "front" | "back") {
@@ -277,6 +434,21 @@
     commit();
   }
   function alignTo(where: string) {
+    if (picked.length > 1) {
+      // Several layers line up with each other (their common edge or centre), as in Figma and Canva.
+      const box = pickedBox();
+      for (const l of picked) {
+        if (l.locked) continue;
+        if (where === "left") l.x = box.x0;
+        if (where === "hcenter") l.x = Math.round((box.x0 + box.x1 - l.w) / 2);
+        if (where === "right") l.x = box.x1 - l.w;
+        if (where === "top") l.y = box.y0;
+        if (where === "vcenter") l.y = Math.round((box.y0 + box.y1 - l.h) / 2);
+        if (where === "bottom") l.y = box.y1 - l.h;
+      }
+      commit();
+      return;
+    }
     if (!sel || sel.locked) return;
     if (where === "left") sel.x = 0;
     if (where === "hcenter") sel.x = Math.round((size.width - sel.w) / 2);
@@ -288,12 +460,8 @@
   }
   function setFormat(format: LayerFormat) {
     if (format === doc.format) return;
-    const from = layerDocSize(doc).height, to = LAYER_FORMATS[format].height, k = to / from;
-    for (const l of layerDocPages(doc).flatMap((p) => p.layers)) {
-      l.y = Math.round(l.y * k);
-      if (l.type === "image" && l.h > from * .5) l.h = Math.round(l.h * k);
-    }
-    doc.format = format;
+    // What spans the canvas stretches with it; the rest keeps its place against the nearest edge (resizeLayerDoc).
+    doc = resizeLayerDoc($state.snapshot(doc) as LayerDoc, format);
     panX = panY = 0;
     commit();
   }
@@ -324,6 +492,52 @@
     if (pageId) { const target = doc.pages?.find((p) => p.id === pageId); if (target) target.name = name; }
     else doc.name = name;
     commitSoon();
+  }
+
+  // ---- Gambar tetap: a picture of the design's own (a sticker, an ornament), from an upload or Pustaka
+  let pictureOpen = $state(false);
+  /** The picker adds a new picture, or swaps the file of the picked one. */
+  let pictureFor: "add" | "swap" = $state("add");
+  function openPicture(mode: "add" | "swap") { pictureFor = mode; pictureOpen = true; }
+  function placePicture(image: SizedDesignImage) {
+    if (pictureFor === "swap" && sel?.type === "picture") { sel.src = image.src; commit(); return; }
+    // Its own proportions, 600 px on the long side at most; the handles take it from there.
+    const k = Math.min(1, 600 / Math.max(image.width, image.height, 1));
+    add("picture", { src: image.src, name: designNameFromFile(image.name).slice(0, 60), w: Math.max(1, Math.round(image.width * k)), h: Math.max(1, Math.round(image.height * k)) });
+  }
+  const takeUpload = async (file: File) => placePicture(await sized(await uploadDesignImage(file)));
+  const takeLibrary = async (image: { id: string }) => placePicture(await sized(await designImageFromLibrary(image.id)));
+  /** The picked picture fills the canvas behind everything, locked: the page's wallpaper. */
+  function asBackground() {
+    if (!sel || sel.type !== "picture") return;
+    Object.assign(sel, { x: 0, y: 0, w: size.width, h: size.height, rot: 0, fit: "cover", shape: "", radius: 0, shadow: 0, locked: true });
+    const [l] = page.layers.splice(page.layers.findIndex((other) => other.id === selId), 1);
+    page.layers.unshift(l);
+    commit();
+  }
+
+  // ---- Impor desain: finished pictures (an export from Canva or Figma) become the pages' locked backgrounds
+  let importInput: HTMLInputElement | undefined = $state();
+  let importing = $state(false);
+  async function importDesign(files: File[]) {
+    if (!files.length || importing) return;
+    importing = true;
+    try {
+      const images = await uploadDesignImages(files.slice(0, MAX_LAYER_PAGES));
+      doc = layerDocFromImages(images);
+      pageId = "";
+      selId = null;
+      extraIds = [];
+      panX = panY = 0; zoom = 1;
+      commit();
+      if (!name.trim() || name === "Template baru") name = designNameFromFile(files[0].name);
+      leftTab = "add";
+      toast.success(files.length > MAX_LAYER_PAGES ? `${MAX_LAYER_PAGES} file pertama masuk sebagai halaman. Tambahkan Judul, Foto, atau Logo di atasnya.` : "Desain masuk sebagai latar terkunci. Tambahkan Judul, Foto, atau Logo di atasnya.");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Desain belum bisa diimpor. Coba lagi.");
+    } finally {
+      importing = false;
+    }
   }
 
   let presetConfirm: string | null = $state(null);
@@ -368,19 +582,32 @@
     const typing = target.closest("input, textarea, select, [contenteditable]");
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
+    // The picture picker is a dialog over the builder: its keys are its own.
+    if (pictureOpen) return;
     if (mod && key === "s") { e.preventDefault(); void save(); return; }
     if (typing) return;
     if (mod && key === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && key === "y") { e.preventDefault(); redo(); return; }
     if (mod && key === "d") { e.preventDefault(); duplicate(); return; }
-    if (e.key === "Escape") { selId = null; return; }
+    if (mod && key === "c") { if (copy()) e.preventDefault(); return; }
+    if (mod && key === "x") { if (picked.length) { e.preventDefault(); cut(); } return; }
+    if (mod && key === "v") { e.preventDefault(); paste(); return; }
+    if (mod && key === "a") { e.preventDefault(); const all = page.layers.filter((l) => !l.hidden && !l.locked); selId = all[all.length - 1]?.id ?? null; extraIds = all.slice(0, -1).map((l) => l.id); return; }
+    if (e.key === "Escape") { selId = null; extraIds = []; return; }
     if (!sel) return;
+    if (e.key === "Enter" && sel.type === "text" && picked.length === 1 && !target.closest("button, a, summary, [role='tab']")) { e.preventDefault(); void startEdit(sel); return; }
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); return; }
     if (e.key === "]") { reorder(mod ? "front" : "up"); return; }
     if (e.key === "[") { reorder(mod ? "back" : "down"); return; }
     const step = e.shiftKey ? 10 : 1;
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (moves[e.key] && !sel.locked) { e.preventDefault(); sel.x += moves[e.key][0]; sel.y += moves[e.key][1]; commitSoon(); }
+    if (moves[e.key]) {
+      const free = picked.filter((l) => !l.locked);
+      if (!free.length) return;
+      e.preventDefault();
+      for (const l of free) { l.x += moves[e.key][0]; l.y += moves[e.key][1]; }
+      commitSoon();
+    }
   }
   function onBeforeUnload(e: BeforeUnloadEvent) { if (dirty) e.preventDefault(); }
 
@@ -388,12 +615,19 @@
   let leftTab: "add" | "layers" | "data" = $state("add");
   const FONT_CHOICES = LAYER_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }));
   const WEIGHTS = [[400, "Regular"], [500, "Medium"], [600, "Semibold"], [700, "Bold"], [800, "Extra bold"], [900, "Black"]] as const;
-  const TOOLS: Array<{ group: string; items: Array<{ label: string; icon: string; type: LayerType; over?: Partial<Layer> }> }> = [
+  /** `cut`: the tile shows that shape instead of an icon. */
+  /** `pick`: the tile opens the picture picker first (Gambar tetap needs a file). */
+  const TOOLS: Array<{ group: string; items: Array<{ label: string; icon: string; type: LayerType; over?: Partial<Layer>; cut?: string; pick?: boolean }> }> = [
     { group: "Bentuk", items: [
       { label: "Kotak", icon: "card", type: "rect" },
-      { label: "Kaca", icon: "sparkles", type: "glass" },
       { label: "Lingkaran", icon: "safe-zone", type: "ellipse", over: { fill: "#FFFFFF" } },
       { label: "Garis", icon: "minus", type: "line" },
+      { label: "Segitiga", icon: "card", type: "rect", cut: LAYER_CUTS.triangle, over: { name: "Segitiga", shape: "triangle", w: 320, h: 300, radius: 0 } },
+      { label: "Bintang", icon: "card", type: "rect", cut: LAYER_CUTS.star, over: { name: "Bintang", shape: "star", w: 320, h: 320, radius: 0 } },
+      { label: "Panah", icon: "card", type: "rect", cut: LAYER_CUTS.arrow, over: { name: "Panah", shape: "arrow", w: 360, h: 220, radius: 0, fill: "#111111" } },
+      { label: "Kaca", icon: "sparkles", type: "glass" },
+      // The scrim under a title: dark at the bottom, gone toward the top.
+      { label: "Gradasi", icon: "card", type: "rect", cut: "inset(0)", over: { name: "Gradasi gelap", w: 1080, h: 640, radius: 0, fill: "#000000", fill2: "transparent", grad: "linear", gradAngle: 0 } },
     ] },
     { group: "Teks", items: [
       { label: "Judul", icon: "pen", type: "text", over: { bind: "title", w: 940, h: 260, autoFit: true } },
@@ -404,18 +638,28 @@
     ] },
     { group: "Media & brand", items: [
       { label: "Foto", icon: "image", type: "image", over: { w: 700, h: 700 } },
+      { label: "Foto bulat", icon: "safe-zone", type: "image", over: { name: "Foto bulat", w: 520, h: 520, radius: 999 } },
       { label: "Video", icon: "film", type: "video", over: { w: 1080, h: 1080 } },
       { label: "Latar buram", icon: "image", type: "backdrop" },
+      { label: "Gambar tetap", icon: "sticker", type: "picture", pick: true },
       { label: "Logo", icon: "stamp", type: "logo" },
       { label: "Footer", icon: "panel-bottom", type: "footer" },
     ] },
   ];
+  /** The icon set, a first row until "Semua ikon" is opened. */
+  const ICON_CHOICES = Object.entries(LAYER_ICONS).map(([id, icon]) => ({ id, label: icon.label, svg: layerIconSvg(id, "currentColor", "none", 2) }));
+  let allIcons = $state(false);
+  const ICON_WEIGHTS = [[300, "Tipis"], [400, "Sedang"], [600, "Tebal"]] as const;
+  /** The cuts a photo can take (Bingkai): the clip paths, not the speech bubbles. */
+  const FRAME_CHOICES = Object.keys(LAYER_CUTS).map((id) => [id, LAYER_SHAPES[id as keyof typeof LAYER_SHAPES]] as const);
   const layersTopFirst = $derived([...page.layers].reverse());
   const shownSize = $derived(sel ? fit.sizes[sel.id] : undefined);
   const overflowing = $derived(sel ? fit.over.includes(sel.id) : false);
 </script>
 
 <svelte:window onmessage={onMessage} onkeydown={onKey} onbeforeunload={onBeforeUnload} />
+<!-- eslint-disable-next-line svelte/no-at-html-tags -- @font-face rules of the engine's own document -->
+<svelte:head>{@html `<style id="builder-faces">${pageFaces}</style>`}</svelte:head>
 
 <div class="builder">
   <p class="builder-mobile-warn" role="note"><Icon name="monitor" size={16} />Template builder belum dioptimalkan untuk tampilan mobile. Buka di desktop untuk hasil terbaik.</p>
@@ -454,14 +698,32 @@
               <h3 class="builder-label">{group.group}</h3>
               <div class="tools">
                 {#each group.items as item (item.label)}
-                  <button type="button" class="tool" onclick={() => add(item.type, item.over)}><Icon name={item.icon} size={20} />{item.label}</button>
+                  <button type="button" class="tool" onclick={() => (item.pick ? openPicture("add") : add(item.type, item.over))}>{#if item.cut}<span class="tool__cut" class:tool__cut--fade={item.over?.grad} style:clip-path={item.cut} aria-hidden="true"></span>{:else}<Icon name={item.icon} size={20} />{/if}{item.label}</button>
                 {/each}
               </div>
             </section>
+            {#if group.group === "Bentuk"}
+              <section class="grid gap-2">
+                <h3 class="builder-label">Ikon</h3>
+                <div class="glyphs" data-testid="icon-tools">
+                  {#each allIcons ? ICON_CHOICES : ICON_CHOICES.slice(0, 12) as icon (icon.id)}
+                    <!-- eslint-disable-next-line svelte/no-at-html-tags -- the engine's own icon set -->
+                    <button type="button" class="glyph" title={icon.label} aria-label={`Tambah ikon ${icon.label}`} onclick={() => add("icon", { icon: icon.id, name: icon.label })}>{@html icon.svg}</button>
+                  {/each}
+                </div>
+                <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "justify-self-start" })} aria-expanded={allIcons} onclick={() => (allIcons = !allIcons)}>{allIcons ? "Lebih sedikit" : `Semua ikon (${ICON_CHOICES.length})`}</button>
+              </section>
+            {/if}
           {/each}
           {#if !ownCopy}
           <section class="grid gap-2">
             <h3 class="builder-label">Mulai dari</h3>
+            <button type="button" class="preset" data-testid="import-design" disabled={importing} onclick={() => importInput?.click()}>
+              <strong>{#if importing}<span class={ui.spinnerSm}></span>Mengimpor…{:else}Desain dari Canva / Figma{/if}</strong>
+              <small>Pilih file PNG atau JPG hasil ekspor. Tiap file jadi satu halaman dengan latar terkunci, menggantikan desain ini.</small>
+            </button>
+            <input bind:this={importInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" multiple accept={DESIGN_IMAGE_ACCEPT}
+              onchange={(e) => { const files = Array.from(e.currentTarget.files || []); e.currentTarget.value = ""; void importDesign(files); }} />
             {#each LAYER_PRESETS as preset (preset.name)}
               <button type="button" class="preset" onclick={() => loadPreset(preset.name)}>
                 <strong>{preset.name}</strong>
@@ -475,8 +737,8 @@
           <ul class="layers">
             {#each layersTopFirst as l (l.id)}
               <li>
-                <div class="layer" class:is-hidden={l.hidden} aria-current={l.id === selId ? "true" : undefined}>
-                  <button type="button" class="layer__pick" onclick={() => (selId = l.id)}>
+                <div class="layer" class:is-hidden={l.hidden} class:is-picked={extraIds.includes(l.id)} aria-current={l.id === selId ? "true" : undefined}>
+                  <button type="button" class="layer__pick" onclick={(e) => pick(l.id, e.shiftKey)}>
                     <span class="layer__name">{l.name}</span>
                     <small>{l.type === "text" && l.bind ? `Terikat: ${TEXT_BINDINGS[l.bind].toLowerCase()}` : l.type === "image" ? MEDIA_BINDINGS[l.media] : LAYER_NAMES[l.type]}</small>
                   </button>
@@ -527,9 +789,12 @@
             <div class="hit" class:is-over={fit.over.includes(l.id)} data-hit={l.id} style:left={`${l.x * scale}px`} style:top={`${l.y * scale}px`} style:width={`${l.w * scale}px`} style:height={`${l.h * scale}px`} style:transform={`rotate(${l.rot}deg)`}></div>
           {/if}
         {/each}
+        {#each picked as l (l.id)}
+          {#if l.id !== selId && !l.hidden}<div class="sel sel--also" class:is-locked={l.locked} style:left={`${l.x * scale}px`} style:top={`${l.y * scale}px`} style:width={`${l.w * scale}px`} style:height={`${l.h * scale}px`} style:transform={`rotate(${l.rot}deg)`}></div>{/if}
+        {/each}
         {#if sel && !sel.hidden}
           <div class="sel" class:is-locked={sel.locked} style:left={`${sel.x * scale}px`} style:top={`${sel.y * scale}px`} style:width={`${sel.w * scale}px`} style:height={`${sel.h * scale}px`} style:transform={`rotate(${sel.rot}deg)`}>
-            {#if !sel.locked}
+            {#if !sel.locked && picked.length === 1}
               {#each HANDLES as [dir, hx, hy] (dir)}
                 {#if !(sel.type === "line" && (dir === "n" || dir === "s"))}
                   <div class="h" data-handle={dir} data-dir={dir} style:left={`${hx}%`} style:top={`${hy}%`}></div>
@@ -538,6 +803,16 @@
               <div class="h h--rot" data-handle="rot" title="Putar"></div>
             {/if}
             {#if drag && drag.mode !== "pan"}<span class="sel__size">{drag.mode === "rot" ? `${Math.round(sel.rot)}°` : `${Math.round(sel.w)} × ${Math.round(sel.h)}`}</span>{/if}
+          </div>
+        {/if}
+        {#if editing}
+          <!-- Typing in place: the layer's own box, font and size; the frame under it draws everything but these letters. -->
+          <div class="edit" data-inline-edit style:left={`${editing.x * scale}px`} style:top={`${editing.y * scale}px`} style:width={`${editing.w * scale}px`} style:height={`${editing.h * scale}px`} style:transform={`rotate(${editing.rot}deg)`} style:padding={`${editing.pad * scale}px`} style:justify-content={editing.valign === "center" ? "center" : editing.valign === "bottom" ? "flex-end" : "flex-start"}>
+            <textarea bind:this={editField} rows="1" spellcheck="false" aria-label={`Teks ${editing.name}`} maxlength={editSource === "layer" ? 500 : undefined} value={editText}
+              oninput={(e) => typeEdit(e.currentTarget.value)} onkeydown={onEditKey} onblur={endEdit}
+              style:font-family={fontStackIn(LAYER_FONT_OPTIONS, editing.font)} style:font-size={`${editSize * scale}px`} style:font-weight={editing.weight} style:color={editing.color} style:text-align={editing.align}
+              style:line-height={editing.lh} style:letter-spacing={`${editing.ls * scale}px`} style:text-transform={editing.upper ? "uppercase" : "none"}></textarea>
+            {#if editSource === "sample"}<span class="edit__note">Data contoh · tidak ikut tersimpan</span>{/if}
           </div>
         {/if}
         {#each guides as g, i (i)}
@@ -578,8 +853,29 @@
           <div class="note-card">
             <strong>Cara pakai</strong>
             <p>Tambah elemen dari kolom kiri, lalu geser di kanvas. Judul, Kategori, Sumber, Ringkasan, dan Foto terikat ke konten: saat template dipakai, isinya terisi dari konten dan gambarnya.</p>
-            <p><kbd>Shift</kbd> menjaga rasio · <kbd>Alt</kbd> mematikan snap · <kbd>Ctrl D</kbd> duplikat · <kbd>Delete</kbd> hapus · panah menggeser 1 px (Shift 10 px).</p>
+            <p>Klik dua kali pada teks (atau <kbd>Enter</kbd>) untuk mengetik langsung di kanvas; <kbd>Esc</kbd> selesai. <kbd>Shift</kbd> menjaga rasio · <kbd>Alt</kbd> mematikan snap · <kbd>Ctrl D</kbd> duplikat · <kbd>Ctrl C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> salin, potong, tempel (juga antar halaman dan template) · <kbd>Shift</kbd>+klik pilih beberapa · <kbd>Ctrl A</kbd> pilih semua · <kbd>Delete</kbd> hapus · panah menggeser 1 px (Shift 10 px).</p>
           </div>
+        {:else if picked.length > 1}
+          <p class="text-sm font-semibold" data-testid="multi-count">{picked.length} elemen dipilih</p>
+          <p class={ui.hint}>Geser salah satunya untuk memindahkan semuanya. Shift+klik menambah atau mengeluarkan elemen.</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={duplicate}>Duplikat</button>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => copy()}>Salin</button>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "text-destructive" })} onclick={remove}>Hapus</button>
+          </div>
+          <section class="grid gap-2" aria-label="Ratakan elemen terpilih">
+            <span class={ui.hint}>Ratakan satu sama lain</span>
+            <div class="grid3">
+              {#each [["left", "Kiri"], ["hcenter", "Tengah"], ["right", "Kanan"], ["top", "Atas"], ["vcenter", "Tengah"], ["bottom", "Bawah"]] as [k, label] (k)}
+                <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} title={`Ratakan ${label.toLowerCase()} elemen terpilih`} onclick={() => alignTo(k)}>{label}</button>
+              {/each}
+            </div>
+            <span class={ui.hint}>Sebar dengan jarak sama (tiga elemen atau lebih)</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={picked.length < 3} onclick={() => distribute("x")}>Mendatar</button>
+              <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={picked.length < 3} onclick={() => distribute("y")}>Menurun</button>
+            </div>
+          </section>
         {:else}
           <input class={cn(ui.input, "font-semibold")} aria-label="Nama layer" value={sel.name} oninput={(e) => set("name", e.currentTarget.value)} />
           <div class="flex flex-wrap gap-1.5">
@@ -619,6 +915,13 @@
                   <button type="button" aria-pressed={sel.fit === "contain"} onclick={() => { set("fit", "contain"); commit(); }}>Utuh</button>
                 </div>
               </div>
+              <label class="field">Bingkai
+                <select class={ui.select} value={sel.shape in LAYER_CUTS ? sel.shape : ""} onchange={(e) => { set("shape", e.currentTarget.value as Layer["shape"]); commit(); }}>
+                  <option value="">Kotak (atur dengan Sudut)</option>
+                  {#each FRAME_CHOICES as [id, label] (id)}<option value={id}>{label}</option>{/each}
+                </select>
+              </label>
+              {#if sel.shape in LAYER_CUTS}<p class={ui.hint}>Foto dipotong mengikuti bentuk ini. Bingkai berbentuk tidak memakai garis tepi dan bayangan.</p>{/if}
               <p class={ui.hint}>Titik fokus foto diatur per konten di editor. Nilai di bawah jadi bawaan.</p>
               <label class="field"><span class="field__row">Fokus horizontal<output>{sel.fx}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fx} oninput={(e) => set("fx", numberValue(e))} /></label>
               <label class="field"><span class="field__row">Fokus vertikal<output>{sel.fy}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fy} oninput={(e) => set("fy", numberValue(e))} /></label>
@@ -658,6 +961,53 @@
               <label class="field"><span class="field__row">Buram<output>{sel.blur}px</output></span><input type="range" class={ui.range} min="0" max="120" step="2" value={sel.blur} oninput={(e) => set("blur", numberValue(e))} /></label>
               <label class="field"><span class="field__row">Gelapkan<output>{Math.round(sel.dim * 100)}%</output></span><input type="range" class={ui.range} min="0" max="0.8" step="0.05" value={sel.dim} oninput={(e) => set("dim", numberValue(e))} /></label>
             </section>
+          {:else if sel.type === "picture"}
+            <section class="grid gap-3">
+              <h3 class="builder-label">Gambar tetap</h3>
+              <p class="bindchip"><Icon name="sticker" size={13} />Sama di setiap konten</p>
+              {#if sel.src}<img class="picthumb" src={designImageUrl(sel.src)} alt="" />{:else}<p class={ui.hint}>Gambarnya belum dipilih.</p>{/if}
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => openPicture("swap")}><Icon name="refresh" size={14} />Ganti gambar</button>
+                <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={asBackground}><Icon name="maximize" size={14} />Jadikan latar</button>
+              </div>
+              <p class={ui.hint}>Jadikan latar: memenuhi kanvas, pindah ke paling belakang, lalu dikunci. Buka kuncinya di tab Layer.</p>
+              <div class="field">Framing
+                <div class="seg" role="group" aria-label="Framing">
+                  <button type="button" aria-pressed={sel.fit === "contain"} onclick={() => { set("fit", "contain"); commit(); }}>Utuh</button>
+                  <button type="button" aria-pressed={sel.fit === "cover"} onclick={() => { set("fit", "cover"); commit(); }}>Isi penuh</button>
+                </div>
+              </div>
+              <label class="field">Bingkai
+                <select class={ui.select} value={sel.shape in LAYER_CUTS ? sel.shape : ""} onchange={(e) => { set("shape", e.currentTarget.value as Layer["shape"]); commit(); }}>
+                  <option value="">Tanpa bingkai (atur dengan Sudut)</option>
+                  {#each FRAME_CHOICES as [id, label] (id)}<option value={id}>{label}</option>{/each}
+                </select>
+              </label>
+              {#if sel.fit === "cover"}
+                <label class="field"><span class="field__row">Fokus horizontal<output>{sel.fx}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fx} oninput={(e) => set("fx", numberValue(e))} /></label>
+                <label class="field"><span class="field__row">Fokus vertikal<output>{sel.fy}%</output></span><input type="range" class={ui.range} min="0" max="100" value={sel.fy} oninput={(e) => set("fy", numberValue(e))} /></label>
+              {/if}
+            </section>
+          {:else if sel.type === "icon"}
+            <section class="grid gap-3">
+              <h3 class="builder-label">Ikon</h3>
+              <div class="glyphs" role="group" aria-label="Pilih ikon">
+                {#each ICON_CHOICES as icon (icon.id)}
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -- the engine's own icon set -->
+                  <button type="button" class="glyph" title={icon.label} aria-label={icon.label} aria-pressed={sel.icon === icon.id} onclick={() => { set("icon", icon.id); commit(); }}>{@html icon.svg}</button>
+                {/each}
+              </div>
+              <label class="field">Warna garis
+                <span class="colorrow"><input type="color" class={ui.color} value={sel.color.slice(0, 7)} oninput={(e) => set("color", e.currentTarget.value)} /><input class={ui.input} value={sel.color} onchange={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.currentTarget.value)) set("color", e.currentTarget.value); }} /></span>
+              </label>
+              <div class="field">Ketebalan garis
+                <div class="seg" role="group" aria-label="Ketebalan garis">
+                  {#each ICON_WEIGHTS as [w, label] (w)}
+                    <button type="button" aria-pressed={sel.weight === w} onclick={() => { set("weight", w); commit(); }}>{label}</button>
+                  {/each}
+                </div>
+              </div>
+            </section>
           {:else if sel.type === "badge"}
             <p class="bindchip"><Icon name="link" size={13} />Terikat ke kategori. Setiap kategori yang dipisah koma jadi badge sendiri.</p>
           {:else if sel.type === "logo"}
@@ -678,7 +1028,7 @@
               <h3 class="builder-label">Huruf</h3>
               <label class="field">Font
                 <select class={ui.select} value={sel.font} onchange={(e) => { set("font", e.currentTarget.value); commit(); }}>
-                  {#each FONT_CHOICES as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
+                  {#each FONT_CHOICES as f (f.id)}<option value={f.id}>{f.label}</option>{/each}<WorkspaceFontOptions />
                 </select>
               </label>
               <div class="grid2">
@@ -745,8 +1095,8 @@
 
           <section class="grid gap-3">
             <h3 class="builder-label">Tampilan</h3>
-            {#if ["rect", "ellipse", "line", "image", "text", "badge", "video", "glass", "backdrop"].includes(sel.type)}
-              <label class="field">{sel.type === "glass" ? "Warna kaca" : sel.type === "backdrop" ? "Warna saat kosong" : sel.type === "badge" ? "Warna badge" : sel.type === "text" ? "Latar teks" : sel.type === "image" || sel.type === "video" ? "Warna saat kosong" : "Isi warna"}
+            {#if ["rect", "ellipse", "line", "image", "text", "badge", "video", "glass", "backdrop", "icon"].includes(sel.type)}
+              <label class="field">{sel.type === "icon" ? "Isi ikon" : sel.type === "glass" ? "Warna kaca" : sel.type === "backdrop" ? "Warna saat kosong" : sel.type === "badge" ? "Warna badge" : sel.type === "text" ? "Latar teks" : sel.type === "image" || sel.type === "video" ? "Warna saat kosong" : "Isi warna"}
                 <span class="colorrow">
                   <input type="color" class={ui.color} value={sel.fill === "transparent" ? "#ffffff" : sel.fill.slice(0, 7)} oninput={(e) => set("fill", e.currentTarget.value)} />
                   <input class={ui.input} value={sel.fill} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v === "transparent" || /^#[0-9a-f]{6}$/i.test(v)) set("fill", v); }} />
@@ -754,8 +1104,27 @@
               </label>
               {#if sel.fill !== "transparent" && sel.type !== "glass" && sel.type !== "backdrop"}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "justify-self-start" })} onclick={() => { set("fill", "transparent"); commit(); }}>Tanpa warna</button>{/if}
             {/if}
-            {#if ["rect", "image", "text", "badge", "line", "video", "glass"].includes(sel.type)}
-              <label class="field"><span class="field__row">Sudut<output>{sel.radius}px</output></span><input type="range" class={ui.range} min="0" max={sel.type === "image" || sel.type === "video" ? 999 : 200} value={sel.radius} oninput={(e) => set("radius", numberValue(e))} /></label>
+            {#if ["rect", "ellipse", "text"].includes(sel.type) && sel.fill !== "transparent"}
+              <label class="field">Gradasi
+                <select class={ui.select} value={sel.grad} onchange={(e) => { set("grad", e.currentTarget.value as Layer["grad"]); commit(); }}>
+                  {#each Object.entries(LAYER_GRADIENTS) as [id, label] (id)}<option value={id}>{label}</option>{/each}
+                </select>
+              </label>
+              {#if sel.grad}
+                {#if sel.fill2 !== "transparent"}
+                  <label class="field">Warna kedua
+                    <span class="colorrow"><input type="color" class={ui.color} value={sel.fill2.slice(0, 7)} oninput={(e) => set("fill2", e.currentTarget.value)} /><input class={ui.input} value={sel.fill2} onchange={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.currentTarget.value)) set("fill2", e.currentTarget.value); }} /></span>
+                  </label>
+                {/if}
+                <label class="check">Memudar ke transparan<input type="checkbox" role="switch" class={ui.switch} checked={sel.fill2 === "transparent"} onchange={(e) => { set("fill2", e.currentTarget.checked ? "transparent" : "#FFFFFF"); commit(); }} /></label>
+                {#if sel.grad === "linear"}
+                  <label class="field"><span class="field__row">Arah<output>{sel.gradAngle}°</output></span><input type="range" class={ui.range} min="0" max="360" step="15" value={sel.gradAngle} oninput={(e) => set("gradAngle", numberValue(e))} /></label>
+                  <p class={ui.hint}>0° dari bawah ke atas, 90° dari kiri ke kanan, 180° dari atas ke bawah.</p>
+                {/if}
+              {/if}
+            {/if}
+            {#if ["rect", "image", "text", "badge", "line", "video", "glass", "picture"].includes(sel.type)}
+              <label class="field"><span class="field__row">Sudut<output>{sel.radius}px</output></span><input type="range" class={ui.range} min="0" max={sel.type === "image" || sel.type === "video" || sel.type === "picture" ? 999 : 200} value={sel.radius} oninput={(e) => set("radius", numberValue(e))} /></label>
             {/if}
             {#if sel.type === "text"}
               <label class="field"><span class="field__row">Padding<output>{sel.pad}px</output></span><input type="range" class={ui.range} min="0" max="120" step="2" value={sel.pad} oninput={(e) => set("pad", numberValue(e))} /></label>
@@ -783,6 +1152,9 @@
                 </span>
               </label>
               <label class="check">Tepi warna (gaya layar video)<input type="checkbox" role="switch" class={ui.switch} checked={sel.pattern === "chroma"} onchange={(e) => { set("pattern", e.currentTarget.checked ? "chroma" : ""); commit(); }} /></label>
+            {/if}
+            {#if sel.type === "icon" || sel.type === "picture"}
+              <label class="field"><span class="field__row">Bayangan<output>{sel.shadow}px</output></span><input type="range" class={ui.range} min="0" max="80" value={sel.shadow} oninput={(e) => set("shadow", numberValue(e))} /></label>
             {/if}
             {#if sel.type === "glass"}
               <label class="field"><span class="field__row">Bayangan<output>{sel.shadow}px</output></span><input type="range" class={ui.range} min="0" max="120" value={sel.shadow} oninput={(e) => set("shadow", numberValue(e))} /></label>
@@ -825,6 +1197,10 @@
   </div>
 </div>
 
+<ImagePicker bind:open={pictureOpen} title={pictureFor === "swap" ? "Ganti gambar" : "Gambar tetap"}
+  description="Stiker, ornamen, atau desain lama: gambar ini sama di setiap konten yang memakai desain. Unggahan baru ikut tersimpan di Pustaka."
+  images={[]} onPick={() => {}} onUpload={takeUpload} library={{ use: takeLibrary }} libraryOnly accept={DESIGN_IMAGE_ACCEPT} />
+
 <style>
   /* Desktop: the whole window (the layout drops the sidebar on this route). */
   .builder { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 34rem; background: var(--card); overflow: hidden; }
@@ -848,14 +1224,25 @@
   .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
   .tool { display: grid; justify-items: center; gap: .3rem; padding: .6rem .25rem .5rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--card); color: var(--foreground); font-size: .75rem; font-weight: 600; cursor: pointer; }
   .tool:hover { border-color: var(--foreground); }
+  .tool__cut { display: block; width: 20px; height: 20px; background: currentColor; }
+  .tool__cut--fade { border-radius: 3px; background: linear-gradient(0deg, currentColor, transparent); }
+  .glyphs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; }
+  .glyph { display: grid; place-items: center; aspect-ratio: 1; padding: 22%; border: 1px solid var(--border); border-radius: .5rem; background: var(--card); color: var(--foreground); cursor: pointer; }
+  .glyph:hover, .glyph[aria-pressed="true"] { border-color: var(--foreground); }
+  .glyph[aria-pressed="true"] { background: var(--muted); }
   .preset { display: grid; gap: .1rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
   .preset:hover { border-color: var(--foreground); }
+  .preset:disabled { cursor: progress; opacity: .7; }
+  .preset strong { display: flex; align-items: center; gap: .4rem; }
+  /* The picked picture on a checkerboard, so a see-through sticker shows its outline. */
+  .picthumb { width: 100%; max-height: 9rem; object-fit: contain; border: 1px solid var(--border); border-radius: .5rem; background: repeating-conic-gradient(var(--muted) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
   .preset strong { font-size: .8125rem; }
   .preset small { color: var(--muted-foreground); font-size: .75rem; }
   .layers { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .layer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px; border-radius: .5rem; }
   .layer:hover, .layer[aria-current="true"] { background: var(--muted); }
   .layer[aria-current="true"] { box-shadow: inset 2px 0 0 var(--foreground); }
+  .layer.is-picked { background: var(--muted); box-shadow: inset 2px 0 0 color-mix(in oklab, var(--foreground) 45%, transparent); }
   .layer.is-hidden .layer__pick { opacity: .45; }
   .layer__pick { display: grid; min-width: 0; padding: .4rem .5rem; border: 0; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
   .layer__name { overflow: hidden; font-size: .8125rem; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
@@ -892,6 +1279,7 @@
   .hit.is-over { outline: 2px dashed var(--destructive); outline-offset: -2px; }
   .sel { position: absolute; border: 1.5px solid #2563eb; pointer-events: none; transform-origin: 50% 50%; }
   .sel.is-locked { border-style: dashed; }
+  .sel--also { border-width: 1px; }
   .h { position: absolute; width: 11px; height: 11px; margin: -6px 0 0 -6px; border: 1.5px solid #2563eb; border-radius: 3px; background: #fff; pointer-events: auto; touch-action: none; }
   .h[data-dir="nw"], .h[data-dir="se"] { cursor: nwse-resize; }
   .h[data-dir="ne"], .h[data-dir="sw"] { cursor: nesw-resize; }
@@ -900,6 +1288,9 @@
   .h--rot { left: 50%; top: -26px; border-radius: 50%; cursor: grab; }
   .h--rot::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 14px; background: #2563eb; }
   .sel__size { position: absolute; left: 50%; top: 100%; margin-top: 8px; padding: 2px 7px; border-radius: 6px; background: #2563eb; color: #fff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); }
+  .edit { position: absolute; display: flex; flex-direction: column; outline: 1.5px solid #2563eb; transform-origin: 50% 50%; }
+  .edit textarea { display: block; flex: none; width: 100%; min-height: 1em; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .edit__note { position: absolute; bottom: 100%; left: 0; margin-bottom: 6px; padding: 2px 7px; border-radius: 6px; background: #2563eb; color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; }
   .guide { position: absolute; background: #ff2d87; pointer-events: none; }
   .guide--v { top: -100vh; bottom: -100vh; width: 1px; }
   .guide--h { left: -100vw; right: -100vw; height: 1px; }

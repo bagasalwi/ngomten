@@ -118,7 +118,7 @@ export function adaptiveImageLayoutScript(): string {
 export function adaptiveReelHeadlineScript(): string {
   return `<script>(()=>{const fit=async()=>{const headline=document.querySelector("[data-adaptive-reel-headline]");if(!headline||headline.dataset.autoFit!=="true")return;try{await document.fonts.ready;const canvas=document.querySelector("main");const width=canvas?.clientWidth||1080;const minimum=Math.max(18,width*(Number(headline.dataset.headlineMin)||34)/1080);let size=parseFloat(getComputedStyle(headline).fontSize);for(let i=0;i<48&&headline.scrollHeight>headline.clientHeight+1&&size>minimum;i++){size=Math.max(minimum,size*.94);headline.style.fontSize=size+"px";await new Promise(resolve=>requestAnimationFrame(resolve));}}finally{document.body.dataset.layoutReady="true";}};fit();})();</script>`;
 }
-import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, resolveEmphasisWeight, type EditorialStyleOverrides } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, resolveEmphasisWeight, type EditorialStyleOverrides, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, brandHandleLine, brandLogos, primaryLogoName, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
@@ -185,7 +185,7 @@ export function renderFullImageHtml(input: Pick<EditorialInput, "imageUrl" | "cr
   const crop = (n?: number) => Number.isFinite(Number(n)) ? Math.min(100, Math.max(0, Number(n))) : 50;
   const overlay = ["headline", "credit", "headline-credit"].includes(String(input.overlay)) ? String(input.overlay) : "none";
   const styles = resolveEditorialStyles(input.style, "spotlight");
-  const fontFamily = EDITORIAL_FONT_OPTIONS.find(font => font.id === styles.headline.fontFamily)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const fontFamily = fontStackOf(styles.headline.fontFamily);
   const showHeadline = overlay === "headline" || overlay === "headline-credit";
   const showCredit = overlay === "credit" || overlay === "headline-credit";
   // Optional brand on the photo (off unless the page asks): logos top left, footer at the bottom.
@@ -219,7 +219,7 @@ export function renderEditorialHtml(input: EditorialInput): string {
   const base = white ? 68 : collage ? 66 : reel ? 66 : 59;
   const automaticSize = Math.max(34, Math.min(base, base * Math.sqrt((white ? 155 : reel ? 135 : 120) / Math.max(1, headline.length))));
   const headlineSize = reel && styles.headline.autoFit ? Math.min(styles.headline.fontSize || base, automaticSize) : styles.headline.fontSize || base;
-  const fontFamily = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const fontFamily = (id: string) => fontStackOf(id);
   const cssColor = (value: string) => value || "transparent";
   const textAlign = (value: string) => value || "left";
   const logoPosition = styles.logoPosition === "right" ? "right center" : styles.logoPosition === "center" ? "center center" : "left center";

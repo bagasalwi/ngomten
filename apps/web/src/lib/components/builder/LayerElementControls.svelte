@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import {
     LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerStretchRoom, layersOfTask, logoBacking, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
     type Layer, type LayerDoc,
@@ -147,7 +148,7 @@
           {:else if l.type === "text"}
             <label class="ins-label">Font
               <select class={ui.select} value={l.font} onchange={(e) => patch(l, { font: e.currentTarget.value })}>
-                {#each LAYER_FONT_OPTIONS as font (font.id)}<option value={font.id}>{font.label}</option>{/each}
+                {#each LAYER_FONT_OPTIONS as font (font.id)}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions />
               </select>
             </label>
             <label class="ins-label">

@@ -2,7 +2,7 @@ import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
 import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
-import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { mediaLayoutCss, mediaLayoutMarkup, pageMediaLayout } from "./media-layouts";
@@ -25,7 +25,7 @@ export function renderCinemaImageHtml(input: EditorialInput): string {
   // Editor preview: the media box (and a custom footer) are image slots.
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const style = resolveEditorialStyles(input.style, input.design);
-  const font = (id: string) => EDITORIAL_FONT_OPTIONS.find(f => f.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const font = (id: string) => fontStackOf(id);
   const crop = (v?: number) => Number.isFinite(Number(v)) ? Math.min(100, Math.max(0, Number(v))) : 50;
   const typography = (part: typeof style.headline, fallback: number) => `font-family:${font(part.fontFamily)};font-size:${(part.fontSize || fallback) / 10.8}cqw;font-weight:${part.fontWeight};line-height:${part.lineHeight};letter-spacing:${part.letterSpacing / 10.8}cqw;color:${part.color};text-align:${part.textAlign}`;
   const logoAlign = style.logoPosition === "right" ? "flex-end" : style.logoPosition === "center" ? "center" : "flex-start";

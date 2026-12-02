@@ -96,7 +96,7 @@ function pagePhotos(c: Record<string, any>, images: ImageSlideInput["images"]) {
 
 /** One image slide as a document (a design that picks Space Grotesk, Plus Jakarta Sans or Archivo gets that face embedded). */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
-  return withOptionalFonts(renderSlideDocument(input));
+  return withOptionalFonts(renderSlideDocument(input), (input as { fontOrigin?: string }).fontOrigin);
 }
 
 function renderSlideDocument(input: ImageSlideInput): string {

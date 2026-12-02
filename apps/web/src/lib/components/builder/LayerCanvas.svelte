@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerPreviewTask, patchLayers, type Layer, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYER_FONT_OPTIONS, fontStackIn, layerDocPage, layerDocSize, layerPreviewTask, patchLayers, type Layer, type LayerDoc } from "@mokusocial/template-engine";
   import Icon from "../Icon.svelte";
   import { INLINE_EDIT_EVENT, isInlineTextTask, type InlineEditLook, type InlineEditTarget } from "$lib/inline-edit";
   import { refusalNote, sayOnce } from "$lib/canvas-note";
@@ -122,7 +122,7 @@
       const scale = el.offsetWidth ? rect.width / el.offsetWidth : 1;
       return {
         left: rect.left, top: rect.top, width: rect.width, height: rect.height, fontSize: l.size * scale, lineHeight: l.lh * l.size * scale, letterSpacing: l.ls * scale,
-        fontFamily: LAYER_FONT_OPTIONS.find((font) => font.id === l.font)?.value ?? "inherit", fontWeight: String(l.weight), color: l.color, textAlign: l.align, uppercase: l.upper,
+        fontFamily: fontStackIn(LAYER_FONT_OPTIONS, l.font), fontWeight: String(l.weight), color: l.color, textAlign: l.align, uppercase: l.upper,
       };
     };
     const now = look();

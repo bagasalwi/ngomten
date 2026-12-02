@@ -1,9 +1,14 @@
 import { categoryLabels } from "./category-badges";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { DISPLAY_FONT_OPTIONS, editorialFontCss, EDITORIAL_FONT_OPTIONS, withOptionalFonts } from "./editorial-style";
+import { fontStackIn, isCustomFontId } from "./custom-fonts";
 import { EMPTY_BRAND, brandLogos, brandSocialFooterHtml, type WorkspaceBrand } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import type { TemplateDefinition } from "./index";
+import { DEFAULT_LAYER_ICON, LAYER_ICON_IDS, layerIconSvg } from "./layer-icons";
+import { designImageUrl, isDesignImageKey } from "./design-images";
+export * from "./layer-icons";
+export * from "./design-images";
 
 /**
  * Layer templates: designs people draw in the template builder (/templates/builder) instead of
@@ -46,7 +51,7 @@ export const LAYER_FORMATS = {
   "9:16": { width: 1080, height: 1920, label: "Story 9:16" },
 } as const;
 export type LayerFormat = keyof typeof LAYER_FORMATS;
-export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer", "video", "glass", "backdrop"] as const;
+export const LAYER_TYPES = ["rect", "ellipse", "line", "text", "image", "badge", "logo", "footer", "video", "glass", "backdrop", "icon", "picture"] as const;
 export type LayerType = (typeof LAYER_TYPES)[number];
 /** What a text layer shows: its own text, or a field of the content. */
 export const TEXT_BINDINGS = {
@@ -66,9 +71,19 @@ export type MediaBinding = keyof typeof MEDIA_BINDINGS;
 /** The builder's fonts: the editorial ones and the display faces. */
 export const LAYER_FONT_OPTIONS: ReadonlyArray<{ id: string; label: string; value: string }> = [...EDITORIAL_FONT_OPTIONS, ...DISPLAY_FONT_OPTIONS];
 export const LAYER_FONT_IDS = LAYER_FONT_OPTIONS.map((font) => font.id);
-/** How a box is cut: a comic burst, a torn paper strip, a speech bubble with its tail, a chat bubble. */
-export const LAYER_SHAPES = { "": "Kotak biasa", burst: "Ledakan", torn: "Sobekan kertas", bubble: "Balon kata", "chat-in": "Balon pesan masuk", "chat-out": "Balon pesan keluar" } as const;
+/**
+ * How a box is cut: plain geometry (triangle, diamond, hexagon, star, arrow), a comic burst, a torn
+ * paper strip, a speech bubble with its tail, a chat bubble. The cuts in `LAYER_CUTS` also frame a
+ * photo (Bingkai foto); the bubbles are for boxes only.
+ */
+export const LAYER_SHAPES = {
+  "": "Kotak biasa", triangle: "Segitiga", diamond: "Belah ketupat", hexagon: "Segi enam", star: "Bintang", arrow: "Panah",
+  burst: "Ledakan", torn: "Sobekan kertas", bubble: "Balon kata", "chat-in": "Balon pesan masuk", "chat-out": "Balon pesan keluar",
+} as const;
 export type LayerShape = keyof typeof LAYER_SHAPES;
+/** How a fill runs from its first colour to its second: not at all, along a line, or from the middle out. */
+export const LAYER_GRADIENTS = { "": "Satu warna", linear: "Gradasi lurus", radial: "Gradasi melingkar" } as const;
+export type LayerGradient = keyof typeof LAYER_GRADIENTS;
 /** A drawn surface over the fill (a text takes "chroma" only). */
 export const LAYER_PATTERNS = {
   "": "Polos", halftone: "Titik komik", scanlines: "Garis layar", vignette: "Tepi gelap", tracking: "Gangguan pita", foil: "Foil pelangi", paper: "Serat kertas", bands: "Pita tiga warna", chroma: "Tepi warna (teks)",
@@ -83,6 +98,19 @@ export interface Layer {
   x: number; y: number; w: number; h: number;
   rot: number; opacity: number; hidden: boolean; locked: boolean;
   fill: string; radius: number; stroke: string; strokeW: number; shadow: number;
+  /**
+   * Gradasi (boxes, circles, a text's background): the fill runs from `fill` to `fill2`
+   * ("transparent" fades it out, the scrim over a photo), along `gradAngle` degrees when linear.
+   */
+  grad: LayerGradient; fill2: string; gradAngle: number;
+  /** An icon layer's glyph (`LAYER_ICONS`): lines in `color`, the inside in `fill`, line weight from `weight` (400 = 2 px on the 24 px grid). */
+  icon: string;
+  /**
+   * Gambar tetap (type "picture"): the storage key of a picture of the design's own
+   * (design-images.ts), the same in every content. It takes `fit`, `fx`/`fy`, `radius`, `shape`
+   * (Bingkai) and `shadow`.
+   */
+  src: string;
   // text and badge
   text: string; bind: TextBinding; font: string; size: number; weight: number; color: string; emph: string;
   align: Align; valign: "top" | "center" | "bottom"; lh: number; ls: number; upper: boolean; autoFit: boolean; pad: number;
@@ -145,10 +173,14 @@ export const LAYER_DEFAULTS: Record<LayerType, Partial<Layer>> = {
   glass: { w: 960, h: 420, fill: "#FFFFFF", radius: 64, blur: 46, tint: .2, shadow: 80 },
   // Latar buram: the main photo (in Reels: the video itself) blurred and darkened, as a wallpaper.
   backdrop: { x: 0, y: 0, w: 1080, h: 1920, fill: "#1B1B1F", blur: 60, dim: .25 },
+  icon: { w: 160, h: 160, color: "#111111", weight: 400, icon: DEFAULT_LAYER_ICON },
+  // Gambar tetap: shown whole by default (a sticker keeps its outline).
+  picture: { w: 400, h: 400, fit: "contain" },
 };
 const BASE: Omit<Layer, "id" | "type" | "name"> = {
   x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, hidden: false, locked: false,
   fill: "transparent", radius: 0, stroke: "#000000", strokeW: 0, shadow: 0,
+  grad: "", fill2: "#FFFFFF", gradAngle: 180, icon: "", src: "",
   text: "", bind: "", font: "inter", size: 40, weight: 700, color: "#000000", emph: "#000000",
   align: "left", valign: "top", lh: 1.15, ls: 0, upper: false, autoFit: false, pad: 0, gap: 12, padX: 14,
   media: "image", fit: "cover", fx: 50, fy: 50, variant: "dual",
@@ -156,7 +188,7 @@ const BASE: Omit<Layer, "id" | "type" | "name"> = {
   shape: "", pattern: "", hard: 0, mark: "transparent",
   group: "",
 };
-export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video", glass: "Kaca", backdrop: "Latar buram" };
+export const LAYER_NAMES: Record<LayerType, string> = { rect: "Kotak", ellipse: "Lingkaran", line: "Garis", text: "Teks", image: "Foto", badge: "Kategori", logo: "Logo", footer: "Footer", video: "Video", glass: "Kaca", backdrop: "Latar buram", icon: "Ikon", picture: "Gambar tetap" };
 
 /** A new layer of `type` with its defaults, then `over`. */
 export function makeLayer(type: LayerType, over: Partial<Layer> = {}, id = `l${Math.random().toString(36).slice(2, 9)}`): Layer {
@@ -220,13 +252,16 @@ function normalizeLayers(list: unknown[], height: number, seen: Set<string>): { 
       hidden: item.hidden === true, locked: item.locked === true,
       fill: color(item.fill, d.fill), radius: num(item.radius, d.radius, 0, 2000), stroke: color(item.stroke, d.stroke),
       strokeW: num(item.strokeW, 0, 0, 200), shadow: num(item.shadow, 0, 0, 200),
+      grad: pick(item.grad, Object.keys(LAYER_GRADIENTS) as LayerGradient[], ""), fill2: color(item.fill2, "#FFFFFF"), gradAngle: num(item.gradAngle, 180, 0, 360),
+      icon: type === "icon" ? pick(item.icon, LAYER_ICON_IDS, DEFAULT_LAYER_ICON) : "",
+      src: type === "picture" && isDesignImageKey(item.src) ? item.src : "",
       text: str(item.text, 500), bind: pick(item.bind, Object.keys(TEXT_BINDINGS) as TextBinding[], ""),
-      font: pick(item.font, LAYER_FONT_IDS, "inter"), size: num(item.size, d.size, 6, 600), weight: num(item.weight, d.weight, 100, 900),
+      font: isCustomFontId(item.font) ? item.font : pick(item.font, LAYER_FONT_IDS, "inter"), size: num(item.size, d.size, 6, 600), weight: num(item.weight, d.weight, 100, 900),
       color: color(item.color, d.color), emph: color(item.emph, d.emph),
       align: pick(item.align, ["left", "center", "right"] as const, d.align), valign: pick(item.valign, ["top", "center", "bottom"] as const, "top"),
       lh: num(item.lh, d.lh, .6, 3), ls: num(item.ls, d.ls, -20, 40), upper: item.upper === true, autoFit: item.autoFit === true,
       pad: num(item.pad, 0, 0, 400), gap: num(item.gap, d.gap, 0, 200), padX: num(item.padX, d.padX, 0, 200),
-      media: pick(item.media, Object.keys(MEDIA_BINDINGS) as MediaBinding[], "image"), fit: pick(item.fit, ["cover", "contain"] as const, "cover"),
+      media: pick(item.media, Object.keys(MEDIA_BINDINGS) as MediaBinding[], "image"), fit: pick(item.fit, ["cover", "contain"] as const, d.fit),
       fx: num(item.fx, 50, 0, 100), fy: num(item.fy, 50, 0, 100),
       variant: pick(item.variant, ["dual", "mokultur", "ngobrolin"] as const, "dual"),
       blur: num(item.blur, d.blur, 0, 200), tint: num(item.tint, d.tint, 0, 1), dim: num(item.dim, d.dim, 0, 1),
@@ -264,6 +299,7 @@ export interface LayersRenderInput {
   logoUrl?: string;
   logoAltUrl?: string;
   footerUrl?: string;
+  /** Where the fonts and the design's own pictures (Gambar tetap) load from: empty in the app, the asset origin in the render browsers. */
   fontOrigin?: string;
   imageSlots?: boolean;
   slideId?: string;
@@ -419,6 +455,78 @@ export function scaleLayers(doc: LayerDoc, pageId: unknown, layerIds: Iterable<s
     size: Math.max(6, k(l.size)), radius: k(l.radius), pad: k(l.pad), padX: k(l.padX), gap: k(l.gap), strokeW: k(l.strokeW), hard: k(l.hard), shadow: k(l.shadow),
     ls: +(l.ls * factor).toFixed(2),
   } : l));
+}
+
+/**
+ * The same design on another canvas (4:5, 1:1, 9:16; the width is always 1080 px), for "Buat
+ * ukuran lain" and the builder's canvas switch. What spans the canvas (a wallpaper, a photo or
+ * panel at least half its height) is stretched with it. Everything else stays in clusters (a named
+ * part, or a shape with what sits on it) that keep their place against the nearest edge: the top
+ * third stays near the top, the bottom third near the bottom, the middle in the middle. On a
+ * shorter canvas the clusters also shrink a little (boxes and type together), so less overlaps;
+ * on a taller one they keep their size. It is a first layout to tidy, not a finished one.
+ */
+export function resizeLayerDoc(doc: LayerDoc, format: LayerFormat): LayerDoc {
+  if (!LAYER_FORMATS[format] || format === doc.format) return doc;
+  const { width, height: from } = layerDocSize(doc);
+  const to = LAYER_FORMATS[format].height, k = to / from, s = k < 1 ? Math.sqrt(k) : 1;
+  const stretches = (l: Layer) => l.type === "backdrop" || (["image", "video", "rect", "glass", "picture"].includes(l.type) && l.h >= from * .5);
+  const resize = (layers: Layer[]): Layer[] => {
+    const loose = layers.filter((l) => !stretches(l));
+    // Clusters: layers of one named part, and a layer whose middle lies on another one.
+    const parent = new Map(loose.map((l) => [l.id, l.id]));
+    const root = (id: string): string => { let at = id; while (parent.get(at) !== at) at = parent.get(at)!; return at; };
+    for (const a of loose) for (const b of loose) {
+      if (a === b) continue;
+      const cx = a.x + a.w / 2, cy = a.y + a.h / 2;
+      const on = cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h && b.w * b.h >= a.w * a.h;
+      if (on || (a.group && a.group === b.group)) parent.set(root(a.id), root(b.id));
+    }
+    const clusters = new Map<string, Layer[]>();
+    for (const l of loose) clusters.set(root(l.id), [...(clusters.get(root(l.id)) || []), l]);
+    const placed = new Map<string, Layer>();
+    for (const members of clusters.values()) {
+      const x0 = Math.min(...members.map((l) => l.x)), x1 = Math.max(...members.map((l) => l.x + l.w));
+      const y0 = Math.min(...members.map((l) => l.y)), y1 = Math.max(...members.map((l) => l.y + l.h));
+      const w = (x1 - x0) * s, h = (y1 - y0) * s, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      let top = cy < from / 3 ? y0 * k : cy > (from * 2) / 3 ? to - (from - y1) * k - h : cy * k - h / 2;
+      // What was inside the frame stays inside it.
+      if (y0 >= 0 && y1 <= from && h <= to) top = Math.min(Math.max(top, 0), to - h);
+      const left = cx < width / 3 ? x0 : cx > (width * 2) / 3 ? x1 - w : cx - w / 2;
+      const r = (value: number) => Math.round(value * s);
+      for (const l of members) placed.set(l.id, {
+        ...l, x: Math.round(left + (l.x - x0) * s), y: Math.round(top + (l.y - y0) * s), w: Math.max(1, r(l.w)), h: Math.max(1, r(l.h)),
+        size: Math.max(6, r(l.size)), radius: r(l.radius), pad: r(l.pad), padX: r(l.padX), gap: r(l.gap), strokeW: r(l.strokeW), hard: r(l.hard), shadow: r(l.shadow),
+        ls: +(l.ls * s).toFixed(2),
+      });
+    }
+    return layers.map((l) => placed.get(l.id) ?? { ...l, y: Math.round(l.y * k), h: Math.max(1, Math.round(l.h * k)) });
+  };
+  return { ...doc, format, layers: resize(doc.layers), ...(doc.pages ? { pages: doc.pages.map((page) => ({ ...page, layers: resize(page.layers) })) } : {}) };
+}
+
+/** The canvas closest to a picture's proportions. */
+export function nearestLayerFormat(width: number, height: number): LayerFormat {
+  const ratio = width > 0 && height > 0 ? height / width : 1.25;
+  return (Object.keys(LAYER_FORMATS) as LayerFormat[]).reduce((best, key) => {
+    const off = (format: LayerFormat) => Math.abs(Math.log(LAYER_FORMATS[format].height / LAYER_FORMATS[format].width / ratio));
+    return off(key) < off(best) ? key : best;
+  });
+}
+
+/**
+ * Impor desain: finished pictures (a design exported from Canva or Figma) as a builder design.
+ * Each picture is one page, filling the canvas as a locked Gambar tetap at the back; the canvas is
+ * the one closest to the first picture. Texts and photos that change per content are then added
+ * on top in the builder.
+ */
+export function layerDocFromImages(images: ReadonlyArray<{ src: string; width: number; height: number }>): LayerDoc {
+  const usable = images.filter((image) => isDesignImageKey(image.src)).slice(0, MAX_LAYER_PAGES);
+  const format = usable.length ? nearestLayerFormat(usable[0].width, usable[0].height) : "4:5";
+  const { width, height } = LAYER_FORMATS[format];
+  const pageOf = (image: { src: string }, index: number) => [makeLayer("picture", { name: "Desain impor", src: image.src, x: 0, y: 0, w: width, h: height, fit: "cover", locked: true }, `imp${index + 1}`)];
+  const pages = usable.slice(1).map((image, index) => ({ id: `imp-p${index + 2}`, name: `Halaman ${index + 2}`, background: "#FFFFFF", layers: pageOf(image, index + 1) }));
+  return { version: 1, format, background: "#FFFFFF", layers: usable.length ? pageOf(usable[0], 0) : [], ...(pages.length ? { pages } : {}) };
 }
 
 /** Sets fields on layers of a page (a font, a colour, a pane's blur, hidden). */
@@ -678,7 +786,7 @@ export function reelBoxFilter(box: { x: number; y: number; w: number; h: number;
 
 /** 1080 px canvas units as container widths, so the design scales with its frame. */
 const u = (px: number) => `${+(px / 10.8).toFixed(4)}cqw`;
-const fontStack = (id: string) => LAYER_FONT_OPTIONS.find((font) => font.id === id)?.value || LAYER_FONT_OPTIONS[0].value;
+const fontStack = (id: string) => fontStackIn(LAYER_FONT_OPTIONS, id);
 const flex = (align: string) => (align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start");
 
 /** The text a layer shows for this content. */
@@ -744,8 +852,19 @@ main{position:relative;width:100%;aspect-ratio:${size.width}/${size.height};over
 </style>${imageSlotHead(slots.on)}</head><body><main data-design="layers" data-format="${doc.format}" data-adaptive-frame style="background:${background}">${body}</main>${FIT_SCRIPT}</body></html>`);
 }
 
+/** The cuts drawn with a clip path (percent of the box): boxes and photos take them. */
+export const LAYER_CUTS: Partial<Record<LayerShape, string>> = {
+  triangle: "polygon(50% 0,100% 100%,0 100%)",
+  diamond: "polygon(50% 0,100% 50%,50% 100%,0 50%)",
+  hexagon: "polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)",
+  star: "polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)",
+  arrow: "polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)",
+};
 const BURST_PATH = "polygon(50% 0,59% 14%,73% 5%,76% 21%,93% 18%,88% 34%,100% 42%,89% 53%,98% 66%,83% 70%,84% 87%,68% 83%,61% 98%,50% 86%,39% 98%,32% 83%,16% 87%,17% 70%,2% 66%,11% 53%,0 42%,12% 34%,7% 18%,24% 21%,27% 5%,41% 14%)";
 const TORN_PATH = "polygon(0 4%,4% 0,9% 3%,15% 0,22% 4%,29% 1%,36% 4%,44% 0,52% 3%,60% 0,68% 4%,76% 1%,84% 4%,91% 0,96% 3%,100% 1%,100% 96%,96% 100%,90% 97%,83% 100%,75% 96%,67% 100%,59% 97%,51% 100%,43% 96%,35% 100%,27% 97%,19% 100%,11% 96%,5% 100%,0 97%)";
+
+LAYER_CUTS.burst = BURST_PATH;
+LAYER_CUTS.torn = TORN_PATH;
 
 /** The glass layers as white boxes on black: where ffmpeg puts the blurred video (Reels). */
 function glassMaskHtml(panes: Layer[], size: { width: number; height: number }): string {
@@ -771,7 +890,10 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
   const box = layerBox(l);
   // The surface: the fill, or a pattern drawn over it.
   const surface = (): string | null => {
-    const fill = l.fill === "transparent" ? "transparent" : l.fill;
+    // Gradasi: the second colour joins the first; patterns are drawn over it like over a plain fill.
+    const fill = l.grad && l.fill !== "transparent"
+      ? (l.grad === "radial" ? `radial-gradient(circle at 50% 50%,${l.fill},${l.fill2})` : `linear-gradient(${l.gradAngle}deg,${l.fill},${l.fill2})`)
+      : l.fill;
     switch (l.pattern) {
       case "halftone": return `radial-gradient(circle,rgba(17,17,17,.2) ${u(2.4)},transparent ${u(2.9)}) 0 0/${u(22)} ${u(22)},${fill}`;
       case "scanlines": return `repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 ${u(3)},transparent ${u(3)} ${u(7)}),${fill}`;
@@ -780,7 +902,7 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
       case "foil": return "linear-gradient(135deg,#FFE86A,#FF9BD2 22%,#9BE7FF 44%,#B6FFB0 62%,#FFE86A 80%,#C9A7FF)";
       case "paper": return `radial-gradient(circle at 20% 30%,rgba(255,255,255,.35),transparent 40%),radial-gradient(circle at 80% 75%,rgba(120,90,40,.18),transparent 45%),repeating-linear-gradient(0deg,rgba(90,70,30,.05) 0 ${u(2)},transparent ${u(2)} ${u(5)}),${fill}`;
       case "bands": return "linear-gradient(90deg,#17A398 0 34%,#F2B134 34% 67%,#E4572E 67% 100%)";
-      default: return l.fill === "transparent" ? null : l.fill;
+      default: return l.fill === "transparent" ? null : fill;
     }
   };
   const frame = () => {
@@ -802,8 +924,8 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
     case "rect": case "ellipse": case "line": {
       const paint = surface() || "transparent";
       // Cut shapes: the cut sits on an inner box so the shadow can follow its outline.
-      if (l.type === "rect" && (l.shape === "burst" || l.shape === "torn")) {
-        const cut = l.shape === "burst" ? BURST_PATH : TORN_PATH;
+      const cut = l.type === "rect" ? LAYER_CUTS[l.shape] : undefined;
+      if (cut) {
         const shadow = [l.hard ? `drop-shadow(${u(l.hard)} ${u(l.hard)} 0 ${l.stroke})` : "", l.shadow ? `drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))` : ""].filter(Boolean).join(" ");
         return `${open(shadow ? [`filter:${shadow}`] : [])}<div style="position:absolute;inset:0;clip-path:${cut};background:${paint}"></div></div>`;
       }
@@ -845,17 +967,19 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
     case "video":
       // In a still (builder, image outputs) the video box shows the main photo, or a marked box.
       if (!input.images.primary) return `${open([...frame(), "overflow:hidden", "display:grid", "place-items:center"])}<span style="font:700 ${u(Math.max(28, Math.min(l.w, l.h) * .08))} Inter,Arial,sans-serif;color:rgba(255,255,255,.7);letter-spacing:.08em">VIDEO</span></div>`;
-      return layerHtml({ ...l, type: "image", media: "image" }, input, brand, slots);
+      return layerHtml({ ...l, type: "image", media: "image", shape: "" }, input, brand, slots);
     case "image": {
       const primary = l.media === "image";
       const src = primary ? input.images.primary : l.media === "tertiaryImage" ? input.images.tertiary : input.images.secondary;
       // The editor's focus point (cropX/cropY) wins over the layer's own.
       const fx = num(input.content[MEDIA_CROP[l.media][0]], l.fx, 0, 100);
       const fy = num(input.content[MEDIA_CROP[l.media][1]], l.fy, 0, 100);
-      const styles = [...frame(), "overflow:hidden"];
+      // Bingkai foto: the picture cut to a shape. A cut has no corners, outline or shadow (the cut would eat them).
+      const cut = LAYER_CUTS[l.shape];
+      const styles = cut ? [...frame().filter((s) => s.startsWith("background")), "overflow:hidden", `clip-path:${cut}`] : [...frame(), "overflow:hidden"];
       const attrs = slideSlotAttrs(slots, l.media, MEDIA_BINDINGS[l.media], !src, { optional: !primary });
       const inner = src
-        ? `<img src="${esc(src)}" alt="" style="object-fit:${l.fit};object-position:${fx}% ${fy}%">${l.strokeW ? `<div style="position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 ${u(l.strokeW)} ${l.stroke}"></div>` : ""}`
+        ? `<img src="${esc(src)}" alt="" style="object-fit:${l.fit};object-position:${fx}% ${fy}%">${l.strokeW && !cut ? `<div style="position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 ${u(l.strokeW)} ${l.stroke}"></div>` : ""}`
         : imageSlotPlaceholder(slots.on, "inset:0", l.w * l.h > 250000 ? "lg" : "md");
       return `${open(styles.filter((s) => !(src && s.startsWith("box-shadow"))), attrs)}${inner}</div>`;
     }
@@ -880,6 +1004,16 @@ function layerHtml(l: Layer, input: LayersRenderInput, brand: WorkspaceBrand, sl
       const logos = brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, l.variant);
       return `${open([])}<div class="logos" style="gap:${u(Math.round(l.h * .3))};justify-content:${flex(l.align)}">${logos.map((logo) => `<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("")}</div></div>`;
     }
+    case "picture": {
+      // Gambar tetap: the design's own picture. The shadow follows what is drawn (a sticker's outline, a cut).
+      const cut = LAYER_CUTS[l.shape];
+      const styles = [`border-radius:${u(l.radius)}`];
+      if (l.shadow) styles.push(`filter:drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))`);
+      const inner = l.src ? `<img src="${esc(designImageUrl(l.src, input.fontOrigin))}" alt="" style="object-fit:${l.fit};object-position:${l.fx}% ${l.fy}%${cut ? `;clip-path:${cut}` : ""}">` : "";
+      return `${open(styles)}${inner}</div>`;
+    }
+    case "icon":
+      return `${open(l.shadow ? [`filter:drop-shadow(0 ${u(l.shadow * .4)} ${u(l.shadow)} rgba(0,0,0,.35))`] : [])}${layerIconSvg(l.icon, l.color, l.fill === "transparent" ? "none" : l.fill, +(l.weight / 200).toFixed(2))}</div>`;
     case "footer": {
       const inner = input.footerUrl
         ? `<img src="${esc(input.footerUrl)}" alt="">`

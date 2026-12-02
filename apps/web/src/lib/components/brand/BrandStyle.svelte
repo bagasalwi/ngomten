@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
@@ -290,10 +291,10 @@
               <legend class={legend}>Font</legend>
               <div class="grid gap-3 sm:grid-cols-2">
                 <div class={field}><Label for="brand-kit-headline-font">Font judul</Label>
-                  <NativeSelect.Root id="brand-kit-headline-font" class="w-full" bind:value={kit.headlineFont}>{#each EDITORIAL_FONT_OPTIONS as font (font.id)}<NativeSelect.Option value={font.id}>{font.label}</NativeSelect.Option>{/each}</NativeSelect.Root>
+                  <NativeSelect.Root id="brand-kit-headline-font" class="w-full" bind:value={kit.headlineFont}>{#each EDITORIAL_FONT_OPTIONS as font (font.id)}<NativeSelect.Option value={font.id}>{font.label}</NativeSelect.Option>{/each}<WorkspaceFontOptions /></NativeSelect.Root>
                 </div>
                 <div class={field}><Label for="brand-kit-body-font">Font teks</Label>
-                  <NativeSelect.Root id="brand-kit-body-font" class="w-full" bind:value={kit.bodyFont}>{#each EDITORIAL_FONT_OPTIONS as font (font.id)}<NativeSelect.Option value={font.id}>{font.label}</NativeSelect.Option>{/each}</NativeSelect.Root>
+                  <NativeSelect.Root id="brand-kit-body-font" class="w-full" bind:value={kit.bodyFont}>{#each EDITORIAL_FONT_OPTIONS as font (font.id)}<NativeSelect.Option value={font.id}>{font.label}</NativeSelect.Option>{/each}<WorkspaceFontOptions /></NativeSelect.Root>
                 </div>
               </div>
               <p class="text-muted-foreground text-xs">Reels Card hanya memakai Inter, Arial, atau Georgia; font lain dilewati di sana.</p>

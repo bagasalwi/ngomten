@@ -3,7 +3,7 @@
  * a photo with a caption, a quote, a text page and a closing page. They share Classic's header
  * (logos, carousel icon), footer, palette and type, so a carousel reads as one piece.
  */
-import { EDITORIAL_FONT_OPTIONS, editorialDecorationCss, editorialFontCss, editorialHighlightScript, resolveEditorialStyles, resolveEmphasisWeight } from "./editorial-style";
+import { EDITORIAL_FONT_OPTIONS, editorialDecorationCss, editorialFontCss, editorialHighlightScript, resolveEditorialStyles, resolveEmphasisWeight, fontStackOf } from "./editorial-style";
 import { editorialFooterHtml } from "./editorial-footer";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { renderCategoryBadges } from "./category-badges";
@@ -64,7 +64,7 @@ export function renderClassicPageHtml(input: ClassicPageInput): string {
   const raw = (input.style || {}) as Record<string, any>;
   const brand = input.brand || EMPTY_BRAND;
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
-  const font = (id: string) => EDITORIAL_FONT_OPTIONS.find((option) => option.id === id)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const font = (id: string) => fontStackOf(id);
   const urls: Record<string, string | undefined> = { image: input.images.primary, secondaryImage: input.images.secondary, tertiaryImage: input.images.tertiary, quaternaryImage: input.images.quaternary };
 
   const photo = (key: SlideSlotKey, label: string, extraClass = "") => {

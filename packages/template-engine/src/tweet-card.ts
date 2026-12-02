@@ -3,7 +3,7 @@ import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc } from "./editorial-designs";
 import { BADGE_PATH, LINK, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon as icon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export * from "./tweet-parts";
-import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles } from "./editorial-style";
+import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import type { TemplateDefinition } from "./index";
@@ -70,7 +70,7 @@ export function renderTweetCardHtml(input: TweetCardInput): string {
   const theme = TWEET_THEMES[tweetThemeOf(raw.tweetTheme)];
   const stats = raw.tweetStats !== false;
   const c = input.content || {};
-  const font = EDITORIAL_FONT_OPTIONS.find((option) => option.id === style.headline.fontFamily)?.value || EDITORIAL_FONT_OPTIONS[0].value;
+  const font = fontStackOf(style.headline.fontFamily);
   const crop = (value?: number) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50);
   const bg = style.backgroundColor || "#0F1419";
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
