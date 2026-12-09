@@ -13,6 +13,8 @@ editor, server-side rendering and publishing to Instagram and TikTok.
 Ngomten is built and used every day by a small Indonesian pop-culture newsroom (Mokultur). The
 interface is in **Bahasa Indonesia**; the code, comments and most technical docs are in English.
 
+<p align="center"><img src="site/ngomten/shots/editor-reels-light-1200.webp" alt="The Ngomten Reels editor: a 9:16 preview with a title card, a timeline and the text panel" width="900"></p>
+
 > **Status:** works in production, but it is a young project with one main maintainer. Expect rough
 > edges, Indonesian-only UI copy and docs that assume a single Linux server.
 

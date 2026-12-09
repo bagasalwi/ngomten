@@ -14,3 +14,10 @@ sudo rsync -a --delete /tmp/ngomten-site/ /var/www/ngomten/
 ```
 
 All links inside the page are relative, so the same folder also works at the root of a domain.
+
+## Screenshots
+
+`shots/` holds the app screenshots (light and dark, 1200 and 2400 wide, WebP). They come from a
+demo instance with its own database (seeded with `db:seed`, the workspace renamed "Ngomten Demo",
+sample photos from Unsplash via Lorem Picsum, captions written by hand), taken with Playwright at
+1440 × 900 and a device scale of 2. Never take them from a real workspace.

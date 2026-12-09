@@ -199,6 +199,24 @@ footer .row { display: flex; align-items: center; gap: 12px; }
 footer .row img { height: 28px; width: auto; }
 footer a { color: var(--text); }
 .fine { font-size: 13px; color: var(--faint); }
+
+/* App screenshots (taken on a demo instance; light and dark files follow the page theme). */
+.shots .head { margin-bottom: 32px; }
+.shot { margin: 0; }
+.shot .frame { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--raised); box-shadow: 0 1px 2px rgba(26,26,26,.05), 0 18px 48px -24px rgba(26,26,26,.28); }
+.shot .bar { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.shot .bar span { margin-left: 8px; font: 500 12px var(--sans); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot img { display: block; width: 100%; height: auto; }
+.shot .shot-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shot .shot-light { display: none; } :root:not([data-theme="light"]) .shot .shot-dark { display: block; } }
+:root[data-theme="dark"] .shot .shot-light { display: none; }
+:root[data-theme="dark"] .shot .shot-dark { display: block; }
+.shot figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; }
+.shot figcaption b { color: var(--text); font-weight: 600; }
+.shot-row { display: grid; gap: 24px; margin-top: 24px; }
+@media (min-width: 860px) { .shot-row { grid-template-columns: 1fr 1fr; } }
+.shots .credit { margin-top: 20px; font-size: 13px; color: var(--faint); }
 </style>
 </head>
 <body>
@@ -211,6 +229,7 @@ footer a { color: var(--text); }
       <img class="logo-dark" src="assets/brand/ngomten-logo-dark.svg" alt="Ngomten" width="133" height="30">
     </a>
     <nav class="nav" aria-label="Utama">
+      <a href="#aplikasi"><span data-l="id">Aplikasi</span><span data-l="en">The app</span></a>
       <a href="#fitur"><span data-l="id">Fitur</span><span data-l="en">Features</span></a>
       <a href="#cara-kerja"><span data-l="id">Cara kerja</span><span data-l="en">How it works</span></a>
       <a href="#pasang"><span data-l="id">Pasang sendiri</span><span data-l="en">Self-host</span></a>
@@ -283,6 +302,41 @@ footer a { color: var(--text); }
       <span class="pill"><span data-l="id">RSS &amp; sumber berita</span><span data-l="en">RSS &amp; news sources</span></span>
     </div>
   </div>
+
+  <section class="block shots" id="aplikasi" aria-labelledby="app-h">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker"><span data-l="id">Aplikasinya</span><span data-l="en">The app</span></span>
+        <h2 id="app-h"><span data-l="id">Lihat hasilnya sambil mengedit.</span><span data-l="en">See the result while you edit.</span></h2>
+        <p data-l="id">Klik bagian mana saja di preview untuk mengubahnya. Timeline mengatur kapan kartu judul, logo, dan video muncul; hasil render di server sama dengan yang terlihat di editor.</p>
+        <p data-l="en">Click any part of the preview to change it. The timeline sets when the title card, logo and video appear, and the server render matches what the editor shows.</p>
+      </div>
+      <figure class="shot">
+        <div class="frame" role="img" aria-label="Editor Reels Ngomten: preview video 9:16 dengan kartu judul, timeline Kartu, Logo, dan Video, serta panel Judul." data-alt-en="Ngomten Reels editor: a 9:16 video preview with a title card, a Kartu, Logo and Video timeline, and the title panel.">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Editor · Reels Card</span></div>
+          <img class="shot-light" src="assets/shots/editor-reels-light-1200.webp" srcset="assets/shots/editor-reels-light-1200.webp 1200w, assets/shots/editor-reels-light-2400.webp 2400w" sizes="(min-width: 1120px) 1056px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/editor-reels-dark-1200.webp" srcset="assets/shots/editor-reels-dark-1200.webp 1200w, assets/shots/editor-reels-dark-2400.webp 2400w" sizes="(min-width: 1120px) 1056px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
+        </div>
+        <figcaption><span data-l="id"><b>Editor Reels.</b> Kartu judul di atas video, timeline untuk kartu, logo, dan video, dan panel teks di kanan.</span><span data-l="en"><b>Reels editor.</b> A title card over the video, a timeline for card, logo and video, and the text panel on the right.</span></figcaption>
+      </figure>
+      <div class="shot-row">
+      <figure class="shot">
+        <div class="frame" role="img" aria-label="Editor carousel Ngomten: halaman sampul 4:5 dan deretan lima halaman di bawahnya." data-alt-en="Ngomten carousel editor: a 4:5 cover page with the strip of five pages below it.">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Editor · Carousel</span></div>
+          <img class="shot-light" src="assets/shots/editor-carousel-light-1200.webp" srcset="assets/shots/editor-carousel-light-1200.webp 1200w, assets/shots/editor-carousel-light-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/editor-carousel-dark-1200.webp" srcset="assets/shots/editor-carousel-dark-1200.webp 1200w, assets/shots/editor-carousel-dark-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
+        </div>
+        <figcaption><span data-l="id"><b>Carousel.</b> Satu foto per halaman; urutkan, duplikat, atau tambah halaman dari deretan di bawah.</span><span data-l="en"><b>Carousel.</b> One photo per page; reorder, duplicate or add pages from the strip below.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame" role="img" aria-label="Daftar konten Ngomten dengan tahap, jumlah output yang dirender, dan status unduhan." data-alt-en="Ngomten content list with stage, rendered outputs and download status.">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Konten</span></div>
+          <img class="shot-light" src="assets/shots/content-list-light-1200.webp" srcset="assets/shots/content-list-light-1200.webp 1200w, assets/shots/content-list-light-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/content-list-dark-1200.webp" srcset="assets/shots/content-list-dark-1200.webp 1200w, assets/shots/content-list-dark-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
+        </div>
+        <figcaption><span data-l="id"><b>Konten.</b> Semua yang dibuat tim, dengan tahap, hasil render, dan apa yang belum diunduh.</span><span data-l="en"><b>Content.</b> Everything the team made, with its stage, renders and what has not been downloaded yet.</span></figcaption>
+      </figure>
+      </div>
+      <p class="credit"><span data-l="id">Screenshot dari instance demo. Foto contoh dari Unsplash (lewat Lorem Picsum).</span><span data-l="en">Screenshots from a demo instance. Sample photos from Unsplash (via Lorem Picsum).</span></p>
+    </div>
+  </section>
 
   <section class="block" id="fitur" aria-labelledby="fitur-h">
     <div class="wrap">
@@ -441,6 +495,10 @@ bun run worker</code></pre>
     root.lang = lang;
     document.title = titles[lang];
     document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.setLang === lang)); });
+    document.querySelectorAll("[data-alt-en]").forEach(function (el) {
+      if (!el.dataset.altId) el.dataset.altId = el.getAttribute("aria-label");
+      el.setAttribute("aria-label", lang === "en" ? el.dataset.altEn : el.dataset.altId);
+    });
     if (save) { try { localStorage.setItem("ngomten-lang", lang); } catch (e) {} }
   }
   var start = new URLSearchParams(location.search).get("lang");
