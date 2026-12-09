@@ -11,7 +11,7 @@
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   // The form only seeds the field (after a failed server-side submit).
-  let username = $state(untrack(() => form?.username) || "bagasalwi");
+  let username = $state(untrack(() => form?.username) || "");
   let password = $state("");
   let showPassword = $state(false);
   let isSubmitting = $state(false);
@@ -88,7 +88,7 @@
 
         <div class="grid gap-2">
           <Label for="username">Username</Label>
-          <Input id="username" name="username" type="text" required bind:value={username} placeholder="bagasalwi" autocomplete="username" class="h-11" />
+          <Input id="username" name="username" type="text" required bind:value={username} placeholder="nama pengguna" autocomplete="username" class="h-11" />
         </div>
 
         <div class="grid gap-2">
