@@ -8,7 +8,7 @@ import {
 
 describe("template design defaults", () => {
   test("uses the requested Classic White defaults", () => {
-    const defaults = getBuiltInTemplateDefaults("tmpl_mokultur_white_reels");
+    const defaults = getBuiltInTemplateDefaults("tmpl_classic_white_reels");
     expect(defaults.headlineLetterSpacing).toBe(-3);
     expect(defaults.mediaScale).toBe(1.5);
   });
@@ -31,8 +31,8 @@ describe("template design defaults", () => {
   });
 
   test("every reel style can be saved as a default, the Kutipan + Gambar reel too", () => {
-    expect(validateTemplateDefaultConfig({ layoutStyle: "mokultur-kutipan-reels" })).toBeNull();
-    expect(validateTemplateDefaultConfig(resolveTemplateConfig("mokultur-kutipan-reels"))).toBeNull();
+    expect(validateTemplateDefaultConfig({ layoutStyle: "kutipan-reels" })).toBeNull();
+    expect(validateTemplateDefaultConfig(resolveTemplateConfig("kutipan-reels"))).toBeNull();
     expect(validateTemplateDefaultConfig({ layoutStyle: "no-such-style" })).toContain("layoutStyle");
   });
 

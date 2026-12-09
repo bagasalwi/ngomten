@@ -80,7 +80,7 @@
 
   // Classic White carousel defaults dressed in the draft kit: the same pipeline the editors use.
   const SAMPLE_IMAGE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
-  const previewBase = (getBuiltInTemplateDefaults("mokultur-white-images").editorialStyle as Record<string, any>) || {};
+  const previewBase = (getBuiltInTemplateDefaults("classic-white-images").editorialStyle as Record<string, any>) || {};
   const previewInput = $derived({
     design: "classic" as const,
     headline: "Cerita **di balik** layar",

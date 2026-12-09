@@ -12,7 +12,7 @@
 import { db, schema } from "@ngomten/database";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { JobStatus, JobType } from "@ngomten/shared";
-import { IMAGE_DESIGNS, imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "@ngomten/template-engine";
+import { IMAGE_DESIGNS, imageDesignForTemplate, stikerLayoutFor, bincangLayoutFor } from "@ngomten/template-engine";
 import { planPollJobs, type PendingPollJob, type PollJobPlan } from "./source-monitors";
 
 export const WEEKLY_RELEASE_KIND = "anime";
@@ -24,17 +24,17 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * Carousel templates whose pages each carry a photo, in the order the automatic choice prefers:
- * the Mokultur kit's KYC, Ngobrolin's Carousel foto, then the classic carousels.
+ * the Stiker kit's KYC, Bincang's Carousel foto, then the classic carousels.
  */
 export const WEEKLY_RELEASE_TEMPLATE_IDS: readonly string[] = [
-  "tmpl_mk_kyc",
-  "tmpl_nk_carousel_foto",
-  "tmpl_mokultur_white_images",
-  "tmpl_mokultur_spotlight_images",
-  "tmpl_mokultur_cinema_images",
-  "tmpl_mokultur_notes_images",
-  "tmpl_mokultur_news_poster_images",
-  "tmpl_carousel_mokultur_v1",
+  "tmpl_stiker_kyc",
+  "tmpl_bincang_carousel_foto",
+  "tmpl_classic_white_images",
+  "tmpl_spotlight_images",
+  "tmpl_cinema_images",
+  "tmpl_notes_images",
+  "tmpl_news_poster_images",
+  "tmpl_carousel_editorial_v1",
 ];
 
 export type TitleLanguage = "romaji" | "english";
@@ -175,7 +175,7 @@ export function parseWeeklyReleaseInput(body: unknown, usableTemplateIds: readon
   const templateId = typeof value.templateId === "string" ? value.templateId : "";
   if (templateId && !usableTemplateIds.includes(templateId)) return { error: "Template itu tidak aktif di workspace ini atau tidak punya foto di setiap halaman." };
   const enabled = value.enabled === true;
-  if (enabled && !usableTemplateIds.length) return { error: "Aktifkan dulu satu template carousel bergambar (mis. Classic White atau Mokultur · Know Your Culture) di Template." };
+  if (enabled && !usableTemplateIds.length) return { error: "Aktifkan dulu satu template carousel bergambar (mis. Classic White atau Stiker · Tahukah Kamu) di Template." };
   return normalizeWeeklyReleaseSettings(enabled, { ...value, templateId, maxItems, weekday });
 }
 
@@ -246,7 +246,7 @@ export function showPageLines(show: ReleaseShow, language: TitleLanguage, withOt
 
 /**
  * The carousel: a cover, one page per anime (in airing order) and a closing page, written for the
- * template's fields. The Mokultur kit's KYC and Ngobrolin's Carousel foto keep line breaks and
+ * template's fields. The Stiker kit's KYC and Bincang's Carousel foto keep line breaks and
  * number their pages; the classic designs take one line of text and the day + time as the badge.
  * `images` maps an AniList id to its cover's media asset id (missing = an empty photo slot).
  */
@@ -261,10 +261,10 @@ export function buildWeeklyReleaseSlides(input: {
 }): ReleaseSlide[] {
   const language = input.titleLanguage || "romaji";
   const design = imageDesignForTemplate(input.templateId);
-  const ngobrolin = ngobrolinLayoutFor(input.templateId) === "carousel-foto";
-  const kit = mokulturKitLayoutFor(input.templateId) === "kyc";
-  const multiline = ngobrolin || kit;
-  const source = ngobrolin || kit ? "AniList" : "Sumber: AniList";
+  const bincang = bincangLayoutFor(input.templateId) === "carousel-foto";
+  const kit = stikerLayoutFor(input.templateId) === "kyc";
+  const multiline = bincang || kit;
+  const source = bincang || kit ? "AniList" : "Sumber: AniList";
   const byPopularity = [...input.shows].sort((a, b) => b.media.popularity - a.media.popularity);
   const imageOf = (show: ReleaseShow | undefined) => (show && input.images.get(show.media.id)) || "";
   const photo = (show: ReleaseShow | undefined) => ({ image: imageOf(show), cropX: 50, cropY: 30 });
@@ -277,8 +277,8 @@ export function buildWeeklyReleaseSlides(input: {
       // KYC's badge is its episode number; the others show the pillar and the week.
       badge: kit ? "" : `Anime · ${formatWeekRange(input.window, false)}`,
       title: "Anime yang tayang **minggu ini**",
-      // Ngobrolin's cover line is its swipe hint (empty = "Geser →").
-      subtitle: ngobrolin ? "" : `${formatWeekRange(input.window)} · jam tayang WIB`,
+      // Bincang's cover line is its swipe hint (empty = "Geser →").
+      subtitle: bincang ? "" : `${formatWeekRange(input.window)} · jam tayang WIB`,
       ...(kit ? {} : { source }),
       ...photo(byPopularity[0]),
     },
@@ -295,7 +295,7 @@ export function buildWeeklyReleaseSlides(input: {
         source,
         ...photo(show),
         // Carousel foto: the cover art fills the page (a poster is close to 3:4).
-        ...(ngobrolin ? { nkPhoto: "penuh" } : {}),
+        ...(bincang ? { nkPhoto: "penuh" } : {}),
       },
       styleOverrides: style,
     };
@@ -305,7 +305,7 @@ export function buildWeeklyReleaseSlides(input: {
     content: {
       cta: "Mau nonton yang **mana** dulu?",
       handle: handle ? `Follow @${handle}` : "",
-      ...(ngobrolin ? photo(byPopularity[1] || byPopularity[0]) : {}),
+      ...(bincang ? photo(byPopularity[1] || byPopularity[0]) : {}),
       // Spotlight, Cinema, Notes and News Poster draw the closing page in their own palette only when marked.
       ...(design && ["spotlight", "cinema", "notes", "news-poster"].includes(design) ? { pageLayout: true } : {}),
     },

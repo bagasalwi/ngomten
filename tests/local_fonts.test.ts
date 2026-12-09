@@ -40,7 +40,7 @@ describe("no Google Fonts at runtime", () => {
   });
 
   test("news overlays link the mirrored stylesheet, from the render origin on the server", () => {
-    const options = newsOverlayOptions(resolveNewsRender({ layoutStyle: "mokultur-white", headline: "Judul" }, "Output", "tmpl_mokultur_white_reels"));
+    const options = newsOverlayOptions(resolveNewsRender({ layoutStyle: "classic-white", headline: "Judul" }, "Output", "tmpl_classic_white_reels"));
     expect(generateNewsOverlayHtml(options)).toContain('<link href="/fonts/google/news-overlay.css" rel="stylesheet">');
     expect(generateNewsOverlayHtml({ ...options, fontOrigin: "http://ngomten-render.invalid" })).toContain('<link href="http://ngomten-render.invalid/fonts/google/news-overlay.css" rel="stylesheet">');
   });

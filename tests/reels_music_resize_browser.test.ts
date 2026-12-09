@@ -17,8 +17,8 @@ const root = resolve("apps/web");
 const shots = process.env.RESIZE_SCREENSHOTS || "";
 const LINES = [{ start: 0, end: 30, text: "Sayonara dake datta", romanized: "Sayonara dake datta" }];
 const CONFIGS = {
-  reels: { templateId: "tmpl_mokultur_reels_card", name: "Mokultur Reels Card", config: { layoutStyle: "mokultur-reels-card", headline: "Colorcode comeback di\nConstant Change tour! **Merra tetap menjadi pilihan**", category: "Know Your Culture, Music", source: "© COLORCODE", mediaAssetId: "fixture" } },
-  music: { templateId: "tmpl_mokultur_music_lyrics", name: "Mokultur Music", config: { layoutStyle: "mokultur-music-lyrics", songTitle: "夜に駆ける", songArtist: "YOASOBI", creditLine: "© Sony Music · Lirik: LRCLIB", mediaAssetId: "fixture", lyrics: { status: "ready", requestId: "r0", lines: LINES } } },
+  reels: { templateId: "tmpl_reels_card", name: "Mokultur Reels Card", config: { layoutStyle: "reels-card", headline: "Colorcode comeback di\nConstant Change tour! **Merra tetap menjadi pilihan**", category: "Know Your Culture, Music", source: "© COLORCODE", mediaAssetId: "fixture" } },
+  music: { templateId: "tmpl_song_lyrics", name: "Mokultur Music", config: { layoutStyle: "song-lyrics", songTitle: "夜に駆ける", songArtist: "YOASOBI", creditLine: "© Sony Music · Lirik: LRCLIB", mediaAssetId: "fixture", lyrics: { status: "ready", requestId: "r0", lines: LINES } } },
 };
 type Kind = keyof typeof CONFIGS;
 

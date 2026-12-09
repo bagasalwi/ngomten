@@ -79,8 +79,8 @@
 
   // The aside: the brand as two templates draw it (unsaved changes included).
   const SAMPLE_IMAGE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#3D5C65"/><stop offset="1" stop-color="#BD9B74"/></linearGradient></defs><rect width="1080" height="720" fill="url(#g)"/><circle cx="760" cy="300" r="170" fill="#E9D8B4" opacity=".75"/></svg>');
-  const classicStyle = (getBuiltInTemplateDefaults("mokultur-white-images").editorialStyle as Record<string, any>) || {};
-  const singleStyle = (getBuiltInTemplateDefaults("mokultur-single-image").editorialStyle as Record<string, any>) || {};
+  const classicStyle = (getBuiltInTemplateDefaults("classic-white-images").editorialStyle as Record<string, any>) || {};
+  const singleStyle = (getBuiltInTemplateDefaults("single-image").editorialStyle as Record<string, any>) || {};
   const classicPreview = $derived({
     design: "classic" as const, headline: "Cerita **di balik** layar", category: brand.category || "Kategori",
     source: "© Pemilik karya", imageUrl: SAMPLE_IMAGE, style: { ...classicStyle, footerType: "official-socials" },

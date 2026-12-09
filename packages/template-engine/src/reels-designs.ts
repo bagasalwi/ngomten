@@ -223,7 +223,7 @@ export function resolveReelsDesign(config: ReelsDesignConfig = {}, idOrSlug?: st
 /** resolveReelsDesign with the config's colours as given (validateReelsDesign reports bad ones). */
 function mergeReelsDesign(config: ReelsDesignConfig = {}, idOrSlug?: string, brand?: WorkspaceBrand): ReelsDesignConfig {
   const design = reelsDesignOf(idOrSlug) ?? reelsDesignOf(config?.layoutStyle) ?? REELS_DESIGNS[0];
-  // With a brand: its highlight colour is the yellow of Quote and Compare (Mokultur: #F1FF32).
+  // With a brand: its highlight colour is the yellow of Quote and Compare (e.g. #F1FF32).
   const resolved = { ...REELS_DESIGN_DEFAULTS[design.kind], ...(brand ? brandTemplateDefaults(design.slug, brand) : {}), ...config };
   if (design.kind === "facts" && Array.isArray(resolved.facts)) resolved.facts = resolved.facts.map((fact: any) => ({ ...emptyFact(), ...(fact && typeof fact === "object" ? fact : {}) }));
   // Keys added to Quote later can already sit in an output's config with another template's value

@@ -100,7 +100,7 @@
 
         <div class="grid gap-2">
           <Label for="bio-description">Deskripsi</Label>
-          <Textarea id="bio-description" rows={2} maxlength={200} bind:value={bio.description} placeholder="Ngobrolin film, musik, game, dan internet." />
+          <Textarea id="bio-description" rows={2} maxlength={200} bind:value={bio.description} placeholder="Kabar film, musik, game, dan internet." />
           <p class="text-muted-foreground text-xs">Opsional, di bawah nama. Nama, logo, dan akun diambil dari halaman <a href="/brand" class="text-foreground underline underline-offset-4">Brand</a>.</p>
         </div>
 

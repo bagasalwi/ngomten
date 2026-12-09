@@ -21,7 +21,7 @@ export interface WorkKindPreset {
   label: string;
   /** One line under the choice. */
   hint: string;
-  /** The design's second badge ("Know Your Culture, Music"); null = none. */
+  /** The design's second badge ("Info Kultur, Music"); null = none. */
   badge: string | null;
   /** The caption writes the data block (anime and film only). */
   dataBlock: boolean;

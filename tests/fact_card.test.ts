@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { imageDesignForTemplate, parseFactRows, renderMokulturFactCardHtml, templateRegistry } from "../packages/template-engine/src/index";
+import { imageDesignForTemplate, parseFactRows, renderFactCardHtml, templateRegistry } from "../packages/template-engine/src/index";
 
 test("parseFactRows membaca Label: Isi, membuang baris kosong, maksimal 4", () => {
   const rows = parseFactRows("Judul: Edge of Tomorrow\nStudio: \nSutradara: Doug Liman\nTayang: 2014\nDurasi: 113 menit\nBonus: x");
@@ -12,12 +12,12 @@ test("parseFactRows membaca Label: Isi, membuang baris kosong, maksimal 4", () =
 });
 
 test("template terdaftar sebagai desain gambar fact-card", () => {
-  expect(imageDesignForTemplate("tmpl_mokultur_fact_card_images")).toBe("fact-card");
-  expect(templateRegistry.get("mokultur-fact-card-images")?.slideTypes?.cover).toBeDefined();
+  expect(imageDesignForTemplate("tmpl_fact_card_images")).toBe("fact-card");
+  expect(templateRegistry.get("fact-card-images")?.slideTypes?.cover).toBeDefined();
 });
 
 test("render memuat headline, fakta, dan meng-escape input", () => {
-  const html = renderMokulturFactCardHtml({
+  const html = renderFactCardHtml({
     highlight: "Film", headline: "**Edge** of Tomorrow", facts: "Studio: <b>WB</b>", imageUrl: "/x.jpg",
   });
   expect(html).toContain("<strong>Edge</strong>");

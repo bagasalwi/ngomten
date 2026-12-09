@@ -106,7 +106,7 @@ sumber; nama konten sendiri (headline, nama template) tidak pernah dipakai sebag
 disebut di body (`#36`, `#C-56`) bukan hashtag: hashtag harus punya huruf dan minimal dua karakter.
 
 ### Sisipan gambar di Reels Card
-Reels Card (`layoutStyle` `mokultur-reels-card`) bisa menampilkan foto di atas video pada detik tertentu:
+Reels Card (`layoutStyle` `reels-card`) bisa menampilkan foto di atas video pada detik tertentu:
 `config.inserts`, paling banyak 10, digambar berurutan (yang belakangan di atas), di atas logo dan di bawah kartu.
 ```bash
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

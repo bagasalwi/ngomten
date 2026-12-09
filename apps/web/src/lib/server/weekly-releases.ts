@@ -109,7 +109,7 @@ export type RunNowResult =
  */
 export async function requestWeeklyReleaseNow(workspaceId: string, store: WeeklyReleaseStore = createWeeklyReleaseStore(), now = new Date()): Promise<RunNowResult> {
   const templates = await usableTemplates(workspaceId);
-  if (!templates.length) return { queued: false, status: 400, error: "Aktifkan dulu satu template carousel bergambar (mis. Classic White atau Mokultur · Know Your Culture) di Template." };
+  if (!templates.length) return { queued: false, status: 400, error: "Aktifkan dulu satu template carousel bergambar (mis. Classic White atau Stiker · Tahukah Kamu) di Template." };
   const { weekKey } = weekWindowWib(now);
   const run = await store.findRun(workspaceId, WEEKLY_RELEASE_KIND, weekKey);
   // A run cut off by a worker restart is taken over once it is stale.

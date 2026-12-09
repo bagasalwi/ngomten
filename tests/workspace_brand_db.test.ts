@@ -19,7 +19,7 @@ import renderBaseline from "./fixtures/mokultur_brand_baseline.json";
 const allowed = dbTestsAllowed("RUN_WORKSPACE_DB_TESTS");
 const token = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const ORIGIN = "http://localhost";
-const REELS_CARD = "tmpl_mokultur_reels_card";
+const REELS_CARD = "tmpl_reels_card";
 const SVG = (text: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><rect width="400" height="120" fill="#5B21B6"/><text x="200" y="78" font-size="48" text-anchor="middle" fill="#fff">${text}</text></svg>`;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -147,7 +147,7 @@ describe.skipIf(!allowed)("workspace brand, caption style and template bank (dat
     expect(templates.length).toBeGreaterThanOrEqual(21);
     expect(templates.every((template: any) => template.isEnabled)).toBe(true);
     // Neutral bank names; Mokultur keeps its old names as display names.
-    const classic = templates.find((template: any) => template.id === "tmpl_mokultur_white_reels");
+    const classic = templates.find((template: any) => template.id === "tmpl_classic_white_reels");
     expect(classic.bankName).toBe("Classic White (Reels)");
     expect(classic.name).toBe("Mokultur Classic White Reels (1080x1920)");
   });

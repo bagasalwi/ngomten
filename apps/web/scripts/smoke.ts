@@ -3,7 +3,7 @@
 // APIs in a component lifecycle) that client-side browser tests cannot see.
 //
 //   bun --env-file=../../.env.preview scripts/smoke.ts                 # preview (default 127.0.0.1:3006)
-//   SMOKE_URL=https://mokusocial.mokultur.com bun --env-file=../../.env scripts/smoke.ts
+//   SMOKE_URL=https://ngomten.example.com bun --env-file=../../.env scripts/smoke.ts
 //
 // Read-only: it only issues GET requests. Exits 1 when any page is not HTTP 200.
 // Signs in as an App Admin and walks every workspace (cookie ngomten_workspace), so each

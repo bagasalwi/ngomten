@@ -16,7 +16,7 @@ const { chromium } = createRequire(new URL("../../apps/web/package.json", import
 export const PNG_CASES = [
   ...["single-image", "news-poster", "classic", "spotlight", "news-new", "fact-card", "cinema", "notes"].map((design) => `image/${design}/defaults/full/server`),
   "image/single-image/both-logos/full/server", "image/classic/text-default/empty/server",
-  ...["mokultur-white", "headline-top", "breaking-bottom", "split", "cinematic"].map((layout) => `news/${layout}/dual/official-socials/html`),
+  ...["classic-white", "headline-top", "breaking-bottom", "split", "cinematic"].map((layout) => `news/${layout}/dual/official-socials/html`),
   "news/split/mokultur/text/html", "news/headline-top/empty-copy/html",
   "reels/dual/official-socials/render", "music/dual/official-socials/render", "highlight/dual/official-socials/partner/render",
   "pop/pop-culture-spotlight/defaults/render", "pop/culture-collage/defaults/render",

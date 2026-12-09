@@ -7,9 +7,9 @@ import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 /** Classic White — Kartu Fakta: gambar atas, headline, lalu 2–4 baris fakta singkat. */
-export const MOKULTUR_FACT_CARD_IMAGES: TemplateDefinition = {
-  id: "tmpl_mokultur_fact_card_images",
-  slug: "mokultur-fact-card-images",
+export const FACT_CARD_IMAGES: TemplateDefinition = {
+  id: "tmpl_fact_card_images",
+  slug: "fact-card-images",
   name: "Kartu Fakta",
   type: "carousel",
   renderer: "html",
@@ -54,7 +54,7 @@ export function parseFactRows(value: unknown): FactRow[] {
     .slice(0, 4);
 }
 
-export interface MokulturFactCardInput {
+export interface FactCardInput {
   highlight?: string;
   headline?: string;
   facts?: string;
@@ -80,7 +80,7 @@ const crop = (value?: number) => {
   return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 50;
 };
 
-export function renderMokulturFactCardHtml(input: MokulturFactCardInput): string {
+export function renderFactCardHtml(input: FactCardInput): string {
   const esc = escapeEditorialText;
   // Classic White's styles, but the card keeps its own 32 px media corners (Classic White uses 24).
   const styles = resolveEditorialStyles({ ...input.style, mediaRadius: (input.style as Record<string, any> | undefined)?.mediaRadius ?? 32 }, "classic");

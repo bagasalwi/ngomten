@@ -21,7 +21,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     { id: "bk_ngobrolin", name: "Ngobrolin Kultur", isDefault: false, config: ngobrolin },
   ];
   const slides = [{ id: "slide-1", outputId: "carousel", position: 1, templateSlideType: "cover", content: { title: "Cerita di balik **layar**", badge: "FILM", image: "image", source: "© Studio" }, styleOverrides: { headline: { fontSize: 72, color: "#000000" } } }];
-  const carouselOutput = { id: "carousel", type: "carousel", templateId: "tmpl_mokultur_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel", editorialStyle: {} } };
+  const carouselOutput = { id: "carousel", type: "carousel", templateId: "tmpl_classic_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel", editorialStyle: {} } };
   await write("nav.ts", "export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async () => {}; export const beforeNavigate = () => {}; export const replaceState = (url: any) => history.replaceState(history.state, '', url);");
   await write("stores.ts", 'import { writable } from "svelte/store"; export const navigating = writable(null); export const page = writable({data:{user:{role:"admin",name:"Admin"},workspaceRole:"admin",workspace:{id:"ws_mokultur",name:"Mokultur",slug:"mokultur"}},url:new URL("http://localhost/brand"),state:{}});');
   await write("svelte", `<script lang="ts">
@@ -39,7 +39,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
   <Layout data={{user:{role:"admin",username:"admin"},brand:${JSON.stringify(MOKULTUR)}}}>
   {#if mode === 'page'}<BrandPage data={{ savedBrand: ${JSON.stringify(MOKULTUR)}, kits: ${JSON.stringify(kits)}, loadError: '', brandKit: ${JSON.stringify(mokultur)}, tab: 'identitas' }} />
   {:else if mode === 'catalog'}<Catalog data={{templates:[]}} />
-  {:else if mode === 'video'}<CanvaEditor content={{id:'fixture',title:'Cerita'}} output={{id:'video',type:'video',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',category:'Film, Anime',source:'© Studio',mediaAssetId:'image'}}} assets={data.assets} onSave={async (config) => { (window as any).saved = structuredClone(config); }} onRender={async () => {}} />
+  {:else if mode === 'video'}<CanvaEditor content={{id:'fixture',title:'Cerita'}} output={{id:'video',type:'video',templateId:'tmpl_reels_card',config:{layoutStyle:'reels-card',headline:'Cerita di balik layar',category:'Film, Anime',source:'© Studio',mediaAssetId:'image'}}} assets={data.assets} onSave={async (config) => { (window as any).saved = structuredClone(config); }} onRender={async () => {}} />
   {:else}<CarouselEditor bind:data {output} templates={[]} onSaveOutputConfig={saveOutput} onSaveTemplateDefault={async () => {}} />{/if}
   </Layout>`);
   await write("ts", `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);

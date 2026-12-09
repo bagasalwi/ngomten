@@ -100,7 +100,7 @@ describe("applyBrandKit", () => {
   });
 
   test("classic white and older video layouts: flat colour, logo and footer keys only", () => {
-    const before = { ...getBuiltInTemplateDefaults("mokultur-white"), ...content, headlineSize: 64, mediaScale: 1.5, cardBg: "#0F172A" };
+    const before = { ...getBuiltInTemplateDefaults("classic-white"), ...content, headlineSize: 64, mediaScale: 1.5, cardBg: "#0F172A" };
     const next = applyBrandKit("video", before, kit);
     expect(next).toMatchObject({ headlineColor: "#101820", subtitleColor: "#5A5A5A", categoryBg: "#0055FF", categoryColor: "#FFFFFF", logoType: "ngobrolin", logoScale: 1.2, logoPosition: "right", footerType: "text", watermark: "@ngobrolinkultur", watermarkScale: 0.8 });
     // Classic White has no card, no font choice and no badge radius.
@@ -154,7 +154,7 @@ describe("applyBrandKit", () => {
   });
 
   test("single image: byline, logo variant and footer are mapped and render", () => {
-    const defaults = getBuiltInTemplateDefaults("mokultur-single-image").editorialStyle as Record<string, any>;
+    const defaults = getBuiltInTemplateDefaults("single-image").editorialStyle as Record<string, any>;
     const next = applyBrandKit("editorial", defaults, kit, { design: "single-image" });
     expect(next.byline).toMatchObject({ fontSize: 26, color: "#5A5A5A", fontFamily: "arial" });
     expect(next.logoVariant).toBe("ngobrolin");
@@ -191,9 +191,9 @@ describe("applyBrandKit", () => {
   });
 
   test("family detection", () => {
-    expect(brandKitFamilyFor({ type: "video", templateId: "tmpl_mokultur_reels_card" })).toBe("reels-card");
-    expect(brandKitFamilyFor({ type: "video", config: { layoutStyle: "mokultur-reels-card" } })).toBe("reels-card");
-    expect(brandKitFamilyFor({ type: "video", config: { layoutStyle: "mokultur-white" } })).toBe("video");
+    expect(brandKitFamilyFor({ type: "video", templateId: "tmpl_reels_card" })).toBe("reels-card");
+    expect(brandKitFamilyFor({ type: "video", config: { layoutStyle: "reels-card" } })).toBe("reels-card");
+    expect(brandKitFamilyFor({ type: "video", config: { layoutStyle: "classic-white" } })).toBe("video");
     expect(brandKitFamilyFor({ type: "carousel", config: { editorMode: "easy" } })).toBe("easy-image");
     expect(brandKitFamilyFor({ type: "carousel", config: {} })).toBe("editorial");
     expect(brandKitFamilyFor({ type: "text" })).toBeNull();
@@ -228,7 +228,7 @@ describe("revertBrandKit (undo once)", () => {
 test("default brand kit: style is applied to new outputs; Music Lyrics and content stay untouched", async () => {
   const { applyBrandKit, brandKitFamilyFor, normalizeBrandKit, DEFAULT_BRAND_KIT } = await import("../packages/template-engine/src/brand-kit");
   const kit = normalizeBrandKit({ ...DEFAULT_BRAND_KIT, ink: "#112233", accent: "#FF0066" });
-  const reel = { type: "video", templateId: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-white", headline: "Judul asli", headlineColor: "#000000" } };
+  const reel = { type: "video", templateId: "tmpl_classic_white_reels", config: { layoutStyle: "classic-white", headline: "Judul asli", headlineColor: "#000000" } };
   const family = brandKitFamilyFor(reel)!;
   const dressed = applyBrandKit(family, reel.config, kit);
   expect(dressed.headline).toBe("Judul asli");

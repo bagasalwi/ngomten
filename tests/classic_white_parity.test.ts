@@ -26,7 +26,7 @@ const PARTS: Part[] = ["logo", "media", "badge", "headline", "source", "footer"]
 // Logo up-left and bigger, video lower and right, headline above the video and bigger,
 // badges pushed right, source lower and bigger, footer higher.
 const CONFIG = {
-  layoutStyle: "mokultur-white", headline: "Momen puncak **Ichigo & Aizen** di TYBW", category: "Know Your Culture, Anime",
+  layoutStyle: "classic-white", headline: "Momen puncak **Ichigo & Aizen** di TYBW", category: "Know Your Culture, Anime",
   source: "© Tite Kubo / Shueisha / Pierrot", categoryBg: "#F1FF32", categoryColor: "#000000", headlineColor: "#000000",
   headlineLineHeight: 1.14, headlineLetterSpacing: -3, logoType: "dual", logoPosition: "center", footerType: "official-socials",
   showSubtitle: false, watermarkScale: 1, badgeScale: 1, mediaAssetId: "fixture",
@@ -40,7 +40,7 @@ const CONFIG = {
 
 // An untouched output with the template defaults (no offsets): the preview must match too.
 const DEFAULT_CONFIG = {
-  layoutStyle: "mokultur-white", headline: "Momen puncak **Ichigo & Aizen** di TYBW", category: "Know Your Culture, Anime",
+  layoutStyle: "classic-white", headline: "Momen puncak **Ichigo & Aizen** di TYBW", category: "Know Your Culture, Anime",
   source: "© Tite Kubo / Shueisha / Pierrot", categoryBg: "#F1FF32", categoryColor: "#000000", headlineColor: "#000000", headlineSize: 64,
   headlineLineHeight: 1.14, headlineLetterSpacing: -3, logoType: "dual", logoPosition: "center", logoScale: 0.8, footerType: "official-socials",
   showSubtitle: false, watermarkScale: 1, badgeScale: 1, mediaScale: 1.5, mediaOffsetY: 0, mediaAssetId: "fixture",
@@ -127,9 +127,9 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
     import './src/app.css';
     mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Bleach TYBW' },
-      output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_white_reels', config: JSON.parse(decodeURIComponent(location.hash.slice(1))) },
+      output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_classic_white_reels', config: JSON.parse(decodeURIComponent(location.hash.slice(1))) },
       assets: [{ id: 'fixture', storageKey: 'parity-fixture.mp4', type: 'video', width: 640, height: 360, duration: 2 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_white_reels', defaultConfig: {} }], onSave: async () => {}, onRender: async () => {},
+      templates: [{ id: 'tmpl_classic_white_reels', defaultConfig: {} }], onSave: async () => {}, onRender: async () => {},
     }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "parity-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
@@ -142,7 +142,7 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
     const videoBytes = await readFile(video);
     for (const { name, config, margin, height = 1920 } of CASES) {
       // 1. Render path: the overlay HTML renderVideo() builds, captured the way it captures it, then ffmpeg.
-      const render = resolveNewsRender(config, "Parity", "tmpl_mokultur_white_reels", MOKULTUR);
+      const render = resolveNewsRender(config, "Parity", "tmpl_classic_white_reels", MOKULTUR);
       // The frame the editor shows is the frame that is rendered (a stored 1080 × 1920 does not win over the chosen ratio).
       expect([render.width, render.height]).toEqual([1080, height]);
       const renderContext = await browser.newContext({ viewport: { width: 1080, height }, deviceScaleFactor: 1 });

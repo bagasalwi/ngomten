@@ -10,7 +10,7 @@ test('slide-specific copy does not use stale title aliases or resurrect a cleare
 
 test('new carousel templates resolve in the registry, defaults, and renderer', () => {
   for (const design of ['cinema','notes','news-poster'] as const) {
-    const id=`tmpl_mokultur_${design.replaceAll("-", "_")}_images`;
+    const id=`tmpl_${design.replaceAll("-", "_")}_images`;
     expect(imageDesignForTemplate(id)).toBe(design);
     expect(templateRegistry.get(id)?.dimensions).toEqual({width:1080,height:1350});
     const defaults=getBuiltInTemplateDefaults(id);

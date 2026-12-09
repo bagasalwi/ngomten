@@ -27,7 +27,7 @@ describe("reels designs: registry and template bank", () => {
       // Brand kits do not apply; their look is the template's and the workspace brand's.
       expect(brandKitFamilyFor({ type: "video", templateId: design.id, config: {} })).toBeNull();
     }
-    expect([isReelsQuote("tmpl_reels_quote"), isReelsCompare("reels-compare"), isReelsFacts("tmpl_reels_facts"), isReelsDesign("mokultur-highlight")]).toEqual([true, true, true, false]);
+    expect([isReelsQuote("tmpl_reels_quote"), isReelsCompare("reels-compare"), isReelsFacts("tmpl_reels_facts"), isReelsDesign("highlight-reels")]).toEqual([true, true, true, false]);
   });
 
   test("defaults: valid, 1080 × 1920, per-output texts left out of the template default", () => {

@@ -103,7 +103,7 @@ function rekaman(format: Format): LayerDoc {
     ...part("Label", [
       ["rect", { name: "Label kaset", x: 70, y, w: 940, h: labelH, fill: "#F4EFE2", radius: 10, shadow: 50 }],
       ["rect", { name: "Pita warna", x: 70, y, w: 940, h: 54, pattern: "bands", radius: 0 }],
-      ["text", { bind: extra(3), name: "Tulisan kecil", text: "MOKULTUR HOME VIDEO", x: 110, y: y + 78, w: 640, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", valign: "center" }],
+      ["text", { bind: extra(3), name: "Tulisan kecil", text: "HOME VIDEO", x: 110, y: y + 78, w: 640, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", valign: "center" }],
       ["text", { name: "Kode kaset", text: "E-180", x: 770, y: y + 78, w: 200, h: 30, size: 24, weight: 700, ls: 3.4, color: "#6B6558", align: "right", valign: "center" }],
       ["text", { bind: "title", x: 110, y: y + 120, w: 860, h: 148, font: "permanent-marker", size: 70, weight: 400, lh: 1.06, color: "#1B2CC1", emph: "#1B2CC1", valign: "center", autoFit: true }],
       ["line", { name: "Garis label", x: 110, y: y + 276, w: 860, h: 3, radius: 0, fill: "#CFC7B3" }],
@@ -140,7 +140,7 @@ function obrolan(format: Format): LayerDoc {
     ]),
     ...part("Bilah atas", [
       ["glass", { name: "Bilah atas", x: 0, y: 0, w: 1080, h: head, radius: 0, fill: "#1C1C1E", tint: .72, blur: 30, shadow: 0 }],
-      // The Mokultur logo is yellow itself, so it sits on a white circle (Latar logo in the editors changes it).
+      // A yellow logo, so it sits on a white circle (Latar logo in the editors changes it).
       ["ellipse", { name: "Lingkar avatar", x: 56, y: f.top + 22, w: 104, h: 104, fill: WHITE }],
       ["logo", { x: 66, y: f.top + 54, w: 84, h: 40, variant: "mokultur", align: "center" }],
       ["text", { bind: "handle", x: 186, y: f.top + 24, w: 700, h: 52, size: 40, weight: 650, ls: -.8, color: WHITE, valign: "center" }],

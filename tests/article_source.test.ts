@@ -18,7 +18,7 @@ test("a website's name from its article URL, without www or .com", () => {
 });
 
 test("new pages credit the article's site unless they already have a source", () => {
-  const input = buildImageOutputInput({ contentId: "c", imageMode: "carousel", imageTemplateId: "tmpl_nk_carousel_foto", sourceAssetIds: [], title: "Judul", summary: "" });
+  const input = buildImageOutputInput({ contentId: "c", imageMode: "carousel", imageTemplateId: "tmpl_bincang_carousel_foto", sourceAssetIds: [], title: "Judul", summary: "" });
   const credited = withSourceCredit(input, "Variety");
   expect(credited.initialSlides!.map((slide) => slide.content.source)).toEqual(["Variety", "Variety", "Variety", "Variety", "Variety"]);
   expect(withSourceCredit({ ...input, initialSlides: [{ templateSlideType: "cover", content: { source: "© Studio" } }] }, "Variety").initialSlides![0].content.source).toBe("© Studio");
@@ -33,5 +33,5 @@ test("article links for Bedah: web pages, not posts or videos", async () => {
   for (const bad of ["https://x.com/a/status/1", "https://www.tiktok.com/@a/video/1", "https://www.instagram.com/p/x/", "https://youtu.be/abc", "ftp://x.com/a", "bukan link", "http://localhost/a", 5]) expect(articleLink(bad)).toBeNull();
   expect(cleanArticleTitle("EA shuts down BioWare - Dexerto", "Dexerto")).toBe("EA shuts down BioWare");
   expect(cleanArticleTitle("Review Film Resident Evil 2026, Tanpa Leon", "Mokultur")).toBe("Review Film Resident Evil 2026, Tanpa Leon");
-  expect(defaultOutputPlan("article")).toEqual([{ format: "carousel", templateId: "tmpl_mokultur_white_images" }]);
+  expect(defaultOutputPlan("article")).toEqual([{ format: "carousel", templateId: "tmpl_classic_white_images" }]);
 });

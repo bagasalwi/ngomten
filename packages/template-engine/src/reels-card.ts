@@ -10,8 +10,8 @@ import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, ty
 import { blurBackdropFilter } from "./blur-backdrop";
 import { dropUnsafeColors } from "./css-safety";
 import { BADGE_PATH, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
-export const REELS_CARD_ID = "tmpl_mokultur_reels_card";
-export const REELS_CARD_SLUG = "mokultur-reels-card";
+export const REELS_CARD_ID = "tmpl_reels_card";
+export const REELS_CARD_SLUG = "reels-card";
 export const isReelsCard = (id: unknown) => id === REELS_CARD_ID || id === REELS_CARD_SLUG;
 
 export interface ReelsCardField {

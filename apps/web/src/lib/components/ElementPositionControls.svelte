@@ -7,7 +7,7 @@
   import { ELEMENT_OFFSET_LABELS, elementOffset, type ElementOffsetPart } from "@ngomten/template-engine";
 
   /**
-   * Where each element of a design that draws its own look sits (clean, Mokultur kit): one row per
+   * Where each element of a design that draws its own look sits (clean, Stiker kit): one row per
    * element, under that element's rail task, with left/right and up/down in export pixels from its
    * place in the template (style.elementOffsets).
    */

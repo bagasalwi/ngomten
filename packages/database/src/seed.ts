@@ -1,22 +1,22 @@
 import { db, schema, poolConnection } from "./index";
+import { eq } from "drizzle-orm";
+import { STARTER_CAPTION_PROFILE } from "../../caption-engine/src/index";
 
 /**
- * Development seed for a new, empty database: one App Admin who can sign in, the Mokultur
- * workspace and its caption profile. The templates come from scripts/seed-templates.ts
- * (`bun run db:seed` at the repository root runs both). Never run it on a database with real data.
+ * Seed for a new, empty database: one App Admin who can sign in, a first workspace with an empty
+ * brand (the setup wizard fills it in) and the starter caption profile. The templates come from
+ * scripts/seed-templates.ts (`bun run db:seed` at the repository root runs both); the workspace id
+ * matches the starter list in seeds/templates.json. Never run it on a database with real data.
  *
  *   INITIAL_ADMIN_PASSWORD   required, at least 16 characters
  *   INITIAL_ADMIN_USERNAME   default "admin"
  *   INITIAL_ADMIN_EMAIL      default "admin@example.com"
  *   INITIAL_ADMIN_NAME       default "Admin"
+ *   INITIAL_WORKSPACE_NAME   default "Workspace saya"
  */
-const MOKULTUR_BRAND = {
-  primaryLogoUrl: "/logos/logo-mokultur.png", primaryLogoName: "Mokultur", secondaryLogoUrl: "/logos/logo-ngobrolin.png", secondaryLogoName: "Ngobrolin Kultur",
-  socialFooterUrl: "/logos/footer-mokultur.png", instagram: "@mokultur", website: "mokultur.com", tiktok: "@mokultur", youtube: "", x: "",
-  watermark: "MOKULTUR", byline: "Mokultur", tagline: "MOKULTUR NEWS", category: "Know Your Culture", accent: "#AD171C", ink: "#000000", highlight: "#F1FF32",
-};
-const DEFAULT_WORKSPACE = { id: "ws_mokultur", name: "Mokultur", slug: "mokultur", brand: MOKULTUR_BRAND };
-import { eq } from "drizzle-orm";
+const WORKSPACE_ID = "ws_utama";
+const workspaceName = (process.env.INITIAL_WORKSPACE_NAME || "Workspace saya").trim().slice(0, 120) || "Workspace saya";
+const workspaceSlug = workspaceName.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "utama";
 
 async function seed() {
   console.log("Seeding Ngomten database...");
@@ -37,80 +37,25 @@ async function seed() {
     console.log(`Seeded App Admin "${username}".`);
   }
 
-  // 1b. The Mokultur workspace, with the App Admin as its admin.
-  const [existingWorkspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, DEFAULT_WORKSPACE.id)).limit(1);
+  // 1b. The first workspace, with the App Admin as its admin.
+  const [existingWorkspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, WORKSPACE_ID)).limit(1);
   if (!existingWorkspace) {
-    await db.insert(schema.workspaces).values({ ...DEFAULT_WORKSPACE });
-    console.log("Seeded Mokultur workspace.");
+    await db.insert(schema.workspaces).values({ id: WORKSPACE_ID, name: workspaceName, slug: workspaceSlug, brand: null });
+    console.log(`Seeded workspace "${workspaceName}".`);
   }
-  await db.insert(schema.workspaceMembers).values({ workspaceId: DEFAULT_WORKSPACE.id, userId: admin.id, role: "admin" })
+  await db.insert(schema.workspaceMembers).values({ workspaceId: WORKSPACE_ID, userId: admin.id, role: "admin" })
     .onDuplicateKeyUpdate({ set: { role: "admin" } });
 
-  // 2. Seed MOKULTUR CAPTION profile (Section 31-34)
-  const existingProfile = await db
-    .select()
-    .from(schema.captionProfiles)
-    .where(eq(schema.captionProfiles.slug, "mokultur-caption"))
-    .limit(1);
-
-  // Exactly the prompt production used before 0017 (DEFAULT_MOKULTUR_SYSTEM_PROMPT).
-  const mokulturSystemPrompt = `Saya ingin format ini digunakan jika prompt mengandung trigger "MOKULTUR CAPTION". Formatnya adalah sebagai berikut:
-1. Headline (##): Judul lengkap dengan format menarik & target bagi yang mengerti konteksnya.
-2. Hook: Paragraf pembuka yang menarik dan relate dengan konteksnya.
-3. Paragraf: Analisis & sinopsis sangat singkat dan tanpa kata-kata "Secara Analitis".
-4. Data Teknis (jangan tulis label "Data Teknis:" karena caption langsung di-copy paste):
-Anime/Film: [Judul]
-Studio: [Cari studio di internet]
-Genre/Status: [Kategori]
-Release: [Tanggal]
-5. Engagement: Pertanyaan interaktif singkat untuk followers (tanpa label "Engagement:"), lalu 5 hashtag relevan dengan huruf kecil.
-
-Wording text: Santai, Nostalgik, modern, melankolis, detail, tidak terlalu formal.
-Tampilkan sumbernya lengkap seperti "© Matsuki Ikka / Shogakukan / Nippon Sangoku Production Committee, © Eiichiro Oda / Shueisha © Tomorrow Studios / Netflix."
-Lalu sebelum hashtag tampilkan "This content is for informational and entertainment purposes only."
-Jangan gunakan "—".
-
-Susunan output (wajib, dipisahkan satu baris kosong):
-## [Headline]
-
-[Hook]
-
-[Paragraf analisis & sinopsis, boleh 1 sampai 2 paragraf]
-
-Anime/Film: [Judul resmi, boleh ditambah judul Jepang dalam kurung]
-Studio: [Studio]
-Genre/Status: [Genre / Status]
-Release: [Tanggal atau periode rilis]
-
-[Pertanyaan interaktif]
-
-© [Pemegang hak cipta lengkap, satu baris per pemegang]
-
-This content is for informational and entertainment purposes only.
-
-#hashtag1 #hashtag2 #hashtag3 #hashtag4 #hashtag5
-
-Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`;
-
-  if (existingProfile.length === 0) {
+  // 2. The starter caption profile (the same one a workspace made in the app gets).
+  const [existingProfile] = await db.select({ id: schema.captionProfiles.id }).from(schema.captionProfiles)
+    .where(eq(schema.captionProfiles.workspaceId, WORKSPACE_ID)).limit(1);
+  if (!existingProfile) {
+    const { name, slug, description, trigger, language, systemPrompt, formatInstruction, styleInstruction, footerInstruction, disclaimer } = STARTER_CAPTION_PROFILE;
     await db.insert(schema.captionProfiles).values({
-      id: "cap_prof_mokultur",
-      workspaceId: DEFAULT_WORKSPACE.id,
-      name: "MOKULTUR CAPTION",
-      slug: "mokultur-caption",
-      trigger: "MOKULTUR CAPTION",
-      description: "Editorial caption tone for Mokultur social media with verified metadata, disclaimer, and 5 hashtags",
-      language: "id",
-      systemPrompt: mokulturSystemPrompt,
-      // The prompt already holds format, style and footer; extra instructions would change it.
-      formatInstruction: "",
-      styleInstruction: "",
-      footerInstruction: "",
-      disclaimer: "This content is for informational and entertainment purposes only.",
-      version: 1,
-      isActive: true,
+      id: "cap_prof_utama", workspaceId: WORKSPACE_ID, name, slug, trigger, description, language, systemPrompt,
+      formatInstruction, styleInstruction, footerInstruction, disclaimer, version: 1, isActive: true,
     });
-    console.log("Seeded MOKULTUR CAPTION profile.");
+    console.log(`Seeded caption profile "${name}".`);
   }
 
   console.log("Database seeding completed successfully.");

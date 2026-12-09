@@ -52,9 +52,9 @@ describe("recording changes", () => {
 describe("Urungkan", () => {
   test("output texts go back to before; the content is told", async () => {
     auditQueue = [[{ id: "aud_1", eventType: "output.fields_changed", entityId: "cnt_1", details: JSON.stringify({ outputId: "out_1", before: { headline: "Lama", source: null }, after: { headline: "Baru", source: "© X" } }) }], []];
-    outputRows = [{ id: "out_1", contentId: "cnt_1", status: "rendered", config: { headline: "Baru", source: "© X", layoutStyle: "mokultur-white" } }];
+    outputRows = [{ id: "out_1", contentId: "cnt_1", status: "rendered", config: { headline: "Baru", source: "© X", layoutStyle: "classic-white" } }];
     expect(await undoChange({ content, auditId: "aud_1", actor: person })).toEqual({ undone: "aud_1", eventType: "output.fields_changed" });
-    expect(writesOf("update", fake.schema.contentOutputs)[0].data).toMatchObject({ status: "ready", config: { headline: "Lama", layoutStyle: "mokultur-white" } });
+    expect(writesOf("update", fake.schema.contentOutputs)[0].data).toMatchObject({ status: "ready", config: { headline: "Lama", layoutStyle: "classic-white" } });
     expect((writesOf("update", fake.schema.contentOutputs)[0].data as any).config).not.toHaveProperty("source");
     expect(writesOf("insert", fake.schema.auditLogs).at(-1)?.data).toMatchObject({ eventType: "change.undone", details: { undoes: "aud_1" } });
   });

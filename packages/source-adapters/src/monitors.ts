@@ -467,7 +467,7 @@ export interface MonitorLike {
   options: Record<string, any> | null;
 }
 
-const USER_AGENT = "Mozilla/5.0 (compatible; Ngomten source monitor; +https://mokultur.com)";
+const USER_AGENT = "Mozilla/5.0 (compatible; Ngomten source monitor; +https://github.com/bagasalwi/ngomten)";
 // Some feeds carry whole articles (PC Gamer: about 3.3 MB for 50 items).
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 20_000;

@@ -7,8 +7,8 @@ const templates = [{ id: "lt_kutipan", name: "Kaca · Kutipan (Reels)", doc: doc
 
 describe("where 'Jadikan default template' saves", () => {
   test("a design from the bank saves its settings as the template's default", () => {
-    expect(templateDefaultTarget("tmpl_mokultur_white_reels", { layoutStyle: "mokultur-white", headlineSize: 60 }, templates))
-      .toEqual({ kind: "template", id: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-white", headlineSize: 60 } });
+    expect(templateDefaultTarget("tmpl_classic_white_reels", { layoutStyle: "classic-white", headlineSize: 60 }, templates))
+      .toEqual({ kind: "template", id: "tmpl_classic_white_reels", config: { layoutStyle: "classic-white", headlineSize: 60 } });
   });
   test("a builder reel saves this content's own design as the builder template it came from", () => {
     const target = templateDefaultTarget("tmpl_layers_reel", { layoutStyle: "layers-reel", layerTemplateId: "lt_kutipan", layerDoc: doc(520), headline: "Judul konten ini" }, templates);

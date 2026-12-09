@@ -99,10 +99,10 @@
     </ScaledPreview>
   </div>
 {:else if news}
-  <div class="template-preview-reel" style:background={news.render.layoutStyle === "mokultur-white" ? "#FFFFFF" : "#11110F"}>
+  <div class="template-preview-reel" style:background={news.render.layoutStyle === "classic-white" ? "#FFFFFF" : "#11110F"}>
     <ScaledPreview baseWidth={1080} ratio="9 / 16">
       <div class="template-preview-news">
-        {#if news.render.layoutStyle === "mokultur-white"}
+        {#if news.render.layoutStyle === "classic-white"}
           <img src={SAMPLE} alt="" class="template-preview-media" style:left={pct(Math.round((1080 - news.render.targetW) / 2) + news.render.mediaOffsetX, 1080)} style:top={pct(news.render.videoTop, 1920)} style:width={pct(news.render.targetW, 1080)} style:height={pct(news.render.targetH, 1920)} />
         {:else}
           <img src={SAMPLE} alt="" class="template-preview-media template-preview-media--bleed" />

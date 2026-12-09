@@ -1,5 +1,5 @@
 import { editorialFooterHtml } from "./editorial-footer";
-import { MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc } from "./editorial-designs";
 import { BADGE_PATH, LINK, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon as icon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export * from "./tweet-parts";
@@ -8,17 +8,17 @@ import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import type { TemplateDefinition } from "./index";
 
-export const TWEET_CARD_ID = "tmpl_mokultur_tweet_card";
+export const TWEET_CARD_ID = "tmpl_tweet_card";
 
 /** The slide fields a tweet fills ("Ambil tweet" and links from X); `title` is the tweet's text. */
 export const TWEET_CARD_FIELDS = ["tweetName", "tweetHandle", "tweetVerified", "tweetAvatar", "tweetDate", "tweetReplies", "tweetReposts", "tweetLikes", "tweetViews", "tweetUrl"] as const;
 
 const EMPTY_TWEET = Object.fromEntries(TWEET_CARD_FIELDS.map((key) => [key, ""])) as Record<(typeof TWEET_CARD_FIELDS)[number], string>;
 
-export const MOKULTUR_TWEET_CARD: TemplateDefinition = {
-  ...MOKULTUR_WHITE_IMAGES,
+export const TWEET_CARD: TemplateDefinition = {
+  ...CLASSIC_WHITE_IMAGES,
   id: TWEET_CARD_ID,
-  slug: "mokultur-tweet-card",
+  slug: "tweet-card",
   name: "Tweet",
   slideTypes: {
     cover: {

@@ -31,11 +31,11 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     import './src/app.css';
     // The root layout mounts this once; "Generate lirik" over existing lines asks through it.
     mount(ConfirmHost, { target: document.body });
-    const config = JSON.parse(localStorage.getItem('music-config') || 'null') || { layoutStyle: 'mokultur-music-lyrics', mediaAssetId: 'fixture' };
+    const config = JSON.parse(localStorage.getItem('music-config') || 'null') || { layoutStyle: 'song-lyrics', mediaAssetId: 'fixture' };
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
-      content: { id: 'fixture', title: 'YOASOBI「夜に駆ける」' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_music_lyrics', config },
+      content: { id: 'fixture', title: 'YOASOBI「夜に駆ける」' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_song_lyrics', config },
       assets: [{ id: 'fixture', storageKey: 'music-fixture.png', type: 'image', width: 1920, height: 1080 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_music_lyrics', name: 'Mokultur Music', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_song_lyrics', name: 'Mokultur Music', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('music-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
     }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
@@ -90,7 +90,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     expect(await page.getByLabel("Sumber / kredit (wajib)").inputValue()).toBe("© Sony Music Entertainment (Japan) Inc. · Lirik: LRCLIB");
     await page.getByText("Sinkron lirik kurang yakin (38%)").waitFor();
     await page.getByText("Tampilkan lirik sesuai durasi klip dan cantumkan sumber.").waitFor();
-    expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_mokultur_music_lyrics");
+    expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_song_lyrics");
     await frame.locator("#music-card").waitFor({ state: "visible" });
     expect(await frame.locator("#music-title").innerText()).toBe("夜に駆ける");
 

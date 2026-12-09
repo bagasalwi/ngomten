@@ -1,26 +1,27 @@
 export * from "./news-poster";
-import { MOKULTUR_NEWS_POSTER_IMAGES } from "./news-poster";
+import { NEWS_POSTER_IMAGES } from "./news-poster";
 export * from "./single-image";
-import { MOKULTUR_SINGLE_IMAGE } from "./single-image";
+import { SINGLE_IMAGE } from "./single-image";
 export * from "./quote-card";
 export * from "./tweet-card";
 export * from "./share-story";
 export * from "./blur-backdrop";
-export * from "./ngobrolin";
-import { NGOBROLIN_TEMPLATE_DEFINITIONS } from "./ngobrolin";
+export * from "./bincang";
+export * from "./legacy-template-keys";
+import { BINCANG_TEMPLATE_DEFINITIONS } from "./bincang";
 import { CLEAN_REELS_ID, CLEAN_REELS_SLUG } from "./clean-reels";
-export * from "./mokultur-kit";
-export * from "./mokultur-kit-pages";
-import { MOKULTUR_KIT_TEMPLATE_DEFINITIONS } from "./mokultur-kit";
+export * from "./stiker";
+export * from "./stiker-pages";
+import { STIKER_TEMPLATE_DEFINITIONS } from "./stiker";
 export * from "./clean";
 export * from "./extra-page-types";
 export * from "./clean-reels";
 export * from "./design-overrides";
 import { CLEAN_TEMPLATE_DEFINITIONS } from "./clean";
-import { MOKULTUR_QUOTE_CARD } from "./quote-card";
-import { MOKULTUR_TWEET_CARD } from "./tweet-card";
+import { QUOTE_CARD } from "./quote-card";
+import { TWEET_CARD } from "./tweet-card";
 export * from "./cinema-images";
-import { MOKULTUR_CINEMA_IMAGES, MOKULTUR_NOTES_IMAGES } from "./cinema-images";
+import { CINEMA_IMAGES, NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
 export * from "./video-trim";
 export * from "./timed-text";
@@ -51,9 +52,9 @@ import { RANKING_LIST_TEMPLATE } from "./ranking-list";
 import { LAYERS_REEL_TEMPLATE, LAYERS_TEMPLATE } from "./layers";
 export * from "./image-slide";
 export * from "./layers";
-import { MOKULTUR_WHITE_IMAGES, MOKULTUR_SPOTLIGHT_IMAGES } from "./classic-white";
-import { MOKULTUR_NEWS_NEW_IMAGES } from "./news-new";
-import { MOKULTUR_FACT_CARD_IMAGES } from "./fact-card";
+import { CLASSIC_WHITE_IMAGES, SPOTLIGHT_IMAGES } from "./classic-white";
+import { NEWS_NEW_IMAGES } from "./news-new";
+import { FACT_CARD_IMAGES } from "./fact-card";
 export * from "./editorial-designs";
 export * from "./classic-layouts";
 export * from "./editorial-style";
@@ -96,9 +97,9 @@ export interface TemplateDefinition {
   slideTypes?: Record<string, SlideTypeDefinition>;
 }
 
-export const MOKULTUR_EDITORIAL_V1: TemplateDefinition = {
-  id: "tmpl_carousel_mokultur_v1",
-  slug: "mokultur-editorial-v1",
+export const EDITORIAL_V1: TemplateDefinition = {
+  id: "tmpl_carousel_editorial_v1",
+  slug: "editorial-v1",
   name: "Editorial V1",
   type: "carousel",
   renderer: "html",
@@ -182,9 +183,9 @@ export const MOKULTUR_EDITORIAL_V1: TemplateDefinition = {
   },
 };
 
-export const MOKULTUR_REEL_V1: TemplateDefinition = {
-  id: "tmpl_video_mokultur_v1",
-  slug: "mokultur-reel-v1",
+export const REEL_V1: TemplateDefinition = {
+  id: "tmpl_video_reel_v1",
+  slug: "reel-v1",
   name: "Reel V1",
   type: "video",
   renderer: "remotion",
@@ -254,9 +255,9 @@ export const NEWS_POST_PORTRAIT: TemplateDefinition = {
   },
 };
 
-export const MOKULTUR_WHITE_REEL: TemplateDefinition = {
-  id: "tmpl_mokultur_white_reels",
-  slug: "mokultur-white",
+export const CLASSIC_WHITE_REEL: TemplateDefinition = {
+  id: "tmpl_classic_white_reels",
+  slug: "classic-white",
   name: "Classic White (Reels)",
   type: "video",
   renderer: "html",
@@ -273,27 +274,27 @@ export class TemplateRegistry {
     [HIGHLIGHT_SLUG, { id: HIGHLIGHT_ID, slug: HIGHLIGHT_SLUG, name: "Highlight", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ...MUSIC_LAYOUTS.map((layout) => [layout.slug, { id: layout.id, slug: layout.slug, name: layout.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ...REELS_DESIGNS.map((design) => [design.slug, { id: design.id, slug: design.slug, name: design.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
-    ["mokultur-white", MOKULTUR_WHITE_REEL],
-    ["mokultur-white-images", MOKULTUR_WHITE_IMAGES],
-    ["mokultur-news-poster-images", MOKULTUR_NEWS_POSTER_IMAGES],
-    ["mokultur-single-image", MOKULTUR_SINGLE_IMAGE],
-    ["mokultur-quote-card", MOKULTUR_QUOTE_CARD],
-    ["mokultur-tweet-card", MOKULTUR_TWEET_CARD],
-    ...NGOBROLIN_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
-    ...MOKULTUR_KIT_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
+    ["classic-white", CLASSIC_WHITE_REEL],
+    ["classic-white-images", CLASSIC_WHITE_IMAGES],
+    ["news-poster-images", NEWS_POSTER_IMAGES],
+    ["single-image", SINGLE_IMAGE],
+    ["quote-card", QUOTE_CARD],
+    ["tweet-card", TWEET_CARD],
+    ...BINCANG_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
+    ...STIKER_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
     ...CLEAN_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
-    ["mokultur-cinema-images", MOKULTUR_CINEMA_IMAGES],
-    ["mokultur-notes-images", MOKULTUR_NOTES_IMAGES],
-    ["mokultur-spotlight-images", MOKULTUR_SPOTLIGHT_IMAGES],
-    ["mokultur-news-new-images", MOKULTUR_NEWS_NEW_IMAGES],
-    ["mokultur-fact-card-images", MOKULTUR_FACT_CARD_IMAGES],
+    ["cinema-images", CINEMA_IMAGES],
+    ["notes-images", NOTES_IMAGES],
+    ["spotlight-images", SPOTLIGHT_IMAGES],
+    ["news-new-images", NEWS_NEW_IMAGES],
+    ["fact-card-images", FACT_CARD_IMAGES],
     [RANKING_LIST_TEMPLATE.slug, RANKING_LIST_TEMPLATE],
     [LAYERS_TEMPLATE.slug, LAYERS_TEMPLATE],
     [LAYERS_REEL_TEMPLATE.slug, LAYERS_REEL_TEMPLATE],
     [CLEAN_REELS_SLUG, { id: CLEAN_REELS_ID, slug: CLEAN_REELS_SLUG, name: "Kutipan + Gambar (Reels)", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
-    ["mokultur-editorial-v1", MOKULTUR_EDITORIAL_V1],
-    ["mokultur-reel-v1", MOKULTUR_REEL_V1],
+    ["editorial-v1", EDITORIAL_V1],
+    ["reel-v1", REEL_V1],
     ["berita-headline-atas", NEWS_REEL_HEADLINE_ATAS],
     ["breaking-news-bar", NEWS_REEL_BREAKING_BAR],
     ["split-editorial", NEWS_REEL_SPLIT_CARD],
@@ -318,8 +319,8 @@ export class TemplateRegistry {
     slideType: string,
     position: number
   ): Partial<CarouselSlide> {
-    const tmpl = this.get(templateSlug) || MOKULTUR_EDITORIAL_V1;
-    const def = tmpl.slideTypes?.[slideType] || MOKULTUR_EDITORIAL_V1.slideTypes![slideType];
+    const tmpl = this.get(templateSlug) || EDITORIAL_V1;
+    const def = tmpl.slideTypes?.[slideType] || EDITORIAL_V1.slideTypes![slideType];
 
     return {
       position,

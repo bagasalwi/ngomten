@@ -7,21 +7,21 @@ import { CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, cleanPhotoGrid, p
 import { PHOTO_SPLIT_SCRIPT, photoSplitCss, photoSplitHandle } from "./photo-split";
 import type { ExtraPageType } from "./extra-page-types";
 import type { WorkspaceBrand } from "./brand";
-import { MOKULTUR_RUBRIKS, resolveMokulturKitStyle, type MokulturKitLayout } from "./mokultur-kit-templates";
-import { MOKULTUR_KIT_THEMES, mokulturKitLogoHtml, mokulturKitSourceLine } from "./mokultur-kit";
+import { STIKER_RUBRIKS, resolveStikerStyle, type StikerLayout } from "./stiker-templates";
+import { STIKER_THEMES, stikerLogoHtml, stikerSourceLine } from "./stiker";
 
 /**
  * The extra pages (extra-page-types.ts: Gambar saja, Teks + gambar, Rekap foto, Produk and the
- * event pages) in the Mokultur brand kit's look (mokultur-kit.ts): 3:4 (1080 × 1440), Archivo, the
+ * event pages) in the Stiker kit's look (stiker.ts): 3:4 (1080 × 1440), Archivo, the
  * logo slot at x 80, y 80 (96 high), one tag top right (the page's label in the rubrik colour, else
  * the "2/5" position like the isi pages), pictures as kartu (3 px line, 20 px corners, a hard 8 px
  * shadow), a **word** in a kuning block, the "Geser" pill on every page but the last.
  *
  * Theme (kertas / tinta), rubrik, logo, emphasis, page colour and every text's type follow the page
  * style like the kit's own pages (design-overrides.ts). Pictures share their area by the split line
- * (photo-split.ts), as on the clean and Ngobrolin pages.
+ * (photo-split.ts), as on the clean and Bincang pages.
  */
-export interface MokulturKitPageInput {
+export interface StikerPageInput {
   slideType: ExtraPageType;
   headline?: string;
   summary?: string;
@@ -45,7 +45,7 @@ export interface MokulturKitPageInput {
 }
 
 /** Title size (export px) and weight of each page; Gambar saja has no title. */
-export const MOKULTUR_KIT_PAGE_TITLE: Record<ExtraPageType, { px: number; weight: 700 | 800 | 900 }> = {
+export const STIKER_PAGE_TITLE: Record<ExtraPageType, { px: number; weight: 700 | 800 | 900 }> = {
   photos: { px: 56, weight: 800 }, textPhotos: { px: 56, weight: 800 }, eventRecap: { px: 80, weight: 900 }, product: { px: 64, weight: 800 },
   eventCover: { px: 96, weight: 900 }, eventMoment: { px: 52, weight: 700 }, eventStats: { px: 80, weight: 900 }, eventSpotlight: { px: 64, weight: 800 }, eventRundown: { px: 80, weight: 900 },
 };
@@ -67,10 +67,10 @@ const SELECTORS = {
   logo: ".logo", text: ".fitbox", media: ".pgrid,.bleed",
 } as const;
 
-export function renderMokulturKitPageHtml(input: MokulturKitPageInput, layoutFallback: MokulturKitLayout = "berita"): string {
+export function renderStikerPageHtml(input: StikerPageInput, layoutFallback: StikerLayout = "berita"): string {
   const style = input.style || {};
-  const s = resolveMokulturKitStyle(style, layoutFallback);
-  const theme = MOKULTUR_KIT_THEMES[s.theme];
+  const s = resolveStikerStyle(style, layoutFallback);
+  const theme = STIKER_THEMES[s.theme];
   const type = input.slideType;
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const headline = formatEditorialText(input.headline ?? "");
@@ -79,7 +79,7 @@ export function renderMokulturKitPageHtml(input: MokulturKitPageInput, layoutFal
   const badge = (input.badge || "").trim();
   const source = (input.source || "").trim();
   const ev = input.event || {};
-  const rubrik = MOKULTUR_RUBRIKS[s.rubrik];
+  const rubrik = STIKER_RUBRIKS[s.rubrik];
   const rubrikName = typeof style.mkRubrikName === "string" ? style.mkRubrikName.trim().slice(0, RUBRIK_NAME_MAX) : "";
   const tagShown = style.categoryVisible !== false;
   const last = Boolean(input.slideCount && (input.slideNumber || 1) >= input.slideCount);
@@ -121,9 +121,9 @@ export function renderMokulturKitPageHtml(input: MokulturKitPageInput, layoutFal
     return `<div class="pgrid" style="grid-template-columns:${g.columns};grid-template-rows:${g.rows}"${data}>${cells}${handle}${add}</div>`;
   };
 
-  const titlePx = MOKULTUR_KIT_PAGE_TITLE[type].px;
+  const titlePx = STIKER_PAGE_TITLE[type].px;
   const title = (cls: string) => (hasTitle ? `<h1 class="${cls} hl" style="font-size:${t(titlePx)}">${headline}</h1>` : "");
-  const sourceLine = source ? `<p class="sumber src source">${esc(mokulturKitSourceLine(source))}</p>` : "";
+  const sourceLine = source ? `<p class="sumber src source">${esc(stikerSourceLine(source))}</p>` : "";
   /** A text box under the logo; its column grows to the bottom so the pictures take what the texts leave. */
   const stack = (inner: string) => `<div class="fitbox" style="left:${u(80)};right:${u(80)};top:${u(240)};bottom:${u(bottom)}"><div class="fit-inner pcol">${inner}</div></div>`;
 
@@ -150,7 +150,7 @@ export function renderMokulturKitPageHtml(input: MokulturKitPageInput, layoutFal
     const coverBottom = source || !last ? 160 : 80;
     body = `${pic(0, "bleed", "position:absolute;inset:0", "Foto event")}<div class="gelap" style="height:${u(900)}"></div>
       <div class="fitbox" style="left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(coverBottom)};justify-content:flex-end;color:#FFFFFA"><div class="fit-inner">${title("judul")}${info ? `<div class="einfo">${info}</div>` : ""}</div></div>
-      ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(last ? 80 : 420)};bottom:${u(76)};color:#CFCDBF">${esc(mokulturKitSourceLine(source))}</p>` : ""}`;
+      ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(last ? 80 : 420)};bottom:${u(76)};color:#CFCDBF">${esc(stikerSourceLine(source))}</p>` : ""}`;
   } else if (type === "eventMoment") {
     // Momen: the photo kartu with its time label tilted over the lower edge, the story under it.
     const label = (ev.label || "").trim();
@@ -174,12 +174,12 @@ export function renderMokulturKitPageHtml(input: MokulturKitPageInput, layoutFal
 
   // Ulasan's default white logo is for its poster cover: on the page colour these pages take the main one.
   const logoStyle = s.logo === "putih" && style.mkLogo !== "putih" && type !== "eventCover" ? { ...s, logo: "utama" as const } : s;
-  const logo = mokulturKitLogoHtml(logoStyle, { layout: s.layout, style, logoUrl: input.logoUrl, logoAltUrl: input.logoAltUrl, brand: input.brand }, type === "eventCover", false);
-  const main = `<main class="mk mk-page mk-${type}" data-design="mokultur-kit" style="aspect-ratio:1080/1440">${body}${logo}${corner(type === "eventCover")}${geser}</main>`;
+  const logo = stikerLogoHtml(logoStyle, { layout: s.layout, style, logoUrl: input.logoUrl, logoAltUrl: input.logoAltUrl, brand: input.brand }, type === "eventCover", false);
+  const main = `<main class="mk mk-page mk-${type}" data-design="stiker" style="aspect-ratio:1080/1440">${body}${logo}${corner(type === "eventCover")}${geser}</main>`;
   return documentHtml(s.emphasis, s.autoFit, theme, main, slots, style, input.fontOrigin, type, splitScript);
 }
 
-function documentHtml(emphasisMode: string, autoFit: boolean, theme: (typeof MOKULTUR_KIT_THEMES)[keyof typeof MOKULTUR_KIT_THEMES], main: string, slots: SlideSlots, style: Record<string, any>, fontOrigin = "", type: ExtraPageType, splitScript: string): string {
+function documentHtml(emphasisMode: string, autoFit: boolean, theme: (typeof STIKER_THEMES)[keyof typeof STIKER_THEMES], main: string, slots: SlideSlots, style: Record<string, any>, fontOrigin = "", type: ExtraPageType, splitScript: string): string {
   const overrides = designOverrideCss(style, SELECTORS, { emphasisBlock: emphasisMode === "sorot" });
   const background = typeof style.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(style.backgroundColor) ? style.backgroundColor : "";
   const logoScale = Number.isFinite(Number(style.logoScale)) ? Math.max(0.4, Math.min(1.8, Number(style.logoScale))) : 1;
@@ -275,14 +275,14 @@ function documentHtml(emphasisMode: string, autoFit: boolean, theme: (typeof MOK
  * The type and colours an extra page draws with, as editorial text styles (the editor shows these
  * until a person changes one; only what the page style sets is applied). Sizes are export px.
  */
-export function mokulturKitPageTextDefaults(style: Record<string, any> | undefined, layoutFallback: MokulturKitLayout, slideType: ExtraPageType) {
-  const s = resolveMokulturKitStyle(style, layoutFallback);
-  const theme = MOKULTUR_KIT_THEMES[s.theme];
+export function stikerPageTextDefaults(style: Record<string, any> | undefined, layoutFallback: StikerLayout, slideType: ExtraPageType) {
+  const s = resolveStikerStyle(style, layoutFallback);
+  const theme = STIKER_THEMES[s.theme];
   const onPhoto = slideType === "eventCover";
-  const { px, weight } = MOKULTUR_KIT_PAGE_TITLE[slideType];
+  const { px, weight } = STIKER_PAGE_TITLE[slideType];
   const second = SUMMARY[slideType] || { px: 32, weight: 500 };
   const font = "archivo" as const;
-  const rubrik = MOKULTUR_RUBRIKS[s.rubrik];
+  const rubrik = STIKER_RUBRIKS[s.rubrik];
   return {
     headline: {
       fontFamily: font, fontSize: px, fontWeight: weight, color: onPhoto ? "#FFFFFA" : theme.ink,

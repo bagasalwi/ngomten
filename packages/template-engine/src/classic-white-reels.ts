@@ -1,11 +1,11 @@
 /**
- * Mokultur Classic White reels (layoutStyle "mokultur-white"): where each element sits and how
+ * Classic White reels (layoutStyle "classic-white"): where each element sits and how
  * big it is. Shared by the editor preview, the API validation and the video renderer.
  * Export pixels (1080 × 1920). Every key here is optional and defaults to "no change", so a
  * config without them renders exactly as it did before elements could be moved.
  */
-export const CLASSIC_WHITE_REELS_ID = "tmpl_mokultur_white_reels";
-export const CLASSIC_WHITE_REELS_SLUG = "mokultur-white";
+export const CLASSIC_WHITE_REELS_ID = "tmpl_classic_white_reels";
+export const CLASSIC_WHITE_REELS_SLUG = "classic-white";
 export const isClassicWhiteReels = (id: unknown) => id === CLASSIC_WHITE_REELS_ID || id === CLASSIC_WHITE_REELS_SLUG;
 
 export type ClassicWhitePart = "logo" | "badge" | "headline" | "source" | "media" | "footer";

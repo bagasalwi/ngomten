@@ -34,7 +34,7 @@ export async function renderAll(brand: WorkspaceBrand, storage = testBrandStorag
   for (const c of newsCases(defaults)) {
     const r = resolveNewsRender(c.config, c.outputName, c.templateId, brand);
     out[`${c.name}/html`] = generateNewsOverlayHtml(newsOverlayOptions(r, c.customLogo, c.customFooter, files));
-    if (r.layoutStyle === "mokultur-white") out[`${c.name}/filter`] = classicWhiteFilter(r) + "\n" + classicWhiteFilter(r, 5);
+    if (r.layoutStyle === "classic-white") out[`${c.name}/filter`] = classicWhiteFilter(r) + "\n" + classicWhiteFilter(r, 5);
   }
   for (const c of reelsCardCases()) {
     const config = resolveReelsCard(c.config, brand);

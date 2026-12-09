@@ -149,17 +149,17 @@
 
   // Presets
   const presets = [
-    { ...REELS_CARD_DEFAULTS, ...brandTemplateDefaults("mokultur-reels-card", brand), id: "mokultur-reels-card", name: templateName(REELS_CARD_ID, "Reels Card"), icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
-    { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), id: "mokultur-music-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
+    { ...REELS_CARD_DEFAULTS, ...brandTemplateDefaults("reels-card", brand), id: "reels-card", name: templateName(REELS_CARD_ID, "Reels Card"), icon: "film", desc: "Video penuh, logo atas, kartu tampil 5 detik pertama.", variantId: "classic" },
+    { ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("song-lyrics", brand), id: "song-lyrics", name: templateName(MUSIC_LYRICS_ID, "Music"), icon: "music", desc: "Klip musik dengan lirik tersinkron otomatis, romaji, terjemahan, dan kredit lagu.", variantId: "classic" },
     ...MUSIC_LAYOUTS.map((layout): Record<string, any> => ({ ...MUSIC_LAYOUT_DEFAULTS[layout.kind], layoutStyle: layout.slug, ...brandTemplateDefaults(layout.slug, brand), id: layout.slug, name: templateName(layout.id, layout.name), icon: "music", desc: layout.desc, variantId: "classic" })),
     ...REELS_DESIGNS.map((design): Record<string, any> => ({ ...REELS_DESIGN_DEFAULTS[design.kind], ...brandTemplateDefaults(design.slug, brand), id: design.slug, name: templateName(design.id, design.name), icon: design.kind === "compare" ? "columns" : design.kind === "facts" ? "newspaper" : "message", desc: design.desc, variantId: "classic" })),
     // Kutipan + Gambar as a reel: one page, the quote above the framed video (clean-reels.ts).
     { ...CLEAN_REEL_DEFAULTS, id: CLEAN_REELS_SLUG, templateId: CLEAN_REELS_ID, name: templateName(CLEAN_REELS_ID, "Kutipan + Gambar"), icon: "film", desc: "Halaman putih, kutipan di atas video berbingkai, keterangan dan kredit di bawahnya." },
-    { ...HIGHLIGHT_DEFAULTS, id: "mokultur-highlight", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
+    { ...HIGHLIGHT_DEFAULTS, id: "highlight-reels", name: templateName(HIGHLIGHT_ID, "Highlight"), icon: "film", desc: "Kanvas putih, logo + partner, judul berkotak per baris, video 16:9 dengan label artis/lagu.", variantId: "classic" },
     {
-      id: "mokultur-white",
-      templateId: "tmpl_mokultur_white_reels",
-      name: templateName("tmpl_mokultur_white_reels", CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === "classic")?.name || "Classic White"),
+      id: "classic-white",
+      templateId: "tmpl_classic_white_reels",
+      name: templateName("tmpl_classic_white_reels", CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === "classic")?.name || "Classic White"),
       icon: "film",
       desc: "Logo brand di atas, video 16:9 di tengah, badge kategori, judul Inter tebal, dan sumber.",
       category: brandCategory(brand, "Anime"),
@@ -171,7 +171,7 @@
       headlineLineHeight: 1.14,
       headlineLetterSpacing: -3,
       subtitleColor: "#475569",
-      layoutStyle: "mokultur-white",
+      layoutStyle: "classic-white",
       mediaFit: "contain",
       mediaScale: 1.5,
       mediaOffsetY: 0,
@@ -323,7 +323,7 @@
     "";
 
   // Code defaults plus the brand's texts, as new outputs get them (resolveTemplateConfig).
-  const initialDefaults = resolveTemplateConfig(output?.templateId || output?.config?.layoutStyle || "mokultur-white", undefined, undefined, brand);
+  const initialDefaults = resolveTemplateConfig(output?.templateId || output?.config?.layoutStyle || "classic-white", undefined, undefined, brand);
 
   // The saved headline and source are text; anything else (an old style object) reads as unset.
   const savedHeadline = typeof output?.config?.headline === "string" ? output.config.headline : "";
@@ -332,9 +332,9 @@
   // Editor State
   let config: Record<string, any> = {
     aspectRatio: output?.config?.aspectRatio || "9:16",
-    layoutStyle: output?.config?.layoutStyle || "mokultur-white",
+    layoutStyle: output?.config?.layoutStyle || "classic-white",
     category: output?.config?.category || brandCategory(brand, "Anime"),
-    categoryBg: output?.config?.categoryBg || (output?.config?.layoutStyle === "mokultur-white" ? "#F1FF32" : "#F1FF32"),
+    categoryBg: output?.config?.categoryBg || (output?.config?.layoutStyle === "classic-white" ? "#F1FF32" : "#F1FF32"),
     categoryColor: output?.config?.categoryColor || "#000000",
     headline:
       savedHeadline &&
@@ -349,12 +349,12 @@
            content?.title ||
            "JUDUL BERITA UTAMA"),
     headlineBg: output?.config?.headlineBg || "transparent",
-    headlineColor: output?.config?.headlineColor || (output?.config?.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF"),
+    headlineColor: output?.config?.headlineColor || (output?.config?.layoutStyle === "classic-white" ? "#000000" : "#FFFFFF"),
     headlineSize: output?.config?.headlineSize ?? initialDefaults.headlineSize ?? 48,
     headlineLineHeight: output?.config?.headlineLineHeight !== undefined ? Number(output?.config?.headlineLineHeight) : Number(initialDefaults.headlineLineHeight ?? 1.15),
     headlineLetterSpacing: output?.config?.headlineLetterSpacing !== undefined ? Number(output?.config?.headlineLetterSpacing) : Number(initialDefaults.headlineLetterSpacing ?? -0.8),
     subtitle: output?.config?.subtitle || content?.context || content?.sourceText || "",
-    subtitleColor: output?.config?.subtitleColor || (output?.config?.layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0"),
+    subtitleColor: output?.config?.subtitleColor || (output?.config?.layoutStyle === "classic-white" ? "#475569" : "#E2E8F0"),
     source:
       savedSource && !savedSource.includes("Sumber: @")
         ? savedSource
@@ -380,12 +380,12 @@
     subtitles: output?.config?.subtitles || { enabled: false, style: {}, offsetSeconds: 0 },
 
     // Universal Logo, Copy & Footer State
-    logoType: output?.config?.logoType || (output?.config?.layoutStyle === "mokultur-white" ? "dual" : "mokultur"),
+    logoType: output?.config?.logoType || (output?.config?.layoutStyle === "classic-white" ? "dual" : "mokultur"),
     customLogoUrl: output?.config?.customLogoUrl || "",
-    logoPosition: output?.config?.logoPosition || (output?.config?.layoutStyle === "mokultur-white" ? "center" : "right"),
+    logoPosition: output?.config?.logoPosition || (output?.config?.layoutStyle === "classic-white" ? "center" : "right"),
     taglineCopy: output?.config?.taglineCopy !== undefined ? output?.config?.taglineCopy : (output?.config?.layoutStyle === "breaking-bottom" ? "● LIVE UPDATE" : output?.config?.layoutStyle === "split" ? brandLabel(brand, "PERSPEKTIF") : output?.config?.layoutStyle === "headline-top" ? brand.tagline : ""),
-    showSubtitle: isPopCultureReel(String(output?.config?.layoutStyle || initialDefaults.layoutStyle || "")) ? true : (output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "mokultur-white")),
-    footerType: output?.config?.footerType || (output?.config?.layoutStyle === "mokultur-white" ? "official-socials" : "text"),
+    showSubtitle: isPopCultureReel(String(output?.config?.layoutStyle || initialDefaults.layoutStyle || "")) ? true : (output?.config?.showSubtitle !== undefined ? output?.config?.showSubtitle : (output?.config?.layoutStyle !== "classic-white")),
+    footerType: output?.config?.footerType || (output?.config?.layoutStyle === "classic-white" ? "official-socials" : "text"),
     customFooterUrl: output?.config?.customFooterUrl || "",
     variantId: "classic",
     secondaryImage: output?.config?.secondaryImage || "",
@@ -429,7 +429,7 @@
   let subtitleLines: any[] = [];
   let pinnedSubtitle: any = null;
   let saveError = "";
-  let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_mokultur_white_reels";
+  let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_classic_white_reels";
 
   // Media added in this editor (Compare's media B: uploads and imported links) until the page reloads.
   let addedAssets: any[] = [];
@@ -487,7 +487,7 @@
   $: secondaryChoices = allAssets.filter((a) => !isRenderedRole(a.role));
   $: secondaryAsset = isReelsCompare(config.layoutStyle) ? secondaryChoices.find((a) => a.id === config.secondaryAssetId) || null : null;
   $: coverImageAssets = (assets || []).filter((a) => a.type === "image" && !isRenderedRole(a.role));
-  // Cover designs (Ngobrolin's Reels covers) the workspace has switched on.
+  // Cover designs (Bincang's Reels covers) the workspace has switched on.
   $: coverTemplates = (templates || []).filter((template: any) => template.isActive && isReelsCoverTemplate(template.id)).map((template: any) => ({ id: template.id, name: template.name }));
   $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
@@ -538,7 +538,7 @@
     if (isCleanReel(layoutStyle)) return CLEAN_REEL_FORMATS;
     // Classic White is rendered in 9:16 and 4:5. Every other reel is rendered 9:16 only (the news
     // reels' 4:5 and 1:1 buttons used to change the preview and nothing else).
-    if (layoutStyle === "mokultur-white" && !layers) return CLASSIC_WHITE_FORMATS;
+    if (layoutStyle === "classic-white" && !layers) return CLASSIC_WHITE_FORMATS;
     return ["9:16"];
   }
   $: aspectAllowed = aspectFormats(config.layoutStyle, layersReel);
@@ -665,7 +665,7 @@
   // Classic White: config plus the values of an element being dragged or resized in the preview.
   let cwLive: Record<string, number> = {};
   $: cw = { ...config, ...cwLive };
-  $: isClassicWhite = config.layoutStyle === "mokultur-white";
+  $: isClassicWhite = config.layoutStyle === "classic-white";
   // Classic White and the four news reels: drawn by the news overlay, with the general Logo, Badge and Footer controls.
   $: isNewsFamily = !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle);
   // --- Potong video in Classic White (12 Nov 2026): the kept part of the source video. The preview
@@ -762,7 +762,7 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
     // The colour goes into a style attribute of {@html}: hex only, else the layout's colour.
-    const fallback = config.layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF";
+    const fallback = config.layoutStyle === "classic-white" ? "#000000" : "#FFFFFF";
     const clr = typeof color === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : fallback;
     return escaped.replace(/\*\*([^*]+)\*\*/g, `<strong class="font-bold" style="color: ${clr}; font-family: 'Inter', sans-serif; font-weight: 700;">$1</strong>`);
   }
@@ -792,7 +792,7 @@
       const stored = templates.find(t => t.id === activeTemplateId)?.defaultConfig || {};
       // Song, credit and lyrics stay with this output when switching back and forth.
       const keep = Object.fromEntries(["songTitle", "songArtist", "songAlbum", "creditLine", "lyrics", "lyricsOffsetSeconds", "badge"].filter(key => config[key] !== undefined).map(key => [key, config[key]]));
-      config = { ...config, ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("mokultur-music-lyrics", brand), ...stored, ...keep, mediaAssetId: config.mediaAssetId, variantId: "classic" };
+      config = { ...config, ...MUSIC_LYRICS_DEFAULTS, ...brandTemplateDefaults("song-lyrics", brand), ...stored, ...keep, mediaAssetId: config.mediaAssetId, variantId: "classic" };
       triggerAutoSave();
       return;
     }
@@ -877,7 +877,7 @@
     config.blurIntensity = preset.blurIntensity;
     if ((preset as any).cardBg !== undefined) config.cardBg = (preset as any).cardBg;
     if ((preset as any).cardOffsetY !== undefined) config.cardOffsetY = (preset as any).cardOffsetY;
-    if (preset.layoutStyle === "mokultur-white" && aiCopyright && (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@"))) {
+    if (preset.layoutStyle === "classic-white" && aiCopyright && (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@"))) {
       config.source = aiCopyright;
     }
     if (aiHeadline && (!config.headline || config.headline === "JUDUL BERITA UTAMA" || config.headline.includes("he said the word") || config.headline.includes("🗣"))) {
@@ -891,7 +891,7 @@
     // Reels Quote / Compare / Facts keep their own texts (no caption headline or copyright fill-in).
     if (isReelsDesign(config.layoutStyle)) return;
     if (
-      config.layoutStyle === "mokultur-white" &&
+      config.layoutStyle === "classic-white" &&
       aiCopyright &&
       (!config.source || config.source.includes("Sumber:") || config.source.startsWith("@") || (Boolean(brand.watermark) && config.source === brand.watermark))
     ) {
@@ -1628,7 +1628,7 @@
               <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan ukuran dan posisi video" on:click={() => { config.mediaScale = Number(initialDefaults.mediaScale ?? 1); config.mediaOffsetY = Number(initialDefaults.mediaOffsetY ?? 0); if (isClassicWhite) config.mediaOffsetX = 0; triggerAutoSave(); }}><Icon name="refresh" size={13} />Reset</button>
             </div>
             <!-- Classic White always renders on a white canvas, so it has no backdrop choice. -->
-            {#if config.layoutStyle !== "mokultur-white"}
+            {#if config.layoutStyle !== "classic-white"}
               <div class="ins-label">
                 <span id="reels-media-fit">Latar</span>
                 <div class="seg" role="group" aria-labelledby="reels-media-fit">
@@ -1638,7 +1638,7 @@
                 </div>
               </div>
             {/if}
-            {#if config.mediaFit === "cover" && config.layoutStyle !== "mokultur-white"}
+            {#if config.mediaFit === "cover" && config.layoutStyle !== "classic-white"}
               <p class="text-muted-foreground text-xs">Mode Penuh memenuhi seluruh layar. Pilih Blur atau Polos untuk mengatur ukuran dan posisi video.</p>
             {:else}
             <label class="ins-label">
@@ -1651,7 +1651,7 @@
               <input type="range" min="0.5" max="1.5" step="0.05" bind:value={config.mediaScale} on:input={triggerAutoSave} class="{ui.range}" />
             </label>
             {/if}
-            {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
+            {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "classic-white"}
               <label class="ins-label">
                 <span class="ins-label-row"><span>Kekuatan blur latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.blurIntensity}px</span></span>
                 <input type="range" min="5" max="40" step="1" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="{ui.range}" />
@@ -1890,7 +1890,7 @@
           ratio={config.aspectRatio === '9:16' ? '9 / 16' : config.aspectRatio === '4:5' ? '4 / 5' : '1 / 1'}
           baseWidth={360}
           fitPanel={true}
-          class="canva-preview-canvas preview-host {config.layoutStyle === 'mokultur-white' ? 'preview-host--light' : 'preview-host--dark'}"
+          class="canva-preview-canvas preview-host {config.layoutStyle === 'classic-white' ? 'preview-host--light' : 'preview-host--dark'}"
         >
         <!-- 1. Background Layer (Blurred Mirror or Dark Canvas) -->
         {#if isPopCultureReel(config.layoutStyle)}
@@ -1904,7 +1904,7 @@
             style: { ...config, ...(config.editorialStyle || {}) },
           }} tasks />
         {:else if currentAsset}
-          {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "mokultur-white"}
+          {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "classic-white"}
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
                 <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
@@ -1928,7 +1928,7 @@
               {/if}
               <div class="absolute inset-0 bg-black/30"></div>
             </div>
-          {:else if config.mediaFit === "cover" && config.layoutStyle !== "mokultur-white"}
+          {:else if config.mediaFit === "cover" && config.layoutStyle !== "classic-white"}
             <div class="absolute inset-0 overflow-hidden pointer-events-none">
               {#if isVideo}
                 <!-- The preview of the source video; its words are the design's subtitles, not a track. -->
@@ -1956,11 +1956,11 @@
             </div>
           {:else}
             <!-- Solid Canvas Background -->
-            <div class="absolute inset-0 {config.layoutStyle === 'mokultur-white' ? 'bg-white' : 'bg-[#0D0F14]'}"></div>
+            <div class="absolute inset-0 {config.layoutStyle === 'classic-white' ? 'bg-white' : 'bg-[#0D0F14]'}"></div>
           {/if}
 
           <!-- 2. Foreground Media Layer (Positioned and Scaled) -->
-          {#if config.layoutStyle === "mokultur-white"}
+          {#if config.layoutStyle === "classic-white"}
             <!-- Same frame as the renderer's ffmpeg overlay and SVG mask (classicWhiteMediaBox), at a third. -->
             <div
               class="absolute flex items-center justify-center overflow-hidden bg-black"
@@ -2037,7 +2037,7 @@
           {/if}
         {:else}
           <!-- Empty media: keep the template visible and mark only the media slot. -->
-          {#if config.layoutStyle === "mokultur-white"}
+          {#if config.layoutStyle === "classic-white"}
             <div class="absolute inset-0 bg-white"></div>
             <div class="absolute flex flex-col items-center justify-center gap-1 border border-dashed border-neutral-400 bg-neutral-100 text-neutral-500 text-center" data-classic-media style="left: {cwMedia.left / 3}px; top: {cwMedia.top / 3}px; width: {cwMedia.width / 3}px; height: {cwMedia.height / 3}px; border-radius: {44 / 3}px;">
               <Icon name="film" size={20} />
@@ -2056,7 +2056,7 @@
         <!-- 3. Dynamic News Overlay Layer -->
         {#if isPopCultureReel(config.layoutStyle)}
           <!-- Shared preview includes the editorial overlay. -->
-        {:else if config.layoutStyle === "mokultur-white"}
+        {:else if config.layoutStyle === "classic-white"}
           <!-- Mirrors generateNewsOverlayHtml (apps/video-renderer/src/news-overlay.ts) at a third.
                Text uses the renderer's metrics: Inter without optical sizing, badges in Nunito Sans.
                cw = config plus the values of an element being dragged or resized. -->

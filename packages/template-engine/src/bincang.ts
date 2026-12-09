@@ -1,12 +1,12 @@
-import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
-import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
+import { BINCANG_FONT_FACES } from "./fonts/bincang-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
 
 /**
- * Ngobrolin Kultur's own designs (the "Redesign Ngobrolin Kultur" canvas): 3:4 posts (1080 × 1440)
- * with the "nk" bubble or the "ngobrolin Kultur." wordmark always in the top-left slot (80 px from
+ * Bincang's own designs: 3:4 posts (1080 × 1440) with the workspace's initials in a speech
+ * bubble or its name as a wordmark (bincangMark: "nk", "ngobrolin Kultur.") always in the top-left slot (80 px from
  * the edges, 72 px tall), a label or slide number in the top-right slot, Bricolage Grotesque
  * headlines where one **word** turns EB Garamond Italic (about 15% larger, in an accent colour),
  * Inter Tight for body text and three palettes (Sambal, Semangka, Senja).
@@ -16,26 +16,28 @@ import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
  * Fields: headline = the slide's title (cover/quote/closing copy as slideEditorialCopy reads it),
  * summary = its second text, badge = the label, source = the credit, image = the photo.
  * The Figma "foto" layouts (berita, fakta, dulu vs sekarang, carousel foto, Reels covers) are drawn
- * by ngobrolin-foto.ts.
+ * by bincang-foto.ts.
  */
-export * from "./ngobrolin-templates";
-import { NGOBROLIN_PALETTES, NGOBROLIN_TEMPLATES, isNgobrolinFotoLayout, isReelsCoverTemplate, titleFontCss, ngobrolinLayoutFor, ngobrolinTitlePx, resolveNgobrolinStyle, type NgobrolinLayout, type NgobrolinPalette, type NgobrolinStyle } from "./ngobrolin-templates";
-import { renderNgobrolinFotoHtml } from "./ngobrolin-foto";
-import { mokulturKitLayoutFor, mokulturReelsCoverStyle, renderMokulturKitHtml } from "./mokultur-kit";
+export * from "./bincang-templates";
+import { BINCANG_PALETTES, BINCANG_TEMPLATES, bincangMark, isBincangFotoLayout, isReelsCoverTemplate, titleFontCss, bincangLayoutFor, bincangTitlePx, resolveBincangStyle, type BincangLayout, type BincangPalette, type BincangStyle } from "./bincang-templates";
+import { renderBincangFotoHtml } from "./bincang-foto";
+import { stikerLayoutFor, stikerReelsCoverStyle, renderStikerHtml } from "./stiker";
 
 /** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
-export const NGOBROLIN_TEMPLATE_DEFINITIONS = NGOBROLIN_TEMPLATES.map((template) => ({
-  ...MOKULTUR_WHITE_IMAGES,
+export const BINCANG_TEMPLATE_DEFINITIONS = BINCANG_TEMPLATES.map((template) => ({
+  ...CLASSIC_WHITE_IMAGES,
   id: template.id,
   slug: template.slug,
   name: template.name,
   dimensions: { ...template.dimensions },
-  // Feed posts and carousels also add the extra pages ("Tambah halaman", ngobrolin-pages.ts); Reels covers stay one page.
+  // Feed posts and carousels also add the extra pages ("Tambah halaman", bincang-pages.ts); Reels covers stay one page.
   slideTypes: template.layout.startsWith("reels-") ? IMAGE_BASE_SLIDE_TYPES : { ...IMAGE_BASE_SLIDE_TYPES, ...EXTRA_PAGE_SLIDE_TYPES },
 }));
 
-export interface NgobrolinInput {
-  layout: NgobrolinLayout;
+export interface BincangInput {
+  /** The workspace name: the logo slot's wordmark and bubble (bincangMark). */
+  brandName?: string;
+  layout: BincangLayout;
   slideType?: string;
   headline?: string;
   summary?: string;
@@ -70,19 +72,21 @@ const crop = (value?: number) => (Number.isFinite(Number(value)) ? Math.max(0, M
 
 type Ground = "utama" | "arang" | "terang" | "sorot";
 
-function logoHtml(p: NgobrolinPalette, ground: Ground, variant: "ikon" | "teks"): string {
+function logoHtml(p: BincangPalette, ground: Ground, variant: "ikon" | "teks", brandName = ""): string {
+  const m = bincangMark(brandName);
+  if (!m.label) return "";
   const dark = ground === "utama" || ground === "arang";
   if (variant === "teks") {
     const ink = ground === "utama" ? p.onUtama : ground === "arang" ? p.krem : p.arang;
     const kultur = ground === "utama" ? (p.onUtama === p.krem ? p.sorot : p.krem) : ground === "arang" ? p.accentOnArang : p.utama;
-    return `<span class="wordmark" style="color:${ink}">ngobrolin <em style="color:${kultur}">Kultur.</em></span>`;
+    return `<span class="wordmark" style="color:${ink}">${m.lead ? `${esc(m.lead)} ` : ""}<em style="color:${kultur}">${esc(m.last)}.</em></span>`;
   }
   const bubble = ground === "utama" ? p.onUtama : dark ? p.krem : p.utama;
   const letters = ground === "utama" ? p.utama : dark ? p.utama : p.krem;
-  return `<svg class="bubble" viewBox="8 10 104 100" role="img" aria-label="Ngobrolin Kultur"><path d="M22 10 H98 Q112 10 112 24 V74 Q112 88 98 88 H54 L30 110 L34 88 H22 Q8 88 8 74 V24 Q8 10 22 10 Z" fill="${bubble}"></path><text x="60" y="66" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-weight="600" font-size="62" fill="${letters}">nk</text></svg>`;
+  return `<svg class="bubble" viewBox="8 10 104 100" role="img" aria-label="${esc(m.label)}"><path d="M22 10 H98 Q112 10 112 24 V74 Q112 88 98 88 H54 L30 110 L34 88 H22 Q8 88 8 74 V24 Q8 10 22 10 Z" fill="${bubble}"></path><text x="60" y="66" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-weight="600" font-size="62" fill="${letters}">${esc(m.initials)}</text></svg>`;
 }
 
-const ground = (layout: NgobrolinLayout, slideType?: string): Ground => {
+const ground = (layout: BincangLayout, slideType?: string): Ground => {
   if (layout === "hottake") return "utama";
   if (layout === "versus") return "utama";
   if (layout === "kutipan") return "sorot";
@@ -90,7 +94,7 @@ const ground = (layout: NgobrolinLayout, slideType?: string): Ground => {
   return "terang";
 };
 
-function photo(input: NgobrolinInput, slots: SlideSlots, cls: string, label = "[FOTO]", style = ""): string {
+function photo(input: BincangInput, slots: SlideSlots, cls: string, label = "[FOTO]", style = ""): string {
   const attrs = slideSlotAttrs(slots, "image", "Gambar utama", !input.imageUrl) + (style ? ` style="${style}"` : "");
   if (input.imageUrl) return `<div class="photo ${cls}"${attrs}><img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%"></div>`;
   return `<div class="photo ${cls} empty"${attrs}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span>${label}</span>`}</div>`;
@@ -102,18 +106,18 @@ function listRows(summary: string): string[] {
 
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
 
-/** The text a cover design takes (the CoverPicker's fields; rubrik = the Mokultur kit cover's tag). */
+/** The text a cover design takes (the CoverPicker's fields; rubrik = the Stiker kit cover's tag). */
 export interface ReelsCoverInput { templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; imageUrl?: string; imageSlots?: boolean }
 
-/** The design that draws a Reels cover template: Ngobrolin's covers or the Mokultur kit's. */
-export function reelsCoverDesign(templateId: string): "ngobrolin" | "mokultur-kit" {
-  return mokulturKitLayoutFor(templateId) === "reels" ? "mokultur-kit" : "ngobrolin";
+/** The design that draws a Reels cover template: Bincang's covers or the Stiker kit's. */
+export function reelsCoverDesign(templateId: string): "bincang" | "stiker" {
+  return stikerLayoutFor(templateId) === "reels" ? "stiker" : "bincang";
 }
 
 /** The page style a Reels cover is drawn with: its template's (layout, palette, logo). */
 export function reelsCoverStyle(templateId: string, rubrik?: string): Record<string, any> {
-  if (reelsCoverDesign(templateId) === "mokultur-kit") return mokulturReelsCoverStyle(templateId, rubrik);
-  const layout = ngobrolinLayoutFor(templateId);
+  if (reelsCoverDesign(templateId) === "stiker") return stikerReelsCoverStyle(templateId, rubrik);
+  const layout = bincangLayoutFor(templateId);
   if (!layout || !isReelsCoverTemplate(templateId)) throw new Error("Desain cover tidak dikenal.");
   return { nkLayout: layout, nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } };
 }
@@ -121,19 +125,19 @@ export function reelsCoverStyle(templateId: string, rubrik?: string): Record<str
 /** A Reels cover design as a 1080 × 1920 document (the worker's cover step; the editor previews the same). */
 export function reelsCoverHtml(input: ReelsCoverInput): string {
   const style = reelsCoverStyle(input.templateId, input.rubrik);
-  if (reelsCoverDesign(input.templateId) === "mokultur-kit") {
-    return renderMokulturKitHtml({ layout: "reels", slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
+  if (reelsCoverDesign(input.templateId) === "stiker") {
+    return renderStikerHtml({ layout: "reels", slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
   }
-  return renderNgobrolinHtml({ layout: style.nkLayout, slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
+  return renderBincangHtml({ layout: style.nkLayout, slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
 }
 
-export function renderNgobrolinHtml(input: NgobrolinInput): string {
-  if (isNgobrolinFotoLayout(input.layout)) return renderNgobrolinFotoHtml({ ...input, layout: input.layout });
-  const s = resolveNgobrolinStyle(input.style);
-  const p = NGOBROLIN_PALETTES[s.palette];
+export function renderBincangHtml(input: BincangInput): string {
+  if (isBincangFotoLayout(input.layout)) return renderBincangFotoHtml({ ...input, layout: input.layout });
+  const s = resolveBincangStyle(input.style);
+  const p = BINCANG_PALETTES[s.palette];
   const layout = input.layout;
   /** The title's size: the page's own (editor "Ukuran judul") or the canvas's. */
-  const title = (px: number) => ngobrolinTitlePx(input.style, px);
+  const title = (px: number) => bincangTitlePx(input.style, px);
   // Page options: photo height (% of the canvas's), one more paragraph, the page's own number.
   const photoHeight = s.photoSize === 100 ? "" : `height:calc(var(--k, 1) * ${u(472 * s.photoSize / 100)})`;
   const extra = (input.extra || "").trim();
@@ -184,11 +188,11 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
     </div>`;
   } else if (layout === "versus") {
     right = pill(badge || "VERSUS", p.krem, p.arang);
-    return documentHtml(p, s, `<main class="nk vs" data-design="ngobrolin" style="background:${p.arang};color:${p.krem}">
+    return documentHtml(p, s, `<main class="nk vs" data-design="bincang" style="background:${p.arang};color:${p.krem}">
       <div class="vs-half vs-a" style="background:${p.utama};color:${p.onUtama}"><span class="vs-team">TIM A</span><h1 class="h-sans fit" style="font-size:${t(title(115))}">${headline}</h1></div>
       <div class="vs-half vs-b"><span class="vs-team" style="color:${p.sorot}">TIM B</span><p class="h-sans subtitle fit" style="font-size:${t(title(115))}">${formatEditorialText(summary)}</p>${source ? `<span class="source" style="color:${p.krem};opacity:.8">${esc(source)}</span>` : ""}</div>
       <span class="vs-badge" style="background:${p.label};color:${p.labelText}">vs</span>
-      <div class="slot-left logo">${logoHtml(p, "utama", s.logo)}</div>
+      <div class="slot-left logo">${logoHtml(p, "utama", s.logo, input.brandName)}</div>
       <div class="slot-right">${right}</div>
     </main>`, input, accent);
   } else if (type === "cover") {
@@ -222,17 +226,17 @@ export function renderNgobrolinHtml(input: NgobrolinInput): string {
       ${summary ? `<span class="pill cta" style="background:${p.utama};color:${p.onUtama}">${esc(summary)}</span>` : "<span></span>"}
     </div>`;
   }
-  return documentHtml(p, s, `<main class="nk nk-${layout}${type === "single" ? "" : ` nk-${type}`}" data-design="ngobrolin" style="background:${bg};color:${ink}">
-    <div class="slot-left logo">${logoHtml(p, g, s.logo)}</div>
+  return documentHtml(p, s, `<main class="nk nk-${layout}${type === "single" ? "" : ` nk-${type}`}" data-design="bincang" style="background:${bg};color:${ink}">
+    <div class="slot-left logo">${logoHtml(p, g, s.logo, input.brandName)}</div>
     ${right ? `<div class="slot-right">${right}</div>` : ""}
     <section class="body">${body}</section>
   </main>`, input, accent);
 }
 
-function documentHtml(p: NgobrolinPalette, s: NgobrolinStyle, main: string, input: NgobrolinInput, accent: string): string {
+function documentHtml(p: BincangPalette, s: BincangStyle, main: string, input: BincangInput, accent: string): string {
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${NGOBROLIN_FONT_FACES}
+  ${BINCANG_FONT_FACES}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:'Inter Tight',Inter,Arial,sans-serif}
   main{position:relative;width:100%;aspect-ratio:3/4;overflow:hidden}
   .slot-left{position:absolute;left:${u(80)};top:${u(80)};height:${u(72)};display:flex;align-items:center;z-index:2}

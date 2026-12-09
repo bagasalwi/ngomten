@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { withCurrentTemplateKeys } from "./helpers/legacy-sql";
 import { readFileSync } from "node:fs";
 import {
   CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_FORMATS, cleanReelFilter, cleanReelFrame, cleanReelVideoBox, isCleanReel, renderCleanReelHtml, resolveCleanReel,
@@ -10,9 +11,9 @@ describe("Kutipan + Gambar as a reel", () => {
   it("is a 9:16 video template of the bank, enabled for Mokultur by 0043", () => {
     expect(templateRegistry.get(CLEAN_REELS_ID)).toMatchObject({ slug: CLEAN_REELS_SLUG, type: "video", dimensions: { width: 1080, height: 1920 } });
     expect(templateIdForSlug(CLEAN_REELS_SLUG)).toBe(CLEAN_REELS_ID);
-    expect(isCleanReel(CLEAN_REELS_SLUG) && isCleanReel(CLEAN_REELS_ID) && !isCleanReel("mokultur-white")).toBe(true);
-    const sql = readFileSync("packages/database/drizzle/0043_kutipan_reels.sql", "utf8");
-    expect(sql).toContain("'layoutStyle', 'mokultur-kutipan-reels'");
+    expect(isCleanReel(CLEAN_REELS_SLUG) && isCleanReel(CLEAN_REELS_ID) && !isCleanReel("classic-white")).toBe(true);
+    const sql = withCurrentTemplateKeys(readFileSync("packages/database/drizzle/0043_kutipan_reels.sql", "utf8"));
+    expect(sql).toContain("'layoutStyle', 'kutipan-reels'");
     expect(sql).toContain("JOIN `workspaces` `w` ON `w`.`id` = 'ws_mokultur'");
   });
 

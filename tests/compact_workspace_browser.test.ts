@@ -11,14 +11,14 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
   const write = async (name: string, body: string) => { const file = resolve(root, `${prefix}.${name}`); files.push(file); await writeFile(file, body); };
   let fixture: any = {
     content: { id: "fixture", title: "Cerita di balik layar", sourceType: "text", contentStatus: "editing" },
-    outputs: [{ id: "carousel", type: "carousel", templateId: "tmpl_mokultur_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel" } }],
+    outputs: [{ id: "carousel", type: "carousel", templateId: "tmpl_classic_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel" } }],
     slides: [
       { id: "slide-1", outputId: "carousel", position: 1, templateSlideType: "cover", content: { title: "Cerita di balik layar", badge: "FILM", subtitle: "Dari naskah ke layar lebar", image: "image" }, styleOverrides: {} },
       { id: "slide-2", outputId: "carousel", position: 2, templateSlideType: "textImage", content: { title: "STALE TITLE", headline: "STALE HEADLINE", heading: "Detail yang membuat cerita hidup", body: "Setiap adegan dimulai dari sebuah gagasan.", image: "image" }, styleOverrides: {} },
     ],
     assets: [{ id: "image", role: "source", type: "image", storageKey: "fixture.svg", originalFilename: "fixture.svg", width:1080, height:1350 }], captions: [],
     metadata: [{ key: "title", value: "Another", confidence: 1 }, { key: "entity_type", value: "anime", confidence: 1 }, { key: "genre_status", value: "Season 1", confidence: 1 }],
-    templates: [{id:"tmpl_mokultur_news_poster_images",type:"carousel",isActive:true,name:"Mokultur News Poster"},{id:"tmpl_mokultur_cinema_images",type:"carousel",isActive:true,name:"Mokultur Cinema"},{id:"tmpl_mokultur_notes_images",type:"carousel",isActive:true,name:"Mokultur Editorial Notes"},{ id: "tmpl_mokultur_white_images", type: "carousel", isActive: true, name: "Classic White" }, { id: "tmpl_mokultur_spotlight_images", type: "carousel", isActive: true, name: "Spotlight" }],
+    templates: [{id:"tmpl_news_poster_images",type:"carousel",isActive:true,name:"Mokultur News Poster"},{id:"tmpl_cinema_images",type:"carousel",isActive:true,name:"Mokultur Cinema"},{id:"tmpl_notes_images",type:"carousel",isActive:true,name:"Mokultur Editorial Notes"},{ id: "tmpl_classic_white_images", type: "carousel", isActive: true, name: "Classic White" }, { id: "tmpl_spotlight_images", type: "carousel", isActive: true, name: "Spotlight" }],
   };
   await write('nav.ts', 'export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async (url: string) => { (window as any).__goto = url; }; export const replaceState = (url: string | URL) => { (window as any).__replaced = String(url); }; export const afterNavigate = (fn: (nav: unknown) => void) => { queueMicrotask(() => fn({})); };');
   await write('stores.ts', 'import { writable } from "svelte/store"; export const navigating = writable(null); export const updated = { subscribe: writable(false).subscribe, check: async () => false }; export const page = writable({data:{user:{role:"editor"}},url:new URL("http://localhost/content/fixture")});');
@@ -32,7 +32,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
     const mode = new URLSearchParams(location.search).get('mode');
   </script>
   <Layout data={{user:{role:"editor",username:"editor"}}}>
-  {#if mode === 'video'}<Detail data={{...data, outputs:[{id:'video',type:'video',name:'Reels',status:'rendered',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}],assets:[...data.assets,{id:'render',outputId:'video',role:'render',type:'video',mimeType:'video/mp4',storageKey:'render.mp4'}]}} />
+  {#if mode === 'video'}<Detail data={{...data, outputs:[{id:'video',type:'video',name:'Reels',status:'rendered',templateId:'tmpl_reels_card',config:{layoutStyle:'reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}],assets:[...data.assets,{id:'render',outputId:'video',role:'render',type:'video',mimeType:'video/mp4',storageKey:'render.mp4'}]}} />
   {:else}<Detail {data} />{/if}
   </Layout>`);
   await write('ts', `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);
@@ -48,7 +48,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
     await page.route('**/api/**', async (route: any) => {
       const req = route.request(), url = new URL(req.url());
       if(url.pathname.includes('/storage/')) return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350"><rect width="1080" height="1350" fill="#3d5c65"/><circle cx="540" cy="500" r="280" fill="#bd9b74"/></svg>'});
-      if(req.headers().referer?.includes('mode=video')) return route.fulfill({json:{...fixture,outputs:[{id:'video',type:'video',name:'Reels',status:'rendered',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}],assets:[...fixture.assets,{id:'render',outputId:'video',role:'render',type:'video',mimeType:'video/mp4',storageKey:'render.mp4'}]}});
+      if(req.headers().referer?.includes('mode=video')) return route.fulfill({json:{...fixture,outputs:[{id:'video',type:'video',name:'Reels',status:'rendered',templateId:'tmpl_reels_card',config:{layoutStyle:'reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}],assets:[...fixture.assets,{id:'render',outputId:'video',role:'render',type:'video',mimeType:'video/mp4',storageKey:'render.mp4'}]}});
       return route.fulfill({json:fixture});
     });
     await mkdir('/tmp/ngomten-layout-validation/screenshots', {recursive:true});

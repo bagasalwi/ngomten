@@ -39,9 +39,9 @@
   export let showHeadline = true;
   /** False where the title field itself has "Ukuran pas otomatis" and the size slider: one control for one value. */
   export let showHeadlineSize = true;
-  /** The second text's font and weight too (designs that draw them from the style: clean, Mokultur kit). */
+  /** The second text's font and weight too (designs that draw them from the style: clean, Stiker kit). */
   export let summaryFont = false;
-  /** A design's own starting values per text (clean, Mokultur kit), shown until a person changes one. */
+  /** A design's own starting values per text (clean, Stiker kit), shown until a person changes one. */
   export let baseStyles: Partial<Record<"headline" | "category" | "source" | "summary" | "byline", Record<string, any>>> = {};
 
   const dispatch = createEventDispatcher<{ change: EditorialStyleOverrides; sourceChange: string; applySource: string }>();

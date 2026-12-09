@@ -10,7 +10,7 @@
   import { uploadContentAsset } from "$lib/upload";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
-  import { MOKULTUR_KIT_FIELD_LABELS, MOKULTUR_RUBRIKS, NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverDesign, reelsCoverStyle, type NgobrolinFotoLayout } from "@ngomten/template-engine";
+  import { STIKER_FIELD_LABELS, STIKER_RUBRIKS, BINCANG_FIELD_LABELS, bincangLayoutFor, reelsCoverDesign, reelsCoverStyle, type BincangFotoLayout } from "@ngomten/template-engine";
 
   /** `output.config.cover`; missing means automatic. */
   export let value: unknown = undefined;
@@ -23,7 +23,7 @@
   export let imageAssets: Array<{ id: string; storageKey: string; originalFilename?: string | null }> = [];
   /** Cover JPEG of the active render, if any. */
   export let renderedCover: { storageKey: string; originalFilename?: string | null } | null = null;
-  /** Cover designs active in the workspace (Ngobrolin's Reels covers); none hides "Desain". */
+  /** Cover designs active in the workspace (Bincang's Reels covers); none hides "Desain". */
   export let coverTemplates: Array<{ id: string; name: string }> = [];
   /** The Reel's main media (its source video frames feed a design's photo). */
   export let sourceAsset: { id: string; type: string } | null = null;
@@ -86,10 +86,10 @@
   function setDesign(patch: Partial<OutputCoverConfig>) {
     dispatch("change", { ...cover, ...patch, mode: "design" });
   }
-  $: designLayout = cover.mode === "design" ? (ngobrolinLayoutFor(cover.templateId) as NgobrolinFotoLayout | undefined) : undefined;
-  /** Ngobrolin's covers or the Mokultur kit's (its rubrik tag is chosen per cover). */
-  $: designKind = cover.mode === "design" && cover.templateId ? reelsCoverDesign(cover.templateId) : "ngobrolin";
-  $: designFields = designKind === "mokultur-kit" ? MOKULTUR_KIT_FIELD_LABELS.reels : designLayout ? NGOBROLIN_FIELD_LABELS[designLayout] : undefined;
+  $: designLayout = cover.mode === "design" ? (bincangLayoutFor(cover.templateId) as BincangFotoLayout | undefined) : undefined;
+  /** Bincang's covers or the Stiker kit's (its rubrik tag is chosen per cover). */
+  $: designKind = cover.mode === "design" && cover.templateId ? reelsCoverDesign(cover.templateId) : "bincang";
+  $: designFields = designKind === "stiker" ? STIKER_FIELD_LABELS.reels : designLayout ? BINCANG_FIELD_LABELS[designLayout] : undefined;
   $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik) : null; } catch { return null; } })();
   $: designOnVideo = cover.mode === "design" && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
   $: designImage = cover.mode === "design" && !designOnVideo ? imageAssets.find((asset) => asset.id === cover.assetId) : undefined;
@@ -196,7 +196,7 @@
         </label>
         <label class="ins-label">{designFields?.title || "Judul"}
           <textarea class="{ui.textarea}" rows="2" maxlength="300" value={cover.title || ""} on:input={(event) => setDesign({ title: event.currentTarget.value })}></textarea>
-          <span class="text-muted-foreground text-xs">{designKind === "mokultur-kit" ? "Stiker kuning paling atas. Satu kata di antara **dua bintang** jadi blok kuning." : "Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna."}</span>
+          <span class="text-muted-foreground text-xs">{designKind === "stiker" ? "Stiker kuning paling atas. Satu kata di antara **dua bintang** jadi blok kuning." : "Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna."}</span>
         </label>
         <label class="ins-label">{designFields?.badge || "Label"}
           <input class="{ui.input}" maxlength="60" value={cover.badge || ""} placeholder={designFields?.badgePlaceholder || ""} on:input={(event) => setDesign({ badge: event.currentTarget.value })} />
@@ -206,10 +206,10 @@
             <input class="{ui.input}" maxlength="300" value={cover.subtitle || ""} placeholder={designFields.subtitlePlaceholder || ""} on:input={(event) => setDesign({ subtitle: event.currentTarget.value })} />
           </label>
         {/if}
-        {#if designKind === "mokultur-kit"}
+        {#if designKind === "stiker"}
           <label class="ins-label">Rubrik
             <select class="{ui.select}" value={cover.rubrik || "berita"} on:change={(event) => setDesign({ rubrik: event.currentTarget.value })}>
-              {#each Object.entries(MOKULTUR_RUBRIKS) as [id, rubrik] (id)}<option value={id}>{rubrik.name}</option>{/each}
+              {#each Object.entries(STIKER_RUBRIKS) as [id, rubrik] (id)}<option value={id}>{rubrik.name}</option>{/each}
             </select>
           </label>
         {/if}

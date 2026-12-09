@@ -81,7 +81,7 @@
   const hex = (value: string, fallback: string) => (/^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : fallback);
   const dark = (fill: string) => { const v = hex(fill, "#FFFFFF"); return (parseInt(v.slice(1, 3), 16) * 299 + parseInt(v.slice(3, 5), 16) * 587 + parseInt(v.slice(5, 7), 16) * 114) / 255000 < .45; };
   const number = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
-  /** Latar logo: quick colours for the shape behind a logo (the Mokultur logo is yellow, so white or black suit it). */
+  /** Latar logo: quick colours for the shape behind a logo (a yellow logo sits well on white or black). */
   const LOGO_BACKINGS: Array<[string, string]> = [["#FFFFFF", "Putih"], ["#FFE02E", "Kuning"], ["#111111", "Hitam"]];
   const sameColour = (a: string, b: string) => hex(a, "").toLowerCase() === b.toLowerCase();
   const KIND: Record<string, string> = { glass: "Kartu kaca", video: "Video", image: "Foto", backdrop: "Latar buram", text: "Teks", badge: "Kategori", logo: "Logo", footer: "Footer" };

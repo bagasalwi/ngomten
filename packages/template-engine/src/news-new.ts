@@ -6,9 +6,9 @@ import { adaptiveImageLayoutScript, escapeEditorialText, formatEditorialText } f
 import { EMPTY_BRAND, primaryLogoName, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
-export const MOKULTUR_NEWS_NEW_IMAGES: TemplateDefinition = {
-  id: "tmpl_mokultur_news_new_images",
-  slug: "mokultur-news-new-images",
+export const NEWS_NEW_IMAGES: TemplateDefinition = {
+  id: "tmpl_news_new_images",
+  slug: "news-new-images",
   name: "News New",
   type: "carousel",
   renderer: "html",
@@ -41,18 +41,18 @@ export const MOKULTUR_NEWS_NEW_IMAGES: TemplateDefinition = {
   },
 };
 
-export interface MokulturNewsNewImage {
+export interface NewsNewImage {
   url: string;
   cropX?: number;
   cropY?: number;
 }
 
-export interface MokulturNewsNewInput {
+export interface NewsNewInput {
   highlight?: string;
   headline?: string;
   summary?: string;
   source?: string;
-  images: MokulturNewsNewImage[];
+  images: NewsNewImage[];
   logoUrl?: string;
   footerUrl?: string;
   /** The workspace brand (logo name, watermark, tagline, handles). */
@@ -78,7 +78,7 @@ function crop(value?: number): number {
   return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 50;
 }
 
-function panelMarkup(images: MokulturNewsNewImage[]): string {
+function panelMarkup(images: NewsNewImage[]): string {
   const safeImages = images.filter((image) => image?.url).slice(0, 3);
   if (safeImages.length === 0) return '<div class="missing">Pilih minimal satu gambar</div>';
   return safeImages.map((image, index) => (
@@ -91,7 +91,7 @@ function panelMarkup(images: MokulturNewsNewImage[]): string {
  * gap keeps "Gambar 3" on the third source), a placeholder when none is filled, and an add button
  * per empty source.
  */
-function slotPanelMarkup(images: MokulturNewsNewImage[], slots: SlideSlots): string {
+function slotPanelMarkup(images: NewsNewImage[], slots: SlideSlots): string {
   const sources = SOURCE_KEYS.map((key, index) => ({ key, label: `Gambar ${index + 1}`, image: images[index] }));
   const filled = sources.filter((source) => source.image?.url);
   const panels = filled.length
@@ -101,7 +101,7 @@ function slotPanelMarkup(images: MokulturNewsNewImage[], slots: SlideSlots): str
   return panels + imageSlotAddRow(add, "right:2.6cqw;bottom:2.6cqw;justify-content:flex-end");
 }
 
-export function renderMokulturNewsNewHtml(input: MokulturNewsNewInput): string {
+export function renderNewsNewHtml(input: NewsNewInput): string {
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const images = input.images.filter((image) => image?.url).slice(0, 3);
   const count = Math.max(1, images.length);

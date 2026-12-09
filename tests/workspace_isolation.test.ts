@@ -145,10 +145,10 @@ describe.skipIf(!allowed)("workspace isolation and roles (database)", () => {
     const b = await localsFor(users.creatorB, wsB.id);
     const adminB = await localsFor(users.adminB, wsB.id);
     // Fixtures in A: a Classic White output, a carousel with a slide, a caption, a render, an asset, a kit.
-    const output = await call(mods.contentOutputs, "POST", a, { params: { id: created.contentA }, body: { type: "video", name: "Iso Classic White", templateId: "tmpl_mokultur_white_reels", config: {} } });
+    const output = await call(mods.contentOutputs, "POST", a, { params: { id: created.contentA }, body: { type: "video", name: "Iso Classic White", templateId: "tmpl_classic_white_reels", config: {} } });
     expect(output.status).toBe(201);
     created.outputA = output.body.output.id;
-    const carousel = await mods.engine.contentEngine.createOutput({ contentId: created.contentA, type: "carousel", name: "Iso carousel", templateId: "tmpl_mokultur_news_poster_images", config: { imageMode: "single" } });
+    const carousel = await mods.engine.contentEngine.createOutput({ contentId: created.contentA, type: "carousel", name: "Iso carousel", templateId: "tmpl_news_poster_images", config: { imageMode: "single" } });
     created.carouselA = carousel.id;
     const [slide] = await db.select().from(schema.carouselSlides).where(mods.drizzle.eq(schema.carouselSlides.outputId, carousel.id));
     created.slideA = slide.id;
@@ -205,7 +205,7 @@ describe.skipIf(!allowed)("workspace isolation and roles (database)", () => {
   test("an admin saves a template default and takes it back; the other workspace keeps its own", async () => {
     const { db, schema } = mods.db;
     const { and, eq } = mods.drizzle;
-    const ID = "tmpl_mokultur_white_reels";
+    const ID = "tmpl_classic_white_reels";
     const adminB = await localsFor(users.adminB, wsB.id);
     const row = async (workspaceId: string) => (await db.select().from(schema.workspaceTemplates).where(and(eq(schema.workspaceTemplates.workspaceId, workspaceId), eq(schema.workspaceTemplates.templateId, ID))))[0];
     const before = await row(wsB.id);
@@ -227,8 +227,8 @@ describe.skipIf(!allowed)("workspace isolation and roles (database)", () => {
   test("a creator gets 403 on every admin surface", async () => {
     const a = await localsFor(users.creatorA, wsA.id);
     const forbidden = async (route: any, method: string, options: any = {}) => (await call(route, method, a, options)).status;
-    expect(await forbidden(mods.defaults, "PATCH", { params: { id: "tmpl_mokultur_white_reels" }, body: { config: { headlineSize: 60 } } })).toBe(403);
-    expect(await forbidden(mods.defaults, "DELETE", { params: { id: "tmpl_mokultur_white_reels" } })).toBe(403);
+    expect(await forbidden(mods.defaults, "PATCH", { params: { id: "tmpl_classic_white_reels" }, body: { config: { headlineSize: 60 } } })).toBe(403);
+    expect(await forbidden(mods.defaults, "DELETE", { params: { id: "tmpl_classic_white_reels" } })).toBe(403);
     expect(await forbidden(mods.kits, "POST", { body: { name: "x" } })).toBe(403);
     expect(await forbidden(mods.kit, "PATCH", { params: { id: created.kitA }, body: { name: "x" } })).toBe(403);
     expect(await forbidden(mods.profiles, "PATCH", { params: { id: "cap_prof_mokultur" }, body: { name: "x" } })).toBe(403);

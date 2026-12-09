@@ -107,7 +107,7 @@ describe("claims no source backs", () => {
 });
 
 describe("origin in the readiness checks", () => {
-  const output = { type: "video", config: { layoutStyle: "mokultur-white", headline: "Pernikahan Rukia dan Renji Akhirnya Dianimasikan", source: "" } };
+  const output = { type: "video", config: { layoutStyle: "classic-white", headline: "Pernikahan Rukia dan Renji Akhirnya Dianimasikan", source: "" } };
 
   test("AI content must say so in the headline and the caption", () => {
     const issues = renderReadiness(output, [], { origin: "ai_generated", confirmed: true, fromPost: true });

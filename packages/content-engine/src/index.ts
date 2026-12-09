@@ -13,7 +13,7 @@ import {
   DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@ngomten/shared";
 import { identityWithReference } from "@ngomten/caption-engine/src/reference";
-import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
+import { templateRegistry, imageDesignForTemplate, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -372,8 +372,8 @@ export class ContentEngine {
     const template = input.templateId
       ? templateRegistry.get(input.templateId)
       : input.type === ContentType.CAROUSEL
-      ? templateRegistry.get("mokultur-editorial-v1")
-      : templateRegistry.get("mokultur-reel-v1");
+      ? templateRegistry.get("editorial-v1")
+      : templateRegistry.get("reel-v1");
 
     let templateRecord: any = null;
     if (template) {
@@ -463,7 +463,7 @@ export class ContentEngine {
           });
         }
       } else {
-        await this.initDefaultCarouselSlides(id, template?.slug || "mokultur-editorial-v1");
+        await this.initDefaultCarouselSlides(id, template?.slug || "editorial-v1");
       }
       // Outputs added to a video content start with its frames instead of empty image slots.
       // Older video contents have no frames yet: the worker extracts them, then fills the slots.
@@ -480,13 +480,13 @@ export class ContentEngine {
   }
 
   // 5. Carousel Slide Operations (Section 21)
-  async initDefaultCarouselSlides(outputId: string, templateSlug: string = "mokultur-editorial-v1") {
+  async initDefaultCarouselSlides(outputId: string, templateSlug: string = "editorial-v1") {
     const imageDesign = imageDesignForTemplate(templateRegistry.get(templateSlug)?.id);
-    // Ngobrolin: a carousel starts as its five slides (ngobrolinCarouselSlides), a post as one page.
-    const ngobrolin = imageDesign === "ngobrolin" ? ngobrolinCarouselSlides(ngobrolinLayoutFor(templateRegistry.get(templateSlug)?.id))
-      // The Mokultur kit's KYC carousel: cover, four isi pages, the CTA page.
-      : imageDesign === "mokultur-kit" ? mokulturKitCarouselSlides(mokulturKitLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = ngobrolin ? [...ngobrolin] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "tweet-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
+    // Bincang: a carousel starts as its five slides (bincangCarouselSlides), a post as one page.
+    const bincang = imageDesign === "bincang" ? bincangCarouselSlides(bincangLayoutFor(templateRegistry.get(templateSlug)?.id))
+      // The Stiker kit's KYC carousel: cover, four isi pages, the CTA page.
+      : imageDesign === "stiker" ? stikerCarouselSlides(stikerLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = bincang ? [...bincang] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "tweet-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",
@@ -528,7 +528,7 @@ export class ContentEngine {
     const insertionIndex = insertAfterSlideId ? existing.findIndex((slide) => slide.id === insertAfterSlideId) + 1 : existing.length;
     if (insertAfterSlideId && insertionIndex === 0) throw new Error("Slide tujuan tidak ditemukan.");
     const nextPosition = insertionIndex + 1;
-    const template = templateRegistry.get(output.templateId || "mokultur-editorial-v1");
+    const template = templateRegistry.get(output.templateId || "editorial-v1");
     if (!template?.slideTypes?.[slideType]) throw new Error("Tipe slide tidak didukung oleh template ini.");
     const defaultData = templateRegistry.createDefaultSlide(template.slug, slideType, nextPosition);
 

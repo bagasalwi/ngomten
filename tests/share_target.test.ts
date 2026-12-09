@@ -7,13 +7,13 @@ import { workspaceLocals } from "./helpers/workspace-locals";
 
 process.env.SESSION_SECRET ||= "test-session-secret-share";
 
-const REELS_CARD = "tmpl_mokultur_reels_card";
+const REELS_CARD = "tmpl_reels_card";
 /** templateUsageCounts rows: outputs per template in the last 60 days. */
 let usage: Array<{ templateId: string; uses: number }> = [];
 const template = (id: string, name: string, type: string) => ({ id, name, slug: id, type, version: 1, renderer: "html", defaultConfig: {}, schema: {}, isActive: true });
 const fake = useFakeDb((table) => {
-  if (table === fake.schema.templates) return [template("tmpl_mokultur_white_reels", "Classic White (Reels)", "video"), template(REELS_CARD, "Reels Card", "video"), template("tmpl_mokultur_white_images", "Classic White", "carousel")];
-  if (table === fake.schema.workspaceTemplates) return ["tmpl_mokultur_white_reels", REELS_CARD, "tmpl_mokultur_white_images"].map((templateId, sort) => ({ workspaceId: "ws_mokultur", templateId, isEnabled: true, displayName: null, defaultConfig: {}, sort }));
+  if (table === fake.schema.templates) return [template("tmpl_classic_white_reels", "Classic White (Reels)", "video"), template(REELS_CARD, "Reels Card", "video"), template("tmpl_classic_white_images", "Classic White", "carousel")];
+  if (table === fake.schema.workspaceTemplates) return ["tmpl_classic_white_reels", REELS_CARD, "tmpl_classic_white_images"].map((templateId, sort) => ({ workspaceId: "ws_mokultur", templateId, isEnabled: true, displayName: null, defaultConfig: {}, sort }));
   if (table === fake.schema.contentOutputs) return usage;
   return [];
 });
@@ -66,12 +66,12 @@ describe("what kind of link", () => {
   });
 
   test("a post keeps the plain default path (no plan); another template or an article sends one", () => {
-    const templates = [{ id: "tmpl_mokultur_white_reels", isActive: true }, { id: REELS_CARD, isActive: true }, { id: "tmpl_mokultur_white_images", isActive: true }];
+    const templates = [{ id: "tmpl_classic_white_reels", isActive: true }, { id: REELS_CARD, isActive: true }, { id: "tmpl_classic_white_images", isActive: true }];
     const post = classifySharedLink("https://x.com/a/status/1");
-    expect(outputsForChoice(post, { format: "video", templateId: "tmpl_mokultur_white_reels" }, templates)).toBeUndefined();
+    expect(outputsForChoice(post, { format: "video", templateId: "tmpl_classic_white_reels" }, templates)).toBeUndefined();
     expect(outputsForChoice(post, { format: "video", templateId: REELS_CARD }, templates)).toEqual([{ format: "video", templateId: REELS_CARD }]);
     const article = classifySharedLink("https://variety.com/2026/zod/");
-    expect(outputsForChoice(article, { format: "carousel", templateId: "tmpl_mokultur_white_images" }, templates)).toEqual([{ format: "carousel", templateId: "tmpl_mokultur_white_images" }]);
+    expect(outputsForChoice(article, { format: "carousel", templateId: "tmpl_classic_white_images" }, templates)).toEqual([{ format: "carousel", templateId: "tmpl_classic_white_images" }]);
     expect(parseOutputChoice("carousel:layer:abc_1")).toEqual({ format: "carousel", templateId: "layer:abc_1" });
     expect(parseOutputChoice("poster:x")).toBeNull();
   });
@@ -135,20 +135,20 @@ describe("/share", () => {
   });
 
   test("an X post starts with the workspace's usual reel template", async () => {
-    usage = [{ templateId: REELS_CARD, uses: 7 }, { templateId: "tmpl_mokultur_white_reels", uses: 2 }];
+    usage = [{ templateId: REELS_CARD, uses: 7 }, { templateId: "tmpl_classic_white_reels", uses: 2 }];
     const data = await load("?text=lihat%20https%3A%2F%2Fx.com%2Fa%2Fstatus%2F1850000000000000000%3Fs%3D46");
     expect(data.link).toEqual({ url: "https://x.com/a/status/1850000000000000000", kind: "x", label: "Post X" });
     expect(data.selected).toBe(`video:${REELS_CARD}`);
     expect(data.groups.map((group: any) => group.format)).toEqual(["video", "carousel", "single"]);
     // Sering dipakai first, as in every template picker.
-    expect(data.groups[0].templates.map((template: any) => template.id)).toEqual([REELS_CARD, "tmpl_mokultur_white_reels"]);
+    expect(data.groups[0].templates.map((template: any) => template.id)).toEqual([REELS_CARD, "tmpl_classic_white_reels"]);
     usage = [];
-    expect((await load("?url=https%3A%2F%2Fx.com%2Fa%2Fstatus%2F1")).selected).toBe("video:tmpl_mokultur_white_reels");
+    expect((await load("?url=https%3A%2F%2Fx.com%2Fa%2Fstatus%2F1")).selected).toBe("video:tmpl_classic_white_reels");
   });
 
   test("an article starts as a carousel, never a reel", async () => {
     const data = await load("?url=https%3A%2F%2Fvariety.com%2F2026%2Ffilm%2Fzod%2F");
-    expect(data.selected).toBe("carousel:tmpl_mokultur_white_images");
+    expect(data.selected).toBe("carousel:tmpl_classic_white_images");
     expect(data.groups.map((group: any) => group.format)).not.toContain("video");
   });
 
@@ -162,7 +162,7 @@ describe("/share", () => {
   }
 
   test("Mulai: the same POST /api/content as Buat konten → Link, then the new content's editor", async () => {
-    const plain = action({ link: "https://x.com/a/status/1?s=46", context: " Zod kembali ", output: "video:tmpl_mokultur_white_reels" }, { status: 201, body: { content: { id: "cnt_9" }, created: true, outputs: [] } });
+    const plain = action({ link: "https://x.com/a/status/1?s=46", context: " Zod kembali ", output: "video:tmpl_classic_white_reels" }, { status: 201, body: { content: { id: "cnt_9" }, created: true, outputs: [] } });
     const redirected: any = await plain.run;
     expect([redirected.status, redirected.location]).toEqual([303, "/content/cnt_9"]);
     expect(plain.calls).toEqual([{ url: "/api/content", body: { sourceType: "url", sourceUrl: "https://x.com/a/status/1", context: "Zod kembali" } }]);
@@ -171,7 +171,7 @@ describe("/share", () => {
     expect((await chosen.run).location).toBe("/content/cnt_10?output=out_3");
     expect(chosen.calls[0].body.outputs).toEqual([{ format: "video", templateId: REELS_CARD }]);
 
-    const existing = action({ link: "https://x.com/a/status/1", output: "video:tmpl_mokultur_white_reels" }, { status: 200, body: { content: { id: "cnt_old" }, created: false, outputs: [] } });
+    const existing = action({ link: "https://x.com/a/status/1", output: "video:tmpl_classic_white_reels" }, { status: 200, body: { content: { id: "cnt_old" }, created: false, outputs: [] } });
     expect((await existing.run).location).toBe("/content/cnt_old?existing=1");
   });
 
@@ -179,7 +179,7 @@ describe("/share", () => {
     const refused = action({ link: "https://www.instagram.com/p/ABC/", output: "" }, { status: 201, body: {} });
     expect(await refused.run).toMatchObject({ status: 400, data: { message: expect.stringContaining("belum bisa dipakai") } });
     expect(refused.calls).toEqual([]);
-    const failed = action({ link: "https://x.com/a/status/1", context: "x", output: "video:tmpl_mokultur_white_reels" }, { status: 400, body: { message: "Template yang dipilih sedang tidak aktif." } });
+    const failed = action({ link: "https://x.com/a/status/1", context: "x", output: "video:tmpl_classic_white_reels" }, { status: 400, body: { message: "Template yang dipilih sedang tidak aktif." } });
     expect(await failed.run).toMatchObject({ status: 400, data: { message: "Template yang dipilih sedang tidak aktif.", context: "x" } });
   });
 });

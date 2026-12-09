@@ -24,7 +24,7 @@ const HEADLINE = "Dinamika manipulatif siswa teladan **yang pura-pura manis** de
 export function newsCases(defaults: TemplateDefaults = (id) => resolveTemplateConfig(id)): Array<{ name: string; config: Record<string, any>; outputName?: string; templateId?: string; customLogo: string; customFooter: string }> {
   const cases: ReturnType<typeof newsCases> = [];
   const layouts: Array<[string, string]> = [
-    ["mokultur-white", "tmpl_mokultur_white_reels"], ["headline-top", "tmpl_news_headline_atas"], ["breaking-bottom", "tmpl_news_breaking_bar"],
+    ["classic-white", "tmpl_classic_white_reels"], ["headline-top", "tmpl_news_headline_atas"], ["breaking-bottom", "tmpl_news_breaking_bar"],
     ["split", "tmpl_news_split_card"], ["cinematic", "tmpl_news_cinematic"],
   ];
   for (const [layoutStyle, templateId] of layouts) {
@@ -45,7 +45,7 @@ export function newsCases(defaults: TemplateDefaults = (id) => resolveTemplateCo
     cases.push({ name: `news/${layoutStyle}/template-defaults`, config: { ...defaults(templateId), headline: HEADLINE }, outputName: "Output", templateId, customLogo: "", customFooter: "" });
   }
   // Classic White moved and resized (element offsets).
-  cases.push({ name: "news/mokultur-white/moved", config: { ...defaults("mokultur-white"), headline: HEADLINE, logoOffsetX: -280, logoOffsetY: 40, footerOffsetY: -80, sourceScale: 1.6, mediaOffsetX: 20, mediaScale: 1 }, outputName: "Output", templateId: "tmpl_mokultur_white_reels", customLogo: "", customFooter: "" });
+  cases.push({ name: "news/classic-white/moved", config: { ...defaults("classic-white"), headline: HEADLINE, logoOffsetX: -280, logoOffsetY: 40, footerOffsetY: -80, sourceScale: 1.6, mediaOffsetX: 20, mediaScale: 1 }, outputName: "Output", templateId: "tmpl_classic_white_reels", customLogo: "", customFooter: "" });
   return cases;
 }
 
@@ -102,9 +102,9 @@ export function popCultureCases(defaults: TemplateDefaults = (id) => getBuiltInT
 }
 
 export const IMAGE_TEMPLATES: Array<[string, string]> = [
-  ["single-image", "tmpl_mokultur_single_image"], ["news-poster", "tmpl_mokultur_news_poster_images"], ["classic", "tmpl_mokultur_white_images"],
-  ["spotlight", "tmpl_mokultur_spotlight_images"], ["news-new", "tmpl_mokultur_news_new_images"], ["fact-card", "tmpl_mokultur_fact_card_images"],
-  ["cinema", "tmpl_mokultur_cinema_images"], ["notes", "tmpl_mokultur_notes_images"],
+  ["single-image", "tmpl_single_image"], ["news-poster", "tmpl_news_poster_images"], ["classic", "tmpl_classic_white_images"],
+  ["spotlight", "tmpl_spotlight_images"], ["news-new", "tmpl_news_new_images"], ["fact-card", "tmpl_fact_card_images"],
+  ["cinema", "tmpl_cinema_images"], ["notes", "tmpl_notes_images"],
 ];
 
 const STYLE_VARIANTS: Array<[string, Record<string, any>]> = [

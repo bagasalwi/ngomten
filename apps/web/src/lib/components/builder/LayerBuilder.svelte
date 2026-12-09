@@ -112,7 +112,7 @@
   const SHORT_TITLE = "Setahun Lalu, Bakugo **Go Beyond Plus Ultra** yang Masih Bikin Merinding";
   let sample = $state(untrack(() => ({
     title: initialSample?.title || SHORT_TITLE, subtitle: initialSample ? initialSample.subtitle || "" : "Momen yang bikin fans kembali menonton ulang episode finalnya.",
-    badge: initialSample ? initialSample.badge || "" : "Know Your Culture, Anime", source: initialSample ? initialSample.source || "" : "Sumber: X / Twitter", photo: 0,
+    badge: initialSample ? initialSample.badge || "" : "Info Kultur, Anime", source: initialSample ? initialSample.source || "" : "Sumber: X / Twitter", photo: 0,
   })));
   let photos: string[] = $state([]);
   onMount(() => { photos = photoUrls?.length ? photoUrls : samplePhotos(); });

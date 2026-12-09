@@ -57,15 +57,15 @@ describe("other brands", () => {
 
   test("a filled brand renders its own logos and handles and no Mokultur ones", async () => {
     const all = await renderAll(TEST_BRAND);
-    const rendered = Object.fromEntries(["news/mokultur-white/dual/official-socials/html", "image/single-image/both-logos/full/client", "image/classic/socials/full/server", "reels/dual/official-socials/render",
+    const rendered = Object.fromEntries(["news/classic-white/dual/official-socials/html", "image/single-image/both-logos/full/client", "image/classic/socials/full/server", "reels/dual/official-socials/render",
       "news/split/empty-copy/html", "news/headline-top/empty-copy/html", "image/news-new/defaults/empty/server", "image/fact-card/defaults/empty/server"].map((name) => [name, all[name]]));
     expect(leaksIn(all)).toEqual([]);
     const main = Buffer.from((await import("./helpers/mokultur-brand")).TEST_BRAND_FILES["branding/ws_test_seputar/logo_main.svg"]).toString("base64");
     // Server renders embed the uploaded logo; previews link it.
-    expect(rendered["news/mokultur-white/dual/official-socials/html"]).toContain(main);
+    expect(rendered["news/classic-white/dual/official-socials/html"]).toContain(main);
     expect(rendered["image/single-image/both-logos/full/client"]).toContain("/api/storage/branding/ws_test_seputar/logo_second.svg");
     // No footer image: the social footer is drawn from the handles.
-    expect(rendered["news/mokultur-white/dual/official-socials/html"]).toContain("@seputarotaku.test");
+    expect(rendered["news/classic-white/dual/official-socials/html"]).toContain("@seputarotaku.test");
     expect(rendered["image/classic/socials/full/server"]).toContain("seputarotaku.test");
     expect(rendered["reels/dual/official-socials/render"]).toContain("@seputarotakuTV");
     // Brand texts.

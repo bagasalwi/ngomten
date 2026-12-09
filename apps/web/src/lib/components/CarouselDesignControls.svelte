@@ -4,7 +4,7 @@
   import HexColorControl from './HexColorControl.svelte';
   import ElementPositionControls from './ElementPositionControls.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS, MEDIA_BORDER, MEDIA_SIZE, MOKULTUR_RUBRIKS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
+  import { LOGO_CHOICE_LABELS, MEDIA_BORDER, MEDIA_SIZE, STIKER_RUBRIKS, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
@@ -12,13 +12,13 @@
   export let quoteCard = false;
   /** Tweet: the card theme (X's Terang/Redup/Gelap), the counts row and the logo; no palettes. */
   export let tweetCard = false;
-  /** Ngobrolin Kultur: its own palettes and the "nk" bubble or the wordmark; nothing else applies. */
-  export let ngobrolin = false;
-  /** Ngobrolin foto layouts: the top-right label's colour (per pillar). */
-  export let ngobrolinLabel = false;
-  /** The Mokultur brand kit: its rubrik tag, page theme, logo file and title emphasis (mkLayout says which apply). */
-  export let mokulturKit = false;
-  export let mokulturLayout = '';
+  /** Bincang: its own palettes and the "nk" bubble or the wordmark; nothing else applies. */
+  export let bincang = false;
+  /** Bincang foto layouts: the top-right label's colour (per pillar). */
+  export let bincangLabel = false;
+  /** The Stiker kit: its rubrik tag, page theme, logo file and title emphasis (mkLayout says which apply). */
+  export let stiker = false;
+  export let stikerLayout = '';
   /** Kutipan + Gambar and Judul Foto: the workspace logo, page colour, picture and element positions (type in Tipografi). */
   export let clean = false;
   /** A clean picture page: its pictures share the page by a split, so "Ukuran gambar" does not apply. */
@@ -38,7 +38,7 @@
 </script>
 
 {#snippet pictureSize()}
-  <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? (mokulturKit ? 20 : 0)}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" step="2" value={value.mediaRadius ?? (mokulturKit ? 20 : 0)} on:change={e => set('mediaRadius', Number(e.currentTarget.value))} /><span class="text-muted-foreground text-xs">0 untuk sudut tajam; naikkan supaya gambar membulat.</span></label>
+  <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? (stiker ? 20 : 0)}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" step="2" value={value.mediaRadius ?? (stiker ? 20 : 0)} on:change={e => set('mediaRadius', Number(e.currentTarget.value))} /><span class="text-muted-foreground text-xs">0 untuk sudut tajam; naikkan supaya gambar membulat.</span></label>
   {#if !photoPage}<label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Ukuran gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaSize ?? MEDIA_SIZE.fallback}%</span></span><input type="range" class="{ui.range}" aria-label="Ukuran gambar" min={MEDIA_SIZE.min} max={MEDIA_SIZE.max} step="5" value={value.mediaSize ?? MEDIA_SIZE.fallback} on:change={e => set('mediaSize', Number(e.currentTarget.value))} /></label>{/if}
 {/snippet}
 
@@ -56,44 +56,44 @@
   <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis frasa di antara **dua bintang** supaya tebal{value.cleanLayout === 'judul-foto' ? ' dan berwarna penekanan' : ''}.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'text', task: 'judul' }, { part: 'category', task: 'kategori' }, { part: 'source', task: 'sumber' }, { part: 'media', task: 'media' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
 </section>
-{:else if mokulturKit}
-<section class="ins-section design-controls" aria-label="Rubrik dan gaya Mokultur">
+{:else if stiker}
+<section class="ins-section design-controls" aria-label="Rubrik dan gaya Stiker">
   <div class="ins-heading"><h3>Rubrik</h3></div>
-  <div class="palettes palettes--3" data-task="kategori" role="radiogroup" aria-label="Rubrik Mokultur">
-    {#each Object.entries(MOKULTUR_RUBRIKS) as [id, rubrik] (id)}
+  <div class="palettes palettes--3" data-task="kategori" role="radiogroup" aria-label="Rubrik Stiker">
+    {#each Object.entries(STIKER_RUBRIKS) as [id, rubrik] (id)}
       <button type="button" role="radio" aria-checked={(value.mkRubrik || 'berita') === id} class="palette" class:palette--on={(value.mkRubrik || 'berita') === id} on:click={() => set('mkRubrik', id)}>
         <span class="palette__swatch" style:background={rubrik.color} style:color={id === 'kolab' ? '#EEFF33' : '#141414'}><strong>Aa</strong></span>{rubrik.name}
       </button>
     {/each}
   </div>
   <label class="ins-label" data-task="kategori">Nama di tag rubrik
-    <input type="text" class="{ui.input}" maxlength={RUBRIK_NAME_MAX} value={value.mkRubrikName || ''} placeholder={MOKULTUR_RUBRIKS[value.mkRubrik as keyof typeof MOKULTUR_RUBRIKS]?.tag || 'Berita'} on:change={e => set('mkRubrikName', e.currentTarget.value.trim() || undefined)} />
+    <input type="text" class="{ui.input}" maxlength={RUBRIK_NAME_MAX} value={value.mkRubrikName || ''} placeholder={STIKER_RUBRIKS[value.mkRubrik as keyof typeof STIKER_RUBRIKS]?.tag || 'Berita'} on:change={e => set('mkRubrikName', e.currentTarget.value.trim() || undefined)} />
     <span class="text-muted-foreground text-xs">Kosongkan untuk memakai nama rubrik. Warna, font, dan ukuran tag ada di Tipografi → Kategori.</span>
   </label>
   <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan tag rubrik</label>
-  {#if mokulturLayout === 'kyc' || mokulturLayout === 'ulasan' || mokulturLayout === 'berita' || mokulturLayout === 'reels'}
-    <label class="ins-label" data-task="warna">Tema<select class="{ui.select}" aria-label="Tema Mokultur" value={value.mkTheme || 'kertas'} on:change={e => set('mkTheme', e.currentTarget.value)}><option value="kertas">Kertas (terang)</option><option value="tinta">Tinta (gelap)</option></select></label>
+  {#if stikerLayout === 'kyc' || stikerLayout === 'ulasan' || stikerLayout === 'berita' || stikerLayout === 'reels'}
+    <label class="ins-label" data-task="warna">Tema<select class="{ui.select}" aria-label="Tema Stiker" value={value.mkTheme || 'kertas'} on:change={e => set('mkTheme', e.currentTarget.value)}><option value="kertas">Kertas (terang)</option><option value="tinta">Tinta (gelap)</option></select></label>
   {/if}
   <div data-task="warna"><HexColorControl label="Warna halaman" value={value.backgroundColor || pageColor} on:change={e => set('backgroundColor', e.detail)} /></div>
-  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Mokultur" value={value.mkLogo || 'auto'} on:change={e => set('mkLogo', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="utama">Utama (kuning)</option><option value="putih">Putih di foto</option><option value="brand">Logo workspace</option></select></label>
-  <label class="ins-label" data-task="judul">Penekanan judul<select class="{ui.select}" aria-label="Penekanan judul Mokultur" value={value.mkEmphasis || 'auto'} on:change={e => set('mkEmphasis', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="sorot">Blok kuning</option><option value="italic">Miring</option></select></label>
+  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Stiker" value={value.mkLogo || 'auto'} on:change={e => set('mkLogo', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="utama">Utama (kuning)</option><option value="putih">Putih di foto</option><option value="brand">Logo workspace</option></select></label>
+  <label class="ins-label" data-task="judul">Penekanan judul<select class="{ui.select}" aria-label="Penekanan judul Stiker" value={value.mkEmphasis || 'auto'} on:change={e => set('mkEmphasis', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="sorot">Blok kuning</option><option value="italic">Miring</option></select></label>
   {@render pictureSize()}
   <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis satu kata kunci judul di antara **dua bintang**: blok warna atau miring.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'text', task: 'judul' }, { part: 'category', task: 'kategori', label: 'Tag rubrik' }, { part: 'source', task: 'sumber' }, { part: 'media', task: 'media', label: 'Foto' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
 </section>
-{:else if ngobrolin}
-<section class="ins-section design-controls" aria-label="Palet dan logo Ngobrolin">
+{:else if bincang}
+<section class="ins-section design-controls" aria-label="Palet dan logo Bincang">
   <div class="ins-heading"><h3>Palet</h3></div>
-  <div class="palettes palettes--3" data-task="warna" role="radiogroup" aria-label="Palet Ngobrolin">
-    {#each Object.entries(NGOBROLIN_PALETTES) as [id, palette] (id)}
+  <div class="palettes palettes--3" data-task="warna" role="radiogroup" aria-label="Palet Bincang">
+    {#each Object.entries(BINCANG_PALETTES) as [id, palette] (id)}
       <button type="button" role="radio" aria-checked={(value.nkPalette || 'sambal') === id} class="palette" class:palette--on={(value.nkPalette || 'sambal') === id} on:click={() => set('nkPalette', id)}>
         <span class="palette__swatch" style:background={palette.utama} style:color={palette.onUtama}><strong>Aa</strong><i style:background={palette.label}></i></span>{palette.name}
       </button>
     {/each}
   </div>
-  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Ngobrolin" value={value.nkLogo || 'ikon'} on:change={e => set('nkLogo', e.currentTarget.value)}><option value="ikon">Ikon gelembung "nk"</option><option value="teks">Teks "ngobrolin Kultur."</option></select></label>
-  {#if ngobrolinLabel}
-    <label class="ins-label" data-task="kategori">Warna label<select class="{ui.select}" aria-label="Warna label Ngobrolin" value={value.nkLabel || 'auto'} on:change={e => set('nkLabel', e.currentTarget.value)}>{#each Object.entries(NGOBROLIN_LABEL_COLORS) as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
+  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Bincang" value={value.nkLogo || 'ikon'} on:change={e => set('nkLogo', e.currentTarget.value)}><option value="ikon">Gelembung inisial</option><option value="teks">Nama workspace</option></select></label>
+  {#if bincangLabel}
+    <label class="ins-label" data-task="kategori">Warna label<select class="{ui.select}" aria-label="Warna label Bincang" value={value.nkLabel || 'auto'} on:change={e => set('nkLabel', e.currentTarget.value)}>{#each Object.entries(BINCANG_LABEL_COLORS) as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
   {/if}
   <p class="text-muted-foreground text-xs" data-task="warna">Logo selalu di kiri atas. Tulis satu kata kunci judul di antara **dua bintang** supaya tampil miring dan berwarna.</p>
 </section>

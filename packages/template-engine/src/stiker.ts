@@ -1,16 +1,16 @@
-import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
-import { MOKULTUR_LOGO_PUTIH, MOKULTUR_LOGO_UTAMA } from "./mokultur-kit-logos";
+import { MOKULTUR_LOGO_PUTIH, MOKULTUR_LOGO_UTAMA } from "./mokultur-logos";
 import { RUBRIK_NAME_MAX, designOverrideCss, mediaSizeOf } from "./design-overrides";
 import { editorialFontCss } from "./editorial-style";
 import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
 
 /**
- * The Mokultur brand kit's templates (see mokultur-kit-templates.ts for the source and rules):
- * Berita (photo full bleed, one headline with a kuning-blocked word), Know Your Culture (a question
+ * The Stiker kit's templates (see stiker-templates.ts for the source and rules):
+ * Berita (photo full bleed, one headline with a kuning-blocked word), Tahukah Kamu (a question
  * over a tilted photo card; its carousel takes the isi pages and a CTA page), Ulasan (poster, score
  * sticker, verdict and +/– chips), Hot Take (a kuning claim card on tinta) and the Reels cover (a
  * stack of three stickers). Every feed page keeps the logo slot (x 80, y 80, 96 high) and one rubrik
@@ -24,12 +24,12 @@ import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
  * hide it, change every text's font, size, weight, colour and alignment, the page colour, the logo
  * (size, side, hidden), the photo's size and fit, and move each element (design-overrides.ts).
  */
-export * from "./mokultur-kit-templates";
-import { MOKULTUR_KIT_TEMPLATES, MOKULTUR_RUBRIKS, mokulturKitLayoutFor, resolveMokulturKitStyle, type MokulturKitLayout, type MokulturKitStyle, type MokulturRubrik } from "./mokultur-kit-templates";
+export * from "./stiker-templates";
+import { STIKER_TEMPLATES, STIKER_RUBRIKS, stikerLayoutFor, resolveStikerStyle, type StikerLayout, type StikerStyle, type StikerRubrik } from "./stiker-templates";
 
 /** Registry entries (templateRegistry): the canvas (3:4, the Reels cover 9:16) sets the render size. */
-export const MOKULTUR_KIT_TEMPLATE_DEFINITIONS = MOKULTUR_KIT_TEMPLATES.map((template) => ({
-  ...MOKULTUR_WHITE_IMAGES,
+export const STIKER_TEMPLATE_DEFINITIONS = STIKER_TEMPLATES.map((template) => ({
+  ...CLASSIC_WHITE_IMAGES,
   id: template.id,
   slug: template.slug,
   name: template.name,
@@ -42,8 +42,8 @@ export const MOKULTUR_KIT_TEMPLATE_DEFINITIONS = MOKULTUR_KIT_TEMPLATES.map((tem
   },
 }));
 
-export interface MokulturKitInput {
-  layout: MokulturKitLayout;
+export interface StikerInput {
+  layout: StikerLayout;
   slideType?: string;
   headline?: string;
   summary?: string;
@@ -80,13 +80,13 @@ const THEMES = {
 } as const;
 
 /** "8.5" or "8,5" → "8,5/10" (the kit writes scores Indonesian style); anything else as typed. */
-export function mokulturScore(value: string): string {
+export function stikerScore(value: string): string {
   const text = value.trim();
   return /^\d{1,2}([.,]\d)?$/.test(text) ? `${text.replace(".", ",")}/10` : text;
 }
 
 /** Ulasan's second text: the verdict, then "+ kelebihan" and "– kekurangan" lines as chips. */
-export function mokulturVerdict(summary: string): { verdict: string; pros: string[]; cons: string[] } {
+export function stikerVerdict(summary: string): { verdict: string; pros: string[]; cons: string[] } {
   const lines = summary.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const pros = lines.filter((line) => line.startsWith("+")).map((line) => line.slice(1).trim()).filter(Boolean).slice(0, 3);
   const cons = lines.filter((line) => /^[-–—]/.test(line)).map((line) => line.replace(/^[-–—]\s*/, "").trim()).filter(Boolean).slice(0, 2);
@@ -94,8 +94,8 @@ export function mokulturVerdict(summary: string): { verdict: string; pros: strin
   return { verdict, pros, cons };
 }
 
-export function renderMokulturKitHtml(input: MokulturKitInput): string {
-  const s = resolveMokulturKitStyle(input.style, input.layout);
+export function renderStikerHtml(input: StikerInput): string {
+  const s = resolveStikerStyle(input.style, input.layout);
   const layout = s.layout;
   const type = ["textImage", "closing", "quote"].includes(input.slideType || "") ? input.slideType! : "cover";
   // Isi and CTA pages sit on the page colour; Hot Take is always tinta.
@@ -105,7 +105,7 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
   const summary = (input.summary || "").trim();
   const badge = (input.badge || "").trim();
   const source = (input.source || "").trim();
-  const rubrik = MOKULTUR_RUBRIKS[s.rubrik];
+  const rubrik = STIKER_RUBRIKS[s.rubrik];
   const style = input.style || {};
   // A rubrik of the page's own name (the tag keeps the chosen rubrik's colour unless recoloured).
   const rubrikName = typeof style.mkRubrikName === "string" ? style.mkRubrikName.trim().slice(0, RUBRIK_NAME_MAX) : "";
@@ -119,8 +119,8 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
     if (input.imageUrl) return `<div class="photo ${cls}"${attrs}><img src="${esc(input.imageUrl)}" alt="" style="object-position:${crop(input.cropX)}% ${crop(input.cropY)}%"></div>`;
     return `<div class="photo ${cls} empty"${attrs}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span class="empty-label">${label}</span>`}</div>`;
   };
-  const tag = (name: MokulturRubrik, label: string, extra = "") => !tagShown ? "" :
-    `<span class="tag category${name === "kolab" ? " tag--kolab" : ""}" style="background:${MOKULTUR_RUBRIKS[name].color}${extra}">${esc(rubrikName || MOKULTUR_RUBRIKS[name].tag)}${label ? ` <span class="no">${esc(label)}</span>` : ""}</span>`;
+  const tag = (name: StikerRubrik, label: string, extra = "") => !tagShown ? "" :
+    `<span class="tag category${name === "kolab" ? " tag--kolab" : ""}" style="background:${STIKER_RUBRIKS[name].color}${extra}">${esc(rubrikName || STIKER_RUBRIKS[name].tag)}${label ? ` <span class="no">${esc(label)}</span>` : ""}</span>`;
   const tagSlot = (html: string) => (html ? `<div class="tag-slot">${html}</div>` : "");
   const logo = logoHtml(s, input, layout === "ulasan" && type === "cover", reels);
   const fit = (box: string, inner: string) => `<div class="fitbox" style="${box}"><div class="fit-inner">${inner}</div></div>`;
@@ -135,7 +135,7 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
       ${geser}`;
   } else if (type === "closing") {
     body = `${logo}${tagSlot(tag(s.rubrik, ""))}
-      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(200)};justify-content:center`, `<h1 class="judul hl" style="font-size:${t(104)}">${headline || "Suka seri ini?"}</h1><div class="cta-row"><span class="cta">${esc(summary || "Follow @mokultur")}</span></div>`)}
+      ${fit(`left:${u(80)};right:${u(80)};top:${u(260)};bottom:${u(200)};justify-content:center`, `<h1 class="judul hl" style="font-size:${t(104)}">${headline || "Suka seri ini?"}</h1><div class="cta-row"><span class="cta">${esc(summary || (input.brand?.instagram ? `Follow ${input.brand.instagram}` : "Follow kami"))}</span></div>`)}
       ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(72)}">${esc(source)}</p>` : ""}`;
   } else if (type === "quote") {
     body = `${logo}${tagSlot(tag(s.rubrik, ""))}
@@ -148,10 +148,10 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
       ${summary ? `<p class="sumber sm summary" style="position:absolute;left:${u(80)};right:${u(330)};bottom:${u(84)}">${esc(summary)}</p>` : ""}
       ${geser}`;
   } else if (layout === "ulasan") {
-    const { verdict, pros, cons } = mokulturVerdict(summary);
+    const { verdict, pros, cons } = stikerVerdict(summary);
     const chips = [...pros.map((text) => `<span class="chip">+ ${esc(text)}</span>`), ...cons.map((text) => `<span class="chip chip--minus">– ${esc(text)}</span>`)].join("");
     body = `${photo("", "Poster / still", `left:0;top:0;width:100%;height:${u(820)}`)}${logo}${tagSlot(tag(s.rubrik, ""))}
-      ${badge ? `<span class="stiker stiker--skor" style="background:${rubrik.color === "#141414" ? "#EEFF33" : rubrik.color}">${esc(mokulturScore(badge))}</span>` : ""}
+      ${badge ? `<span class="stiker stiker--skor" style="background:${rubrik.color === "#141414" ? "#EEFF33" : rubrik.color}">${esc(stikerScore(badge))}</span>` : ""}
       ${fit(`left:${u(80)};right:${u(80)};top:${u(880)};bottom:${u(source ? 130 : 80)};justify-content:flex-start`, `<h1 class="subjudul hl">${headline}</h1>${verdict ? `<p class="isi sm summary" style="margin-top:${u(24)}">${esc(verdict)}</p>` : ""}${chips ? `<div class="chips">${chips}</div>` : ""}`)}
       ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(64)}">${esc(source)}</p>` : ""}`;
   } else if (layout === "hottake") {
@@ -174,7 +174,7 @@ export function renderMokulturKitHtml(input: MokulturKitInput): string {
       ${source ? `<p class="sumber src source" style="position:absolute;left:${u(80)};right:${u(80)};bottom:${u(64)};color:#CFCDBF">${esc(sourceLine(source))}</p>` : ""}`;
   }
 
-  return documentHtml(s, theme, `<main class="mk mk-${layout} mk-${type}${reels ? " mk-reels" : ""}" data-design="mokultur-kit" style="aspect-ratio:1080/${reels ? 1920 : 1440}">${body}</main>`, slots, style, input.fontOrigin, reels);
+  return documentHtml(s, theme, `<main class="mk mk-${layout} mk-${type}${reels ? " mk-reels" : ""}" data-design="stiker" style="aspect-ratio:1080/${reels ? 1920 : 1440}">${body}</main>`, slots, style, input.fontOrigin, reels);
 }
 
 const sourceLine = (source: string) => (/^(sumber|via|foto|kredit)\b/i.test(source) ? source : `Sumber: ${source}`);
@@ -186,7 +186,7 @@ function claimCard(headline: string, shadow: string, line: string): string {
   return `<div class="klaim" style="border-color:${line};box-shadow:${u(14)} ${u(14)} 0 ${shadow}"><h1 class="judul hl" style="font-size:${t(92)};color:#141414">${quoted}</h1></div>`;
 }
 
-function logoHtml(s: MokulturKitStyle, input: MokulturKitInput, onPhoto: boolean, reels: boolean): string {
+function logoHtml(s: StikerStyle, input: StikerInput, onPhoto: boolean, reels: boolean): string {
   if (input.style?.logoVisible === false) return "";
   const cls = reels ? "logo logo--reels" : "logo";
   if (s.logo === "brand") {
@@ -203,7 +203,7 @@ const SELECTORS = {
   logo: ".logo", text: ".fitbox,.cta-slot", media: ".kartu,main>.photo",
 } as const;
 
-function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof THEMES], main: string, slots: SlideSlots, style: Record<string, any> = {}, fontOrigin = "", reels = false): string {
+function documentHtml(s: StikerStyle, theme: (typeof THEMES)[keyof typeof THEMES], main: string, slots: SlideSlots, style: Record<string, any> = {}, fontOrigin = "", reels = false): string {
   const overrides = designOverrideCss(style, SELECTORS, { emphasisBlock: s.emphasis === "sorot" });
   const background = typeof style.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(style.backgroundColor) ? style.backgroundColor : "";
   const logoScale = Number.isFinite(Number(style.logoScale)) ? Math.max(0.4, Math.min(1.8, Number(style.logoScale))) : 1;
@@ -271,9 +271,9 @@ function documentHtml(s: MokulturKitStyle, theme: (typeof THEMES)[keyof typeof T
 
 // --- Reels cover (CoverPicker "Desain") ----------------------------------------------------------
 /** The page style the kit's Reels cover is drawn with (its rubrik tag may change per cover). */
-export function mokulturReelsCoverStyle(templateId: string, rubrik?: string): Record<string, any> {
-  if (mokulturKitLayoutFor(templateId) !== "reels") throw new Error("Desain cover tidak dikenal.");
-  return { mkLayout: "reels", mkRubrik: rubrik && rubrik in MOKULTUR_RUBRIKS ? rubrik : "berita", headline: { autoFit: true } };
+export function stikerReelsCoverStyle(templateId: string, rubrik?: string): Record<string, any> {
+  if (stikerLayoutFor(templateId) !== "reels") throw new Error("Desain cover tidak dikenal.");
+  return { mkLayout: "reels", mkRubrik: rubrik && rubrik in STIKER_RUBRIKS ? rubrik : "berita", headline: { autoFit: true } };
 }
 
 // --- Editor defaults -----------------------------------------------------------------------------
@@ -282,8 +282,8 @@ export function mokulturReelsCoverStyle(templateId: string, rubrik?: string): Re
  * a person changes one (only what the page style sets is applied). Sizes and letter spacing are export
  * px. The title's size depends on the page: a cover headline, an isi item, a claim card or a sticker.
  */
-export function mokulturKitTextDefaults(style: Record<string, any> | undefined, layoutFallback: MokulturKitLayout, slideType = "cover") {
-  const s = resolveMokulturKitStyle(style, layoutFallback);
+export function stikerTextDefaults(style: Record<string, any> | undefined, layoutFallback: StikerLayout, slideType = "cover") {
+  const s = resolveStikerStyle(style, layoutFallback);
   const type = ["textImage", "closing", "quote"].includes(slideType) ? slideType : "cover";
   const theme = THEMES[s.layout === "hottake" && type === "cover" ? "tinta" : s.theme];
   const onPhoto = s.layout === "berita" && type === "cover";
@@ -292,7 +292,7 @@ export function mokulturKitTextDefaults(style: Record<string, any> | undefined, 
   const item = type === "textImage" || (s.layout === "ulasan" && type === "cover");
   const size = sticker ? 48 : item ? 56 : claim ? 92 : type === "closing" || s.layout === "kyc" ? 104 : 96;
   const font = "archivo" as const;
-  const rubrik = MOKULTUR_RUBRIKS[s.rubrik];
+  const rubrik = STIKER_RUBRIKS[s.rubrik];
   return {
     headline: {
       fontFamily: font, fontSize: size, fontWeight: item ? 800 : 900, color: onPhoto ? "#FFFFFA" : claim || sticker ? "#141414" : theme.ink,
@@ -306,5 +306,5 @@ export function mokulturKitTextDefaults(style: Record<string, any> | undefined, 
   };
 }
 
-// --- Shared with the extra pages (mokultur-kit-pages.ts) -----------------------------------------
-export { THEMES as MOKULTUR_KIT_THEMES, logoHtml as mokulturKitLogoHtml, sourceLine as mokulturKitSourceLine };
+// --- Shared with the extra pages (stiker-pages.ts) -----------------------------------------
+export { THEMES as STIKER_THEMES, logoHtml as stikerLogoHtml, sourceLine as stikerSourceLine };

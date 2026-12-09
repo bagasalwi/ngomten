@@ -1,26 +1,26 @@
 import { describe, expect, it } from "bun:test";
-import { EXTRA_PAGE_TYPES, MOKULTUR_KIT_PAGE_TITLE, MOKULTUR_KIT_THEMES, mokulturKitPageTextDefaults, renderImageSlideHtml, templateRegistry } from "../packages/template-engine/src";
+import { EXTRA_PAGE_TYPES, STIKER_PAGE_TITLE, STIKER_THEMES, stikerPageTextDefaults, renderImageSlideHtml, templateRegistry } from "../packages/template-engine/src";
 
 const style = { mkLayout: "berita", mkRubrik: "berita", mkTheme: "kertas", headline: { autoFit: true } };
 const draw = (slideType: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
-  renderImageSlideHtml({ design: "mokultur-kit", slideType, content, images, style, ...extra } as any);
-const kertas = MOKULTUR_KIT_THEMES.kertas;
+  renderImageSlideHtml({ design: "stiker", slideType, content, images, style, ...extra } as any);
+const kertas = STIKER_THEMES.kertas;
 
 describe("Mokultur kit: the extra pages in its own look", () => {
   it("are page types of its feed templates, not of its Reels cover", () => {
-    for (const id of ["tmpl_mk_berita", "tmpl_mk_kyc", "tmpl_mk_ulasan", "tmpl_mk_hottake"]) {
+    for (const id of ["tmpl_stiker_berita", "tmpl_stiker_kyc", "tmpl_stiker_ulasan", "tmpl_stiker_hottake"]) {
       const types = templateRegistry.get(id)?.slideTypes || {};
       expect(EXTRA_PAGE_TYPES.every((type) => type in types)).toBe(true);
       // Its own claim card and CTA page too.
       expect(["cover", "textImage", "quote", "closing"].every((type) => type in types)).toBe(true);
     }
-    expect(Object.keys(templateRegistry.get("tmpl_mk_reels_cover")?.slideTypes || {})).toEqual(["cover", "textImage", "fullImage"]);
+    expect(Object.keys(templateRegistry.get("tmpl_stiker_reels_cover")?.slideTypes || {})).toEqual(["cover", "textImage", "fullImage"]);
   });
 
   it("draws every page with the kit's logo slot, Archivo and the kuning emphasis block", () => {
     for (const type of EXTRA_PAGE_TYPES) {
       const html = draw(type, { heading: "Judul **kata**", badge: "Label" }, { primary: "/a.jpg" }, { slideNumber: 2, slideCount: 3 });
-      expect(html).toContain(`class="mk mk-page mk-${type}" data-design="mokultur-kit"`);
+      expect(html).toContain(`class="mk mk-page mk-${type}" data-design="stiker"`);
       expect(html).toContain('<img class="logo"');
       expect(html).toContain("font-family:Archivo");
       expect(html).toContain("background:#EEFF33;color:#141414;padding:0 .14em");
@@ -37,7 +37,7 @@ describe("Mokultur kit: the extra pages in its own look", () => {
     expect(numbered).not.toContain('class="geser"');
     // A single page shows the rubrik; a hidden tag hides it.
     expect(draw("eventStats", { heading: "x" }, {}, { slideNumber: 1, slideCount: 1 })).toContain(">Berita</span>");
-    const hidden = renderImageSlideHtml({ design: "mokultur-kit", slideType: "eventStats", content: { heading: "x", badge: "Hari 1" }, images: {}, style: { ...style, categoryVisible: false }, slideNumber: 1, slideCount: 1 } as any);
+    const hidden = renderImageSlideHtml({ design: "stiker", slideType: "eventStats", content: { heading: "x", badge: "Hari 1" }, images: {}, style: { ...style, categoryVisible: false }, slideNumber: 1, slideCount: 1 } as any);
     expect(hidden).not.toContain('class="tag category');
   });
 
@@ -74,31 +74,31 @@ describe("Mokultur kit: the extra pages in its own look", () => {
   });
 
   it("follows the theme, rubrik, emphasis and the person's own type", () => {
-    const tinta = renderImageSlideHtml({ design: "mokultur-kit", slideType: "textPhotos", content: { heading: "x **y**" }, images: { primary: "/a.jpg" }, style: { ...style, mkTheme: "tinta", mkRubrik: "ulasan", mkEmphasis: "italic", headline: { fontSize: 70, color: "#FF0000" } } } as any);
-    expect(tinta).toContain(`background:${MOKULTUR_KIT_THEMES.tinta.surface};color:${MOKULTUR_KIT_THEMES.tinta.ink}`);
+    const tinta = renderImageSlideHtml({ design: "stiker", slideType: "textPhotos", content: { heading: "x **y**" }, images: { primary: "/a.jpg" }, style: { ...style, mkTheme: "tinta", mkRubrik: "ulasan", mkEmphasis: "italic", headline: { fontSize: 70, color: "#FF0000" } } } as any);
+    expect(tinta).toContain(`background:${STIKER_THEMES.tinta.surface};color:${STIKER_THEMES.tinta.ink}`);
     expect(tinta).toContain("font-style:italic;font-weight:900;background:none");
     expect(tinta).toContain(".hl{font-size:calc(var(--k, 1) * 6.4815cqw)!important;color:#FF0000!important}");
     // Hot Take pages sit on tinta; Ulasan's poster logo turns into the main one on the page colour.
-    const ulasan = renderImageSlideHtml({ design: "mokultur-kit", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "ulasan" } } as any);
-    const berita = renderImageSlideHtml({ design: "mokultur-kit", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "berita" } } as any);
+    const ulasan = renderImageSlideHtml({ design: "stiker", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "ulasan" } } as any);
+    const berita = renderImageSlideHtml({ design: "stiker", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "berita" } } as any);
     expect(ulasan.match(/<img class="logo" src="([^"]+)"/)?.[1]).toBe(berita.match(/<img class="logo" src="([^"]+)"/)?.[1]);
   });
 
   it("keeps an emphasised word readable when the kuning block is off", () => {
-    const off = renderImageSlideHtml({ design: "mokultur-kit", slideType: "eventCover", content: { heading: "Nama **Event**" }, images: { primary: "/e.jpg" }, style: { ...style, headline: { emphasisBackgroundEnabled: false } } } as any);
+    const off = renderImageSlideHtml({ design: "stiker", slideType: "eventCover", content: { heading: "Nama **Event**" }, images: { primary: "/e.jpg" }, style: { ...style, headline: { emphasisBackgroundEnabled: false } } } as any);
     expect(off).toContain(".hl strong,.hl em{color:inherit}");
     expect(off).toContain("background:none!important");
     expect(draw("eventCover", { heading: "Nama **Event**" }, { primary: "/e.jpg" })).not.toContain("color:inherit}");
   });
 
   it("gives the editor each page's own type as defaults", () => {
-    expect(mokulturKitPageTextDefaults(style, "berita", "eventCover").headline).toMatchObject({ fontSize: MOKULTUR_KIT_PAGE_TITLE.eventCover.px, fontWeight: 900, color: "#FFFFFA" });
-    expect(mokulturKitPageTextDefaults(style, "berita", "product").headline).toMatchObject({ fontSize: 64, fontWeight: 800, color: kertas.ink });
-    expect(mokulturKitPageTextDefaults({ ...style, mkTheme: "tinta" }, "berita", "eventRundown").backgroundColor).toBe(MOKULTUR_KIT_THEMES.tinta.surface);
+    expect(stikerPageTextDefaults(style, "berita", "eventCover").headline).toMatchObject({ fontSize: STIKER_PAGE_TITLE.eventCover.px, fontWeight: 900, color: "#FFFFFA" });
+    expect(stikerPageTextDefaults(style, "berita", "product").headline).toMatchObject({ fontSize: 64, fontWeight: 800, color: kertas.ink });
+    expect(stikerPageTextDefaults({ ...style, mkTheme: "tinta" }, "berita", "eventRundown").backgroundColor).toBe(STIKER_THEMES.tinta.surface);
   });
 
   it("leaves the kit's own pages as they were", () => {
-    const cover = renderImageSlideHtml({ design: "mokultur-kit", slideType: "cover", content: { title: "x" }, images: { primary: "/a.jpg" }, style } as any);
+    const cover = renderImageSlideHtml({ design: "stiker", slideType: "cover", content: { title: "x" }, images: { primary: "/a.jpg" }, style } as any);
     expect(cover).toContain('class="mk mk-berita mk-cover"');
     expect(cover).not.toContain("mk-page");
   });

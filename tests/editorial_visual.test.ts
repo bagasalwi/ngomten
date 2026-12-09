@@ -4,7 +4,7 @@ const { chromium } = createRequire(new URL("../apps/image-renderer/package.json"
 import { readFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { renderEditorialHtml, renderMokulturNewsNewHtml, getEditorialLayout, type EditorialDesign } from "../packages/template-engine/src";
+import { renderEditorialHtml, renderNewsNewHtml, getEditorialLayout, type EditorialDesign } from "../packages/template-engine/src";
 
 test("reference templates capture at full size and preview scale without headline overflow", async () => {
   let browser: any;
@@ -59,7 +59,7 @@ test("image templates shrink media before reducing the headline and keep source 
   const cases = [
     { id: "classic", maximum: 700, minimum: 490, html: (headline: string) => renderEditorialHtml({ design: "classic", headline, category: "Kultur", source: "Foto: sumber post", summary: "Ringkasan tambahan.", imageUrl, style: { headline: { fontSize: 66, autoFit: true } } }) },
     { id: "spotlight", maximum: 865, minimum: 606, html: (headline: string) => renderEditorialHtml({ design: "spotlight", headline, category: "Kultur", source: "Foto: sumber post", summary: "Ringkasan tambahan.", imageUrl, style: { headline: { fontSize: 66, autoFit: true } } }) },
-    { id: "news-new", maximum: 783, minimum: 548, html: (headline: string) => renderMokulturNewsNewHtml({ headline, highlight: "News", source: "Foto: sumber post", summary: "Ringkasan tambahan.", images: [{ url: imageUrl }], style: { headline: { fontSize: 60, autoFit: true } } }) },
+    { id: "news-new", maximum: 783, minimum: 548, html: (headline: string) => renderNewsNewHtml({ headline, highlight: "News", source: "Foto: sumber post", summary: "Ringkasan tambahan.", images: [{ url: imageUrl }], style: { headline: { fontSize: 60, autoFit: true } } }) },
   ];
   try {
     for (const sample of cases) {

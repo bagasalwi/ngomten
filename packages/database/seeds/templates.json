@@ -1,9 +1,9 @@
 {
   "templates": [
     {
-      "id": "tmpl_carousel_mokultur_v1",
+      "id": "tmpl_carousel_editorial_v1",
       "name": "Editorial V1",
-      "slug": "mokultur-editorial-v1",
+      "slug": "editorial-v1",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -112,13 +112,13 @@
               "key": "cta",
               "type": "text",
               "label": "Call to Action",
-              "default": "Follow @mokultur untuk kurasi kultur pop Jepang lainnya"
+              "default": "Ikuti kami untuk konten lainnya"
             },
             {
               "key": "handle",
               "type": "text",
               "label": "Social Handle",
-              "default": "@mokultur"
+              "default": ""
             }
           ]
         }
@@ -181,9 +181,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mk_berita",
-      "name": "Mokultur · Berita",
-      "slug": "mokultur-kit-berita",
+      "id": "tmpl_stiker_berita",
+      "name": "Stiker · Berita",
+      "slug": "stiker-berita",
       "type": "carousel",
       "version": 2,
       "renderer": "html",
@@ -202,9 +202,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mk_hottake",
-      "name": "Mokultur · Hot Take",
-      "slug": "mokultur-kit-hottake",
+      "id": "tmpl_stiker_hottake",
+      "name": "Stiker · Hot Take",
+      "slug": "stiker-hottake",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -223,9 +223,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mk_kyc",
-      "name": "Mokultur · Know Your Culture",
-      "slug": "mokultur-kit-kyc",
+      "id": "tmpl_stiker_kyc",
+      "name": "Stiker · Tahukah Kamu",
+      "slug": "stiker-kyc",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -246,9 +246,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mk_reels_cover",
-      "name": "Mokultur · Cover Reels",
-      "slug": "mokultur-kit-reels-cover",
+      "id": "tmpl_stiker_reels_cover",
+      "name": "Stiker · Cover Reels",
+      "slug": "stiker-reels-cover",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -267,9 +267,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mk_ulasan",
-      "name": "Mokultur · Ulasan",
-      "slug": "mokultur-kit-ulasan",
+      "id": "tmpl_stiker_ulasan",
+      "name": "Stiker · Ulasan",
+      "slug": "stiker-ulasan",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -288,9 +288,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_cinema_images",
+      "id": "tmpl_cinema_images",
       "name": "Cinema",
-      "slug": "mokultur-cinema-images",
+      "slug": "cinema-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -310,9 +310,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_fact_card_images",
+      "id": "tmpl_fact_card_images",
       "name": "Kartu Fakta",
-      "slug": "mokultur-fact-card-images",
+      "slug": "fact-card-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -331,9 +331,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_highlight",
+      "id": "tmpl_highlight_reels",
       "name": "Highlight",
-      "slug": "mokultur-highlight",
+      "slug": "highlight-reels",
       "type": "video",
       "version": 1,
       "renderer": "html",
@@ -341,7 +341,7 @@
         "width": 1080,
         "height": 1920,
         "aspectRatio": "9:16",
-        "layoutStyle": "mokultur-highlight"
+        "layoutStyle": "highlight-reels"
       },
       "schema": {
         "slideTypes": []
@@ -349,9 +349,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_judul_foto",
+      "id": "tmpl_judul_foto",
       "name": "Judul Foto",
-      "slug": "mokultur-judul-foto",
+      "slug": "judul-foto",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -373,9 +373,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_kutipan_gambar",
+      "id": "tmpl_kutipan_gambar",
       "name": "Kutipan + Gambar",
-      "slug": "mokultur-kutipan-gambar",
+      "slug": "kutipan-gambar",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -397,9 +397,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_kutipan_reels",
+      "id": "tmpl_kutipan_reels",
       "name": "Kutipan + Gambar (Reels)",
-      "slug": "mokultur-kutipan-reels",
+      "slug": "kutipan-reels",
       "type": "video",
       "version": 1,
       "renderer": "html",
@@ -407,16 +407,16 @@
         "width": 1080,
         "height": 1920,
         "aspectRatio": "9:16",
-        "layoutStyle": "mokultur-kutipan-reels",
+        "layoutStyle": "kutipan-reels",
         "variantId": "classic"
       },
       "schema": {},
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_music_lyrics",
+      "id": "tmpl_song_lyrics",
       "name": "Music",
-      "slug": "mokultur-music-lyrics",
+      "slug": "song-lyrics",
       "type": "video",
       "version": 1,
       "renderer": "html",
@@ -424,7 +424,7 @@
         "width": 1080,
         "height": 1920,
         "aspectRatio": "9:16",
-        "layoutStyle": "mokultur-music-lyrics"
+        "layoutStyle": "song-lyrics"
       },
       "schema": {
         "slideTypes": []
@@ -432,9 +432,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_news_new_images",
+      "id": "tmpl_news_new_images",
       "name": "News New",
-      "slug": "mokultur-news-new-images",
+      "slug": "news-new-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -453,9 +453,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_news_poster_images",
+      "id": "tmpl_news_poster_images",
       "name": "News Poster",
-      "slug": "mokultur-news-poster-images",
+      "slug": "news-poster-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -489,9 +489,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_notes_images",
+      "id": "tmpl_notes_images",
       "name": "Editorial Notes",
-      "slug": "mokultur-notes-images",
+      "slug": "notes-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -511,9 +511,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_quote_card",
+      "id": "tmpl_quote_card",
       "name": "Kutipan",
-      "slug": "mokultur-quote-card",
+      "slug": "quote-card",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -532,9 +532,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_reels_card",
+      "id": "tmpl_reels_card",
       "name": "Reels Card",
-      "slug": "mokultur-reels-card",
+      "slug": "reels-card",
       "type": "video",
       "version": 3,
       "renderer": "html",
@@ -590,8 +590,7 @@
         "width": 1080,
         "height": 1920,
         "aspectRatio": "9:16",
-        "layoutStyle": "mokultur-reels-card",
-        "category": "Know Your Culture, Music",
+        "layoutStyle": "reels-card",
         "categoryBg": "#F1FF32",
         "categoryColor": "#000000",
         "headlineColor": "#000000",
@@ -626,9 +625,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_single_image",
+      "id": "tmpl_single_image",
       "name": "Single Image",
-      "slug": "mokultur-single-image",
+      "slug": "single-image",
       "type": "carousel",
       "version": 7,
       "renderer": "html",
@@ -733,7 +732,6 @@
           "logoVariant": "dual",
           "footerType": "official-socials",
           "customFooterUrl": "",
-          "footerText": "@mokultur",
           "footerScale": 1,
           "footerAlign": "center"
         },
@@ -753,9 +751,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_spotlight_images",
+      "id": "tmpl_spotlight_images",
       "name": "Pop Culture Spotlight Images",
-      "slug": "mokultur-spotlight-images",
+      "slug": "spotlight-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -772,9 +770,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_tweet_card",
+      "id": "tmpl_tweet_card",
       "name": "Tweet",
-      "slug": "mokultur-tweet-card",
+      "slug": "tweet-card",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -793,9 +791,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_white_images",
+      "id": "tmpl_classic_white_images",
       "name": "Classic White (Images)",
-      "slug": "mokultur-white-images",
+      "slug": "classic-white-images",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -815,9 +813,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_mokultur_white_reels",
+      "id": "tmpl_classic_white_reels",
       "name": "Classic White (Reels)",
-      "slug": "mokultur-white",
+      "slug": "classic-white",
       "type": "video",
       "version": 3,
       "renderer": "remotion",
@@ -825,8 +823,7 @@
         "width": 1080,
         "height": 1920,
         "aspectRatio": "9:16",
-        "layoutStyle": "mokultur-white",
-        "category": "Know Your Culture, Anime",
+        "layoutStyle": "classic-white",
         "categoryBg": "#F1FF32",
         "categoryColor": "#000000",
         "headlineBg": "transparent",
@@ -843,9 +840,7 @@
         "logoScale": 0.8,
         "logoPosition": "center",
         "badgeScale": 1,
-        "watermark": "MOKULTUR",
         "watermarkScale": 1,
-        "taglineCopy": "MOKULTUR NEWS",
         "showSubtitle": false,
         "footerType": "official-socials",
         "cardBg": "#FFFFFF",
@@ -1082,7 +1077,6 @@
         "logoPosition": "right",
         "badgeScale": 1,
         "watermarkScale": 1,
-        "taglineCopy": "MOKULTUR PERSPEKTIF",
         "showSubtitle": true,
         "footerType": "official-socials",
         "cardBg": "#0F172A",
@@ -1096,9 +1090,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_berita_atas",
-      "name": "Ngobrolin · Berita foto atas",
-      "slug": "ngobrolin-berita-atas",
+      "id": "tmpl_bincang_berita_atas",
+      "name": "Bincang · Berita foto atas",
+      "slug": "bincang-berita-atas",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1117,9 +1111,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_berita_penuh",
-      "name": "Ngobrolin · Berita foto penuh",
-      "slug": "ngobrolin-berita-penuh",
+      "id": "tmpl_bincang_berita_penuh",
+      "name": "Bincang · Berita foto penuh",
+      "slug": "bincang-berita-penuh",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1138,33 +1132,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_carousel",
-      "name": "Ngobrolin · Carousel",
-      "slug": "ngobrolin-carousel",
-      "type": "carousel",
-      "version": 1,
-      "renderer": "html",
-      "defaultConfig": {
-        "width": 1080,
-        "height": 1440,
-        "aspectRatio": "3:4",
-        "imageMode": "carousel",
-        "variantId": "classic"
-      },
-      "schema": {
-        "slideTypes": [
-          "cover",
-          "textImage",
-          "quote",
-          "closing"
-        ]
-      },
-      "isActive": true
-    },
-    {
-      "id": "tmpl_nk_carousel_foto",
-      "name": "Ngobrolin · Carousel foto",
-      "slug": "ngobrolin-carousel-foto",
+      "id": "tmpl_bincang_carousel",
+      "name": "Bincang · Carousel",
+      "slug": "bincang-carousel",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1186,9 +1156,33 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_dulu_sekarang",
-      "name": "Ngobrolin · Dulu vs sekarang",
-      "slug": "ngobrolin-dulu-sekarang",
+      "id": "tmpl_bincang_carousel_foto",
+      "name": "Bincang · Carousel foto",
+      "slug": "bincang-carousel-foto",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "carousel",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover",
+          "textImage",
+          "quote",
+          "closing"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_bincang_dulu_sekarang",
+      "name": "Bincang · Dulu vs sekarang",
+      "slug": "bincang-dulu-sekarang",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1207,9 +1201,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_fakta_angka",
-      "name": "Ngobrolin · Fakta + angka",
-      "slug": "ngobrolin-fakta-angka",
+      "id": "tmpl_bincang_fakta_angka",
+      "name": "Bincang · Fakta + angka",
+      "slug": "bincang-fakta-angka",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1228,9 +1222,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_fakta_gelembung",
-      "name": "Ngobrolin · Fakta foto gelembung",
-      "slug": "ngobrolin-fakta-gelembung",
+      "id": "tmpl_bincang_fakta_gelembung",
+      "name": "Bincang · Fakta foto gelembung",
+      "slug": "bincang-fakta-gelembung",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1249,9 +1243,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_hottake",
-      "name": "Ngobrolin · Hot take",
-      "slug": "ngobrolin-hottake",
+      "id": "tmpl_bincang_hottake",
+      "name": "Bincang · Hot take",
+      "slug": "bincang-hottake",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1270,9 +1264,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_kabar",
-      "name": "Ngobrolin · Kabar kultur",
-      "slug": "ngobrolin-kabar",
+      "id": "tmpl_bincang_kabar",
+      "name": "Bincang · Kabar kultur",
+      "slug": "bincang-kabar",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1291,9 +1285,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_kutipan",
-      "name": "Ngobrolin · Kutipan",
-      "slug": "ngobrolin-kutipan",
+      "id": "tmpl_bincang_kutipan",
+      "name": "Bincang · Kutipan",
+      "slug": "bincang-kutipan",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1312,9 +1306,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_peringkat",
-      "name": "Ngobrolin · Peringkat",
-      "slug": "ngobrolin-peringkat",
+      "id": "tmpl_bincang_peringkat",
+      "name": "Bincang · Peringkat",
+      "slug": "bincang-peringkat",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1333,9 +1327,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_reels_kenapa",
-      "name": "Ngobrolin · Cover Reels kenapa sih",
-      "slug": "ngobrolin-reels-kenapa",
+      "id": "tmpl_bincang_reels_kenapa",
+      "name": "Bincang · Cover Reels kenapa sih",
+      "slug": "bincang-reels-kenapa",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1354,9 +1348,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_reels_ngobrol",
-      "name": "Ngobrolin · Cover Reels ngobrol bareng",
-      "slug": "ngobrolin-reels-ngobrol",
+      "id": "tmpl_bincang_reels_ngobrol",
+      "name": "Bincang · Cover Reels ngobrol bareng",
+      "slug": "bincang-reels-ngobrol",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1375,9 +1369,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_reels_review",
-      "name": "Ngobrolin · Cover Reels review",
-      "slug": "ngobrolin-reels-review",
+      "id": "tmpl_bincang_reels_review",
+      "name": "tmpl_bincang_reels_kenapa",
+      "slug": "bincang-reels-review",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1396,9 +1390,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_nk_versus",
-      "name": "Ngobrolin · Versus",
-      "slug": "ngobrolin-versus",
+      "id": "tmpl_bincang_versus",
+      "name": "Bincang · Versus",
+      "slug": "bincang-versus",
       "type": "carousel",
       "version": 1,
       "renderer": "html",
@@ -1510,9 +1504,9 @@
       "isActive": true
     },
     {
-      "id": "tmpl_video_mokultur_v1",
+      "id": "tmpl_video_reel_v1",
       "name": "Reel V1",
-      "slug": "mokultur-reel-v1",
+      "slug": "reel-v1",
       "type": "video",
       "version": 1,
       "renderer": "remotion",
@@ -1540,7 +1534,7 @@
             "key": "source",
             "type": "text",
             "label": "Source Handle",
-            "default": "@mokultur"
+            "default": ""
           },
           {
             "key": "sourceVideo",
@@ -1565,28 +1559,10 @@
   ],
   "workspaces": [
     {
-      "id": "ws_mokultur",
-      "name": "Mokultur",
-      "slug": "mokultur",
-      "brand": {
-        "primaryLogoUrl": "/logos/logo-mokultur.png",
-        "primaryLogoName": "Mokultur",
-        "secondaryLogoUrl": "/logos/logo-ngobrolin.png",
-        "secondaryLogoName": "Ngobrolin Kultur",
-        "socialFooterUrl": "/logos/footer-mokultur.png",
-        "instagram": "@mokultur",
-        "website": "mokultur.com",
-        "tiktok": "@mokultur",
-        "youtube": "",
-        "x": "",
-        "watermark": "MOKULTUR",
-        "byline": "Mokultur",
-        "tagline": "MOKULTUR NEWS",
-        "category": "Know Your Culture",
-        "accent": "#AD171C",
-        "ink": "#000000",
-        "highlight": "#F1FF32"
-      },
+      "id": "ws_utama",
+      "name": "Workspace saya",
+      "slug": "utama",
+      "brand": null,
       "templates": [
         {
           "templateId": "tmpl_news_breaking_bar",
@@ -1636,7 +1612,6 @@
             "height": 1920,
             "aspectRatio": "9:16",
             "layoutStyle": "split",
-            "category": "ANALISIS & TAFSIR",
             "categoryBg": "#000000",
             "categoryColor": "#000000",
             "headlineBg": "transparent",
@@ -1654,7 +1629,6 @@
             "logoPosition": "right",
             "badgeScale": 1,
             "watermarkScale": 1,
-            "taglineCopy": "MOKULTUR PERSPEKTIF",
             "showSubtitle": true,
             "footerType": "official-socials",
             "cardBg": "#0F172A",
@@ -1668,8 +1642,8 @@
           "sort": 4
         },
         {
-          "templateId": "tmpl_mokultur_cinema_images",
-          "displayName": "Mokultur Cinema",
+          "templateId": "tmpl_cinema_images",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -1680,8 +1654,8 @@
           "sort": 5
         },
         {
-          "templateId": "tmpl_mokultur_white_images",
-          "displayName": "Mokultur Classic White Images (1080x1350)",
+          "templateId": "tmpl_classic_white_images",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -1693,14 +1667,13 @@
           "sort": 6
         },
         {
-          "templateId": "tmpl_mokultur_white_reels",
-          "displayName": "Mokultur Classic White Reels (1080x1920)",
+          "templateId": "tmpl_classic_white_reels",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
             "aspectRatio": "9:16",
-            "layoutStyle": "mokultur-white",
-            "category": "Know Your Culture, Anime",
+            "layoutStyle": "classic-white",
             "categoryBg": "#F1FF32",
             "categoryColor": "#000000",
             "headlineBg": "transparent",
@@ -1717,9 +1690,7 @@
             "logoScale": 0.8,
             "logoPosition": "center",
             "badgeScale": 1,
-            "watermark": "MOKULTUR",
             "watermarkScale": 1,
-            "taglineCopy": "MOKULTUR NEWS",
             "showSubtitle": false,
             "footerType": "official-socials",
             "cardBg": "#FFFFFF",
@@ -1788,15 +1759,14 @@
             "width": 1080,
             "height": 1920,
             "aspectRatio": "9:16",
-            "variantId": "classic",
-            "category": "Pop culture"
+            "variantId": "classic"
           },
           "isEnabled": true,
           "sort": 8
         },
         {
-          "templateId": "tmpl_mokultur_notes_images",
-          "displayName": "Mokultur Editorial Notes",
+          "templateId": "tmpl_notes_images",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -1807,8 +1777,8 @@
           "sort": 9
         },
         {
-          "templateId": "tmpl_carousel_mokultur_v1",
-          "displayName": "Mokultur Editorial V1",
+          "templateId": "tmpl_carousel_editorial_v1",
+          "displayName": null,
           "defaultConfig": {
             "format": "instagram_portrait",
             "width": 1080,
@@ -1822,20 +1792,20 @@
           "sort": 10
         },
         {
-          "templateId": "tmpl_mokultur_highlight",
-          "displayName": "Mokultur Highlight",
+          "templateId": "tmpl_highlight_reels",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
             "aspectRatio": "9:16",
-            "layoutStyle": "mokultur-highlight"
+            "layoutStyle": "highlight-reels"
           },
           "isEnabled": true,
           "sort": 11
         },
         {
-          "templateId": "tmpl_mokultur_fact_card_images",
-          "displayName": "Mokultur Kartu Fakta",
+          "templateId": "tmpl_fact_card_images",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -1847,20 +1817,20 @@
           "sort": 12
         },
         {
-          "templateId": "tmpl_mokultur_music_lyrics",
-          "displayName": "Mokultur Music",
+          "templateId": "tmpl_song_lyrics",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
             "aspectRatio": "9:16",
-            "layoutStyle": "mokultur-music-lyrics"
+            "layoutStyle": "song-lyrics"
           },
           "isEnabled": true,
           "sort": 13
         },
         {
           "templateId": "tmpl_music_anime_credit",
-          "displayName": "Mokultur Music · Anime OP",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -1872,7 +1842,7 @@
         },
         {
           "templateId": "tmpl_music_big_lyrics",
-          "displayName": "Mokultur Music · Lirik Besar",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -1884,7 +1854,7 @@
         },
         {
           "templateId": "tmpl_music_lyric_meaning",
-          "displayName": "Mokultur Music · Arti Lirik",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -1896,7 +1866,7 @@
         },
         {
           "templateId": "tmpl_music_now_playing",
-          "displayName": "Mokultur Music · Now Playing",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -1908,7 +1878,7 @@
         },
         {
           "templateId": "tmpl_music_vinyl",
-          "displayName": "Mokultur Music · Vinyl",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -1919,8 +1889,8 @@
           "sort": 18
         },
         {
-          "templateId": "tmpl_mokultur_news_new_images",
-          "displayName": "Mokultur News New",
+          "templateId": "tmpl_news_new_images",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -1932,8 +1902,8 @@
           "sort": 19
         },
         {
-          "templateId": "tmpl_mokultur_news_poster_images",
-          "displayName": "Mokultur News Poster",
+          "templateId": "tmpl_news_poster_images",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -1945,9 +1915,6 @@
               },
               "summary": {
                 "fontSize": 27
-              },
-              "category": {
-                "fontSize": 22
               },
               "source": {
                 "fontSize": 15
@@ -1965,14 +1932,13 @@
             "width": 1080,
             "height": 1920,
             "aspectRatio": "9:16",
-            "variantId": "classic",
-            "category": "Pop culture"
+            "variantId": "classic"
           },
           "isEnabled": true,
           "sort": 21
         },
         {
-          "templateId": "tmpl_mokultur_spotlight_images",
+          "templateId": "tmpl_spotlight_images",
           "displayName": null,
           "defaultConfig": {
             "width": 1080,
@@ -1983,7 +1949,7 @@
         },
         {
           "templateId": "tmpl_ranking_list_images",
-          "displayName": "Mokultur Ranking",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -2011,8 +1977,8 @@
           "sort": 23
         },
         {
-          "templateId": "tmpl_video_mokultur_v1",
-          "displayName": "Mokultur Reel V1",
+          "templateId": "tmpl_video_reel_v1",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -2023,8 +1989,8 @@
           "sort": 24
         },
         {
-          "templateId": "tmpl_mokultur_reels_card",
-          "displayName": "Mokultur Reels Card",
+          "templateId": "tmpl_reels_card",
+          "displayName": null,
           "defaultConfig": {
             "cardBg": "#FFFFFF",
             "cardOpacity": 1,
@@ -2077,8 +2043,7 @@
             "width": 1080,
             "height": 1920,
             "aspectRatio": "9:16",
-            "layoutStyle": "mokultur-reels-card",
-            "category": "Know Your Culture, Music",
+            "layoutStyle": "reels-card",
             "categoryBg": "#F1FF32",
             "categoryColor": "#000000",
             "headlineColor": "#000000",
@@ -2112,7 +2077,7 @@
         },
         {
           "templateId": "tmpl_reels_compare",
-          "displayName": "Mokultur Reels · Perbandingan",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -2124,7 +2089,7 @@
         },
         {
           "templateId": "tmpl_reels_quote",
-          "displayName": "Mokultur Reels · Kutipan Karakter",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -2136,7 +2101,7 @@
         },
         {
           "templateId": "tmpl_reels_facts",
-          "displayName": "Mokultur Reels · Fakta Menarik",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1920,
@@ -2147,8 +2112,8 @@
           "sort": 28
         },
         {
-          "templateId": "tmpl_mokultur_single_image",
-          "displayName": "Mokultur Single Image",
+          "templateId": "tmpl_single_image",
+          "displayName": null,
           "defaultConfig": {
             "width": 1080,
             "height": 1350,
@@ -2170,39 +2135,6 @@
                 "letterSpacing": -1.8,
                 "textAlign": "left",
                 "autoFit": false
-              },
-              "category": {
-                "fontFamily": "inter",
-                "fontSize": 22,
-                "fontWeight": 600,
-                "color": "#151515",
-                "emphasisColor": "#AD171C",
-                "emphasisBackgroundEnabled": false,
-                "emphasisBackgroundColor": "#F1FF32",
-                "backgroundEnabled": true,
-                "backgroundRadius": 10,
-                "backgroundColor": "#F1FF32",
-                "lineHeight": 1.1,
-                "lineSpacing": 0,
-                "letterSpacing": 0,
-                "textAlign": "left",
-                "autoFit": true
-              },
-              "byline": {
-                "fontFamily": "inter",
-                "fontSize": 24,
-                "fontWeight": 400,
-                "color": "#000000",
-                "emphasisColor": "#AD171C",
-                "emphasisBackgroundEnabled": false,
-                "emphasisBackgroundColor": "#F1FF32",
-                "backgroundEnabled": true,
-                "backgroundRadius": 0,
-                "lineHeight": 1.1,
-                "lineSpacing": 0,
-                "letterSpacing": 0,
-                "textAlign": "left",
-                "autoFit": true
               },
               "source": {
                 "fontFamily": "inter",
@@ -2250,7 +2182,6 @@
               "logoVariant": "dual",
               "footerType": "official-socials",
               "customFooterUrl": "",
-              "footerText": "@mokultur",
               "footerScale": 1,
               "footerAlign": "center"
             },
@@ -2266,21 +2197,21 @@
           "sort": 29
         },
         {
-          "templateId": "tmpl_mokultur_quote_card",
-          "displayName": "Mokultur Kutipan",
+          "templateId": "tmpl_quote_card",
+          "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 30
         },
         {
-          "templateId": "tmpl_mokultur_tweet_card",
-          "displayName": "Mokultur Tweet",
+          "templateId": "tmpl_tweet_card",
+          "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 31
         },
         {
-          "templateId": "tmpl_mk_berita",
+          "templateId": "tmpl_stiker_berita",
           "displayName": null,
           "defaultConfig": {
             "width": 1080,
@@ -2303,17 +2234,7 @@
                 "emphasisWeight": "auto"
               },
               "logoScale": 0.7,
-              "mkRubrikName": "Know Your Culture",
-              "category": {
-                "fontSize": 18,
-                "fontFamily": "plus-jakarta-sans"
-              },
-              "elementOffsets": {
-                "category": {
-                  "x": 0,
-                  "y": -20
-                }
-              }
+              "elementOffsets": {}
             },
             "variantId": "classic"
           },
@@ -2321,201 +2242,144 @@
           "sort": 32
         },
         {
-          "templateId": "tmpl_mk_hottake",
+          "templateId": "tmpl_stiker_hottake",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 33
         },
         {
-          "templateId": "tmpl_mk_kyc",
+          "templateId": "tmpl_stiker_kyc",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 34
         },
         {
-          "templateId": "tmpl_mokultur_kutipan_gambar",
-          "displayName": "Kutipan + Gambar",
+          "templateId": "tmpl_kutipan_gambar",
+          "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 35
         },
         {
-          "templateId": "tmpl_mokultur_judul_foto",
-          "displayName": "Judul Foto",
+          "templateId": "tmpl_judul_foto",
+          "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 36
         },
         {
-          "templateId": "tmpl_mokultur_kutipan_reels",
-          "displayName": "Kutipan + Gambar",
+          "templateId": "tmpl_kutipan_reels",
+          "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
           "sort": 37
-        }
-      ]
-    },
-    {
-      "id": "ws_ngobrolin_kultur_p2z0",
-      "name": "Ngobrolin Kultur",
-      "slug": "ngobrolin-kultur",
-      "brand": null,
-      "templates": [
+        },
         {
-          "templateId": "tmpl_mokultur_white_reels",
+          "templateId": "tmpl_bincang_kabar",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 0
+          "sort": 38
         },
         {
-          "templateId": "tmpl_mokultur_white_images",
+          "templateId": "tmpl_bincang_kutipan",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 1
+          "sort": 39
         },
         {
-          "templateId": "tmpl_mokultur_single_image",
+          "templateId": "tmpl_bincang_hottake",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 2
+          "sort": 40
         },
         {
-          "templateId": "tmpl_mokultur_news_poster_images",
+          "templateId": "tmpl_bincang_peringkat",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 3
+          "sort": 41
         },
         {
-          "templateId": "tmpl_mokultur_news_new_images",
+          "templateId": "tmpl_bincang_versus",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 4
+          "sort": 42
         },
         {
-          "templateId": "tmpl_mokultur_fact_card_images",
+          "templateId": "tmpl_bincang_carousel",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 5
+          "sort": 43
         },
         {
-          "templateId": "tmpl_nk_kabar",
-          "displayName": "Ngobrolin · Kabar kultur",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 6
-        },
-        {
-          "templateId": "tmpl_nk_kutipan",
-          "displayName": "Ngobrolin · Kutipan",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 7
-        },
-        {
-          "templateId": "tmpl_nk_hottake",
-          "displayName": "Ngobrolin · Hot take",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 8
-        },
-        {
-          "templateId": "tmpl_nk_peringkat",
-          "displayName": "Ngobrolin · Peringkat",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 9
-        },
-        {
-          "templateId": "tmpl_nk_versus",
-          "displayName": "Ngobrolin · Versus",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 10
-        },
-        {
-          "templateId": "tmpl_nk_carousel",
-          "displayName": "Ngobrolin · Carousel",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 11
-        },
-        {
-          "templateId": "tmpl_nk_berita_penuh",
-          "displayName": "Ngobrolin · Berita foto penuh",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 12
-        },
-        {
-          "templateId": "tmpl_nk_berita_atas",
-          "displayName": "Ngobrolin · Berita foto atas",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 13
-        },
-        {
-          "templateId": "tmpl_nk_fakta_angka",
-          "displayName": "Ngobrolin · Fakta + angka",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 14
-        },
-        {
-          "templateId": "tmpl_nk_fakta_gelembung",
-          "displayName": "Ngobrolin · Fakta foto gelembung",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 15
-        },
-        {
-          "templateId": "tmpl_nk_dulu_sekarang",
-          "displayName": "Ngobrolin · Dulu vs sekarang",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 16
-        },
-        {
-          "templateId": "tmpl_nk_carousel_foto",
-          "displayName": "Ngobrolin · Carousel foto",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 17
-        },
-        {
-          "templateId": "tmpl_nk_reels_review",
-          "displayName": "Ngobrolin · Cover Reels review",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 18
-        },
-        {
-          "templateId": "tmpl_nk_reels_ngobrol",
-          "displayName": "Ngobrolin · Cover Reels ngobrol bareng",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 19
-        },
-        {
-          "templateId": "tmpl_nk_reels_kenapa",
-          "displayName": "Ngobrolin · Cover Reels kenapa sih",
-          "defaultConfig": {},
-          "isEnabled": true,
-          "sort": 20
-        },
-        {
-          "templateId": "tmpl_mokultur_tweet_card",
+          "templateId": "tmpl_bincang_berita_penuh",
           "displayName": null,
           "defaultConfig": {},
           "isEnabled": true,
-          "sort": 21
+          "sort": 44
+        },
+        {
+          "templateId": "tmpl_bincang_berita_atas",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 45
+        },
+        {
+          "templateId": "tmpl_bincang_fakta_angka",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 46
+        },
+        {
+          "templateId": "tmpl_bincang_fakta_gelembung",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 47
+        },
+        {
+          "templateId": "tmpl_bincang_dulu_sekarang",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 48
+        },
+        {
+          "templateId": "tmpl_bincang_carousel_foto",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 49
+        },
+        {
+          "templateId": "tmpl_bincang_reels_review",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 50
+        },
+        {
+          "templateId": "tmpl_bincang_reels_ngobrol",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 51
+        },
+        {
+          "templateId": "tmpl_bincang_reels_kenapa",
+          "displayName": null,
+          "defaultConfig": {},
+          "isEnabled": true,
+          "sort": 52
         }
       ]
     }

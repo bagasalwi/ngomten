@@ -17,7 +17,7 @@ test("registered as a fixed 9:16 video template with coded defaults; other templ
   expect(templateRegistry.get(HIGHLIGHT_SLUG)).toMatchObject({ id: HIGHLIGHT_ID, name: "Highlight", type: "video", dimensions: { width: 1080, height: 1920 } });
   expect(templateRegistry.get(HIGHLIGHT_ID)).toEqual(templateRegistry.get(HIGHLIGHT_SLUG));
   expect(templateIdForSlug(HIGHLIGHT_SLUG)).toBe(HIGHLIGHT_ID);
-  expect([isHighlight(HIGHLIGHT_ID), isHighlight(HIGHLIGHT_SLUG), isHighlight("mokultur-reels-card"), isReelsCard(HIGHLIGHT_ID), isMusicLyrics(HIGHLIGHT_ID)]).toEqual([true, true, false, false, false]);
+  expect([isHighlight(HIGHLIGHT_ID), isHighlight(HIGHLIGHT_SLUG), isHighlight("reels-card"), isReelsCard(HIGHLIGHT_ID), isMusicLyrics(HIGHLIGHT_ID)]).toEqual([true, true, false, false, false]);
   const defaults = getBuiltInTemplateDefaults(HIGHLIGHT_ID);
   expect(defaults).toMatchObject({ layoutStyle: HIGHLIGHT_SLUG, aspectRatio: "9:16", canvasBg: "#FFFFFF", headlineBoxColor: "#F1FF32", frameTop: 420, frameHeight: 608, logoType: "dual", footerType: "none", partnerLogoUrl: "" });
   // Headline and label text are per output.

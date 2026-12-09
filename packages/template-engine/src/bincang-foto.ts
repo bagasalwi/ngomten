@@ -1,14 +1,14 @@
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
-import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
+import { BINCANG_FONT_FACES } from "./fonts/bincang-fonts";
 import { INTER_FONT_FACE } from "./fonts/inter";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import {
-  NGOBROLIN_PALETTES, ngobrolinItemPhoto, ngobrolinTitlePx, resolveNgobrolinStyle, titleFontCss,
-  type NgobrolinFotoLayout, type NgobrolinLabel, type NgobrolinPalette,
-} from "./ngobrolin-templates";
+  BINCANG_PALETTES, bincangItemPhoto, bincangMark, bincangTitlePx, resolveBincangStyle, titleFontCss,
+  type BincangFotoLayout, type BincangLabel, type BincangPalette,
+} from "./bincang-templates";
 
 /**
- * Ngobrolin Kultur's photo templates, from the Figma page "Template Foto Instagram" (file
+ * Bincang's photo templates, from the Figma page "Template Foto Instagram" (file
  * Fi5Fsh20gmc0W4bEe02APG, page 14:2): five feed posts, the photo carousel (cover; items with the
  * photo above, full-bleed or two photos; the call) and three Reels covers. Positions are the
  * frames' own (px on the 1080-wide canvas): the Logo Slot at x 80, y 80 (Reels y 320, clear of the
@@ -16,8 +16,10 @@ import {
  * panel anchored 80 px from the bottom (Reels: on the caption zone's top edge, y 1500).
  * Inter (labels, body) is embedded in these documents only.
  */
-export interface NgobrolinFotoInput {
-  layout: NgobrolinFotoLayout;
+export interface BincangFotoInput {
+  /** The workspace name (bincangMark). */
+  brandName?: string;
+  layout: BincangFotoLayout;
   slideType?: string;
   headline?: string;
   summary?: string;
@@ -68,27 +70,29 @@ type Slots = SlideSlots;
 type Photo = { url?: string; x?: number; y?: number; key: "image" | "secondaryImage"; label: string };
 
 /** Logo Slot, Warna Terang (every foto layout puts it on a photo, red or charcoal). */
-function logo(p: NgobrolinPalette, variant: "ikon" | "teks", top: number): string {
+function logo(p: BincangPalette, variant: "ikon" | "teks", top: number, brandName = ""): string {
+  const m = bincangMark(brandName);
+  if (!m.label) return `<div class="slot slot-left logo" style="top:${u(top)}"></div>`;
   const mark = variant === "teks"
-    ? `<span class="wordmark" style="color:${p.krem}">ngobrolin <em style="color:${p.sorot}">Kultur.</em></span>`
-    : `<svg class="bubble" viewBox="0 0 74.88 72" role="img" aria-label="Ngobrolin Kultur"><path d="${BUBBLE_PATH}" fill="${p.krem}"></path><text x="37.44" y="40.3" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-weight="600" font-size="44.7" fill="${p.utama}">nk</text></svg>`;
+    ? `<span class="wordmark" style="color:${p.krem}">${m.lead ? `${esc(m.lead)} ` : ""}<em style="color:${p.sorot}">${esc(m.last)}.</em></span>`
+    : `<svg class="bubble" viewBox="0 0 74.88 72" role="img" aria-label="${esc(m.label)}"><path d="${BUBBLE_PATH}" fill="${p.krem}"></path><text x="37.44" y="40.3" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-weight="600" font-size="44.7" fill="${p.utama}">${esc(m.initials)}</text></svg>`;
   return `<div class="slot slot-left logo" style="top:${u(top)}">${mark}</div>`;
 }
 
-export function labelColors(p: NgobrolinPalette, color: Exclude<NgobrolinLabel, "auto">): [string, string] {
+export function labelColors(p: BincangPalette, color: Exclude<BincangLabel, "auto">): [string, string] {
   if (color === "kunyit") return [p.label, p.labelText];
   if (color === "jambu") return [p.sorot, p.arang];
   if (color === "krem") return [p.krem, p.utama];
   return [p.utama, p.onUtama];
 }
 
-function label(p: NgobrolinPalette, text: string, auto: Exclude<NgobrolinLabel, "auto">, chosen: NgobrolinLabel, top: number): string {
+function label(p: BincangPalette, text: string, auto: Exclude<BincangLabel, "auto">, chosen: BincangLabel, top: number): string {
   if (!text) return "";
   const [bg, fg] = labelColors(p, chosen === "auto" ? auto : chosen);
   return `<div class="slot slot-right" style="top:${u(top)}"><span class="label badge" style="background:${bg};color:${fg}">${esc(text)}</span></div>`;
 }
 
-function number(p: NgobrolinPalette, input: NgobrolinFotoInput): string {
+function number(p: BincangPalette, input: BincangFotoInput): string {
   return input.slideCount ? `<div class="slot slot-right" style="top:${u(80)}"><span class="num" style="color:${p.krem}">${input.slideNumber || 1}/${input.slideCount}</span></div>` : "";
 }
 
@@ -100,11 +104,11 @@ function photo(slots: Slots, image: Photo, geometry: string, bubble = false): st
   return `<div class="${cls} empty" style="${geometry}"${attrs}>${slots.on ? imageSlotPlaceholder(true, "inset:0", "lg") : `<span class="hint">Tempel foto di sini</span>`}</div>`;
 }
 
-export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
-  const s = resolveNgobrolinStyle(input.style);
-  const p = NGOBROLIN_PALETTES[s.palette];
+export function renderBincangFotoHtml(input: BincangFotoInput): string {
+  const s = resolveBincangStyle(input.style);
+  const p = BINCANG_PALETTES[s.palette];
   /** The title's size: the page's own (editor "Ukuran judul") or the frame's. */
-  const title = (px: number) => ngobrolinTitlePx(input.style, px);
+  const title = (px: number) => bincangTitlePx(input.style, px);
   // Page options: a photo above the text grows or shrinks (the text follows it), one more paragraph.
   const tall = (px: number) => Math.round(px * s.photoSize / 100);
   const extra = (input.extra || "").trim();
@@ -183,7 +187,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
       <span class="vs" style="${box(840, 640, 160, 160)};background:${p.label};color:${p.labelText}">vs</span>`;
   } else if (layout === "carousel-foto" && slide === "item") {
     // 14:78 / 14:89 / 14:100: a numbered item with its photo above, full-bleed or as two photos.
-    const kind = ngobrolinItemPhoto(input.itemPhoto, input.slideNumber);
+    const kind = bincangItemPhoto(input.itemPhoto, input.slideNumber);
     const full = kind === "penuh";
     background = full ? p.arang : p.krem;
     const ink = full ? p.krem : p.arang;
@@ -236,7 +240,7 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   }
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${NGOBROLIN_FONT_FACES}${INTER_FONT_FACE}
+  ${BINCANG_FONT_FACES}${INTER_FONT_FACE}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
   main{position:relative;width:100%;aspect-ratio:1080/${height};overflow:hidden}
   h1,p{margin:0}
@@ -271,9 +275,9 @@ export function renderNgobrolinFotoHtml(input: NgobrolinFotoInput): string {
   .guest strong,.guest em{font-weight:700;color:${accent}}
   .topic{font-weight:500;font-size:${t(40)}}
   ${titleFontCss(s.titleFont, "Inter")}</style>${imageSlotHead(slots.on)}</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="nk-bubble" clipPathUnits="objectBoundingBox"><path d="${BUBBLE_CLIP}"></path></clipPath></svg>
-  <main class="nk nk-foto nk-${layout}${slide === "single" ? "" : ` nk-${slide}`}" data-design="ngobrolin" style="background:${background}">
+  <main class="nk nk-foto nk-${layout}${slide === "single" ? "" : ` nk-${slide}`}" data-design="bincang" style="background:${background}">
     ${parts}
-    ${logo(p, s.logo, top)}
+    ${logo(p, s.logo, top, input.brandName)}
   </main>
   <script>(async()=>{try{await document.fonts.ready;if(${s.autoFit}){const boxes=[...document.querySelectorAll('.fit')];const need=b=>{const kids=[...b.children],cs=getComputedStyle(b);if(!kids.length)return 0;const last=kids[kids.length-1];return last.offsetTop+last.offsetHeight-kids[0].offsetTop+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);};const room=b=>{const max=parseFloat(getComputedStyle(b).maxHeight);return Number.isNaN(max)?b.clientHeight:max;};const over=()=>boxes.some(b=>need(b)>room(b)+1);let k=1;document.documentElement.style.removeProperty('--k');while(over()&&k>0.4){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }

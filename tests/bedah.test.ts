@@ -65,7 +65,7 @@ describe("Bedah reply and pages", () => {
     { id: "s3", position: 3, templateSlideType: "closing", content: {} },
   ];
   test("a carousel gets one content page per brief page, images in order, the site as credit", () => {
-    const plan = planSlides(slides, { templateId: "tmpl_nk_carousel_foto", imageMode: "carousel", brief, imageIds: ["a1", "a2"], siteName: "Dexerto" });
+    const plan = planSlides(slides, { templateId: "tmpl_bincang_carousel_foto", imageMode: "carousel", brief, imageIds: ["a1", "a2"], siteName: "Dexerto" });
     expect(plan.map((slide) => slide.templateSlideType)).toEqual(["cover", "textImage", "textImage", "textImage", "closing"]);
     expect(plan[0].content).toMatchObject({ title: "EA **tutup** BioWare", badge: "Game · Kabar", image: "a1", source: "Dexerto" });
     expect(plan[0].content.subtitle).toBeUndefined();
@@ -77,16 +77,16 @@ describe("Bedah reply and pages", () => {
 
   test("text a person already wrote is kept; empty extra pages go", () => {
     const written = [{ ...slides[0], content: { title: "Judul saya", image: "" } }, slides[1], { id: "s9", position: 3, templateSlideType: "textImage", content: {} }, { ...slides[2], position: 4 }];
-    const plan = planSlides(written, { templateId: "tmpl_nk_carousel", imageMode: "carousel", brief: { ...brief, pages: [brief.pages[0]] }, imageIds: [], siteName: "Dexerto" });
+    const plan = planSlides(written, { templateId: "tmpl_bincang_carousel", imageMode: "carousel", brief: { ...brief, pages: [brief.pages[0]] }, imageIds: [], siteName: "Dexerto" });
     expect(plan[0].content.title).toBe("Judul saya");
     expect(plan.map((slide) => slide.id)).toEqual(["s1", "s2", "s3"]);
   });
 
   test("single posts take the copy their layout reads", () => {
     const one = [{ id: "c", position: 1, templateSlideType: "cover", content: {} }];
-    expect(planSlides(one, { templateId: "tmpl_nk_fakta_angka", imageMode: "single", brief, imageIds: ["a1"], siteName: "Dexerto" })[0].content).toMatchObject({ title: "BioWare berdiri 30 tahun.", subtitle: "30 tahun", image: "a1", source: "Dexerto" });
-    expect(planSlides(one, { templateId: "tmpl_nk_kutipan", imageMode: "single", brief, imageIds: [], siteName: "" })[0].content).toMatchObject({ title: "Kami bangga", subtitle: "Mantan lead BioWare" });
-    expect(planSlides(one, { templateId: "tmpl_nk_berita_atas", imageMode: "single", brief, imageIds: [], siteName: "" })[0].content).toMatchObject({ badge: "Game · Kabar", title: "EA **tutup** BioWare", subtitle: "Akhir sebuah era." });
+    expect(planSlides(one, { templateId: "tmpl_bincang_fakta_angka", imageMode: "single", brief, imageIds: ["a1"], siteName: "Dexerto" })[0].content).toMatchObject({ title: "BioWare berdiri 30 tahun.", subtitle: "30 tahun", image: "a1", source: "Dexerto" });
+    expect(planSlides(one, { templateId: "tmpl_bincang_kutipan", imageMode: "single", brief, imageIds: [], siteName: "" })[0].content).toMatchObject({ title: "Kami bangga", subtitle: "Mantan lead BioWare" });
+    expect(planSlides(one, { templateId: "tmpl_bincang_berita_atas", imageMode: "single", brief, imageIds: [], siteName: "" })[0].content).toMatchObject({ badge: "Game · Kabar", title: "EA **tutup** BioWare", subtitle: "Akhir sebuah era." });
   });
 
   test("without the AI the feed's words still fill the pages; the caption text keeps the link", () => {

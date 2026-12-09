@@ -328,7 +328,7 @@
           <div class="grid gap-1.5 sm:col-span-4">
             <Label for={`preset-${id}-tagline`}>Tagline desain</Label>
             <Input id={`preset-${id}-tagline`} value={presetDraft[id].tagline ?? ""} placeholder="Kosong = tanpa tagline" disabled={presetDraft[id].tagline === null} oninput={(event) => (presetDraft[id].tagline = event.currentTarget.value)} />
-            <label class="text-muted-foreground inline-flex items-center gap-2 text-xs"><input type="checkbox" class="accent-primary size-3.5" checked={presetDraft[id].tagline === null} onchange={(event) => (presetDraft[id].tagline = event.currentTarget.checked ? null : "")} />Pakai tagline brand (mis. MOKULTUR NEWS)</label>
+            <label class="text-muted-foreground inline-flex items-center gap-2 text-xs"><input type="checkbox" class="accent-primary size-3.5" checked={presetDraft[id].tagline === null} onchange={(event) => (presetDraft[id].tagline = event.currentTarget.checked ? null : "")} />Pakai tagline brand (diatur di halaman Brand)</label>
           </div>
           <div class="flex items-end justify-end sm:col-span-8"><Button variant="ghost" size="sm" onclick={() => resetPreset(id)}>Kembalikan bawaan</Button></div>
         </fieldset>

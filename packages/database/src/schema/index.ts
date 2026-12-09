@@ -30,7 +30,7 @@ export const users = mysqlTable("users", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// 1b. workspaces — one per media (Mokultur, Seputarotaku). The App Admin (users.role "admin")
+// 1b. workspaces — one per media. The App Admin (users.role "admin")
 // can enter every workspace; other users only the ones they are members of.
 export const workspaces = mysqlTable("workspaces", {
   id: varchar("id", { length: 128 }).primaryKey(),

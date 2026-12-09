@@ -3,7 +3,7 @@
  * konten and changeable in the caption panel's Identitas. Each type sets the headline pattern and
  * caption rules the AI follows, the design's tagline and its default category, and whether the
  * content's origin (fan made, AI) must be named. Workspaces edit the presets on Profil caption;
- * the defaults below are Mokultur's practice. Stored on the content as metadata `content_type`.
+ * the defaults below are the practice of the newsroom Ngomten was built for. Stored on the content as metadata `content_type`.
  */
 
 export type ContentTypeId = "news" | "reupload" | "fan";
@@ -19,7 +19,7 @@ export interface ContentTypePreset {
   headline: string;
   /** Rules for the caption body (prompt text). */
   caption: string;
-  /** The design's tagline: `null` = the brand's own ("MOKULTUR NEWS"), "" = none. */
+  /** The design's tagline: `null` = the brand's own (e.g. "KABAR NEWS"), "" = none. */
   tagline: string | null;
   /** The design's first badge; the second (Anime / Film / Series) comes from Identitas. */
   category: string | null;

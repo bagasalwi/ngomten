@@ -197,7 +197,7 @@ export function resolveMusicLayout(config: MusicLayoutConfig = {}, idOrSlug?: st
 /** resolveMusicLayout with the config's colours as given (validateMusicLayout reports bad ones). */
 function mergeMusicLayout(config: MusicLayoutConfig = {}, idOrSlug?: string, brand?: WorkspaceBrand): MusicLayoutConfig {
   const layout = musicLayoutOf(idOrSlug) ?? musicLayoutOf(config.layoutStyle) ?? MUSIC_LAYOUTS[0];
-  // With a brand: its highlight colour is the accent (brandTemplateDefaults; Mokultur: #F1FF32).
+  // With a brand: its highlight colour is the accent (brandTemplateDefaults; e.g. #F1FF32).
   return { ...MUSIC_LAYOUT_DEFAULTS[layout.kind], ...(brand ? brandTemplateDefaults(layout.slug, brand) : {}), ...config };
 }
 

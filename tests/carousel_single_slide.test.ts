@@ -15,7 +15,7 @@ test.skipIf(!dbTestsAllowed("RUN_CAROUSEL_DB_TESTS"))("one-slide carousel render
   const entities = [id];
   await db.insert(schema.contents).values({ id, workspaceId: MOKULTUR_WORKSPACE.id, sourceKey:id, title:"Single slide validation", sourceType:"text" });
   try {
-    const output = await contentEngine.createOutput({ contentId:id, type:"carousel", name:"One slide fixture", templateId:"tmpl_mokultur_news_poster_images", config:{imageMode:"carousel"}, initialSlides:[{templateSlideType:"cover",content:{title:"One **slide**"},styleOverrides:{}}] });
+    const output = await contentEngine.createOutput({ contentId:id, type:"carousel", name:"One slide fixture", templateId:"tmpl_news_poster_images", config:{imageMode:"carousel"}, initialSlides:[{templateSlideType:"cover",content:{title:"One **slide**"},styleOverrides:{}}] });
     outputId=output.id;entities.push(outputId);
     const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId,outputId));
     expect(slides.length).toBe(1);entities.push(slides[0].id);

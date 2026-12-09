@@ -13,10 +13,10 @@ test.skipIf(!dbTestsAllowed("RUN_REELS_DB_TESTS"))("Reels output creation and AP
   let outputId = "";
   await db.insert(schema.contents).values({ id, workspaceId: MOKULTUR_WORKSPACE.id, sourceKey: id, title: "Reels validation fixture", sourceType: "text" });
   try {
-    const output = await contentEngine.createOutput({ contentId: id, type: "video", name: "Reels validation", templateId: "tmpl_mokultur_reels_card", config: { headline: "Fixture headline" } });
+    const output = await contentEngine.createOutput({ contentId: id, type: "video", name: "Reels validation", templateId: "tmpl_reels_card", config: { headline: "Fixture headline" } });
     outputId = output.id;
     // New outputs start from the workspace's saved Reels Card default (Mokultur may have saved "until the end" = null).
-    const [own] = await db.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.templateId, "tmpl_mokultur_reels_card"));
+    const [own] = await db.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.templateId, "tmpl_reels_card"));
     const savedDefault = (own?.defaultConfig || {}) as Record<string, any>;
     expect(output.config.cardStartSeconds).toBe(savedDefault.cardStartSeconds ?? 0);
     expect(output.config.cardDurationSeconds).toBe("cardDurationSeconds" in savedDefault ? savedDefault.cardDurationSeconds : 5);

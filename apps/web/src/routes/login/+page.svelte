@@ -61,7 +61,7 @@
       <span class="border-background block h-[150px] w-[120px] rounded-xl border-2"></span>
       <span class="border-background block size-[120px] rounded-xl border-2 border-dashed"></span>
     </div>
-    <p class="mb-4 relative z-10 text-sm opacity-60">© 2026 · Powered by Mokultur</p>
+    <p class="mb-4 relative z-10 text-sm opacity-60">Ngomten · open source (AGPL-3.0)</p>
   </section>
 
   <section class="flex flex-col gap-10 p-6 md:p-10">
@@ -115,6 +115,6 @@
       </p>
     </div>
 
-    <p class="mb-4 text-muted-foreground text-center text-xs lg:hidden">© 2026 · Powered by Mokultur</p>
+    <p class="mb-4 text-muted-foreground text-center text-xs lg:hidden">Ngomten · open source (AGPL-3.0)</p>
   </section>
 </main>

@@ -49,7 +49,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Kanako Itou - Fatima' }, output: { id: 'fixture-output', type: 'video', templateId, config },
       assets: [{ id: 'fixture', storageKey: 'music-fixture.svg', type: 'image', width: 1920, height: 1080 }], captions: [],
-      templates: ${JSON.stringify([{ id: "tmpl_mokultur_music_lyrics", name: "Mokultur Music", isActive: true, defaultConfig: {} }, ...MUSIC_LAYOUTS.map((l) => ({ id: l.id, name: l.name, isActive: true, defaultConfig: {} }))])},
+      templates: ${JSON.stringify([{ id: "tmpl_song_lyrics", name: "Mokultur Music", isActive: true, defaultConfig: {} }, ...MUSIC_LAYOUTS.map((l) => ({ id: l.id, name: l.name, isActive: true, defaultConfig: {} }))])},
       onSave: async (config: any, templateId: string) => { localStorage.setItem('ml-config', JSON.stringify(config)); localStorage.setItem('ml-template', templateId); },
       onRender: async () => { (window as any).renderRequested = true; },
     }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });

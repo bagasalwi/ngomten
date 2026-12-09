@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkTemplateSeed, planTemplateSeed, type TemplateSeed } from "../packages/database/src/template-seed";
+import { upgradeTemplateKey } from "../packages/template-engine/src/legacy-template-keys";
 
 const seed = (): TemplateSeed => ({
   templates: [
@@ -103,7 +104,14 @@ describe("packages/database/seeds/templates.json", () => {
     const dir = join(import.meta.dir, "../packages/database/drizzle");
     const fromMigrations = new Set(readdirSync(dir).filter((name) => name.endsWith(".sql")).flatMap((name) => readFileSync(join(dir, name), "utf8").match(/tmpl_[a-z0-9_]+/g) ?? []));
     const ids = new Set(file.templates.map((template) => template.id));
-    expect([...fromMigrations].filter((id) => !ids.has(id)).sort()).toEqual([]);
+    // Migrations before 0049 name templates by their old ids (legacy-template-keys.ts).
+    expect([...fromMigrations].map((id) => upgradeTemplateKey(id)).filter((id) => !ids.has(id)).sort()).toEqual([]);
+  });
+
+  test("starts one neutral workspace: no brand, no display names, no media names", () => {
+    expect(file.workspaces.map((workspace) => [workspace.id, workspace.brand])).toEqual([["ws_utama", null]]);
+    expect(file.workspaces[0].templates.filter((row) => row.displayName !== null)).toEqual([]);
+    expect(JSON.stringify(file).match(/mokultur|ngobrolin/gi)).toBeNull();
   });
 
   test("gives each workspace the two rows that render Template buatan through the catalogue", () => {

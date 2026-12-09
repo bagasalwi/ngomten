@@ -1,26 +1,28 @@
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
-import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
+import { BINCANG_FONT_FACES } from "./fonts/bincang-fonts";
 import { INTER_FONT_FACE } from "./fonts/inter";
 import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
-import { NGOBROLIN_PAGE_TITLE_PX, NGOBROLIN_PALETTES, ngobrolinTitlePx, resolveNgobrolinStyle, titleFontCss, type NgobrolinLabel, type NgobrolinPalette } from "./ngobrolin-templates";
-import { BUBBLE_CLIP, BUBBLE_PATH, EMPTY_FILL, EMPTY_HINT, SOFT_ON_DARK, SOURCE_ON_LIGHT, labelColors } from "./ngobrolin-foto";
+import { BINCANG_PAGE_TITLE_PX, BINCANG_PALETTES, bincangMark, bincangTitlePx, resolveBincangStyle, titleFontCss, type BincangLabel, type BincangPalette } from "./bincang-templates";
+import { BUBBLE_CLIP, BUBBLE_PATH, EMPTY_FILL, EMPTY_HINT, SOFT_ON_DARK, SOURCE_ON_LIGHT, labelColors } from "./bincang-foto";
 import { CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, cleanPhotoGrid, parseRundownLine, photoArrangeOf, photoSplitOf } from "./clean-templates";
 import { PHOTO_SPLIT_SCRIPT, photoSplitCss, photoSplitHandle } from "./photo-split";
 import type { ExtraPageType } from "./extra-page-types";
 
 /**
- * The extra pages (extra-page-types.ts: picture pages, Produk, event pages) in Ngobrolin Kultur's
- * look, after its Figma photo frames (ngobrolin-foto.ts): 3:4 (1080 × 1440), the Logo Slot at
+ * The extra pages (extra-page-types.ts: picture pages, Produk, event pages) in Bincang's
+ * look, after its Figma photo frames (bincang-foto.ts): 3:4 (1080 × 1440), the Logo Slot at
  * x 80, y 80 (Warna Terang on photos, red and charcoal; Gelap on cream), the Label Kategori or the
  * "2/5" number at the top right, Bricolage Grotesque titles with one **word** in EB Garamond
  * Italic, Inter for labels and body, photos full bleed with 8 px charcoal seams (rounded 24 px when
  * they sit inside cream margins) and the speech-bubble frame for a guest.
  *
  * Palette, logo, label colour, title face and title size come from the page style like the other
- * Ngobrolin pages. The pictures share their area by the split line (photo-split.ts), as on the
+ * Bincang pages. The pictures share their area by the split line (photo-split.ts), as on the
  * clean pages.
  */
-export interface NgobrolinPageInput {
+export interface BincangPageInput {
+  /** The workspace name (bincangMark). */
+  brandName?: string;
   slideType: ExtraPageType;
   headline?: string;
   summary?: string;
@@ -48,20 +50,22 @@ const zoomOf = (value: unknown) => { const n = Number(value); return Number.isFi
 type Ground = "photo" | "dark" | "light";
 
 /** Logo Slot: Warna Terang on photos, red and charcoal; Gelap on cream (brand rule). */
-function logo(p: NgobrolinPalette, variant: "ikon" | "teks", ground: Ground): string {
+function logo(p: BincangPalette, variant: "ikon" | "teks", ground: Ground, brandName = ""): string {
+  const m = bincangMark(brandName);
+  if (!m.label) return `<div class="slot slot-left logo"></div>`;
   const light = ground === "light";
   const mark = variant === "teks"
-    ? `<span class="wordmark" style="color:${light ? p.arang : p.krem}">ngobrolin <em style="color:${light ? p.utama : p.sorot}">Kultur.</em></span>`
-    : `<svg class="bubble" viewBox="0 0 74.88 72" role="img" aria-label="Ngobrolin Kultur"><path d="${BUBBLE_PATH}" fill="${light ? p.utama : p.krem}"></path><text x="37.44" y="40.3" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-weight="600" font-size="44.7" fill="${light ? p.krem : p.utama}">nk</text></svg>`;
+    ? `<span class="wordmark" style="color:${light ? p.arang : p.krem}">${m.lead ? `${esc(m.lead)} ` : ""}<em style="color:${light ? p.utama : p.sorot}">${esc(m.last)}.</em></span>`
+    : `<svg class="bubble" viewBox="0 0 74.88 72" role="img" aria-label="${esc(m.label)}"><path d="${BUBBLE_PATH}" fill="${light ? p.utama : p.krem}"></path><text x="37.44" y="40.3" text-anchor="middle" font-family="EB Garamond, serif" font-style="italic" font-weight="600" font-size="44.7" fill="${light ? p.krem : p.utama}">${esc(m.initials)}</text></svg>`;
   return `<div class="slot slot-left logo">${mark}</div>`;
 }
 
-export function renderNgobrolinPageHtml(input: NgobrolinPageInput): string {
-  const s = resolveNgobrolinStyle(input.style);
-  const p = NGOBROLIN_PALETTES[s.palette];
+export function renderBincangPageHtml(input: BincangPageInput): string {
+  const s = resolveBincangStyle(input.style);
+  const p = BINCANG_PALETTES[s.palette];
   const type = input.slideType;
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
-  const titlePx = ngobrolinTitlePx(input.style, NGOBROLIN_PAGE_TITLE_PX[type] || 72);
+  const titlePx = bincangTitlePx(input.style, BINCANG_PAGE_TITLE_PX[type] || 72);
   const hasTitle = Boolean((input.headline || "").trim());
   const headline = formatEditorialText(input.headline ?? "");
   const summary = (input.summary || "").trim();
@@ -73,7 +77,7 @@ export function renderNgobrolinPageHtml(input: NgobrolinPageInput): string {
   let splitScript = "";
 
   /** The Label Kategori (its colour per page unless the page picks one), else the carousel number. */
-  const corner = (auto: Exclude<NgobrolinLabel, "auto">, ground: Ground, dot = false) => {
+  const corner = (auto: Exclude<BincangLabel, "auto">, ground: Ground, dot = false) => {
     if (badge) {
       const [bg, fg] = labelColors(p, s.label === "auto" ? auto : s.label);
       return `<div class="slot slot-right"><span class="label badge" style="background:${bg};color:${fg}">${dot ? `<i class="dot" style="background:${bg === p.utama ? p.krem : p.utama}"></i>` : ""}${esc(badge)}</span></div>`;
@@ -213,7 +217,7 @@ export function renderNgobrolinPageHtml(input: NgobrolinPageInput): string {
   const logoGround: Ground = type === "textPhotos" || type === "eventRundown" ? "light" : ground === "dark" ? "dark" : "photo";
   const bubble = type === "eventSpotlight";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-  ${NGOBROLIN_FONT_FACES}${INTER_FONT_FACE}
+  ${BINCANG_FONT_FACES}${INTER_FONT_FACE}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{container-type:inline-size;font-family:Inter,Arial,sans-serif}
   main{position:relative;width:100%;aspect-ratio:1080/1440;overflow:hidden}
   h1,p,ol{margin:0}
@@ -262,9 +266,9 @@ export function renderNgobrolinPageHtml(input: NgobrolinPageInput): string {
   .eact{font-weight:600;font-size:${t(38)};line-height:1.25;overflow-wrap:anywhere}
   ${splitScript ? photoSplitCss() : ""}
   ${titleFontCss(s.titleFont, "Inter")}</style>${imageSlotHead(slots.on)}</head><body>${bubble ? `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="nk-bubble" clipPathUnits="objectBoundingBox"><path d="${BUBBLE_CLIP}"></path></clipPath></svg>` : ""}
-  <main class="nk nk-page nk-${type}" data-design="ngobrolin" style="background:${background}">
+  <main class="nk nk-page nk-${type}" data-design="bincang" style="background:${background}">
     ${body}
-    ${logo(p, s.logo, logoGround)}
+    ${logo(p, s.logo, logoGround, input.brandName)}
   </main>${splitScript}
   <script>(async()=>{try{await document.fonts.ready;if(${s.autoFit}){const boxes=[...document.querySelectorAll('.fit')];const need=b=>{const kids=[...b.children],cs=getComputedStyle(b);if(!kids.length)return 0;const last=kids[kids.length-1];return last.offsetTop+last.offsetHeight-kids[0].offsetTop+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);};const room=b=>{const max=parseFloat(getComputedStyle(b).maxHeight);return Number.isNaN(max)?b.clientHeight:max;};const over=()=>boxes.some(b=>need(b)>room(b)+1);let k=1;document.documentElement.style.removeProperty('--k');while(over()&&k>0.45){k=Math.round((k-0.03)*100)/100;document.documentElement.style.setProperty('--k',k);}}}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }

@@ -23,8 +23,8 @@ import { reelBoxFilter } from "./layers";
  * else on a transparent page (the frame around the video included); the video goes between them in
  * its box, rounded by a mask (reelBoxFilter). "all" draws the whole page for galleries.
  */
-export const CLEAN_REELS_ID = "tmpl_mokultur_kutipan_reels";
-export const CLEAN_REELS_SLUG = "mokultur-kutipan-reels";
+export const CLEAN_REELS_ID = "tmpl_kutipan_reels";
+export const CLEAN_REELS_SLUG = "kutipan-reels";
 export const isCleanReel = (idOrSlug: unknown): boolean => idOrSlug === CLEAN_REELS_ID || idOrSlug === CLEAN_REELS_SLUG;
 
 const W = 1080;

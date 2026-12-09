@@ -705,7 +705,7 @@ Example:
 ```json
 {
   "name": "Mokultur Editorial V1",
-  "slug": "mokultur-editorial-v1",
+  "slug": "editorial-v1",
   "type": "carousel",
   "renderer": "html"
 }
@@ -2451,7 +2451,7 @@ Template registry:
 
 ```ts
 export const templates = {
-  "mokultur-editorial-v1": {
+  "editorial-v1": {
     type: "carousel",
 
     slideTypes: {

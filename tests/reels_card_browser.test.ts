@@ -26,11 +26,11 @@ test("Reels editor persists customization and scrubs the card independently of t
     import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
-    const config = JSON.parse(localStorage.getItem('reels-config') || 'null') || { layoutStyle: 'mokultur-reels-card', headline: 'Colorcode comeback di\\nConstant Change tour! **Merra tetap menjadi pilihan warga wong kalahan** ❤️😭', category: 'Know Your Culture, Music', source: '© COLORCODE - MERRA / CONSTANT CHANGE TOUR', mediaAssetId: 'fixture' };
+    const config = JSON.parse(localStorage.getItem('reels-config') || 'null') || { layoutStyle: 'reels-card', headline: 'Colorcode comeback di\\nConstant Change tour! **Merra tetap menjadi pilihan warga wong kalahan** ❤️😭', category: 'Know Your Culture, Music', source: '© COLORCODE - MERRA / CONSTANT CHANGE TOUR', mediaAssetId: 'fixture' };
     const editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
-      content: { id: 'fixture', title: 'Reels fixture' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_reels_card', config },
+      content: { id: 'fixture', title: 'Reels fixture' }, output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_reels_card', config },
       assets: [{ id: 'fixture', storageKey: localStorage.getItem('use-video') ? 'reels-fixture.mp4' : 'reels-fixture.png', type: localStorage.getItem('use-video') ? 'video' : 'image', width: 1080, height: 1920 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_reels_card', name: 'Mokultur Reels Card', defaultConfig: {} }, { id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_reels_card', name: 'Mokultur Reels Card', defaultConfig: {} }, { id: 'tmpl_classic_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('reels-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
     }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });

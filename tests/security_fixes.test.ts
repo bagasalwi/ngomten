@@ -68,7 +68,7 @@ describe("colours and images that reach renderer HTML", () => {
     const config = { layoutStyle: "split", headline: "Judul", subtitle: "Sub", showSubtitle: true, subtitleColor: INJECTION, headlineColor: INJECTION, categoryBg: INJECTION, cardBg: INJECTION, headlineSize: "48px;}</style><script>x()</script>", width: "1080:x" };
     const resolved = resolveNewsRender(config, "Out");
     expect(resolved.width).toBe(1080);
-    for (const layoutStyle of ["split", "breaking-bottom", "cinematic", "headline-top", "mokultur-white"]) {
+    for (const layoutStyle of ["split", "breaking-bottom", "cinematic", "headline-top", "classic-white"]) {
       const html = generateNewsOverlayHtml(newsOverlayOptions(resolveNewsRender({ ...config, layoutStyle }, "Out")));
       expect([layoutStyle, html.includes("<script>")]).toEqual([layoutStyle, false]);
       // Called directly (previews) the sink checks again.

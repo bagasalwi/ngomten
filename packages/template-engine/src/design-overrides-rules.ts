@@ -1,5 +1,5 @@
 /**
- * Page style keys of the designs that draw their own look (clean.ts, mokultur-kit.ts) and still let
+ * Page style keys of the designs that draw their own look (clean.ts, stiker.ts) and still let
  * a person change everything: where an element sits (elementOffsets), how big the picture is
  * (mediaSize), the picture's frame (mediaBorder), whether the category shows (categoryVisible) and
  * the kit's own rubrik name (mkRubrikName). No imports: editorial-style.ts validates with these.

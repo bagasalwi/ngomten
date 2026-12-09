@@ -431,7 +431,7 @@ export function validateStructuredCaption(caption: StructuredCaption, options: {
  * profile's system prompt, then its format, style and footer instructions, each separated by a
  * blank line, with `{{disclaimer}}` replaced by the profile's disclaimer and, for a language other
  * than Indonesian, one line asking for that language. Empty parts add nothing, so a profile that
- * holds its whole prompt in systemPrompt (Mokultur's, migration 0017) is sent byte for byte.
+ * holds its whole prompt in systemPrompt (the original workspace's, migration 0017) is sent byte for byte.
  */
 export interface CaptionProfileInput {
   systemPrompt: string;
@@ -529,7 +529,7 @@ export interface CaptionGenerationReport {
   copyrightSuggestions: string[];
   /** Deterministic main tags from entityType (never from AI output). */
   tags: CaptionTag[];
-  /** `tags` joined in template category format, e.g. "Know Your Culture, Anime". */
+  /** `tags` joined in template category format, e.g. "Info Kultur, Anime". */
   category: string;
   /** The kind the caption was written as (work-kinds.ts): from Identitas, or guessed from the texts. */
   workKind?: { id: WorkKindId; source: "identity" | "detected" } | null;
@@ -1289,7 +1289,7 @@ export class CaptionEngine {
     const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(HASHTAG_IN_TEXT) || [];
     let hashtags = [...new Set(rawTags.map((t) => t.trim().toLowerCase()))].filter(isHashtag);
     // Filler when the model wrote fewer than 5: the kind's tags (music: #jpop #musikjepang …), then
-    // the workspace's own tag (Mokultur: #mokultur), then the house tags.
+    // the workspace's own tag (e.g. #kabarin), then the house tags.
     const kindTags = options.kindTags?.length ? options.kindTags : ["#anime", "#popculture"];
     const defaults = [...kindTags.slice(0, 2), ...(options.hashtag ? [options.hashtag] : []), ...kindTags.slice(2), "#popculture", "#kulturpop", "#update", "#berita"];
     for (const d of defaults) {

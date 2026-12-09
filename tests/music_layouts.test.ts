@@ -31,7 +31,7 @@ describe("music layouts: registry and template bank", () => {
     }
     // A workspace offers only what it enabled.
     expect(templatesForFormat("video", [{ id: "tmpl_music_vinyl", name: "Mokultur Music · Vinyl", isActive: true }, { id: "tmpl_music_now_playing", isActive: false }])).toEqual([{ id: "tmpl_music_vinyl", name: "Mokultur Music · Vinyl" }]);
-    expect(isMusicLayout("mokultur-music-lyrics")).toBe(false);
+    expect(isMusicLayout("song-lyrics")).toBe(false);
   });
 
   test("template defaults carry the design, never the song, credit, lyrics or per-output texts", () => {
@@ -74,7 +74,7 @@ describe("music layouts: validation", () => {
       expect(validateMusicLayout({ ...c, boxTop: 1800, boxWidth: 1080 })).toBeNull();
       expect(validateMusicLayout({ ...c, lyrics: { status: "ready", lines: [{ start: 2, end: 1, text: "x" }] } })).toContain("waktu");
       // Music's own validator is untouched by the layouts.
-      expect(validateMusicTemplate({ layoutStyle: "mokultur-music-lyrics", creditLine: "x" }, { forRender: true })).toBeNull();
+      expect(validateMusicTemplate({ layoutStyle: "song-lyrics", creditLine: "x" }, { forRender: true })).toBeNull();
     });
   }
   test("the layout must be known", () => {

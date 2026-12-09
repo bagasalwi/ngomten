@@ -9,10 +9,10 @@ const slide = (content: Record<string, unknown>, style: Record<string, unknown> 
 
 describe("Tweet template", () => {
   test("is a single-image design with one cover page", () => {
-    expect(imageDesignForTemplate("tmpl_mokultur_tweet_card")).toBe("tweet-card");
-    expect(Object.keys(templateRegistry.get("mokultur-tweet-card")?.slideTypes || {})).toEqual(["cover"]);
-    expect(EASY_IMAGE_TEMPLATES.some((template) => template.id === "tmpl_mokultur_tweet_card")).toBe(true);
-    expect(getBuiltInTemplateDefaults("mokultur-tweet-card")).toMatchObject({ width: 1080, height: 1350, aspectRatio: "4:5" });
+    expect(imageDesignForTemplate("tmpl_tweet_card")).toBe("tweet-card");
+    expect(Object.keys(templateRegistry.get("tweet-card")?.slideTypes || {})).toEqual(["cover"]);
+    expect(EASY_IMAGE_TEMPLATES.some((template) => template.id === "tmpl_tweet_card")).toBe(true);
+    expect(getBuiltInTemplateDefaults("tweet-card")).toMatchObject({ width: 1080, height: 1350, aspectRatio: "4:5" });
   });
 
   test("draws the account as X does: name, badge, @handle, avatar, text, time, views and counts", () => {

@@ -28,11 +28,11 @@ const REELS_TEXT = { headline: "Colorcode comeback di\nConstant Change tour! **M
 const MUSIC_TEXT = { songTitle: "Sparkle", songArtist: "RADWIMPS", songAlbum: "Your Name", creditLine: "© RADWIMPS · Lirik: LRCLIB", mediaAssetId: "fixture", lyricsKaraoke: false, lyricsShowRomanized: false, lyricsShowTranslation: false, lyrics: { status: "ready", requestId: "r0", lines: LINES } };
 const CASES: Array<{ name: string; kind: "reels" | "music"; config: Record<string, any>; parts: Part[] }> = [
   // Resized with the new handles: card narrower and off-centre, logo wider, a 16:9 clip in cover at 60 % (wider than the canvas, not cropped to its box), moved.
-  { name: "reels-resized", kind: "reels", config: { ...REELS_TEXT, layoutStyle: "mokultur-reels-card", cardWidth: 760, cardX: -80, logoWidth: 330, mediaFit: "cover", mediaScale: 0.6, mediaOffsetX: 40, mediaOffsetY: 120 }, parts: ["card", "logo", "media"] },
-  { name: "reels-default", kind: "reels", config: { ...REELS_TEXT, layoutStyle: "mokultur-reels-card" }, parts: ["card", "logo", "media"] },
+  { name: "reels-resized", kind: "reels", config: { ...REELS_TEXT, layoutStyle: "reels-card", cardWidth: 760, cardX: -80, logoWidth: 330, mediaFit: "cover", mediaScale: 0.6, mediaOffsetX: 40, mediaOffsetY: 120 }, parts: ["card", "logo", "media"] },
+  { name: "reels-default", kind: "reels", config: { ...REELS_TEXT, layoutStyle: "reels-card" }, parts: ["card", "logo", "media"] },
   // Music: lyric text 96 px, card narrower, logo wider, the clip contained at 130 % and moved.
-  { name: "music-resized", kind: "music", config: { ...MUSIC_TEXT, layoutStyle: "mokultur-music-lyrics", lyricsFontSize: 96, cardWidth: 820, cardX: 60, logoWidth: 300, mediaFit: "contain", mediaScale: 1.3, mediaOffsetX: -30, mediaOffsetY: -300 }, parts: ["card", "logo", "media", "lyrics"] },
-  { name: "music-default", kind: "music", config: { ...MUSIC_TEXT, layoutStyle: "mokultur-music-lyrics", mediaFit: "contain" }, parts: ["card", "logo", "media", "lyrics"] },
+  { name: "music-resized", kind: "music", config: { ...MUSIC_TEXT, layoutStyle: "song-lyrics", lyricsFontSize: 96, cardWidth: 820, cardX: 60, logoWidth: 300, mediaFit: "contain", mediaScale: 1.3, mediaOffsetX: -30, mediaOffsetY: -300 }, parts: ["card", "logo", "media", "lyrics"] },
+  { name: "music-default", kind: "music", config: { ...MUSIC_TEXT, layoutStyle: "song-lyrics", mediaFit: "contain" }, parts: ["card", "logo", "media", "lyrics"] },
 ];
 
 const run = async (args: string[]) => {
@@ -84,7 +84,7 @@ test("Reels Card and Music: resized (and default) elements land in the same plac
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const config = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-    const templateId = config.layoutStyle === 'mokultur-music-lyrics' ? 'tmpl_mokultur_music_lyrics' : 'tmpl_mokultur_reels_card';
+    const templateId = config.layoutStyle === 'song-lyrics' ? 'tmpl_song_lyrics' : 'tmpl_reels_card';
     mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Parity' }, output: { id: 'fixture-output', type: 'video', templateId, config },
       assets: [{ id: 'fixture', storageKey: 'parity-fixture.mp4', type: 'video', width: 1280, height: 720, duration: 2 }], captions: [],

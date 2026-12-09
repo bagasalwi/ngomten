@@ -1,48 +1,47 @@
 /**
  * Writes packages/database/seeds/templates.json from the database DATABASE_URL points at: the
- * template catalogue and, per workspace, the templates it took with their saved defaults. Only
- * reads the database. Run it after adding a template or changing defaults that a fresh install
- * should start with, and commit the file:
+ * template catalogue and one starter workspace (the one `bun run db:seed` creates) holding the
+ * templates a chosen workspace took, with their saved defaults. Only reads the database. Run it
+ * after adding a template or changing defaults that a fresh install should start with, and commit
+ * the file:
  *
- *   bun --env-file=.env scripts/export-template-seed.ts [<workspace id> …]
+ *   bun --env-file=.env scripts/export-template-seed.ts [<workspace id>]
  *
- * Without workspace ids every workspace is written. The file is public once committed: it holds
- * names, brand colours and design settings, never content, members or credentials. A brand value
- * that points at an uploaded file is replaced, since the file exists only on this machine.
+ * Without an id the oldest workspace is used. The file is public once committed: it holds template
+ * names and design settings, never content, members, credentials or a workspace's own identity
+ * (its name, brand, display names for templates or brand texts such as a watermark or tagline).
  */
-import { asc, inArray } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { db, poolConnection, schema } from "../packages/database/src";
 import { checkTemplateSeed, type TemplateSeed } from "../packages/database/src/template-seed";
 
-/** Files shipped in apps/web/static that stand in for a brand's uploaded ones. */
-const STATIC_BRAND_FILES: Record<string, Record<string, string>> = { ws_mokultur: { secondaryLogoUrl: "/logos/logo-ngobrolin.png" } };
-const UPLOADED = /^\/(api\/storage|uploads)\//;
+/** The workspace packages/database/src/seed.ts creates. */
+const STARTER = { id: "ws_utama", name: "Workspace saya", slug: "utama" };
+/** Saved defaults that carry a workspace's identity rather than a design choice. */
+const BRAND_TEXT_KEYS = new Set(["watermark", "taglineCopy", "footerText", "category", "mkRubrikName", "byline", "handle"]);
 
-const wanted = process.argv.slice(2);
+function withoutBrandTexts(value: unknown): any {
+  if (Array.isArray(value)) return value.map(withoutBrandTexts);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !BRAND_TEXT_KEYS.has(key)).map(([key, item]) => [key, withoutBrandTexts(item)]));
+}
+
+const [source] = await (process.argv[2]
+  ? db.select().from(schema.workspaces).where(eq(schema.workspaces.id, process.argv[2])).limit(1)
+  : db.select().from(schema.workspaces).orderBy(asc(schema.workspaces.createdAt), asc(schema.workspaces.id)).limit(1));
+if (!source) { console.error(process.argv[2] ? `Workspace not found: ${process.argv[2]}` : "No workspace in this database."); process.exit(1); }
 const templates = await db.select().from(schema.templates).orderBy(asc(schema.templates.id));
-const workspaces = await (wanted.length
-  ? db.select().from(schema.workspaces).where(inArray(schema.workspaces.id, wanted)).orderBy(asc(schema.workspaces.createdAt), asc(schema.workspaces.id))
-  : db.select().from(schema.workspaces).orderBy(asc(schema.workspaces.createdAt), asc(schema.workspaces.id)));
-const missing = wanted.filter((id) => !workspaces.some((workspace) => workspace.id === id));
-if (missing.length) { console.error(`Workspace not found: ${missing.join(", ")}`); process.exit(1); }
-const rows = await db.select().from(schema.workspaceTemplates).orderBy(asc(schema.workspaceTemplates.sort), asc(schema.workspaceTemplates.templateId));
+const rows = await db.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.workspaceId, source.id))
+  .orderBy(asc(schema.workspaceTemplates.sort), asc(schema.workspaceTemplates.templateId));
 
 const seed: TemplateSeed = {
   templates: templates.map(({ id, name, slug, type, version, renderer, defaultConfig, schema: fields, isActive }) => ({ id, name, slug, type, version, renderer, defaultConfig: defaultConfig ?? {}, schema: fields ?? {}, isActive })),
-  workspaces: workspaces.map((workspace) => {
-    const brand = workspace.brand ? { ...workspace.brand } : null;
-    for (const [key, value] of Object.entries(brand ?? {})) {
-      if (typeof value !== "string" || !UPLOADED.test(value)) continue;
-      brand![key] = STATIC_BRAND_FILES[workspace.id]?.[key] ?? "";
-      console.warn(`${workspace.id}: brand.${key} is an uploaded file; written as "${brand![key]}"`);
-    }
-    return {
-      id: workspace.id, name: workspace.name, slug: workspace.slug, brand,
-      templates: rows.filter((row) => row.workspaceId === workspace.id).map(({ templateId, displayName, defaultConfig, isEnabled, sort }) => ({ templateId, displayName, defaultConfig: defaultConfig ?? {}, isEnabled, sort })),
-    };
-  }),
+  workspaces: [{
+    ...STARTER, brand: null,
+    templates: rows.map(({ templateId, defaultConfig, isEnabled }, index) => ({ templateId, displayName: null, defaultConfig: withoutBrandTexts(defaultConfig ?? {}), isEnabled, sort: index })),
+  }],
 };
 await poolConnection.end();
 
@@ -50,4 +49,4 @@ const problems = checkTemplateSeed(seed);
 if (problems.length) { console.error(`Not written, ${problems.length} problem(s):\n  ${problems.join("\n  ")}`); process.exit(1); }
 const file = join(import.meta.dir, "../packages/database/seeds/templates.json");
 writeFileSync(file, `${JSON.stringify(seed, null, 2)}\n`);
-console.log(`${file}: ${seed.templates.length} templates, ${seed.workspaces.map((workspace) => `${workspace.name} ${workspace.templates.length}`).join(", ")}`);
+console.log(`${file}: ${seed.templates.length} templates, starter workspace with ${seed.workspaces[0].templates.length} (from ${source.id})`);

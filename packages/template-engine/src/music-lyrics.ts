@@ -11,8 +11,8 @@ import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, estimateTextWidth, kar
 import { LYRICS_CJK_FALLBACK, LYRICS_FONT_DEFAULT, isLyricsFontFamily, lyricsCssFamily, lyricsFont } from "./lyrics-fonts";
 import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 
-export const MUSIC_LYRICS_ID = "tmpl_mokultur_music_lyrics";
-export const MUSIC_LYRICS_SLUG = "mokultur-music-lyrics";
+export const MUSIC_LYRICS_ID = "tmpl_song_lyrics";
+export const MUSIC_LYRICS_SLUG = "song-lyrics";
 export const isMusicLyrics = (id: unknown) => id === MUSIC_LYRICS_ID || id === MUSIC_LYRICS_SLUG;
 
 export type MusicLyricsGroup = "Kartu lagu" | "Logo" | "Badge" | "Judul lagu" | "Artis & album" | "Kredit" | "Footer" | "Lirik" | "Media";

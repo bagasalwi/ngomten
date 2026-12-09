@@ -2,7 +2,7 @@ import { IMAGE_SLOT_MESSAGE } from "./image-slots";
 import { PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE } from "./clean-templates";
 
 /**
- * The split line of picture pages (clean.ts and ngobrolin-pages.ts), editor preview only: a handle
+ * The split line of picture pages (clean.ts and bincang-pages.ts), editor preview only: a handle
  * on the edge after the first picture of a `.pgrid[data-split-axis]` (data-slide, data-split-tracks)
  * whose cells are `.pic`, its CSS (sizes on the 1080-wide canvas) and the script that drags it.
  */

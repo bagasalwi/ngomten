@@ -12,7 +12,7 @@
     { key: "x", label: "X", url: (h) => `https://x.com/${h}` },
     { key: "website", label: "Situs web", url: (h) => `https://${h}` },
   ];
-  /** The brand's accounts as links: a handle ("@mokultur") becomes the profile address; a full address stays. */
+  /** The brand's accounts as links: a handle ("@kabarin") becomes the profile address; a full address stays. */
   const socials = $derived(PROFILE.flatMap(({ key, label, url }) => {
     const value = (data.brand[key] || "").trim();
     if (!value) return [];

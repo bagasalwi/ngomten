@@ -4,7 +4,7 @@ import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
 import { db, schema } from "@ngomten/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { isCleanReel, validateCleanReel } from "@ngomten/template-engine";
+import { isCleanReel, upgradeTemplateKeys, validateCleanReel } from "@ngomten/template-engine";
 import { acceptOwnLayerDoc, IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@ngomten/template-engine";
 import { validateCoverConfig } from "@ngomten/shared";
 import { isTemplateEnabledInWorkspace, syncContentTitle, syncImageCredit } from "@ngomten/content-engine";
@@ -68,7 +68,7 @@ const configImages = (config: unknown) => (JSON.stringify(config ?? {}).match(/a
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   const { workspace } = requireWorkspace(locals);
   await outputInWorkspace(params.id, workspace.id);
-  const raw = await request.json().catch(() => null);
+  const raw = upgradeTemplateKeys(await request.json().catch(() => null));
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Body harus berupa objek." }, { status: 400 });
   const body: Record<string, any> = {};
   for (const key of EDITABLE_OUTPUT_FIELDS) if (raw[key] !== undefined) body[key] = raw[key];

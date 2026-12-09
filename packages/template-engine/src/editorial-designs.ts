@@ -3,37 +3,37 @@ import { renderCategoryBadges } from "./category-badges";
 /** Browser-safe compositions shared by image capture, Reels overlays and editors. */
 import { getBuiltInTemplateDefaults } from "./template-defaults";
 import { defaultRankingContent } from "./ranking-list";
-import { NGOBROLIN_TEMPLATES, isReelsCoverTemplate } from "./ngobrolin-templates";
-import { MOKULTUR_KIT_TEMPLATES } from "./mokultur-kit-templates";
+import { BINCANG_TEMPLATES, isReelsCoverTemplate } from "./bincang-templates";
+import { STIKER_TEMPLATES } from "./stiker-templates";
 import { CLEAN_TEMPLATES } from "./clean-templates";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "mokultur-kit" | "clean" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "ngobrolin" | "mokultur-kit" | "clean" | "ranking-list";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "ranking-list";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
 export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
-  { id: "tmpl_mokultur_single_image", name: "Single Image", design: "single-image", allowedModes: ["single"], maxSingleSources: 1 },
+  { id: "tmpl_single_image", name: "Single Image", design: "single-image", allowedModes: ["single"], maxSingleSources: 1 },
   // A quote in a bright box over a photo (quote-card.ts): the headline is the quote, the source its tag.
-  { id: "tmpl_mokultur_quote_card", name: "Kutipan", design: "quote-card", allowedModes: ["single"], maxSingleSources: 1 },
+  { id: "tmpl_quote_card", name: "Kutipan", design: "quote-card", allowedModes: ["single"], maxSingleSources: 1 },
   // A post from X as its card (tweet-card.ts): its author, text, photo and counts, fetched from the link.
-  { id: "tmpl_mokultur_tweet_card", name: "Tweet", design: "tweet-card", allowedModes: ["single"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_news_poster_images", name: "News Poster", design: "news-poster", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_white_images", name: "Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_news_new_images", name: "News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
-  { id: "tmpl_mokultur_fact_card_images", name: "Kartu Fakta", design: "fact-card", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_tweet_card", name: "Tweet", design: "tweet-card", allowedModes: ["single"], maxSingleSources: 1 },
+  { id: "tmpl_news_poster_images", name: "News Poster", design: "news-poster", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_classic_white_images", name: "Classic White", design: "classic", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_spotlight_images", name: "Pop Culture Spotlight", design: "spotlight", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_news_new_images", name: "News New", design: "news-new", allowedModes: ["single"], maxSingleSources: 3 },
+  { id: "tmpl_fact_card_images", name: "Kartu Fakta", design: "fact-card", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
   // One still per row (ranking-list.ts): up to eight rows in the 9:16 story format.
   { id: "tmpl_ranking_list_images", name: "Ranking List", design: "ranking-list", allowedModes: ["single"], maxSingleSources: 8 },
-  { id: "tmpl_mokultur_cinema_images", name: "Cinema", design: "cinema", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_mokultur_notes_images", name: "Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
-  { id: "tmpl_carousel_mokultur_v1", name: "Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
-  // Ngobrolin Kultur's 3:4 designs (ngobrolin.ts); the layout is each template's nkLayout.
-  ...NGOBROLIN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "ngobrolin" as const, allowedModes: template.modes, maxSingleSources: 1 })),
-  // The Mokultur brand kit's 3:4 designs (mokultur-kit.ts); the layout is each template's mkLayout.
-  ...MOKULTUR_KIT_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "mokultur-kit" as const, allowedModes: template.modes, maxSingleSources: 1 })),
+  { id: "tmpl_cinema_images", name: "Cinema", design: "cinema", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_notes_images", name: "Editorial Notes", design: "notes", allowedModes: ["single", "carousel"], maxSingleSources: 1 },
+  { id: "tmpl_carousel_editorial_v1", name: "Editorial V1", design: "spotlight", allowedModes: ["carousel"], maxSingleSources: 1 },
+  // Bincang's 3:4 designs (bincang.ts); the layout is each template's nkLayout.
+  ...BINCANG_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "bincang" as const, allowedModes: template.modes, maxSingleSources: 1 })),
+  // The Stiker kit's 3:4 designs (stiker.ts); the layout is each template's mkLayout.
+  ...STIKER_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "stiker" as const, allowedModes: template.modes, maxSingleSources: 1 })),
   // Kutipan + Gambar and Judul Foto (clean.ts): the layout is each template's cleanLayout.
   ...CLEAN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "clean" as const, allowedModes: template.modes, maxSingleSources: 2 })),
 ];
@@ -48,8 +48,8 @@ export function easyCoverContent(design: ImageDesignDefinition["design"] | "laye
   // The ranking list keeps its rows in the cover content; it starts with the sample list.
   if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
-    // Ngobrolin's labels default per layout (Kabar kultur, Fakta, Nostalgia…) while the badge is empty.
-    badge: design === "ngobrolin" || design === "mokultur-kit" || design === "clean" ? "" : "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
+    // Bincang's labels default per layout (Kabar kultur, Fakta, Nostalgia…) while the badge is empty.
+    badge: design === "bincang" || design === "stiker" || design === "clean" ? "" : "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
     ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
   };
 }
@@ -161,9 +161,9 @@ export interface EditorialInput {
   /** Template builder designs: the page design this slide shows (empty = the first). */
   layerPage?: string;
   slideId?: string;
-  /** 1-based slide position and the slide count (Ngobrolin carousel numbers). */
+  /** 1-based slide position and the slide count (Bincang carousel numbers). */
   slideNumber?: number; slideCount?: number;
-  /** Ngobrolin carousel foto items: the page's photo arrangement (atas, penuh, dua). */
+  /** Bincang carousel foto items: the page's photo arrangement (atas, penuh, dua). */
   nkPhoto?: string;
   /** A quote or closing page made from the layout gallery (drawn as a page layout, see image-slide.ts). */
   pageLayout?: boolean;

@@ -159,7 +159,7 @@
       {#if !templates.length}
         <Alert.Root class="border-amber-500/50">
           <Icon name="alert-triangle" />
-          <Alert.Description>Aktifkan dulu satu template carousel bergambar di <a href="/templates" class="text-foreground underline underline-offset-4">Template</a>: Mokultur · Know Your Culture, Ngobrolin · Carousel foto, Classic White, Pop Culture Spotlight, Cinema, Editorial Notes, News Poster atau Editorial V1.</Alert.Description>
+          <Alert.Description>Aktifkan dulu satu template carousel bergambar di <a href="/templates" class="text-foreground underline underline-offset-4">Template</a>: Stiker · Tahukah Kamu, Bincang · Carousel foto, Classic White, Pop Culture Spotlight, Cinema, Editorial Notes, News Poster atau Editorial V1.</Alert.Description>
         </Alert.Root>
       {/if}
 

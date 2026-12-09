@@ -126,8 +126,8 @@ describe.skipIf(!allowed)("workspace brands through the real renderers (database
     const save = async (name: string, bytes: Buffer | string) => { if (evidence) await fs.writeFile(path.join(evidence, name), bytes); };
 
     const videos = [
-      { name: "classic-white-reel", templateId: "tmpl_mokultur_white_reels", config: { headline: HEADLINE, subtitle: "Rangkuman singkat.", source: "© COCO UZUKI / KODANSHA", mediaAssetId: workspace.assetId, logoType: "dual", footerType: "official-socials" } },
-      { name: "reels-card", templateId: "tmpl_mokultur_reels_card", config: { headline: HEADLINE, source: "© COCO UZUKI / KODANSHA", mediaAssetId: workspace.assetId, logoType: "dual", footerType: "official-socials" } },
+      { name: "classic-white-reel", templateId: "tmpl_classic_white_reels", config: { headline: HEADLINE, subtitle: "Rangkuman singkat.", source: "© COCO UZUKI / KODANSHA", mediaAssetId: workspace.assetId, logoType: "dual", footerType: "official-socials" } },
+      { name: "reels-card", templateId: "tmpl_reels_card", config: { headline: HEADLINE, source: "© COCO UZUKI / KODANSHA", mediaAssetId: workspace.assetId, logoType: "dual", footerType: "official-socials" } },
     ];
     for (const video of videos) {
       const output = await mods.engine.contentEngine.createOutput({ contentId: workspace.contentId, type: "video", name: video.name, templateId: video.templateId, config: video.config });
@@ -145,7 +145,7 @@ describe.skipIf(!allowed)("workspace brands through the real renderers (database
     }
 
     const carousel = await mods.engine.contentEngine.createOutput({
-      contentId: workspace.contentId, type: "carousel", name: "single-image", templateId: "tmpl_mokultur_single_image",
+      contentId: workspace.contentId, type: "carousel", name: "single-image", templateId: "tmpl_single_image",
       initialSlides: [{ templateSlideType: "cover", content: { title: HEADLINE, body: "Rangkuman singkat.", source: "© COCO UZUKI / KODANSHA", image: workspace.assetId } }],
     });
     captured = [];

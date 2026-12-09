@@ -658,7 +658,7 @@
 
   <footer class="band">
     <div class="wrap footer">
-      <span class="row row--tight footer__brand"><span class="logo logo--sm"><BrandMark tight class="logo__mark" /><span class="logo__name">ngomten</span></span><span class="muted">© 2026 · Powered by <a href="https://mokultur.com" class="footer__mokultur">Mokultur</a></span></span>
+      <span class="row row--tight footer__brand"><span class="logo logo--sm"><BrandMark tight class="logo__mark" /><span class="logo__name">ngomten</span></span><span class="muted">Open source · <a href="https://github.com/bagasalwi/ngomten" class="footer__source">AGPL-3.0</a></span></span>
       <nav class="row" aria-label="Footer">
         <a href="#formats">Formats</a><a href="#editor">Editor</a><a href="#captions">Captions</a><a href="#publish">Publishing</a><a href="#features">Features</a><a href="#templates">Templates</a><a href="/login">Team sign in</a>
       </nav>
@@ -940,7 +940,7 @@
 
   .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block: 20px; font-size: 13px; }
   .footer__brand { gap: 12px; align-items: baseline; }
-  .footer__mokultur { color: var(--ink); font-weight: 500; text-underline-offset: 3px; }
+  .footer__source { color: var(--ink); font-weight: 500; text-underline-offset: 3px; }
   .footer nav { gap: 0 20px; }
 
   @media (max-width: 980px) {

@@ -9,7 +9,7 @@ describe("Reels Card configuration", () => {
     const config = resolveTemplateConfig(REELS_CARD_ID, { cardDurationSeconds: 7, cardBg: "#123456" }, { cardDurationSeconds: 3 });
     expect(config.cardDurationSeconds).toBe(3);
     expect(config.cardBg).toBe("#123456");
-    expect(getBuiltInTemplateDefaults("mokultur-white").mediaScale).toBe(1.5);
+    expect(getBuiltInTemplateDefaults("classic-white").mediaScale).toBe(1.5);
     expect(getBuiltInTemplateDefaults(REELS_CARD_ID).mediaScale).toBe(1);
     expect(pickTemplateDefaultConfig({ cardStartSeconds: 2, cardDurationSeconds: null, cardRadius: 20, headline: "private", source: "credit", mediaAssetId: "asset", mediaOffsetX: 10, mediaDuration: 10 }))
       .toEqual({ cardStartSeconds: 2, cardDurationSeconds: null, cardRadius: 20 });

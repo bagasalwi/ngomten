@@ -159,12 +159,12 @@ describe.skipIf(!allowed)("Image slots in the editorial image templates (browser
       return { outputId: output.id, slideIds: await slidesOf(output.id) };
     };
     // Single Image without an image (a placeholder), a crop the paste must keep.
-    fx.single = await create("single", "tmpl_mokultur_single_image", []);
+    fx.single = await create("single", "tmpl_single_image", []);
     await db.update(schema.carouselSlides).set({ content: { badge: "KULTUR", title: "Judul berita minggu ini", image: "", source: "", author: "Editor Slot", bylinePrefix: "Oleh", cropX: 30, cropY: 70 } }).where(eq(schema.carouselSlides.id, fx.single.slideIds[0]));
     // News New with one of three sources.
-    fx.news = await create("single", "tmpl_mokultur_news_new_images", [fx.assetIds[0]]);
+    fx.news = await create("single", "tmpl_news_new_images", [fx.assetIds[0]]);
     // Classic White carousel: three pages; the third without an image, the first with a custom footer to upload.
-    fx.white = await create("carousel", "tmpl_mokultur_white_images", fx.assetIds);
+    fx.white = await create("carousel", "tmpl_classic_white_images", fx.assetIds);
     const third = await storedSlide(fx.white.slideIds[2]);
     await db.update(schema.carouselSlides).set({ content: { ...third.content, image: "" } }).where(eq(schema.carouselSlides.id, fx.white.slideIds[2]));
     const cover = await storedSlide(fx.white.slideIds[0]);

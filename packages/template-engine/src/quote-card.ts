@@ -1,14 +1,14 @@
 import { editorialFooterHtml } from "./editorial-footer";
-import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, withSpaceGrotesk, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
-export const MOKULTUR_QUOTE_CARD = {
-  ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_quote_card",
-  slug: "mokultur-quote-card",
+export const QUOTE_CARD = {
+  ...CLASSIC_WHITE_IMAGES,
+  id: "tmpl_quote_card",
+  slug: "quote-card",
   name: "Kutipan",
   slideTypes: IMAGE_BASE_SLIDE_TYPES,
 };

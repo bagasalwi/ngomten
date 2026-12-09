@@ -3,14 +3,14 @@ import { LILITA_ONE_FONT_FACE } from "./fonts/lilita-one";
 import { INTER_FONT_FACE } from "./fonts/inter";
 import { SPACE_GROTESK_FONT_FACE } from "./fonts/space-grotesk";
 import { DISPLAY_FONT_FACES } from "./fonts/display-fonts";
-import { NGOBROLIN_FONT_FACES } from "./fonts/ngobrolin-fonts";
+import { BINCANG_FONT_FACES } from "./fonts/bincang-fonts";
 import { linkDataFonts } from "./fonts/embedded-font-files";
 import { nunitoSansFontFaces } from "./fonts/nunito-sans";
 export { FONTS_CORS_PATH } from "./fonts/nunito-sans";
 import { validReelsBrandUrl } from "./reels-card";
 import { validateRankingStyle } from "./ranking-list";
-import { validateNgobrolinStyle } from "./ngobrolin-templates";
-import { validateMokulturKitStyle } from "./mokultur-kit-templates";
+import { validateBincangStyle } from "./bincang-templates";
+import { validateStikerStyle } from "./stiker-templates";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
 import { validateCleanStyle } from "./clean-templates";
@@ -50,7 +50,7 @@ export function editorialFontCss(fontOrigin = ""): string {
   return nunitoSansFontFaces(fontOrigin) + LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE;
 }
 /**
- * Space Grotesk (the quote card's face), Plus Jakarta Sans and Archivo (the Mokultur templates'
+ * Space Grotesk (the quote card's face), Plus Jakarta Sans and Archivo (the Stiker kit's
  * faces) are embedded only in documents that use them, so every other render stays byte for byte
  * what it was: a document whose CSS names one gets its @font-face added (once).
  */
@@ -81,7 +81,7 @@ export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
 export { EMBEDDED_FONTS_CORS_PATH } from "./fonts/embedded-font-files";
 /** Every face a document may embed; the route serves them by the names linkDataFonts gives. */
-const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + NGOBROLIN_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE + Object.values(DISPLAY_FONT_FACES).join("");
+const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + BINCANG_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE + Object.values(DISPLAY_FONT_FACES).join("");
 let embeddedFiles: Map<string, { type: string; base64: string }> | null = null;
 function embedded() {
   if (embeddedFiles) return embeddedFiles;
@@ -356,15 +356,15 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.tweetTheme !== undefined && !["light", "dim", "dark"].includes(value.tweetTheme)) return "tweetTheme must be light, dim, or dark";
   if (value.tweetStats !== undefined && typeof value.tweetStats !== "boolean") return "tweetStats must be boolean";
   // Ranking List keys (rankingFormat, rankingDarken…); other designs never set them.
-  // Ngobrolin keys (nkLayout, nkPalette, nkLogo, nkLabel); other designs never set them.
+  // Bincang keys (nkLayout, nkPalette, nkLogo, nkLabel); other designs never set them.
   const designIssue = validateDesignOverrides(value);
   if (designIssue) return designIssue;
   const cleanIssue = validateCleanStyle(value);
   if (cleanIssue) return cleanIssue;
-  const mokulturKitIssue = validateMokulturKitStyle(value);
-  if (mokulturKitIssue) return mokulturKitIssue;
-  const ngobrolinIssue = validateNgobrolinStyle(value);
-  if (ngobrolinIssue) return ngobrolinIssue;
+  const stikerIssue = validateStikerStyle(value);
+  if (stikerIssue) return stikerIssue;
+  const bincangIssue = validateBincangStyle(value);
+  if (bincangIssue) return bincangIssue;
   const rankingIssue = validateRankingStyle(value);
   if (rankingIssue) return rankingIssue;
   for (const key of ["headline", "category", "source", "summary", "byline"]) {

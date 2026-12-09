@@ -9,8 +9,8 @@ import { validReelsBrandUrl } from "./reels-card";
 import { dropUnsafeColors } from "./css-safety";
 import { brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
 
-export const HIGHLIGHT_ID = "tmpl_mokultur_highlight";
-export const HIGHLIGHT_SLUG = "mokultur-highlight";
+export const HIGHLIGHT_ID = "tmpl_highlight_reels";
+export const HIGHLIGHT_SLUG = "highlight-reels";
 export const isHighlight = (id: unknown) => id === HIGHLIGHT_ID || id === HIGHLIGHT_SLUG;
 
 export type HighlightGroup = "Logo" | "Judul" | "Video" | "Label" | "Footer";

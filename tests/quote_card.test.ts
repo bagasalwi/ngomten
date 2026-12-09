@@ -4,10 +4,10 @@ import { withSpaceGrotesk } from "../packages/template-engine/src/editorial-styl
 import { applyBrandKit, DEFAULT_BRAND_KIT, EDITORIAL_FONT_OPTIONS, editorialFontCss, EASY_IMAGE_TEMPLATES, getBuiltInTemplateDefaults, imageDesignForTemplate, renderImageSlideHtml, renderQuoteCardHtml, resolveEditorialStyles, templateRegistry } from "../packages/template-engine/src/index";
 
 test("Kutipan terdaftar sebagai desain gambar quote-card untuk satu gambar", () => {
-  expect(imageDesignForTemplate("tmpl_mokultur_quote_card")).toBe("quote-card");
-  expect(templateRegistry.get("mokultur-quote-card")?.slideTypes?.cover).toBeDefined();
-  expect(EASY_IMAGE_TEMPLATES.some((template) => template.id === "tmpl_mokultur_quote_card")).toBe(true);
-  expect(getBuiltInTemplateDefaults("mokultur-quote-card")).toMatchObject({ width: 1080, height: 1350, aspectRatio: "4:5" });
+  expect(imageDesignForTemplate("tmpl_quote_card")).toBe("quote-card");
+  expect(templateRegistry.get("quote-card")?.slideTypes?.cover).toBeDefined();
+  expect(EASY_IMAGE_TEMPLATES.some((template) => template.id === "tmpl_quote_card")).toBe(true);
+  expect(getBuiltInTemplateDefaults("quote-card")).toMatchObject({ width: 1080, height: 1350, aspectRatio: "4:5" });
 });
 
 test("render: tanda kutip, kutipan (judul), label sumber, footer; input di-escape", () => {

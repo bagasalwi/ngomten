@@ -1,4 +1,4 @@
-import { CLEAN_REELS_ID, HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID, REELS_DESIGNS, isReelsCoverTemplate } from "@ngomten/template-engine";
+import { CLEAN_REELS_ID, HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID, REELS_DESIGNS, isReelsCoverTemplate, upgradeTemplateKey } from "@ngomten/template-engine";
 
 /** Output formats a new content can start with ("Buat juga" on /content/new). */
 export type OutputFormat = "video" | "carousel" | "single";
@@ -12,11 +12,11 @@ export const OUTPUT_FORMATS: ReadonlyArray<{ id: OutputFormat; label: string; ic
 
 /** Video templates whose built-in defaults produce a complete reel without extra setup. */
 export const VIDEO_OUTPUT_TEMPLATES: ReadonlyArray<{ id: string; name: string }> = [
-  { id: "tmpl_mokultur_white_reels", name: "Classic White" },
+  { id: "tmpl_classic_white_reels", name: "Classic White" },
   { id: REELS_CARD_ID, name: "Reels Card" },
   { id: "tmpl_pop_culture_spotlight_reels", name: "Pop Culture Spotlight" },
   { id: "tmpl_culture_collage_reels", name: "Culture Collage" },
-  { id: "tmpl_mokultur_music_lyrics", name: "Music" },
+  { id: "tmpl_song_lyrics", name: "Music" },
   { id: HIGHLIGHT_ID, name: "Highlight" },
   ...MUSIC_LAYOUTS.map(({ id, name }) => ({ id, name })),
   ...REELS_DESIGNS.map(({ id, name }) => ({ id, name })),
@@ -25,9 +25,9 @@ export const VIDEO_OUTPUT_TEMPLATES: ReadonlyArray<{ id: string; name: string }>
 
 /** The templates the app already starts each format with (worker reel, upload image default). */
 export const DEFAULT_OUTPUT_TEMPLATE: Record<OutputFormat, string> = {
-  video: "tmpl_mokultur_white_reels",
-  carousel: "tmpl_mokultur_white_images",
-  single: "tmpl_mokultur_white_images",
+  video: "tmpl_classic_white_reels",
+  carousel: "tmpl_classic_white_images",
+  single: "tmpl_classic_white_images",
 };
 
 export const MAX_OUTPUT_REQUESTS = OUTPUT_FORMATS.length;
@@ -87,7 +87,8 @@ export function parseOutputRequests(input: unknown, options: { allowLayers?: boo
   const requests: OutputRequest[] = [];
   for (const item of value) {
     const format = (item as any)?.format;
-    const templateId = (item as any)?.templateId;
+    // Template ids from before 9 Dec 2026 (legacy-template-keys.ts) still name their template.
+    const templateId = upgradeTemplateKey((item as any)?.templateId);
     if (!OUTPUT_FORMATS.some((option) => option.id === format)) return { error: "Jenis output tidak dikenal." };
     if (requests.some((request) => request.format === format)) return { error: "Setiap jenis output hanya bisa dipilih sekali." };
     const resolvedTemplate = typeof templateId === "string" && templateId ? templateId : DEFAULT_OUTPUT_TEMPLATE[format as OutputFormat];

@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import {
   IMAGE_DESIGNS,
-  renderMokulturNewsNewHtml,
+  renderNewsNewHtml,
   templateRegistry,
 } from "../packages/template-engine/src";
 import { MOKULTUR } from "./helpers/mokultur-brand";
 
 test("Mokultur News New is a single-output image template with three source slots", () => {
-  const template = templateRegistry.get("tmpl_mokultur_news_new_images");
-  const design = IMAGE_DESIGNS.find((item) => item.id === "tmpl_mokultur_news_new_images");
+  const template = templateRegistry.get("tmpl_news_new_images");
+  const design = IMAGE_DESIGNS.find((item) => item.id === "tmpl_news_new_images");
   expect(template?.dimensions).toEqual({ width: 1080, height: 1350 });
   expect(template?.slideTypes?.cover.fields.filter((field) => field.type === "asset")).toHaveLength(3);
   expect(design?.allowedModes).toEqual(["single"]);
@@ -16,13 +16,13 @@ test("Mokultur News New is a single-output image template with three source slot
 });
 
 test("Mokultur News New renders adaptive panels and escapes editorial copy", () => {
-  const one = renderMokulturNewsNewHtml({
+  const one = renderNewsNewHtml({
     highlight: "Anime & Film",
     headline: "Judul <script>rusak</script>",
     summary: "Ringkasan aman",
     images: [{ url: "/one.jpg", cropX: 20, cropY: 80 }],
   });
-  const three = renderMokulturNewsNewHtml({
+  const three = renderNewsNewHtml({
     headline: "Berita terbaru",
     images: [{ url: "/one.jpg" }, { url: "/two.jpg" }, { url: "/three.jpg" }],
   });
@@ -35,7 +35,7 @@ test("Mokultur News New renders adaptive panels and escapes editorial copy", () 
 });
 
 test("Mokultur News New uses a flat copy panel, centered logo, and compact editable category", () => {
-  const html = renderMokulturNewsNewHtml({
+  const html = renderNewsNewHtml({
     highlight: "Kategori pilihan",
     logoUrl: MOKULTUR.primaryLogoUrl, brand: MOKULTUR,
     headline: "Berita terbaru",

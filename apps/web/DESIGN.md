@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-09 (Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-09 (Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -114,7 +114,7 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 - **Destructive** red appears at rest only inside a confirmed destructive context (an alert
   dialog's button, a `variant="destructive"` menu item). In lists, delete lives in the row's
   "⋯" menu, never as a red icon on every row.
-- **Brand and template colours** (Mokultur neon `#F1FF32`, template palettes) live inside post
+- **Brand and template colours** (a brand's neon such as `#F1FF32`, template palettes) live inside post
   previews and renders only. They never style the app chrome.
 - Never hard-code hex values in app chrome. Exceptions: post previews, logo checks on white/dark
   tiles (`bg-white`, `bg-neutral-900`), and the status dot colours above.
@@ -450,8 +450,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   and a `NativeSelect` in the caption panel's **Opsi lain** (saved with "Simpan identitas"; the folded
   summary shows it, "Frieren · Anime · Berita"). A line "Tipe: berita" typed in Referensi selects it
   too. The type sets the AI's headline pattern and caption
-  rules and the design's tagline (Berita keeps the brand's "MOKULTUR NEWS", the others none) while
-  the tagline is still a default; Identitas sets the second badge (Know Your Culture, Anime) the same
+  rules and the design's tagline (Berita keeps the brand's tagline, the others none) while
+  the tagline is still a default; Identitas sets the second badge (Tahukah Kamu, Anime) the same
   way. Presets are edited on Profil caption → **Tipe konten** (pola judul, aturan caption, tagline
   with "Pakai tagline brand", "Kembalikan bawaan"), stored in app_settings per workspace.
 - **Gaya: larangan dan contoh** (Profil caption): a textarea of banned phrases (one per line,
@@ -650,7 +650,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   "Posisi logo" (Kutipan Card, Tweet) the general one is not shown. The choice is called
   **Pilihan logo** in every design (Reels Card has it as the first thing in Logo, above "Waktu
   logo"); its size is **Ukuran logo**, a slider.
-- **A control is shown only where the design reads it.** Ngobrolin draws from its own keys
+- **A control is shown only where the design reads it.** Bincang draws from its own keys
   (palette, logo mark, label, title font, photo size): the general typography, logo, footer,
   "Framing foto" and "Sudut gambar" controls are left out there, as "Sudut gambar" is for Kutipan
   Card and Tweet. A new template that ignores a general control hides it the same way.
@@ -803,7 +803,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   starts at 0 there) and the preview loops inside it. Subtitles shift with the cut in the render.
 - **Ukuran judul up front in the image studio**: every title field that carries Opsi lanjutan
   (cover, text pages, quote, closing, tweet, photo pages) shows "Ukuran pas otomatis" and the size
-  slider (24–140 px), as Ngobrolin and the Reels editor already did. It is the one size control:
+  slider (24–140 px), as Bincang and the Reels editor already did. It is the one size control:
   the px field and "Gunakan ukuran judul persis…" under Opsi lanjutan show only while the design
   has no size to put on the slider (`showHeadlineSize`). A title field that gets `advanced` gets
   `size` too, or the size has no control at all.
@@ -898,7 +898,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `.seg` (segmented), `.choice` (option rows, selected in ink), value badges with
   `badgeVariants({ variant: "secondary" })` + `tabular-nums`.
 - **Cover Reels** (CoverPicker, `.seg` Otomatis · Pilih frame · Unggah · Desain): "Desain" shows when
-  the workspace has cover designs (Ngobrolin's Reels covers, the Mokultur kit's cover with its own
+  the workspace has cover designs (Bincang's Reels covers, the Stiker kit's cover with its own
   "Rubrik" select). Their fields come from the design, the
   photo is a frame of the source video (the browser-playable copy) or an image, and the 9:16 preview
   is the same document the worker draws at render time. Cover designs never appear among image or
@@ -962,7 +962,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   Reupload "Momen …", Fan / AI "Seorang fan membuat …", the origin named), (3) short; approved
   headlines ("Tandai contoh bagus") set the voice. Listed as dashed "1. … Pakai" buttons (the bold
   clause shown bold) with "Saran lain" and "Tutup". While they show, the caption's single headline offer hides.
-  On the cover's Judul (carousel/single image), Ngobrolin single-page Judul and the Reels headline;
+  On the cover's Judul (carousel/single image), Bincang single-page Judul and the Reels headline;
   not on page headings, tweet text or Highlight lines.
 - **Page strip**: pictures of the pages (`$lib/page-thumbnails`, drawn with the export pipeline at
   270 px, redrawn 600 ms after a page's document changes), not live documents; the "Tambah" tile
@@ -995,16 +995,20 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   activity starting with its time, the time marked in the highlight colour). Field labels follow
   the page ("Label di foto", "Nama event", "Cerita momen", "Acara"); placeholders show a real
   example.
-- **Ngobrolin Kultur** feed and carousel templates offer the same extra pages (Gambar saja, Teks +
-  gambar, Produk and the Event group) drawn in Ngobrolin's look (`ngobrolin-pages.ts`): logo slot
+- **Bincang** feed and carousel templates offer the same extra pages (Gambar saja, Teks +
+  gambar, Produk and the Event group) drawn in Bincang's look (`bincang-pages.ts`): logo slot
   top left (light on photos, red and charcoal; dark on cream), the label or "2/5" top right, Bricolage
   titles with the Garamond italic word, photos full bleed with 8 px charcoal seams, the speech bubble
   for Sorotan, red time pills in Rundown, numbers in the accent on red. The editor shows the same
-  fields; titles use Ngobrolin's "Ukuran judul" slider, and "Desain halaman", "Teks tambahan" and
-  "Ukuran foto" stay hidden on these pages. Ngobrolin's Kutipan layout has the Tanda kutip check too.
-- **Mokultur kit** feed templates (Berita, Know Your Culture, Ulasan, Hot Take; not the Reels cover)
+  fields; titles use Bincang's "Ukuran judul" slider, and "Desain halaman", "Teks tambahan" and
+  "Ukuran foto" stay hidden on these pages. Bincang's Kutipan layout has the Tanda kutip check too.
+- **The Bincang logo slot is the workspace name**, not an uploaded logo: "Nama workspace" sets the
+  last word in the Garamond italic with a full stop ("Ngobrolin Kultur" → "ngobrolin *Kultur.*"),
+  "Gelembung inisial" puts the first letters of the first two words in the speech bubble ("nk").
+  A workspace without a name leaves the slot empty.
+- **Stiker kit** feed templates (Berita, Tahukah Kamu, Ulasan, Hot Take; not the Reels cover)
   offer the same extra pages plus their own **Kutipan** (the tilted claim card) and **Penutup** (CTA)
-  pages, drawn in the kit's look (`mokultur-kit-pages.ts`): Archivo, logo slot top left, the page's
+  pages, drawn in the kit's look (`stiker-pages.ts`): Archivo, logo slot top left, the page's
   label in the rubrik colour top right (else "2/5", else the rubrik), pictures as kartu (3 px line,
   20 px corners, hard 8 px shadow), the first Angka event number on a kuning kartu, kuning time
   pills in Rundown, the price as a kuning button, the @akun as a tinta pill, "Geser" on every page
@@ -1026,7 +1030,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   and Lyric Meaning's footer). Parts without an id or class get `data-preview-task` from the
   renderer's `hitTargets` option, editor preview only (render HTML unchanged); the layers reel's top
   frame carries stand-ins for the layers under the video.
-- **Kutipan + Gambar (Reels)** (`tmpl_mokultur_kutipan_reels`, one page, 9:16): the Kutipan page with
+- **Kutipan + Gambar (Reels)** (`tmpl_kutipan_reels`, one page, 9:16): the Kutipan page with
   the video where the picture was. Panel (`CleanReelPanel`): Kategori (opsional), Kutipan (TitleField)
   with "Pakai tanda kutip (“ ”)" and Ukuran kutipan under Opsi lanjutan, Keterangan di bawah video,
   Sumber / kredit, Logo (choice, Kiri · Tengah · Kanan, size), Warna halaman, and "Kotak video":
@@ -1047,7 +1051,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   two groups (`.reels-preview-tools`): frame, ruler and guide choice at the start; render state
   or size and the zoom at the end. Every render state has an icon (check, refresh, loader, x), so
   the chip can shrink to it in the tools' column.
-- **Tweet** (template `tmpl_mokultur_tweet_card`): Teks lain starts with **Link tweet** + "Ambil
+- **Tweet** (template `tmpl_tweet_card`): Teks lain starts with **Link tweet** + "Ambil
   tweet" (outline button, spinner while fetching, the reason inline in red when X refuses), then
   the account fields (Nama akun, Username, Centang, Foto profil, Waktu, Tayangan, Balasan/Repost/
   Suka); the title field is "Teks tweet". The card keeps X's look: theme (Terang · Redup · Gelap)
@@ -1272,7 +1276,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   its two colours. A backdrop: Buram, Gelapkan. A logo with a small shape right behind it
   (`logoBacking`: the nearest rect or ellipse under its middle, at most 12× its area, e.g.
   Obrolan's avatar circle): **Latar logo** `.seg` Putih · Kuning · Hitam · Tanpa, and "Warna lain"
-  (a colour field). The Mokultur logo is yellow, so its circle defaults to white. The block's heading is "Kartu" in Kartu and
+  (a colour field). The first workspace's main logo is yellow, so its circle defaults to white. The block's heading is "Kartu" in Kartu and
   "Tampilan elemen" elsewhere, under the panel's own fields. Tata letak keeps the whole-part moves,
   the reset and the way into the builder.
 - **Waktu kartu** (builder Reels, Kartu panel, under the element blocks): Mulai (detik), Selesai
@@ -1303,8 +1307,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - Both editors show their templates the same way: small cards (three a row in the panel, name
   under a 9:16 or 4:5 example drawn with this content's own words and picture) in groups, each
   with its name and count: **Sering dipakai** first, then the families of `$lib/template-groups`
-  (Template buatan, Berita & cerita, Video & kartu, Musik, Kutipan, fakta & daftar, Mokultur Kit,
-  Ngobrolin Kultur, Lainnya). A template appears once. A new built-in template gets its family in
+  (Template buatan, Berita & cerita, Video & kartu, Musik, Kutipan, fakta & daftar, Stiker,
+  Bincang, Lainnya). A template appears once. A new built-in template gets its family in
   `FAMILY_BY_ID` (or follows its id prefix).
 - The one in use is ringed in ink and reads "Dipakai"; a click on it does nothing. A click on
   another switches at once, no confirm: text and media stay, and the switch can be undone (a toast
@@ -1679,11 +1683,11 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   `<details>`, "Bedah" (the "Jadikan konten" dialog titled "Bedah: name", the other headlines go
   along as "Berita terkait" material) and "Abaikan topik". Rows of a topic start with
   "🔥 Ramai · N media" in their meta line.
-- Ngobrolin pages have a "Halaman ini" block in Teks: Desain halaman (a page may take another
-  Ngobrolin layout), Nomor (instead of the automatic 01), Teks tambahan, Font judul; "Ukuran foto"
+- Bincang pages have a "Halaman ini" block in Teks: Desain halaman (a page may take another
+  Bincang layout), Nomor (instead of the automatic 01), Teks tambahan, Font judul; "Ukuran foto"
   sits in Gambar.
-- **Mokultur kit** templates (`mokultur-kit.ts`, from the brand kit artifact): the cover's fields take
-  the layout's names (`MOKULTUR_KIT_FIELD_LABELS`: Nomor episode, Skor, Vonis with "+"/"–" lines,
+- **Stiker kit** templates (`stiker.ts`, from a brand kit made for the first workspace): the cover's fields take
+  the layout's names (`STIKER_FIELD_LABELS`: Nomor episode, Skor, Vonis with "+"/"–" lines,
   Ajakan…). The design block shows Rubrik (six swatches), Nama di tag rubrik (empty = the rubrik's
   name), Tampilkan tag rubrik, Tema (Kertas/Tinta), Warna halaman, Logo (Otomatis, Utama, Putih di
   foto, Logo workspace), Penekanan judul (Blok kuning or Miring), Sudut gambar (cards 20 px, full-bleed
@@ -1696,7 +1700,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   in the quote's colour) and the Geser rows.
 - **Own-look designs stay editable** (kit and clean): they get the full Tipografi block (judul in the
   title card's Opsi lanjutan; Isi with font and weight, Kategori, Sumber, logo size/side/visible),
-  started from the design's own values (`cleanTextDefaults`, `mokulturKitTextDefaults` →
+  started from the design's own values (`cleanTextDefaults`, `stikerTextDefaults` →
   `baseStyles`), and the controls edit the stored page style, never `resolveEditorialStyles`' generic
   defaults. Only keys a person set are drawn (`design-overrides.ts`, `!important` CSS after the
   design's own), so an untouched page renders pixel for pixel as before. Position: one "Geser …"

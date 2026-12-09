@@ -177,18 +177,18 @@ describe("sample text never passes as final", () => {
   });
 
   test("render: sample headline or credit, or no headline on a reel that shows one", () => {
-    const classic = { type: "video", templateId: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-white", headline: "", source: "© SOURCE / OFFICIAL PRODUCTION COMMITTEE" } };
+    const classic = { type: "video", templateId: "tmpl_classic_white_reels", config: { layoutStyle: "classic-white", headline: "", source: "© SOURCE / OFFICIAL PRODUCTION COMMITTEE" } };
     expect(outputNeedsHeadline(classic)).toBe(true);
     expect(renderReadiness(classic).map((issue) => issue.field)).toEqual(["headline", "source"]);
-    expect(renderReadiness({ ...classic, config: { layoutStyle: "mokultur-white", headline: "**Your Name** 4K", source: "© CGV INDONESIA" } })).toEqual([]);
+    expect(renderReadiness({ ...classic, config: { layoutStyle: "classic-white", headline: "**Your Name** 4K", source: "© CGV INDONESIA" } })).toEqual([]);
     // Music and quote designs have their own text: no headline needed.
-    expect(outputNeedsHeadline({ type: "video", templateId: "tmpl_mokultur_music_lyrics", config: { layoutStyle: "mokultur-music-lyrics" } })).toBe(false);
+    expect(outputNeedsHeadline({ type: "video", templateId: "tmpl_song_lyrics", config: { layoutStyle: "song-lyrics" } })).toBe(false);
     // Carousels: the slides' sample text.
     expect(renderReadiness({ type: "carousel", config: {} }, [{ content: { title: "karya ini: Ketika Batas Antara Realitas dan Ekspektasi Perlahan Memudar" } }])[0].message).toContain("di salah satu halaman");
   });
 
   test("publish also needs a written caption", () => {
-    const ready = { type: "video", config: { layoutStyle: "mokultur-white", headline: "Judul", source: "" } };
+    const ready = { type: "video", config: { layoutStyle: "classic-white", headline: "Judul", source: "" } };
     expect(publishReadiness(ready, [], "")[0]).toMatchObject({ field: "caption", task: "caption" });
     expect(publishReadiness(ready, [], "Catatan kurasi: Tulis santai")[0].message).toContain("templat");
     expect(publishReadiness(ready, [], "Your Name kembali ke bioskop.")).toEqual([]);

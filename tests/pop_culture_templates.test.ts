@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import * as templates from "../packages/template-engine/src";
 
 test("new image template resolves by ID and supports an optional inset asset", () => {
-  const template = templates.templateRegistry.get("tmpl_mokultur_spotlight_images");
+  const template = templates.templateRegistry.get("tmpl_spotlight_images");
   expect(template?.type).toBe("carousel");
   expect(template?.slideTypes?.cover.fields.some(f => f.key === "secondaryImage" && !f.required)).toBe(true);
 });
@@ -51,6 +51,6 @@ test("new Reels outputs inherit selected layout while explicit saved configurati
   const defaults = (templates as any).editorialOutputDefaults;
   expect(typeof defaults).toBe("function");
   expect(defaults("culture-collage")).toMatchObject({ layoutStyle: "culture-collage", width: 1080, height: 1920 });
-  expect(defaults("mokultur-spotlight-images")).toMatchObject({ imageMode: "carousel", variantId: "classic" });
-  expect(defaults("mokultur-editorial-v1")).toEqual({});
+  expect(defaults("spotlight-images")).toMatchObject({ imageMode: "carousel", variantId: "classic" });
+  expect(defaults("editorial-v1")).toEqual({});
 });

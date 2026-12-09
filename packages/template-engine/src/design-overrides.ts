@@ -5,7 +5,7 @@ import { ELEMENT_OFFSET_PARTS, elementOffset, type ElementOffsetPart } from "./d
 export * from "./design-overrides-rules";
 
 /**
- * What a person changed on a design that draws its own look (clean.ts, mokultur-kit.ts), as CSS
+ * What a person changed on a design that draws its own look (clean.ts, stiker.ts), as CSS
  * appended after the design's own: only the keys the page style sets, each `!important` so it wins
  * over the design's inline sizes. A page nobody changed renders exactly as before.
  *

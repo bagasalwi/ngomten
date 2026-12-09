@@ -1,6 +1,6 @@
 /**
  * Overlay HTML (transparent PNG source) and the ffmpeg composition for the flat news layouts:
- * Classic White ("mokultur-white"), headline-top, breaking-bottom, split and cinematic.
+ * Classic White ("classic-white"), headline-top, breaking-bottom, split and cinematic.
  * Pure functions, no database: renderVideo() and the tests call the same code. Logos, the social
  * footer and the brand texts come from the output's workspace brand (BrandAssets); an element the
  * brand has nothing for is left out.
@@ -23,18 +23,18 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
   const category = config.category || "BERITA KULTUR";
   // "Tampilkan badge" off in the editor: the design is drawn without its category badge.
   const showCategory = config.showCategory !== false;
-  const categoryBg = config.categoryBg || (layoutStyle === "mokultur-white" ? "#F1FF32" : "#E53E3E");
-  const categoryColor = config.categoryColor || (layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
+  const categoryBg = config.categoryBg || (layoutStyle === "classic-white" ? "#F1FF32" : "#E53E3E");
+  const categoryColor = config.categoryColor || (layoutStyle === "classic-white" ? "#000000" : "#FFFFFF");
   const headlineBg = config.headlineBg || "transparent";
-  const headlineColor = config.headlineColor || (layoutStyle === "mokultur-white" ? "#000000" : "#FFFFFF");
-  const headlineSize = config.headlineSize ?? builtInDefaults.headlineSize ?? (layoutStyle === "mokultur-white" ? 64 : 48);
-  const headlineLineHeight = config.headlineLineHeight !== undefined ? Number(config.headlineLineHeight) : Number(builtInDefaults.headlineLineHeight ?? (layoutStyle === "mokultur-white" ? 1.14 : 1.15));
+  const headlineColor = config.headlineColor || (layoutStyle === "classic-white" ? "#000000" : "#FFFFFF");
+  const headlineSize = config.headlineSize ?? builtInDefaults.headlineSize ?? (layoutStyle === "classic-white" ? 64 : 48);
+  const headlineLineHeight = config.headlineLineHeight !== undefined ? Number(config.headlineLineHeight) : Number(builtInDefaults.headlineLineHeight ?? (layoutStyle === "classic-white" ? 1.14 : 1.15));
   const headlineLetterSpacing = config.headlineLetterSpacing !== undefined ? Number(config.headlineLetterSpacing) : Number(builtInDefaults.headlineLetterSpacing ?? -0.8);
   const subtitle = config.subtitle || "";
-  const subtitleColor = config.subtitleColor || (layoutStyle === "mokultur-white" ? "#475569" : "#E2E8F0");
+  const subtitleColor = config.subtitleColor || (layoutStyle === "classic-white" ? "#475569" : "#E2E8F0");
   const source = config.source || brand.instagram;
   const watermark = config.watermark || brand.watermark;
-  const mediaFit = config.mediaFit || builtInDefaults.mediaFit || (layoutStyle === "mokultur-white" ? "contain" : "blur-backdrop");
+  const mediaFit = config.mediaFit || builtInDefaults.mediaFit || (layoutStyle === "classic-white" ? "contain" : "blur-backdrop");
   const mediaScale = config.mediaScale !== undefined ? config.mediaScale : Number(builtInDefaults.mediaScale ?? 1.0);
   const mediaOffsetY = config.mediaOffsetY !== undefined ? config.mediaOffsetY : 0;
   const blurIntensity = config.blurIntensity !== undefined ? config.blurIntensity : 25;
@@ -43,12 +43,12 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
   const watermarkScale = config.watermarkScale !== undefined ? config.watermarkScale : 1.0;
 
   // Universal Customization Fields
-  const logoType = config.logoType || (layoutStyle === "mokultur-white" ? "dual" : "mokultur");
+  const logoType = config.logoType || (layoutStyle === "classic-white" ? "dual" : "mokultur");
   const customLogoUrl = config.customLogoUrl || "";
-  const logoPosition = config.logoPosition || (layoutStyle === "mokultur-white" ? "center" : "right");
+  const logoPosition = config.logoPosition || (layoutStyle === "classic-white" ? "center" : "right");
   const taglineCopy = config.taglineCopy !== undefined ? config.taglineCopy : "";
-  const showSubtitle = config.showSubtitle !== undefined ? config.showSubtitle : (layoutStyle !== "mokultur-white");
-  const footerType = config.footerType || (layoutStyle === "mokultur-white" ? "official-socials" : "text");
+  const showSubtitle = config.showSubtitle !== undefined ? config.showSubtitle : (layoutStyle !== "classic-white");
+  const footerType = config.footerType || (layoutStyle === "classic-white" ? "official-socials" : "text");
   const customFooterUrl = config.customFooterUrl || "";
   const cardBg = config.cardBg || builtInDefaults.cardBg || "#0F172A";
   const cardOffsetY = Math.max(-240, Math.min(240, Number(config.cardOffsetY ?? builtInDefaults.cardOffsetY ?? 0)));
@@ -57,7 +57,7 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
   const targetH = Math.min(Math.round(570 * mediaScale), 650);
   // 360px = 120px * 3 (matching CanvaEditor 360x640 preview at 1080x1920); Classic White's 4:5
   // frame starts the video higher (classicWhiteFrame).
-  const classicFrame = layoutStyle === "mokultur-white" && config.aspectRatio === "4:5" ? classicWhiteFrame(config) : null;
+  const classicFrame = layoutStyle === "classic-white" && config.aspectRatio === "4:5" ? classicWhiteFrame(config) : null;
   const videoTop = (classicFrame ? classicFrame.mediaTop : 360) + Math.round(mediaOffsetY || 0);
 
   // Numbers only: the size also goes into the ffmpeg graph (color=…:s=WxH).
@@ -69,7 +69,7 @@ export function resolveNewsRender(rawConfig: Record<string, any>, outputName?: s
   const height = isPopCultureReel(layoutStyle) ? 1920 : classicFrame ? classicFrame.height : size(config.height, 1920);
 
   // Classic White: elements moved or resized in the editor (all 0 / 1 for older outputs).
-  const classic = layoutStyle === "mokultur-white";
+  const classic = layoutStyle === "classic-white";
   const offset = (key: string) => (classic ? classicWhiteOffset(config, key) : 0);
   const layout = {
     mediaOffsetX: classic ? classicWhiteMediaOffsetX(config, targetW, width) : 0,
@@ -169,7 +169,7 @@ const OVERLAY_NUMBER_KEYS = [
  * offsets numbers (else the default). Empty and missing values keep their meaning ("not set").
  */
 export function safeNewsOverlayOptions<T extends Record<string, any>>(opts: T): T {
-  const white = opts.layoutStyle === "mokultur-white";
+  const white = opts.layoutStyle === "classic-white";
   const color = (value: unknown, fallback: string) => (value === undefined || value === "" ? value : safeCssColor(value, fallback));
   const number = (value: unknown) => (value === undefined || value === null || value === "" || !Number.isFinite(Number(value)) ? undefined : Number(value));
   const safe: Record<string, any> = {
@@ -259,13 +259,13 @@ export function generateNewsOverlayHtml(input: {
     source,
     watermark,
     layoutStyle,
-    logoType = (layoutStyle === "mokultur-white" ? "dual" : "mokultur"),
+    logoType = (layoutStyle === "classic-white" ? "dual" : "mokultur"),
     customLogoDataUri = "",
     logoScale = 0.8,
-    logoPosition = (layoutStyle === "mokultur-white" ? "center" : "right"),
+    logoPosition = (layoutStyle === "classic-white" ? "center" : "right"),
     taglineCopy = "",
-    showSubtitle = (layoutStyle !== "mokultur-white"),
-    footerType = (layoutStyle === "mokultur-white" ? "official-socials" : "text"),
+    showSubtitle = (layoutStyle !== "classic-white"),
+    footerType = (layoutStyle === "classic-white" ? "official-socials" : "text"),
     customFooterDataUri = "",
     cardBg = "#0F172A",
     cardOffsetY = 0,
@@ -288,7 +288,7 @@ export function generateNewsOverlayHtml(input: {
   // Helper 1: Dynamic Markdown Bold Parser
   const parsedHeadline = escapeHtml(headline).replace(
     /\*\*([^*]+)\*\*/g,
-    `<strong style="font-weight: 700; color: ${headlineColor || (layoutStyle === 'mokultur-white' ? '#000000' : '#FFFFFF')};">$1</strong>`
+    `<strong style="font-weight: 700; color: ${headlineColor || (layoutStyle === 'classic-white' ? '#000000' : '#FFFFFF')};">$1</strong>`
   );
 
   // Helper 2: Category Badges Resolver (Multi-pill)
@@ -336,7 +336,7 @@ export function generateNewsOverlayHtml(input: {
   const resolveFooterHtml = (extraCss: string = "") => {
     if (footerType === "none") return "";
     const wmH = Math.round(28 * (watermarkScale || 1.0));
-    const isDarkLayout = layoutStyle !== "mokultur-white";
+    const isDarkLayout = layoutStyle !== "classic-white";
     const invertFilter = (isDarkLayout && footerType === "official-socials") ? "filter: brightness(0) invert(1); opacity: 0.92;" : "";
     // Without a footer image the social footer is drawn from the brand's handles.
     const socialsHtml = () => {
@@ -382,7 +382,7 @@ export function generateNewsOverlayHtml(input: {
 
   let bodyContent = "";
 
-  if (layoutStyle === "mokultur-white") {
+  if (layoutStyle === "classic-white") {
     const vW = videoWidth || 1008;
     const vH = videoHeight || 570;
     const vTop = videoTop !== undefined ? videoTop : 360;

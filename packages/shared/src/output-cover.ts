@@ -3,7 +3,7 @@
  * - auto: first frame of the rendered video
  * - frame: frame of the rendered video at `timeSeconds`
  * - upload: an image asset of the same content, fitted to 9:16
- * - design: a cover template (Ngobrolin's Reels covers) with its texts; the photo is an image of the
+ * - design: a cover template (Bincang's Reels covers) with its texts; the photo is an image of the
  *   content (`assetId`) or a frame of its source video (`assetId` + `timeSeconds`)
  */
 export type OutputCoverMode = "auto" | "frame" | "upload" | "design";
@@ -16,7 +16,7 @@ export interface OutputCoverConfig {
   title?: string;
   badge?: string;
   subtitle?: string;
-  /** design, Mokultur kit cover: its rubrik tag (berita, kyc, ulasan, hottake, mokuzine, kolab). */
+  /** design, Stiker kit cover: its rubrik tag (berita, kyc, ulasan, hottake, mokuzine, kolab). */
   rubrik?: string;
 }
 

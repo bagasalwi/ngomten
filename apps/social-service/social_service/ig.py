@@ -302,7 +302,7 @@ def _url(media: Any, kind: str) -> str:
 # --- feed photo shape ----------------------------------------------------------------------------
 # instagrapi 3.1.0 prepares every feed photo with prepare_image's defaults: it crops to 4:5 and at most
 # 1080 × 1350, then tells Instagram the original size. Instagram takes 3:4 feed photos since May
-# 2025 (1080 × 1440), so a 3:4 design (Ngobrolin) lost about 45 px top and bottom. Feed calls (no
+# 2025 (1080 × 1440), so a 3:4 design (Bincang) lost about 45 px top and bottom. Feed calls (no
 # aspect given) now allow 3:4 at 1080 × 1440; stories (which pass their own ratios) are unchanged.
 FEED_MIN_ASPECT = 3 / 4
 _original_prepare_image = photo_mixin.prepare_image

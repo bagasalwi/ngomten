@@ -1,10 +1,10 @@
 /**
- * Deterministic caption tags (template category, e.g. "Know Your Culture, Anime").
+ * Deterministic caption tags (template category, e.g. "Info Kultur, Anime").
  *
  * The main tags are decided by policy from the resolved entityType only. AI output (genreStatus,
  * hashtags, headline) is never consulted, so a model writing "Genre/Status: Film / ..." for an
  * anime cannot change the tag. The first tag is the workspace brand's category (its "always"
- * tag, e.g. Mokultur's "Know Your Culture"); then the kind's badge (work-kinds.ts: Anime, Film,
+ * tag, e.g. "Info Kultur"); then the kind's badge (work-kinds.ts: Anime, Film,
  * Series, Music, Game; a person, an event and a general topic add none).
  */
 import type { CaptionEntityType, VerifiedFacts } from "@ngomten/shared";
@@ -23,7 +23,7 @@ export function buildCaptionTags(entityType?: CaptionEntityType | null, facts?: 
   return tags;
 }
 
-/** Category string in the existing template format ("Know Your Culture, Anime"). */
+/** Category string in the existing template format ("Info Kultur, Anime"). */
 export function formatCaptionCategory(entityType?: CaptionEntityType | null, facts?: Pick<VerifiedFacts, "format">, alwaysTag?: string | null): string {
   return buildCaptionTags(entityType, facts, alwaysTag).join(", ");
 }

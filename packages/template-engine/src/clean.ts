@@ -1,4 +1,4 @@
-import { IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
 import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlotKey, type SlideSlots } from "./image-slots";
@@ -33,7 +33,7 @@ import { CLEAN_PHOTO_LIMIT, CLEAN_TEMPLATES, EVENT_STATS_MAX, cleanLayoutFor, cl
 
 /** Registry entries (templateRegistry): 4:5 like the other feed posts. */
 export const CLEAN_TEMPLATE_DEFINITIONS = CLEAN_TEMPLATES.map((template) => ({
-  ...MOKULTUR_WHITE_IMAGES,
+  ...CLASSIC_WHITE_IMAGES,
   id: template.id,
   slug: template.slug,
   name: template.name,

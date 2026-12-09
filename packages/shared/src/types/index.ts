@@ -285,9 +285,9 @@ export interface CaptionGenerationInput {
     systemPrompt: string; formatInstruction?: string | null; styleInstruction?: string | null; footerInstruction?: string | null;
     disclaimer?: string | null; trigger?: string | null; language?: string | null;
   };
-  /** The workspace's own hashtag (e.g. "#mokultur"), used to fill up to 5 hashtags. */
+  /** The workspace's own hashtag (e.g. "#kabarin"), used to fill up to 5 hashtags. */
   brandHashtag?: string;
-  /** The workspace brand's category, the first caption tag (e.g. "Know Your Culture"). */
+  /** The workspace brand's category, the first caption tag (e.g. "Info Kultur"). */
   brandCategory?: string;
   useAI?: boolean;
   aiConfig?: CaptionAiConfig;

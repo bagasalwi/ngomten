@@ -18,13 +18,13 @@ test("recognizes supported image signatures", () => {
   expect(isSupportedImageBytes(new Uint8Array([1, 2, 3]))).toBe(false);
 });
 test("image intent accepts Spotlight and rejects unknown template IDs", () => {
-  const intent = { imageMode: "single" as const, variantId: "classic" as const, sourceAssetIds: ["owned"], imageTemplateId: "tmpl_mokultur_spotlight_images" };
+  const intent = { imageMode: "single" as const, variantId: "classic" as const, sourceAssetIds: ["owned"], imageTemplateId: "tmpl_spotlight_images" };
   expect(validateImageDraftIntent(intent)).toBeNull();
   expect(validateImageDraftIntent({ ...intent, imageTemplateId: "unknown" })).not.toBeNull();
 });
 
 test("Mokultur News New accepts one to three images only in single mode", () => {
-  const base = { imageMode: "single" as const, variantId: "classic" as const, imageTemplateId: "tmpl_mokultur_news_new_images" };
+  const base = { imageMode: "single" as const, variantId: "classic" as const, imageTemplateId: "tmpl_news_new_images" };
   expect(validateImageDraftIntent({ ...base, sourceAssetIds: ["one"] })).toBeNull();
   expect(validateImageDraftIntent({ ...base, sourceAssetIds: ["one", "two", "three"] })).toBeNull();
   expect(validateImageDraftIntent({ ...base, sourceAssetIds: ["one", "two", "three", "four"] })).toContain("maksimal 3");
@@ -34,7 +34,7 @@ import { validateImageDraftIntent } from "../packages/content-engine/src/image-c
 
 
 test("carousel accepts one source image for Classic and News Poster", () => {
-  for (const imageTemplateId of ["tmpl_mokultur_white_images", "tmpl_mokultur_news_poster_images"]) {
+  for (const imageTemplateId of ["tmpl_classic_white_images", "tmpl_news_poster_images"]) {
     expect(validateImageDraftIntent({ imageTemplateId, imageMode: "carousel", variantId: "classic", sourceAssetIds: ["one"] })).toBeNull();
     expect(validateImageDraftIntent({ imageTemplateId, imageMode: "carousel", variantId: "classic", sourceAssetIds: [] })).not.toBeNull();
   }

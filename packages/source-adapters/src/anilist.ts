@@ -11,7 +11,7 @@ import { fetchImage } from "./article";
 import type { MonitorFetchDeps } from "./monitors";
 
 export const ANILIST_API = "https://graphql.anilist.co";
-export const ANILIST_USER_AGENT = "Ngomten/1.0 (+https://mokultur.com; rilis minggu ini)";
+export const ANILIST_USER_AGENT = "Ngomten/1.0 (+https://github.com/bagasalwi/ngomten; rilis minggu ini)";
 export const ANILIST_PER_PAGE = 50;
 /** 8 pages × 50 = 400 episodes; a busy week has about 250 (most of them Chinese and kids' shows). */
 export const ANILIST_MAX_PAGES = 8;

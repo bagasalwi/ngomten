@@ -12,7 +12,7 @@ import { searchWebForCaption, type WebGrounding } from "@ngomten/caption-engine"
 import { chatJson, extractJson, type LyricsAiConfig } from "@ngomten/lyrics";
 import { contentEngine } from "@ngomten/content-engine";
 import { getStorageProvider, StoragePath } from "@ngomten/storage";
-import { cleanLayoutFor, imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "../../../packages/template-engine/src/index";
+import { cleanLayoutFor, imageDesignForTemplate, stikerLayoutFor, bincangLayoutFor } from "../../../packages/template-engine/src/index";
 import { runRenderProcess } from "../../video-renderer/src/process";
 
 /**
@@ -150,8 +150,8 @@ function fill(content: Record<string, any>, patch: Record<string, unknown>): Rec
  */
 export function planSlides(slides: SlideRow[], input: { templateId: string; imageMode: string; brief: Omit<ContentBrief, "images" | "webSources" | "article">; imageIds: string[]; siteName: string }): PlannedSlide[] {
   const { brief, imageIds, siteName } = input;
-  const layout = ngobrolinLayoutFor(input.templateId);
-  const mkLayout = mokulturKitLayoutFor(input.templateId);
+  const layout = bincangLayoutFor(input.templateId);
+  const mkLayout = stikerLayoutFor(input.templateId);
   const cleanLayout = cleanLayoutFor(input.templateId);
   const ordered = [...slides].sort((a, b) => a.position - b.position);
   const credit = { source: siteName };
@@ -165,7 +165,7 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       : layout === "kutipan" ? { title: quote?.text || brief.cover.title, subtitle: quote?.by }
       : layout === "peringkat" ? { badge: brief.cover.label || brief.category, title: brief.cover.title || brief.headline, subtitle: brief.points.slice(0, 5).join("\n") }
       : layout === "dulu-sekarang" ? { badge: brief.category }
-      // Mokultur kit: the badge is a tag label, an episode number or a score, never the brief's category.
+      // Stiker kit: the badge is a tag label, an episode number or a score, never the brief's category.
       : mkLayout ? { title: brief.cover.title || brief.headline, subtitle: mkLayout === "ulasan" || mkLayout === "hottake" ? brief.summary : brief.cover.subtitle || brief.summary }
       // Kutipan + Gambar draws the article's quote; Judul Foto a lead line over its headline.
       : cleanLayout === "kutipan" ? { title: quote?.text || brief.cover.title || brief.headline }
@@ -176,7 +176,7 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
     return [{ id: first.id, templateSlideType: first.templateSlideType, content: fill(first.content, { ...patch, ...(keepsSource ? {} : credit), image: imageIds[0] }) }];
   }
 
-  const ngobrolinCarousel = layout === "carousel" || layout === "carousel-foto";
+  const bincangCarousel = layout === "carousel" || layout === "carousel-foto";
   const pages = brief.pages.length ? brief.pages : brief.points.map((point) => ({ title: "", body: point }));
   const items = ordered.filter((slide) => slide.templateSlideType === "textImage");
   const planned: PlannedSlide[] = [];
@@ -197,7 +197,7 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       if (row === items[items.length - 1]) while (page < Math.min(pages.length, 8)) planned.push(nextItem()!);
       continue;
     }
-    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout || cleanLayout ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(ngobrolinCarousel || mkLayout ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
+    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout || cleanLayout ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(bincangCarousel || mkLayout ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
     else if (type === "quote") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { quote: brief.funFact?.text || brief.quotes[0]?.text, note: brief.funFact ? brief.funFact.opener : brief.quotes[0]?.by }) });
     else if (type === "closing") {
       // No content page at all yet: the brief's pages go before the closing page.

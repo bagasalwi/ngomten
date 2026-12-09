@@ -177,7 +177,7 @@
   let showCreateOutputModal = $state(false);
   let newOutputType: "carousel" | "video" | "single" = $state("video");
   let newOutputName = $state("");
-  let newOutputTemplate = $state("tmpl_mokultur_white_reels");
+  let newOutputTemplate = $state("tmpl_classic_white_reels");
   let isCreatingOutput = $state(false);
   let createOutputError = $state("");
 

@@ -11,7 +11,7 @@ import { getStorageProvider, StoragePath } from "@ngomten/storage";
 import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@ngomten/shared";
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
-import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@ngomten/template-engine";
+import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, upgradeTemplateKey, upgradeTemplateKeys, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@ngomten/template-engine";
 import { decodeCursor, listContents, parseListFilters, parsePipelineStage } from "$lib/server/content-list";
 import { sourceKeysFromQuery } from "$lib/server/source-keys";
 import { actorDetails, actorOf } from "$lib/server/actor";
@@ -135,8 +135,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const imageMode = imageRequest?.format || String(form.get("imageMode") || "");
     const variantId = String(form.get("variantId") || "classic");
     // A builder design only comes through the plan; the legacy single draft keeps a bank template.
-    const requestedTemplateId = (imageRequest && !isLayerChoice(imageRequest.templateId) ? imageRequest.templateId : "") || String(form.get("imageTemplateId") || "");
-    const imageTemplateId = requestedTemplateId && !isLayerChoice(requestedTemplateId) ? requestedTemplateId : "tmpl_mokultur_white_images";
+    const requestedTemplateId = (imageRequest && !isLayerChoice(imageRequest.templateId) ? imageRequest.templateId : "") || upgradeTemplateKey(String(form.get("imageTemplateId") || ""));
+    const imageTemplateId = requestedTemplateId && !isLayerChoice(requestedTemplateId) ? requestedTemplateId : "tmpl_classic_white_images";
     const isImageBatch = sourceFiles.length > 0 && sourceFiles.every((file) => inferMediaType(file.type, file.name) === "image");
     if (sourceFiles.length > 1 && !isImageBatch) throw error(400, "Beberapa file harus semuanya berupa gambar.");
     const effectiveImageMode = imageMode || (sourceFiles.length > 1 ? "carousel" : "single");
@@ -252,7 +252,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return { status: result.created ? 201 : 200, body: { ...result, outputs: requestedOutputs.map(({ id, type }) => ({ id, type })) } };
   }
 
-  const body = await request.json().catch(() => ({}));
+  const body = upgradeTemplateKeys(await request.json().catch(() => ({})));
 
   // "Mulai dari template": an image template with no source (single image, or a carousel with
   // placeholder pages); the editor fills the rest.

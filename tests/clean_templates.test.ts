@@ -8,7 +8,7 @@ const render = (id: string, content: Record<string, any>, images: Record<string,
 
 describe("Kutipan + Gambar and Judul Foto", () => {
   it("are two 4:5 templates of the clean design, single or carousel, enabled for Mokultur by 0034", () => {
-    expect(CLEAN_TEMPLATES.map((t) => t.id)).toEqual(["tmpl_mokultur_kutipan_gambar", "tmpl_mokultur_judul_foto"]);
+    expect(CLEAN_TEMPLATES.map((t) => t.id)).toEqual(["tmpl_kutipan_gambar", "tmpl_judul_foto"]);
     for (const t of CLEAN_TEMPLATES) {
       expect(imageDesignForTemplate(t.id)).toBe("clean");
       expect(templateRegistry.get(t.slug)?.dimensions).toEqual({ width: 1080, height: 1350 });
@@ -20,24 +20,24 @@ describe("Kutipan + Gambar and Judul Foto", () => {
   });
 
   it("Kutipan: the quote between curly marks with bold phrases, one or two framed pictures", () => {
-    const one = render("tmpl_mokultur_kutipan_gambar", { title: "Kalau **deketnya gampang**, nanti **asingnya juga gampang.**" }, { primary: "/a.jpg" });
+    const one = render("tmpl_kutipan_gambar", { title: "Kalau **deketnya gampang**, nanti **asingnya juga gampang.**" }, { primary: "/a.jpg" });
     expect(one).toContain('<span class="mark">“</span>Kalau <strong>deketnya gampang</strong>');
     expect(one).toContain('<span class="mark mark--close">”</span>');
     expect(one).toContain("font-family:'Plus Jakarta Sans'");
     expect(one).toContain('<div class="pics" style="position:relative">');
-    const two = render("tmpl_mokultur_kutipan_gambar", { title: "“Sudah dikutip”" }, { primary: "/a.jpg", secondary: "/b.jpg" });
+    const two = render("tmpl_kutipan_gambar", { title: "“Sudah dikutip”" }, { primary: "/a.jpg", secondary: "/b.jpg" });
     expect(two).toContain('class="pics pics--two"');
     expect(two).toContain('src="/b.jpg"');
     expect(two).not.toContain('class="mark"');
     // Without a picture the quote stands alone.
-    expect(render("tmpl_mokultur_kutipan_gambar", { title: "Hanya kutipan" })).not.toContain('class="pics');
+    expect(render("tmpl_kutipan_gambar", { title: "Hanya kutipan" })).not.toContain('class="pics');
     // In the editor an empty second picture is an add button, not a frame.
-    const slots = render("tmpl_mokultur_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" }, { imageSlots: true, slideId: "sld_1_1_ab" });
+    const slots = render("tmpl_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" }, { imageSlots: true, slideId: "sld_1_1_ab" });
     expect(slots).toContain("ms-slot-add");
   });
 
   it("Judul Foto: the photo on top, the credit, a lead line and the headline with its highlight word", () => {
-    const html = render("tmpl_mokultur_judul_foto", { title: "Punya Karier **Bagus**", subtitle: "Belajar dari Gye Su-Jeong…", source: "Foto: Instagram/sbsdrama.official" }, { primary: "/a.jpg" });
+    const html = render("tmpl_judul_foto", { title: "Punya Karier **Bagus**", subtitle: "Belajar dari Gye Su-Jeong…", source: "Foto: Instagram/sbsdrama.official" }, { primary: "/a.jpg" });
     expect(html).toContain('class="pic photo pic--top"');
     expect(html).toContain('<p class="credit">Foto: Instagram/sbsdrama.official</p>');
     expect(html).toContain('<p class="lead summary">Belajar dari Gye Su-Jeong…</p>');
@@ -48,23 +48,23 @@ describe("Kutipan + Gambar and Judul Foto", () => {
   it("checks its style and shows its own samples in pickers", () => {
     expect(validateEditorialStyleOverrides({ cleanLayout: "judul-foto" } as any)).toBeNull();
     expect(validateEditorialStyleOverrides({ cleanLayout: "lain" } as any)).toBe("Tata letak tidak dikenal.");
-    expect(templatePreviewSample("tmpl_mokultur_kutipan_gambar", { headline: "x", category: "KULTUR" }).category).toBe("");
-    expect(templatePreviewSample("tmpl_mokultur_judul_foto", { headline: "x" }).headline).toContain("Karier");
+    expect(templatePreviewSample("tmpl_kutipan_gambar", { headline: "x", category: "KULTUR" }).category).toBe("");
+    expect(templatePreviewSample("tmpl_judul_foto", { headline: "x" }).headline).toContain("Karier");
   });
 
   it("draws a page nobody changed without override rules, and no category until one is typed", () => {
-    const html = render("tmpl_mokultur_judul_foto", { title: "Judul", badge: "" }, { primary: "/a.jpg" });
+    const html = render("tmpl_judul_foto", { title: "Judul", badge: "" }, { primary: "/a.jpg" });
     expect(html).not.toContain("!important");
     expect(html).not.toContain('class="tag');
-    const tagged = render("tmpl_mokultur_kutipan_gambar", { title: "Kutipan", badge: "Kata Mereka" });
+    const tagged = render("tmpl_kutipan_gambar", { title: "Kutipan", badge: "Kata Mereka" });
     expect(tagged).toContain('<span class="tag category">Kata Mereka</span>');
     // categoryVisible: false hides it without losing the text.
-    expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x", badge: "Karier" }, images: {}, style: { ...style("tmpl_mokultur_kutipan_gambar"), categoryVisible: false } } as any)).not.toContain('class="tag');
+    expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x", badge: "Karier" }, images: {}, style: { ...style("tmpl_kutipan_gambar"), categoryVisible: false } } as any)).not.toContain('class="tag');
   });
 
   it("lets every text, the category, the logo, the picture and each element's place be changed", () => {
     const changed = renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "Punya **Karier**", subtitle: "Lead", source: "Foto: X", badge: "Karier" }, images: { primary: "/a.jpg" }, logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any,
-      style: { ...style("tmpl_mokultur_judul_foto"),
+      style: { ...style("tmpl_judul_foto"),
         headline: { fontFamily: "georgia", fontSize: 90, fontWeight: 700, color: "#FF0000", textAlign: "center", emphasisColor: "#00FF00", letterSpacing: 0, lineHeight: 1.2 },
         summary: { fontFamily: "space-grotesk", fontSize: 40, color: "#EEEEEE" },
         source: { fontSize: 30, color: "#AAAAAA", textAlign: "left" },
@@ -87,15 +87,15 @@ describe("Kutipan + Gambar and Judul Foto", () => {
     // The text follows the smaller photo up.
     expect(changed).toContain(`top:${+((720 - 240) / 10.8).toFixed(4)}cqw`);
     // "Tanpa logo" is logoVisible: false.
-    expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x" }, images: {}, logoUrl: "/logo.png", style: { ...style("tmpl_mokultur_kutipan_gambar"), logoVisible: false } } as any)).not.toContain('class="logos');
+    expect(renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x" }, images: {}, logoUrl: "/logo.png", style: { ...style("tmpl_kutipan_gambar"), logoVisible: false } } as any)).not.toContain('class="logos');
   });
 
   it("rounds the pictures of both layouts", () => {
-    for (const id of ["tmpl_mokultur_kutipan_gambar", "tmpl_mokultur_judul_foto"]) {
+    for (const id of ["tmpl_kutipan_gambar", "tmpl_judul_foto"]) {
       const html = renderImageSlideHtml({ design: "clean", slideType: "cover", content: { title: "x" }, images: { primary: "/a.jpg" }, style: { ...style(id), mediaRadius: 54 } } as any);
       expect(html).toContain(".pic{border-radius:5cqw}");
     }
-    expect(render("tmpl_mokultur_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" })).not.toContain("border-radius:5cqw");
+    expect(render("tmpl_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" })).not.toContain("border-radius:5cqw");
   });
 
   it("checks the new keys", () => {
@@ -108,7 +108,7 @@ describe("Kutipan + Gambar and Judul Foto", () => {
 });
 
 describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
-  const page = (slideType: string, content: Record<string, any>, images: Record<string, string>, extra: Record<string, any> = {}, id = "tmpl_mokultur_kutipan_gambar") =>
+  const page = (slideType: string, content: Record<string, any>, images: Record<string, string>, extra: Record<string, any> = {}, id = "tmpl_kutipan_gambar") =>
     renderImageSlideHtml({ design: "clean", slideType, content, images, style: style(id), logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any, ...extra } as any);
   const two = { primary: "/a.jpg", secondary: "/b.jpg" };
   const four = { ...two, tertiary: "/c.jpg", quaternary: "/d.jpg" };
@@ -152,7 +152,7 @@ describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
     // An emptied middle picture closes up.
     expect(page("textPhotos", { heading: "x" }, { primary: "/a.jpg", tertiary: "/c.jpg" })).toContain("grid-template-rows:50fr 50fr");
     // Judul Foto keeps its dark page.
-    expect(page("textPhotos", { heading: "x" }, two, {}, "tmpl_mokultur_judul_foto")).toContain('class="clean clean-judul clean-photos"');
+    expect(page("textPhotos", { heading: "x" }, two, {}, "tmpl_judul_foto")).toContain('class="clean clean-judul clean-photos"');
   });
 
   it("draws the split line and its script only in the editor preview", () => {
@@ -172,11 +172,11 @@ describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
   it("zooms a picture from its focus point, and leaves unzoomed pictures as they were", () => {
     expect(page("textPhotos", { heading: "x", cropZoom: 1.5, cropX: 30, cropY: 40 }, two)).toContain('style="object-position:30% 40%;transform:scale(1.5);transform-origin:30% 40%"');
     expect(page("photos", { secondaryCropZoom: 9 }, two)).toContain("transform:scale(2.5)");
-    expect(render("tmpl_mokultur_kutipan_gambar", { title: "x", cropZoom: 1 }, { primary: "/a.jpg" })).not.toContain("transform:scale");
+    expect(render("tmpl_kutipan_gambar", { title: "x", cropZoom: 1 }, { primary: "/a.jpg" })).not.toContain("transform:scale");
   });
 
   it("takes the page's look and text styles, but not Ukuran gambar", () => {
-    const html = page("textPhotos", { heading: "x" }, two, { style: { ...style("tmpl_mokultur_kutipan_gambar"), mediaRadius: 20, mediaBorder: 0, mediaSize: 140, headline: { fontSize: 60 }, elementOffsets: { media: { x: 0, y: 27 } } } });
+    const html = page("textPhotos", { heading: "x" }, two, { style: { ...style("tmpl_kutipan_gambar"), mediaRadius: 20, mediaBorder: 0, mediaSize: 140, headline: { fontSize: 60 }, elementOffsets: { media: { x: 0, y: 27 } } } });
     expect(html).toContain(".pic{border-radius:1.8519cqw}");
     expect(html).toContain(".clean-kutipan .pic{border:0cqw solid #141414}");
     expect(html).toContain(".ptext{font-size:calc(var(--k, 1) * 5.5556cqw)!important}");
@@ -198,7 +198,7 @@ describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
 });
 
 describe("Kutipan + Gambar: Tanda kutip and Produk", () => {
-  const kutipan = style("tmpl_mokultur_kutipan_gambar");
+  const kutipan = style("tmpl_kutipan_gambar");
   const draw = (slideType: string, content: Record<string, any>, images: Record<string, string>, extra: Record<string, any> = {}) =>
     renderImageSlideHtml({ design: "clean", slideType, content, images, style: kutipan, logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any, ...extra } as any);
 
@@ -213,7 +213,7 @@ describe("Kutipan + Gambar: Tanda kutip and Produk", () => {
   });
 
   it("Produk: the photo, the category, the name, a short description and the price line", () => {
-    expect(templateRegistry.get("tmpl_mokultur_kutipan_gambar")?.slideTypes?.product?.name).toBe("Produk");
+    expect(templateRegistry.get("tmpl_kutipan_gambar")?.slideTypes?.product?.name).toBe("Produk");
     expect(slideEditorialCopy("product", { heading: "Figure", body: "Skala 1/7" })).toEqual({ headline: "Figure", summary: "Skala 1/7" });
     const html = draw("product", { heading: "Figure **Ichigo**", body: "Skala 1/7.\nTinggi 28 cm.", productInfo: "Rp 2.450.000", badge: "Merch", source: "Foto: GSC" }, { primary: "/p.jpg" });
     expect(html).toContain('class="clean clean-kutipan clean-product"');
@@ -236,12 +236,12 @@ describe("Kutipan + Gambar: Tanda kutip and Produk", () => {
 });
 
 describe("Kutipan + Gambar event pages", () => {
-  const kutipan = style("tmpl_mokultur_kutipan_gambar");
+  const kutipan = style("tmpl_kutipan_gambar");
   const draw = (slideType: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
     renderImageSlideHtml({ design: "clean", slideType, content, images, style: kutipan, logoUrl: "/logo.png", brand: { highlight: "#F1FF32" } as any, ...extra } as any);
 
   it("are page types of the clean templates; three need their photo", () => {
-    const types = templateRegistry.get("tmpl_mokultur_kutipan_gambar")?.slideTypes || {};
+    const types = templateRegistry.get("tmpl_kutipan_gambar")?.slideTypes || {};
     expect(["eventCover", "eventMoment", "eventStats", "eventSpotlight", "eventRundown"].map((type) => types[type]?.name)).toEqual(["Sampul event", "Momen", "Angka event", "Sorotan", "Rundown"]);
     expect(["eventCover", "eventMoment", "eventSpotlight"].every((type) => cleanPageNeedsPhoto(type))).toBe(true);
     expect(cleanPageNeedsPhoto("eventStats") || cleanPageNeedsPhoto("eventRundown") || cleanPageNeedsPhoto("cover")).toBe(false);
@@ -303,13 +303,13 @@ describe("Kutipan + Gambar event pages", () => {
     expect(photoArrangeOf(undefined, 4, "eventRecap")).toBe("mosaic");
     expect(cleanPhotoGrid(3, "mosaic", 60)).toMatchObject({ axis: "x", tall: true, cells: [{ w: 0.6, h: 1 }, { w: 0.4, h: 0.5 }, { w: 0.4, h: 0.5 }] });
     expect(cleanPageNeedsPhoto("eventRecap")).toBe(true);
-    expect(templateRegistry.get("tmpl_mokultur_kutipan_gambar")?.slideTypes?.eventRecap?.name).toBe("Rekap foto");
+    expect(templateRegistry.get("tmpl_kutipan_gambar")?.slideTypes?.eventRecap?.name).toBe("Rekap foto");
   });
 
   it("takes Tipografi on its own texts and leaves other pages' HTML alone", () => {
     const html = draw("eventCover", { heading: "x", eventDate: "1 Nov" }, { primary: "/e.jpg" }, { style: { ...kutipan, headline: { fontSize: 70 }, summary: { color: "#123456" } } });
     expect(html).toContain(".ename,.etext{font-size:calc(var(--k, 1) * 6.4815cqw)!important}");
     expect(html).toContain(".evalue,.pdesc,.eact{color:#123456!important}");
-    expect(render("tmpl_mokultur_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" })).not.toContain(".ename");
+    expect(render("tmpl_kutipan_gambar", { title: "x" }, { primary: "/a.jpg" })).not.toContain(".ename");
   });
 });

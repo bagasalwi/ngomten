@@ -1,20 +1,20 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
-import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { mediaLayoutCss, mediaLayoutMarkup, pageMediaLayout } from "./media-layouts";
 
-export const MOKULTUR_CINEMA_IMAGES = {
-  ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_cinema_images", slug: "mokultur-cinema-images", name: "Cinema",
+export const CINEMA_IMAGES = {
+  ...CLASSIC_WHITE_IMAGES,
+  id: "tmpl_cinema_images", slug: "cinema-images", name: "Cinema",
   slideTypes: { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES },
 };
-export const MOKULTUR_NOTES_IMAGES = {
-  ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_notes_images", slug: "mokultur-notes-images", name: "Editorial Notes",
+export const NOTES_IMAGES = {
+  ...CLASSIC_WHITE_IMAGES,
+  id: "tmpl_notes_images", slug: "notes-images", name: "Editorial Notes",
   slideTypes: { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES },
 };
 

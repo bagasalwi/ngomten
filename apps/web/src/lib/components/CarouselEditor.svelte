@@ -57,8 +57,8 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, mokulturKitLayoutFor, mokulturKitPageTextDefaults, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@ngomten/template-engine";
-  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@ngomten/template-engine";
+  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, STIKER_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, stikerLayoutFor, stikerPageTextDefaults, stikerTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@ngomten/template-engine";
+  import { brandLabel, BINCANG_FIELD_LABELS, BINCANG_ITEM_PHOTOS, isBincangFotoLayout, isReelsCoverTemplate, bincangHeadlineSize, bincangItemPhoto, bincangLayoutFor, bincangPhotoAspect, bincangTitlePx, BINCANG_LAYOUTS, BINCANG_PAGE_LAYOUTS, BINCANG_TITLE_FONTS, BINCANG_PHOTO_SIZE, type BincangItemPhoto, type BincangLayout } from "@ngomten/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
   const workspaceBrand = useWorkspaceBrand();
@@ -83,7 +83,7 @@
   export let onSaveOutputConfig: (config: any, templateId?: string, outputName?: string) => Promise<void>;
   export let onSaveTemplateDefault: (templateId: string, config: any) => Promise<void>;
 
-  const LIGHT_TEMPLATES = ["tmpl_mokultur_white_images", "tmpl_mokultur_news_new_images", "tmpl_mokultur_fact_card_images"];
+  const LIGHT_TEMPLATES = ["tmpl_classic_white_images", "tmpl_news_new_images", "tmpl_fact_card_images"];
 
   $: assets = data.assets || [];
   $: currentSlides = (data.slides || []).filter((s: any) => s.outputId === output.id).sort((a: any, b: any) => a.position - b.position);
@@ -93,19 +93,19 @@
   $: isSingleImage = design === "single-image";
   $: isQuoteCard = design === "quote-card";
   $: isTweetCard = design === "tweet-card";
-  $: isNgobrolin = design === "ngobrolin";
-  // The Mokultur brand kit: its own field names per layout (mkLayout) and design controls.
-  $: isMokulturKit = design === "mokultur-kit";
-  $: mkLayout = isMokulturKit ? mokulturKitLayoutFor(output?.templateId) : undefined;
-  $: mkFields = mkLayout ? MOKULTUR_KIT_FIELD_LABELS[mkLayout] : undefined;
+  $: isBincang = design === "bincang";
+  // The Stiker kit: its own field names per layout (mkLayout) and design controls.
+  $: isStiker = design === "stiker";
+  $: mkLayout = isStiker ? stikerLayoutFor(output?.templateId) : undefined;
+  $: mkFields = mkLayout ? STIKER_FIELD_LABELS[mkLayout] : undefined;
   // Kutipan + Gambar and Judul Foto: their own field names, a second picture beside the first (Kutipan).
   $: isClean = design === "clean";
   $: cleanLayout = isClean ? cleanLayoutFor(output?.templateId) : undefined;
   $: cleanFields = cleanLayout ? CLEAN_FIELD_LABELS[cleanLayout] : undefined;
   // Their picture pages ("Gambar saja", "Teks + gambar"): pictures sharing the page by a split.
-  // Pages Kutipan + Gambar, Judul Foto, Ngobrolin Kultur and the Mokultur kit add from "Tambah halaman"
+  // Pages Kutipan + Gambar, Judul Foto, Bincang and the Stiker kit add from "Tambah halaman"
   // (extra-page-types.ts), each drawn in its design's own look; the controls below are the same for all.
-  $: extraPages = isClean || isNgobrolin || isMokulturKit;
+  $: extraPages = isClean || isBincang || isStiker;
   $: extraPageType = extraPages && isExtraPageType(currentSlide?.templateSlideType) ? currentSlide.templateSlideType : null;
   $: cleanPhotoPage = extraPages && isCleanPhotoPage(currentSlide?.templateSlideType) ? currentSlide.templateSlideType as CleanPhotoPage : null;
   /** The picture keys a clean picture page fills, in order (an emptied middle one closes up). */
@@ -126,18 +126,18 @@
   }
   /** Kutipan pages that draw their text between curly marks ("Tanda kutip" turns them off). */
   $: cleanQuotePage = ["cover", "textImage"].includes(currentSlide?.templateSlideType)
-    && ((isClean && (ownLookStyle?.cleanLayout || cleanLayout) === "kutipan") || (isNgobrolin && nkLayout === "kutipan"));
+    && ((isClean && (ownLookStyle?.cleanLayout || cleanLayout) === "kutipan") || (isBincang && nkLayout === "kutipan"));
   $: quoteMarksOn = (ownLookStyle ?? { ...(output?.config?.editorialStyle || {}), ...(currentSlide?.styleOverrides || {}) }).quoteMarks !== false;
-  /** The cover's field names: Ngobrolin foto layouts, the Mokultur kit or the clean pair, else the generic ones. */
+  /** The cover's field names: Bincang foto layouts, the Stiker kit or the clean pair, else the generic ones. */
   $: coverFields = nkFields || mkFields || cleanFields;
-  /** Designs with their own field names (no "Tipografi judul" for Ngobrolin, which sizes its titles itself). */
-  $: ownTitleType = isNgobrolin || isMokulturKit || isClean;
+  /** Designs with their own field names (no "Tipografi judul" for Bincang, which sizes its titles itself). */
+  $: ownTitleType = isBincang || isStiker || isClean;
   /**
-   * The Mokultur kit and the clean pair draw their own look but let everything be changed: their
+   * The Stiker kit and the clean pair draw their own look but let everything be changed: their
    * controls work on the page style as stored (the template's editorialStyle under the page's own
    * keys), not on resolveEditorialStyles' generic defaults, and start from the design's own values.
    */
-  $: ownLookCustom = isMokulturKit || isClean;
+  $: ownLookCustom = isStiker || isClean;
   $: ownLookStyle = ownLookCustom && output && currentSlide ? (() => {
     const { editorialStyle: _nested, ...page } = { ...(output.config?.editorialStyle || {}), ...(currentSlide.styleOverrides || {}), ...(currentSlide.styleOverrides?.editorialStyle || {}) };
     // A plain copy: nested parts (headline…) of reactive page data cannot be structured-cloned on save.
@@ -145,15 +145,15 @@
   })() : null;
   $: ownLookDefaults = ownLookStyle
     ? isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined, currentSlide?.templateSlideType)
-      : extraPageType ? mokulturKitPageTextDefaults(ownLookStyle, mkLayout || "berita", extraPageType)
-      : mokulturKitTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
+      : extraPageType ? stikerPageTextDefaults(ownLookStyle, mkLayout || "berita", extraPageType)
+      : stikerTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
     : null;
   /** The style the design controls edit: the stored page style for the kit and clean designs. */
   $: pageControls = ownLookStyle || currentEditorialControls;
-  // Ngobrolin's Figma photo templates: their own field names, photo frames and item arrangements.
-  // A page may take another Ngobrolin layout than its carousel (styleOverrides.nkLayout).
-  $: nkOutputLayout = isNgobrolin ? ngobrolinLayoutFor(output?.templateId) : undefined;
-  $: nkLayout = isNgobrolin ? ((NGOBROLIN_LAYOUTS as readonly string[]).includes(currentSlide?.styleOverrides?.nkLayout) ? currentSlide.styleOverrides.nkLayout as NgobrolinLayout : nkOutputLayout) : undefined;
+  // Bincang's Figma photo templates: their own field names, photo frames and item arrangements.
+  // A page may take another Bincang layout than its carousel (styleOverrides.nkLayout).
+  $: nkOutputLayout = isBincang ? bincangLayoutFor(output?.templateId) : undefined;
+  $: nkLayout = isBincang ? ((BINCANG_LAYOUTS as readonly string[]).includes(currentSlide?.styleOverrides?.nkLayout) ? currentSlide.styleOverrides.nkLayout as BincangLayout : nkOutputLayout) : undefined;
   /** A carousel page drawn as a single post (Kabar, Fakta…): its heading/body are that post's title and second text. */
   $: nkSinglePage = Boolean(nkLayout && !["carousel", "carousel-foto"].includes(nkLayout) && currentSlide?.templateSlideType === "textImage");
   $: nkNumbered = Boolean(nkLayout && ["carousel", "carousel-foto"].includes(nkLayout) && currentSlide?.templateSlideType === "textImage");
@@ -166,9 +166,9 @@
     for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key];
     void handleUpdateSlideStyle(next);
   }
-  $: nkFoto = isNgobrolinFotoLayout(nkLayout) ? nkLayout : null;
-  $: nkFields = nkFoto ? NGOBROLIN_FIELD_LABELS[nkFoto] : undefined;
-  $: nkItemPhoto = nkFoto === "carousel-foto" && currentSlide?.templateSlideType === "textImage" ? ngobrolinItemPhoto(currentSlide.content?.nkPhoto, slideIndex + 1) : undefined;
+  $: nkFoto = isBincangFotoLayout(nkLayout) ? nkLayout : null;
+  $: nkFields = nkFoto ? BINCANG_FIELD_LABELS[nkFoto] : undefined;
+  $: nkItemPhoto = nkFoto === "carousel-foto" && currentSlide?.templateSlideType === "textImage" ? bincangItemPhoto(currentSlide.content?.nkPhoto, slideIndex + 1) : undefined;
   // Template builder design: its copy of the document lives in the output config.
   $: isLayers = design === "layers";
   // Tata letak: a change to this content's own copy of the design shows at once (the draft) and is
@@ -234,7 +234,7 @@
   }
   // Ranking List: one image whose rows live in the cover content (no extra pages), 4:5 or 9:16.
   $: isRanking = design === "ranking-list";
-  $: isComposition = output?.templateId === "tmpl_mokultur_news_new_images" || isRanking;
+  $: isComposition = output?.templateId === "tmpl_news_new_images" || isRanking;
   $: rankingStyle = isRanking && currentSlide ? mergeSlideStyle(output?.config, currentSlide.styleOverrides) : {};
   $: rankingFormat = RANKING_FORMATS[resolveRankingStyle(rankingStyle).format];
   $: templateSize = templateRegistry.get(output?.templateId || "")?.dimensions;
@@ -322,14 +322,14 @@
         ...(nkTitleSize ? { headline: { ...resolveEditorialStyles({ ...(output.config?.editorialStyle || {}), ...(currentSlide.styleOverrides || {}) }, design || "classic").headline, fontSize: nkTitleSize.value, autoFit: nkTitleSize.auto } } : {}),
       }
     : {};
-  // Ngobrolin draws its own titles: the size is the page's (headline.fontSize) or the frame's, and
+  // Bincang draws its own titles: the size is the page's (headline.fontSize) or the frame's, and
   // palette or logo changes must not save another design's default size with the page.
-  $: nkTitleDefault = isNgobrolin && nkLayout && currentSlide ? ngobrolinHeadlineSize(nkLayout, currentSlide.templateSlideType, nkItemPhoto) : 0;
+  $: nkTitleDefault = isBincang && nkLayout && currentSlide ? bincangHeadlineSize(nkLayout, currentSlide.templateSlideType, nkItemPhoto) : 0;
   $: nkTitleStyle = { ...(output?.config?.editorialStyle?.headline || {}), ...(currentSlide?.styleOverrides?.headline || {}) };
-  $: nkTitleSize = nkTitleDefault ? { value: ngobrolinTitlePx({ headline: nkTitleStyle }, nkTitleDefault), min: Math.round(nkTitleDefault * 0.5), max: Math.round(nkTitleDefault * 1.5), auto: nkTitleStyle.autoFit !== false } : undefined;
+  $: nkTitleSize = nkTitleDefault ? { value: bincangTitlePx({ headline: nkTitleStyle }, nkTitleDefault), min: Math.round(nkTitleDefault * 0.5), max: Math.round(nkTitleDefault * 1.5), auto: nkTitleStyle.autoFit !== false } : undefined;
   // Every other design: the title's size is up front too (it was a px field under Opsi lanjutan,
   // where it stays for exact values). The page's headline style over the design's own defaults.
-  $: plainTitle = design && !isNgobrolin && !isLayers && currentSlide ? { ...((ownLookDefaults as any)?.headline || {}), ...((pageControls as any)?.headline || {}) } : null;
+  $: plainTitle = design && !isBincang && !isLayers && currentSlide ? { ...((ownLookDefaults as any)?.headline || {}), ...((pageControls as any)?.headline || {}) } : null;
   $: titleSize = nkTitleSize ?? (plainTitle && Number(plainTitle.fontSize) > 0
     ? { value: Math.round(Number(plainTitle.fontSize)), min: 24, max: 140, step: 2, auto: plainTitle.autoFit !== false }
     : undefined);
@@ -610,7 +610,7 @@
     return { headline: input.headline, category: input.category, source: input.source, subtitle: input.summary, ...extras };
   }
   function editorialInput(slide: any) {
-    // Slide position for designs that number their slides (Ngobrolin carousel: "2/5", "01").
+    // Slide position for designs that number their slides (Bincang carousel: "2/5", "01").
     const index = currentSlides.findIndex((item: any) => item.id === slide.id);
     return { ...editorialInputFor(design!, slide, previewOutput, assets), slideNumber: index + 1, slideCount: currentSlides.length };
   }
@@ -746,7 +746,7 @@
   let addingSlide = false;
   // Only the layouts the template knows, as the server checks them (contentEngine.addSlide): a
   // template with a cover only (Tweet, Kartu Fakta) offers no page to add.
-  $: templateSlideTypes = templateRegistry.get(output?.templateId || "mokultur-editorial-v1")?.slideTypes || {};
+  $: templateSlideTypes = templateRegistry.get(output?.templateId || "editorial-v1")?.slideTypes || {};
   $: addSlideLayouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && layout.type in templateSlideTypes);
   $: canAddPage = !singlePage && (isLayers ? layerPages.length > 0 : addSlideLayouts.length > 0);
   // One page and no way to add another (Kutipan, Tweet, Kartu Fakta, Ranking List, a single image):
@@ -786,7 +786,7 @@
   }
 
   /**
-   * What a new Mokultur kit page takes from the open one: theme, rubrik, logo, emphasis, corners, the
+   * What a new Stiker kit page takes from the open one: theme, rubrik, logo, emphasis, corners, the
    * rubrik tag as styled, and each text's font and emphasis (not its size or colour: a Berita cover's
    * white title on a photo would vanish on a kertas page).
    */
@@ -805,7 +805,7 @@
   /** The page style a page added after the open one starts with (null: none, the template's look). */
   function newPageLook(styleOverrides: Record<string, any> | undefined): Record<string, any> | null {
     if (!styleOverrides) return null;
-    return isClean ? lookForOtherPage(styleOverrides) : isMokulturKit ? kitLookForNewPage(styleOverrides) : null;
+    return isClean ? lookForOtherPage(styleOverrides) : isStiker ? kitLookForNewPage(styleOverrides) : null;
   }
   async function handleAddSlide(slideType: string) {
     const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);
@@ -822,7 +822,7 @@
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Halaman belum bisa ditambahkan. Coba lagi.");
       const { slide } = await res.json();
       // Kutipan + Gambar and Judul Foto: the new page starts with the open page's look (logo, colours,
-      // frames, corners), without its title size and element positions. The Mokultur kit: its page
+      // frames, corners), without its title size and element positions. The Stiker kit: its page
       // choices and fonts (kitLookForNewPage), since its text sizes and colours suit one kind of page.
       const look = newPageLook(currentSlide?.styleOverrides);
       if (look && Object.keys(look).length) await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
@@ -1217,12 +1217,12 @@
     const photo = currentLayerPage?.layers.find((l) => l.type === "image" && !l.hidden && l.media === key);
     if (photo) return photo.w / photo.h;
     if (cleanPhotoPage) {
-      // The picture's cell in the page's grid (an empty slot takes the next cell); Ngobrolin's pictures run
-      // full bleed, the Mokultur kit's fill the page under its logo (mokultur-kit-pages.ts).
+      // The picture's cell in the page's grid (an empty slot takes the next cell); Bincang's pictures run
+      // full bleed, the Stiker kit's fill the page under its logo (stiker-pages.ts).
       const titled = Boolean(String(currentSlide?.content?.heading || "").trim());
-      const area = isNgobrolin
+      const area = isBincang
         ? { width: cleanPhotoPage === "textPhotos" ? 920 : 1080, height: cleanPhotoPage === "photos" || (cleanPhotoPage === "eventRecap" && !titled) ? 1440 : 1000 }
-        : isMokulturKit ? { width: 910, height: cleanPhotoPage === "photos" || !titled ? 1040 : cleanPhotoPage === "eventRecap" ? 900 : 940 }
+        : isStiker ? { width: 910, height: cleanPhotoPage === "photos" || !titled ? 1040 : cleanPhotoPage === "eventRecap" ? 900 : 940 }
         : cleanPhotoArea(cleanPhotoPage);
       const at = cleanPhotoFilled.indexOf(key as (typeof CLEAN_PHOTO_KEYS)[number]);
       const count = at < 0 ? Math.min(cleanPhotoFilled.length + 1, CLEAN_PHOTO_LIMIT[cleanPhotoPage]) : cleanPhotoCount;
@@ -1230,12 +1230,12 @@
       return cell ? (area.width * cell.w) / (area.height * cell.h) : 4 / 5;
     }
     // "Produk" and the event pages: the photo over the texts, full bleed or beside them (export px).
-    if (cleanProductPage) return isNgobrolin ? 1080 / 900 : isMokulturKit ? 910 / 680 : 908 / 700;
-    if (cleanEventPage === "eventCover") return isNgobrolin || isMokulturKit ? 1080 / 1440 : 908 / 640;
-    if (cleanEventPage === "eventMoment") return isNgobrolin ? 1080 / 900 : isMokulturKit ? 920 / 700 : 908 / 760;
-    // Sorotan: Ngobrolin's speech bubble (its body, without the tail), the kit's and Kutipan's portrait column.
-    if (cleanEventPage === "eventSpotlight") return isNgobrolin ? 760 / 570 : isMokulturKit ? 448 / 1040 : 486 / 1000;
-    if (nkFoto) return ngobrolinPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
+    if (cleanProductPage) return isBincang ? 1080 / 900 : isStiker ? 910 / 680 : 908 / 700;
+    if (cleanEventPage === "eventCover") return isBincang || isStiker ? 1080 / 1440 : 908 / 640;
+    if (cleanEventPage === "eventMoment") return isBincang ? 1080 / 900 : isStiker ? 920 / 700 : 908 / 760;
+    // Sorotan: Bincang's speech bubble (its body, without the tail), the kit's and Kutipan's portrait column.
+    if (cleanEventPage === "eventSpotlight") return isBincang ? 760 / 570 : isStiker ? 448 / 1040 : 486 / 1000;
+    if (nkFoto) return bincangPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
     const type = currentSlide?.templateSlideType;
     if (type === "fullImage") return 4 / 5;
     if (type === "twoImage") return 982 / 430;
@@ -1257,8 +1257,8 @@
     textOnly: [], closing: [],
   };
   // Older Editorial V1 quote/closing slides keep the design's own photo; gallery pages are marked pageLayout.
-  // The Mokultur kit's claim card and CTA page draw no photo.
-  $: pagePhotos = currentSlide && isMokulturKit && ["quote", "closing"].includes(currentSlide.templateSlideType) ? []
+  // The Stiker kit's claim card and CTA page draw no photo.
+  $: pagePhotos = currentSlide && isStiker && ["quote", "closing"].includes(currentSlide.templateSlideType) ? []
     : currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
     ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
   // Builder designs: one slot per image their photo layers show.
@@ -1266,7 +1266,7 @@
     .map((key) => ({ key, label: key === "image" ? "Foto utama" : key === "secondaryImage" ? "Foto kedua" : "Foto ketiga", removable: key !== "image" })) : null;
   // Builder designs: the design's own texts this page asks for (a list's rows, a date, a label).
   $: layerExtraFields = layerDoc && currentSlide ? layerDocExtraFields(layerDoc, currentSlide.content?.layerPage) : [];
-  // Ngobrolin foto: Dulu vs sekarang and the two-photo item take a second photo.
+  // Bincang foto: Dulu vs sekarang and the two-photo item take a second photo.
   $: nkSlotDefs = !nkFoto || !currentSlide || extraPageType ? null
     : nkFoto === "dulu-sekarang" ? [{ key: "image", label: "Foto dulu (atas)" }, { key: "secondaryImage", label: "Foto sekarang (bawah)" }]
     : nkItemPhoto === "dua" ? [{ key: "image", label: "Foto kiri" }, { key: "secondaryImage", label: "Foto kanan" }]
@@ -1284,7 +1284,7 @@
   $: mediaSlots = mediaSlotDefs.map((slot): MediaSlot => {
     const keys = cropKeys(slot.key);
     return { ...slot, url: imageUrlOf(currentSlide?.content?.[slot.key], assets), x: Number(currentSlide?.content?.[keys.x] ?? 50), y: Number(currentSlide?.content?.[keys.y] ?? 50), aspect: slotAspect(slot.key),
-      // The clean design (and the extra pages in Ngobrolin) zoom each picture from its focus point.
+      // The clean design (and the extra pages in Bincang) zoom each picture from its focus point.
       ...(isClean || extraPageType ? { zoom: Number(currentSlide?.content?.[keys.zoom] ?? 1) || 1 } : {}) };
   });
   function setSlideContent(patch: Record<string, unknown>) {
@@ -1409,7 +1409,7 @@
   }
   /**
    * "Tanda kutip" on a Kutipan page: the clean design saves it like its other controls (the stored page
-   * style); Ngobrolin with its page's own keys. Both on a plain copy (reactive nested parts cannot be cloned).
+   * style); Bincang with its page's own keys. Both on a plain copy (reactive nested parts cannot be cloned).
    */
   function setQuoteMarks(on: boolean) {
     const base = ownLookCustom ? pageControls : JSON.parse(JSON.stringify(currentSlide?.styleOverrides || {}));
@@ -1834,7 +1834,7 @@
             <!-- The title card's "Opsi lanjutan": the headline typography of this page. -->
             {#snippet titleAdvanced()}
               <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false} showHeadlineSize={!titleSize}
-                showEmphasis={ownLookCustom || output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
+                showEmphasis={ownLookCustom || output?.templateId === "tmpl_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
                 baseStyles={ownLookDefaults || {}}
                 value={pageControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             {/snippet}
@@ -1866,7 +1866,7 @@
               />
               <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
               {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={quoteMarksOn} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
-              {#if output?.templateId === "tmpl_mokultur_fact_card_images"}
+              {#if output?.templateId === "tmpl_fact_card_images"}
                 <label for="fact-rows" class="ins-label" data-task="teks">Fakta singkat
                   <textarea id="fact-rows" rows="4" value={currentSlide.content.facts || ""} on:input={(event) => updateSlideField("facts", event.currentTarget.value)} placeholder={"Judul: Edge of Tomorrow\nSutradara: Doug Liman\nTayang: Netflix"} class="{ui.textarea}"></textarea>
                   <span class="text-muted-foreground text-xs">Satu baris per fakta, format Label: Isi. Maksimal 4 baris tampil.</span>
@@ -1889,14 +1889,14 @@
                   <input id="slide-field-4b" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields?.badgePlaceholder || ""} class="{ui.input}" />
                 </label>
               {/if}
-              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : isMokulturKit ? "Nama item atau poin" : "Judul halaman"} rows={2} maxLength={160}
+              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : isStiker ? "Nama item atau poin" : "Judul halaman"} rows={2} maxLength={160}
                 ideas={nkSinglePage ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
               {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={quoteMarksOn} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
-              <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : isMokulturKit ? "Isi (maks. 3 baris)" : "Isi"}
+              <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : isStiker ? "Isi (maks. 3 baris)" : "Isi"}
                 <textarea id="slide-field-5" rows="5" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
               </label>
             {:else if currentSlide.templateSlideType === "fullImage"}
@@ -1921,21 +1921,21 @@
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
                 value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
-              <!-- The Mokultur kit's claim card shows only the quote and one line under it. -->
-              {#if nkFoto !== "carousel-foto" && !isMokulturKit}
+              <!-- The Stiker kit's claim card shows only the quote and one line under it. -->
+              {#if nkFoto !== "carousel-foto" && !isStiker}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
                 <input id="slide-field-8" type="text" value={currentSlide.content.author || ""} on:input={(event) => updateSlideField("author", event.currentTarget.value)} class="{ui.input}" />
               </label>
               {/if}
-              <label for="slide-field-9" class="ins-label" data-task="teks">{nkFoto === "carousel-foto" ? "Pembuka" : isMokulturKit ? "Pembicara / konteks (opsional)" : "Konteks / judul karya"}
+              <label for="slide-field-9" class="ins-label" data-task="teks">{nkFoto === "carousel-foto" ? "Pembuka" : isStiker ? "Pembicara / konteks (opsional)" : "Konteks / judul karya"}
                 <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} placeholder={nkFoto === "carousel-foto" ? "Tahukah kamu?" : ""} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
-              <TitleField id="slide-field-10" label={isMokulturKit ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
+              <TitleField id="slide-field-10" label={isStiker ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
                 value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
-                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isMokulturKit ? "Follow @mokultur" : isNgobrolin ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
+                <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isStiker ? "Follow @akunanda" : isBincang ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "textPhotos" || currentSlide.templateSlideType === "eventRecap"}
               <label for="slide-photos-badge" class="ins-label" data-task="kategori">{currentSlide.templateSlideType === "eventRecap" ? "Label (opsional)" : "Kategori (opsional)"}
@@ -1944,7 +1944,7 @@
               <TitleField id="slide-photos-text" label={currentSlide.templateSlideType === "eventRecap" ? "Judul (opsional)" : "Teks di atas gambar"} rows={currentSlide.templateSlideType === "eventRecap" ? 2 : 3} maxLength={currentSlide.templateSlideType === "eventRecap" ? 110 : 220}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint={currentSlide.templateSlideType === "eventRecap" ? "Contoh: Malam terakhir **Kultur Fest**. Kosongkan supaya fotonya lebih besar; kredit fotografer di Sumber." : "Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."}
-                advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
             {:else if cleanEventPage}
               {#if cleanEventPage === "eventMoment"}
                 <label for="slide-event-label" class="ins-label" data-task="kategori">Label momen
@@ -1954,7 +1954,7 @@
                 <TitleField id="slide-event-text" label="Cerita momen" rows={3} maxLength={200}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                   emphasis="huruf tebal" hint="Satu atau dua kalimat. Tulis **kata** untuk menebalkan."
-                  advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                  advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               {:else}
                 <label for="slide-event-badge" class="ins-label" data-task="kategori">{cleanEventPage === "eventCover" ? "Label di foto" : "Label (opsional)"}
                   <input id="slide-event-badge" type="text" maxlength="40" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={cleanEventPage === "eventCover" ? "Liputan" : cleanEventPage === "eventSpotlight" ? "Cosplayer" : "Hari 1"} class="{ui.input}" />
@@ -1963,7 +1963,7 @@
                 <TitleField id="slide-event-name" label={cleanEventPage === "eventCover" ? "Nama event" : cleanEventPage === "eventSpotlight" ? "Nama" : "Judul"} rows={2} maxLength={cleanEventPage === "eventSpotlight" ? 60 : 110}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                   emphasis="huruf tebal" hint={cleanEventPage === "eventCover" ? "Contoh: Kultur Fest 2026: **Tiga Hari** Penuh Cosplay." : cleanEventPage === "eventStats" ? "Contoh: Hari pertama dalam **angka**." : cleanEventPage === "eventRundown" ? "Contoh: Rundown **Minggu**." : "Nama panggung atau nama asli."}
-                  advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                  advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
                 {#if cleanEventPage === "eventCover"}
                   <label for="slide-event-date" class="ins-label" data-task="teks">Tanggal
                     <input id="slide-event-date" type="text" maxlength="60" value={currentSlide.content.eventDate || ""} on:input={(event) => updateSlideField("eventDate", event.currentTarget.value)} placeholder="1–3 November 2026" class="{ui.input}" />
@@ -2010,7 +2010,7 @@
               <TitleField id="slide-product-name" label="Nama produk" rows={2} maxLength={90}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint="Contoh: Figure Ichigo Kurosaki 1/7."
-                advanced={design && !isNgobrolin ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
               <label for="slide-product-desc" class="ins-label" data-task="teks">Deskripsi singkat
                 <textarea id="slide-product-desc" rows="3" maxlength="240" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder="Satu atau dua kalimat: ukuran, bahan, isi paket." class="{ui.textarea}"></textarea>
                 <span class="text-muted-foreground text-xs">Makin panjang deskripsinya, makin kecil fotonya.</span>
@@ -2038,15 +2038,15 @@
             {/if}
           </section>
 
-          {#if isNgobrolin}
-            <!-- Ngobrolin: this page's own layout, number, extra paragraph and title face. -->
+          {#if isBincang}
+            <!-- Bincang: this page's own layout, number, extra paragraph and title face. -->
             <section class="ins-section" data-task="teks">
               <div class="ins-heading"><h3>Halaman ini</h3></div>
               {#if currentImageMode === "carousel" && !extraPageType}
                 <label for="nk-page-layout" class="ins-label">Desain halaman
                   <select id="nk-page-layout" class={ui.select} value={currentSlide.styleOverrides?.nkLayout || ""} on:change={(event) => setPageStyle({ nkLayout: event.currentTarget.value || undefined })}>
                     <option value="">Ikuti carousel</option>
-                    {#each NGOBROLIN_PAGE_LAYOUTS as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+                    {#each BINCANG_PAGE_LAYOUTS as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
                   </select>
                   <span class="text-muted-foreground text-xs">Campur desain dalam satu carousel: halaman ini memakai susunan template lain, teksnya tetap.</span>
                 </label>
@@ -2063,7 +2063,7 @@
               {/if}
               <label for="nk-title-font" class="ins-label">Font judul
                 <select id="nk-title-font" class={ui.select} value={currentSlide.styleOverrides?.nkTitleFont || "auto"} on:change={(event) => setPageStyle({ nkTitleFont: event.currentTarget.value === "auto" ? undefined : event.currentTarget.value })}>
-                  {#each Object.entries(NGOBROLIN_TITLE_FONTS) as [id, name] (id)}<option value={id}>{name}</option>{/each}
+                  {#each Object.entries(BINCANG_TITLE_FONTS) as [id, name] (id)}<option value={id}>{name}</option>{/each}
                 </select>
               </label>
             </section>
@@ -2155,8 +2155,8 @@
                 <div class="ins-label">
                   <span id="nk-item-photo">Susunan gambar</span>
                   <div class="seg" role="group" aria-labelledby="nk-item-photo">
-                    {#each Object.entries(NGOBROLIN_ITEM_PHOTOS) as [id, name] (id)}
-                      <button type="button" aria-pressed={nkItemPhoto === id} on:click={() => setSlideContent({ nkPhoto: id as NgobrolinItemPhoto })}>{name}</button>
+                    {#each Object.entries(BINCANG_ITEM_PHOTOS) as [id, name] (id)}
+                      <button type="button" aria-pressed={nkItemPhoto === id} on:click={() => setSlideContent({ nkPhoto: id as BincangItemPhoto })}>{name}</button>
                     {/each}
                   </div>
                 </div>
@@ -2164,7 +2164,7 @@
               {#if nkPhotoSized}
                 <label class="ins-label">
                   <span class="ins-label-row"><span>Ukuran foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}%</span></span>
-                  <input type="range" class={ui.range} aria-label="Ukuran foto" min={NGOBROLIN_PHOTO_SIZE.min} max={NGOBROLIN_PHOTO_SIZE.max} step="5" value={Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}
+                  <input type="range" class={ui.range} aria-label="Ukuran foto" min={BINCANG_PHOTO_SIZE.min} max={BINCANG_PHOTO_SIZE.max} step="5" value={Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}
                     on:change={(event) => setPageStyle({ nkPhotoSize: Number(event.currentTarget.value) === 100 ? undefined : Number(event.currentTarget.value) })} />
                   <span class="text-muted-foreground text-xs">Foto lebih tinggi atau lebih pendek; teks di bawahnya ikut bergeser.</span>
                 </label>
@@ -2196,14 +2196,14 @@
                 onFocus={focusSlot}
                 onLayout={(layout) => setSlideContent({ mediaLayout: layout })}
                 onCirclePosition={(position) => setSlideContent({ circlePosition: position })}
-                onFit={currentSlide.templateSlideType === "fullImage" || isLayers || isNgobrolin ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
-                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom || isNgobrolin || isQuoteCard || isTweetCard ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
+                onFit={currentSlide.templateSlideType === "fullImage" || isLayers || isBincang ? undefined : (fit) => handleUpdateSlideStyle({ ...pageControls, mediaFit: fit })}
+                onRadius={currentSlide.templateSlideType === "fullImage" || isLayers || ownLookCustom || isBincang || isQuoteCard || isTweetCard ? undefined : (radius) => handleUpdateSlideStyle({ ...pageControls, mediaRadius: radius })} />
             {/if}
           </section>
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} ngobrolin={isNgobrolin} ngobrolinLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} mokulturKit={isMokulturKit} mokulturLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage || cleanEventPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} bincang={isBincang} bincangLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} stiker={isStiker} stikerLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage || cleanEventPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}
@@ -2264,18 +2264,18 @@
             </button>
           {/if}
         </section>
-        {:else if !isNgobrolin}
-        <!-- Ngobrolin draws from its own keys only (palette, logo, label, title font, photo size): none of these controls reach it. -->
+        {:else if !isBincang}
+        <!-- Bincang draws from its own keys only (palette, logo, label, title font, photo size): none of these controls reach it. -->
         <section class="ins-section" data-slot-active={activeSlotKey || undefined}>
           <EditorialStyleControls
-            showEmphasis={output?.templateId === "tmpl_mokultur_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
+            showEmphasis={output?.templateId === "tmpl_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
             showDecorations={true}
             showHeadline={!design}
             value={currentEditorialControls}
             source={currentSlide.content.source || ""}
             showSourceInput={false}
             showCategory={currentSlide.templateSlideType !== "fullImage" && !isQuoteCard && !isTweetCard}
-            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_mokultur_fact_card_images" && !isQuoteCard && !isTweetCard}
+            showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_fact_card_images" && !isQuoteCard && !isTweetCard}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
             classicHeader={design === "classic" && currentSlide.templateSlideType !== "fullImage"}
             showLogoPosition={!isQuoteCard && !isTweetCard}

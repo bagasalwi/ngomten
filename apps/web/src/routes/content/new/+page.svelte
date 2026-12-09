@@ -94,7 +94,7 @@
   let previewUrls = $state<string[]>([]);
   let imageMode = $state<"single" | "carousel">("single");
   const variantId = "classic";
-  let imageTemplateId = $state("tmpl_mokultur_white_images");
+  let imageTemplateId = $state("tmpl_classic_white_images");
   let isSubmitting = $state(false);
   /** Percent of the files sent (null when nothing is being sent). */
   let uploadPercent = $state<number | null>(null);
@@ -104,7 +104,7 @@
   let errorMessage = $state("");
   /** The last attempt broke off on the connection: "Coba lagi" continues it (sent pieces stay on the server). */
   let canRetry = $state(false);
-  const newsNewTemplateId = "tmpl_mokultur_news_new_images";
+  const newsNewTemplateId = "tmpl_news_new_images";
 
   // "Buat juga": the outputs this source starts with. Untouched, it is exactly the single default output.
   // A web article link (not a post or video) is read by Bedah and starts as a carousel.
@@ -159,7 +159,7 @@
     if (nextImageMode === "single" || nextImageMode === "carousel") imageMode = nextImageMode;
     const template = IMAGE_DESIGNS.find((item) => item.id === params.get("template") && item.allowedModes.includes(imageMode));
     if (template) imageTemplateId = template.id;
-    else if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
+    else if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_classic_white_images";
   }
 
   async function startFromTemplate() {
@@ -188,7 +188,7 @@
     sourceFiles = Array.from((event.currentTarget as HTMLInputElement).files || []);
     previewUrls = sourceFiles.filter((file) => file.type.startsWith("image/")).map((file) => URL.createObjectURL(file));
     if (sourceFiles.length > 3 || (sourceFiles.length > 1 && imageTemplateId !== newsNewTemplateId)) imageMode = "carousel";
-    if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_mokultur_white_images";
+    if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_classic_white_images";
   }
 
   onMount(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)));
@@ -346,7 +346,7 @@
                   {#if "doc" in template && template.doc}
                     <LayerTemplatePreview doc={template.doc} />
                   {:else}
-                    <ScaledPreview baseWidth={240} ratio={template.design === "ngobrolin" || template.design === "mokultur-kit" ? `1080 / ${easyStyle(template.id).height || 1440}` : "4 / 5"}><EditorialPreview input={{ design: template.design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya" }), style: easyStyle(template.id) }} /></ScaledPreview>
+                    <ScaledPreview baseWidth={240} ratio={template.design === "bincang" || template.design === "stiker" ? `1080 / ${easyStyle(template.id).height || 1440}` : "4 / 5"}><EditorialPreview input={{ design: template.design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya" }), style: easyStyle(template.id) }} /></ScaledPreview>
                   {/if}
                 </span>
                 <strong class="block truncate text-xs font-semibold">{template.name}</strong>

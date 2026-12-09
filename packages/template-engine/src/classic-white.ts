@@ -18,9 +18,9 @@ export function getClassicWhiteVariant(id?: string) {
   return CLASSIC_WHITE_VARIANTS.find((variant) => variant.id === id) ?? CLASSIC_WHITE_VARIANTS[0];
 }
 
-export const MOKULTUR_WHITE_IMAGES: TemplateDefinition = {
-  id: "tmpl_mokultur_white_images",
-  slug: "mokultur-white-images",
+export const CLASSIC_WHITE_IMAGES: TemplateDefinition = {
+  id: "tmpl_classic_white_images",
+  slug: "classic-white-images",
   name: "Classic White (Images)",
   type: "carousel",
   renderer: "html",
@@ -67,7 +67,7 @@ export const MOKULTUR_WHITE_IMAGES: TemplateDefinition = {
 };
 
 /** Cover, text + photo and full image: the pages every image design shares. */
-export const IMAGE_BASE_SLIDE_TYPES = MOKULTUR_WHITE_IMAGES.slideTypes!;
+export const IMAGE_BASE_SLIDE_TYPES = CLASSIC_WHITE_IMAGES.slideTypes!;
 
 const asset = (key: string, label: string, required = false) => ({ key, label, type: "asset" as const, ...(required ? { required: true } : {}) });
 /** The extra page layouts (see classic-layouts.ts): Classic White, Spotlight, Cinema, Notes and News Poster. */
@@ -80,10 +80,10 @@ export const CLASSIC_PAGE_SLIDE_TYPES: NonNullable<TemplateDefinition["slideType
   closing: { type: "closing", name: "Penutup", description: "Logo, a call to action and the handle.", defaultContent: { cta: "Ikuti untuk kabar berikutnya", handle: "" }, fields: [{ key: "cta", label: "Call to action", type: "text" }, { key: "handle", label: "Handle", type: "text" }] },
 };
 
-export const MOKULTUR_SPOTLIGHT_IMAGES: TemplateDefinition = {
-  ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_spotlight_images",
-  slug: "mokultur-spotlight-images",
+export const SPOTLIGHT_IMAGES: TemplateDefinition = {
+  ...CLASSIC_WHITE_IMAGES,
+  id: "tmpl_spotlight_images",
+  slug: "spotlight-images",
   name: "Pop Culture Spotlight (Images)",
   slideTypes: { ...Object.fromEntries(Object.entries(IMAGE_BASE_SLIDE_TYPES).map(([key, value]) => [key, {
     ...value,
@@ -92,4 +92,4 @@ export const MOKULTUR_SPOTLIGHT_IMAGES: TemplateDefinition = {
 };
 
 // The templates that spread Classic White set their own slideTypes; this replaces only Classic White's list.
-MOKULTUR_WHITE_IMAGES.slideTypes = { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES };
+CLASSIC_WHITE_IMAGES.slideTypes = { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES };

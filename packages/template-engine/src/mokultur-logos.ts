@@ -1,4 +1,4 @@
-// The Mokultur brand kit's own logo files (assets/Logo, exported 24 Oct 2026), as data URIs so
+// The Mokultur logo files the Stiker kit draws by default (assets/Logo, exported 24 Oct 2026), as data URIs so
 // preview and both exporters draw them without a request. Never redrawn: the kit says to use the files.
 // Both are 970.06 × 416.22 (the wordmark tilted −5.4° with the "Be The Cultured!" tag).
 /** Utama: kuning wordmark with tinta line and shadow, kertas tag (the default). */

@@ -25,7 +25,7 @@ import { isDisposableDatabase, databaseName } from "../../../tests/helpers/db-gu
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const BASE = (process.env.MEM_URL || "http://127.0.0.1:3180").replace(/\/$/, "");
-const WORKSPACE = process.env.MEM_WORKSPACE || "ws_mokultur";
+const WORKSPACE = process.env.MEM_WORKSPACE || "ws_utama";
 const SEED_PREFIX = "Memtest ";
 const MB = 1024;
 
@@ -41,15 +41,15 @@ if (/:300[56]\b/.test(BASE)) {
 /** Template, the text field to type into, and a label. */
 /** `frames`: the preview iframes (default the reels/music stage's); `opaque`: sandboxed without same origin. */
 const TEMPLATES: Array<{ id: string; label: string; field: string; inline?: boolean; frames?: string; opaque?: boolean; outputType?: string }> = [
-  { id: "tmpl_mokultur_music_lyrics", label: "Music", field: "#music-song-title" },
-  { id: "tmpl_mokultur_highlight", label: "Highlight", field: 'textarea[aria-labelledby="hl-headline-heading"]' },
-  { id: "tmpl_mokultur_reels_card", label: "Reels Card", field: 'textarea[aria-labelledby="reels-headline-heading"]' },
+  { id: "tmpl_song_lyrics", label: "Music", field: "#music-song-title" },
+  { id: "tmpl_highlight_reels", label: "Highlight", field: 'textarea[aria-labelledby="hl-headline-heading"]' },
+  { id: "tmpl_reels_card", label: "Reels Card", field: 'textarea[aria-labelledby="reels-headline-heading"]' },
   { id: "tmpl_music_now_playing", label: "Now Playing", field: "#music-song-title" },
   { id: "tmpl_reels_quote", label: "Quote", field: "#rq-quote-text" },
   { id: "tmpl_reels_compare", label: "Compare", field: 'textarea[aria-labelledby="rc-headline-heading"]' },
   { id: "tmpl_reels_facts", label: "Facts", field: "#rf-fact-0-title" },
   // Reference: inline DOM, no iframe.
-  { id: "tmpl_mokultur_white_reels", label: "Classic White", field: 'textarea[aria-labelledby="reels-headline-heading"]', inline: true },
+  { id: "tmpl_classic_white_reels", label: "Classic White", field: 'textarea[aria-labelledby="reels-headline-heading"]', inline: true },
   // Image designs (EditorialPreview: sandboxed srcdoc frames with scripts), the newest carousel output.
   { id: "carousel", label: "Carousel", field: "#slide-field-2", frames: ".carousel-preview iframe", opaque: true, outputType: "carousel" },
 ];

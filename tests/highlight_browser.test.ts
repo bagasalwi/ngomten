@@ -34,12 +34,12 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const saved = JSON.parse(localStorage.getItem('highlight-config') || 'null');
-    const config = saved || { layoutStyle: 'mokultur-white', headline: 'Judul lama', source: '© Frederic', mediaAssetId: 'fixture' };
+    const config = saved || { layoutStyle: 'classic-white', headline: 'Judul lama', source: '© Frederic', mediaAssetId: 'fixture' };
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Frederic - Oddloop (Live)' },
-      output: { id: 'fixture-output', type: 'video', templateId: saved ? localStorage.getItem('highlight-template') : 'tmpl_mokultur_white_reels', config },
+      output: { id: 'fixture-output', type: 'video', templateId: saved ? localStorage.getItem('highlight-template') : 'tmpl_classic_white_reels', config },
       assets: [{ id: 'fixture', storageKey: 'highlight-fixture.mp4', type: 'video', width: 640, height: 360, duration: 6 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }, { id: 'tmpl_mokultur_highlight', name: 'Mokultur Highlight', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_classic_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }, { id: 'tmpl_highlight_reels', name: 'Mokultur Highlight', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('highlight-config', JSON.stringify(config)); localStorage.setItem('highlight-template', templateId); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
     }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
@@ -74,8 +74,8 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
     // Choose the template: headline, source and media stay with the output.
     await openTask(page, "Template");
     await page.getByRole("button", { name: /Mokultur Highlight/ }).click();
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").layoutStyle === "mokultur-highlight");
-    expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_mokultur_highlight");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("highlight-config") || "{}").layoutStyle === "highlight-reels");
+    expect(await page.evaluate(() => (window as any).savedTemplate)).toBe("tmpl_highlight_reels");
     expect(await stored(page)).toMatchObject({ headline: "Judul lama", source: "© Frederic", mediaAssetId: "fixture", canvasBg: "#FFFFFF", headlineBoxColor: "#F1FF32", aspectRatio: "9:16" });
     const frame = page.frameLocator('iframe[title="Preview Highlight"]');
     await frame.locator("#hl-logos img").first().waitFor({ state: "visible", timeout: 15000 });

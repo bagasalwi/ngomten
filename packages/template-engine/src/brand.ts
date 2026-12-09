@@ -30,9 +30,9 @@ export interface WorkspaceBrand {
   watermark: string;
   /** Default author on single images ("Oleh <byline>"). */
   byline: string;
-  /** News label ("MOKULTUR NEWS"): headline-top reels, news posters and news-new highlights. */
+  /** News label (e.g. "KABAR NEWS"): headline-top reels, news posters and news-new highlights. */
   tagline: string;
-  /** Category every caption gets first ("Know Your Culture, Anime") and the badge fallback. */
+  /** Category every caption gets first ("Info Kultur, Anime") and the badge fallback. */
   category: string;
   /** Emphasis colour (bold headline words). Empty: the template's own colour. */
   accent: string;
@@ -191,7 +191,7 @@ export function brandLabel(brand: WorkspaceBrand, suffix: string): string {
   return [brand.watermark, suffix].filter(Boolean).join(" ");
 }
 
-/** "Mokultur Music"-style default badge for the music template. */
+/** "<workspace> Music"-style default badge for the music template. */
 export function brandMusicBadge(brand: WorkspaceBrand): string {
   return [brand.name, "Music"].filter(Boolean).join(" ").slice(0, 40);
 }
@@ -201,10 +201,10 @@ export function brandMusicBadge(brand: WorkspaceBrand): string {
  * design defaults when a brand is given, so new outputs start with the workspace's own words.
  */
 export function brandTemplateDefaults(slug: string | undefined, brand: WorkspaceBrand): Record<string, unknown> {
-  if (slug === "mokultur-white") return { category: brandCategory(brand, "Anime"), watermark: brand.watermark, taglineCopy: brand.tagline };
+  if (slug === "classic-white") return { category: brandCategory(brand, "Anime"), watermark: brand.watermark, taglineCopy: brand.tagline };
   if (slug === "split-editorial") return { taglineCopy: brandLabel(brand, "PERSPEKTIF") };
-  if (slug === "mokultur-reels-card") return { category: brandCategory(brand, "Music") };
-  if (slug === "mokultur-music-lyrics") return { badge: brandMusicBadge(brand) };
+  if (slug === "reels-card") return { category: brandCategory(brand, "Music") };
+  if (slug === "song-lyrics") return { badge: brandMusicBadge(brand) };
   // Music layouts (music-layouts.ts, slugs "music-…"): the brand's highlight is their accent colour.
   if (slug?.startsWith("music-")) return HEX.test(brand.highlight) ? { accentColor: brand.highlight.toUpperCase() } : {};
   // Reels Quote and Reels Compare (reels-designs.ts): their yellow is the brand's highlight colour.
@@ -213,7 +213,7 @@ export function brandTemplateDefaults(slug: string | undefined, brand: Workspace
   return {};
 }
 
-/** "<brand category>, <kind>" ("Know Your Culture, Anime"), or just the kind. */
+/** "<brand category>, <kind>" ("Info Kultur, Anime"), or just the kind. */
 export function brandCategory(brand: WorkspaceBrand, kind = ""): string {
   return [brand.category, kind].filter(Boolean).join(", ");
 }
@@ -229,7 +229,7 @@ export function brandHandles(brand: WorkspaceBrand): Array<{ kind: SocialKind; t
   return BRAND_HANDLE_KEYS.filter((key) => brand[key]).map((kind) => ({ kind, text: brand[kind] }));
 }
 
-/** Accessible description of the social footer: "Instagram @mokultur · mokultur.com · TikTok @mokultur". */
+/** Accessible description of the social footer: "Instagram @kabarin · kabarin.id · TikTok @kabarin". */
 export function brandHandleLine(brand: WorkspaceBrand): string {
   return brandHandles(brand).map(({ kind, text }) => [SOCIAL_LABELS[kind], text].filter(Boolean).join(" ")).join(" · ");
 }

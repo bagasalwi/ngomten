@@ -12,7 +12,7 @@ export interface QuickAction {
 export const QUICK_ACTIONS: QuickAction[] = [
   { id: "link", label: "Dari link", hint: "X, TikTok, Facebook", href: "/content/new?mode=url", icon: "send", key: "l" },
   { id: "upload", label: "Unggah media", hint: "Video, gambar, dokumen", href: "/content/new?mode=upload", icon: "video", key: "u" },
-  { id: "single", label: "Single image", hint: "Satu foto, judul, byline", href: "/content/new?mode=template&template=tmpl_mokultur_single_image", icon: "image", key: "i" },
+  { id: "single", label: "Single image", hint: "Satu foto, judul, byline", href: "/content/new?mode=template&template=tmpl_single_image", icon: "image", key: "i" },
   { id: "template", label: "Dari template", hint: "Pilih template, isi 5 kolom", href: "/content/new?mode=template", icon: "templates", key: "p" },
   { id: "carousel", label: "Carousel", hint: "Beberapa foto jadi slide", href: "/content/new?mode=upload&imageMode=carousel", icon: "carousel", key: "c" },
   { id: "text", label: "Dari teks", hint: "Tempel naskah atau catatan", href: "/content/new?mode=text", icon: "edit", key: "t" },

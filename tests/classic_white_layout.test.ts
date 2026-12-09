@@ -19,19 +19,19 @@ const BASE = {
   subtitle: "Rangkuman singkat yang hanya tampil bila diaktifkan.",
 };
 const CASES: Record<string, Record<string, unknown>> = {
-  "classic-template-defaults": { __defaults: "mokultur-white" },
+  "classic-template-defaults": { __defaults: "classic-white" },
   "classic-editor-saved": {
-    layoutStyle: "mokultur-white", aspectRatio: "9:16", categoryBg: "#F1FF32", categoryColor: "#000000", headlineBg: "transparent",
+    layoutStyle: "classic-white", aspectRatio: "9:16", categoryBg: "#F1FF32", categoryColor: "#000000", headlineBg: "transparent",
     headlineColor: "#000000", headlineSize: 70, headlineLineHeight: 1.2, headlineLetterSpacing: -3, subtitleColor: "#475569",
     watermark: "@mokultur", mediaFit: "contain", mediaScale: 1, mediaOffsetY: -40, logoScale: 1.2, badgeScale: 1.3, watermarkScale: 0.8,
     blurIntensity: 0, logoType: "dual", logoPosition: "center", taglineCopy: "", showSubtitle: false, footerType: "official-socials",
   },
-  "classic-subtitle": { layoutStyle: "mokultur-white", showSubtitle: true, mediaScale: 1.5, headlineSize: 64 },
-  "classic-logo-left-text-footer": { layoutStyle: "mokultur-white", logoType: "mokultur", logoPosition: "left", footerType: "text", watermark: "@mokultur", watermarkScale: 1.4, mediaScale: 0.65 },
-  "classic-logo-right-custom": { layoutStyle: "mokultur-white", logoType: "custom", logoPosition: "right", footerType: "custom", __customLogo: true, mediaScale: 1.05, mediaOffsetY: 5 },
-  "classic-none": { layoutStyle: "mokultur-white", logoType: "none", footerType: "none", mediaScale: 0.6, mediaOffsetY: 250, badgeScale: 0.35 },
-  "classic-logo-single-ngobrolin": { layoutStyle: "mokultur-white", logoType: "ngobrolin", footerType: "logo-single", category: "A/B/C, D" },
-  "classic-sparse-legacy": { layoutStyle: "mokultur-white" },
+  "classic-subtitle": { layoutStyle: "classic-white", showSubtitle: true, mediaScale: 1.5, headlineSize: 64 },
+  "classic-logo-left-text-footer": { layoutStyle: "classic-white", logoType: "mokultur", logoPosition: "left", footerType: "text", watermark: "@mokultur", watermarkScale: 1.4, mediaScale: 0.65 },
+  "classic-logo-right-custom": { layoutStyle: "classic-white", logoType: "custom", logoPosition: "right", footerType: "custom", __customLogo: true, mediaScale: 1.05, mediaOffsetY: 5 },
+  "classic-none": { layoutStyle: "classic-white", logoType: "none", footerType: "none", mediaScale: 0.6, mediaOffsetY: 250, badgeScale: 0.35 },
+  "classic-logo-single-ngobrolin": { layoutStyle: "classic-white", logoType: "ngobrolin", footerType: "logo-single", category: "A/B/C, D" },
+  "classic-sparse-legacy": { layoutStyle: "classic-white" },
   "headline-top": { layoutStyle: "headline-top", showSubtitle: true },
   "split": { layoutStyle: "split", cardOffsetY: 40, footerType: "official-socials" },
   "breaking-bottom": { layoutStyle: "breaking-bottom", taglineCopy: "LIVE" },
@@ -45,7 +45,7 @@ const sha256 = (text: string) => new Bun.CryptoHasher("sha256").update(text).dig
 function overlay(raw: Record<string, unknown>) {
   const { __defaults, __customLogo, ...rest } = raw as any;
   const config: Record<string, any> = { ...(__defaults ? resolveTemplateConfig(__defaults, undefined, undefined, MOKULTUR) : {}), ...BASE, ...rest };
-  const render = resolveNewsRender(config, undefined, "tmpl_mokultur_white_reels", MOKULTUR);
+  const render = resolveNewsRender(config, undefined, "tmpl_classic_white_reels", MOKULTUR);
   const html = generateNewsOverlayHtml(newsOverlayOptions(render, __customLogo ? "data:image/png;base64,QUJD" : "", __customLogo ? "data:image/png;base64,REVG" : "", MOKULTUR_FILES));
   return { render, html: normalize(html) };
 }
@@ -100,12 +100,12 @@ describe("Classic White: moved and resized elements", () => {
   test("the video never leaves the canvas sideways", () => {
     expect(classicWhiteMediaBox({ mediaScale: 1.5, mediaOffsetX: 400 }).left).toBe(30);
     expect(classicWhiteMediaBox({ mediaScale: 1.5, mediaOffsetX: -400 }).left).toBe(0);
-    expect(classicWhiteFilter(resolveNewsRender({ layoutStyle: "mokultur-white", mediaScale: 1.5, mediaOffsetX: -400 }))).toContain("overlay=(W-w)/2+(-15):360");
+    expect(classicWhiteFilter(resolveNewsRender({ layoutStyle: "classic-white", mediaScale: 1.5, mediaOffsetX: -400 }))).toContain("overlay=(W-w)/2+(-15):360");
   });
   test("media box matches the renderer's geometry for every scale", () => {
     for (let scale = 0.35; scale <= 2; scale += 0.05) {
       for (const offsetY of [-120, 0, 37]) {
-        const render = resolveNewsRender({ layoutStyle: "mokultur-white", mediaScale: scale, mediaOffsetY: offsetY });
+        const render = resolveNewsRender({ layoutStyle: "classic-white", mediaScale: scale, mediaOffsetY: offsetY });
         const box = classicWhiteMediaBox({ mediaScale: scale, mediaOffsetY: offsetY });
         expect([box.width, box.height, box.top]).toEqual([render.targetW, render.targetH, render.videoTop]);
       }
@@ -131,13 +131,13 @@ describe("Classic White: canvas edits of the video keep the copy block in place"
 
 describe("Classic White: validation and template defaults", () => {
   test("new keys are optional and range checked", () => {
-    expect(validateClassicWhiteLayout({ layoutStyle: "mokultur-white" })).toBeNull();
+    expect(validateClassicWhiteLayout({ layoutStyle: "classic-white" })).toBeNull();
     expect(validateClassicWhiteLayout({ headlineOffsetX: 1080, headlineOffsetY: -1920, sourceScale: 2.5 })).toBeNull();
     expect(validateClassicWhiteLayout({ headlineOffsetX: 1081 })).toContain("headlineOffsetX");
     expect(validateClassicWhiteLayout({ footerOffsetY: -2000 })).toContain("footerOffsetY");
     expect(validateClassicWhiteLayout({ logoOffsetY: "12" })).toContain("logoOffsetY");
     expect(validateClassicWhiteLayout({ sourceScale: 3 })).toContain("sourceScale");
-    expect(validateTemplateDefaultConfig({ layoutStyle: "mokultur-white", badgeOffsetY: 5000 })).toContain("badgeOffsetY");
+    expect(validateTemplateDefaultConfig({ layoutStyle: "classic-white", badgeOffsetY: 5000 })).toContain("badgeOffsetY");
   });
   test("positions and the source size can be a template default, the video's sideways shift cannot", () => {
     const keys = TEMPLATE_DEFAULT_KEYS as readonly string[];

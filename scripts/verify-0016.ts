@@ -20,7 +20,7 @@ const TABLES = [
   "content_metadata", "social_accounts", "publications", "approvals", "jobs", "transcripts", "audit_logs", "app_settings",
   "brand_kits", "source_monitors", "source_monitor_items", "templates",
 ];
-const CLASSIC_WHITE = "tmpl_mokultur_white_reels";
+const CLASSIC_WHITE = "tmpl_classic_white_reels";
 
 function stable(value: unknown): string {
   return JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item)

@@ -1,227 +1,227 @@
 {
  "_comment": "Mokultur render inputs before workspace brands (recorded at 1b421a7 with tests/helpers/record-mokultur-baseline.ts). Each value is the sha256 of the full HTML (embedded logo data included), ffmpeg filter or ASS options for one case in tests/helpers/brand-parity-cases.ts.",
  "cases": {
-  "news/mokultur-white/dual/official-socials/html": {
+  "news/classic-white/dual/official-socials/html": {
    "sha256": "3b653114ac8d112ddffd87975555870f5361641edd6a696b235ca7e1f371f0e9",
    "length": 208614
   },
-  "news/mokultur-white/dual/official-socials/filter": {
+  "news/classic-white/dual/official-socials/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/dual/logo-single/html": {
+  "news/classic-white/dual/logo-single/html": {
    "sha256": "a25d52072013857ea0e1394e205372e82fca0f1a39cbf1deda4d018f6a998baf",
    "length": 291429
   },
-  "news/mokultur-white/dual/logo-single/filter": {
+  "news/classic-white/dual/logo-single/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/dual/text/html": {
+  "news/classic-white/dual/text/html": {
    "sha256": "1d292f65d9e21e8e0e6cdf0b7c58d226d3b93b6465daebb57161f79d68fac725",
    "length": 201920
   },
-  "news/mokultur-white/dual/text/filter": {
+  "news/classic-white/dual/text/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/dual/custom/html": {
+  "news/classic-white/dual/custom/html": {
    "sha256": "3e8cfa073a589f18b96c878b7c0b948c76182dc145eaf76f209cac57e71729af",
    "length": 201865
   },
-  "news/mokultur-white/dual/custom/filter": {
+  "news/classic-white/dual/custom/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/dual/none/html": {
+  "news/classic-white/dual/none/html": {
    "sha256": "1e778a1c1dcdce8f7bb1674e9cf16c6ba3b2d2ea2931ef7eec88ca67c60362dd",
    "length": 201653
   },
-  "news/mokultur-white/dual/none/filter": {
+  "news/classic-white/dual/none/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/mokultur/official-socials/html": {
+  "news/classic-white/mokultur/official-socials/html": {
    "sha256": "4a829cbd1b783531b8df4eb14561084a6b0396c7d171ac3411643e8279b7b0c2",
    "length": 100405
   },
-  "news/mokultur-white/mokultur/official-socials/filter": {
+  "news/classic-white/mokultur/official-socials/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/mokultur/logo-single/html": {
+  "news/classic-white/mokultur/logo-single/html": {
    "sha256": "ec1fb04fdb8a79b7d17391386a618ab53293fbbadf7f02aec11693bd7668f841",
    "length": 183220
   },
-  "news/mokultur-white/mokultur/logo-single/filter": {
+  "news/classic-white/mokultur/logo-single/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/mokultur/text/html": {
+  "news/classic-white/mokultur/text/html": {
    "sha256": "1bda24e1cc76523a0cd634b76cc65877b89bdad50bc44de401c111609efe0af0",
    "length": 93711
   },
-  "news/mokultur-white/mokultur/text/filter": {
+  "news/classic-white/mokultur/text/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/mokultur/custom/html": {
+  "news/classic-white/mokultur/custom/html": {
    "sha256": "2a3d3b63e05b2e942bfd690bd53976eba4800854297898be0ebfd203d78936ba",
    "length": 93656
   },
-  "news/mokultur-white/mokultur/custom/filter": {
+  "news/classic-white/mokultur/custom/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/mokultur/none/html": {
+  "news/classic-white/mokultur/none/html": {
    "sha256": "c0b5e5edf42c34d3feffee128b7e1a883e0f0ea5da078627522aee4cf018abbf",
    "length": 93444
   },
-  "news/mokultur-white/mokultur/none/filter": {
+  "news/classic-white/mokultur/none/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/ngobrolin/official-socials/html": {
+  "news/classic-white/ngobrolin/official-socials/html": {
    "sha256": "8b26611ec27ce4609af5e23c3db0cf57c2ee2258e3686b927b710ae580fad084",
    "length": 118925
   },
-  "news/mokultur-white/ngobrolin/official-socials/filter": {
+  "news/classic-white/ngobrolin/official-socials/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/ngobrolin/logo-single/html": {
+  "news/classic-white/ngobrolin/logo-single/html": {
    "sha256": "0089dc5cc76e02d77b2348b17b9fea52fbffffe0b828a3c65606813590068ab9",
    "length": 201740
   },
-  "news/mokultur-white/ngobrolin/logo-single/filter": {
+  "news/classic-white/ngobrolin/logo-single/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/ngobrolin/text/html": {
+  "news/classic-white/ngobrolin/text/html": {
    "sha256": "780e24dd8128d9f47c035a097b88a793bf5fb8727f8a2578b71107c0479230db",
    "length": 112231
   },
-  "news/mokultur-white/ngobrolin/text/filter": {
+  "news/classic-white/ngobrolin/text/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/ngobrolin/custom/html": {
+  "news/classic-white/ngobrolin/custom/html": {
    "sha256": "f6dded92ff8416bcefbfd49965ead7a146f56658905ff0330c45c30ce3b79e55",
    "length": 112176
   },
-  "news/mokultur-white/ngobrolin/custom/filter": {
+  "news/classic-white/ngobrolin/custom/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/ngobrolin/none/html": {
+  "news/classic-white/ngobrolin/none/html": {
    "sha256": "6157b8008c33116596bac38ad5c52ec11ed28e1da164312e05cf306ddfba57ce",
    "length": 111964
   },
-  "news/mokultur-white/ngobrolin/none/filter": {
+  "news/classic-white/ngobrolin/none/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/none/official-socials/html": {
+  "news/classic-white/none/official-socials/html": {
    "sha256": "37c177fa0292372e5f64ea8c45cc16415d09030c60d00799e7de70bc90d3509e",
    "length": 10637
   },
-  "news/mokultur-white/none/official-socials/filter": {
+  "news/classic-white/none/official-socials/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/none/logo-single/html": {
+  "news/classic-white/none/logo-single/html": {
    "sha256": "41acb26a089e631ad757fee348430520d0869e87b2f7701a7adedfef90381ec5",
    "length": 93452
   },
-  "news/mokultur-white/none/logo-single/filter": {
+  "news/classic-white/none/logo-single/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/none/text/html": {
+  "news/classic-white/none/text/html": {
    "sha256": "ad339e7da5481f591f14be5b7718a804dddf310752a459c3b4366704f395c324",
    "length": 3943
   },
-  "news/mokultur-white/none/text/filter": {
+  "news/classic-white/none/text/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/none/custom/html": {
+  "news/classic-white/none/custom/html": {
    "sha256": "5264ca2cc2d83cd7e12ade5157b17a0bb3e2e685eb87103fccde8b284dee6e96",
    "length": 3888
   },
-  "news/mokultur-white/none/custom/filter": {
+  "news/classic-white/none/custom/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/none/none/html": {
+  "news/classic-white/none/none/html": {
    "sha256": "564f5ebf621b48771e171dbbe9ced030e2d55755a3ade3d36e781c675cd541cf",
    "length": 3676
   },
-  "news/mokultur-white/none/none/filter": {
+  "news/classic-white/none/none/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/custom/official-socials/html": {
+  "news/classic-white/custom/official-socials/html": {
    "sha256": "3f8fa338a756a5dcbc5bc5a44cb070ac2d44888ddd768db010452e97c2ca62e0",
    "length": 10841
   },
-  "news/mokultur-white/custom/official-socials/filter": {
+  "news/classic-white/custom/official-socials/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/custom/logo-single/html": {
+  "news/classic-white/custom/logo-single/html": {
    "sha256": "33c091c5ad02188cab2747a089640abef1d5098f5aec90010771439fcdac0572",
    "length": 93656
   },
-  "news/mokultur-white/custom/logo-single/filter": {
+  "news/classic-white/custom/logo-single/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/custom/text/html": {
+  "news/classic-white/custom/text/html": {
    "sha256": "2dc1dbac42de6449bee38a69f4c4de5b5cd828cb8b256e59ddf316307cf36b63",
    "length": 4147
   },
-  "news/mokultur-white/custom/text/filter": {
+  "news/classic-white/custom/text/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/custom/custom/html": {
+  "news/classic-white/custom/custom/html": {
    "sha256": "1bc56e418c28f6358426e76cb012c843b01948441b6f288def22f4fa58d82884",
    "length": 4092
   },
-  "news/mokultur-white/custom/custom/filter": {
+  "news/classic-white/custom/custom/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/custom/none/html": {
+  "news/classic-white/custom/none/html": {
    "sha256": "ebede53e7a16dfdc7fb3330921cd210acac6422a8467815f247573df522f7f6f",
    "length": 3880
   },
-  "news/mokultur-white/custom/none/filter": {
+  "news/classic-white/custom/none/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/empty-copy/html": {
+  "news/classic-white/empty-copy/html": {
    "sha256": "5a0d79e1e92e9634e3f721a4c9455a78916d3e31a8ce92ddac2840cc683d632f",
    "length": 208116
   },
-  "news/mokultur-white/empty-copy/filter": {
+  "news/classic-white/empty-copy/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/bare/html": {
+  "news/classic-white/bare/html": {
    "sha256": "99e01060dd192522ec61c905d9a13a1cc4a5f1a1581d5093798040da0f884ae8",
    "length": 208118
   },
-  "news/mokultur-white/bare/filter": {
+  "news/classic-white/bare/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
-  "news/mokultur-white/template-defaults/html": {
+  "news/classic-white/template-defaults/html": {
    "sha256": "6f5f68d41718cc48f67d6185c4fd6442e853d5ad7fc08606f8e0ac0db0df8e35",
    "length": 208468
   },
-  "news/mokultur-white/template-defaults/filter": {
+  "news/classic-white/template-defaults/filter": {
    "sha256": "46da13aeaa4cdebc79e757154b545804a6a99545116d491a5784f1f2675f6276",
    "length": 425
   },
@@ -673,11 +673,11 @@
    "sha256": "24bb74887f0ab87f94b0f178a3c70b3b641980bff35f465a94fc299a4f51e9cc",
    "length": 92192
   },
-  "news/mokultur-white/moved/html": {
+  "news/classic-white/moved/html": {
    "sha256": "93370a3763375f30b183cc7fa2e0c89057efd1edf849be09bdc298fcba978e96",
    "length": 208538
   },
-  "news/mokultur-white/moved/filter": {
+  "news/classic-white/moved/filter": {
    "sha256": "4ec3a808034188b0ba69d46556353aa22b2fa39c4df6ede0e305a77b468ebda9",
    "length": 435
   },

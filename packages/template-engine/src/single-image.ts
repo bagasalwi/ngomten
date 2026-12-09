@@ -1,15 +1,15 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
-import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, brandLogos } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
-export const MOKULTUR_SINGLE_IMAGE = {
-  ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_single_image",
-  slug: "mokultur-single-image",
+export const SINGLE_IMAGE = {
+  ...CLASSIC_WHITE_IMAGES,
+  id: "tmpl_single_image",
+  slug: "single-image",
   name: "Single Image",
   // More pages (two photos, grid, quote…) come from the layout gallery, drawn in this design's palette.
   slideTypes: { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES },

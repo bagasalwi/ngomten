@@ -194,7 +194,7 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
       ${headline} like '%karya ini:%' or ${headline} like '%Ketika Batas Antara Realitas dan Ekspektasi%'
       or upper(${headline}) like '%JUDUL BERITA UTAMA%' or upper(${headline}) like '%BERITA KULTUR TERBARU%'
       or upper(${source}) like '%SOURCE / OFFICIAL PRODUCTION COMMITTEE%'
-      or (o.type = 'video' and ${headline} in ('', '""') and coalesce(json_extract(o.config, '$.layoutStyle'), '') like '%mokultur-white%')))
+      or (o.type = 'video' and ${headline} in ('', '""') and coalesce(json_extract(o.config, '$.layoutStyle'), '') like '%classic-white%')))
     or ${schema.contents.title} like 'karya ini:%'
     or not exists (select 1 from ${schema.captions} c where c.content_id = ${schema.contents.id})
     or ${newestCaption} like '%Catatan kurasi:%' or ${newestCaption} like '%Ada rasa dingin yang aneh setiap kali%'

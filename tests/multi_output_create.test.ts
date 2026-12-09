@@ -10,16 +10,16 @@ const { buildRequestedOutputInputs, createRequestedOutputs, sourceIdsForRequest 
 
 describe("output request validation", () => {
   test("accepts one entry per format and fills the default template", () => {
-    const parsed = parseOutputRequests([{ format: "video" }, { format: "carousel", templateId: "tmpl_mokultur_cinema_images" }]);
+    const parsed = parseOutputRequests([{ format: "video" }, { format: "carousel", templateId: "tmpl_cinema_images" }]);
     expect(parsed.error).toBeUndefined();
     expect(parsed.requests).toEqual([
-      { format: "video", templateId: "tmpl_mokultur_white_reels" },
-      { format: "carousel", templateId: "tmpl_mokultur_cinema_images" },
+      { format: "video", templateId: "tmpl_classic_white_reels" },
+      { format: "carousel", templateId: "tmpl_cinema_images" },
     ]);
   });
 
   test("parses the multipart JSON string form", () => {
-    expect(parseOutputRequests(JSON.stringify([{ format: "single", templateId: "tmpl_mokultur_single_image" }])).requests).toHaveLength(1);
+    expect(parseOutputRequests(JSON.stringify([{ format: "single", templateId: "tmpl_single_image" }])).requests).toHaveLength(1);
   });
 
   test("rejects empty, duplicate, unknown and mismatched requests", () => {
@@ -29,31 +29,31 @@ describe("output request validation", () => {
     expect(parseOutputRequests([{ format: "video" }, { format: "video" }]).error).toContain("sekali");
     expect(parseOutputRequests([{ format: "story" }]).error).toContain("tidak dikenal");
     // News New is single-only; a reel template is not an image template.
-    expect(parseOutputRequests([{ format: "carousel", templateId: "tmpl_mokultur_news_new_images" }]).error).toContain("tidak cocok");
-    expect(parseOutputRequests([{ format: "single", templateId: "tmpl_mokultur_white_reels" }]).error).toContain("tidak cocok");
-    expect(parseOutputRequests([{ format: "video", templateId: "tmpl_mokultur_white_images" }]).error).toContain("tidak cocok");
+    expect(parseOutputRequests([{ format: "carousel", templateId: "tmpl_news_new_images" }]).error).toContain("tidak cocok");
+    expect(parseOutputRequests([{ format: "single", templateId: "tmpl_classic_white_reels" }]).error).toContain("tidak cocok");
+    expect(parseOutputRequests([{ format: "video", templateId: "tmpl_classic_white_images" }]).error).toContain("tidak cocok");
   });
 
   test("default plan matches what each source produced before", () => {
-    expect(defaultOutputPlan("video")).toEqual([{ format: "video", templateId: "tmpl_mokultur_white_reels" }]);
-    expect(defaultOutputPlan("image", "carousel", "tmpl_mokultur_spotlight_images")).toEqual([{ format: "carousel", templateId: "tmpl_mokultur_spotlight_images" }]);
+    expect(defaultOutputPlan("video")).toEqual([{ format: "video", templateId: "tmpl_classic_white_reels" }]);
+    expect(defaultOutputPlan("image", "carousel", "tmpl_spotlight_images")).toEqual([{ format: "carousel", templateId: "tmpl_spotlight_images" }]);
     expect(defaultOutputPlan("none")).toEqual([]);
-    expect(sameOutputRequests(defaultOutputPlan("video"), [{ format: "video", templateId: "tmpl_mokultur_white_reels" }])).toBe(true);
+    expect(sameOutputRequests(defaultOutputPlan("video"), [{ format: "video", templateId: "tmpl_classic_white_reels" }])).toBe(true);
   });
 
   test("the picker offers only the workspace's enabled templates, under its names and in its order", () => {
     const workspace = [
       { id: "tmpl_culture_collage_reels", name: "Kolase", isActive: true },
-      { id: "tmpl_mokultur_white_reels", name: "Reels Putih", isActive: true },
-      { id: "tmpl_mokultur_reels_card", name: "Reels Card", isActive: false },
-      { id: "tmpl_mokultur_white_images", name: "Gambar Putih", isActive: true },
+      { id: "tmpl_classic_white_reels", name: "Reels Putih", isActive: true },
+      { id: "tmpl_reels_card", name: "Reels Card", isActive: false },
+      { id: "tmpl_classic_white_images", name: "Gambar Putih", isActive: true },
     ];
-    expect(templatesForFormat("video", workspace)).toEqual([{ id: "tmpl_culture_collage_reels", name: "Kolase" }, { id: "tmpl_mokultur_white_reels", name: "Reels Putih" }]);
+    expect(templatesForFormat("video", workspace)).toEqual([{ id: "tmpl_culture_collage_reels", name: "Kolase" }, { id: "tmpl_classic_white_reels", name: "Reels Putih" }]);
     expect(templatesForFormat("video", [])).toEqual([]);
     // Without a workspace list: every template that fits (validation).
-    expect(templatesForFormat("video").map((template) => template.id)).toContain("tmpl_mokultur_reels_card");
+    expect(templatesForFormat("video").map((template) => template.id)).toContain("tmpl_reels_card");
     // The default plan only uses enabled templates; a format with none starts empty.
-    expect(defaultOutputPlan("video", "single", undefined, workspace)).toEqual([{ format: "video", templateId: "tmpl_mokultur_white_reels" }]);
+    expect(defaultOutputPlan("video", "single", undefined, workspace)).toEqual([{ format: "video", templateId: "tmpl_classic_white_reels" }]);
     expect(defaultOutputPlan("video", "single", undefined, [{ id: "tmpl_culture_collage_reels", name: "K", isActive: true }])).toEqual([{ format: "video", templateId: "tmpl_culture_collage_reels" }]);
     expect(defaultOutputPlan("video", "single", undefined, [])).toEqual([]);
   });
@@ -64,12 +64,12 @@ describe("requested output drafts", () => {
 
   test("video, carousel and single share the content copy and are marked for the worker", () => {
     const inputs = buildRequestedOutputInputs({ ...base, requests: [
-      { format: "video", templateId: "tmpl_mokultur_white_reels" },
-      { format: "carousel", templateId: "tmpl_mokultur_white_images" },
-      { format: "single", templateId: "tmpl_mokultur_single_image" },
+      { format: "video", templateId: "tmpl_classic_white_reels" },
+      { format: "carousel", templateId: "tmpl_classic_white_images" },
+      { format: "single", templateId: "tmpl_single_image" },
     ], videoAssetId: "ast_video" });
     expect(inputs.map((input) => input.type)).toEqual(["video", "carousel", "carousel"]);
-    expect(inputs[0]).toMatchObject({ templateId: "tmpl_mokultur_white_reels", name: "Classic White Reel", config: { requestedAtCreate: true, autoGenerated: true, aiSynced: false, mediaAssetId: "ast_video" } });
+    expect(inputs[0]).toMatchObject({ templateId: "tmpl_classic_white_reels", name: "Classic White Reel", config: { requestedAtCreate: true, autoGenerated: true, aiSynced: false, mediaAssetId: "ast_video" } });
     // No template defaults are copied here: createOutput layers them.
     expect(inputs[0].config).not.toHaveProperty("headlineSize");
     expect(inputs[1].config).toMatchObject({ imageMode: "carousel", requestedAtCreate: true, autoSeed: { title: "Judul", source: "" } });
@@ -82,24 +82,24 @@ describe("requested output drafts", () => {
 
   test("uploaded images seed every image output; a single image keeps what its template holds", () => {
     const ids = ["a", "b", "c", "d"];
-    expect(sourceIdsForRequest({ format: "single", templateId: "tmpl_mokultur_white_images" }, ids)).toEqual(["a"]);
-    expect(sourceIdsForRequest({ format: "single", templateId: "tmpl_mokultur_news_new_images" }, ids)).toEqual(["a", "b", "c"]);
+    expect(sourceIdsForRequest({ format: "single", templateId: "tmpl_classic_white_images" }, ids)).toEqual(["a"]);
+    expect(sourceIdsForRequest({ format: "single", templateId: "tmpl_news_new_images" }, ids)).toEqual(["a", "b", "c"]);
     const [carousel, single] = buildRequestedOutputInputs({ ...base, sourceAssetIds: ids, brand: { tagline: "MOKULTUR NEWS" }, requests: [
-      { format: "carousel", templateId: "tmpl_mokultur_white_images" },
-      { format: "single", templateId: "tmpl_mokultur_news_new_images" },
+      { format: "carousel", templateId: "tmpl_classic_white_images" },
+      { format: "single", templateId: "tmpl_news_new_images" },
     ] });
     expect(carousel.initialSlides!.map((slide) => slide.content.image)).toEqual(ids);
     expect(single.initialSlides![0].content).toMatchObject({ image: "a", secondaryImage: "b", tertiaryImage: "c" });
     // News New keeps its own seed (badge/title/subtitle/source); the badge is the brand's tagline.
     expect((single.config as any).autoSeed.badge).toBe("MOKULTUR NEWS");
-    const [neutral] = buildRequestedOutputInputs({ ...base, sourceAssetIds: ids, requests: [{ format: "single", templateId: "tmpl_mokultur_news_new_images" }] });
+    const [neutral] = buildRequestedOutputInputs({ ...base, sourceAssetIds: ids, requests: [{ format: "single", templateId: "tmpl_news_new_images" }] });
     expect((neutral.config as any).autoSeed.badge).toBe("");
   });
 
   test("outputs are created one after another through the single createOutput path", async () => {
     const order: string[] = [];
     const created = await createRequestedOutputs(
-      buildRequestedOutputInputs({ ...base, requests: [{ format: "video", templateId: "tmpl_mokultur_white_reels" }, { format: "single", templateId: "tmpl_mokultur_white_images" }] }),
+      buildRequestedOutputInputs({ ...base, requests: [{ format: "video", templateId: "tmpl_classic_white_reels" }, { format: "single", templateId: "tmpl_classic_white_images" }] }),
       async (input) => { order.push(input.type); await Bun.sleep(1); return { id: `out_${order.length}`, type: input.type, name: input.name }; },
     );
     expect(order).toEqual(["video", "carousel"]);
@@ -173,14 +173,14 @@ describe("POST /api/content with outputs", () => {
   });
 
   test("creates every chosen output, then enqueues processing once", async () => {
-    templateRows = enabled("tmpl_pop_culture_spotlight_reels", "tmpl_mokultur_white_images");
+    templateRows = enabled("tmpl_pop_culture_spotlight_reels", "tmpl_classic_white_images");
     const response = await post({ ...link, outputs: [{ format: "video", templateId: "tmpl_pop_culture_spotlight_reels" }, { format: "carousel" }, { format: "single" }] });
     expect(response.status).toBe(201);
     expect(calls.createContent[0].enqueueProcessing).toBe(false);
     expect(calls.createOutput.map((input) => [input.type, input.templateId, input.contentId])).toEqual([
       ["video", "tmpl_pop_culture_spotlight_reels", "cnt_new"],
-      ["carousel", "tmpl_mokultur_white_images", "cnt_new"],
-      ["carousel", "tmpl_mokultur_white_images", "cnt_new"],
+      ["carousel", "tmpl_classic_white_images", "cnt_new"],
+      ["carousel", "tmpl_classic_white_images", "cnt_new"],
     ]);
     expect(calls.enqueueJob).toHaveLength(1);
     expect((await response.json()).outputs[0]).toEqual({ id: "out_1", type: "video" });
@@ -188,12 +188,12 @@ describe("POST /api/content with outputs", () => {
 
   test("invalid or inactive choices fail before anything is created", async () => {
     await expect(post({ ...link, outputs: [] })).rejects.toMatchObject({ status: 400 });
-    await expect(post({ ...link, outputs: [{ format: "carousel", templateId: "tmpl_mokultur_news_new_images" }] })).rejects.toMatchObject({ status: 400 });
+    await expect(post({ ...link, outputs: [{ format: "carousel", templateId: "tmpl_news_new_images" }] })).rejects.toMatchObject({ status: 400 });
     // Switched off in the bank, or never added to this workspace.
     templateRows = [{ id: "tmpl_culture_collage_reels", isActive: false, isEnabled: true }];
     await expect(post({ ...link, outputs: [{ format: "video", templateId: "tmpl_culture_collage_reels" }] })).rejects.toMatchObject({ status: 400 });
     templateRows = [];
-    await expect(post({ ...link, outputs: [{ format: "video", templateId: "tmpl_mokultur_white_reels" }] })).rejects.toMatchObject({ status: 400 });
+    await expect(post({ ...link, outputs: [{ format: "video", templateId: "tmpl_classic_white_reels" }] })).rejects.toMatchObject({ status: 400 });
     expect(calls.createContent).toHaveLength(0);
     expect(calls.createOutput).toHaveLength(0);
   });

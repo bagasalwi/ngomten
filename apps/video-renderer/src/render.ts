@@ -419,7 +419,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           let filterComplex = "";
           if (isPopCultureReel(layoutStyle)) {
             filterComplex = editorialVideoFilter(layoutStyle, Boolean(insetAsset), config.cropX as number, config.cropY as number);
-          } else if (layoutStyle === "mokultur-white") {
+          } else if (layoutStyle === "classic-white") {
             // White canvas + crop-to-fill video. Rounded corners applied via CSS box-shadow mask in Playwright overlay.
             filterComplex = classicWhiteFilter(news);
           } else if (mediaFit === "blur-backdrop") {
@@ -490,7 +490,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
           let filterComplex = "";
           if (isPopCultureReel(layoutStyle)) {
             filterComplex = editorialVideoFilter(layoutStyle, Boolean(insetAsset), config.cropX as number, config.cropY as number);
-          } else if (layoutStyle === "mokultur-white") {
+          } else if (layoutStyle === "classic-white") {
             filterComplex = classicWhiteFilter(news, mediaDuration);
           } else if (mediaFit === "blur-backdrop") {
             filterComplex = [

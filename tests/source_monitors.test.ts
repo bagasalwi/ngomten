@@ -526,8 +526,8 @@ describe("shared content creation", () => {
 
 it("per-source outputs: shape is normalized; the worker creates them before processing once", async () => {
   const { normalizeMonitorOptions, normalizeMonitorOutputs } = await import("../packages/source-adapters/src/monitors");
-  expect(normalizeMonitorOutputs([{ format: "single", templateId: "tmpl_mokultur_single_image" }, { format: "single", templateId: "tmpl_x_y" }, { format: "gif", templateId: "tmpl_a" }, { format: "video", templateId: "javascript:1" }]))
-    .toEqual([{ format: "single", templateId: "tmpl_mokultur_single_image" }]);
+  expect(normalizeMonitorOutputs([{ format: "single", templateId: "tmpl_single_image" }, { format: "single", templateId: "tmpl_x_y" }, { format: "gif", templateId: "tmpl_a" }, { format: "video", templateId: "javascript:1" }]))
+    .toEqual([{ format: "single", templateId: "tmpl_single_image" }]);
   expect(normalizeMonitorOptions({ outputs: [] }, "rss").outputs).toBeUndefined();
   const { createMonitorContent } = await import("../apps/worker/src/source-monitor");
   const calls: string[] = [];
@@ -536,8 +536,8 @@ it("per-source outputs: shape is normalized; the worker creates them before proc
     createOutput: async (input: any) => { calls.push(`output ${input.type} ${input.templateId}`); return { id: "out_1", type: input.type }; },
     enqueueJob: async (type: string) => { calls.push(`job ${type}`); return { id: "job_1" }; },
   };
-  await createMonitorContent({ sourceType: "url", sourceUrl: "https://example.com/a", createdBy: "srcmon:1", outputs: [{ format: "single", templateId: "tmpl_mokultur_single_image" }, { format: "video", templateId: "tmpl_mokultur_music_lyrics" }] } as any, engine);
-  expect(calls).toEqual(["create enqueue=false", "output carousel tmpl_mokultur_single_image", "output video tmpl_mokultur_music_lyrics", "job content.process"]);
+  await createMonitorContent({ sourceType: "url", sourceUrl: "https://example.com/a", createdBy: "srcmon:1", outputs: [{ format: "single", templateId: "tmpl_single_image" }, { format: "video", templateId: "tmpl_song_lyrics" }] } as any, engine);
+  expect(calls).toEqual(["create enqueue=false", "output carousel tmpl_single_image", "output video tmpl_song_lyrics", "job content.process"]);
   calls.length = 0;
   await createMonitorContent({ sourceType: "url", sourceUrl: "https://example.com/b", createdBy: "srcmon:1" } as any, engine);
   expect(calls).toEqual(["create enqueue=default"]);

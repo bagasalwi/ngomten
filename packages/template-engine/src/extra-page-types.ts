@@ -1,6 +1,6 @@
 /**
- * The pages "Tambah halaman" adds to the Kutipan + Gambar, Judul Foto and Ngobrolin Kultur
- * templates (clean.ts and ngobrolin-pages.ts draw them in their own look): picture pages (Gambar
+ * The pages "Tambah halaman" adds to the Kutipan + Gambar, Judul Foto and Bincang
+ * templates (clean.ts and bincang-pages.ts draw them in their own look): picture pages (Gambar
  * saja, Teks + gambar, Rekap foto), Produk and the event pages. Their names and rules
  * (CLEAN_PHOTO_PAGES, CLEAN_EVENT_PAGES, cleanPageNeedsPhoto…) are in clean-templates.ts.
  */

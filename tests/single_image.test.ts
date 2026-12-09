@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { renderImageSlideHtml, imageDesignForTemplate, templateRegistry, getBuiltInTemplateDefaults, resolveEditorialStyles, validateEditorialStyleOverrides, IMAGE_DESIGNS } from '../packages/template-engine/src';
 import { mokulturImageInput } from './helpers/mokultur-brand';
 
-const ID = 'tmpl_mokultur_single_image';
+const ID = 'tmpl_single_image';
 const render = (content: Record<string, any>, style: Record<string, any> = {}) => renderImageSlideHtml({
   design: 'single-image', slideType: 'cover', content, images: { primary: '/image.png' }, ...mokulturImageInput(),
   style: { ...(getBuiltInTemplateDefaults(ID).editorialStyle as any), ...style },
@@ -83,8 +83,8 @@ test('logo position never moves the category', () => {
 test('easy mode starts only from single-capable image templates, with an empty cover', async () => {
   const { EASY_IMAGE_TEMPLATES, easyImageTemplate, easyCoverContent } = await import('../packages/template-engine/src');
   expect(EASY_IMAGE_TEMPLATES.every((t) => t.allowedModes.includes('single'))).toBe(true);
-  expect(easyImageTemplate('tmpl_mokultur_single_image')?.design).toBe('single-image');
-  expect(easyImageTemplate('tmpl_carousel_mokultur_v1')).toBeUndefined();
+  expect(easyImageTemplate('tmpl_single_image')?.design).toBe('single-image');
+  expect(easyImageTemplate('tmpl_carousel_editorial_v1')).toBeUndefined();
   expect(easyImageTemplate('nope')).toBeUndefined();
   expect(easyCoverContent('single-image', 'Zaki')).toMatchObject({ title: '', image: '', author: 'Zaki', bylinePrefix: 'Oleh' });
   expect(easyCoverContent('news-poster', 'Zaki')).not.toHaveProperty('author');
@@ -95,7 +95,7 @@ test('template defaults keep page styles under editorialStyle, validated like sl
   const saved = pickTemplateDefaultConfig({ logoPosition: 'left', editorialStyle: { backgroundColor: '#FFFFFF', headline: { color: '#151515' }, byline: { color: '#000000' }, photoHeight: 50 }, headline: { color: '#ff0000' } });
   expect(saved).not.toHaveProperty('headline');
   expect(saved.editorialStyle).toMatchObject({ backgroundColor: '#FFFFFF', photoHeight: 50 });
-  const config = resolveTemplateConfig('tmpl_mokultur_single_image', saved);
+  const config = resolveTemplateConfig('tmpl_single_image', saved);
   const style = resolveEditorialStyles(mergeSlideStyle(config, {}), 'single-image');
   expect(style.backgroundColor).toBe('#FFFFFF');
   expect(style.headline.color).toBe('#151515');

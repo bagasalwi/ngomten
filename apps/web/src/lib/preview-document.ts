@@ -23,9 +23,9 @@ export function previewDocumentHtml(input: EditorialInput, brand: Parameters<typ
     design: input.design as ImageDesign, slideType: input.slideType,
     // Tweet: the slide's own fields (account, avatar, counts) under the copy the editor passes.
     content: { ...(input.design === "tweet-card" ? input.content : {}), title: input.headline, heading: input.headline, headline: input.headline, quote: input.headline, cta: input.headline, subtitle: input.summary, body: input.summary, note: input.summary, handle: input.summary, badge: input.category, facts: input.facts, source: input.source, author: input.author, bylinePrefix: input.bylinePrefix, overlay: input.overlay, layerPage: input.layerPage, mediaLayout: input.mediaLayout, circlePosition: input.circlePosition, nkPhoto: input.nkPhoto, pageLayout: input.pageLayout, cropX: input.cropX, cropY: input.cropY, secondaryCropX: input.secondaryCropX, secondaryCropY: input.secondaryCropY, tertiaryCropX: input.tertiaryCropX, tertiaryCropY: input.tertiaryCropY, quaternaryCropX: input.quaternaryCropX, quaternaryCropY: input.quaternaryCropY,
-      // The clean and Ngobrolin designs (and the Mokultur kit's extra pages) read their own fields
+      // The clean and Bincang designs (and the Stiker kit's extra pages) read their own fields
       // (Sorotan's handle, Angka event's numbers…): the slide's content wins.
-      ...(input.design === "clean" || input.design === "ngobrolin" || (input.design === "mokultur-kit" && isExtraPageType(input.slideType)) ? input.content : {}),
+      ...(input.design === "clean" || input.design === "bincang" || (input.design === "stiker" && isExtraPageType(input.slideType)) ? input.content : {}),
       // Builder designs: the texts of the design's own (Teks tambahan), nothing else from the raw content.
       ...(input.design === "layers" ? Object.fromEntries(Object.entries(input.content || {}).filter(([key]) => isExtraBinding(key))) : {}) },
     images: { primary: input.imageUrl, secondary: input.secondaryImageUrl, tertiary: input.tertiaryImageUrl, quaternary: input.quaternaryImageUrl },

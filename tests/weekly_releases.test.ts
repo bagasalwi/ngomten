@@ -232,7 +232,7 @@ describe("ranking and filtering", () => {
 });
 
 describe("settings", () => {
-  const usable = ["tmpl_mokultur_white_images", "tmpl_mk_kyc"];
+  const usable = ["tmpl_classic_white_images", "tmpl_stiker_kyc"];
 
   it("normalizes stored options and fills the defaults", () => {
     expect(normalizeWeeklyReleaseSettings(undefined, undefined)).toEqual({ ...WEEKLY_RELEASE_DEFAULTS });
@@ -241,28 +241,28 @@ describe("settings", () => {
   });
 
   it("checks a save request", () => {
-    const ok = { enabled: true, templateId: "tmpl_mk_kyc", maxItems: 8, skipSequels: false, titleLanguage: "romaji", weekday: 1, time: "07:00" };
+    const ok = { enabled: true, templateId: "tmpl_stiker_kyc", maxItems: 8, skipSequels: false, titleLanguage: "romaji", weekday: 1, time: "07:00" };
     expect(parseWeeklyReleaseInput(ok, usable)).toEqual(ok as any);
     expect(parseWeeklyReleaseInput({ ...ok, maxItems: 2 }, usable)).toEqual({ error: "Jumlah anime 3–15." });
     expect(parseWeeklyReleaseInput({ ...ok, weekday: 8 }, usable)).toHaveProperty("error");
     expect(parseWeeklyReleaseInput({ ...ok, time: "7 pagi" }, usable)).toHaveProperty("error");
-    expect(parseWeeklyReleaseInput({ ...ok, templateId: "tmpl_nk_carousel_foto" }, usable)).toHaveProperty("error");
+    expect(parseWeeklyReleaseInput({ ...ok, templateId: "tmpl_bincang_carousel_foto" }, usable)).toHaveProperty("error");
     expect(parseWeeklyReleaseInput(ok, [])).toHaveProperty("error");
     expect(parseWeeklyReleaseInput({ ...ok, enabled: false, templateId: "" }, [])).not.toHaveProperty("error");
   });
 
   it("offers only enabled carousels with a photo on every page, and picks one by preference", () => {
     const choices = weeklyReleaseTemplateChoices([
-      { id: "tmpl_mokultur_white_images", name: "Classic White", isActive: true },
-      { id: "tmpl_mokultur_single_image", name: "Single Image", isActive: true },
-      { id: "tmpl_nk_carousel", name: "Ngobrolin · Carousel", isActive: true },
-      { id: "tmpl_mk_kyc", name: "KYC", isActive: false },
+      { id: "tmpl_classic_white_images", name: "Classic White", isActive: true },
+      { id: "tmpl_single_image", name: "Single Image", isActive: true },
+      { id: "tmpl_bincang_carousel", name: "Ngobrolin · Carousel", isActive: true },
+      { id: "tmpl_stiker_kyc", name: "KYC", isActive: false },
     ]);
-    expect(choices).toEqual([{ id: "tmpl_mokultur_white_images", name: "Classic White" }]);
-    expect(resolveWeeklyReleaseTemplate("", usable)).toBe("tmpl_mk_kyc");
-    expect(resolveWeeklyReleaseTemplate("tmpl_mokultur_white_images", usable)).toBe("tmpl_mokultur_white_images");
-    expect(resolveWeeklyReleaseTemplate("tmpl_nk_carousel_foto", usable)).toBe("tmpl_mk_kyc");
-    expect(resolveWeeklyReleaseTemplate("tmpl_mk_kyc", [])).toBeNull();
+    expect(choices).toEqual([{ id: "tmpl_classic_white_images", name: "Classic White" }]);
+    expect(resolveWeeklyReleaseTemplate("", usable)).toBe("tmpl_stiker_kyc");
+    expect(resolveWeeklyReleaseTemplate("tmpl_classic_white_images", usable)).toBe("tmpl_classic_white_images");
+    expect(resolveWeeklyReleaseTemplate("tmpl_bincang_carousel_foto", usable)).toBe("tmpl_stiker_kyc");
+    expect(resolveWeeklyReleaseTemplate("tmpl_stiker_kyc", [])).toBeNull();
   });
 });
 
@@ -282,7 +282,7 @@ describe("slides", () => {
   });
 
   it("Mokultur KYC: cover, one numbered page per anime with line breaks, closing with the handle", () => {
-    const slides = buildWeeklyReleaseSlides({ templateId: "tmpl_mk_kyc", window: WEEK, shows, images, instagram: "@mokultur" });
+    const slides = buildWeeklyReleaseSlides({ templateId: "tmpl_stiker_kyc", window: WEEK, shows, images, instagram: "@mokultur" });
     expect(slides.map((slide) => slide.templateSlideType)).toEqual(["cover", "textImage", "textImage", "textImage", "closing"]);
     expect(slides[0].content).toMatchObject({ badge: "", title: "Anime yang tayang **minggu ini**", subtitle: "26 Okt–1 Nov 2026 · jam tayang WIB", image: images.get(top[0].media.id) });
     expect(slides[0].content).not.toHaveProperty("source");
@@ -298,7 +298,7 @@ describe("slides", () => {
   });
 
   it("Ngobrolin Carousel foto: the week in the cover line, full-bleed covers, a photo on the closing page", () => {
-    const slides = buildWeeklyReleaseSlides({ templateId: "tmpl_nk_carousel_foto", window: WEEK, shows, images, titleLanguage: "english" });
+    const slides = buildWeeklyReleaseSlides({ templateId: "tmpl_bincang_carousel_foto", window: WEEK, shows, images, titleLanguage: "english" });
     expect(slides[0].content).toMatchObject({ badge: "Anime · 26 Okt–1 Nov", subtitle: "", source: "AniList" });
     expect(slides[1].content).toMatchObject({ nkPhoto: "penuh", heading: shows[0].media.titleEnglish || shows[0].media.titleRomaji });
     expect(slides[4].content.image).toBe(images.get(top[1].media.id));
@@ -306,13 +306,13 @@ describe("slides", () => {
   });
 
   it("classic carousels: day and time as the badge, one line of text, a marked closing page for Spotlight", () => {
-    const classic = buildWeeklyReleaseSlides({ templateId: "tmpl_mokultur_white_images", window: WEEK, shows, images });
+    const classic = buildWeeklyReleaseSlides({ templateId: "tmpl_classic_white_images", window: WEEK, shows, images });
     const when = wibParts(shows[1].airingAt);
     expect(classic[2].content.badge).toBe(`${when.weekday} · ${when.time} WIB`);
     expect(String(classic[2].content.body)).not.toContain("\n");
     expect(classic[2].content.source).toBe("Sumber: AniList");
     expect(classic[4].content).not.toHaveProperty("pageLayout");
-    const spotlight = buildWeeklyReleaseSlides({ templateId: "tmpl_mokultur_spotlight_images", window: WEEK, shows, images: new Map() });
+    const spotlight = buildWeeklyReleaseSlides({ templateId: "tmpl_spotlight_images", window: WEEK, shows, images: new Map() });
     expect(spotlight[4].content.pageLayout).toBe(true);
     // A cover that could not be downloaded leaves an empty photo slot.
     expect(spotlight[1].content.image).toBe("");
@@ -406,7 +406,7 @@ describe("runs: one draft per workspace per week", () => {
     const value: WeeklyReleaseDeps = {
       store,
       fetchWeek: async () => { fetches++; return parseAiringPage(PAGE).episodes as AiringEpisode[]; },
-      usableTemplateIds: async () => ["tmpl_mokultur_white_images"],
+      usableTemplateIds: async () => ["tmpl_classic_white_images"],
       createDraft: async (input) => { drafts.push(input); const id = `cnt_${drafts.length}`; store.contents.add(id); return { contentId: id }; },
       now: () => clock.now,
     };
@@ -420,7 +420,7 @@ describe("runs: one draft per workspace per week", () => {
     await store.saveSettings("ws_1", { ...WEEKLY_RELEASE_DEFAULTS, enabled: true, maxItems: 5 }, now, null);
     const first = await runWeeklyRelease({ workspaceId: "ws_1", weekKey: "2026-10-26", startedBy: "schedule" }, value);
     expect(first).toMatchObject({ status: "created", contentId: "cnt_1", itemCount: 5 });
-    expect(drafts[0].templateId).toBe("tmpl_mokultur_white_images");
+    expect(drafts[0].templateId).toBe("tmpl_classic_white_images");
     expect(drafts[0].window.weekKey).toBe("2026-10-26");
     expect(drafts[0].shows.length).toBe(5);
     expect(store.runs[0]).toMatchObject({ status: "created", contentId: "cnt_1", itemCount: 5, startedBy: "schedule" });

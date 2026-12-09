@@ -10,7 +10,7 @@ import { IMAGE_DESIGNS } from "@ngomten/template-engine";
 
 /** The name the importer gives every reel it makes (apps/worker). */
 export const IMPORTED_REEL_NAME = "Classic White Reel";
-const CLASSIC_WHITE_REELS_ID = "tmpl_mokultur_white_reels";
+const CLASSIC_WHITE_REELS_ID = "tmpl_classic_white_reels";
 
 export function outputBaseName(
   output: { type?: string; name?: string | null; templateId?: string | null; config?: Record<string, any> | null } | null | undefined,

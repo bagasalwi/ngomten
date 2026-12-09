@@ -36,12 +36,12 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import './src/app.css';
     const saved = JSON.parse(localStorage.getItem('classic-config') || 'null');
-    const config = saved || { layoutStyle: 'mokultur-white', headline: 'Momen puncak **Ichigo & Aizen** di TYBW', category: 'Know Your Culture, Anime', source: '© Tite Kubo / Shueisha', mediaAssetId: 'fixture', mediaScale: 1.5, headlineSize: 64 };
+    const config = saved || { layoutStyle: 'classic-white', headline: 'Momen puncak **Ichigo & Aizen** di TYBW', category: 'Know Your Culture, Anime', source: '© Tite Kubo / Shueisha', mediaAssetId: 'fixture', mediaScale: 1.5, headlineSize: 64 };
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Bleach TYBW' },
-      output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_white_reels', config },
+      output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_classic_white_reels', config },
       assets: [{ id: 'fixture', storageKey: 'classic-fixture.mp4', type: 'video', width: 640, height: 360, duration: 6 }], captions: [],
-      templates: [{ id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
+      templates: [{ id: 'tmpl_classic_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('classic-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
     }, // The content page's header (title, ⋯ menus): the studio menu lives there.

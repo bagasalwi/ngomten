@@ -5,8 +5,8 @@ import type { WorkspaceBrand } from "@ngomten/template-engine";
 
 /**
  * A content's Tipe konten (metadata `content_type`, newest row wins) and what follows from it on
- * the designs: the tagline of the type (Berita keeps the brand's "MOKULTUR NEWS", Reupload and Fan
- * none) and, from Identitas, the second badge (Know Your Culture, Anime). Only values still at a
+ * the designs: the tagline of the type (Berita keeps the brand's "KABAR NEWS", Reupload and Fan
+ * none) and, from Identitas, the second badge (Info Kultur, Anime). Only values still at a
  * default are replaced, so a tagline or category someone typed stays.
  */
 export async function setContentType(contentId: string, type: ContentTypeId): Promise<void> {

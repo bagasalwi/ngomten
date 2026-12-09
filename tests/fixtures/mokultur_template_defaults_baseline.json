@@ -1,5 +1,5 @@
 {
- "tmpl_mokultur_news_poster_images": {
+ "tmpl_news_poster_images": {
   "aspectRatio": "4:5",
   "editorialStyle": {
    "category": {
@@ -19,7 +19,7 @@
   "imageMode": "carousel",
   "width": 1080
  },
- "tmpl_mokultur_single_image": {
+ "tmpl_single_image": {
   "aspectRatio": "4:5",
   "editorialStyle": {
    "backgroundColor": "#13151B",
@@ -51,7 +51,7 @@
   "imageMode": "single",
   "width": 1080
  },
- "tmpl_mokultur_cinema_images": {
+ "tmpl_cinema_images": {
   "aspectRatio": "4:5",
   "editorialStyle": {
    "backgroundColor": "#13151B",
@@ -70,7 +70,7 @@
   "imageMode": "carousel",
   "width": 1080
  },
- "tmpl_mokultur_notes_images": {
+ "tmpl_notes_images": {
   "aspectRatio": "4:5",
   "editorialStyle": {
    "backgroundColor": "#F2EDE3",
@@ -94,7 +94,7 @@
   "imageMode": "carousel",
   "width": 1080
  },
- "tmpl_mokultur_reels_card": {
+ "tmpl_reels_card": {
   "aspectRatio": "9:16",
   "badgeAlign": "left",
   "badgeFont": "Inter",
@@ -140,7 +140,7 @@
   "headlineSize": 64,
   "headlineWeight": 400,
   "height": 1920,
-  "layoutStyle": "mokultur-reels-card",
+  "layoutStyle": "reels-card",
   "logoOpacity": 1,
   "logoPosition": "center",
   "logoScale": 1,
@@ -171,7 +171,7 @@
   "watermarkScale": 1,
   "width": 1080
  },
- "tmpl_mokultur_music_lyrics": {
+ "tmpl_song_lyrics": {
   "albumColor": "#64748B",
   "albumSize": 24,
   "artistColor": "#1F2937",
@@ -206,7 +206,7 @@
   "footerType": "official-socials",
   "footerWidth": 300,
   "height": 1920,
-  "layoutStyle": "mokultur-music-lyrics",
+  "layoutStyle": "song-lyrics",
   "logoOpacity": 1,
   "logoPosition": "center",
   "logoScale": 1,
@@ -248,7 +248,7 @@
   "titleWeight": 700,
   "width": 1080
  },
- "tmpl_mokultur_highlight": {
+ "tmpl_highlight_reels": {
   "aspectRatio": "9:16",
   "canvasBg": "#FFFFFF",
   "footerBottom": 140,
@@ -286,7 +286,7 @@
   "labelWeight": 800,
   "labelX": 32,
   "labelY": 32,
-  "layoutStyle": "mokultur-highlight",
+  "layoutStyle": "highlight-reels",
   "logoGap": 44,
   "logoHeight": 64,
   "logoOpacity": 1,
@@ -300,7 +300,7 @@
   "partnerLogoUrl": "",
   "width": 1080
  },
- "tmpl_mokultur_white_reels": {
+ "tmpl_classic_white_reels": {
   "aspectRatio": "9:16",
   "badgeScale": 1,
   "blurIntensity": 0,
@@ -314,7 +314,7 @@
   "headlineLineHeight": 1.14,
   "headlineSize": 64,
   "height": 1920,
-  "layoutStyle": "mokultur-white",
+  "layoutStyle": "classic-white",
   "logoPosition": "center",
   "logoScale": 0.8,
   "logoType": "dual",
@@ -328,21 +328,21 @@
   "watermarkScale": 1,
   "width": 1080
  },
- "tmpl_mokultur_white_images": {
+ "tmpl_classic_white_images": {
   "aspectRatio": "4:5",
   "height": 1350,
   "imageMode": "carousel",
   "variantId": "classic",
   "width": 1080
  },
- "tmpl_mokultur_spotlight_images": {
+ "tmpl_spotlight_images": {
   "aspectRatio": "4:5",
   "height": 1350,
   "imageMode": "carousel",
   "variantId": "classic",
   "width": 1080
  },
- "tmpl_mokultur_news_new_images": {
+ "tmpl_news_new_images": {
   "aspectRatio": "4:5",
   "editorialStyle": {
    "category": {
@@ -378,7 +378,7 @@
   "variantId": "classic",
   "width": 1080
  },
- "tmpl_mokultur_fact_card_images": {
+ "tmpl_fact_card_images": {
   "aspectRatio": "4:5",
   "editorialStyle": {
    "category": {
@@ -463,6 +463,6 @@
  },
  "tmpl_news_cinematic": {},
  "tmpl_news_post_portrait": {},
- "tmpl_carousel_mokultur_v1": {},
- "tmpl_video_mokultur_v1": {}
+ "tmpl_carousel_editorial_v1": {},
+ "tmpl_video_reel_v1": {}
 }

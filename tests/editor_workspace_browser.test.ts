@@ -15,14 +15,14 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
   const write = async (name: string, body: string) => { const file = resolve(root, `${prefix}.${name}`); files.push(file); await writeFile(file, body); };
   let fixture: any = {
     content: { id: "fixture", title: "Cerita di balik layar", sourceType: "text", contentStatus: "editing" },
-    outputs: [{ id: "carousel", type: "carousel", templateId: "tmpl_mokultur_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel" } }],
+    outputs: [{ id: "carousel", type: "carousel", templateId: "tmpl_classic_white_images", name: "Carousel", status: "draft", config: { imageMode: "carousel" } }],
     slides: [
       { id: "slide-1", outputId: "carousel", position: 1, templateSlideType: "cover", content: { title: "Cerita di balik layar", badge: "FILM", subtitle: "Dari naskah ke layar lebar", image: "image" }, styleOverrides: {} },
       { id: "slide-2", outputId: "carousel", position: 2, templateSlideType: "textImage", content: { title: "STALE TITLE", headline: "STALE HEADLINE", heading: "Detail yang membuat cerita hidup", body: "Setiap adegan dimulai dari sebuah gagasan.", image: "image" }, styleOverrides: {} },
     ],
     assets: [{ id: "image", role: "source", type: "image", storageKey: "fixture.svg", originalFilename: "fixture.svg" }], captions: [],
     metadata: [{ key: "title", value: "Another", confidence: 1 }, { key: "entity_type", value: "anime", confidence: 1 }, { key: "genre_status", value: "Season 1", confidence: 1 }],
-    templates: [{id:"tmpl_mokultur_news_poster_images",type:"carousel",isActive:true,name:"Mokultur News Poster"},{id:"tmpl_mokultur_cinema_images",type:"carousel",isActive:true,name:"Mokultur Cinema"},{id:"tmpl_mokultur_notes_images",type:"carousel",isActive:true,name:"Mokultur Editorial Notes"},{ id: "tmpl_mokultur_white_images", type: "carousel", isActive: true, name: "Classic White" }, { id: "tmpl_mokultur_spotlight_images", type: "carousel", isActive: true, name: "Spotlight" }],
+    templates: [{id:"tmpl_news_poster_images",type:"carousel",isActive:true,name:"Mokultur News Poster"},{id:"tmpl_cinema_images",type:"carousel",isActive:true,name:"Mokultur Cinema"},{id:"tmpl_notes_images",type:"carousel",isActive:true,name:"Mokultur Editorial Notes"},{ id: "tmpl_classic_white_images", type: "carousel", isActive: true, name: "Classic White" }, { id: "tmpl_spotlight_images", type: "carousel", isActive: true, name: "Spotlight" }],
   };
   await write('nav.ts', 'export const invalidateAll = async () => { await (window as any).__refresh?.(); }; export const goto = async (url: string) => { (window as any).__goto = url; }; export const replaceState = (url: string | URL) => { (window as any).__replaced = String(url); }; export const afterNavigate = (fn: (nav: unknown) => void) => { queueMicrotask(() => fn({})); };');
   await write('stores.ts', 'import { writable } from "svelte/store"; export const navigating = writable(null); export const updated = Object.assign(writable(false), { check: async () => false }); export const page = writable({data:{user:{role:"editor"}},url:new URL("http://localhost/content/fixture")});');
@@ -42,7 +42,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
   {:else if mode === 'dashboard'}<Dashboard data={{contents:[],counts:{all:0,draft:0,generated:0,rendered:0},renderedOutputs:0,activeJobs:0,recentJobs:[]}} />
   {:else if mode === 'assets'}<Assets data={{assets:[]}} />
   {:else if mode === 'create'}<Create />
-  {:else if mode === 'video'}<CanvaEditor content={data.content} output={{id:'video',type:'video',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}} assets={data.assets} pendingRender={{type:'video'}} onDownloadPendingRender={async () => { (window as any).__download = true; }} onUploadPendingRender={async () => {}} onSave={async () => {}} onRender={async () => {}} />
+  {:else if mode === 'video'}<CanvaEditor content={data.content} output={{id:'video',type:'video',templateId:'tmpl_reels_card',config:{layoutStyle:'reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}} assets={data.assets} pendingRender={{type:'video'}} onDownloadPendingRender={async () => { (window as any).__download = true; }} onUploadPendingRender={async () => {}} onSave={async () => {}} onRender={async () => {}} />
   {:else}<Detail {data} />{/if}
   </Layout>`);
   await write('ts', `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);
@@ -124,10 +124,10 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     // A template switch is an undo step: Urungkan takes it back, Ulangi brings it again.
     await page.locator('.studio-header').getByRole('button',{name:'Urungkan',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="notes"'));
-    expect(fixture.outputs[0].templateId).toBe('tmpl_mokultur_notes_images');
+    expect(fixture.outputs[0].templateId).toBe('tmpl_notes_images');
     await page.locator('.studio-header').getByRole('button',{name:'Ulangi',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.carousel-preview iframe')?.getAttribute('srcdoc')?.includes('data-design="news-poster"'));
-    expect(fixture.outputs[0].templateId).toBe('tmpl_mokultur_news_poster_images');
+    expect(fixture.outputs[0].templateId).toBe('tmpl_news_poster_images');
     await openTitleOptions(page);
     await page.getByLabel('Warna penekanan',{exact:true}).fill('#235d92');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();

@@ -1,16 +1,16 @@
 import { editorialFooterHtml } from "./editorial-footer";
 import { renderCategoryBadges } from "./category-badges";
-import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, MOKULTUR_WHITE_IMAGES } from "./classic-white";
+import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
 import { EMPTY_BRAND, primaryLogoName } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { mediaLayoutCss, mediaLayoutMarkup, pageMediaLayout } from "./media-layouts";
 
-export const MOKULTUR_NEWS_POSTER_IMAGES = {
-  ...MOKULTUR_WHITE_IMAGES,
-  id: "tmpl_mokultur_news_poster_images",
-  slug: "mokultur-news-poster-images",
+export const NEWS_POSTER_IMAGES = {
+  ...CLASSIC_WHITE_IMAGES,
+  id: "tmpl_news_poster_images",
+  slug: "news-poster-images",
   name: "News Poster",
   slideTypes: { ...IMAGE_BASE_SLIDE_TYPES, ...CLASSIC_PAGE_SLIDE_TYPES },
 };

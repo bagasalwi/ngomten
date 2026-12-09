@@ -1,20 +1,22 @@
 import { describe, expect, it } from "bun:test";
-import { EXTRA_PAGE_TYPES, NGOBROLIN_PALETTES, ngobrolinHeadlineSize, renderImageSlideHtml, templateRegistry } from "../packages/template-engine/src";
+import { EXTRA_PAGE_TYPES, BINCANG_PALETTES, bincangHeadlineSize, normalizeBrand, renderImageSlideHtml, templateRegistry } from "../packages/template-engine/src";
+
+const brand = normalizeBrand({}, "Ngobrolin Kultur");
 
 const style = { nkLayout: "carousel-foto", nkPalette: "sambal", nkLogo: "ikon", headline: { autoFit: true } };
 const draw = (slideType: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
-  renderImageSlideHtml({ design: "ngobrolin", slideType, content, images, style, ...extra } as any);
-const sambal = NGOBROLIN_PALETTES.sambal;
+  renderImageSlideHtml({ design: "bincang", slideType, content, images, style, brand, ...extra } as any);
+const sambal = BINCANG_PALETTES.sambal;
 
-describe("Ngobrolin Kultur: the extra pages in its own look", () => {
+describe("Bincang: the extra pages in its own look", () => {
   it("are page types of its feed and carousel templates, not of its Reels covers", () => {
-    for (const id of ["tmpl_nk_carousel_foto", "tmpl_nk_carousel", "tmpl_nk_kabar", "tmpl_nk_berita_penuh"]) {
+    for (const id of ["tmpl_bincang_carousel_foto", "tmpl_bincang_carousel", "tmpl_bincang_kabar", "tmpl_bincang_berita_penuh"]) {
       const types = templateRegistry.get(id)?.slideTypes || {};
       expect(EXTRA_PAGE_TYPES.every((type) => type in types)).toBe(true);
     }
-    expect("eventCover" in (templateRegistry.get("tmpl_nk_reels_review")?.slideTypes || {})).toBe(false);
-    expect(ngobrolinHeadlineSize("kabar", "eventCover")).toBe(96);
-    expect(ngobrolinHeadlineSize("carousel-foto", "photos")).toBe(0);
+    expect("eventCover" in (templateRegistry.get("tmpl_bincang_reels_review")?.slideTypes || {})).toBe(false);
+    expect(bincangHeadlineSize("kabar", "eventCover")).toBe(96);
+    expect(bincangHeadlineSize("carousel-foto", "photos")).toBe(0);
   });
 
   it("draws every page with the logo slot, Bricolage titles with a Garamond word and Inter text", () => {
@@ -70,8 +72,8 @@ describe("Ngobrolin Kultur: the extra pages in its own look", () => {
     expect(draw("eventRundown", { heading: "x" })).toContain(`<path d="M10.08`);
     expect(draw("eventRundown", { heading: "x" })).toContain(`fill="${sambal.utama}"></path>`);
     expect(draw("eventCover", { heading: "x" }, { primary: "/e.jpg" })).toContain(`fill="${sambal.krem}"></path>`);
-    const senja = renderImageSlideHtml({ design: "ngobrolin", slideType: "eventStats", content: { heading: "x" }, images: {}, style: { ...style, nkPalette: "senja", nkLogo: "teks", headline: { fontSize: 120 } } } as any);
-    expect(senja).toContain(`style="background:${NGOBROLIN_PALETTES.senja.utama}"`);
+    const senja = renderImageSlideHtml({ design: "bincang", slideType: "eventStats", content: { heading: "x" }, images: {}, brand, style: { ...style, nkPalette: "senja", nkLogo: "teks", headline: { fontSize: 120 } } } as any);
+    expect(senja).toContain(`style="background:${BINCANG_PALETTES.senja.utama}"`);
     expect(senja).toContain('class="wordmark"');
     expect(senja).toContain(`font-size:calc(var(--k, 1) * ${+(120 / 10.8).toFixed(4)}cqw)`);
     // The carousel number when the page has no label.
@@ -79,9 +81,9 @@ describe("Ngobrolin Kultur: the extra pages in its own look", () => {
   });
 
   it("Kutipan's quote mark can be turned off; the other Ngobrolin pages are unchanged", () => {
-    const kutipan = (extra: Record<string, any> = {}) => renderImageSlideHtml({ design: "ngobrolin", slideType: "cover", content: { title: "Kata" }, images: {}, style: { nkLayout: "kutipan", ...extra } } as any);
+    const kutipan = (extra: Record<string, any> = {}) => renderImageSlideHtml({ design: "bincang", slideType: "cover", content: { title: "Kata" }, images: {}, style: { nkLayout: "kutipan", ...extra } } as any);
     expect(kutipan()).toContain('<span class="mark" aria-hidden="true"');
     expect(kutipan({ quoteMarks: false })).not.toContain('class="mark"');
-    expect(renderImageSlideHtml({ design: "ngobrolin", slideType: "cover", content: { title: "x" }, images: {}, style: { nkLayout: "kabar" } } as any)).not.toContain("nk-page");
+    expect(renderImageSlideHtml({ design: "bincang", slideType: "cover", content: { title: "x" }, images: {}, style: { nkLayout: "kabar" } } as any)).not.toContain("nk-page");
   });
 });

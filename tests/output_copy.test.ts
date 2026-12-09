@@ -2,33 +2,33 @@ import { describe, expect, test } from "bun:test";
 import { planOutputCopy } from "../packages/content-engine/src/output-copy";
 import { otherRatio } from "../packages/template-engine/src/output-frames";
 
-const reel = (config: Record<string, any> = {}, templateId = "tmpl_mokultur_white_reels") => ({ id: "out_1", contentId: "cnt_1", type: "video", name: "Instagram Reel", status: "rendered", templateId, templateVersion: 3, config, activeRenderId: "rnd_9" });
+const reel = (config: Record<string, any> = {}, templateId = "tmpl_classic_white_reels") => ({ id: "out_1", contentId: "cnt_1", type: "video", name: "Instagram Reel", status: "rendered", templateId, templateVersion: 3, config, activeRenderId: "rnd_9" });
 
 describe("the other frame of an output", () => {
   test("Kutipan + Gambar has two frames: 9:16 offers 4:5 and back", () => {
-    expect(otherRatio({ type: "video", templateId: null, config: { layoutStyle: "mokultur-kutipan-gambar-reel" } }, null, { cleanReel: true })).toBe("4:5");
-    expect(otherRatio({ type: "video", templateId: null, config: { layoutStyle: "mokultur-kutipan-gambar-reel", aspectRatio: "4:5" } }, null, { cleanReel: true })).toBe("9:16");
+    expect(otherRatio({ type: "video", templateId: null, config: { layoutStyle: "kutipan-gambar-reel" } }, null, { cleanReel: true })).toBe("4:5");
+    expect(otherRatio({ type: "video", templateId: null, config: { layoutStyle: "kutipan-gambar-reel", aspectRatio: "4:5" } }, null, { cleanReel: true })).toBe("9:16");
   });
   test("Ranking List reads its format from the page's own look first", () => {
     expect(otherRatio({ type: "carousel", templateId: "x", config: { editorialStyle: { rankingFormat: "4:5" } } }, { rankingFormat: "9:16" }, { ranking: true })).toBe("4:5");
     expect(otherRatio({ type: "carousel", templateId: "x", config: {} }, null, { ranking: true })).toBe("9:16");
   });
   test("Classic White has two frames; a reel switched to another layout goes by its layout", () => {
-    expect(otherRatio({ type: "video", templateId: "tmpl_mokultur_white_reels", config: {} })).toBe("4:5");
-    expect(otherRatio({ type: "video", templateId: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-white", aspectRatio: "4:5" } })).toBe("9:16");
-    expect(otherRatio({ type: "video", templateId: "tmpl_mokultur_white_reels", config: { layoutStyle: "mokultur-reels-card" } })).toBeNull();
+    expect(otherRatio({ type: "video", templateId: "tmpl_classic_white_reels", config: {} })).toBe("4:5");
+    expect(otherRatio({ type: "video", templateId: "tmpl_classic_white_reels", config: { layoutStyle: "classic-white", aspectRatio: "4:5" } })).toBe("9:16");
+    expect(otherRatio({ type: "video", templateId: "tmpl_classic_white_reels", config: { layoutStyle: "reels-card" } })).toBeNull();
   });
   test("a design with one frame offers none", () => {
-    expect(otherRatio({ type: "video", templateId: "tmpl_mokultur_reels_card", config: { layoutStyle: "mokultur-reels-card" } })).toBeNull();
+    expect(otherRatio({ type: "video", templateId: "tmpl_reels_card", config: { layoutStyle: "reels-card" } })).toBeNull();
     expect(otherRatio({ type: "video", templateId: null, config: { layoutStyle: "headline-top" } })).toBeNull();
   });
 });
 
 describe("planning a copy of an output", () => {
   test("the copy keeps the design and the template, and starts unrendered", () => {
-    const source = reel({ headline: "Judul", layoutStyle: "mokultur-white", nested: { a: 1 } });
+    const source = reel({ headline: "Judul", layoutStyle: "classic-white", nested: { a: 1 } });
     const plan = planOutputCopy(source, [], ["Instagram Reel"]);
-    expect(plan.output).toMatchObject({ contentId: "cnt_1", type: "video", templateId: "tmpl_mokultur_white_reels", templateVersion: 3, status: "ready", activeRenderId: null, name: "Instagram Reel (salinan)" });
+    expect(plan.output).toMatchObject({ contentId: "cnt_1", type: "video", templateId: "tmpl_classic_white_reels", templateVersion: 3, status: "ready", activeRenderId: null, name: "Instagram Reel (salinan)" });
     expect(plan.output.config).toEqual(source.config);
     // A real copy: changing it leaves the original alone.
     plan.output.config.nested.a = 2;
@@ -52,7 +52,7 @@ describe("planning a copy of an output", () => {
     ]);
   });
   test("Kutipan + Gambar copied to 4:5 carries the frame and is named after it", () => {
-    const plan = planOutputCopy(reel({ layoutStyle: "mokultur-kutipan-gambar-reel", mediaTop: 500, mediaTop45: 600 }), [], [], { ratio: "4:5", design: { cleanReel: true } });
+    const plan = planOutputCopy(reel({ layoutStyle: "kutipan-gambar-reel", mediaTop: 500, mediaTop45: 600 }), [], [], { ratio: "4:5", design: { cleanReel: true } });
     expect(plan.output.config).toMatchObject({ aspectRatio: "4:5", mediaTop: 500, mediaTop45: 600 });
     expect(plan.output.name).toBe("Instagram Reel 4:5");
   });
@@ -61,7 +61,7 @@ describe("planning a copy of an output", () => {
     expect(plan.slides[0].styleOverrides).toEqual({ rankingFormat: "9:16", rankingRowGap: 10 });
   });
   test("Classic White copied to 4:5 carries the frame", () => {
-    const plan = planOutputCopy(reel({ layoutStyle: "mokultur-white", headline: "Judul" }), [], [], { ratio: "4:5" });
+    const plan = planOutputCopy(reel({ layoutStyle: "classic-white", headline: "Judul" }), [], [], { ratio: "4:5" });
     expect(plan.output.config).toMatchObject({ aspectRatio: "4:5", headline: "Judul" });
     expect(plan.output.name).toBe("Instagram Reel 4:5");
   });
